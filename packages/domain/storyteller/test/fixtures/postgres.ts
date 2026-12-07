@@ -14,7 +14,7 @@ import {
 } from '@offscreen/db';
 import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
 
-// dist/test/fixtures -> test -> dist -> storyteller -> domain -> packages -> repository root.
+// build/test/fixtures -> test -> build -> storyteller -> domain -> packages -> repository root.
 const REPO_ROOT = resolve(__dirname, '../../../../../..');
 const REAL_HISTORY = resolve(REPO_ROOT, 'packages/foundation/db/migrations');
 
@@ -28,6 +28,8 @@ export interface StorytellerFixture {
   readonly runtime: Database['db'];
   /** Migrator-role connection string, for setup that the runtime may not do. */
   readonly migratorUrl: string;
+  /** A further runtime-role pool of its own; cleanup closes it. */
+  connectRuntime(): Database['db'];
   cleanup(): Promise<void>;
 }
 
@@ -52,9 +54,9 @@ export async function provision(): Promise<StorytellerFixture> {
   await admin.connect();
 
   const mine = { db: undefined as string | undefined, roles: [] as string[] };
-  let runtimeDb: Database | undefined;
+  const pools: Database[] = [];
   const cleanup = async () => {
-    await runtimeDb?.close().catch(() => undefined);
+    for (const pool of pools) await pool.close().catch(() => undefined);
     if (mine.db)
       await admin.query(`DROP DATABASE IF EXISTS ${mine.db} WITH (FORCE)`);
     for (const role of mine.roles.reverse())
@@ -126,14 +128,18 @@ export async function provision(): Promise<StorytellerFixture> {
     };
     await applyMigrations(target, REAL_HISTORY);
 
-    runtimeDb = createDatabase(
-      readDatabaseConfig({
-        DATABASE_URL: urlFor(adminUrl, RUNTIME, password, db),
-        DB_POOL_MAX: '8',
-      }),
-      () => undefined,
-    );
-    return { runtime: runtimeDb.db, migratorUrl, cleanup };
+    const connectRuntime = () => {
+      const pool = createDatabase(
+        readDatabaseConfig({
+          DATABASE_URL: urlFor(adminUrl, RUNTIME, password, db),
+          DB_POOL_MAX: '8',
+        }),
+        () => undefined,
+      );
+      pools.push(pool);
+      return pool.db;
+    };
+    return { runtime: connectRuntime(), migratorUrl, connectRuntime, cleanup };
   } catch (error) {
     await cleanup();
     throw error;

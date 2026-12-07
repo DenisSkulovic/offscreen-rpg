@@ -25,7 +25,9 @@ import {
   recordExecutor,
   retryCommand,
   setAttemptStatus,
+  key,
 } from '../fixtures/rows.js';
+import { insertPublication } from '../fixtures/publication.js';
 
 let fx: StoryPlayFixture;
 let admin: Client;
@@ -259,6 +261,38 @@ test('a different intent under the same key is operation-conflict; nothing new i
   });
 });
 
+test('a launch with settings above the ceiling is invalid-input and writes nothing', async () => {
+  const pin = await newProfile(fx.runtime, 'alice');
+  const cmd = launchCommand(alice, pin);
+  const story = (cmd as unknown as { story: { creativeSettings: object } })
+    .story;
+  const over = {
+    ...cmd,
+    story: {
+      ...story,
+      creativeSettings: {
+        ...story.creativeSettings,
+        inventionPreset: 'custom',
+        inventionCeiling: {
+          characters: 'broad',
+          places: 'reference-only',
+          groups: 'broad',
+          worldElements: 'broad',
+          history: 'broad',
+        },
+      },
+    },
+  } as unknown as typeof cmd;
+  const stories = await count('story');
+  const commands = await count('story_play_command');
+  assert.deepEqual(await admit(fx.runtime, over), {
+    kind: 'invalid-input',
+    issues: ['story.creativeSettings: above-ceiling'],
+  });
+  assert.equal(await count('story'), stories);
+  assert.equal(await count('story_play_command'), commands);
+});
+
 test('a retry with a different intent under the same key is operation-conflict', async () => {
   const l = await launchStory(fx);
   await setAttemptStatus(fx, l.attemptId!, 'failed_known');
@@ -428,7 +462,7 @@ test('the fence admits the exact executor of a running attempt and refuses seale
 });
 
 test('CHECK refusals by raw insert: base 0 with opening, base_kind mismatch, opening_policy on a continuation', async () => {
-  const l = await launchStory(fx);
+  const l = await launchStory(fx, { extra: { openingPolicy: 'hold' } });
   const [member] = await rows(
     'select id from story_member where story_id = $1 and user_id = $2',
     [l.storyId, 'alice'],
@@ -480,10 +514,36 @@ test('CHECK refusals by raw insert: base 0 with opening, base_kind mismatch, ope
     }),
     violates('story_play_admission_opening_policy_check'),
   );
+  const foundationId = await insertPublication(admin, {
+    storyId: l.storyId,
+    admissionId: l.admissionId,
+    attemptId: l.attemptId,
+    sequence: 1,
+    kind: 'foundation',
+  });
+  const opening = await admit(fx.runtime, {
+    kind: 'opening-start',
+    actor: alice,
+    commandKey: key(),
+    storyId: l.storyId,
+    terms: {},
+    texts: {},
+  });
+  assert.equal(opening.kind, 'admitted');
+  if (opening.kind !== 'admitted') throw new Error('unreachable');
+  assert.ok(opening.attemptId);
+  await insertPublication(admin, {
+    storyId: l.storyId,
+    admissionId: opening.admissionId,
+    attemptId: opening.attemptId,
+    sequence: 2,
+    kind: 'passage',
+    priorId: foundationId,
+  });
   // Control: the same continuation without the policy is accepted.
   await insert({
     purpose: 'continuation',
-    base: 1,
+    base: 2,
     baseKind: 'passage',
     chosen: 0,
   });

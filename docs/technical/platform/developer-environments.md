@@ -13,6 +13,8 @@ Owner accepted [the exact defended E2](https://github.com/DenisSkulovic/offscree
 - SeaweedFS 4.54 with static fine-grained IAM, scoped runtime GetObject/PutObject/ListBucket and separate operator identity. No broad Write, runtime delete/admin/creation, dynamic IAM or implicit credentials. Only positively identified and separately qualified Docker Desktop WSL2 IPv4 NAT engine supports this local S3 model; disable unnecessary native protocols and telemetry, prove all remaining internal listeners isolated. S3 volume is the narrow exception to normal Compose volume creation: exclusive fresh generation receipt and stable native flock, durable attempted state before mutation, explicitly created external volume, one signed CreateBucket with maxAttempts 1, same-resource authenticated admin/runtime verification; only then durable ready. Missing/unknown/used state refuses, never recreate/adopt/repair/retry/delete. Runtime OBJ conditional writes, bounded GET and standard maxAttempts 3 remain separate; old v1/DOC v2 data semantics preserved.
 - Temporal CLI 1.10.1 optional native persistent SQLite dev server, explicit namespace and gRPC/UI loopback ports; no workload or Worker activation, production persistence/auth/topology separate. Initial limits per checkout: PostgreSQL 768, Redis 128, S3 768, Temporal 768 MiB; 2432 MiB maximum configured container memory, not measured capacity. Separate Kind/Helm deployment testing; no deployment activation or legacy resource mutation.
 
+- **GRAF-D01 D1 optional observability successor (ratified 2026-12-07):** [native local observability](observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) selects a five-member Compose group under the same `dev:service` launcher. No optional secrets or Docker prerequisite added to DB-only/ordinary application startup. Exact selected group custody, credential-clean before-base-role binding and structural/activation split belong to the ratified D1 target. Source construction and G1–G4 qualification pending. Shared launcher/config writes serialize with DEV06; do not extend special S3 one-shot volume semantics to ordinary telemetry stores.
+
 Exact image indexes, native flags, setup/custody contracts and construction boundaries are in the frozen E2 §§3–9. [Verification gates](verification-programmes.md#dev-d01-e2-qualification-obligations-2026-12-04) are binding. A requires pinned-runtime Next/TLS proof and complete source census before readiness; C requires exact installed-image/perimeter feasibility before commission. B/D have their own image/Compose/native proof; M01–M03, CACHE/OBJ agreements, E bindings, AI/LLM/USG spending, native service/two-checkout proof, legacy obligations and deployment remain held where applicable. No source or live authorization follows from ratification. Use the existing [development runbook](../../runbooks/development.md) for actual E1 commands until E2 source lands; no premature E2 operational instructions.
 
 ## Ratified DEV-D01 E1 development target (2026-12-03)
@@ -51,7 +53,7 @@ The following slot-based topology, lifecycle and resource notes are historical/l
 | Stop / park | Stop owned processes, scale owned workloads to zero | Delete tenant data or release reservation |
 | Release / destroy | Explicit lifecycle decisions, not ordinary stop | Reassign retained tenant identities or dispose without authority |
 
-Use the actual supported commands in [the dev worktree runbook](../../runbooks/dev-worktree-stacks.md). Release/destroy intent is not a claim that a public implementation exists. No operation here confers live permission.
+Use the supported commands in [the development runbook](../../runbooks/development.md). Release/destroy intent is not a claim that a public implementation exists. No operation here confers live permission.
 
 Slot secret projection is create-only: distinguish present, absent and unreadable; verify existing fields against approved backing values without logging secrets; refuse incompatible values. SQL provisioning is selected-slot only, proves registered peers without mutating them, and refuses unknown databases. Require the exact schema gate and verified applied count before projecting credentials. Runtime can read the gate, not write it. Preserve the verified dev-only CNPG monitoring CONNECT exception and all unrelated ACLs; see [database infrastructure](database-infrastructure.md). No automatic rotation or destructive repair.
 
@@ -98,9 +100,8 @@ No ordinary launch is demonstrated at this revision. Native Worker proof is scop
 
 ## Source and operating owners
 
-- `tools/dev-environments/src/`: CLI, allocation, attachment, registry, lifecycle, tenant reconciliation, rendering and status.
-- Root `Tiltfile`, `infra/images/development/`: active desired state, image planning/load and sync.
-- `tools/dev-environments/runtime/`: runtime generation and compile-watch support; verify current application entrypoints during reconciliation.
-- [Local platform](local-developer-platform.md), [operator runbook](../../runbooks/dev-worktree-stacks.md), [verification](verification-programmes.md).
+- `scripts/dev.sh`, `scripts/dev-actions.sh`, `compose*.yaml`, `infra/development/`: the current host development launcher and Compose services; commands in [development.md](../../runbooks/development.md).
+- The Tilt/Kind development slots (`tools/dev-environments`, root `Tiltfile`, `infra/images/development/`, the `dev:legacy:*` recovery commands) were removed on 2026-12-07; development is host processes plus Compose only.
+- [Local platform](local-developer-platform.md), [host development runbook](../../runbooks/development.md), [verification](verification-programmes.md).
 
 Detailed prior contract and historical observations remain recoverable at [the pre-rewrite revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/c22c0f4140955ed575e6301829c4ddd285e29def/docs/technical/platform/developer-environments.md). Existing safety and isolation obligations remain; superseded application profiles are not active requirements.

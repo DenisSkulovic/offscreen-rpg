@@ -23,7 +23,7 @@ const REQUIRED_ROOT_KEYS = [
   'build',
   'typecheck',
   'lint',
-  'test:fast',
+  'lint:deps',
   'repo:brief',
   'wiki:find',
   'wiki:read',
@@ -31,14 +31,16 @@ const REQUIRED_ROOT_KEYS = [
   'stack:preflight',
   'stack:status',
   'stack:down',
-  'infra:plan',
-  'infra:up',
   'infra:status',
   'infra:repair',
   'repo:commit:check',
 ];
 
 const FORBIDDEN_ROOT_KEYS = [
+  'infra:plan',
+  'infra:up',
+  'test:fast',
+  'repo:affected',
   'dev:host',
   'infra',
   'infra:down',
@@ -85,6 +87,11 @@ test('root package.json exposes the supported public command surface', () => {
       /compose\.mjs/,
       `root script ${key} must not invoke compose.mjs`,
     );
+    assert.doesNotMatch(
+      value,
+      /infra-cli\.mjs (up|plan)\b/,
+      `root script ${key} must not invoke retired infra-cli plan/up`,
+    );
   }
 
   for (const key of FORBIDDEN_ROOT_KEYS) {
@@ -103,6 +110,8 @@ test('retired executable entrypoints stay absent', () => {
     'story-session-report.mjs',
     'story-session-report.test.mjs',
     'plan-storyteller-saved-repair.mjs',
+    'affected-check.mjs',
+    'affected-check.test.mjs',
   ]) {
     assert.ok(
       !existsSync(join(repoRoot, 'scripts', 'repo-tools', file)),

@@ -6,7 +6,7 @@ import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
 import { canonicalDigest } from '../canonical.js';
 import { skillVersion } from '../db/tables.js';
 import type { Db } from '../db/types.js';
-import { PostgresBlobStore } from './blob-store.js';
+import { PostgresBlobStore, verifySkillTreeBlobs } from './blob-store.js';
 
 /**
  * Strict publication profile (rules carried from the Agents SKILL.md profile):
@@ -40,7 +40,8 @@ export type SkillRefusal =
   | 'file-too-large'
   | 'invalid-path'
   | 'script-or-unsupported-file'
-  | 'binary-file';
+  | 'binary-file'
+  | 'integrity-mismatch';
 
 export interface PreparedSkill {
   name: string;
@@ -164,24 +165,27 @@ export type PublishResult =
  * returns the existing version. A per-name advisory lock serializes version
  * numbering.
  */
-export async function publishSkill(
+export async function persistPreparedSkill(
   db: Db,
-  source: SkillSource,
-  path: string,
+  skill: PreparedSkill,
 ): Promise<PublishResult> {
-  const prepared = await prepareSkill(source, path);
-  if (prepared.status === 'refused') return prepared;
-  const { skill } = prepared;
-
   return db.transaction(async (tx): Promise<PublishResult> => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${'skill_version:' + skill.name}, 0))`,
     );
+    const blobStore = new PostgresBlobStore(tx);
     const [existing] = await tx
       .select()
       .from(skillVersion)
       .where(eq(skillVersion.digest, skill.digest));
-    if (existing)
+    if (existing) {
+      const intact = await verifySkillTreeBlobs(
+        blobStore,
+        existing.tree as SkillVersionTree,
+        skill.digest,
+      );
+      if (!intact)
+        return { status: 'refused', code: 'integrity-mismatch' };
       return {
         status: 'published',
         skillVersionId: existing.id,
@@ -190,8 +194,9 @@ export async function publishSkill(
         digest: existing.digest,
         created: false,
       };
+    }
 
-    await new PostgresBlobStore(tx).putMany(skill.blobs);
+    await blobStore.putMany(skill.blobs);
     const [latest] = await tx
       .select({
         version: sql<number>`coalesce(max(${skillVersion.version}), 0)`,
@@ -216,4 +221,14 @@ export async function publishSkill(
       created: true,
     };
   });
+}
+
+export async function publishSkill(
+  db: Db,
+  source: SkillSource,
+  path: string,
+): Promise<PublishResult> {
+  const prepared = await prepareSkill(source, path);
+  if (prepared.status === 'refused') return prepared;
+  return persistPreparedSkill(db, prepared.skill);
 }

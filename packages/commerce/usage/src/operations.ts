@@ -24,16 +24,24 @@ import {
   latestPolicy,
   listAttempts,
   listIncidents,
-  lockFinance,
   projectRule,
   readTotals,
   sampleNow,
   type AttemptRow,
   type Db,
+  type IncidentRow,
   type LaneRow,
   type OperationRow,
   type Tx,
 } from './db/queries.js';
+import {
+  assertActive,
+  committedValue,
+  financeTransaction,
+  Rollback,
+  type FinanceLock,
+} from './composition/finance.js';
+import { requireRun, type RunRef } from './composition/run.js';
 import { usageAttempt, usageObservation, usageOperation } from './db/tables.js';
 import {
   admissionSchema,
@@ -148,7 +156,9 @@ export type DenyReason =
   | 'deadline_invalid'
   | 'cap_exceeded'
   | 'dispatch_limit'
-  | 'not_owner';
+  | 'not_owner'
+  | 'run_unbound'
+  | 'run_mismatch';
 
 interface Refusal {
   readonly status: 'denied';
@@ -191,49 +201,6 @@ export type CloseResult =
   | Failure;
 
 const denied = (reason: DenyReason): Refusal => ({ status: 'denied', reason });
-
-/** Thrown inside a transaction body to roll back partial writes with a typed result. */
-class Rollback extends Error {
-  constructor(readonly outcome: Refusal | Conflict) {
-    super(`transaction refused: ${outcome.status}`);
-    this.name = 'Rollback';
-  }
-}
-
-const databaseCode = (error: unknown): boolean => {
-  for (let layer: unknown = error, depth = 0; depth < 4; depth += 1) {
-    if (typeof layer !== 'object' || layer === null) return false;
-    const record = layer as { code?: unknown; cause?: unknown };
-    if (typeof record.code === 'string') return true;
-    layer = record.cause;
-  }
-  return false;
-};
-
-/**
- * Run one native transaction. After the body finished, a rejection is an unknown
- * commit outcome. Before that, a database failure (lock/statement timeout,
- * serialization, connection loss) denies the safe current transition; anything
- * else is a defect and propagates.
- */
-async function runTransaction<T extends { readonly status: string }>(
-  db: Db,
-  work: (tx: Tx) => Promise<T>,
-): Promise<T | Failure> {
-  let finished = false;
-  try {
-    return await db.transaction(async (tx) => {
-      const value = await work(tx);
-      finished = true;
-      return value;
-    });
-  } catch (error) {
-    if (error instanceof Rollback) return error.outcome;
-    if (finished) return { status: 'commitUnknown' };
-    if (databaseCode(error)) return denied('transaction_failed');
-    throw error;
-  }
-}
 
 /* ---------- Shared helpers ---------- */
 
@@ -401,23 +368,26 @@ async function loadSnapshot(
   return { rules: stored };
 }
 
+/** The admission facts every rule check selects on. */
+export interface RuleFacts {
+  readonly accountId: string;
+  readonly storyId: string | null;
+  readonly capability: string;
+  readonly routeId: string;
+  readonly providerId: string;
+  readonly modelId: string;
+  readonly purpose: string;
+  readonly scopeRevisions: readonly ScopeRevision[];
+}
+
 /**
  * Project every applicable rule of every required scope with the same sampled
  * `now` and check each independently. `needed` is the new cap at open; at reserve
  * it is 0 because the operation's own hold is already counted.
  */
-async function checkRules(
+export async function checkRules(
   tx: Tx,
-  facts: {
-    readonly accountId: string;
-    readonly storyId: string | null;
-    readonly capability: string;
-    readonly routeId: string;
-    readonly providerId: string;
-    readonly modelId: string;
-    readonly purpose: string;
-    readonly scopeRevisions: readonly ScopeRevision[];
-  },
+  facts: RuleFacts,
   needed: bigint,
   now: string,
 ): Promise<DenyReason | undefined> {
@@ -469,83 +439,108 @@ export async function openOperation(
   context: TrustedContext,
   input: Admission,
 ): Promise<OpenResult> {
+  const parsed = parseOpen(input);
+  if ('status' in parsed) return parsed;
+  return committedValue<OpenResult, Failure>(
+    await financeTransaction(db, (tx, fin) => openIn(tx, fin, context, parsed)),
+  );
+}
+
+export interface ParsedOpen {
+  readonly admission: Admission;
+  readonly admissionDigest: string;
+  readonly operationId: string;
+}
+
+/** Validation before any transaction opens; the same parse serves both entry points. */
+export function parseOpen(input: Admission): ParsedOpen | Refusal {
   const parsed = admissionSchema.safeParse(input);
   if (!parsed.success) return denied('invalid_input');
   const expiresAt = normalizeInstant(parsed.data.expiresAt);
   if (expiresAt === undefined) return denied('invalid_input');
   const admission: Admission = { ...parsed.data, expiresAt };
-  const admissionDigest = canonicalDigest(admission);
-  const operationId = randomUUID();
+  return {
+    admission,
+    admissionDigest: canonicalDigest(admission),
+    operationId: randomUUID(),
+  };
+}
 
-  return runTransaction<OpenResult>(db, async (tx) => {
-    await lockFinance(tx);
-    const now = await sampleNow(tx);
+/** Transaction-scoped T0: every refusal is returned before the first write. */
+export async function openIn(
+  tx: Tx,
+  fin: FinanceLock,
+  context: TrustedContext,
+  input: ParsedOpen,
+): Promise<OpenResult> {
+  assertActive(fin, tx);
+  const { admission, admissionDigest, operationId } = input;
+  const now = await sampleNow(tx);
 
-    const existing = await findOperationByTask(
-      tx,
-      admission.taskNamespace,
-      admission.taskId,
-    );
-    if (existing !== undefined) {
-      return existing.admissionDigest === admissionDigest
-        ? { status: 'sameOperation', operationId: existing.id }
-        : { status: 'conflict' };
-    }
+  const existing = await findOperationByTask(
+    tx,
+    admission.taskNamespace,
+    admission.taskId,
+  );
+  if (existing !== undefined) {
+    return existing.admissionDigest === admissionDigest
+      ? { status: 'sameOperation', operationId: existing.id }
+      : { status: 'conflict' };
+  }
 
-    if (!(await isAfter(tx, admission.expiresAt, now))) {
-      return denied('operation_expired');
-    }
-    const authority = await checkAuthority(
-      tx,
-      context,
-      admission,
-      undefined,
-      now,
-    );
-    if (authority !== undefined) return denied(authority);
-    const lane = await checkAccountAndLane(
-      tx,
-      admission.accountId,
-      admission.laneId,
-      admission,
-    );
-    if (lane !== undefined) return denied(lane);
-    const rules = await checkRules(
-      tx,
-      admission,
-      BigInt(admission.capMicrousd),
-      now,
-    );
-    if (rules !== undefined) return denied(rules);
+  if (!(await isAfter(tx, admission.expiresAt, now))) {
+    return denied('operation_expired');
+  }
+  const authority = await checkAuthority(
+    tx,
+    context,
+    admission,
+    undefined,
+    now,
+  );
+  if (authority !== undefined) return denied(authority);
+  const lane = await checkAccountAndLane(
+    tx,
+    admission.accountId,
+    admission.laneId,
+    admission,
+  );
+  if (lane !== undefined) return denied(lane);
+  const rules = await checkRules(
+    tx,
+    admission,
+    BigInt(admission.capMicrousd),
+    now,
+  );
+  if (rules !== undefined) return denied(rules);
 
-    await tx.insert(usageOperation).values({
-      id: operationId,
-      taskNamespace: admission.taskNamespace,
-      taskId: admission.taskId,
-      accountId: admission.accountId,
-      laneId: admission.laneId,
-      actorId: admission.actorId,
-      beneficiaryUserId: admission.beneficiaryUserId,
-      purpose: admission.purpose,
-      storyId: admission.storyId,
-      capability: admission.capability,
-      routeId: admission.routeId,
-      routeVersion: admission.routeVersion,
-      providerId: admission.providerId,
-      modelId: admission.modelId,
-      priceDigest: admission.priceDigest,
-      admissionDigest,
-      scopeRevisions: admission.scopeRevisions,
-      executionBinding: {
-        executionInvocationId: admission.executionInvocationId,
-      },
-      capMicrousd: BigInt(admission.capMicrousd),
-      maxPhysicalDispatches: admission.maxPhysicalDispatches,
-      expiresAt: admission.expiresAt,
-      createdAt: now,
-    });
-    return { status: 'opened', operationId };
+  await tx.insert(usageOperation).values({
+    id: operationId,
+    taskNamespace: admission.taskNamespace,
+    taskId: admission.taskId,
+    accountId: admission.accountId,
+    laneId: admission.laneId,
+    actorId: admission.actorId,
+    beneficiaryUserId: admission.beneficiaryUserId,
+    purpose: admission.purpose,
+    storyId: admission.storyId,
+    capability: admission.capability,
+    routeId: admission.routeId,
+    routeVersion: admission.routeVersion,
+    providerId: admission.providerId,
+    modelId: admission.modelId,
+    priceDigest: admission.priceDigest,
+    admissionDigest,
+    scopeRevisions: admission.scopeRevisions,
+    executionBinding: {
+      executionInvocationId: admission.executionInvocationId,
+    },
+    capMicrousd: BigInt(admission.capMicrousd),
+    maxPhysicalDispatches: admission.maxPhysicalDispatches,
+    expiresAt: admission.expiresAt,
+    createdAt: now,
   });
+  return { status: 'opened', operationId };
 }
 
 /* ---------- T1: reserve one physical attempt ---------- */
@@ -622,6 +617,29 @@ export async function reserveAttempt(
   bindingInput: AttemptBinding,
   quoteInput: Quote,
 ): Promise<ReserveResult> {
+  const parsed = parseReserve(operationId, bindingInput, quoteInput);
+  if ('status' in parsed) return parsed;
+  return committedValue<ReserveResult, Failure>(
+    await financeTransaction(db, (tx, fin) =>
+      reserveIn(tx, fin, context, parsed, undefined),
+    ),
+  );
+}
+
+export interface ParsedReserve {
+  readonly operationId: string;
+  readonly binding: AttemptBinding;
+  readonly quote: Quote;
+  readonly quoteDigest: string;
+  readonly attemptId: string;
+}
+
+/** Validation before any transaction opens; the same parse serves both entry points. */
+export function parseReserve(
+  operationId: string,
+  bindingInput: AttemptBinding,
+  quoteInput: Quote,
+): ParsedReserve | Refusal {
   const binding = attemptBindingSchema.safeParse(bindingInput);
   const quote = quoteSchema.safeParse(quoteInput);
   if (
@@ -631,98 +649,115 @@ export async function reserveAttempt(
   ) {
     return denied('invalid_input');
   }
-  const bindingData = binding.data;
-  const quoteData = quote.data;
-  const quoteDigest = canonicalDigest(quoteData);
+  return {
+    operationId,
+    binding: binding.data,
+    quote: quote.data,
+    quoteDigest: canonicalDigest(quote.data),
+    attemptId: randomUUID(),
+  };
+}
+
+/** Transaction-scoped T1: every refusal is returned before the first write. */
+export async function reserveIn(
+  tx: Tx,
+  fin: FinanceLock,
+  context: TrustedContext,
+  input: ParsedReserve,
+  run: RunRef | undefined,
+): Promise<ReserveResult> {
+  assertActive(fin, tx);
+  const { operationId, quoteDigest, attemptId } = input;
+  const bindingData = input.binding;
+  const quoteData = input.quote;
   const bound = BigInt(quoteData.boundMicrousd);
-  const attemptId = randomUUID();
+  const now = await sampleNow(tx);
 
-  return runTransaction<ReserveResult>(db, async (tx) => {
-    await lockFinance(tx);
-    const now = await sampleNow(tx);
-
-    const row = await findOperationById(tx, operationId);
-    if (row === undefined) return denied('operation_missing');
-    const lane = await findLane(tx, row.laneId);
-    if (lane === undefined) return denied('lane_missing');
-
-    // Exact replay is decided before any current-state check and adds no count.
-    const prior = await findAttemptByKey(
-      tx,
-      row.id,
-      bindingData.physicalDispatchKey,
-    );
-    if (prior !== undefined) {
-      return sameReservationFacts(prior, {
-        binding: bindingData,
-        quote: quoteData,
-        wireDigest: quoteData.wireDigest,
-        quoteDigest,
-      })
-        ? {
-            status: 'sameReservation',
-            attemptId: prior.id,
-            ordinal: prior.ordinal,
-          }
-        : { status: 'conflict' };
-    }
-
-    const mismatch = bindingMatches(
-      row,
-      lane,
-      bindingData,
-      quoteData,
-      quoteDigest,
-    );
+  const row = await findOperationById(tx, operationId);
+  if (row === undefined) return denied('operation_missing');
+  if (run !== undefined) {
+    const mismatch = requireRun(row, run);
     if (mismatch !== undefined) return denied(mismatch);
-    const admission = admissionOf(row);
-    if (admission === undefined) return denied('operation_integrity');
-    if (row.closedToNewAt !== null) return denied('operation_closed');
-    if (!(await isAfter(tx, row.expiresAt, now)))
-      return denied('operation_expired');
-    if (!(await isAfter(tx, quoteData.expiresAt, now))) {
-      return denied('quote_expired');
-    }
-    const authority = await checkAuthority(
-      tx,
-      context,
-      admission,
-      bindingData,
-      now,
-    );
-    if (authority !== undefined) return denied(authority);
-    const gate = await checkAccountAndLane(tx, row.accountId, row.laneId, row);
-    if (gate !== undefined) return denied(gate);
-    const rules = await checkRules(tx, admission, 0n, now);
-    if (rules !== undefined) return denied(rules);
+  }
+  const lane = await findLane(tx, row.laneId);
+  if (lane === undefined) return denied('lane_missing');
 
-    const totals = await readTotals(tx, row.id);
-    if (totals === undefined) return denied('operation_missing');
-    if (bound > totals.unreserved) return denied('cap_exceeded');
-    const attempts = await listAttempts(tx, row.id);
-    if (attempts.length >= row.maxPhysicalDispatches) {
-      return denied('dispatch_limit');
-    }
-    const ordinal = attempts.length + 1;
-
-    await tx.insert(usageAttempt).values({
-      id: attemptId,
-      operationId: row.id,
-      laneId: row.laneId,
-      logicalAttemptId: bindingData.logicalAttemptId,
-      physicalDispatchKey: bindingData.physicalDispatchKey,
-      executionBinding: bindingData.execution,
+  // Exact replay is decided before any current-state check and adds no count.
+  const prior = await findAttemptByKey(
+    tx,
+    row.id,
+    bindingData.physicalDispatchKey,
+  );
+  if (prior !== undefined) {
+    return sameReservationFacts(prior, {
+      binding: bindingData,
+      quote: quoteData,
       wireDigest: quoteData.wireDigest,
       quoteDigest,
-      quoteEvidence: quoteData,
-      reservedMicrousd: bound,
-      ordinal,
-      createdAt: now,
-      quoteExpiresAt: quoteData.expiresAt,
-      state: 'reserved',
-    });
-    return { status: 'reserved', attemptId, ordinal };
+    })
+      ? {
+          status: 'sameReservation',
+          attemptId: prior.id,
+          ordinal: prior.ordinal,
+        }
+      : { status: 'conflict' };
+  }
+
+  const mismatch = bindingMatches(
+    row,
+    lane,
+    bindingData,
+    quoteData,
+    quoteDigest,
+  );
+  if (mismatch !== undefined) return denied(mismatch);
+  const admission = admissionOf(row);
+  if (admission === undefined) return denied('operation_integrity');
+  if (row.closedToNewAt !== null) return denied('operation_closed');
+  if (!(await isAfter(tx, row.expiresAt, now)))
+    return denied('operation_expired');
+  if (!(await isAfter(tx, quoteData.expiresAt, now))) {
+    return denied('quote_expired');
+  }
+  const authority = await checkAuthority(
+    tx,
+    context,
+    admission,
+    bindingData,
+    now,
+  );
+  if (authority !== undefined) return denied(authority);
+  const gate = await checkAccountAndLane(tx, row.accountId, row.laneId, row);
+  if (gate !== undefined) return denied(gate);
+  const rules = await checkRules(tx, admission, 0n, now);
+  if (rules !== undefined) return denied(rules);
+
+  const totals = await readTotals(tx, row.id);
+  if (totals === undefined) return denied('operation_missing');
+  if (bound > totals.unreserved) return denied('cap_exceeded');
+  const attempts = await listAttempts(tx, row.id);
+  if (attempts.length >= row.maxPhysicalDispatches) {
+    return denied('dispatch_limit');
+  }
+  const ordinal = attempts.length + 1;
+
+  await tx.insert(usageAttempt).values({
+    id: attemptId,
+    operationId: row.id,
+    laneId: row.laneId,
+    logicalAttemptId: bindingData.logicalAttemptId,
+    physicalDispatchKey: bindingData.physicalDispatchKey,
+    executionBinding: bindingData.execution,
+    wireDigest: quoteData.wireDigest,
+    quoteDigest,
+    quoteEvidence: quoteData,
+    reservedMicrousd: bound,
+    ordinal,
+    createdAt: now,
+    quoteExpiresAt: quoteData.expiresAt,
+    state: 'reserved',
   });
+  return { status: 'reserved', attemptId, ordinal };
 }
 
 /* ---------- Reserved-only release and owner close ---------- */
@@ -790,12 +825,89 @@ export async function releaseReservedAttempt(
   if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
 }
 
+export type ReleaseReservedResult =
+  | { readonly status: 'released'; readonly attemptId: string }
+  | {
+      readonly status: 'denied';
+      readonly reason: DenyReason | 'attempt_missing' | 'not_reserved';
+    };
+
+/**
+ * Release one unsent reservation inside the caller's transaction. The attempt row
+ * is locked and must still be `reserved`; committed and uncertain rows and a
+ * replay are refused with no write. Every refusal is returned before the write.
+ */
+export async function releaseReservedIn(
+  tx: Tx,
+  fin: FinanceLock,
+  run: RunRef | undefined,
+  attemptId: string,
+  reason: string,
+): Promise<ReleaseReservedResult> {
+  assertActive(fin, tx);
+  if (
+    !z.uuid().safeParse(attemptId).success ||
+    !reasonText.safeParse(reason).success
+  ) {
+    return denied('invalid_input');
+  }
+  const now = await sampleNow(tx);
+  const [attempt] = await tx
+    .select()
+    .from(usageAttempt)
+    .where(eq(usageAttempt.id, attemptId))
+    .for('update');
+  if (attempt === undefined)
+    return { status: 'denied', reason: 'attempt_missing' };
+  if (attempt.state !== 'reserved') {
+    return { status: 'denied', reason: 'not_reserved' };
+  }
+  const operation = await findOperationById(tx, attempt.operationId);
+  if (operation === undefined) return denied('operation_missing');
+  if (run !== undefined) {
+    const mismatch = requireRun(operation, run);
+    if (mismatch !== undefined) return denied(mismatch);
+  }
+  const lane = await findLane(tx, operation.laneId);
+  if (lane === undefined) return denied('lane_missing');
+  const releaseDigest = canonicalDigest({ version: 1, attemptId, reason });
+  await releaseReservedAttempt(
+    tx,
+    operation,
+    lane,
+    attempt,
+    releaseDigest,
+    now,
+  );
+  return { status: 'released', attemptId };
+}
+
 export async function closeOperation(
   db: Db,
   trusted: TrustedClose,
   operationId: string,
   reason: string,
 ): Promise<CloseResult> {
+  const parsed = parseClose(trusted, operationId, reason);
+  if ('status' in parsed) return parsed;
+  return committedValue<CloseResult, Failure>(
+    await financeTransaction(db, (tx, fin) => closeIn(tx, fin, parsed)),
+  );
+}
+
+export interface ParsedClose {
+  readonly trusted: TrustedClose;
+  readonly operationId: string;
+  readonly reason: string;
+  readonly closeDigest: string;
+}
+
+/** Validation before any transaction opens; the same parse serves both entry points. */
+export function parseClose(
+  trusted: TrustedClose,
+  operationId: string,
+  reason: string,
+): ParsedClose | Refusal {
   const text = reasonText.safeParse(reason);
   if (
     !text.success ||
@@ -805,66 +917,72 @@ export async function closeOperation(
   ) {
     return denied('invalid_input');
   }
-  const closeDigest = canonicalDigest({
-    version: 1,
+  return {
+    trusted,
     operationId,
-    expectedBindingDigest: trusted.expectedBindingDigest,
     reason,
-  });
+    closeDigest: canonicalDigest({
+      version: 1,
+      operationId,
+      expectedBindingDigest: trusted.expectedBindingDigest,
+      reason,
+    }),
+  };
+}
 
-  return runTransaction<CloseResult>(db, async (tx) => {
-    await lockFinance(tx);
-    const now = await sampleNow(tx);
+/** Transaction-scoped close: refusals are returned before the first write. */
+export async function closeIn(
+  tx: Tx,
+  fin: FinanceLock,
+  input: ParsedClose,
+): Promise<CloseResult> {
+  assertActive(fin, tx);
+  const { trusted, operationId, reason, closeDigest } = input;
+  const now = await sampleNow(tx);
 
-    const row = await findOperationById(tx, operationId);
-    if (row === undefined) return denied('operation_missing');
-    const owner = z
-      .strictObject({ executionInvocationId: z.uuid() })
-      .safeParse(row.executionBinding);
-    if (!owner.success) return denied('operation_integrity');
-    // Only the owning fresh invocation closes; observers cannot.
-    if (owner.data.executionInvocationId !== trusted.executionInvocationId) {
-      return denied('not_owner');
-    }
-    if (
-      canonicalDigest(row.executionBinding) !== trusted.expectedBindingDigest
-    ) {
-      return { status: 'conflict' };
-    }
-    if (row.closedToNewAt !== null) {
-      return row.closeDigest === closeDigest
-        ? { status: 'sameClose', operationId: row.id }
-        : { status: 'conflict' };
-    }
-    const lane = await findLane(tx, row.laneId);
-    if (lane === undefined) return denied('lane_missing');
+  const row = await findOperationById(tx, operationId);
+  if (row === undefined) return denied('operation_missing');
+  const owner = z
+    .strictObject({ executionInvocationId: z.uuid() })
+    .safeParse(row.executionBinding);
+  if (!owner.success) return denied('operation_integrity');
+  // Only the owning fresh invocation closes; observers cannot.
+  if (owner.data.executionInvocationId !== trusted.executionInvocationId) {
+    return denied('not_owner');
+  }
+  if (canonicalDigest(row.executionBinding) !== trusted.expectedBindingDigest) {
+    return { status: 'conflict' };
+  }
+  if (row.closedToNewAt !== null) {
+    return row.closeDigest === closeDigest
+      ? { status: 'sameClose', operationId: row.id }
+      : { status: 'conflict' };
+  }
+  const lane = await findLane(tx, row.laneId);
+  if (lane === undefined) return denied('lane_missing');
 
-    const closed = await tx
-      .update(usageOperation)
-      .set({ closedToNewAt: now, closeReason: reason, closeDigest })
-      .where(
-        and(
-          eq(usageOperation.id, row.id),
-          isNull(usageOperation.closedToNewAt),
-        ),
-      )
-      .returning({ id: usageOperation.id });
-    if (closed.length !== 1) throw new Rollback({ status: 'conflict' });
+  const closed = await tx
+    .update(usageOperation)
+    .set({ closedToNewAt: now, closeReason: reason, closeDigest })
+    .where(
+      and(eq(usageOperation.id, row.id), isNull(usageOperation.closedToNewAt)),
+    )
+    .returning({ id: usageOperation.id });
+  if (closed.length !== 1) throw new Rollback({ status: 'conflict' });
 
-    // Only reserved (never sent) rows are released; committed and uncertain
-    // attempts keep their pending bound.
-    const reserved = (await listAttempts(tx, row.id)).filter(
-      (attempt) => attempt.state === 'reserved',
-    );
-    for (const attempt of reserved) {
-      await releaseReservedAttempt(tx, row, lane, attempt, closeDigest, now);
-    }
-    return {
-      status: 'closed',
-      operationId: row.id,
-      releasedAttempts: reserved.length,
-    };
-  });
+  // Only reserved (never sent) rows are released; committed and uncertain
+  // attempts keep their pending bound.
+  const reserved = (await listAttempts(tx, row.id)).filter(
+    (attempt) => attempt.state === 'reserved',
+  );
+  for (const attempt of reserved) {
+    await releaseReservedAttempt(tx, row, lane, attempt, closeDigest, now);
+  }
+  return {
+    status: 'closed',
+    operationId: row.id,
+    releasedAttempts: reserved.length,
+  };
 }
 
 /* ---------- Read-only inspection (public root) ---------- */
@@ -905,84 +1023,110 @@ export async function inspectOperation(
   locator: OperationLocator,
   scope: ReadScope,
 ): Promise<OperationInspection | null> {
+  const parsed = parseInspect(locator, scope);
+  if (parsed === null) return null;
+  const outcome = await financeTransaction(db, (tx, fin) =>
+    inspectIn(tx, fin, parsed),
+  );
+  return outcome.status === 'committed' ? outcome.value : null;
+}
+
+export interface ParsedInspect {
+  readonly where: OperationLocator;
+  readonly bound: ReadScope;
+}
+
+/** Validation before any transaction opens; `null` is the one bounded refusal. */
+export function parseInspect(
+  locator: OperationLocator,
+  scope: ReadScope,
+): ParsedInspect | null {
   const where = operationLocatorSchema.safeParse(locator);
   const bound = readScopeSchema.safeParse(scope);
   if (!where.success || !bound.success) return null;
-  const outcome = await runTransaction<{
-    readonly status: 'read';
-    readonly value: OperationInspection | null;
-  }>(db, async (tx) => {
-    await lockFinance(tx);
-    const row =
-      where.data.by === 'id'
-        ? await findOperationById(tx, where.data.operationId)
-        : await findOperationByTask(
-            tx,
-            where.data.taskNamespace,
-            where.data.taskId,
-          );
-    // Missing and unauthorized are the same bounded refusal.
-    if (
-      row === undefined ||
-      row.actorId !== bound.data.actorId ||
-      row.accountId !== bound.data.accountId ||
-      row.purpose !== bound.data.purpose
-    ) {
-      return { status: 'read', value: null };
-    }
-    const totals = await readTotals(tx, row.id);
-    const lane = await findLane(tx, row.laneId);
-    if (totals === undefined || lane === undefined) {
-      return { status: 'read', value: null };
-    }
-    const attempts = await listAttempts(tx, row.id);
-    const incidents = await listIncidents(tx, row.id);
-    const unresolved = (attemptId: string) =>
-      incidents.filter(
-        (item) =>
-          item.attemptId === attemptId &&
-          (!item.acknowledged ||
-            lane.lastResumeRevision <= item.holdLaneRevision),
-      );
-    const items = attempts.map((attempt) => {
-      const open = unresolved(attempt.id);
-      return {
-        attempt,
-        disposition: dispositionOf({
-          state: attempt.state,
-          conflict: open.some((item) => item.kind === 'conflict'),
-          unresolvedIncident: open.length > 0,
-        }),
-        held: open.length > 0,
-      };
-    });
-    const disposition = operationDisposition(
-      items.map((item) => item.disposition),
-      row.closedToNewAt !== null,
+  return { where: where.data, bound: bound.data };
+}
+
+/**
+ * An incident is resolved only when acknowledged and the lane has resumed past
+ * its hold revision. Inspection and publication clearance share this predicate.
+ */
+export const incidentUnresolved = (
+  incident: Pick<IncidentRow, 'acknowledged' | 'holdLaneRevision'>,
+  lane: Pick<LaneRow, 'lastResumeRevision'>,
+): boolean =>
+  !incident.acknowledged ||
+  lane.lastResumeRevision <= incident.holdLaneRevision;
+
+/** Transaction-scoped read-only inspection. */
+export async function inspectIn(
+  tx: Tx,
+  fin: FinanceLock,
+  input: ParsedInspect,
+): Promise<OperationInspection | null> {
+  assertActive(fin, tx);
+  const { where, bound } = input;
+  const row =
+    where.by === 'id'
+      ? await findOperationById(tx, where.operationId)
+      : await findOperationByTask(tx, where.taskNamespace, where.taskId);
+  // Missing and unauthorized are the same bounded refusal.
+  if (
+    row === undefined ||
+    row.actorId !== bound.actorId ||
+    row.accountId !== bound.accountId ||
+    row.purpose !== bound.purpose
+  ) {
+    return null;
+  }
+  const totals = await readTotals(tx, row.id);
+  const lane = await findLane(tx, row.laneId);
+  if (totals === undefined || lane === undefined) {
+    return null;
+  }
+  const attempts = await listAttempts(tx, row.id);
+  const incidents = await listIncidents(tx, row.id);
+  const unresolved = (attemptId: string) =>
+    incidents.filter(
+      (item) => item.attemptId === attemptId && incidentUnresolved(item, lane),
     );
-    const value = operationInspectionSchema.parse({
-      operationId: row.id,
-      taskNamespace: row.taskNamespace,
-      taskId: row.taskId,
-      closedToNew: row.closedToNewAt !== null,
-      held: items.some((item) => item.held),
-      totals: {
-        settledMicrousd: totals.settled.toString(),
-        pendingMicrousd: totals.pending.toString(),
-        unreservedMicrousd: totals.unreserved.toString(),
-        holdMicrousd: totals.hold.toString(),
-      },
-      disposition,
-      attempts: items.map(({ attempt, disposition: item }) => ({
-        attemptId: attempt.id,
-        physicalDispatchKey: attempt.physicalDispatchKey,
-        ordinal: attempt.ordinal,
+  const items = attempts.map((attempt) => {
+    const open = unresolved(attempt.id);
+    return {
+      attempt,
+      disposition: dispositionOf({
         state: attempt.state,
-        reservedMicrousd: attempt.reservedMicrousd.toString(),
-        disposition: item,
-      })),
-    });
-    return { status: 'read', value };
+        conflict: open.some((item) => item.kind === 'conflict'),
+        unresolvedIncident: open.length > 0,
+      }),
+      held: open.length > 0,
+    };
   });
-  return outcome.status === 'read' ? outcome.value : null;
+  const disposition = operationDisposition(
+    items.map((item) => item.disposition),
+    row.closedToNewAt !== null,
+  );
+  const value = operationInspectionSchema.parse({
+    operationId: row.id,
+    taskNamespace: row.taskNamespace,
+    taskId: row.taskId,
+    closedToNew: row.closedToNewAt !== null,
+    held: items.some((item) => item.held),
+    totals: {
+      settledMicrousd: totals.settled.toString(),
+      pendingMicrousd: totals.pending.toString(),
+      unreservedMicrousd: totals.unreserved.toString(),
+      holdMicrousd: totals.hold.toString(),
+    },
+    disposition,
+    attempts: items.map(({ attempt, disposition: item }) => ({
+      attemptId: attempt.id,
+      physicalDispatchKey: attempt.physicalDispatchKey,
+      ordinal: attempt.ordinal,
+      state: attempt.state,
+      reservedMicrousd: attempt.reservedMicrousd.toString(),
+      disposition: item,
+    })),
+  });
+  return value;
 }

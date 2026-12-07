@@ -1,0 +1,6 @@
+# Usage E2 native discrimination 01
+
+- Owner supplied publication receipt for `7a6a8edd2fdda2fc9f377064ab65b50dac997687` and native PostgreSQL 18.7 experiment output. No new architecture decision or implementation commission.
+- Observed 100k synthetic operations, cap-5 race with 16 clients: global lock 5, account-only deliberate negative 16, Serializable without retry 1 with 15 aborts. Split held projection matched 21 sampled predicates and produced ~7.3x projection-only throughput at 1 and 8 clients; original 24-client case aborted on lock timeout, split completed 453 transactions with no failure. Raw receipt preserved in Usage dossier; author did not rerun native SQL.
+- Proposed priority: optimize work under retained global finance lock before distributed lock design; actual lifetime and dense-history settled sum remain open. No product source/canon changes. Incident isolation proposal preserves all unresolved expense, per-operation custody, systemic lane stop and existing H-DUR-04 restrictions; material scope/threshold/clearance decisions remain open.
+- Next: extended 1M-operation native discriminator, then actual W6-04 joined composition qualification/performance and counterpart seam reconciliation. Wave VI not blocked. Local dirty paths unobserved by author.

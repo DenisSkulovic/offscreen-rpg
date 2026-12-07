@@ -169,6 +169,13 @@ async function launch(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
   );
   if (created.kind === 'invalid-input')
     return { kind: 'invalid-input', issues: created.issues };
+  if (created.kind === 'invalid-settings')
+    return {
+      kind: 'invalid-input',
+      issues: created.issues.map(
+        (issue) => `story.creativeSettings: ${issue.code}`,
+      ),
+    };
   if (created.kind === 'not-available') return NOT_AVAILABLE;
   if (created.kind === 'operation-conflict') return OPERATION_CONFLICT;
   if (created.kind !== 'created')

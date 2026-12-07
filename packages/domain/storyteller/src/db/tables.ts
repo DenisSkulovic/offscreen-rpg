@@ -16,7 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /*
- * Storyteller persistence (seven relations): profiles with immutable revisions
+ * Storyteller persistence (eight relations): profiles with immutable revisions
  * (STO E1 §3 shape, revision bodies per STO E2 §2) and Mastra versioned skills.
  * There is no current-head column: the head is the highest `revision` of a
  * profile, read under the root lock. Every foreign key is RESTRICT; nothing is
@@ -68,6 +68,7 @@ export const storytellerProfileRevision = pgTable(
     body: text('body').notNull(),
     bodySha256: text('body_sha256').notNull(),
     presentation: jsonb('presentation').notNull().default({}),
+    creativeDefaults: jsonb('creative_defaults'),
     createdBy: text('created_by').notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -112,6 +113,10 @@ export const storytellerProfileRevision = pgTable(
     check(
       'storyteller_profile_revision_created_by_check',
       sql`char_length(${t.createdBy}) between 1 and 256`,
+    ),
+    check(
+      'storyteller_profile_revision_creative_defaults_check',
+      sql`${t.creativeDefaults} is null or jsonb_typeof(${t.creativeDefaults}) = 'object'`,
     ),
   ],
 );
@@ -276,6 +281,63 @@ export const storytellerProfileRevisionSkill = pgTable(
       .onUpdate('restrict'),
     index('storyteller_profile_revision_skill_skill_version_id_idx').on(
       t.skillVersionId,
+    ),
+  ],
+);
+
+/** Immutable built-in profile release keyed by monotonic source sequence per root. */
+export const storytellerBuiltinRelease = pgTable(
+  'storyteller_builtin_release',
+  {
+    profileId: uuid('profile_id').notNull(),
+    sourceSequence: integer('source_sequence').notNull(),
+    manifestDigest: text('manifest_digest').notNull(),
+    revisionId: uuid('revision_id').notNull(),
+    operator: text('operator').notNull(),
+    sourceRef: text('source_ref'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'storyteller_builtin_release_pkey',
+      columns: [t.profileId, t.sourceSequence],
+    }),
+    foreignKey({
+      name: 'storyteller_builtin_release_profile_id_fkey',
+      columns: [t.profileId],
+      foreignColumns: [storytellerProfile.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    foreignKey({
+      name: 'storyteller_builtin_release_profile_revision_fkey',
+      columns: [t.profileId, t.revisionId],
+      foreignColumns: [
+        storytellerProfileRevision.profileId,
+        storytellerProfileRevision.id,
+      ],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    index('storyteller_builtin_release_profile_id_revision_id_idx').on(
+      t.profileId,
+      t.revisionId,
+    ),
+    check(
+      'storyteller_builtin_release_source_sequence_check',
+      sql`${t.sourceSequence} between 1 and 2147483646`,
+    ),
+    check(
+      'storyteller_builtin_release_manifest_digest_check',
+      hex64('manifest_digest'),
+    ),
+    check(
+      'storyteller_builtin_release_operator_check',
+      sql`char_length(${t.operator}) between 1 and 256`,
+    ),
+    check(
+      'storyteller_builtin_release_source_ref_check',
+      sql`${t.sourceRef} is null or char_length(${t.sourceRef}) between 1 and 256`,
     ),
   ],
 );

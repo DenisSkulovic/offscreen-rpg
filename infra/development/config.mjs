@@ -26,6 +26,13 @@ import {
   validateIdentity,
   waitForApi,
 } from './host-identity.mjs';
+import {
+  observabilityIdentityAbsent,
+  readMetricsPassword,
+  setupObservabilityIdentity,
+  validateObservabilityIdentity,
+  validateObservabilityStructure,
+} from './observability-identity.mjs';
 
 export const DATABASE = 'game';
 export const SENTINEL = 'OFFSCREEN_CONFIG_OK';
@@ -42,9 +49,16 @@ const ROLE_FILES = {
   redisProbe: '.env.redis.probe',
   redisRuntime: '.env.redis.runtime',
   temporalPorts: '.env.temporal.ports',
+  observabilityPorts: '.env.observability.ports',
 };
+/** Initial Grafana admin credential: read by Compose and activation validation, never an emitted role. */
+const GRAFANA_ADMIN_FILE = '.env.observability.grafana';
+const GRAFANA_ADMIN_KEYS = [
+  'GF_SECURITY_ADMIN_USER',
+  'GF_SECURITY_ADMIN_PASSWORD',
+];
 /** Optional services admitted by `setupService`. */
-const SERVICES = ['redis', 'temporal'];
+const SERVICES = ['redis', 'temporal', 'observability'];
 /** Optional port metadata that a new optional port must not collide with (read-only; a service skips its own file). */
 const OPTIONAL_PORT_FILES = {
   '.env.redis.ports': ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
@@ -53,6 +67,11 @@ const OPTIONAL_PORT_FILES = {
     'COMPOSE_PROJECT_NAME',
     'TEMPORAL_PORT',
     'TEMPORAL_UI_PORT',
+  ],
+  '.env.observability.ports': [
+    'COMPOSE_PROJECT_NAME',
+    'OTLP_PORT',
+    'GRAFANA_PORT',
   ],
 };
 const REDIS_DIR = 'redis';
@@ -95,6 +114,7 @@ const FILE_KEYS = {
   redisProbe: ['REDISCLI_AUTH'],
   redisRuntime: ['CACHE_REDIS_URL'],
   temporalPorts: ['COMPOSE_PROJECT_NAME', 'TEMPORAL_PORT', 'TEMPORAL_UI_PORT'],
+  observabilityPorts: ['COMPOSE_PROJECT_NAME', 'OTLP_PORT', 'GRAFANA_PORT'],
 };
 const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
@@ -257,6 +277,7 @@ function otherOptionalPorts(root, project, own) {
  * Explicit setup of one optional service: absent destinations only, private role files, no Docker.
  * Redis passwords are generated here and written only to 0600 role files; the ACL holds hashes only.
  * Temporal dev has no credentials: only its project-bound ports file is written.
+ * Observability takes the OTLP port as `port` and the Grafana port as `uiPort`.
  */
 export function setupService(root, service, { port: requested, uiPort } = {}) {
   if (!SERVICES.includes(service))
@@ -264,6 +285,8 @@ export function setupService(root, service, { port: requested, uiPort } = {}) {
   const compose = readCompose(root);
   if (service === 'temporal')
     return setupTemporal(root, compose, requested, uiPort);
+  if (service === 'observability')
+    return setupObservability(root, compose, requested, uiPort);
   const redisPort = port(requested, 'redis port');
   if ([compose.web, compose.api, compose.pg].includes(redisPort))
     throw new Error('redis port must differ from the base ports');
@@ -349,6 +372,59 @@ function setupTemporal(root, compose, requested, requestedUi) {
     0o600,
   );
   return compose.values.COMPOSE_PROJECT_NAME;
+}
+
+/**
+ * Observability: scoped TLS identity, initial Grafana admin credential and, last, the ports file, so a
+ * failed setup never looks configured. Partial state stays private and refuses any later setup.
+ */
+function setupObservability(root, compose, requestedOtlp, requestedGrafana) {
+  const otlpPort = port(requestedOtlp, 'otlp port');
+  const grafanaPort = port(requestedGrafana, 'grafana port');
+  if (otlpPort === grafanaPort)
+    throw new Error('otlp port and grafana port must differ');
+  const selected = [otlpPort, grafanaPort];
+  if (selected.some((p) => [compose.web, compose.api, compose.pg].includes(p)))
+    throw new Error('observability ports must differ from the base ports');
+  const project = compose.values.COMPOSE_PROJECT_NAME;
+  const taken = otherOptionalPorts(
+    root,
+    project,
+    ROLE_FILES.observabilityPorts,
+  );
+  if (selected.some((p) => taken.includes(p)))
+    throw new Error(
+      'observability ports must differ from other optional ports',
+    );
+  const portsFile = join(root, ROLE_FILES.observabilityPorts);
+  const adminFile = join(root, GRAFANA_ADMIN_FILE);
+  if (
+    exists(portsFile) ||
+    exists(adminFile) ||
+    !observabilityIdentityAbsent(root)
+  )
+    throw new Error(
+      'observability state already exists; setup never overwrites or adopts it',
+    );
+  setupObservabilityIdentity(root, project);
+  writeExclusive(
+    adminFile,
+    serialize({
+      GF_SECURITY_ADMIN_USER: 'admin',
+      GF_SECURITY_ADMIN_PASSWORD: secret(),
+    }),
+    0o600,
+  );
+  writeExclusive(
+    portsFile,
+    serialize({
+      COMPOSE_PROJECT_NAME: project,
+      OTLP_PORT: otlpPort,
+      GRAFANA_PORT: grafanaPort,
+    }),
+    0o600,
+  );
+  return project;
 }
 
 function privateDir(path, label) {
@@ -549,6 +625,23 @@ function validateTemporalRole(values, compose) {
     throw new Error(`${name}: a Temporal port collides with a base port`);
 }
 
+/** Observability ports role shape: base configuration only, so recovery ignores other optional files. */
+function validateObservabilityRole(values, compose) {
+  const name = ROLE_FILES.observabilityPorts;
+  if (values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME)
+    throw new Error(
+      `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+    );
+  const ports = [
+    port(values.OTLP_PORT, 'OTLP_PORT'),
+    port(values.GRAFANA_PORT, 'GRAFANA_PORT'),
+  ];
+  if (ports[0] === ports[1])
+    throw new Error(`${name}: OTLP_PORT and GRAFANA_PORT must differ`);
+  if (ports.some((p) => [compose.web, compose.api, compose.pg].includes(p)))
+    throw new Error(`${name}: an observability port collides with a base port`);
+}
+
 /** Read and validate one role file. Error messages carry no values. */
 export function readRole(root, role) {
   if (!(role in ROLE_FILES)) throw new Error(`unknown role ${role}`);
@@ -605,6 +698,7 @@ export function readRole(root, role) {
   }
   if (role.startsWith('redis')) validateRedisRole(root, role, values, compose);
   if (role === 'temporalPorts') validateTemporalRole(values, compose);
+  if (role === 'observabilityPorts') validateObservabilityRole(values, compose);
   if (role === 'postgres') {
     if (
       new Set(Object.values(values)).size !== 3 ||
@@ -618,11 +712,77 @@ export function readRole(root, role) {
   return values;
 }
 
+/** Everything `up`, `restart` and app binding require: credentials, identity and collision admission. */
+function admitObservability(root) {
+  const ports = readRole(root, 'observabilityPorts');
+  const project = ports.COMPOSE_PROJECT_NAME;
+  const identity = validateObservabilityIdentity(realpathSync(root), project);
+  const admin = readPrivateNamed(root, GRAFANA_ADMIN_FILE, [
+    GRAFANA_ADMIN_KEYS,
+  ]);
+  if (
+    admin.GF_SECURITY_ADMIN_USER !== 'admin' ||
+    !SECRET.test(admin.GF_SECURITY_ADMIN_PASSWORD)
+  )
+    throw new Error(`${GRAFANA_ADMIN_FILE} is malformed`);
+  if (
+    admin.GF_SECURITY_ADMIN_PASSWORD === readMetricsPassword(realpathSync(root))
+  )
+    throw new Error(`${GRAFANA_ADMIN_FILE}: credentials must be independent`);
+  const taken = otherOptionalPorts(
+    root,
+    project,
+    ROLE_FILES.observabilityPorts,
+  );
+  if (
+    taken.includes(Number(ports.OTLP_PORT)) ||
+    taken.includes(Number(ports.GRAFANA_PORT))
+  )
+    throw new Error('observability port collides with another optional port');
+  return { ports, identity };
+}
+
+/**
+ * The three observability projections. `observabilityPorts` is structural (owned directory and lock
+ * only), `observabilityActivation` adds full activation admission and `observabilityClient` is the exact
+ * application exporter environment (paths only, never contents).
+ */
+const OBSERVABILITY_PROJECTIONS = {
+  observabilityPorts(root) {
+    const ports = readRole(root, 'observabilityPorts');
+    const { uid, gid } = validateObservabilityStructure(realpathSync(root));
+    return { ...ports, OBS_UID: uid, OBS_GID: gid };
+  },
+  observabilityActivation(root) {
+    const { ports, identity } = admitObservability(root);
+    return { ...ports, OBS_UID: identity.uid, OBS_GID: identity.gid };
+  },
+  observabilityClient(root) {
+    const { ports, identity } = admitObservability(root);
+    return {
+      OTEL_SDK_DISABLED: 'false',
+      OTEL_EXPORTER_OTLP_ENDPOINT: `https://127.0.0.1:${ports.OTLP_PORT}`,
+      DEPLOYMENT_ENVIRONMENT: 'development',
+      OTEL_EXPORTER_OTLP_CERTIFICATE: identity.paths.caCert,
+      OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE: identity.paths.clientCert,
+      OTEL_EXPORTER_OTLP_CLIENT_KEY: identity.paths.clientKey,
+    };
+  },
+};
+
+function frame(entries) {
+  return `${entries.map(([key, value]) => `${key}=${value}\0`).join('')}${SENTINEL}\0`;
+}
+
 /**
  * NUL-delimited KEY=value entries followed by the success sentinel. API and Web additionally receive
  * their derived host-identity entries (paths only, never contents) after the identity validates.
  */
 export function emit(root, role, { admit = false } = {}) {
+  if (Object.hasOwn(OBSERVABILITY_PROJECTIONS, role)) {
+    if (admit) throw new Error(`${role} takes no admit action`);
+    return frame(Object.entries(OBSERVABILITY_PROJECTIONS[role](root)));
+  }
   const values = readRole(root, role);
   if (role.startsWith('redis')) {
     const probe = readPrivateRole(root, 'redisProbe', [FILE_KEYS.redisProbe]);
@@ -663,7 +823,7 @@ export function emit(root, role, { admit = false } = {}) {
     });
     entries = [...entries, ...Object.entries(derivedEnv(root, role))];
   }
-  return `${entries.map(([key, value]) => `${key}=${value}\0`).join('')}${SENTINEL}\0`;
+  return frame(entries);
 }
 
 /** Explicit upgrade action: all five roles must already agree on the new shape; nothing is rewritten. */
@@ -718,6 +878,18 @@ if (invoked) {
         uiPort: args[2],
       });
       console.log(`Created temporal configuration for project ${project}.`);
+    } else if (
+      command === 'setup-service' &&
+      args.length === 3 &&
+      args[0] === 'observability'
+    ) {
+      const project = setupService(root, 'observability', {
+        port: args[1],
+        uiPort: args[2],
+      });
+      console.log(
+        `Created observability configuration for project ${project}.`,
+      );
     } else if (command === 'host-identity' && args.length === 0) {
       const project = initializeHostIdentity(root);
       console.log(`Initialized host identity for project ${project}.`);
@@ -731,7 +903,7 @@ if (invoked) {
       process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts> [admit]',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts> [admit] | emit <observabilityPorts|observabilityActivation|observabilityClient>',
       );
     }
   } catch (error) {

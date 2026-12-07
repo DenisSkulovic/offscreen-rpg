@@ -1,6 +1,6 @@
 # MONO-D01-07 | Source map
 
-Verified at `main` `5bf9111b79002357d1065300a83e5a0db499ac20` (clean). `module-graph.mjs` 1,593 lines, `module-graph-core.mjs` 194, `module-graph.test.mjs` 1,247, `host-domain-imports.mjs` 113 (+ test 61).
+Verified at `main` `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00` (clean). `module-graph.mjs` is unchanged since `5bf9111b7` (1,593 lines), as are `module-graph-core.mjs` (194), `module-graph.test.mjs` (1,247) and `host-domain-imports.mjs` (113, test 61). The §6.3 line numbers below still match.
 
 ## Parity ledger
 
@@ -13,11 +13,11 @@ Each row needs a fixture pair (positive, negative) against the production config
 | `unknown-workspace-package` (960) | `no-unresolvable` | `@offscreen/<missing>` |
 | `unknown-export-subpath` (1015) | `no-unresolvable` | non-exported subpath |
 | `unresolved-relative` (1084, warning) | `no-unresolvable` | missing relative target |
-| `parse-failed` (264) | depcruise parse failure | D01-05 T06 result; if depcruise only warns the row cannot close |
-| `package-dependency-cycle` (325), `package-source-cycle` (339), `domain-runtime-cycle` (362) | `no-cycle` | file cycle and cross-package cycle through distinct files |
+| `parse-failed` (264) | syntax owned by tsc/ESLint; analyzer execution fail-closed | D01-05 P5 accepted that neither analyzer rejects recoverable syntax; preserve actual failure handling |
+| `package-dependency-cycle` (325), `package-source-cycle` (339), `domain-runtime-cycle` (362) | Branch B SCC residual for the package cycles; native `no-cycle` for file cycles | manifest cycle and cross-package cycle through distinct files; retain incumbent runtime-edge semantics |
 | `package-type-only-cycle` (368), `domain-type-only-cycle` (374) | drop | `tsPreCompilationDeps false`; verify fixture: a type-only cycle is not reported |
-| `forbidden-db-workspace-dependency` (736), `forbidden-db-domain-source-import` (987) | `db-package-leaf` | manifest edge and source edge from `packages/foundation/db/src` |
-| `forbidden-db-export-subpath` (761), `forbidden-retired-db-import` (969) | `no-unresolvable` + `db-subpaths` | each subpath of `RETIRED_DB_EXPORT_SUBPATHS` (13) refused |
+| `forbidden-db-workspace-dependency` (736), `forbidden-db-domain-source-import` (987) | `db-package-leaf` and existing-suite DB manifest assertion | manifest-only declaration (all four fields; config only dev) and source edge from `packages/foundation/db/src` |
+| `forbidden-db-export-subpath` (761), `forbidden-retired-db-import` (969) | manifest export-key assertion + `db-subpaths` and existing workspace-specific `no-unresolvable` error | extra export alias even without source imports; each retired DB subpath refused; root/migrate positive |
 | `forbidden-migration-tool-runtime-closure` (892) | `no-import-tool` | runtime to `tools/db-migrations` |
 | `forbidden-sql-free-closure` (874) | `sql-free`, `browser-no-server`, `schemas-pure` | `@offscreen/entitlements` and web closure; the authn root false positive absent |
 | `forbidden-persistence-leaf-dependency` (785), `forbidden-persistence-leaf-source-import` (824) | drop (packages gone) | verify `identity-persistence`, `story-persistence` absent; names in `retired-identity` |
@@ -31,7 +31,7 @@ Also compare the constants that feed these codes (`FORBIDDEN_SQL_CLOSURE_PACKAGE
 
 | Path | Line | Fact | Disposition |
 |---|---|---|---|
-| `package.json` | 36-39 | four `repo:module-graph*`/`repo:host-domain-imports*` scripts | remove; add to `FORBIDDEN_ROOT_KEYS` (`root-command-surface.test.mjs`) |
+| `package.json` | 35-38 | four `repo:module-graph*`/`repo:host-domain-imports*` scripts | remove; add to `FORBIDDEN_ROOT_KEYS` (`root-command-surface.test.mjs`, now line 38) |
 | `scripts/repo-tools/module-graph.mjs` | 20, 587 | imports `stripComments` from `host-domain-imports.mjs`, used by `collectRequireSpecifiers` | Branch B moves the helper (10 lines) into the reduced script |
 | `.agents/rules/architecture-boundaries.md` | 12 | direction "enforced by lint and `pnpm repo:module-graph`" | rewrite to the laws `lint:deps` enforces |
 | same | 111 | "activation work (not yet done, because no `web/*` package exists)" | stale; replace with the current web-family state |
@@ -42,8 +42,10 @@ Also compare the constants that feed these codes (`FORBIDDEN_SQL_CLOSURE_PACKAGE
 | `scripts/repo-tools/README.md` | 3, 29, 31 | `module-graph.mjs` description; AC08 and AC-M01 receipts | rewrite L3; delete the two obsolete receipts (history is in Git) |
 | `ENGINEERING.md` | 92 | "dependency-cruiser becomes ... current commands below remain source-present" | rewrite to the landed state |
 
-Open packets naming the tool as proof at planning (census only, not edited here): `work/changes/open/wave-v-writer/` (README L64, 79, 105, 200, 460; wvw-02, wvw-04, wvw-07, wvw-08 PROOF G01), `work/changes/open/wave-vi-first-playable/` (README L79; w6-04 CHANGE, TASKS T06, PROOF, SOURCE-MAP; w6-05 PROOF, TASKS). Historical records (archive, ledger, sessions, committee and archived design files) stay as they are.
+Current consumer evidence, main `7c896c717` includes Wave VI target `fb25d854f73d4f753b244bd7357ea041933ae6cb`: W6-01, W6-02, W6-04, W6-05 and W6-07b joined; previously identified remaining G01 consumers W6-03, W6-06, W6-07 and W6-08. Administration A is uncommissioned. T05 refreshes actual refs and open-packet census; the Wave VI owner acknowledged migration but has not released retirement. Other owners edit their own packets. Historical records stay as they are.
+
+CI `.github/workflows/code.yml` `Dependency rule error gate`: the old `pnpm -s lint:deps --output-type json` forwards to a single native command only. T06 replaces it with a direct `pnpm exec depcruise` invocation matching the existing native globs and config, with the same `jq` guard; the compound ordinary command and fixtures still run in their existing steps.
 
 ## Restricted subpaths
 
-At the base `module-graph.mjs` has no `RESTRICTED_SUBPATH_IMPORTERS` (W6-04 T06 adds `@offscreen/usage/composition` for `story-play` and `usage`). T03 re-greps at dispatch.
+Main `7c896c717` includes W6-04 and W6-07b source. The actual `module-graph.mjs` has `RESTRICTED_SUBPATH_IMPORTERS`. `packages/commerce/usage/package.json` exports `./composition` as `./dist/src/composition/index.js`; the permitted importer workspace paths are `packages/domain/story-play/` and `packages/commerce/usage/`. `packages/foundation/temporal-payloads/package.json` exports `./testing` as `./dist/testing.js`. The native config has not carried these yet. Carry both in T03 using actual resolved-path fixture evidence. Wave VI owns complementary ESLint composition (both allowed packages), `observeAttempt`, server-only Temporal classification and its domain/workflow rules.

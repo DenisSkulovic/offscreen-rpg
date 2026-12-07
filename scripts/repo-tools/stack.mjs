@@ -8,7 +8,6 @@ import { runTrackedEntrypoint } from '../../infra/monitoring/operation-entrypoin
 import { collectDefaultProbes, CONTEXT_NAME } from './stack-preflight.mjs';
 import { buildStackPlan } from './stack-lifecycle.mjs';
 import { assessStackHealth, EXPECTED_IMPORT_ROOTS } from './stack-health.mjs';
-import { APP_PHASES, emitStackProgress, shouldUseStackDashboard, runStackDashboard } from './stack-dashboard.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const EDGE_LOCK_SCRIPT = resolve(REPO_ROOT, 'infra/environments/release/edge-route-lock.sh');
@@ -23,11 +22,10 @@ export function runPlannedCommand(command, input, runner) {
   if (!plan.ok) {
     return { ...plan, ran: [] };
   }
-  if (command === 'up') emitStackProgress({ type: 'plan', phases: [...(input.observation.clusterPresent ? [] : ['cluster']), 'platform', ...APP_PHASES] });
   /** @type {string[][]} */
   const ran = [];
   for (const argv of plan.commands) {
-    const result = runner(argv, { planned: true });
+    const result = runner(argv);
     ran.push(argv);
     if (result.status !== 0) {
       const detail = (result.stderr ?? '').trim() || `${argv.join(' ')} failed`;
@@ -100,52 +98,6 @@ export function migrationStatusFromJobRead(observation) {
     return 'absent';
   }
   return migrationFromJobJson(JSON.stringify(observation.object));
-}
-
-/**
- * Warm stack up observation: migration Job via common read; fixture-reader logs when available.
- * @param {(argv: string[]) => { status: number | null, stdout?: string, stderr?: string }} runner
- */
-export function readWarmStackObservation(runner) {
-  const platformRun = (command, args) => {
-    const result = runner([command, ...args]);
-    return {
-      ok: result.status === 0,
-      status: result.status,
-      stdout: result.stdout ?? '',
-      stderr: result.stderr ?? '',
-      timedOut: false,
-      missing: false,
-    };
-  };
-  const migrationObservation = readPlatformObject(
-    {
-      profileId: 'release',
-      resource: 'job',
-      name: 'game-migrate',
-      namespace: 'lab-edge',
-    },
-    { run: platformRun },
-  );
-  const migration = migrationStatusFromJobRead(migrationObservation);
-  const contextArgs = ['kubectl', '--context', CONTEXT_NAME];
-  const fixtureLog = runner([
-    ...contextArgs,
-    '-n',
-    'lab-edge',
-    'logs',
-    'job/release-fixture-reader',
-    '--tail=40',
-  ]);
-  const importRoots =
-    fixtureLog.status === 0 && fixtureLog.stdout
-      ? importRootsFromBootstrapLog(fixtureLog.stdout)
-      : null;
-  return {
-    clusterPresent: true,
-    migration,
-    importRoots,
-  };
 }
 
 /**
@@ -261,26 +213,7 @@ export function readLiveStatusObservation(runner) {
   };
 }
 
-function defaultRunner(argv, { planned = false } = {}) {
-  if (planned) {
-    const started = Date.now();
-    const phase = argv[1]?.endsWith('platform.mjs') ? 'Platform services' :
-      argv[1]?.endsWith('install.sh') ? 'Release application' :
-      argv[1]?.endsWith('/up.sh') ? 'Cluster startup' :
-      argv[1]?.endsWith('/destroy.sh') ? 'Cluster reset' : 'Owned resource operation';
-    const id = phase === 'Platform services' ? 'platform' : phase === 'Cluster startup' ? 'cluster' : null;
-    if (id) emitStackProgress({ type: 'start', id });
-    process.stderr.write('\n[release] ▶ ' + phase + '\n');
-    // Only plan-approved operations stream. JSON observations and secret reads stay captured.
-    const result = spawnSync(argv[0], argv.slice(1), {
-      stdio: ['ignore', 'inherit', 'inherit'], env: process.env,
-    });
-    const elapsed = ((Date.now() - started) / 1000).toFixed(1);
-    const ok = result.status === 0 && !result.error;
-    if (ok && id) emitStackProgress({ type: 'done', id });
-    process.stderr.write('[release] ' + (ok ? '✓ ' : '✗ ') + phase + ' (' + elapsed + 's)\n');
-    return { status: ok ? 0 : result.status || 1, stdout: '', stderr: ok ? '' : phase + ' failed; see live output above.' };
-  }
+function defaultRunner(argv) {
   const result = spawnSync(argv[0], argv.slice(1), {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -302,6 +235,12 @@ function defaultRunner(argv, { planned = false } = {}) {
  * }} [deps]
  */
 export async function runStackCliArgv(argv, deps = {}) {
+  if (argv[0] === 'up' || argv[0] === 'reset') {
+    console.error(
+      `Refusing stack ${argv[0]}: the legacy release stack is retired; use docs/runbooks/deployment-testing.md.`,
+    );
+    return { exitCode: 2 };
+  }
   const runner = deps.runner ?? defaultRunner;
   const collectProbes = deps.collectProbes ?? collectDefaultProbes;
   const spawn = deps.spawnSync ?? spawnSync;
@@ -334,20 +273,17 @@ export async function runStackCliArgv(argv, deps = {}) {
     console.log(JSON.stringify(report, null, 2));
     return { exitCode: 0 };
   }
-  if (command === 'up' || command === 'down' || command === 'reset') {
+  if (command === 'down') {
     const probes = await collectProbes();
     const clusterPresent = probes.ownedClusterExists === true;
-    const observation =
-      clusterPresent && command === 'up'
-        ? readWarmStackObservation(runner)
-        : {
-            clusterPresent,
-            migration: /** @type {'absent'} */ ('absent'),
-            importRoots: null,
-          };
+    const observation = {
+      clusterPresent,
+      migration: /** @type {'absent'} */ ('absent'),
+      importRoots: null,
+    };
     const runBody = () =>
       runPlannedCommand(
-        command,
+        'down',
         {
           probes,
           observation,
@@ -355,21 +291,18 @@ export async function runStackCliArgv(argv, deps = {}) {
         },
         runner,
       );
-    const result =
-      command === 'up' || command === 'down'
-        ? runTrackedEntrypoint(
-            `stack.${command}`,
-            () => {
-              const planned = runBody();
-              return {
-                exitCode: planned.exitCode ?? (planned.ok ? 0 : 1),
-                refused: planned.exitCode === 2,
-                planned,
-              };
-            },
-            { repoRoot: REPO_ROOT, ...deps.operationDeps },
-          ).planned
-        : runBody();
+    const result = runTrackedEntrypoint(
+      'stack.down',
+      () => {
+        const planned = runBody();
+        return {
+          exitCode: planned.exitCode ?? (planned.ok ? 0 : 1),
+          refused: planned.exitCode === 2,
+          planned,
+        };
+      },
+      { repoRoot: REPO_ROOT, ...deps.operationDeps },
+    ).planned;
     for (const message of result.messages ?? []) {
       console.error(message);
     }
@@ -380,7 +313,7 @@ export async function runStackCliArgv(argv, deps = {}) {
     }
     return { exitCode: result.exitCode ?? (result.ok ? 0 : 1) };
   }
-  console.error('Usage: stack.mjs up|status|down|reset [confirmation]');
+  console.error('Usage: stack.mjs status|down');
   return { exitCode: 2 };
 }
 
@@ -388,7 +321,5 @@ const modulePath = fileURLToPath(import.meta.url);
 const invokedAsScript =
   process.argv[1] !== undefined && resolve(process.argv[1]) === modulePath;
 if (invokedAsScript) {
-  const argv = process.argv.slice(2);
-  if (shouldUseStackDashboard(argv)) process.exitCode = await runStackDashboard(modulePath, argv);
-  else process.exitCode = (await runStackCliArgv(argv)).exitCode;
+  process.exitCode = (await runStackCliArgv(process.argv.slice(2))).exitCode;
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { register } from 'node:module';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
@@ -53,9 +54,12 @@ const METRIC_INTERVAL_MS = 15_000;
  * Backend outage loses telemetry and never affects the application.
  */
 export function startTelemetry(options: TelemetryOptions): Telemetry {
-  if (options.enabled !== true) return NOOP;
-  if (!options.endpoint)
+  if (options.enabled !== true) {
+    return NOOP;
+  }
+  if (!options.endpoint) {
     throw new Error('Telemetry is enabled without an endpoint.');
+  }
   let endpoint: URL;
   try {
     endpoint = new URL(options.endpoint);
@@ -66,38 +70,57 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
     throw new Error('Telemetry endpoint must be http or https.');
   }
   const ratio = options.sampleRatio ?? 0.1;
-  if (!(ratio >= 0 && ratio <= 1))
+  if (!(ratio >= 0 && ratio <= 1)) {
     throw new Error('Telemetry sample ratio must be within 0..1.');
+  }
 
   // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
   // instrumentation effective for modules loaded after this point.
-  if (options.esmHook !== false)
+  if (options.esmHook !== false) {
     register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
+  }
 
   const url = endpoint.origin;
   const traces = options.traces === true;
   const sdk = new NodeSDK({
+    // Explicit identity only: no host, process or environment-derived resource attributes.
+    autoDetectResources: false,
     resource: resourceFromAttributes({
       'service.name': options.serviceName,
+      'service.instance.id': randomUUID(),
       ...(options.deployment
         ? { 'deployment.environment.name': options.deployment }
         : {}),
     }),
     logRecordProcessors: [
       new BatchLogRecordProcessor({
-        exporter: new OTLPLogExporter({ url }),
+        exporter: new OTLPLogExporter({
+          url,
+          timeoutMillis: BATCH.exportTimeoutMillis,
+        }),
         ...BATCH,
       }),
     ],
     metricReaders: [
       new PeriodicExportingMetricReader({
-        exporter: new OTLPMetricExporter({ url }),
+        exporter: new OTLPMetricExporter({
+          url,
+          timeoutMillis: BATCH.exportTimeoutMillis,
+        }),
         exportIntervalMillis: METRIC_INTERVAL_MS,
         exportTimeoutMillis: BATCH.exportTimeoutMillis,
       }),
     ],
     spanProcessors: traces
-      ? [new BatchSpanProcessor(new OTLPTraceExporter({ url }), BATCH)]
+      ? [
+          new BatchSpanProcessor(
+            new OTLPTraceExporter({
+              url,
+              timeoutMillis: BATCH.exportTimeoutMillis,
+            }),
+            BATCH,
+          ),
+        ]
       : [],
     ...(traces ? { sampler: new TraceIdRatioBasedSampler(ratio) } : {}),
     instrumentations: [

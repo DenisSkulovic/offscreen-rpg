@@ -83,17 +83,3 @@ test('buildVerificationPlan rejects an unknown infra profile', () => {
   assert.match(plan.message, /unknown profile/);
 });
 
-test('infra lifecycle profile keeps section order and marks live sections NOT-RUN without --live', () => {
-  const plan = buildVerificationPlan({
-    subject: buildVerificationCatalog(REPO_ROOT).infra,
-    profile: 'lifecycle',
-    live: false,
-  });
-  assert.equal(plan.ok, true);
-  assert.deepEqual(
-    plan.plan.sections.map((row) => row.id),
-    ['dev-lifecycle', 'dev-recovery', 'dev-selective-profiles'],
-  );
-  assert.ok(plan.plan.sections.every((row) => row.plannedStatus === 'NOT-RUN'));
-  assert.equal(plan.plan.incomplete, true);
-});

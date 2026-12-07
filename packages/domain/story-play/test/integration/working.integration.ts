@@ -688,7 +688,11 @@ test('every provider error maps to its class; no host or absolute path appears',
   await assert.rejects(m().deleteFile('nothing.md'), FileNotFoundError);
   await assert.rejects(m().readdir('nowhere'), DirectoryNotFoundError);
   await assert.rejects(m().readdir('dir/file.md'), NotDirectoryError);
-  await assert.rejects(m().stat('nothing.md'), FileNotFoundError);
+  // stat's missing-file error is the ESM class Mastra's read-before-write check recognizes.
+  const { FileNotFoundError: MastraFileNotFoundError } = await import(
+    '@mastra/core/workspace'
+  );
+  await assert.rejects(m().stat('nothing.md'), MastraFileNotFoundError);
   for (const bad of ['../escape.md', 'a/../b.md', 'a\\b.md', 'a//b.md', '']) {
     await assert.rejects(m().writeFile(bad, 'x'), InvalidWorkingPathError, bad);
   }

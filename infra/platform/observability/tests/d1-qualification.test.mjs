@@ -1,0 +1,1819 @@
+// Offline proof of the P0 identity and admission predicates: temporary directories and stubbed
+// Git/engine/role/structure observations only. No daemon, app or native claim.
+/* global structuredClone */
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import { test } from 'node:test';
+import { fileURLToPath, URL, URLSearchParams } from 'node:url';
+
+import { projectName } from '../../../development/config.mjs';
+import {
+  checkAuthRefused,
+  checkLogMarker,
+  classifySeries,
+  COMMAND_OUTPUT_LIMIT,
+  commandRunner,
+  evaluateSample,
+  evaluateShutdown,
+  evaluateWireMatrix,
+  loopbackRequest,
+  parseArgs,
+  parseVector,
+  parseWireExport,
+  positiveProjection,
+  realObservers,
+  receiverArgv,
+  receiverConfig,
+  receiverConfigText,
+  RECORD_DIR,
+  RESPONSE_LIMIT,
+  run,
+  SERVICE_LIMIT_MIB,
+  SHUTDOWN_SEQUENCE,
+  summarizeSamples,
+  TTL_MS,
+  WIRE_CASES,
+  WIRE_FILE_LIMIT,
+  wireChildEnv,
+} from './d1-qualification.mjs';
+
+const SOURCE = 'a'.repeat(40);
+const TRIAL = 'b'.repeat(32);
+const DB_ID = 'c'.repeat(64);
+const NOW = 1_800_000_000_000;
+
+const absentDb = () => ({
+  composeIds: [],
+  namedIds: [],
+  volume: false,
+  network: false,
+  healthy: false,
+});
+const presentDb = () => ({
+  composeIds: [DB_ID],
+  namedIds: [DB_ID],
+  volume: true,
+  network: true,
+  healthy: true,
+});
+
+function fixture(t) {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'graf-d1-')));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const roots = { a: join(parent, 'a'), b: join(parent, 'b') };
+  mkdirSync(roots.a);
+  mkdirSync(roots.b);
+  const state = { now: NOW, git: {}, engine: {}, role: {}, structure: {} };
+  const ports = {
+    a: { web: 4100, api: 4101, postgres: 4102, otlp: 4103, grafana: 4104 },
+    b: { web: 4200, api: 4201, postgres: 4202, otlp: 4203, grafana: 4204 },
+  };
+  for (const [member, root] of Object.entries(roots)) {
+    state.git[root] = {
+      head: SOURCE,
+      detached: true,
+      clean: true,
+      registered: true,
+      commonDir: '/repo/.git',
+    };
+    state.role[root] = {
+      project: projectName(root),
+      context: 'default',
+      ports: ports[member],
+    };
+    state.structure[root] = {
+      db: absentDb(),
+      group: 'absent',
+      labeledResources: 0,
+      unknownHolder: false,
+      appListeners: false,
+    };
+  }
+  state.engine = {
+    daemonId: 'DAEMON:ONE',
+    host: 'unix:///var/run/docker.sock',
+    skipTlsVerify: false,
+    probe: '',
+  };
+  const deps = {
+    now: () => state.now,
+    observations: {
+      git: (root) => structuredClone(state.git[root]),
+      engine: () => structuredClone(state.engine),
+      role: (root) => structuredClone(state.role[root]),
+      structure: (root) => structuredClone(state.structure[root]),
+    },
+  };
+  const argv = (member, phase, wire) => [
+    '--root',
+    roots[member],
+    '--source',
+    SOURCE,
+    '--context',
+    'default',
+    '--trial',
+    TRIAL,
+    '--phase',
+    phase,
+    ...(wire === undefined ? [] : ['--wire-port', String(wire)]),
+  ];
+  const call = async (member, phase, wire) =>
+    (await run(argv(member, phase, wire), deps)).err.trim() || 'ok';
+  const file = (member, name = 'trial.json') =>
+    join(roots[member], RECORD_DIR, name);
+  return { parent, roots, state, deps, argv, call, file };
+}
+
+/** Both records enrolled, then the post-`dev:db` state: A owns a DB, both groups running. */
+async function enrolled(t) {
+  const f = fixture(t);
+  assert.equal(await f.call('a', 'enroll', 4300), 'ok');
+  assert.equal(await f.call('b', 'enroll', 0), 'ok');
+  writeFileSync(f.file('a', 'db-id'), `${DB_ID}\n`, { mode: 0o600 });
+  f.state.structure[f.roots.a].db = presentDb();
+  f.state.structure[f.roots.a].group = 'running';
+  f.state.structure[f.roots.b].group = 'running';
+  return f;
+}
+
+// An admitted phase ends here until its executor exists; it never reports success.
+const ADMITTED = 'refuse phase-not-implemented';
+
+function editRecord(f, member, edit) {
+  const record = JSON.parse(readFileSync(f.file(member), 'utf8'));
+  edit(record);
+  writeFileSync(f.file(member), `${JSON.stringify(record)}\n`);
+}
+
+test('argument grammar is exact', () => {
+  const base = [
+    '--root',
+    '/t/a',
+    '--source',
+    SOURCE,
+    '--context',
+    'default',
+    '--trial',
+    TRIAL,
+  ];
+  assert.equal(
+    parseArgs([...base, '--phase', 'enroll', '--wire-port', '0']).wirePort,
+    0,
+  );
+  assert.equal(parseArgs([...base, '--phase', 'observe']).phase, 'observe');
+  for (const argv of [
+    [...base, '--phase', 'enroll'],
+    [...base, '--phase', 'observe', '--wire-port', '0'],
+    [...base, '--phase', 'start'],
+    [...base, '--phase', 'observe', '--url', 'https://example.invalid'],
+    [...base, '--phase', 'observe', '--phase', 'observe'],
+    [...base, '--phase'],
+    [...base, '--phase', 'enroll', '--wire-port', '80'],
+    [...base, '--phase', 'enroll', '--wire-port', '65536'],
+    [...base, '--phase', 'enroll', '--wire-port', '04300'],
+    ['--root', 't/a', ...base.slice(2), '--phase', 'observe'],
+    ['--root', '/t/x/../a', ...base.slice(2), '--phase', 'observe'],
+  ]) {
+    assert.throws(() => parseArgs(argv), { code: 'usage' }, argv.join(' '));
+  }
+});
+
+test('real execution is closed until the predecessor is bound', () => {
+  const script = fileURLToPath(
+    new URL('./d1-qualification.mjs', import.meta.url),
+  );
+  const argv = [
+    '--root',
+    '/nonexistent/a',
+    '--source',
+    SOURCE,
+    '--context',
+    'default',
+  ];
+  for (const phase of ['observe', 'wire']) {
+    const r = spawnSync(
+      process.execPath,
+      [script, ...argv, '--trial', TRIAL, '--phase', phase],
+      { encoding: 'utf8' },
+    );
+    assert.deepEqual(
+      [r.status, r.stdout, r.stderr],
+      [1, '', 'refuse predecessor-not-bound\n'],
+    );
+  }
+});
+
+test('valid A and B enrollment writes private exact records', async (t) => {
+  const f = await enrolled(t);
+  const a = JSON.parse(readFileSync(f.file('a'), 'utf8'));
+  const b = JSON.parse(readFileSync(f.file('b'), 'utf8'));
+  assert.equal(statSync(f.file('a')).mode & 0o7777, 0o600);
+  assert.equal(statSync(join(f.roots.a, RECORD_DIR)).mode & 0o7777, 0o700);
+  assert.equal(a.expiresAt, NOW + TTL_MS);
+  assert.deepEqual(a.phases, ['observe', 'sample', 'wire', 'shutdown']);
+  assert.deepEqual(b.phases, ['observe', 'sample']);
+  assert.equal(b.ports.wire, 0);
+  assert.equal(a.rootIno, String(statSync(f.roots.a, { bigint: true }).ino));
+  for (const member of ['a', 'b']) {
+    for (const phase of ['observe', 'sample'])
+      assert.equal(await f.call(member, phase), ADMITTED);
+  }
+  f.state.structure[f.roots.a].group = 'stopped';
+  assert.equal(await f.call('a', 'wire'), ADMITTED);
+  assert.equal(await f.call('a', 'shutdown'), ADMITTED);
+  assert.equal(await f.call('b', 'wire'), 'refuse phase');
+});
+
+test('enrollment refuses and writes nothing', async (t) => {
+  const cases = {
+    'refuse git-source': (f) => (f.state.git[f.roots.a].head = 'd'.repeat(40)),
+    'refuse git-not-detached': (f) => (f.state.git[f.roots.a].detached = false),
+    'refuse git-dirty': (f) => (f.state.git[f.roots.b].clean = false),
+    'refuse git-unregistered': (f) =>
+      (f.state.git[f.roots.a].registered = false),
+    'refuse peer-common-dir': (f) =>
+      (f.state.git[f.roots.b].commonDir = '/other/.git'),
+    'refuse role-project': (f) =>
+      (f.state.role[f.roots.a].project = 'offscreen-ordinary'),
+    'refuse role-context': (f) => (f.state.role[f.roots.a].context = 'other'),
+    'refuse role-projection': (f) =>
+      (f.state.role[f.roots.a].password = 'leaked-canary'),
+    'refuse engine-projection': (f) => delete f.state.engine.daemonId,
+    'refuse engine-refused': (f) => (f.state.engine.host = 'tcp://remote:2375'),
+    'refuse engine-tls': (f) => (f.state.engine.skipTlsVerify = true),
+    'refuse ports-duplicate': (f) => (f.state.role[f.roots.b].ports.web = 4300),
+    'refuse resources-present': (f) =>
+      (f.state.structure[f.roots.a].db = presentDb()),
+    'refuse unknown-holder': (f) =>
+      (f.state.structure[f.roots.a].unknownHolder = true),
+    'refuse structure-projection': (f) =>
+      (f.state.structure[f.roots.a].env = ['TOKEN=x']),
+    'refuse observation-failed': (f) =>
+      (f.deps.observations.structure = () => {
+        throw new Error('leaked-canary');
+      }),
+    'refuse parent-directory': (f) => chmodSync(f.parent, 0o755),
+    'refuse already-enrolled': (f) => {
+      mkdirSync(join(f.roots.a, RECORD_DIR), { recursive: true, mode: 0o700 });
+      writeFileSync(f.file('a', 'db-id'), `${DB_ID}\n`, { mode: 0o600 });
+    },
+  };
+  for (const [expected, mutate] of Object.entries(cases)) {
+    const f = fixture(t);
+    mutate(f);
+    assert.equal(await f.call('a', 'enroll', 4300), expected);
+    assert.equal(existsSync(f.file('a')), false, expected);
+  }
+  const f = fixture(t);
+  assert.equal(await f.call('a', 'enroll', 0), 'refuse wire-port');
+  assert.equal(await f.call('b', 'enroll', 4300), 'refuse wire-port');
+  assert.equal(await f.call('b', 'enroll', 0), 'refuse record-absent');
+  assert.equal(await f.call('a', 'enroll', 4300), 'ok');
+  assert.equal(await f.call('a', 'enroll', 4300), 'refuse already-enrolled');
+  assert.equal(await f.call('a', 'observe'), 'refuse record-absent');
+});
+
+test('ordinary and symlinked roots refuse', async (t) => {
+  const f = fixture(t);
+  assert.equal(await f.call('a', 'observe'), 'refuse record-absent');
+  const ordinary = f.argv('a', 'enroll', 4300);
+  ordinary[1] = f.parent;
+  assert.equal((await run(ordinary, f.deps)).err, 'refuse root-layout\n');
+  renameSync(f.roots.a, join(f.parent, 'real'));
+  symlinkSync(join(f.parent, 'real'), f.roots.a);
+  assert.equal(await f.call('a', 'enroll', 4300), 'refuse root-directory');
+});
+
+test('changed, stale or foreign identity refuses every phase', async (t) => {
+  const cases = [
+    [
+      'refuse git-source',
+      (f) => (f.state.git[f.roots.a].head = 'd'.repeat(40)),
+    ],
+    ['refuse git-dirty', (f) => (f.state.git[f.roots.a].clean = false)],
+    ['refuse record-engine', (f) => (f.state.engine.daemonId = 'DAEMON:TWO')],
+    ['refuse role-context', (f) => (f.state.role[f.roots.a].context = 'other')],
+    ['refuse record-ports', (f) => (f.state.role[f.roots.a].ports.api = 4999)],
+    ['refuse record-expired', (f) => (f.state.now = NOW + TTL_MS)],
+    ['refuse record-future', (f) => (f.state.now = NOW - 1)],
+    [
+      'refuse record-trial',
+      (f) => editRecord(f, 'b', (r) => (r.trialId = 'e'.repeat(32))),
+    ],
+    [
+      'refuse record-source',
+      (f) => editRecord(f, 'a', (r) => (r.source = 'e'.repeat(40))),
+    ],
+    ['refuse record-root', (f) => editRecord(f, 'a', (r) => (r.rootIno = '1'))],
+    [
+      'refuse record-project',
+      (f) => editRecord(f, 'a', (r) => (r.project = 'offscreen-x')),
+    ],
+    [
+      'refuse record-common-dir',
+      (f) => editRecord(f, 'a', (r) => (r.gitCommonDir = '/x')),
+    ],
+    [
+      'refuse record-invalid',
+      (f) => editRecord(f, 'a', (r) => (r.password = 'leaked-canary')),
+    ],
+    [
+      'refuse phases',
+      (f) => editRecord(f, 'a', (r) => r.phases.push('enroll')),
+    ],
+    [
+      'refuse record-ports',
+      (f) => editRecord(f, 'a', (r) => (r.ports.extra = 5000)),
+    ],
+    [
+      'refuse ports-duplicate',
+      (f) => editRecord(f, 'a', (r) => (r.ports.wire = r.ports.web)),
+    ],
+    ['refuse record-unsafe', (f) => chmodSync(f.file('a'), 0o644)],
+    [
+      'refuse record-directory',
+      (f) => chmodSync(join(f.roots.a, RECORD_DIR), 0o755),
+    ],
+    ['refuse record-absent', (f) => rmSync(f.file('b'))],
+  ];
+  for (const [expected, mutate] of cases) {
+    const f = await enrolled(t);
+    mutate(f);
+    assert.equal(await f.call('a', 'observe'), expected);
+  }
+});
+
+test('symlinked, duplicate-keyed, oversized and copied records refuse', async (t) => {
+  let f = await enrolled(t);
+  renameSync(f.file('a'), f.file('a', 'moved'));
+  symlinkSync(f.file('a', 'moved'), f.file('a'));
+  assert.equal(await f.call('a', 'observe'), 'refuse record-unsafe');
+
+  f = await enrolled(t);
+  const text = readFileSync(f.file('a'), 'utf8');
+  writeFileSync(f.file('a'), text.replace('{', '{"version":1,'));
+  assert.equal(await f.call('a', 'observe'), 'refuse record-invalid');
+  writeFileSync(f.file('a'), ' '.repeat(8193));
+  assert.equal(await f.call('a', 'observe'), 'refuse record-unsafe');
+
+  const other = await enrolled(t);
+  f = await enrolled(t);
+  copyFileSync(other.file('a'), f.file('a'));
+  assert.equal(await f.call('a', 'observe'), 'refuse record-root');
+});
+
+test('A requires its exact recorded database', async (t) => {
+  const cases = {
+    'refuse db-id-presence': (f) => rmSync(f.file('a', 'db-id')),
+    'refuse db-id-invalid': (f) => writeFileSync(f.file('a', 'db-id'), DB_ID),
+    'refuse db-id-unsafe': (f) => chmodSync(f.file('a', 'db-id'), 0o640),
+    'refuse db-selection': (f) =>
+      writeFileSync(f.file('a', 'db-id'), `${'f'.repeat(64)}\n`),
+    'refuse structure-projection': (f) =>
+      (f.state.structure[f.roots.a].db.namedIds = ['short']),
+    'refuse group-state': (f) =>
+      (f.state.structure[f.roots.a].group = 'stopped'),
+  };
+  for (const [expected, mutate] of Object.entries(cases)) {
+    const f = await enrolled(t);
+    mutate(f);
+    assert.equal(await f.call('a', 'observe'), expected);
+  }
+  const f = await enrolled(t);
+  assert.equal(await f.call('a', 'wire'), 'refuse group-state');
+  const structure = f.state.structure[f.roots.a];
+  structure.group = 'stopped';
+  structure.appListeners = true;
+  assert.equal(await f.call('a', 'shutdown'), 'refuse app-listeners');
+  structure.db.healthy = false;
+  assert.equal(await f.call('a', 'wire'), 'refuse db-unhealthy');
+  structure.db.namedIds = [];
+  assert.equal(await f.call('a', 'wire'), 'refuse db-selection');
+});
+
+test('B is group-only: any database or db-id refuses', async (t) => {
+  const f = await enrolled(t);
+  assert.equal(await f.call('b', 'observe'), ADMITTED);
+  f.state.structure[f.roots.b].db = presentDb();
+  assert.equal(await f.call('b', 'observe'), 'refuse db-unexpected');
+  f.state.structure[f.roots.b].db = absentDb();
+  writeFileSync(f.file('b', 'db-id'), `${DB_ID}\n`, { mode: 0o600 });
+  assert.equal(await f.call('b', 'sample'), 'refuse db-id-presence');
+});
+
+const REQUEST_ID = '11111111-2222-4333-8444-555555555555';
+const CANARY = 'synthetic-secret';
+const PASSWORD = 'fixture-password';
+const MIB = 1024 * 1024;
+const ok = (data) => ({
+  status: 200,
+  body: JSON.stringify({ status: 'success', data }),
+});
+const vector = (series) =>
+  ok({
+    resultType: 'vector',
+    result: Object.entries(series).map(([instance, value]) => ({
+      metric: { instance },
+      value: [NOW / 1000, String(value)],
+    })),
+  });
+const streams = (
+  stream = { requestId: REQUEST_ID, service_name: 'game-api' },
+  line = 'request completed',
+) => ok({ resultType: 'streams', result: [{ stream, values: [['1', line]] }] });
+const marker = { requestId: REQUEST_ID, canaries: [CANARY] };
+
+// A healthy Grafana as seen through the injected transport; `override` replaces one answer.
+function grafana(override = () => undefined) {
+  const seen = [];
+  const request = async ({ port, path, auth }) => {
+    seen.push({ port, path });
+    const url = new URL(path, 'http://stub');
+    const query = url.searchParams.get('query') ?? '';
+    const replaced = override({ url, query, auth });
+    if (replaced) return replaced;
+    if (url.pathname === '/api/health') {
+      return { status: 200, body: '{"database":"ok"}' };
+    }
+    if (url.pathname === '/metrics' || auth?.password !== PASSWORD) {
+      return { status: 401, body: '' };
+    }
+    if (url.pathname.includes('offscreen-logs')) return streams();
+    if (query.startsWith('up')) return vector({ g: 1 });
+    if (query.startsWith('timestamp(')) return vector({ i: NOW / 1000 - 5 });
+    if (query.startsWith('sum ')) return vector({ i: 4096 });
+    return vector({ i: 0 });
+  };
+  return { request, seen };
+}
+
+async function observeWith(t, member, override, query = {}) {
+  const f = await enrolled(t);
+  const stub = grafana(override);
+  let clock = NOW;
+  f.deps.now = () => clock;
+  f.deps.query = {
+    auth: () => ({ user: 'admin', password: PASSWORD }),
+    marker: () => marker,
+    request: stub.request,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    ...query,
+  };
+  const result = await run(
+    [
+      ...['--root', f.roots[member], '--source', SOURCE],
+      ...['--context', 'default', '--trial', TRIAL, '--phase', 'observe'],
+    ],
+    f.deps,
+  );
+  return { result, stub, elapsed: clock - NOW };
+}
+
+test('observe uses only the recorded port and proxy UIDs with a redacted receipt', async (t) => {
+  const { result, stub } = await observeWith(t, 'a');
+  assert.deepEqual(result, {
+    code: 0,
+    out: 'ok observe a scrape=up auth=refused game-api=fresh:1,stale:0 game-web=fresh:1,stale:0 marker=found\n',
+    err: '',
+  });
+  assert.ok(stub.seen.every((r) => r.port === 4104));
+  const paths = stub.seen.map((r) => r.path.split('?')[0]);
+  assert.ok(
+    paths.includes('/api/datasources/proxy/uid/offscreen-metrics/api/v1/query'),
+  );
+  assert.ok(
+    paths.includes(
+      '/api/datasources/proxy/uid/offscreen-logs/loki/api/v1/query_range',
+    ),
+  );
+  const logs = stub.seen.at(-1).path.split('?')[1];
+  assert.match(
+    new URLSearchParams(logs).get('query'),
+    new RegExp(`\\| requestId="${REQUEST_ID}"$`),
+  );
+
+  const b = await observeWith(t, 'b', undefined, { marker: undefined });
+  assert.equal(b.result.out, 'ok observe b scrape=up auth=refused\n');
+  assert.ok(b.stub.seen.every((r) => r.port === 4204));
+});
+
+test('observe refuses absent, stale, wrong and unauthenticated evidence', async (t) => {
+  const when = (match, response) => (call) =>
+    match(call) ? response : undefined;
+  const timestamps = ({ query }) => query.startsWith('timestamp(');
+  const logs = ({ url, auth }) =>
+    url.pathname.includes('offscreen-logs') && auth?.password === PASSWORD;
+  const cases = {
+    'metric-absent': when(timestamps, vector({})),
+    'metric-stale': when(timestamps, vector({ i: NOW / 1000 - 600 })),
+    'heap-absent': when(({ query }) => query.startsWith('sum '), vector({})),
+    'scrape-down': when(
+      ({ query, auth }) => query.startsWith('up{') && auth,
+      vector({ g: 0 }),
+    ),
+    'marker-absent': when(logs, ok({ resultType: 'streams', result: [] })),
+    'marker-wrong': when(logs, streams({ requestId: 'other' })),
+    'log-body': when(logs, streams(undefined, 'request failed')),
+    'log-field': when(logs, streams({ requestId: REQUEST_ID, url_path: '/' })),
+    'canary-leak': when(
+      logs,
+      streams({ requestId: REQUEST_ID, extra: CANARY }),
+    ),
+    'auth-accepted': when(({ url }) => url.pathname === '/metrics', {
+      status: 200,
+      body: '',
+    }),
+    'auth-failed': when(({ query, auth }) => query.startsWith('up{') && auth, {
+      status: 401,
+      body: '',
+    }),
+    'health-unready': when(({ url }) => url.pathname === '/api/health', {
+      status: 503,
+      body: '',
+    }),
+  };
+  for (const [code, override] of Object.entries(cases)) {
+    const { result } = await observeWith(t, 'a', override);
+    assert.deepEqual(result, { code: 1, out: '', err: `refuse ${code}\n` });
+  }
+  const bounded = await observeWith(t, 'a', cases['health-unready']);
+  assert.equal(bounded.elapsed, 29_000);
+  const leaking = await observeWith(t, 'a', undefined, {
+    auth: () => {
+      throw new Error(PASSWORD);
+    },
+  });
+  assert.equal(leaking.result.err, 'refuse credential-unavailable\n');
+  assert.equal(leaking.stub.seen.length, 0);
+  const unmarked = await observeWith(t, 'a', undefined, {
+    marker: () => ({ requestId: REQUEST_ID, canaries: [] }),
+  });
+  assert.equal(unmarked.result.err, 'refuse marker-unavailable\n');
+});
+
+test('absent, zero and stale series stay distinct', () => {
+  assert.equal(parseVector(vector({})).size, 0);
+  const states = classifySeries(
+    parseVector(vector({ zero: 0, live: 0.5, old: 0 })),
+    parseVector(vector({ zero: 100, live: 100, old: 10 })),
+    120,
+  );
+  assert.deepEqual(Object.fromEntries(states), {
+    zero: 'zero',
+    live: 'value',
+    old: 'stale',
+  });
+  assert.throws(() => parseVector(vector({ i: 'NaN' })), /query-invalid/);
+  assert.throws(() => checkAuthRefused({ status: 500 }), /auth-unknown/);
+  assert.throws(
+    () => checkLogMarker(streams(), { ...marker, requestId: '"} | x' }),
+    /marker-unavailable/,
+  );
+});
+
+test('loopback transport refuses redirects and oversize bodies', async (t) => {
+  const server = createServer((request, response) => {
+    if (request.url === '/redirect') {
+      response.writeHead(302, { location: 'http://192.0.2.1/' }).end();
+    } else if (request.url === '/large') {
+      response.end(Buffer.alloc(RESPONSE_LIMIT + 1));
+    } else {
+      response.end(request.headers.authorization ?? 'none');
+    }
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const auth = { user: 'u', password: 'p' };
+  assert.deepEqual(await loopbackRequest({ port, path: '/', auth }), {
+    status: 200,
+    body: `Basic ${Buffer.from('u:p').toString('base64')}`,
+  });
+  await assert.rejects(
+    loopbackRequest({ port, path: '/redirect' }),
+    /http-redirect/,
+  );
+  await assert.rejects(
+    loopbackRequest({ port, path: '/large' }),
+    /http-oversize/,
+  );
+  assert.throws(
+    () => loopbackRequest({ port, path: 'http://192.0.2.1/' }),
+    /http-target/,
+  );
+});
+
+const snapshot = (memoryMib = 200) => ({
+  containers: Object.entries(SERVICE_LIMIT_MIB).map(([service, limit]) => ({
+    service,
+    id: DB_ID,
+    running: true,
+    memoryBytes: memoryMib * MIB,
+    limitBytes: limit * MIB,
+  })),
+  availableMemoryBytes: { wsl: 8192 * MIB, engine: 8192 * MIB },
+  freeDiskBytes: { dockerData: 6144 * MIB, scratch: 6144 * MIB },
+  storeBytes: { prometheus: MIB, loki: MIB, tempo: 0, grafana: MIB },
+});
+
+test('G4 sample thresholds and the expected-outage parameter', () => {
+  assert.equal(
+    summarizeSamples([evaluateSample(snapshot())]).steadyTarget,
+    'met',
+  );
+  assert.equal(
+    summarizeSamples([evaluateSample(snapshot(300))]).steadyTarget,
+    'missed',
+  );
+  const refuses = (code, edit, options) => {
+    const s = snapshot();
+    edit(s);
+    assert.throws(() => evaluateSample(s, options), { code });
+  };
+  refuses('memory-ceiling', (s) => (s.containers[1].memoryBytes = 385 * MIB));
+  refuses('memory-limit', (s) => (s.containers[0].limitBytes = 0));
+  refuses('member-stopped', (s) => (s.containers[2].running = false));
+  refuses('sample-members', (s) => s.containers.pop());
+  refuses('sample-projection', (s) => (s.containers[0].env = [CANARY]));
+  refuses('disk-floor', (s) => (s.freeDiskBytes.scratch = 2047 * MIB));
+  refuses('disk-preflight', (s) => (s.freeDiskBytes.scratch = 4096 * MIB), {
+    preflight: true,
+  });
+  const outage = snapshot();
+  Object.assign(outage.containers[1], { running: false, memoryBytes: 0 });
+  assert.equal(
+    evaluateSample(outage, { expectedStopped: 'prometheus' }).totalBytes,
+    800 * MIB,
+  );
+  refuses('outage-not-stopped', () => {}, { expectedStopped: 'loki' });
+  refuses('outage-member', () => {}, { expectedStopped: 'grafana' });
+});
+
+test('sample phase prints a finite receipt and fails closed on a stopped member', async (t) => {
+  const f = await enrolled(t);
+  const current = snapshot();
+  f.deps.sample = { collect: () => current };
+  const argv = [
+    ...['--root', f.roots.a, '--source', SOURCE],
+    ...['--context', 'default', '--trial', TRIAL, '--phase', 'sample'],
+  ];
+  assert.equal(
+    (await run(argv, f.deps)).out,
+    'ok sample a total-mib=1000 under-steady-target=met disk-free-mib=6144 store-mib=prometheus:1,loki:1,tempo:0,grafana:1\n',
+  );
+  Object.assign(current.containers[1], { running: false, memoryBytes: 0 });
+  assert.equal((await run(argv, f.deps)).err, 'refuse member-stopped\n');
+});
+
+// G1-W offline fixtures: synthetic hashes, paths and exporter lines only.
+const ROOTS = { a: '/trial/a', b: '/trial/b' };
+const WIRE_PORT = 4300;
+const WIRE_CANARY = 'synthetic-secret';
+const WIRE_REQUEST_ID = '11111111-1111-4111-8111-111111111111';
+const INSTANCE = '22222222-2222-4222-8222-222222222222';
+const hash = (c) => c.repeat(64);
+const EXPECTED = {
+  identities: {
+    a: { serverCert: hash('1'), ca: hash('2'), clientCert: hash('3') },
+    b: { serverCert: hash('4'), ca: hash('5'), clientCert: hash('6') },
+  },
+  image: `sha256:${hash('7')}`,
+  source: SOURCE,
+  wirePort: WIRE_PORT,
+  canaries: [WIRE_CANARY],
+};
+
+const attributes = (map) =>
+  Object.entries(map).map(([key, value]) => ({
+    key,
+    value: { stringValue: value },
+  }));
+const resource = (extra = {}) => ({
+  attributes: attributes({
+    'service.name': 'game-api',
+    'service.instance.id': INSTANCE,
+    'deployment.environment.name': 'development',
+    ...extra,
+  }),
+});
+const line = (value) => Buffer.from(`${JSON.stringify(value)}\n`);
+const logLine = ({ requestId = WIRE_REQUEST_ID, extra } = {}) =>
+  line({
+    resourceLogs: [
+      {
+        resource: resource(extra),
+        scopeLogs: [
+          {
+            logRecords: [
+              {
+                body: { stringValue: 'request completed' },
+                attributes: attributes({ requestId }),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+const metricLine = ({ points = [{}], extra } = {}) =>
+  line({
+    resourceMetrics: [
+      {
+        resource: resource(extra),
+        scopeMetrics: [
+          {
+            metrics: [
+              {
+                name: 'nodejs.eventloop.utilization',
+                gauge: { dataPoints: points },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+function attemptFor(row, index) {
+  const ids = EXPECTED.identities;
+  return {
+    case: row.id,
+    attemptId: `attempt-${index}`,
+    source: SOURCE,
+    image: EXPECTED.image,
+    endpoint: `https://127.0.0.1:${WIRE_PORT}`,
+    configSha256: createHash('sha256')
+      .update(receiverConfigText())
+      .digest('hex'),
+    mounted: { serverCert: ids[row.server].serverCert, clientCa: ids.a.ca },
+    handshake: {
+      ok: true,
+      trustCa: ids[row.server].ca,
+      clientCert: ids.a.clientCert,
+    },
+    app: {
+      clientCert: row.client && ids[row.client].clientCert,
+      trustCa: ids[row.trust].ca,
+      ambientCa: row.ambient && ids[row.ambient].ca,
+    },
+    process: { pid: 100 + index, startTicks: String(1000 + index) },
+    healthy: true,
+    completedRequestId: WIRE_REQUEST_ID,
+    observedMs: 16_000,
+    appSettled: true,
+    receiverSettled: true,
+    logs: row.exports ? logLine() : Buffer.alloc(0),
+    metrics: row.exports ? metricLine() : Buffer.alloc(0),
+  };
+}
+const attempts = () => WIRE_CASES.map(attemptFor);
+const verdictsFor = (list) =>
+  Object.fromEntries(
+    evaluateWireMatrix(list, EXPECTED).cases.map((c) => [
+      c.case,
+      `${c.verdict}:${c.code}`,
+    ]),
+  );
+
+test('wire matrix is exactly the seven PROOF tuples', () => {
+  assert.deepEqual(
+    WIRE_CASES.map((c) => [
+      c.id,
+      c.server,
+      c.clientCa,
+      c.client,
+      c.trust,
+      c.ambient,
+      c.exports,
+    ]),
+    [
+      ['W-A+', 'a', 'a', 'a', 'a', null, true],
+      ['W-B+', 'b', 'a', 'a', 'b', null, true],
+      ['W-A-root-', 'a', 'a', 'a', 'b', null, false],
+      ['W-B-root-', 'b', 'a', 'a', 'a', null, false],
+      ['W-B-ambient-', 'b', 'a', 'a', 'a', 'b', false],
+      ['W-client-missing-', 'a', 'a', null, 'a', null, false],
+      ['W-client-foreign-', 'a', 'a', 'b', 'a', null, false],
+    ],
+  );
+  assert.ok(Object.isFrozen(WIRE_CASES) && WIRE_CASES.every(Object.isFrozen));
+});
+
+const argvFor = (caseId, overrides = {}) =>
+  receiverArgv({
+    caseId,
+    roots: ROOTS,
+    context: 'default',
+    trial: TRIAL,
+    name: 'wire-receiver-1',
+    network: 'wire-net-1',
+    image: EXPECTED.image,
+    uid: 1000,
+    gid: 1000,
+    wirePort: WIRE_PORT,
+    configPath: '/trial/wire/collector.json',
+    recordsDir: '/trial/wire/records',
+    ...overrides,
+  });
+
+test('server identity mounts vary independently of the always-A client CA', () => {
+  const tls = receiverConfig().receivers.otlp.protocols.grpc.tls;
+  assert.equal(tls.client_ca_file, '/etc/offscreen/tls/ca.crt');
+  assert.deepEqual(Object.keys(receiverConfig().service.pipelines), [
+    'logs',
+    'metrics',
+  ]);
+  for (const row of WIRE_CASES) {
+    const mounts = argvFor(row.id).filter((a) => a.startsWith('type=bind'));
+    const dir = '.offscreen-dev-runtime/observability';
+    assert.deepEqual(mounts.slice(0, 3), [
+      `type=bind,source=/trial/${row.server}/${dir}/server.crt,target=/etc/offscreen/tls/server.crt,readonly`,
+      `type=bind,source=/trial/${row.server}/${dir}/server.key,target=/etc/offscreen/tls/server.key,readonly`,
+      `type=bind,source=/trial/a/${dir}/ca.crt,target=/etc/offscreen/tls/ca.crt,readonly`,
+    ]);
+    assert.equal(mounts.length, 5);
+    assert.deepEqual(
+      mounts.filter((m) => !m.endsWith(',readonly')),
+      ['type=bind,source=/trial/wire/records,target=/records'],
+    );
+  }
+  const argv = argvFor('W-A+').join(' ');
+  for (const flag of [
+    '--pull never',
+    '--read-only',
+    '--memory 512m',
+    '--user 1000:1000',
+    `--publish 127.0.0.1:${WIRE_PORT}:4317`,
+    `--label offscreen.grafana.qualification=${TRIAL}`,
+    `--ulimit fsize=${WIRE_FILE_LIMIT}:${WIRE_FILE_LIMIT}`,
+  ]) {
+    assert.ok(argv.includes(flag), flag);
+  }
+  assert.equal(argv.match(/--publish/g).length, 1);
+  assert.ok(!argv.includes('docker.sock'));
+  for (const bad of [
+    { uid: 0 },
+    { image: 'collector:latest' },
+    { recordsDir: '/elsewhere' },
+    { configPath: '/trial/wire/records/collector.json' },
+    { roots: { a: '/trial/a', b: '/other/b' } },
+  ]) {
+    assert.throws(() => argvFor('W-A+', bad), { code: 'wire-input' });
+  }
+});
+
+test('child env is the six-key projection with only the case difference', () => {
+  const roleEnv = { PATH: '/usr/bin', API_PORT: '4101' };
+  const base = positiveProjection(ROOTS, WIRE_PORT);
+  assert.equal(Object.keys(base).length, 6);
+  const env = (id) =>
+    wireChildEnv(id, { roleEnv, roots: ROOTS, wirePort: WIRE_PORT });
+  assert.deepEqual(env('W-A+'), { ...roleEnv, ...base });
+  const changed = (id) => {
+    const got = env(id);
+    return Object.keys({ ...env('W-A+'), ...got }).filter(
+      (k) => got[k] !== env('W-A+')[k],
+    );
+  };
+  const trust = ['OTEL_EXPORTER_OTLP_CERTIFICATE'];
+  const client = [
+    'OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE',
+    'OTEL_EXPORTER_OTLP_CLIENT_KEY',
+  ];
+  assert.deepEqual(changed('W-B+'), trust);
+  assert.deepEqual(changed('W-A-root-'), trust);
+  assert.deepEqual(changed('W-B-root-'), []);
+  assert.deepEqual(changed('W-B-ambient-'), ['NODE_EXTRA_CA_CERTS']);
+  assert.deepEqual(changed('W-client-missing-'), client);
+  assert.deepEqual(changed('W-client-foreign-'), client);
+  assert.ok(!client.some((k) => k in env('W-client-missing-')));
+  assert.deepEqual(
+    WIRE_CASES.filter((c) => 'NODE_EXTRA_CA_CERTS' in env(c.id)).map(
+      (c) => c.id,
+    ),
+    ['W-B-ambient-'],
+  );
+  for (const key of ['NODE_EXTRA_CA_CERTS', 'https_proxy', 'OTEL_X']) {
+    assert.throws(
+      () =>
+        wireChildEnv('W-A+', {
+          roleEnv: { [key]: 'x' },
+          roots: ROOTS,
+          wirePort: WIRE_PORT,
+        }),
+      { code: 'wire-ambient' },
+    );
+  }
+});
+
+test('wire export parsing is bounded and rejects canaries and private keys', () => {
+  const parse = (bytes) => parseWireExport(bytes, 'logs', [WIRE_CANARY]);
+  assert.equal(parse(logLine())[0].instance, INSTANCE);
+  assert.deepEqual(parse(Buffer.alloc(0)), []);
+  for (const [bytes, code] of [
+    [Buffer.alloc(WIRE_FILE_LIMIT, 'x'), 'wire-oversize'],
+    [logLine().subarray(0, -1), 'wire-incomplete'],
+    [Buffer.from('debug output\n'), 'wire-invalid'],
+    [metricLine(), 'wire-invalid'],
+    [logLine({ requestId: WIRE_CANARY }), 'canary-leak'],
+    [
+      Buffer.from(
+        logLine({ requestId: WIRE_CANARY })
+          .toString()
+          .replace('synthetic', '\\u0073ynthetic'),
+      ),
+      'canary-leak',
+    ],
+    [logLine({ extra: { 'host.name': 'laptop' } }), 'wire-resource-key'],
+    [logLine({ extra: { 'service.name': 'other' } }), 'wire-resource'],
+  ]) {
+    assert.throws(() => parse(bytes), { code });
+  }
+});
+
+test('all seven pass only with healthy matching positives', () => {
+  assert.equal(evaluateWireMatrix(attempts(), EXPECTED).pass, true);
+  assert.throws(
+    () =>
+      evaluateWireMatrix(attempts(), {
+        ...EXPECTED,
+        identities: {
+          a: EXPECTED.identities.a,
+          b: { ...EXPECTED.identities.b, ca: EXPECTED.identities.a.ca },
+        },
+      }),
+    { code: 'wire-identity' },
+  );
+  assert.throws(
+    () => evaluateWireMatrix([attempts()[0], attempts()[0]], EXPECTED),
+    { code: 'wire-case' },
+  );
+
+  const dependents = {
+    'W-A+': ['W-A-root-', 'W-client-missing-', 'W-client-foreign-'],
+    'W-B+': ['W-B-root-', 'W-B-ambient-'],
+  };
+  const ids = EXPECTED.identities;
+  const breakages = [
+    [{ healthy: false }, 'wire-unhealthy'],
+    [{ completedRequestId: null }, 'wire-no-completion'],
+    [{ appSettled: false }, 'wire-unsettled'],
+    [{ receiverSettled: false }, 'wire-unsettled'],
+    [{ observedMs: 14_000 }, 'wire-short'],
+    [{ logs: Buffer.alloc(0) }, 'wire-log-absent'],
+    [{ logs: logLine({ requestId: INSTANCE }) }, 'wire-log-absent'],
+    [{ metrics: Buffer.alloc(0) }, 'wire-metric-absent'],
+    [{ metrics: metricLine({ points: [] }) }, 'wire-metric-absent'],
+    [{ source: 'd'.repeat(40) }, 'wire-mismatch'],
+    [{ image: `sha256:${hash('8')}` }, 'wire-mismatch'],
+    [{ configSha256: hash('8') }, 'wire-mismatch'],
+    [{ endpoint: 'https://127.0.0.1:4301' }, 'wire-mismatch'],
+  ];
+  for (const [control, negatives] of Object.entries(dependents)) {
+    for (const [patch, code] of breakages) {
+      const list = attempts().map((a) =>
+        a.case === control ? { ...a, ...patch } : a,
+      );
+      const verdicts = verdictsFor(list);
+      assert.equal(verdicts[control], `FAIL:${code}`);
+      for (const id of negatives) {
+        assert.equal(verdicts[id], 'BLOCKED:wire-control');
+      }
+    }
+    // Absent, or run only after its negative.
+    const without = attempts().filter((a) => a.case !== control);
+    const late = [...without, attempts().find((a) => a.case === control)];
+    for (const list of [without, late]) {
+      for (const id of negatives) {
+        assert.equal(verdictsFor(list)[id], 'BLOCKED:wire-control');
+      }
+    }
+  }
+
+  const negative = (id, patch) =>
+    verdictsFor(
+      attempts().map((a) => (a.case === id ? { ...a, ...patch(a) } : a)),
+    )[id];
+  for (const [id, patch, code] of [
+    [
+      'W-B-root-',
+      (a) => ({ mounted: { ...a.mounted, serverCert: ids.a.serverCert } }),
+      'wire-mismatch',
+    ],
+    [
+      'W-B-root-',
+      (a) => ({ mounted: { ...a.mounted, clientCa: ids.b.ca } }),
+      'wire-mismatch',
+    ],
+    [
+      'W-B-root-',
+      (a) => ({ app: { ...a.app, clientCert: ids.b.clientCert } }),
+      'wire-mismatch',
+    ],
+    [
+      'W-B-ambient-',
+      (a) => ({ app: { ...a.app, ambientCa: null } }),
+      'wire-ambient',
+    ],
+    [
+      'W-A-root-',
+      (a) => ({ app: { ...a.app, ambientCa: ids.b.ca } }),
+      'wire-ambient',
+    ],
+    [
+      'W-client-missing-',
+      (a) => ({ app: { ...a.app, trustCa: ids.b.ca } }),
+      'wire-mismatch',
+    ],
+    [
+      'W-A-root-',
+      (a) => ({ handshake: { ...a.handshake, ok: false } }),
+      'wire-unobservable',
+    ],
+    ['W-A-root-', () => ({ healthy: false }), 'wire-unhealthy'],
+    ['W-A-root-', () => ({ logs: logLine() }), 'wire-unexpected-export'],
+    [
+      'W-client-foreign-',
+      () => ({ metrics: metricLine() }),
+      'wire-unexpected-export',
+    ],
+    ['W-A-root-', () => ({ process: attempts()[0].process }), 'wire-reused'],
+    ['W-A-root-', () => ({ extra: true }), 'wire-evidence'],
+  ]) {
+    assert.equal(negative(id, patch), `FAIL:${code}`, `${id} ${code}`);
+  }
+});
+
+const shutdownEvents = (names = SHUTDOWN_SEQUENCE) =>
+  names.map((event, index) => ({ seq: index + 1, event, at: index * 10 }));
+const shutdownEvidence = (patch = {}) => ({
+  events: shutdownEvents(),
+  parent: {
+    signalAt: 1000,
+    admissionSeenAt: 1020,
+    releaseAt: 1240,
+    exitedAt: 2000,
+  },
+  exit: { code: null, signal: 'SIGTERM' },
+  ...patch,
+});
+
+test('G1-S ordering and timing oracle accepts only the exact held shutdown', () => {
+  assert.deepEqual(evaluateShutdown(shutdownEvidence()), {
+    signalToReleaseMs: 240,
+    signalToExitMs: 1000,
+  });
+
+  const refuses = (patch, code) =>
+    assert.throws(
+      () => evaluateShutdown(shutdownEvidence(patch)),
+      (error) => error.code === code,
+      code,
+    );
+  const without = (name) => SHUTDOWN_SEQUENCE.filter((e) => e !== name);
+  const moved = (name, ahead) => {
+    const names = without(name);
+    names.splice(names.indexOf(ahead), 0, name);
+    return { events: shutdownEvents(names) };
+  };
+
+  refuses(moved('db.close.begin', 'probe.end'), 'shutdown-db-early');
+  refuses(moved('telemetry.begin', 'db.close.end'), 'shutdown-telemetry-early');
+  refuses(moved('probe.end', 'release.received'), 'shutdown-probe-early');
+  refuses(moved('probe.begin', 'borrowers.held'), 'shutdown-order');
+  for (const name of SHUTDOWN_SEQUENCE) {
+    refuses(
+      { events: shutdownEvents(without(name)) },
+      name.startsWith('probe.') ? 'shutdown-probe' : 'shutdown-missing',
+    );
+    refuses(
+      { events: shutdownEvents([...SHUTDOWN_SEQUENCE, name]) },
+      'shutdown-duplicate',
+    );
+  }
+  for (const [name, code] of [
+    ['watchdog.fired', 'shutdown-watchdog'],
+    ['fixture.failed', 'shutdown-fixture'],
+    ['unknown', 'shutdown-evidence'],
+  ]) {
+    refuses({ events: shutdownEvents([...SHUTDOWN_SEQUENCE, name]) }, code);
+  }
+  refuses({ events: shutdownEvents().slice(1) }, 'shutdown-evidence');
+
+  const at = (patch) => ({
+    parent: { ...shutdownEvidence().parent, ...patch },
+  });
+  refuses(at({ admissionSeenAt: 1501, releaseAt: 1800 }), 'shutdown-admission');
+  refuses(at({ releaseAt: 1219 }), 'shutdown-quiet');
+  refuses(at({ releaseAt: 2501, exitedAt: 3000 }), 'shutdown-release-late');
+  refuses(at({ exitedAt: 16_001 }), 'shutdown-timeout');
+  refuses(at({ exitedAt: 1100 }), 'shutdown-evidence');
+  refuses({ exit: null }, 'shutdown-unsettled');
+  refuses({ exit: { code: 0, signal: null } }, 'shutdown-exit');
+  refuses({ exit: { code: null, signal: 'SIGKILL' } }, 'shutdown-exit');
+});
+
+test('the shutdown child emits every event the oracle requires', () => {
+  const child = readFileSync(
+    new URL(
+      '../../../../apps/api/test/fixtures/d1-native-shutdown.mjs',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  for (const name of SHUTDOWN_SEQUENCE) {
+    assert.ok(child.includes(`'${name}'`), name);
+  }
+});
+
+const IMAGE_ID = `sha256:${'7'.repeat(64)}`;
+const SECRET = 'fixture-database-password';
+
+/** Enrolled trial with identity files and a fake driver; no process, daemon or socket is real. */
+async function wireFixture(t, faults = {}) {
+  const f = await enrolled(t);
+  const { roots } = f;
+  for (const root of Object.values(roots))
+    f.state.structure[root].group = 'stopped';
+  for (const [member, root] of Object.entries(roots)) {
+    const directory = join(root, '.offscreen-dev-runtime', 'observability');
+    mkdirSync(directory, { recursive: true });
+    for (const name of ['server.crt', 'ca.crt', 'client.crt']) {
+      writeFileSync(join(directory, name), `${member} ${name}`);
+    }
+  }
+  mkdirSync(join(roots.a, 'apps/api/dist/src'), { recursive: true });
+  writeFileSync(join(roots.a, 'apps/api/dist/src/main.js'), '');
+
+  const events = [];
+  const containers = new Map();
+  const networks = new Map();
+  const listening = new Set();
+  let clock = 0;
+  let serial = 0;
+  const newId = () => String(++serial).padStart(64, '0');
+  const flag = (argv, name) =>
+    argv.flatMap((value, i) => (value === name ? [argv[i + 1]] : []));
+  const dockerFake = (argv) => {
+    const [, , group, verb] = argv;
+    const id = argv.at(-1);
+    const done = (stdout = '') => ({ code: 0, stdout: `${stdout}\n` });
+    if (faults.docker?.(argv)) return { code: null, stdout: '' };
+    if (group === 'image') return done(IMAGE_ID);
+    if (group === 'network' && verb === 'create') {
+      const created = newId();
+      networks.set(created, flag(argv, '--label')[0].split('=')[1]);
+      return done(created);
+    }
+    if (group === 'run') {
+      const mounts = flag(argv, '--mount').map((spec) => {
+        const parts = Object.fromEntries(
+          spec.split(',').map((p) => p.split('=')),
+        );
+        return {
+          Type: 'bind',
+          Source: parts.source,
+          Destination: parts.target,
+          RW: !spec.endsWith(',readonly'),
+        };
+      });
+      const created = newId();
+      containers.set(created, {
+        id: created,
+        image: IMAGE_ID,
+        user: flag(argv, '--user')[0],
+        label: flag(argv, '--label')[0].split('=')[1],
+        running: true,
+        readonly: true,
+        memory: 512 * MIB,
+        ports: { '4317/tcp': [{ HostIp: '127.0.0.1', HostPort: '4300' }] },
+        mounts,
+        networks: { [flag(argv, '--network')[0]]: {} },
+      });
+      return done(created);
+    }
+    if (group === 'ps') return done();
+    if (verb === 'inspect') {
+      const value =
+        group === 'network'
+          ? { id, label: networks.get(id) }
+          : { ...containers.get(id), ...faults.inspect };
+      return done(JSON.stringify(value));
+    }
+    if (verb === 'stop') containers.get(id).running = false;
+    if (verb === 'rm') (group === 'network' ? networks : containers).delete(id);
+    return done();
+  };
+
+  const exportsFor = (env) => {
+    const [container] = [...containers.values()].filter((c) => c.running);
+    const source = (target) =>
+      container.mounts.find((m) => m.Destination === target).Source;
+    const server = source('/etc/offscreen/tls/server.crt').includes('/b/')
+      ? roots.b
+      : roots.a;
+    const trusted =
+      env.OTEL_EXPORTER_OTLP_CERTIFICATE.startsWith(`${server}/`) &&
+      env.OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE?.startsWith(`${roots.a}/`);
+    return trusted || faults.leakExport ? source('/records') : null;
+  };
+  const signals = new EventEmitter();
+  const sent = [];
+  // The forked child's side of G1-S, scripted; `faults.shutdown` selects one deviation.
+  const forkFake = ({ file, env, cwd }) => {
+    events.push('fork');
+    assert.equal(cwd, roots.a);
+    assert.ok(file.endsWith('/apps/api/test/fixtures/d1-native-shutdown.mjs'));
+    assert.equal(env.HTTPS_PROXY, undefined);
+    const records = exportsFor(env);
+    writeFileSync(join(records, 'logs.json'), logLine());
+    writeFileSync(join(records, 'metrics.json'), metricLine());
+    const messages = [];
+    const push = (...names) => {
+      for (const event of names) {
+        messages.push({ seq: messages.length + 1, event, at: clock });
+      }
+    };
+    let exit = null;
+    push('listening');
+    child = {
+      pid: 4242,
+      startTicks: '1',
+      push,
+      output: () => '',
+      exited: () => exit,
+      alive: () => exit === null,
+      verified: () => faults.shutdown !== 'identity',
+      messages: () => [...messages],
+      send: (command) => {
+        sent.push(command);
+        if (command === 'hold') push('borrowers.held');
+        else if (faults.shutdown !== 'hang') {
+          push('release.received', 'probe.ok', 'probe.end');
+          if (messages.some((m) => m.event === 'admission.closed')) {
+            push('db.close.begin', 'db.close.end');
+            push('telemetry.begin', 'telemetry.end');
+            exit = { code: null, signal: 'SIGTERM' };
+          }
+        }
+      },
+      signal: (name) => {
+        sent.push(name);
+        if (name === 'SIGKILL' || sent.filter((s) => s === name).length > 1) {
+          exit = { code: null, signal: name };
+          return;
+        }
+        if (faults.shutdown === 'interrupt') signals.emit('SIGINT');
+        else if (sent.includes('hold')) push('admission.closed');
+        if (faults.shutdown === 'early') push('probe.end');
+        if (!sent.includes('hold')) exit = { code: null, signal: name };
+      },
+    };
+    return child;
+  };
+  let child;
+  const driver = {
+    signals,
+    fork: forkFake,
+    open: () => {
+      child.push('probe.begin');
+      return {
+        responded: () => false,
+        abort: async () => {
+          events.push('abort');
+          return true;
+        },
+      };
+    },
+    env: { PATH: '/usr/bin', HTTPS_PROXY: 'http://ambient.invalid' },
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+      if (faults.signalOnSleep) signals.emit(faults.signalOnSleep);
+    },
+    docker: async (argv) => {
+      events.push(`docker ${argv.slice(2, 4).join(' ')}`);
+      return dockerFake(argv);
+    },
+    emit: (root, role) => {
+      events.push(`emit ${role}`);
+      const values =
+        role === 'api'
+          ? {
+              API_PORT: '4101',
+              DATABASE_URL: SECRET,
+              DEV_API_TLS_CERT_FILE: '/fixture/cert',
+            }
+          : {
+              PORT: '4100',
+              NODE_OPTIONS: '--use-openssl-ca',
+              SSL_CERT_FILE: '/fixture/cert',
+              SSL_CERT_DIR: '/fixture/trust',
+            };
+      return `${Object.entries(values)
+        .map(([k, v]) => `${k}=${v}\0`)
+        .join('')}OFFSCREEN_CONFIG_OK\0`;
+    },
+    listening: async (port) => listening.has(port),
+    handshake: async () => faults.handshake !== false,
+    request: async ({ path }) => ({
+      status: path.startsWith('/api/nonexistent')
+        ? 404
+        : path === '/api/anything'
+          ? 403
+          : 200,
+    }),
+    spawn: ({ file, env, cwd }) => {
+      const kind = cwd.endsWith('web') ? 'web' : 'api';
+      events.push(`spawn ${kind} ${file}`);
+      assert.equal(env.HTTPS_PROXY, undefined);
+      const records = exportsFor(env);
+      if (records) {
+        const instance =
+          kind === 'api' ? INSTANCE : '33333333-3333-4333-8333-333333333333';
+        const rename = (bytes) =>
+          bytes
+            .toString()
+            .replace('game-api', `game-${kind}`)
+            .replace(INSTANCE, instance);
+        const options = { flag: 'a' };
+        if (kind === 'api') {
+          writeFileSync(join(records, 'logs.json'), logLine(), options);
+        }
+        writeFileSync(
+          join(records, 'metrics.json'),
+          rename(metricLine()),
+          options,
+        );
+      }
+      let exit = null;
+      serial += 1;
+      return {
+        pid: 1000 + serial,
+        startTicks: String(serial),
+        output: () =>
+          `${JSON.stringify({ msg: 'request completed', status: 404, method: 'GET', responseTime: 1, requestId: WIRE_REQUEST_ID })}\n`,
+        exited: () => exit,
+        alive: () => exit === null,
+        signal: (name) => {
+          if (!faults.immortal) exit = { code: null, signal: name };
+        },
+      };
+    },
+  };
+  f.deps.wire = { driver, image: 'registry.invalid/collector:pinned' };
+  return {
+    ...f,
+    events,
+    containers,
+    networks,
+    sent,
+    signals,
+    wire: () => run(f.argv('a', 'wire'), f.deps),
+    shutdown: () => run(f.argv('a', 'shutdown'), f.deps),
+  };
+}
+
+test('wire runs capture and seven cases, ordered and fully removed', async (t) => {
+  const f = await wireFixture(t);
+  const result = await f.wire();
+  assert.equal(result.code, 0, result.err);
+  assert.equal(result.out.match(/^verdict \S+ PASS/gm).length, 7);
+  assert.ok(!result.out.includes(SECRET));
+  assert.equal(f.containers.size + f.networks.size, 0);
+  assert.equal(f.events[0], 'docker image inspect');
+  assert.deepEqual(f.events.slice(1, 3), ['emit api', 'emit web']);
+  assert.equal(f.events.filter((e) => e.startsWith('spawn api')).length, 8);
+  assert.equal(f.events.filter((e) => e.startsWith('spawn web')).length, 1);
+});
+
+test('wire reads no role when admission or the pin refuses', async (t) => {
+  const pin = await wireFixture(t, { docker: (argv) => argv[2] === 'image' });
+  assert.equal((await pin.wire()).err, 'refuse wire-pin\n');
+  assert.deepEqual(pin.events, ['docker image inspect']);
+  const admission = await wireFixture(t);
+  admission.deps.observations.engine = () => {
+    throw new Error('down');
+  };
+  assert.equal((await admission.wire()).err, 'refuse observation-failed\n');
+  assert.deepEqual(admission.events, []);
+});
+
+test('a failed control blocks its negatives; cleanup still runs', async (t) => {
+  const f = await wireFixture(t, { handshake: false });
+  const { code, err } = await f.wire();
+  assert.equal(code, 1);
+  assert.match(err, /verdict W-A\+ FAIL wire-unobservable/);
+  assert.match(err, /verdict W-A-root- BLOCKED wire-absent/);
+  assert.ok(!f.events.some((e) => e.startsWith('spawn')));
+  assert.equal(f.containers.size + f.networks.size, 0);
+});
+
+test('a negative that exports fails', async (t) => {
+  const f = await wireFixture(t, { leakExport: true });
+  assert.match(
+    (await f.wire()).err,
+    /verdict W-A-root- FAIL wire-unexpected-export/,
+  );
+});
+
+test('a failed run with no container removes only its network', async (t) => {
+  const f = await wireFixture(t, { docker: (argv) => argv[2] === 'run' });
+  assert.match((await f.wire()).err, /primary=wire-run cleanup=ok/);
+  assert.equal(f.networks.size, 0);
+});
+
+test('an ID mismatch refuses removal and stops the matrix', async (t) => {
+  const f = await wireFixture(t, { inspect: { id: 'f'.repeat(64) } });
+  const { err } = await f.wire();
+  assert.match(err, /cleanup=wire-id-mismatch/);
+  assert.match(err, /refuse wire retained=yes/);
+  assert.ok(!f.events.some((e) => /container (rm|stop)|network rm/.test(e)));
+  assert.equal(f.containers.size, 1);
+});
+
+test('unknown settlement of a receiver or child retains state', async (t) => {
+  for (const faults of [
+    { docker: (argv) => argv[3] === 'stop' },
+    { immortal: true },
+  ]) {
+    const f = await wireFixture(t, faults);
+    const { err } = await f.wire();
+    assert.match(err, /refuse wire retained=yes/);
+    assert.equal(err.match(/primary=/g).length, 1);
+    assert.ok(!err.includes(SECRET));
+  }
+});
+
+const settled = (f) => {
+  assert.equal(f.containers.size + f.networks.size, 0);
+  assert.equal(f.signals.listenerCount('SIGINT'), 0);
+  assert.equal(f.signals.listenerCount('SIGTERM'), 0);
+};
+
+test('shutdown holds, aborts, signals, releases and removes everything', async (t) => {
+  const f = await wireFixture(t);
+  const result = await f.shutdown();
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.out, /primary=ok signals=ok cleanup=ok/);
+  assert.match(result.out, /signal-to-release-ms=200 /);
+  assert.deepEqual(f.sent, ['hold', 'SIGTERM', 'release']);
+  assert.ok(f.events.includes('abort'));
+  settled(f);
+});
+
+test('shutdown failures release the gate first and still clean up', async (t) => {
+  for (const [shutdown, code, sent] of [
+    ['early', 'shutdown-not-held', ['hold', 'SIGTERM', 'release']],
+    ['hang', 'shutdown-timeout', ['hold', 'SIGTERM', 'release', 'SIGTERM']],
+    ['identity', 'shutdown-identity', ['hold', 'release']],
+    ['interrupt', 'interrupted', ['hold', 'SIGTERM', 'release', 'SIGTERM']],
+  ]) {
+    const f = await wireFixture(t, { shutdown });
+    const { code: status, err } = await f.shutdown();
+    assert.equal(status, 1, shutdown);
+    assert.match(err, new RegExp(`primary=${code} `), shutdown);
+    assert.deepEqual(f.sent.slice(0, sent.length), sent, shutdown);
+    settled(f);
+  }
+});
+
+test('a parent signal ends wire after owned cleanup', async (t) => {
+  for (const signalOnSleep of ['SIGINT', 'SIGTERM']) {
+    const f = await wireFixture(t, { signalOnSleep });
+    const { code, err } = await f.wire();
+    assert.equal(code, 1);
+    assert.match(err, /capture primary=interrupted cleanup=ok/);
+    assert.equal(err.match(/primary=/g).length, 1);
+    settled(f);
+  }
+});
+
+// Real observers over a stubbed command runner; no Git, Docker or `ss` process is started.
+const uncOf = (path) => `\\\\wsl.localhost\\Test${path.replaceAll('/', '\\')}`;
+const stubIo = { wslpath: uncOf };
+
+function postgresWorld(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'graf-d1-pg-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const project = projectName(root);
+  const image = `sha256:${'d'.repeat(64)}`;
+  const world = {
+    composeIds: [DB_ID],
+    namedIds: [DB_ID],
+    labeled: [DB_ID],
+    volumes: [`${project}_pgdata`],
+    networks: [`${project}_default`],
+    volumeHolders: [DB_ID],
+    networkHolders: [DB_ID],
+    image,
+    listeners: ['LISTEN 0 4096 127.0.0.1:4102 0.0.0.0:*'],
+    volume: {
+      name: `${project}_pgdata`,
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.volume': 'pgdata',
+      },
+    },
+    network: {
+      name: `${project}_default`,
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.network': 'default',
+      },
+      containers: { [DB_ID]: {} },
+    },
+    container: {
+      id: DB_ID,
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.service': 'postgres',
+        'com.docker.compose.project.working_dir': root,
+        'com.docker.compose.project.config_files': `${root}/compose.yaml`,
+        'com.docker.compose.container-number': '1',
+        'com.docker.compose.oneoff': 'False',
+      },
+      reference: 'postgres:18.7-trixie',
+      image,
+      ports: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '4102' }] },
+      mounts: [
+        {
+          Type: 'volume',
+          Name: `${project}_pgdata`,
+          Destination: '/var/lib/postgresql',
+          RW: true,
+        },
+        {
+          Type: 'bind',
+          Source: `${root}/infra/development/postgres-init.sh`,
+          Destination: '/docker-entrypoint-initdb.d/10-offscreen-roles.sh',
+          RW: false,
+        },
+      ],
+      networks: { [`${project}_default`]: {} },
+      status: 'running',
+      health: 'healthy',
+    },
+  };
+  const calls = [];
+  const lines = (values) => values.map((value) => `${value}\n`).join('');
+  const runner = async (argv) => {
+    calls.push(argv);
+    if (calls.length - 1 === world.failAt) throw new Error('boom');
+    if (argv[0] === 'ss') return lines(world.listeners);
+    assert.deepEqual(argv.slice(0, 3), ['docker', '--context', 'ctx']);
+    const [kind, verb] = argv.slice(3);
+    const all = argv.join(' ');
+    if (kind === 'ps') {
+      if (all.includes('service=postgres')) return lines(world.composeIds);
+      if (all.includes('volume=')) return lines(world.volumeHolders);
+      if (all.includes('network=')) return lines(world.networkHolders);
+      return lines(world.labeled);
+    }
+    if (kind === 'image') return `${world.image}\n`;
+    if (verb === 'inspect') return JSON.stringify(world[kind]);
+    if (kind === 'container') return lines(world.namedIds);
+    return lines(world[`${kind}s`]);
+  };
+  const read = () =>
+    realObservers({ runner, io: stubIo }).postgres(root, {
+      context: 'ctx',
+      ports: { web: 4100, api: 4101, postgres: 4102 },
+    });
+  return { root, project, world, calls, read };
+}
+
+test('postgres observer reports a fully verified database', async (t) => {
+  const { read, calls } = postgresWorld(t);
+  assert.deepEqual(await read(), {
+    db: presentDb(),
+    labeledResources: 3,
+    unknownHolder: false,
+    appListeners: false,
+  });
+  assert.ok(!calls.flat().some((arg) => arg.includes('.Config.Env')));
+});
+
+test('postgres observer accepts UNC path labels and bind source', async (t) => {
+  const { root, world, read } = postgresWorld(t);
+  const { labels, mounts } = world.container;
+  labels['com.docker.compose.project.working_dir'] = uncOf(root);
+  mounts[1].Source = uncOf(`${root}/infra/development/postgres-init.sh`);
+  assert.equal((await read()).db.healthy, true);
+});
+
+test('postgres observer reports absence only from successful census', async (t) => {
+  const { world, read } = postgresWorld(t);
+  for (const key of [
+    'composeIds',
+    'namedIds',
+    'labeled',
+    'volumes',
+    'networks',
+    'listeners',
+  ]) {
+    world[key] = [];
+  }
+  assert.deepEqual(await read(), {
+    db: absentDb(),
+    labeledResources: 0,
+    unknownHolder: false,
+    appListeners: false,
+  });
+});
+
+test('every postgres identity predicate failing refuses', async (t) => {
+  const other = 'e'.repeat(64);
+  const cases = [
+    ['db-selection', (w) => (w.namedIds = [])],
+    ['db-selection', (w) => (w.composeIds = [other])],
+    ['db-selection', (w) => (w.composeIds = [DB_ID, other])],
+    ['db-selection', (w) => (w.container.id = other)],
+    ['command-output', (w) => (w.namedIds = ['short'])],
+    ['db-resources', (w) => (w.volumes = [])],
+    ['db-resources', (w) => (w.networks = [])],
+    ['db-volume-labels', (w) => (w.volume.labels = {})],
+    ['db-network-labels', (w) => (w.network.labels = null)],
+    ...[
+      'project',
+      'service',
+      'project.working_dir',
+      'project.config_files',
+      'container-number',
+      'oneoff',
+    ].map((label) => [
+      'db-labels',
+      (w) => (w.container.labels[`com.docker.compose.${label}`] = 'x'),
+    ]),
+    ['db-image', (w) => (w.container.reference = 'postgres:18')],
+    ['db-image', (w) => (w.container.image = `sha256:${'f'.repeat(64)}`)],
+    ['db-port', (w) => (w.container.ports['5432/tcp'][0].HostIp = '0.0.0.0')],
+    ['db-port', (w) => (w.container.ports['5432/tcp'][0].HostPort = '5432')],
+    ['db-port', (w) => (w.container.ports['80/tcp'] = [])],
+    ['db-mounts', (w) => w.container.mounts.pop()],
+    ['db-mounts', (w) => (w.container.mounts[0].Name = 'other')],
+    ['db-mounts', (w) => (w.container.mounts[0].RW = false)],
+    ['db-mounts', (w) => (w.container.mounts[1].RW = true)],
+    ['db-mounts', (w) => (w.container.mounts[1].Source = '/elsewhere')],
+    ['db-networks', (w) => (w.container.networks.bridge = {})],
+    ['command-output', (w) => (w.listeners = ['garbage'])],
+  ];
+  for (const [code, mutate] of cases) {
+    const { world, read } = postgresWorld(t);
+    mutate(world);
+    await assert.rejects(read(), { code }, `${code} ${mutate}`);
+  }
+});
+
+test('postgres health, foreign holders and app listeners are reported', async (t) => {
+  const other = 'e'.repeat(64);
+  for (const mutate of [
+    (w) => (w.container.status = 'exited'),
+    (w) => (w.container.health = 'starting'),
+    (w) => (w.container.health = null),
+  ]) {
+    const { world, read } = postgresWorld(t);
+    mutate(world);
+    assert.equal((await read()).db.healthy, false);
+  }
+  for (const mutate of [
+    (w) => w.volumeHolders.push(other),
+    (w) => w.networkHolders.push(other),
+    (w) => (w.network.containers[other] = {}),
+  ]) {
+    const { world, read } = postgresWorld(t);
+    mutate(world);
+    const result = await read();
+    assert.equal(result.unknownHolder, true);
+    assert.equal(result.db.healthy, false);
+  }
+  for (const address of ['127.0.0.1:4100', '[::]:4101', '*:4100']) {
+    const { world, read } = postgresWorld(t);
+    world.listeners.push(`LISTEN 0 511 ${address} *:*`);
+    assert.equal((await read()).appListeners, true);
+  }
+});
+
+test('a failed command at any postgres step refuses', async (t) => {
+  const probe = postgresWorld(t);
+  await probe.read();
+  for (let failing = 0; failing < probe.calls.length; failing += 1) {
+    const world = postgresWorld(t);
+    world.world.failAt = failing;
+    await assert.rejects(world.read(), { message: 'boom' }, `step ${failing}`);
+  }
+});
+
+function gitRunner(overrides = {}) {
+  const out = {
+    '--verify HEAD': `${SOURCE}\n`,
+    '--abbrev-ref HEAD': 'HEAD\n',
+    '--show-toplevel': '/trial/a\n',
+    '--git-common-dir': '/repo/.git\n',
+    '--untracked-files=all': '',
+    '--porcelain -z': `worktree /repo\0HEAD x\0\0worktree /trial/a\0detached\0\0`,
+    ...overrides,
+  };
+  return async (argv) => {
+    assert.deepEqual(argv.slice(0, 4), [
+      'git',
+      '--no-optional-locks',
+      '-C',
+      '/trial/a',
+    ]);
+    const key = Object.keys(out).find((k) => argv.join(' ').endsWith(k));
+    return out[key];
+  };
+}
+
+test('git observer projects detachment, cleanliness and registration', async () => {
+  const read = (overrides) =>
+    realObservers({ runner: gitRunner(overrides), io: stubIo }).git('/trial/a');
+  const good = {
+    head: SOURCE,
+    detached: true,
+    clean: true,
+    registered: true,
+    commonDir: '/repo/.git',
+  };
+  assert.deepEqual(await read(), good);
+  for (const [overrides, expected] of [
+    [{ '--abbrev-ref HEAD': 'main\n' }, { detached: false }],
+    [{ '--untracked-files=all': '?? x\n' }, { clean: false }],
+    [{ '--show-toplevel': '/repo\n' }, { registered: false }],
+    [{ '--porcelain -z': 'worktree /repo\0\0' }, { registered: false }],
+    [
+      { '--porcelain -z': 'worktree /trial/a\0prunable gone\0\0' },
+      { registered: false },
+    ],
+  ]) {
+    assert.deepEqual(await read(overrides), { ...good, ...expected });
+  }
+  await assert.rejects(read({ '--verify HEAD': '' }), {
+    code: 'command-output',
+  });
+});
+
+test('engine observer contacts only a verified local endpoint', async () => {
+  const read = async (endpoint) => {
+    const calls = [];
+    const observers = realObservers({
+      io: stubIo,
+      runner: async (argv) => {
+        calls.push(argv);
+        if (argv[1] === 'context') return `${endpoint}\n`;
+        return argv.at(-1) === '{{.ID}}' ? 'engine-1\n' : 'n|linux|os\n';
+      },
+    });
+    return { result: await observers.engine('ctx'), calls };
+  };
+  const { result, calls } = await read('unix:///var/run/docker.sock|false');
+  assert.deepEqual(result, {
+    daemonId: 'engine-1',
+    host: 'unix:///var/run/docker.sock',
+    skipTlsVerify: false,
+    probe: 'n|linux|os',
+  });
+  assert.ok(calls.slice(1).every((argv) => argv[2] === 'ctx'));
+  for (const [endpoint, code] of [
+    ['tcp://10.0.0.1:2375|false', 'engine-refused'],
+    ['unix:///var/run/docker.sock|true', 'engine-tls'],
+    ['', 'command-output'],
+  ]) {
+    await assert.rejects(read(endpoint), { code });
+  }
+});
+
+test('command runner refuses failure and oversized output', async () => {
+  const node = (script) => commandRunner([process.execPath, '-e', script]);
+  assert.equal(await node('process.stdout.write("ok")'), 'ok');
+  for (const script of [
+    'process.exit(1)',
+    `process.stdout.write("x".repeat(${COMMAND_OUTPUT_LIMIT + 1}))`,
+  ]) {
+    await assert.rejects(node(script), { code: 'command-failed' });
+  }
+});

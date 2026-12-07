@@ -1,6 +1,6 @@
 {
-  "id": "47dd4c14-b76d-4480-8c38-d25eb7877d80",
-  "prevId": "91ecdd20-9df5-4f13-b458-fb8d8e550d5e",
+  "id": "488baea9-44b9-483c-b7fa-318b1ed05376",
+  "prevId": "79f09d81-8677-48b8-8ece-1a36d40188c9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1458,6 +1458,36 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "run_binding_version": {
+          "name": "run_binding_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_namespace": {
+          "name": "run_namespace",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_workflow_id": {
+          "name": "run_workflow_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_bound_at": {
+          "name": "run_bound_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1611,6 +1641,10 @@
         "usage_operation_close_shape_check": {
           "name": "usage_operation_close_shape_check",
           "value": "(\"usage_operation\".\"closed_to_new_at\" is null and \"usage_operation\".\"close_reason\" is null and \"usage_operation\".\"close_digest\" is null)\n        or (\"usage_operation\".\"closed_to_new_at\" is not null and \"usage_operation\".\"close_reason\" is not null and \"usage_operation\".\"close_digest\" is not null)"
+        },
+        "usage_operation_run_binding_shape_check": {
+          "name": "usage_operation_run_binding_shape_check",
+          "value": "(\"usage_operation\".\"run_binding_version\" is null and \"usage_operation\".\"run_namespace\" is null and \"usage_operation\".\"run_workflow_id\" is null and \"usage_operation\".\"run_id\" is null and \"usage_operation\".\"run_bound_at\" is null)\n        or (\"usage_operation\".\"run_binding_version\" = 1 and \"usage_operation\".\"run_bound_at\" is not null\n          and \"usage_operation\".\"run_namespace\" is not null and octet_length(\"usage_operation\".\"run_namespace\") between 1 and 256\n          and \"usage_operation\".\"run_workflow_id\" is not null and octet_length(\"usage_operation\".\"run_workflow_id\") between 1 and 256\n          and \"usage_operation\".\"run_id\" is not null and octet_length(\"usage_operation\".\"run_id\") between 1 and 256)"
         },
         "usage_operation_close_reason_check": {
           "name": "usage_operation_close_reason_check",
@@ -1854,6 +1888,138 @@
         "skill_version_name_check": {
           "name": "skill_version_name_check",
           "value": "char_length(\"skill_version\".\"name\") between 1 and 64"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.storyteller_builtin_release": {
+      "name": "storyteller_builtin_release",
+      "schema": "",
+      "columns": {
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_sequence": {
+          "name": "source_sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "manifest_digest": {
+          "name": "manifest_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision_id": {
+          "name": "revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operator": {
+          "name": "operator",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "storyteller_builtin_release_profile_id_revision_id_idx": {
+          "name": "storyteller_builtin_release_profile_id_revision_id_idx",
+          "columns": [
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "storyteller_builtin_release_profile_id_fkey": {
+          "name": "storyteller_builtin_release_profile_id_fkey",
+          "tableFrom": "storyteller_builtin_release",
+          "tableTo": "storyteller_profile",
+          "columnsFrom": [
+            "profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "storyteller_builtin_release_profile_revision_fkey": {
+          "name": "storyteller_builtin_release_profile_revision_fkey",
+          "tableFrom": "storyteller_builtin_release",
+          "tableTo": "storyteller_profile_revision",
+          "columnsFrom": [
+            "profile_id",
+            "revision_id"
+          ],
+          "columnsTo": [
+            "profile_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "storyteller_builtin_release_pkey": {
+          "name": "storyteller_builtin_release_pkey",
+          "columns": [
+            "profile_id",
+            "source_sequence"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "storyteller_builtin_release_source_sequence_check": {
+          "name": "storyteller_builtin_release_source_sequence_check",
+          "value": "\"storyteller_builtin_release\".\"source_sequence\" between 1 and 2147483646"
+        },
+        "storyteller_builtin_release_manifest_digest_check": {
+          "name": "storyteller_builtin_release_manifest_digest_check",
+          "value": "manifest_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "storyteller_builtin_release_operator_check": {
+          "name": "storyteller_builtin_release_operator_check",
+          "value": "char_length(\"storyteller_builtin_release\".\"operator\") between 1 and 256"
+        },
+        "storyteller_builtin_release_source_ref_check": {
+          "name": "storyteller_builtin_release_source_ref_check",
+          "value": "\"storyteller_builtin_release\".\"source_ref\" is null or char_length(\"storyteller_builtin_release\".\"source_ref\") between 1 and 256"
         }
       },
       "isRLSEnabled": false
@@ -2249,6 +2415,12 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "creative_defaults": {
+          "name": "creative_defaults",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -2323,6 +2495,10 @@
         "storyteller_profile_revision_created_by_check": {
           "name": "storyteller_profile_revision_created_by_check",
           "value": "char_length(\"storyteller_profile_revision\".\"created_by\") between 1 and 256"
+        },
+        "storyteller_profile_revision_creative_defaults_check": {
+          "name": "storyteller_profile_revision_creative_defaults_check",
+          "value": "\"storyteller_profile_revision\".\"creative_defaults\" is null or jsonb_typeof(\"storyteller_profile_revision\".\"creative_defaults\") = 'object'"
         }
       },
       "isRLSEnabled": false
@@ -3621,6 +3797,54 @@
           "primaryKey": false,
           "notNull": true
         },
+        "creative_settings": {
+          "name": "creative_settings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings_schema_version": {
+          "name": "settings_schema_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template_key": {
+          "name": "template_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "template_version": {
+          "name": "template_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "template_digest": {
+          "name": "template_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared_key": {
+          "name": "prepared_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared_version": {
+          "name": "prepared_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared_digest": {
+          "name": "prepared_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3701,6 +3925,54 @@
         "story_configuration_direction_check": {
           "name": "story_configuration_direction_check",
           "value": "char_length(direction) between 2 and 144002 and left(direction, 1) = '\"' and right(direction, 1) = '\"'"
+        },
+        "story_configuration_creative_settings_check": {
+          "name": "story_configuration_creative_settings_check",
+          "value": "jsonb_typeof(creative_settings) = 'object'"
+        },
+        "story_configuration_settings_schema_version_check": {
+          "name": "story_configuration_settings_schema_version_check",
+          "value": "settings_schema_version = 1"
+        },
+        "story_configuration_template_trio_check": {
+          "name": "story_configuration_template_trio_check",
+          "value": "(template_key is null) = (template_version is null) and (template_key is null) = (template_digest is null)"
+        },
+        "story_configuration_template_key_check": {
+          "name": "story_configuration_template_key_check",
+          "value": "template_key ~ '^[a-z0-9-]{1,64}$'"
+        },
+        "story_configuration_template_version_check": {
+          "name": "story_configuration_template_version_check",
+          "value": "template_version >= 1"
+        },
+        "story_configuration_template_digest_check": {
+          "name": "story_configuration_template_digest_check",
+          "value": "template_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "story_configuration_prepared_trio_check": {
+          "name": "story_configuration_prepared_trio_check",
+          "value": "(prepared_key is null) = (prepared_version is null) and (prepared_key is null) = (prepared_digest is null)"
+        },
+        "story_configuration_prepared_key_check": {
+          "name": "story_configuration_prepared_key_check",
+          "value": "prepared_key ~ '^[a-z0-9-]{1,64}$'"
+        },
+        "story_configuration_prepared_version_check": {
+          "name": "story_configuration_prepared_version_check",
+          "value": "prepared_version >= 1"
+        },
+        "story_configuration_prepared_digest_check": {
+          "name": "story_configuration_prepared_digest_check",
+          "value": "prepared_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "story_configuration_one_origin_check": {
+          "name": "story_configuration_one_origin_check",
+          "value": "template_key is null or prepared_key is null"
+        },
+        "story_configuration_origin_revision_check": {
+          "name": "story_configuration_origin_revision_check",
+          "value": "revision = 1 or (template_key is null and prepared_key is null)"
         }
       },
       "isRLSEnabled": false

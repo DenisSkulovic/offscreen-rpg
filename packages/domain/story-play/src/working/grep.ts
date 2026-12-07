@@ -14,7 +14,7 @@ import {
 } from '@offscreen/document-collections';
 import { AuthorityDenied, readCurrentParticipant } from '@offscreen/stories';
 import { lockContentScopeShared } from '../admission/command.js';
-import type { Fence } from '../attempts/fence.js';
+import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { ContentErasedError, readContentTexts } from '../content/content.js';
 import { recordEffect, type Invocation } from '../effects/effects.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
@@ -271,8 +271,8 @@ export async function overlayGrep(
   return { matches: merged.matches, incomplete };
 }
 
-/** Lock-free member, attempt and set checks inside the snapshot (the effect transaction re-checks with locks). */
-async function snapshotChecks(tx: Tx, o: OverlayGrepOptions): Promise<void> {
+/** Lock-free member and attempt checks inside a snapshot (the effect transaction re-checks with locks). */
+export async function snapshotChecks(tx: Tx, o: FenceIdentity): Promise<void> {
   await readCurrentParticipant(tx, {
     storyId: o.storyId,
     userId: o.userId,
@@ -459,6 +459,41 @@ async function readSnapshot(
         }
       }
 
+      // Resolve base hits before the working scan. A later deadline abort must keep
+      // the snapshot already read; the id lookup is the same edition predicate.
+      if (baseHits.length > 0) {
+        const absolute = (rel: string): string =>
+          scope === '' ? rel : `${scope}/${rel}`;
+        const wanted = [
+          ...new Set(baseHits.flatMap((h) => [absolute(h.path), scope])),
+        ].filter((p) => p !== '');
+        await budget();
+        const { rows } = await exec<{
+          path: string;
+          document_id: string;
+        }>(sql`
+        select v.path, v.document_id from collection_document_version v
+        where v.collection_id = ${set.collection_id}
+          and v.from_edition <= ${Number(set.base_edition)}
+          and (v.to_edition is null or v.to_edition > ${Number(set.base_edition)})
+          and v.path in (${sql.join(
+            wanted.map((p) => sql`${p}`),
+            sql`, `,
+          )})`);
+        const ids = new Map(rows.map((r) => [r.path, r.document_id]));
+        for (const h of baseHits) {
+          const abs = ids.has(absolute(h.path)) ? absolute(h.path) : scope;
+          const id = ids.get(abs);
+          if (id !== undefined)
+            hits.push({
+              path: abs,
+              documentId: id,
+              revision: 0,
+              matches: h.matches,
+            });
+        }
+      }
+
       // Overlay matching, between statements, through the same worker.
       let remaining =
         limit - baseHits.reduce((n, h) => n + h.matches.length, 0);
@@ -517,40 +552,6 @@ async function readSnapshot(
           revision: Number(w.revision),
           matches,
         });
-      }
-
-      // Base hits: absolute path and document id of each matched base document.
-      if (baseHits.length > 0) {
-        const absolute = (rel: string): string =>
-          scope === '' ? rel : `${scope}/${rel}`;
-        const wanted = [
-          ...new Set(baseHits.flatMap((h) => [absolute(h.path), scope])),
-        ].filter((p) => p !== '');
-        await budget();
-        const { rows } = await exec<{
-          path: string;
-          document_id: string;
-        }>(sql`
-        select v.path, v.document_id from collection_document_version v
-        where v.collection_id = ${set.collection_id}
-          and v.from_edition <= ${Number(set.base_edition)}
-          and (v.to_edition is null or v.to_edition > ${Number(set.base_edition)})
-          and v.path in (${sql.join(
-            wanted.map((p) => sql`${p}`),
-            sql`, `,
-          )})`);
-        const ids = new Map(rows.map((r) => [r.path, r.document_id]));
-        for (const h of baseHits) {
-          const abs = ids.has(absolute(h.path)) ? absolute(h.path) : scope;
-          const id = ids.get(abs);
-          if (id !== undefined)
-            hits.push({
-              path: abs,
-              documentId: id,
-              revision: 0,
-              matches: h.matches,
-            });
-        }
       }
     });
   } catch (error) {

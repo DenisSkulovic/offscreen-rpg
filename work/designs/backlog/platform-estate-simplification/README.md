@@ -6,6 +6,8 @@
 
 **Candidate question for a future design (owner/coordinator to select):** can the installers be replaced by upstream charts plus values files and unconsumed platforms be retired, without losing retained PVC/history or any safety proof? Start from the standard-first rule in the architecture laws; the burden of proof is on what is kept.
 
+**Release intent constraint (2026-12-07):** the owner intends release to run the whole infrastructure as a real company would, with observability retained outside the cluster (see [release environment](../release-environment/README.md)). Unconsumed-today is not a reason to retire a platform; evaluate every retirement against that intent first.
+
 **Sequencing constraint:** after foundation construction lands; INFRA scope C changes `artifacts.mjs`/`artifact-history.mjs` inside this machinery and must not be blocked or widened by this candidate.
 
 **Owner:** owner/coordinator. Next step if selected: a normal Design opening through [work authority](../../../.agents/rules/work-authority.md) and the [design method](../../../.agents/rules/target-driven-renewal.md); nothing else is authorized by this record.

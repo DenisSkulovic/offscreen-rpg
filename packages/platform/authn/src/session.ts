@@ -1,5 +1,6 @@
 import { APIError } from 'better-auth/api';
 import type { Auth } from './auth.js';
+import { deriveOwnerTag } from './owner-tag.js';
 import { currentUserSchema, type CurrentUser } from './schemas.js';
 
 export type AuthenticatedUser = Readonly<{ userId: string }>;
@@ -15,7 +16,7 @@ export type SessionResolution =
  * host answers a sanitized 500. No session refresh and no cookie cache.
  */
 export async function resolveSession(
-  auth: Pick<Auth, 'api'>,
+  auth: Pick<Auth, 'api' | 'ownerTagKey'>,
   headers: Headers,
 ): Promise<SessionResolution> {
   let session;
@@ -38,6 +39,11 @@ export async function resolveSession(
     id: session.user.id,
     name: session.user.name,
     email: session.user.email,
+    ownerTag: deriveOwnerTag(
+      auth.ownerTagKey,
+      session.user.id,
+      session.session.id,
+    ),
   });
   return { status: 'authenticated', actor: { userId: user.id }, user };
 }

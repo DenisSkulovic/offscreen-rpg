@@ -8,7 +8,7 @@ This harness governs **how** coding agents navigate the three authority layers: 
 
 **Planner/executor economics:** The [planner investigation standard](references/planner-investigation-standard.md) puts broad source and architectural discovery upstream of implementation. The implementation task receives a short route card and only verifies the current source, implements and tests. [CHATGPT.md](../CHATGPT.md), [CLAUDE.md](../CLAUDE.md) and [.cursor/MODEL-POLICY.md](../.cursor/MODEL-POLICY.md) are client adapters. The ChatGPT adapter describes the owner's current read-only session. This role distinction does **not** require every agent to preload the planner standard; see the table below for load triggers.
 
-**Development runtime:** use the current [owned dev stack runbook](../docs/runbooks/dev-worktree-stacks.md) only when needed. Verify actual worktree/environment identity and recorded acceptance; no ambient context, stale rollout assumption or foreign resource mutation. Lease state is machine-local.
+**Development runtime:** use the current [host development runbook](../docs/runbooks/development.md) only when needed. Verify actual worktree/environment identity and recorded acceptance; no ambient context, stale rollout assumption or foreign resource mutation. Lease state is machine-local.
 
 ## Selected E1 evolution (2026-11-29) — coherent operating architecture
 

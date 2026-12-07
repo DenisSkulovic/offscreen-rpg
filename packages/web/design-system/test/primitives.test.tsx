@@ -53,7 +53,14 @@ describe('Button', () => {
     );
     const { className } = screen.getByRole('button', { name: 'Wide' });
     const tokens = className.split(/\s+/);
-    for (const kept of ['h-auto', 'min-h-11', 'w-full', 'whitespace-normal', 'border-input', 'py-2']) {
+    for (const kept of [
+      'h-auto',
+      'min-h-11',
+      'w-full',
+      'whitespace-normal',
+      'border-input',
+      'py-2',
+    ]) {
       expect(tokens).toContain(kept);
     }
     for (const dropped of ['h-8', 'whitespace-nowrap', 'border-transparent']) {
@@ -90,7 +97,13 @@ describe('Card', () => {
       </Card>,
     );
     expect(screen.getByTestId('card')).toHaveAttribute('data-slot', 'card');
-    expect(screen.getByText('Head')).toHaveAttribute('data-slot', 'card-header');
-    expect(screen.getByText('Body')).toHaveAttribute('data-slot', 'card-content');
+    expect(screen.getByText('Head')).toHaveAttribute(
+      'data-slot',
+      'card-header',
+    );
+    expect(screen.getByText('Body')).toHaveAttribute(
+      'data-slot',
+      'card-content',
+    );
   });
 });

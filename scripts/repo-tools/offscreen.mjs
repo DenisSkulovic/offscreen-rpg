@@ -14,7 +14,6 @@ const script = (...parts) => join(REPO_ROOT, ...parts);
 
 export const ENTRYPOINTS = Object.freeze({
   infra: script('infra', 'environments', 'infra-cli.mjs'),
-  dev: script('tools', 'dev-environments', 'src', 'cli', 'dev-tilt.mjs'),
   stack: script('scripts', 'repo-tools', 'stack.mjs'),
   postgres: script('infra', 'platform', 'postgres', 'topology-cli.mjs'),
   obs: script('infra', 'platform', 'observability', 'connect.mjs'),
@@ -22,7 +21,6 @@ export const ENTRYPOINTS = Object.freeze({
 });
 
 const PROFILES = ['dev', 'release'];
-const DEV_VERBS = ['up', 'new', 'reserve', 'attach', 'status', 'stop'];
 
 const HELP = {
   root: `Offscreen operator entry point (adapter over existing commands)
@@ -30,16 +28,15 @@ const HELP = {
 Usage: pnpm offscreen <command> [options]
 
   status                          Overview of local Kind clusters (read-only)
-  cluster list|status|start       Inspect clusters; start ensures a cluster (no services)
-  platform plan|up|status <env>   Platform services (dev|release), human output
-  dev up|new|reserve|attach|status|stop   Owned dev environment slots
-  release up|status|down          Release application lifecycle
+  cluster list|status             Inspect clusters (read-only)
+  platform status <env>           Platform services (dev|release), human output
+  release status|down             Release application lifecycle (recovery)
   postgres plan|ensure|status     PostgreSQL topology (existing options)
   obs connect [--queries]         Dev observability connection
   verify --suite <suite>          Infrastructure verification
 
-Run "pnpm offscreen <command> --help" for details. Native docker, kind, kubectl,
-helm and tilt remain your inspection tools.
+Run "pnpm offscreen <command> --help" for details. Native docker, kind, kubectl
+and helm remain your inspection tools.
 `,
   status: `Usage: pnpm offscreen status [--json]
 
@@ -49,24 +46,14 @@ inventory. Reports container state only, not Kubernetes readiness.
   cluster: `Usage:
   pnpm offscreen cluster list [--json]
   pnpm offscreen cluster status [dev|release] [--json]
-  pnpm offscreen cluster start <dev|release>
-
-start runs the guarded "infra up --services none" route. It never starts, stops
-or deletes Docker nodes: if retained nodes are stopped it prints the native resume
-commands for you to run.
 `,
-  platform: `Usage: pnpm offscreen platform <plan|up|status> <dev|release> [--services SELECTION] [--json]
+  platform: `Usage: pnpm offscreen platform status <dev|release> [--services SELECTION] [--json]
 
 SELECTION is core (default), none, all or a comma-separated service list. Human
 output by default; --json prints the existing machine report. Omitted services are
 not stopped.
 `,
-  dev: `Usage: pnpm offscreen dev <up|new|reserve|attach|status|stop> [--instance ID]
-
-up starts the dev application (same as "pnpm dev"). --instance is not allowed with
-new or reserve and is required for attach.
-`,
-  release: `Usage: pnpm offscreen release <up|status|down> [--json]
+  release: `Usage: pnpm offscreen release <status|down> [--json]
 
 status prints READY / NOT READY for cluster, service and playable separately
 (--json prints the legacy report). down removes application resources, not
@@ -221,28 +208,6 @@ function renderInventory(clusters, deps, json) {
   return { exitCode: clusters.some((c) => c.state === 'UNKNOWN' || c.state === 'INCOMPLETE') ? 1 : 0 };
 }
 
-function clusterStart(deps, env) {
-  const [c] = observeAll([env], deps);
-  if (c.state === 'RUNNING' || c.state === 'ABSENT') {
-    return delegate(deps, ENTRYPOINTS.infra, ['up', '--env', env, '--services', 'none', '--human']);
-  }
-  if (c.state === 'STOPPED') {
-    deps.writeError(
-      `Refusing: ${c.clusterName} nodes are stopped. This CLI never starts Docker nodes.\n` +
-        `After checking nothing else depends on them, run yourself:\n` +
-        `  docker start ${c.clusterName}-control-plane ${c.clusterName}-worker\n` +
-        `  kubectl --context ${c.contextName} wait --for=condition=Ready nodes --all --timeout=180s\n` +
-        `then retry: pnpm offscreen cluster start ${env}\n`,
-    );
-    return { exitCode: 1 };
-  }
-  deps.writeError(
-    `Refusing: ${c.clusterName} inventory is ${c.state}. No automatic recovery.\n` +
-      `Inspect read-only: docker ps -a ; kind get clusters ; kubectl config get-contexts\n`,
-  );
-  return { exitCode: 1 };
-}
-
 // ---------------------------------------------------------------- release status
 
 function releaseStatus(deps, json) {
@@ -310,6 +275,9 @@ export function runOffscreenCli(argv, injected = {}) {
     }
     case 'cluster': {
       const [verb, ...more] = rest;
+      if (verb === 'start') {
+        return refuse(deps, 'cluster start is not supported', group);
+      }
       const s = scan(more, [], ['--json']);
       if (s.error) return refuse(deps, s.error, group);
       const json = Boolean(s.options['--json']);
@@ -321,18 +289,17 @@ export function runOffscreenCli(argv, injected = {}) {
         if (env !== undefined && !PROFILES.includes(env)) return refuse(deps, `unknown profile: ${env}`, group);
         return renderInventory(observeAll(env ? [env] : PROFILES, deps), deps, json);
       }
-      if (verb === 'start' && s.positional.length === 1 && !json) {
-        if (!PROFILES.includes(s.positional[0])) return refuse(deps, `unknown profile: ${s.positional[0]}`, group);
-        return clusterStart(deps, s.positional[0]);
-      }
       return refuse(deps, 'invalid cluster command', group);
     }
     case 'platform': {
       const s = scan(rest, ['--services'], ['--json']);
       if (s.error) return refuse(deps, s.error, group);
       const [verb, env] = s.positional;
-      if (!['plan', 'up', 'status'].includes(verb) || s.positional.length !== 2) {
-        return refuse(deps, 'usage: platform <plan|up|status> <env>', group);
+      if (verb === 'plan' || verb === 'up') {
+        return refuse(deps, `platform ${verb} is not supported`, group);
+      }
+      if (verb !== 'status' || s.positional.length !== 2) {
+        return refuse(deps, 'usage: platform status <env>', group);
       }
       if (!PROFILES.includes(env)) return refuse(deps, `unknown profile: ${env}`, group);
       const services = s.options['--services'] ?? 'core';
@@ -347,26 +314,15 @@ export function runOffscreenCli(argv, injected = {}) {
         s.options['--json'] ? '--json' : '--human',
       ]);
     }
-    case 'dev': {
-      const s = scan(rest, ['--instance'], []);
-      if (s.error) return refuse(deps, s.error, group);
-      const [verb] = s.positional;
-      const instance = s.options['--instance'];
-      if (s.positional.length !== 1 || !DEV_VERBS.includes(verb)) return refuse(deps, 'usage: dev <verb>', group);
-      if (instance && (verb === 'new' || verb === 'reserve')) {
-        return refuse(deps, `--instance is not allowed with ${verb}`, group);
-      }
-      if (verb === 'attach' && !instance) return refuse(deps, 'attach requires --instance', group);
-      const args = verb === 'up' ? [] : [verb];
-      if (instance) args.push('--instance', instance);
-      return delegate(deps, ENTRYPOINTS.dev, args);
-    }
     case 'release': {
       const s = scan(rest, [], ['--json']);
       if (s.error) return refuse(deps, s.error, group);
       const [verb] = s.positional;
-      if (s.positional.length !== 1 || !['up', 'status', 'down'].includes(verb)) {
-        return refuse(deps, 'usage: release <up|status|down>', group);
+      if (verb === 'up') {
+        return refuse(deps, 'release up is retired; use docs/runbooks/deployment-testing.md.', group);
+      }
+      if (s.positional.length !== 1 || !['status', 'down'].includes(verb)) {
+        return refuse(deps, 'usage: release <status|down>', group);
       }
       if (s.options['--json'] && verb !== 'status') return refuse(deps, '--json is only supported by release status', group);
       return verb === 'status' ? releaseStatus(deps, Boolean(s.options['--json'])) : delegate(deps, ENTRYPOINTS.stack, [verb]);

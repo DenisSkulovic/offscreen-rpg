@@ -13,9 +13,9 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "rm -rf dist && tsc",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm run build && node --test test/unit/*.test.mjs"
+    "test": "node --test test/unit/*.test.mjs"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

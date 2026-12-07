@@ -114,6 +114,7 @@ pnpm repo:brief
 pnpm repo:maintenance
 pnpm repo:code-health
 pnpm repo:module-graph
+pnpm lint:deps
 pnpm repo:retirement
 pnpm repo:docs-health
 pnpm wiki:health

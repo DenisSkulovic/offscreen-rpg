@@ -1,0 +1,6 @@
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '../src/styles/theme.css';
+@source '../src';
+@source '../stories';

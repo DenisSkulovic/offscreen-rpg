@@ -8,6 +8,6 @@ Shared application observability for Node processes: a native Pino logger and on
 
 Log source privacy is a caller rule: static messages and small bounded primitive fields only. Never raw requests, headers, paths, queries, payloads, prompts, SQL, user or tenant identifiers.
 
-Transport is plaintext OTLP/gRPC on the trusted local lab network. Central collection is separately activated by infrastructure; this package does not require it.
+Retained lab transport is plaintext OTLP/gRPC on its trusted network. The [ratified D1 native-host target](../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) selects checkout-exclusive OTLP/gRPC mutual TLS using native exporter certificate-file settings, explicit UUID resource identity, no auto resource detection and 3000 ms exporter timeout. The SDK source sets the identity (`service.instance.id`, new per start), disables detection and passes the timeout to each exporter; mutual TLS trust and the real application lifecycle are not yet qualified. Central collection is optional; no app dependency or release enablement. D1 enables no app spans; D2 owns real trace admission.
 
 `@offscreen/runtime-logging` was retired when API moved here (API-D01 O1-01).

@@ -1,0 +1,33 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+otlp:
+  promote_resource_attributes:
+  - deployment.environment.name
+  - service.name
+  - service.namespace
+scrape_configs:
+- job_name: collector
+  static_configs:
+  - targets:
+    - collector:8888
+- job_name: prometheus
+  static_configs:
+  - targets:
+    - prometheus:9090
+- job_name: loki
+  static_configs:
+  - targets:
+    - loki:3100
+- job_name: tempo
+  static_configs:
+  - targets:
+    - tempo:3200
+- job_name: grafana
+  basic_auth:
+    username: offscreen-metrics
+    password_file: /run/offscreen/grafana-metrics-password
+  follow_redirects: false
+  static_configs:
+  - targets:
+    - grafana:3000

@@ -462,7 +462,8 @@ export async function composeWriterMission(
             Buffer.compare(Buffer.from(a.id), Buffer.from(b.id)),
         )
         .map((r) => ({
-          path: r.path,
+          // The mount is addressed by the retained path, relative to /drafts.
+          path: r.path.replace(/^\/+/, ''),
           text: r.text,
           createdAt: new Date(0),
         }));
@@ -499,9 +500,8 @@ export async function composeWriterMission(
     search: createOverlaySearch({
       db,
       edition,
-      storyId: identity.storyId,
+      identity: fenceIdentity,
       setId: identity.setId,
-      readFence,
       maskedIds,
     }),
     async history(query) {

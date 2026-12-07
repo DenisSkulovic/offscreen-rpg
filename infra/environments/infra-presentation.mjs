@@ -1,4 +1,4 @@
-/** @typedef {'plan' | 'up' | 'status'} InfraCommand */
+/** @typedef {'status'} InfraCommand */
 /** @typedef {'dev' | 'release'} InfraProfileId */
 
 import { PLATFORM_SERVICE_CATALOG } from './platform-plan.mjs';
@@ -23,14 +23,6 @@ const ALLOWED_PHASE_IDS = new Set([
   'gateway',
   'rabbitmq',
   'observability',
-]);
-
-const ALLOWED_PREFLIGHT = new Set([
-  'target',
-  'memory',
-  'helm',
-  'chart-render',
-  'gateway-install',
 ]);
 
 const ALLOWED_REFUSAL_IDS = new Set([
@@ -65,13 +57,6 @@ function allowlistedPhase(phaseId) {
   return typeof phaseId === 'string' && ALLOWED_PHASE_IDS.has(phaseId)
     ? phaseId
     : null;
-}
-
-/**
- * @param {string} step
- */
-function allowlistedPreflight(step) {
-  return typeof step === 'string' && ALLOWED_PREFLIGHT.has(step) ? step : null;
 }
 
 /**
@@ -240,42 +225,15 @@ function formatCommandBody(command, profileId, payload) {
   }
 
   const ids = refusalIds(record.refusals);
-  if (ids.length > 0 && command === 'plan') {
-    return formatPlanRefusal(record, ids);
-  }
   if (ids.length > 0 && command === 'status') {
     return formatStatusRefusal(record, ids);
-  }
-  if (ids.length > 0 && command === 'up') {
-    return formatUpResult(record, ids);
   }
 
   if (command === 'status') {
     return formatStatusBody(record);
   }
-  if (command === 'plan') {
-    return formatPlanBody(record);
-  }
-  if (command === 'up') {
-    return formatUpResult(record, []);
-  }
 
   return ['result: UNKNOWN'];
-}
-
-/**
- * @param {Record<string, unknown>} record
- * @param {string[]} ids
- * @returns {string[]}
- */
-function formatPlanRefusal(record, ids) {
-  /** @type {string[]} */
-  const lines = ['preview: read-only', 'result: REFUSED'];
-  lines.push(`refusals: ${ids.join(' ')}`);
-  if (record.phase === 'selection') {
-    lines.push('phase: selection');
-  }
-  return lines;
 }
 
 /**
@@ -328,133 +286,6 @@ function formatStatusBody(record) {
 
   if (record.ok === true) {
     lines.push('observed: complete');
-  }
-
-  return lines;
-}
-
-/**
- * @param {Record<string, unknown>} record
- * @returns {string[]}
- */
-function formatPlanBody(record) {
-  /** @type {string[]} */
-  const lines = ['preview: read-only', 'live: not observed'];
-
-  if (record.ok === true) {
-    lines.push('result: OK');
-  } else if (record.ok === false) {
-    lines.push('result: REFUSED');
-  }
-
-  const selected = Array.isArray(record.selectedServices)
-    ? record.selectedServices
-        .map((id) => (typeof id === 'string' ? allowlistedService(id) : null))
-        .filter((id) => id !== null)
-    : [];
-  lines.push(
-    selected.length > 0 ? `services: ${selected.join(' ')}` : 'services: none',
-  );
-
-  const preflight = Array.isArray(record.preflight)
-    ? record.preflight
-        .map((step) => allowlistedPreflight(String(step)))
-        .filter((step) => step !== null)
-    : [];
-  lines.push(
-    preflight.length > 0
-      ? `preflight: ${preflight.join(' ')}`
-      : 'preflight: none',
-  );
-
-  const phases = Array.isArray(record.phases) ? record.phases : [];
-  /** @type {string[]} */
-  const phaseLines = [];
-  for (const phase of phases) {
-    if (!phase || typeof phase !== 'object') {
-      continue;
-    }
-    const id = allowlistedPhase(
-      String(/** @type {{ id?: string }} */ (phase).id ?? ''),
-    );
-    if (!id) {
-      continue;
-    }
-    const mutate = /** @type {{ mutate?: boolean }} */ (phase).mutate === true;
-    phaseLines.push(`${id} ${mutate ? 'MUTATE' : 'READONLY'}`);
-  }
-  lines.push(phaseLines.length > 0 ? 'phases:' : 'phases: none');
-  lines.push(...phaseLines);
-
-  return lines;
-}
-
-/**
- * @param {Record<string, unknown>} record
- * @param {string[]} refusalIdsFromPayload
- * @returns {string[]}
- */
-function formatUpResult(record, refusalIdsFromPayload) {
-  /** @type {string[]} */
-  const lines = [];
-
-  const ok = record.ok === true;
-  const refusalList = [
-    ...refusalIdsFromPayload,
-    ...refusalIds(record.refusals),
-  ];
-  if (!ok && refusalList.length > 0) {
-    lines.push('result: REFUSED');
-  } else {
-    lines.push(ok ? 'result: OK' : 'result: FAILURE');
-  }
-
-  if (typeof record.phase === 'string') {
-    const phase = allowlistedPhase(record.phase) ?? 'UNKNOWN';
-    lines.push(`phase: ${phase}`);
-  }
-
-  if (typeof record.cluster === 'string') {
-    lines.push(`cluster: ${mapClusterPresentation(record.cluster)}`);
-  }
-
-  const ran = Array.isArray(record.ran)
-    ? record.ran
-        .map((id) => allowlistedPhase(String(id)))
-        .filter((id) => id !== null)
-    : [];
-  lines.push(ran.length > 0 ? `ran: ${ran.join(' ')}` : 'ran: none');
-
-  const receipt =
-    record.receipt && typeof record.receipt === 'object'
-      ? /** @type {{ skipped?: { id?: string }[], refusals?: { id?: string }[] }} */ (
-          record.receipt
-        )
-      : null;
-
-  const skipped =
-    receipt && Array.isArray(receipt.skipped)
-      ? receipt.skipped
-          .map((item) => allowlistedPhase(String(item?.id ?? '')))
-          .filter((id) => id !== null)
-      : [];
-  if (skipped.length > 0) {
-    lines.push(`skipped: ${skipped.join(' ')}`);
-  }
-
-  const allRefusals = [
-    ...refusalIdsFromPayload,
-    ...(receipt ? refusalIds(receipt.refusals) : []),
-    ...refusalIds(record.refusals),
-  ];
-  const uniqueRefusals = [...new Set(allRefusals)];
-  if (uniqueRefusals.length > 0) {
-    lines.push(`refusals: ${uniqueRefusals.join(' ')}`);
-  }
-
-  if (!ok) {
-    lines.push('partial: UNKNOWN');
-    lines.push('data: not asserted');
   }
 
   return lines;

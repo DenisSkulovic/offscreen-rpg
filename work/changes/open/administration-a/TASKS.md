@@ -1,9 +1,9 @@
 # ADM-D01 A | Task queue
 
-- **Base:** planning base `5bf9111b79002357d1065300a83e5a0db499ac20`. Rebind to the target tip at dispatch; re-read the [SOURCE-MAP](SOURCE-MAP.md) rows each card names.
-- **State:** PLANNED, not commissioned. T03 and T07 are Wave V-gated; activation needs the DEV launcher Change. None of these exist.
+- **Base:** main `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Rebind to the target tip at dispatch; re-read the [SOURCE-MAP](SOURCE-MAP.md) rows each card names. A difference the source map already records is not a stop.
+- **State:** READY (dependency-gated), not commissioned. Wave V is on this main. Activation and native proof still need the DEV launcher Change, which does not exist. This queue does not commission ADM.
 - **Contract:** [CHANGE](CHANGE.md) (security contract is binding; a card never relaxes it). Proof IDs refer to [PROOF](PROOF.md).
-- **Graph:** T01 and T02 independent. T04 needs T01+T02. T05 needs T04 (may start against stub ports). T06 needs T02 (schemas) only. **T03 needs Wave V integrated on the target** and T02 (tables). T07 needs T01–T05 source and, to run, T03. T08 last. Overlap source construction; do not hold T01/T02/T05/T06 for Wave V.
+- **Graph:** T01 and T02 independent. T04 needs T01+T02. T05 needs T04 (may start against stub ports). T06 needs T02 (schemas) only. **T03 needs the migration lock** and T02 (tables). Wave V is already integrated. T07 needs T01–T05 source and, to run, T03. T08 last. Overlap source construction. Native proof stays gated on the DEV launcher Change.
 
 **Common rules for every card**
 
@@ -11,7 +11,7 @@
 - Stop when an anchor differs from SOURCE-MAP; report, do not adapt silently.
 - No `any` or suppressions, no new dependency beyond those named, no `utils/`/`helpers/`/`common/` folders, no business logic in `apps/*`, no `export *` of internals, no logging of URLs, cookies, bodies, IDs of denied targets or grant contents.
 - No real grant, credential, database, network, install (except the named lockfile step), or Docker action. Tests use fakes, `node:test` or Vitest as the package already does. Disposable PostgreSQL only under the T07/PROOF authority.
-- Packages' `package.json` scripts follow MONO-D01-04's Family A target when that Change is joined at dispatch; otherwise copy `packages/domain/stories/package.json` scripts. Do not edit other packages' `test`/`build` values.
+- Packages' `package.json` scripts follow MONO-D01-04's Family A target. That Change is joined on this main. Do not edit other packages' `test`/`build` values. Pin `zod` at `4.6.5`, the version already used by `@offscreen/authn` and `apps/api`. Do not follow Stories' `4.6.7`.
 
 ## T01 | AuthN-owned exact account-summary read | PLANNER-READY (commission-gated)
 DEPTH=PATCH
@@ -51,7 +51,7 @@ DEPTH=SLICE
 - `test/unit/{schemas,grants,staff-access,tables}.test.ts`
 - `pnpm-lock.yaml` (importer for the new package; same lockfile rule as T01)
 
-**Read:** `packages/domain/stories/package.json`, `tsconfig.json`, `src/db/tables.ts` (shape, WVW refs only via `git show origin/implementation/domain-wave-v:`), `packages/web/authn/src/index.ts`, CHANGE §Grant tuple and §Audit table.
+**Read:** `packages/domain/stories/package.json`, `tsconfig.json` and `src/db/tables.ts` on the target, `packages/web/authn/src/index.ts`, CHANGE §Grant tuple and §Audit table.
 
 **Steps:**
 1. Scaffold the package (deps: `@offscreen/authn`, `@offscreen/db`, `drizzle-orm` `catalog:`, `zod` `4.6.5`; dev `@offscreen/config`, `@types/node`, `typescript`, and `pg`/`@types/pg` as Stories for integration).
@@ -65,10 +65,10 @@ DEPTH=SLICE
 
 **Receipt:** diff; U2 lines.
 
-## T03 | Audit migration and registry (SERIALIZED, Wave V-gated) | PLANNER-READY (commission-gated)
+## T03 | Audit migration and registry (SERIALIZED) | PLANNER-READY (commission-gated)
 DEPTH=SLICE
 
-**Requires:** T02; **Wave V integrated on the target** (`git show <target>:packages/foundation/db/migrations/meta/_journal.json` shows its final tail and `registry/index.ts` exports stories/story-play); the coordinator holds migration custody and no other migration is in flight. If `registry/index.ts` lacks those exports, **stop** (pre-join tree).
+**Requires:** T02; the coordinator holds migration custody and no other migration is in flight. On this main the journal tail is `0007_story_publication` and `registry/index.ts` exports stories and story-play. Read the target journal at dispatch and take the next free index. If those exports are absent, **stop**.
 
 **May write:**
 - `tools/db-migrations/src/registry/admin.ts` (`export { accessAudit } from '@offscreen/admin/db'`), `registry/index.ts` (one export line), `tools/db-migrations/package.json` (`@offscreen/admin` dep)

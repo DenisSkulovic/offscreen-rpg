@@ -1,7 +1,7 @@
 # W6-10 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with W6-06, W6-07, W6-08, W6-10b T02 and W6-10b T03 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** none; T01 follows the W6-10b `deployment.ts`.
 - **Contract owners:** [DWB](../../../../designs/open/story-workbench/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:**
   - the migration stream (T07);

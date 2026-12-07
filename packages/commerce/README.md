@@ -29,6 +29,6 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 | --- | --- |
 | `build` | `tsc` |
 | `typecheck` | `tsc --noEmit` |
-| `test` | `build` + `dist/test/unit/*.test.js` |
+| `test` | tests compiled into `build/test/unit/*.test.js` |
 
 Existing public export paths: `@offscreen/entitlements/{policy,resolution,dispatch-authority}`. Usage exports are listed in its [README](usage/README.md). Legacy Usage root/schema/budgets exports are retired, not current entrypoints.

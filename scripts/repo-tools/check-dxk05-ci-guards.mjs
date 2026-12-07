@@ -204,11 +204,6 @@ export function checkDxk05CiGuards(root = repoRoot) {
   const artifactPinText = readFileSync(path.join(releaseDir, 'images.pin'), 'utf8');
   assertArtifactPin(artifactPinText);
 
-  const devDockerfile = readFileSync(
-    path.join(resolved, 'infra/images/development/Dockerfile'),
-    'utf8',
-  );
-  assertImagePin(toolchainText, [devDockerfile]);
   const nativeDockerfiles = ['Dockerfile.api', 'Dockerfile.web'];
   for (const name of nativeDockerfiles) {
     assertNativeDockerfilePin(

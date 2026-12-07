@@ -5,23 +5,26 @@
 | Need | Start here |
 | --- | --- |
 | Source-only edits and tests | [Local development](local-development.md): no cluster or slot by default |
-| First workstation or normal local operation | [Fresh clone](fresh-clone-bootstrap.md), [local platform quick reference](local-development-platform.md), [owned developer slot](dev-worktree-stacks.md) |
+| First workstation or normal local operation | [Fresh clone](fresh-clone-bootstrap.md), then [development](development.md) |
+| Deployment testing | [Deployment testing](deployment-testing.md), [dedicated test cluster](../../infra/clusters/README.md); separately authorized, native NOT RUN |
 | Specific component proof | [Capability catalog](../../infra/verification/CAPABILITIES.md), then the exact component procedure and separately authorized target |
 | Exceptional fault, uncertain outcome or restore | [Uncertain work](uncertain-work-recovery.md), [restore readiness](release-restore-readiness.md), [fault harness](kubernetes-fault.md); not ordinary startup |
 | Dated lab experiments and historical receipts | Component-specific pages below and [evidence](../../evidence/README.md); the old disposable lab commands are not the default operating path |
 
 [Workstation observability](workstation-observability.md) (target; persistent local metrics and incident reconstruction).
 
-[Local developer platform quick reference](local-development-platform.md) and [permanent capability catalog](../../infra/verification/CAPABILITIES.md) route ordinary infrastructure use and repeatable verification.
+The [permanent capability catalog](../../infra/verification/CAPABILITIES.md) routes repeatable verification. [Infrastructure navigation](../../infra/README.md) lists current source and the recovery-only commands for legacy Kind and Tilt material.
 
 Human-executable operating procedures (commands, prerequisites, safety).  
 Source-adjacent package procedures may remain beside code.
 
 | Runbook | Question |
 | --- | --- |
-| [Fresh-clone bootstrap](fresh-clone-bootstrap.md) | Supported workstation preparation and scoped local development setup. |
+| [Development](development.md) | How do I set up, run and stop host development with a per-checkout PostgreSQL? |
+| [Deployment testing](deployment-testing.md) | How do I build images, run the migration Job and roll out on the dedicated test cluster? |
+| [Fresh-clone bootstrap](fresh-clone-bootstrap.md) | Supported workstation preparation (host check, dependencies) and the route to development. |
 | [Bootstrap acceptance](fresh-clone-bootstrap-acceptance.md) | Owner-operated proof, recorded evidence and deferred acceptance. Not the ordinary startup route. |
-| [Owned developer environments](dev-worktree-stacks.md) | Which commands exist, how do I start/status/park my dev slot, and how do I react to image or memory failures without affecting other Cursors? Start with the [human diagram](../architecture/10-developer-environments.md) if unfamiliar. |
+| [Legacy Kind platform](local-development-platform.md) | Legacy recovery only: which read-only and owned-stop commands exist for the former dev and release Kind clusters? |
 | [Local development](local-development.md) | Which tests require zero infrastructure, and how do I distinguish source-only work, owned dev slots and historical release-lab procedures? |
 | [Game Authority seam](local-development.md#game-authority-seam) | How does the optional private story process stay off the public API and off Compose? |
 | [Kubernetes lab](kubernetes-lab.md) | How do I create and delete the disposable kind cluster without touching Compose volumes? |

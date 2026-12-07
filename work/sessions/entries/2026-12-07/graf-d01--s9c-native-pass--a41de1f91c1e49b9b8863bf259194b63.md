@@ -1,0 +1,3 @@
+# GRAF-D01 | S9c corrected native evidence
+
+2026-12-07. Verified main `910c42262cc4f5e6f9bcae6e0678e74f7212dad6`; owner-reported S9c native PASS (118/118 actual point multiset, all eight families, 38 explicit fixture assertions, cleanup PASS). Preserve S9b failure and exact correction. [Owning dossier](../../../designs/open/grafana-observability/README.md) and [D1 source specimen](../../../designs/open/grafana-observability/specimens/d1/README.md) updated in place. DEV group reconciliation and selected actual producer coverage remain before independent defense; real local activation proof and release convergence remain separate. No runtime execution, commission or ratification here.

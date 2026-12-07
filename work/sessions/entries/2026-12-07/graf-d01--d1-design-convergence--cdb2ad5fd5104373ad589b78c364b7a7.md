@@ -1,0 +1,3 @@
+# GRAF-D01 | D1 design convergence
+
+2026-12-07; source baseline `8c4f05ed800acd8ca2f742b0f20d759330ff5e40`. S9c PASS published/verified; actual Git tree 33 selected app files and whole lockfile importer census, W6/WRK/DEV06 source and packet reconciliation. Explicit DEV successor group/role/startup/custody contract, no standalone counterpart acknowledgement under directional convergence. Designer self-defense DEFENDED at D1 design scope; independent review and ratification/commission separate; actual G1–G4 NOT RUN. See [owning design](../../../designs/open/grafana-observability/README.md). No runtime mutation, no new experiment, D2/R retained.

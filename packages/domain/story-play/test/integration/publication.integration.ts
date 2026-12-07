@@ -14,7 +14,7 @@ import {
 import { eraseContent } from '../../src/content/content.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/generated.js';
-import { publishPreparedOpening } from '../../src/publication/prepared-opening.js';
+import { commitPreparedOpening } from '../../src/publication/prepared-opening.js';
 import { attemptRow } from '../fixtures/seal.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { insertAttempt } from '../fixtures/publication.js';
@@ -167,9 +167,13 @@ test('a second publish with the same prepared value replays before a competing e
   const prepared = await prepareOf(fx, h);
   const first = await publish(fx, h, { prepared });
   assert.equal(first.replayed, false);
-  const row = await attemptRow(h);
-  const baseEdition = (row.sealed_proposal as { baseEdition: number }).baseEdition;
-  await competingEdition(fx, story.storyId, baseEdition);
+  const currentEdition = (
+    await rows(
+      `select max(collection_edition)::int as edition from story_publication where story_id = $1`,
+      [story.storyId],
+    )
+  )[0]!.edition as number;
+  await competingEdition(fx, story.storyId, currentEdition);
   const second = await publish(fx, h, { prepared });
   assert.equal(second.replayed, true);
   assert.equal(second.publicationId, first.publicationId);
@@ -187,11 +191,11 @@ test('a first publication with a prepared edition whose base was superseded refu
   const h = await openManaged(fx, story);
   await sealFoundation(h, { 'lore/a.md': 'Alpha lore' });
   const prepared = await prepareOf(fx, h);
-  const before = await writeCounts(fx, story.storyId);
   const baseEdition = (
     (await attemptRow(h)).sealed_proposal as { baseEdition: number }
   ).baseEdition;
   await competingEdition(fx, story.storyId, baseEdition);
+  const before = await writeCounts(fx, story.storyId);
   await refusePublication(() => publish(fx, h, { prepared }), 'stale-base');
   const after = await writeCounts(fx, story.storyId);
   assert.deepEqual(after, before);
@@ -302,6 +306,12 @@ test('publishGenerated refuses foreign-admission when the prepared story or atte
   const hOther = await openManaged(fx, other);
   await sealFoundation(hOther, { 'lore/a.md': 'Other lore' });
   const prepared = await prepareOf(fx, hOther);
+  const pubCount = async (storyId: string) =>
+    (
+      await rows('select count(*)::int as n from story_publication where story_id = $1', [
+        storyId,
+      ])
+    )[0]!.n as number;
   const wrongStory = { ...prepared, storyId: target.storyId };
   await refusePublication(
     () =>
@@ -312,20 +322,28 @@ test('publishGenerated refuses foreign-admission when the prepared story or atte
           prepared: wrongStory,
         }),
       ),
+    'foreign-collection',
+  );
+  assert.equal(await pubCount(target.storyId), 0);
+  assert.equal(await pubCount(other.storyId), 0);
+  const wrongAdmission = { ...prepared, admissionId: target.admissionId };
+  await refusePublication(
+    () =>
+      fx.runtime.transaction((tx) =>
+        publishGenerated(tx, {
+          attemptId: hOther.attemptId,
+          executorRef: hOther.executorRef,
+          prepared: wrongAdmission,
+        }),
+      ),
     'foreign-admission',
   );
-  assert.equal(
-    (
-      await rows('select count(*)::int as n from story_publication where story_id = $1', [
-        target.storyId,
-      ])
-    )[0]!.n,
-    0,
-  );
+  assert.equal(await pubCount(target.storyId), 0);
+  assert.equal(await pubCount(other.storyId), 0);
 });
 
 // PROOF: Prepared opening native
-test('publishPreparedOpening publishes an authored opening at sequence 1 and replays', async () => {
+test('commitPreparedOpening publishes an authored opening at sequence 1 and replays', async () => {
   const pin = await newProfile(fx.runtime, alice.userId);
   const admittedStory = await admitted(
     fx.runtime,
@@ -337,7 +355,7 @@ test('publishPreparedOpening publishes an authored opening at sequence 1 and rep
   const collectionId = await managedCollectionId(admittedStory.storyId);
   const release = releaseOpening('Once upon a bitter coast.');
   const first = await fx.runtime.transaction((tx) =>
-    publishPreparedOpening(tx, {
+    commitPreparedOpening(tx, {
       storyId: admittedStory.storyId,
       userId: alice.userId,
       admissionId: admittedStory.admissionId,
@@ -379,7 +397,7 @@ test('publishPreparedOpening publishes an authored opening at sequence 1 and rep
     0,
   );
   const second = await fx.runtime.transaction((tx) =>
-    publishPreparedOpening(tx, {
+    commitPreparedOpening(tx, {
       storyId: admittedStory.storyId,
       userId: alice.userId,
       admissionId: admittedStory.admissionId,
@@ -392,7 +410,7 @@ test('publishPreparedOpening publishes an authored opening at sequence 1 and rep
 });
 
 // PROOF: Prepared opening native (refusals)
-test('publishPreparedOpening refuses invalid-release and has-attempt before writing a publication', async () => {
+test('commitPreparedOpening refuses invalid-release and has-attempt before writing a publication', async () => {
   const pin = await newProfile(fx.runtime, alice.userId);
   const empty = await admitted(
     fx.runtime,
@@ -406,7 +424,7 @@ test('publishPreparedOpening refuses invalid-release and has-attempt before writ
   await refusePublication(
     () =>
       fx.runtime.transaction((tx) =>
-        publishPreparedOpening(tx, {
+        commitPreparedOpening(tx, {
           storyId: empty.storyId,
           userId: alice.userId,
           admissionId: empty.admissionId,
@@ -437,7 +455,7 @@ test('publishPreparedOpening refuses invalid-release and has-attempt before writ
   await refusePublication(
     () =>
       fx.runtime.transaction((tx) =>
-        publishPreparedOpening(tx, {
+        commitPreparedOpening(tx, {
           storyId: busy.storyId,
           userId: alice.userId,
           admissionId: busy.admissionId,
@@ -473,13 +491,16 @@ test('a generated publication stores collection bodies, search text, and authori
     [collectionId],
   );
   assert.ok(contentRows[0]!.n > 0);
+  const loreBody = 'Alpha lore for search.';
   const searchHit = await rows(
-    `select 1 from collection_search_text t
-     join collection_content cc on cc.id = t.content_id
-     where cc.collection_id = $1 and position('Alpha lore for search' in t.body) > 0`,
+    `select t.digest from collection_search_text t
+     join collection_content cc
+       on cc.collection_id = t.collection_id and cc.digest = t.digest
+     where cc.collection_id = $1 and position('Alpha lore for search' in t.text) > 0`,
     [collectionId],
   );
   assert.equal(searchHit.length, 1);
+  assert.equal(searchHit[0]!.digest, sha256(loreBody));
   const draft = (
     await rows(
       `select d.content_digest, c.class, c.erased_at
@@ -683,34 +704,6 @@ test('archive reads label the chain, enforce membership, and keep released draft
 });
 
 // PROOF: Archive reads serialize with revocation (R1-10). Source only; native execution is group acceptance.
-test('an archive read racing revocation either completes or is refused, and a later read is refused', async () => {
-  const foundation = await publishedFoundation(fx, { 'lore/a.md': 'Revocation race.' });
-  const storyId = foundation.storyId;
-  await addMember(fx, storyId, bob.userId, [false, true, false]);
-  const reads = Array.from({ length: 8 }, () =>
-    readArchive(fx.runtime, bob, { storyId }).then(
-      (result) => {
-        assert.equal(result.kind, 'ok');
-        return 'ok' as const;
-      },
-      (error: unknown) => {
-        if (error instanceof AuthorityDenied) return 'denied' as const;
-        throw error;
-      },
-    ),
-  );
-  await withMigrator(fx, (client) =>
-    client.query('delete from story_member where story_id = $1 and user_id = $2', [
-      storyId,
-      bob.userId,
-    ]),
-  );
-  const outcomes = await Promise.all(reads);
-  assert.ok(outcomes.every((outcome) => outcome === 'ok' || outcome === 'denied'));
-  await assert.rejects(readArchive(fx.runtime, bob, { storyId }), AuthorityDenied);
-});
-
-// PROOF: Archive reads serialize with revocation (R1-10). Not executed in this Change's source gate.
 test('an archive read racing revocation either completes or is refused, and a later read is refused', async () => {
   const foundation = await publishedFoundation(fx, { 'lore/a.md': 'Revocation race.' });
   const storyId = foundation.storyId;
