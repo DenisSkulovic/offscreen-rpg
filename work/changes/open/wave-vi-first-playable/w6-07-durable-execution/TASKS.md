@@ -55,6 +55,10 @@
 - **Planner decision before T04:** the Models step result carries only total tokens. Without separate input and output measurements Usage books each charge with a sticky `missing_metering` hold.
 - **From the W6-06 review:** the reconciler also filters `status = 'running'` and a non-null `usage_operation_id`; remove the unfunded `admitInTransaction` once its fixtures move to funded admissions.
 
+- **Native (early, 2026-12-07):** `test/integration/step-custody.integration.ts` passed 13/13 against the real Usage cores on PostgreSQL 18 with a throwaway migration; no `src/steps` defect. It needs the T07 migration to run on this branch. Not covered: `commitUnknown` reruns, `no_permit`, conflicting evidence, concurrent erasure.
+- **Planner decision before T03/T04, lane contention:** while any attempt on the lane is committed or uncertain, reserve and authorize are refused `unresolved_effect` for every player. A step refused at T2 is `failed` and, because only `released_unsent` permits another try, gets none; one unknown cost blocks the lane until resolved. Say what the writer loop does then.
+- **For T07:** the real migration must state `story_play_step`'s runtime grants (no DELETE). `authorizeStep` returns `not_reserved` and leaves the row `reserved` if Usage refuses its release (source reading, untested).
+
 ## T03 | Attempt control: bind, tools, seal, close, publish | PLANNER-READY
 
 - **Release:** independent `tools`, close/clearance and pure outcome predicates may be authored against settled joined interfaces and the exact T01/T02 outputs they consume; `bind` and publication integration wait for the applicable admission/step custody contracts. Do not independently change Wave V retrieval.
