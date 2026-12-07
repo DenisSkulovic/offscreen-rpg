@@ -1957,6 +1957,31 @@ function stringAttributes(attributes) {
   return found;
 }
 
+/** Protobuf JSON writes 64-bit integers as canonical decimal strings; plain numbers are accepted. */
+function isInt64(value) {
+  if (Number.isSafeInteger(value)) return true;
+  if (typeof value !== 'string' || !/^(0|-?[1-9][0-9]{0,18})$/.test(value)) {
+    return false;
+  }
+  return BigInt.asIntN(64, BigInt(value)) === BigInt(value);
+}
+
+/** A gauge or sum point carries exactly one finite number; zero is a measurement. */
+function hasNumber(point) {
+  const { asDouble, asInt } = point ?? {};
+  if ((asDouble === undefined) === (asInt === undefined)) return false;
+  return asInt === undefined ? Number.isFinite(asDouble) : isInt64(asInt);
+}
+
+/** Whether a point witnesses a measurement; a zero-count distribution does not. */
+function isObservation(kind, point) {
+  if (kind === 'gauge' || kind === 'sum') return hasNumber(point);
+  const count = point?.count;
+  return typeof count === 'string'
+    ? /^[1-9][0-9]{0,19}$/.test(count)
+    : Number.isSafeInteger(count) && count > 0;
+}
+
 function wireItems(signal, scope) {
   if (signal === 'logs') {
     return list(scope?.logRecords).map((record) => ({
@@ -1980,7 +2005,9 @@ function wireItems(signal, scope) {
       metric,
       kind: kinds[0],
       name: metric.name,
-      points: list(metric[kinds[0]]?.dataPoints).length,
+      points: list(metric[kinds[0]]?.dataPoints).filter((point) =>
+        isObservation(kinds[0], point),
+      ).length,
     };
   });
 }
@@ -2244,6 +2271,7 @@ function checkMetric({ scope, metric, kind, name }) {
       'capture-metric-point',
     );
     checkTyped(point.attributes, fields, 'capture-metric-attributes');
+    need(kind === 'histogram' || hasNumber(point), 'capture-metric-value');
   }
 }
 
@@ -2745,23 +2773,8 @@ async function stopReceiver(run, receiver) {
  * throws and leaves the resources and the private directory for deliberate recovery.
  */
 async function removeReceiver(run, receiver) {
-  if (receiver.runAttempted && !receiver.id) {
-    const found = await docker(
-      run,
-      [
-        'ps',
-        '-a',
-        '--no-trunc',
-        '--filter',
-        `name=^/${receiver.name}$`,
-        '--format',
-        '{{.ID}}',
-      ],
-      'wire-census',
-    );
-    need(found === '' || isHex(found, 64), 'wire-census');
-    receiver.id = found || null;
-  }
+  // A run without an acknowledged ID may still settle in the daemon: nothing is looked up or removed.
+  need(!receiver.runAttempted || receiver.id, 'wire-receiver-unknown');
   if (receiver.id) {
     if (!receiver.stopped) await stopReceiver(run, receiver);
     await inspectOwned(run, 'container', receiver.id, INSPECT_FORMAT);
@@ -3069,11 +3082,13 @@ async function stillResponsive(run, children) {
 
 /** SIGTERM within the deadline. A forced kill is a failure; a child that survives it is unknown. */
 async function stopApp(run, { kind, child }) {
-  if (child.exited() !== null && !child.alive()) return true;
-  child.signal('SIGTERM');
   const gone = () => child.exited() !== null && !child.alive();
+  // A failed launch is never a successful settlement, even once its streams have closed.
+  const clean = () => !child.failed?.();
+  if (gone()) return clean();
+  child.signal('SIGTERM');
   if (await poll(run.driver, WIRE_DEADLINES_MS[`${kind}Stop`], gone)) {
-    return true;
+    return clean();
   }
   child.signal('SIGKILL');
   need(
@@ -3356,12 +3371,12 @@ function spawnOwned({ file, args, cwd, env }) {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  return owned(child, 'exit');
+  return owned(child);
 }
 
 /**
- * One Node child with private IPC, detached so a terminal signal reaches only the parent. Settled on
- * `close`, after its last message; signalled by exact PID and start ticks.
+ * One Node child with private IPC, detached so a terminal signal reaches only the parent. Settled
+ * after its last message; signalled by exact PID and start ticks.
  */
 function forkOwned({ file, cwd, env }) {
   const child = fork(file, [], {
@@ -3371,14 +3386,14 @@ function forkOwned({ file, cwd, env }) {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
-  const handle = owned(child, 'close');
+  const handle = owned(child);
   const messages = [];
   child.on('message', (message) => {
     if (messages.length <= SHUTDOWN_EVENT_LIMIT) messages.push(message);
   });
   const verified = () =>
     Boolean(handle.startTicks) &&
-    handle.exited() === null &&
+    !handle.leaderExited() &&
     startTicksOf(child.pid) === handle.startTicks;
   return {
     ...handle,
@@ -3427,10 +3442,10 @@ function openRequest({ port, ca, method, path, timeoutMs }) {
 /**
  * The process group is signalled only while its leader is unreaped and still has the recorded start
  * ticks. A group that outlives its leader is unknown: its ID may be reused, so nothing is sent.
+ * `exited` settles only on `close`, after the output pipes have drained.
  */
 export function owned(
   child,
-  settleOn,
   {
     ticksOf = startTicksOf,
     kill = (pid, name) => process.kill(pid, name),
@@ -3438,6 +3453,8 @@ export function owned(
 ) {
   let output = '';
   let overflowed = false;
+  let leaderExited = false;
+  let failed = false;
   let exit = null;
   const collect = (chunk) => {
     if (output.length + chunk.length > WIRE_FILE_LIMIT) overflowed = true;
@@ -3445,8 +3462,9 @@ export function owned(
   };
   child.stdout.setEncoding('utf8').on('data', collect);
   child.stderr.setEncoding('utf8').on('data', collect);
-  child.on('error', () => (exit = { code: null, signal: null }));
-  child.on(settleOn, (code, signal) => (exit = { code, signal }));
+  child.on('error', () => (failed = true));
+  child.on('exit', () => (leaderExited = true));
+  child.on('close', (code, signal) => (exit = { code, signal }));
   const startTicks = child.pid ? ticksOf(child.pid) : null;
   const alive = () => {
     if (!child.pid) return false;
@@ -3466,11 +3484,12 @@ export function owned(
       return output;
     },
     exited: () => exit,
+    leaderExited: () => leaderExited || exit !== null,
+    failed: () => failed,
     alive,
     signal(name) {
-      if (exit !== null || !startTicks || ticksOf(child.pid) !== startTicks) {
-        return;
-      }
+      if (leaderExited || exit !== null) return;
+      if (!startTicks || ticksOf(child.pid) !== startTicks) return;
       if (alive()) kill(-child.pid, name);
     },
   };

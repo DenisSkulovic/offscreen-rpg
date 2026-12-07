@@ -12,6 +12,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -22,7 +23,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath, URL, URLSearchParams } from 'node:url';
@@ -1188,13 +1189,23 @@ const SAMPLE_VALUES = {
 };
 const metric = (name) => {
   const { unit, kind, dimension, monotonic } = METRIC_FAMILIES[name];
-  const point = dimension
-    ? {
-        attributes: attributes({
-          [dimension[0]]: SAMPLE_VALUES[dimension[0]],
-        }),
-      }
-    : {};
+  const point = {
+    ...(dimension
+      ? {
+          attributes: attributes({
+            [dimension[0]]: SAMPLE_VALUES[dimension[0]],
+          }),
+        }
+      : {}),
+    ...(kind === 'histogram'
+      ? {
+          count: '1',
+          sum: 0.001,
+          bucketCounts: ['1', '0'],
+          explicitBounds: [0.01],
+        }
+      : { asDouble: 0.5 }),
+  };
   return {
     name,
     unit,
@@ -1459,6 +1470,19 @@ test('all seven pass only with healthy matching positives', () => {
       },
       'wire-metric-absent',
     ],
+    ...[{}, { count: '0' }].map((point) => [
+      {
+        metrics: metricLine({
+          metrics: [
+            {
+              ...metric('v8js.gc.duration'),
+              histogram: { dataPoints: [point], aggregationTemporality: 2 },
+            },
+          ],
+        }),
+      },
+      'wire-metric-absent',
+    ]),
     [{ source: 'd'.repeat(40) }, 'wire-mismatch'],
     [{ image: `sha256:${hash('8')}` }, 'wire-mismatch'],
     [{ configSha256: hash('8') }, 'wire-mismatch'],
@@ -1661,7 +1685,8 @@ async function wireFixture(t, faults = {}) {
     const [, , group, verb] = argv;
     const id = argv.at(-1);
     const done = (stdout = '') => ({ code: 0, stdout: `${stdout}\n` });
-    if (faults.docker?.(argv)) return { code: null, stdout: '' };
+    const fault = faults.docker?.(argv);
+    if (fault) return fault === true ? { code: null, stdout: '' } : fault;
     if (group === 'image') return done(IMAGE_ID);
     if (group === 'network' && verb === 'create') {
       const created = newId();
@@ -1696,7 +1721,6 @@ async function wireFixture(t, faults = {}) {
       });
       return done(created);
     }
-    if (group === 'ps') return done();
     if (verb === 'inspect') {
       const value =
         group === 'network'
@@ -1943,10 +1967,49 @@ test('a negative that exports fails', async (t) => {
   );
 });
 
-test('a failed run with no container removes only its network', async (t) => {
-  const f = await wireFixture(t, { docker: (argv) => argv[2] === 'run' });
-  assert.match((await f.wire()).err, /primary=wire-run cleanup=ok/);
-  assert.equal(f.networks.size, 0);
+test('a run without an acknowledged ID retains everything and stops', async (t) => {
+  for (const outcome of [
+    true,
+    { code: 0, stdout: '' },
+    { code: 0, stdout: 'abc123\n' },
+  ]) {
+    for (const phase of ['wire', 'shutdown']) {
+      const f = await wireFixture(t, {
+        docker: (argv) => argv[2] === 'run' && outcome,
+      });
+      const { code, err } = await f[phase]();
+      assert.equal(code, 1);
+      assert.match(err, /primary=wire-run .*cleanup=wire-receiver-unknown/);
+      assert.match(err, new RegExp(`refuse ${phase} retained=yes`));
+      assert.equal(err.match(/primary=/g).length, 1);
+      assert.equal(f.networks.size, 1);
+      assert.ok(
+        !f.events.some((e) =>
+          /^docker (ps|container (stop|rm)|network rm)/.test(e),
+        ),
+      );
+      assert.ok(
+        readdirSync(dirname(f.roots.a)).some((n) =>
+          n.startsWith('offscreen-wire-'),
+        ),
+      );
+    }
+  }
+});
+
+test('a refusal before the run removes only the acknowledged network', async (t) => {
+  const f = await wireFixture(t, {
+    headroom: ({ events }) =>
+      events.some((e) => e.startsWith('docker network create'))
+        ? { availableMemoryBytes: 0 }
+        : {},
+  });
+  f.networks.set('e'.repeat(64), 'foreign');
+  const { err } = await f.wire();
+  assert.match(err, /cleanup=ok/);
+  assert.match(err, /refuse wire retained=no/);
+  assert.ok(!f.events.some((e) => e.startsWith('docker run')));
+  assert.deepEqual([...f.networks.keys()], ['e'.repeat(64)]);
 });
 
 test('an ID mismatch refuses removal and stops the matrix', async (t) => {
@@ -2411,7 +2474,7 @@ test('the capture contract rejects any record outside the source schema', () => 
   const delay = {
     name: 'nodejs.eventloop.delay.p99',
     unit: 's',
-    gauge: { dataPoints: [{}] },
+    gauge: { dataPoints: [{ asDouble: 0 }] },
   };
   check({ api: { metrics: [...allMetrics(), delay] } });
 
@@ -2456,7 +2519,9 @@ test('the capture contract rejects any record outside the source schema', () => 
     ],
     [
       changed(ELU, {
-        gauge: { dataPoints: [{ attributes: attributes({ pid: '1' }) }] },
+        gauge: {
+          dataPoints: [{ asDouble: 1, attributes: attributes({ pid: '1' }) }],
+        },
       }),
       'capture-metric-attributes',
     ],
@@ -2470,6 +2535,18 @@ test('the capture contract rejects any record outside the source schema', () => 
       }),
       'capture-metric-attributes',
     ],
+    ...[
+      {},
+      { asDouble: 1, asInt: '1' },
+      { asDouble: 'NaN' },
+      { asDouble: null },
+      { asInt: '01' },
+      { asInt: 1.5 },
+      { asInt: '9223372036854775808' },
+    ].map((point) => [
+      changed(ELU, { gauge: { dataPoints: [point] } }),
+      'capture-metric-value',
+    ]),
     [{ other: {} }, 'capture-runtime-absent'],
     [
       { api: { metrics: without }, other: { extra: web, metrics: without } },
@@ -2478,6 +2555,39 @@ test('the capture contract rejects any record outside the source schema', () => 
     [{ other: { extra: { 'service.name': 'game-web' } } }, 'capture-instance'],
   ]) {
     assert.throws(() => check(input), { code }, code);
+  }
+
+  for (const point of [{ asDouble: 0 }, { asInt: 0 }, { asInt: '-1' }]) {
+    check(changed(ELU, { gauge: { dataPoints: [point] } }));
+  }
+  const gc = (point) =>
+    allMetrics().map((m) =>
+      m.name === 'v8js.gc.duration'
+        ? {
+            ...m,
+            histogram: {
+              ...m.histogram,
+              dataPoints: [
+                {
+                  attributes: m.histogram.dataPoints[0].attributes,
+                  ...point,
+                },
+              ],
+            },
+          }
+        : m,
+    );
+  for (const point of [{}, { count: '0' }, { count: 0 }]) {
+    assert.throws(
+      () =>
+        check({
+          api: { metrics: gc(point) },
+          other: { extra: web, metrics: gc(point) },
+        }),
+      { code: 'capture-family-absent' },
+    );
+    // A zero-count snapshot beside a real observation is legitimate.
+    check({ api: { metrics: gc(point) } });
   }
 });
 
@@ -2490,6 +2600,17 @@ test('shutdown never holds before both API signals are exported', async (t) => {
     { logs: logLine() },
     { metrics: metricLine() },
     { logs: logLine(), metrics: otherInstance },
+    {
+      logs: logLine(),
+      metrics: metricLine({
+        metrics: [
+          {
+            ...metric('nodejs.eventloop.utilization'),
+            gauge: { dataPoints: [{}] },
+          },
+        ],
+      }),
+    },
     { logs: logLine().subarray(0, -1), metrics: metricLine() },
   ]) {
     const f = await wireFixture(t, { preHold });
@@ -2635,11 +2756,22 @@ test('a group is signalled only under its live, matching leader', () => {
       child[name].setEncoding = () => child[name];
     }
     let ticks = '7';
-    const handle = owned(child, 'exit', {
+    let residual = true;
+    const handle = owned(child, {
       ticksOf: () => ticks,
-      kill: (pid, name) => name !== 0 && sent.push([pid, name]),
+      kill: (pid, name) => {
+        if (!residual) {
+          throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+        }
+        if (name !== 0) sent.push([pid, name]);
+      },
     });
-    return { child, handle, reuse: (value) => (ticks = value) };
+    return {
+      child,
+      handle,
+      reuse: (value) => (ticks = value),
+      reap: () => (residual = false),
+    };
   };
   const live = make();
   live.handle.signal('SIGTERM');
@@ -2648,11 +2780,39 @@ test('a group is signalled only under its live, matching leader', () => {
     live.reuse(value);
     live.handle.signal('SIGKILL');
   }
-  const gone = make();
-  gone.child.emit('exit', 0, null);
-  assert.equal(gone.handle.alive(), true);
-  gone.handle.signal('SIGKILL');
+  // The leader exited but its pipes are open: not settled, never signalled, output still arriving.
+  const draining = make();
+  draining.child.emit('exit', 0, null);
+  assert.equal(draining.handle.exited(), null);
+  assert.equal(draining.handle.leaderExited(), true);
+  draining.handle.signal('SIGKILL');
   assert.deepEqual(sent, []);
+  draining.child.stdout.emit('data', 'late-canary');
+  draining.reap();
+  draining.child.emit('close', 0, null);
+  assert.deepEqual(draining.handle.exited(), { code: 0, signal: null });
+  assert.equal(draining.handle.alive(), false);
+  assert.equal(draining.handle.failed(), false);
+  assert.equal(draining.handle.output(), 'late-canary');
+
+  const late = make();
+  late.child.emit('exit', 0, null);
+  late.child.stderr.emit('data', 'x'.repeat(4 * MIB + 1));
+  late.child.emit('close', 0, null);
+  assert.throws(() => late.handle.output(), { code: 'wire-oversize' });
+
+  // A group outliving its closed leader stays unknown.
+  const residue = make();
+  residue.child.emit('exit', 0, null);
+  residue.child.emit('close', 0, null);
+  assert.equal(residue.handle.alive(), true);
+  residue.handle.signal('SIGKILL');
+  assert.deepEqual(sent, []);
+
+  const unlaunched = make();
+  unlaunched.child.emit('error', new Error('ENOENT'));
+  assert.equal(unlaunched.handle.exited(), null);
+  assert.equal(unlaunched.handle.failed(), true);
 
   const noisy = make();
   noisy.child.stdout.emit('data', 'x'.repeat(4 * MIB));
