@@ -1,6 +1,6 @@
 # W6-06 | Proof
 
-G01 and G02 are NOT RUN for the Change; the [T01 and T02 receipt](#receipt-t01-and-t02-2026-12-07) holds the focused checks. Native gates use a disposable PostgreSQL 18 behind `DB_TEST_ADMIN_URL`; unset means NOT RUN, never PASS. No provider, Temporal or network is involved.
+G01 and G02 PASS ([T07 receipt](#receipt-t07-migration-and-gates-2026-12-07)); the T0 lock-hold measurement is NOT RUN and belongs to W6-11. Native gates use a disposable PostgreSQL 18 behind `DB_TEST_ADMIN_URL`; unset means NOT RUN, never PASS. No provider, Temporal or network is involved.
 
 | Gate | Before | Content |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ G01 and G02 are NOT RUN for the Change; the [T01 and T02 receipt](#receipt-t01-a
 - Missing token, bad MAC, rotated-out key, other actor's token: `launch_unknown`. A foreign actor's receipt is indistinguishable from a missing one.
 
 **Commands:**
-- Decision on a stale `expectedPublicationId`: `decision_superseded`; on an option not offered: refused.
+- Decision on a stale `expectedPublicationId`: `stale_head` (HTTP maps it to `decision_superseded`); on an option not offered: refused.
 - Two different decision keys racing for one base slot: one admission; the loser creates no Usage operation.
 - Opening start without `hold` and without `opening_block`: refused. With the block set: admitted, the block row is unchanged.
 - `admitOpeningInTransaction` with an unaffordable opening: `opening_block = funding_unavailable` committed, no admission, no Usage operation.
@@ -84,3 +84,18 @@ Candidate: the Change head containing the review corrections. Node 24.19.0, disp
 New native cases: two stories draw on one account allowance with no story policy row; exact headroom opens and one micro-USD above refuses; a purpose rule counts only its proposal and a shared rule counts both; held and settled expense stay counted; three-scope operations refuse reservation and dispatch and still release, settle, close and inspect; a stored story policy with rules refuses that story only; a missing platform or account policy refuses; the composing role can write no policy or operator record. Review cases add: an over-committed story row does not block lane resume; a recorded story publication replays; a permit ends within an applicable fixed window; a stored digest mismatch refuses.
 
 **Independent review** of `d9baaa7e2..b9c4ff84e`: no Critical or High. Fixed: lane resume read story rows nobody can republish (Medium); weak assertions and missing cases. Residual: the story cutover check does not verify the stored digest (Low); a story refused `story_policy_cutover` has no clearing operation, which belongs to a Usage cutover decision if any retained database holds a non-empty story policy.
+
+## Receipt: T07 migration and gates (2026-12-07)
+
+Migration `0011_narrow_pyro` (no grant lines: it only extends tables that already carry them). Node 24.19.0, disposable PostgreSQL 18.7 on loopback, synthetic test-owned authority.
+
+| Check | Result |
+| --- | --- |
+| `turbo build typecheck test` for `story-play...` and `db-migrations` | PASS 34/34 tasks; story-play unit 152/152, usage 78/78, db 45/45, db-migrations 23/23 |
+| `pnpm build`; `lint:deps` error count; `lint:deps:test` | PASS |
+| eslint on touched packages | Clean on changed files; 37 `no-undef` errors in untouched `tools/db-migrations/scripts/*.mjs` |
+| story-play `test:integration` | PASS 200/200. One earlier run failed the 8 MiB delta-size case, which builds random bytes and is unchanged here; it passed on every rerun |
+| usage `test:integration`, fresh instance | PASS 73/73 |
+
+Native admission runs as a composition role with `game_runtime`'s own grants on the Story Play, Usage, Stories, Storyteller and Collections tables it touches; the harness reproduces the Usage fixture's grants without its synthetic authority schema. Not proven natively: launches with references or a template pin, inspection designation, commit loss, and anything needing the executor. The export guard in `writer-joint.integration.ts` now allows `./admission` from the API and Worker only.
+
