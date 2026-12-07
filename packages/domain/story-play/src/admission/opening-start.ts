@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Actor, Db } from '@offscreen/document-collections';
+import { openingStartRequestSchema } from '../schemas/commands.js';
 import { openingStartEligibility } from './admit.js';
 import {
   admitGenerated,
@@ -12,7 +13,7 @@ import {
 
 export const openingStartInputSchema = z.strictObject({
   ...commandFields,
-  expectedFoundationId: z.uuid(),
+  ...openingStartRequestSchema.shape,
 });
 export type OpeningStartInput = z.input<typeof openingStartInputSchema>;
 

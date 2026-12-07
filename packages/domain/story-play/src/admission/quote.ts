@@ -26,6 +26,10 @@ import {
 } from '../execution/quote-token.js';
 import type { WriterAdmissionPolicy } from '../execution/writer-policy.js';
 import { verifyPreparedRelease } from '../prepared/verify.js';
+import {
+  commandQuoteSchema,
+  type CommandQuoteRequest,
+} from '../schemas/commands.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writer/policy.js';
 import { canonicalIntentJson, sha256Hex, type JsonValue } from './intent.js';
 
@@ -388,29 +392,7 @@ export async function quoteLaunch(
   };
 }
 
-const commandKey = z.string().min(1).max(128);
-
-export const commandQuoteSchema = z.discriminatedUnion('purpose', [
-  z.strictObject({
-    purpose: z.literal('decision'),
-    commandKey,
-    tuple: z.strictObject({
-      expectedPublicationId: z.uuid(),
-      optionOrdinal: z.int().min(0).max(2_147_483_647),
-    }),
-  }),
-  z.strictObject({
-    purpose: z.literal('opening-start'),
-    commandKey,
-    tuple: z.strictObject({ expectedFoundationId: z.uuid() }),
-  }),
-  z.strictObject({
-    purpose: z.literal('retry'),
-    commandKey,
-    tuple: z.strictObject({ expectedAttemptId: z.uuid() }),
-  }),
-]);
-export type CommandQuoteRequest = z.infer<typeof commandQuoteSchema>;
+export type { CommandQuoteRequest };
 
 type CommandTuple = CommandQuoteRequest extends infer Request
   ? Request extends CommandQuoteRequest

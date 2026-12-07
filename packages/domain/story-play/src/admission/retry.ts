@@ -8,6 +8,7 @@ import {
 } from '@offscreen/usage/composition';
 import { lockLatestAttempt } from '../attempts/attempts.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
+import { retryRequestSchema } from '../schemas/commands.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writer/policy.js';
 import { insertFundedAttempt, isRetryablePredecessor } from './admit.js';
 import {
@@ -22,7 +23,7 @@ import { openAttemptOperation } from './launch.js';
 
 export const retryInputSchema = z.strictObject({
   ...commandFields,
-  expectedAttemptId: z.uuid(),
+  ...retryRequestSchema.shape,
 });
 export type RetryInput = z.input<typeof retryInputSchema>;
 

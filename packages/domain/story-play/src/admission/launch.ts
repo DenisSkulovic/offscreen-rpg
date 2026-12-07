@@ -19,7 +19,6 @@ import {
   type FinanceLock,
   type RuleProposal,
 } from '@offscreen/usage/composition';
-import { OPENING_POLICIES } from '../db/tables.js';
 import { compositionDigest } from '../execution/composition-digest.js';
 import {
   quotePayloadSchema,
@@ -37,6 +36,7 @@ import type { WriterAdmissionPolicy } from '../execution/writer-policy.js';
 import { verifyPreparedRelease } from '../prepared/verify.js';
 import { publishPreparedOpening } from '../publication/prepared-opening.js';
 import { PublicationRefusal } from '../publication/prepare.js';
+import { launchRequestSchema } from '../schemas/commands.js';
 import type { WriterPurpose } from '../writer/policy.js';
 import {
   createLaunchStory,
@@ -85,8 +85,8 @@ export const launchInputSchema = z
     launchId: z.uuid(),
     /** The quote's `effectiveSelection`, submitted back. */
     selection: effectiveSelectionSchema,
-    quoteToken: z.string().min(1).max(4096),
-    openingPolicy: z.enum(OPENING_POLICIES).default('continue'),
+    quoteToken: launchRequestSchema.shape.quoteToken,
+    openingPolicy: launchRequestSchema.shape.openingPolicy,
   })
   .refine(
     ({ selection, openingPolicy }) =>
