@@ -1,12 +1,10 @@
 # W6-08 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with Wave V on main, and W6-01, W6-02, W6-03, W6-06 and W6-07 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Base:** latest `implementation/wave-vi-first-playable` with Wave V and W6-01/02/03 joined; T01 owner-tag source is present on the target. T02 and independent T03/T04 do not wait for W6-06/07. Record SHA and consumed producer outputs at dispatch.
+- **State:** commissioned; dispatch the eligible task portions from this queue and the [group schedule](../README.md). Actual selection, source receipt and ownership remain with the coordinator.
 - **Contract owners:** [FSX §4–§6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract), [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/app.module.ts`, `config/env.schema.ts`, every package `package.json` exports, and the lockfile (custodian).
-- **DAG:** T01 ∥ T02 ∥ T03 ∥ T04 → T05 → T06 → T07.
-  - T01 needs only main, so it can start before Wave V merges.
-  - T02–T04 write disjoint packages.
+- **DAG (source):** T01 ∥ T02 ∥ T03 ∥ T04; T05 consumes T01/T02/T03 and actual command/start exports; T06 consumes T01/T02/T03/T04, with final module registration after the T05 composition root exists; T07 after T05/T06. T02–T04 independent source is released now, without waiting for W6-06/07. T03/T04 final projections and T05/T06 executable wiring wait for their actual outputs. Serialize `app.module.ts`, env, refusal table, exports and lockfile, not the independent tasks.
 - **Controller shape (every route):** `@UseGuards(AuthGuard, OwnerTagGuard)` → `StandardSchemaValidationPipe(<owner ./schemas>)` → one package call → map the typed result.
   - An expected refusal throws a domain refusal that the global filter maps through the code table (T02).
   - No `try/catch` business logic, SQL or transaction in a controller.
@@ -43,6 +41,7 @@
 
 ## T02 | HTTP host infrastructure | PLANNER-READY
 
+- **Release:** now. Implement actual parser/config/filter/refusal infrastructure from FSX. Complete `satisfies Record<RefusalCode, number>` against actual producer exports before join; no placeholder union or weakened exhaustive table.
 - **Depth:** PATCH.
 - **May write:**
   - `apps/api/src/config/env.schema.ts`;
@@ -73,6 +72,7 @@
 
 ## T03 | Player read projections | PLANNER-READY
 
+- **Release:** now for the owning browser-safe DTOs, `listMemberStories` and publication/Journal reads. Final pending-launch and StoryView action projections consume actual W6-06 status/eligibility; phase projection consumes actual W6-07 state. Publish stable committed DTO source for W6-09 consumption without claiming the HTTP route is joined.
 - **Depth:** high: the coherent snapshot and the concealment rules.
 - **May write:**
   - `packages/domain/stories/src/stories/list.ts` with its export and unit test;
@@ -105,11 +105,12 @@
   - A foreign story gives the same refusal as a missing one.
   - The foundation never appears in the list.
   - A schema test rejects every field outside the FSX DTOs.
-- **Stop:** a W6-06 status read does not expose the retry or opening-block eligibility.
+- **Stop (affected projection only):** a W6-06 status read does not expose the retry or opening-block eligibility. Continue DTO/list/publication portions; do not fabricate eligibility.
 - **Test (additional):** an erased head paragraph gives 503 `content_unavailable`, a `busy` body gives 503 with `Retry-After`.
 
 ## T04 | Player progress stream | PLANNER-READY
 
+- **Release:** now for subscriber, hints, stream mechanics and isolated fixtures. Bind authoritative phase reads only when actual admitted/attempt/publication state contracts are available.
 - **Depth:** high: ordering, reconnect and bounded buffers.
 - **May write:**
   - `packages/foundation/cache/src/subscriber.ts` with its export and test;
@@ -144,7 +145,7 @@
 ## T05 | Command and quote controllers | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T01, T02, T03.
+- **Requires:** T01, T02, canonical T03 schemas and actual W6-06 quote/command/status and W6-07 `startAdmitted` exports for executable command wiring.
 - **May write:**
   - `apps/api/src/modules/story-play/{story-play.module.ts,commands.controller.ts,quotes.controller.ts}`;
   - `apps/api/src/app.module.ts`;
@@ -170,7 +171,7 @@
 ## T06 | Read and stream controllers | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T03, T04, T05.
+- **Requires:** T01/T02 and actual T03/T04 read/stream interfaces for controller source. T05 composition root for final shared registration only.
 - **May write:**
   - `apps/api/src/modules/stories/{stories.module.ts,stories.controller.ts,catalogue.controller.ts}`;
   - `apps/api/src/modules/story-play/{reads.controller.ts,events.controller.ts}`;
@@ -206,7 +207,7 @@
 ## T07 | Native API suite | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T05, T06.
+- **Requires:** T05/T06 and joined actual admission/execution source for native execution; fixture/test authorship may overlap against stable contracts.
 - **May write:** `apps/api/test/integration/first-story-http.test.mjs`; `apps/api/package.json` script `test:integration`.
 - **Algorithm:** boot the real Nest app over a disposable PostgreSQL 18 (`DB_TEST_ADMIN_URL`), a disposable Redis, a local Temporal dev server and the W6-05 scripted transport. Run the [PROOF G02](PROOF.md#g02-cases) cases.
 - **Stop:** any case needs a live provider, a shared namespace or a shared Redis.
