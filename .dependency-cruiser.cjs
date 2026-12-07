@@ -40,7 +40,7 @@ const DB_ACCESS = [
 
 const RETIRED_WORKSPACES =
   'application|contracts|identity-persistence|story-persistence|story-engine|game|workflows|lab-interface|game-authority-protocol';
-// Mirrors RETIRED_DB_EXPORT_SUBPATHS in scripts/repo-tools/module-graph.mjs.
+// Retired @offscreen/db export subpaths.
 const RETIRED_DB_SUBPATHS =
   'schema|terminal-auth-schema|draft-schema|generation-schema|story-schema|launch-schema|campaign-schema|storyteller-schema|admin-schema|qa-schema|outbox-schema|outbox|outbox-relay';
 
@@ -251,7 +251,7 @@ module.exports = {
     {
       name: 'sql-free',
       comment:
-        'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked, as with module-graph today.',
+        'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked.',
       severity: 'error',
       from: {
         path: [
