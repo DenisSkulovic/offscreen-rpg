@@ -1,8 +1,8 @@
 # MONO-D01-05 | Task queue
 
 - **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Recheck the latest target before T01. Predecessors are joined. A difference already recorded in SOURCE-MAP is not a stop.
-- **State:** COMMISSIONED, 2026-12-07. T02 may add the exact manifest pin and run `pnpm install --lockfile-only --ignore-scripts` and nothing else. Recheck the refreshed target before T01.
-- **Contract:** [CHANGE](CHANGE.md); anchors and gaps in [SOURCE-MAP](SOURCE-MAP.md); design [§4](../../../designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#4-dependency-rules).
+- **State:** Done at source scope, 2026-12-07 (commissioned 2026-12-07). T02 may add the exact manifest pin and run `pnpm install --lockfile-only --ignore-scripts` and nothing else. Recheck the refreshed target before T01.
+- **Contract:** [CHANGE](CHANGE.md); anchors and gaps in [SOURCE-MAP](SOURCE-MAP.md); design [§4](../../../../../designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#4-dependency-rules).
 - **Shared path lock:** the coordinator holds root `package.json`, `pnpm-lock.yaml`, `code.yml` and `root-command-surface.test.mjs` for the whole Change.
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06 → T07 → T07a → T08, serial, one coordinator.
 

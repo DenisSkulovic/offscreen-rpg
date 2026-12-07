@@ -2,7 +2,7 @@
 
 **State: COMMISSIONED (dependency-gated), 2026-12-07.** Independent readiness review 2026-12-07 against main `586d07efc`: no Critical or High. The owner commissioned this Change in the same batch as MONO-D01-05 through -08. Dispatch only after MONO-D01-05 has joined. No further owner commission is required. The baseline cannot be known until D01-05 runs `pnpm lint:deps`; the per-rule outcome below is decided by the T01 census on the dispatch tip, not by the 28 diagnostics observed at `5bf9111b7`. Not Done; no source changed. [Group](../README.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
 
-**Predecessors:** [MONO-D01-05](../mono-d01-05-dependency-rules/CHANGE.md) joined (config, fixtures, CI step, recorded G-ISO result). D01-04 and INFRA B1a/B1b are already on main. Re-census if a Wave VI workspace, ESLint block or `module-graph` restriction has landed on the tip. The six dead globs named below are still unmatched on this main. The D01-04 `**/build/**` ESLint ignore stays.
+**Predecessors:** [MONO-D01-05](../../../archive/2026-12/other/2026-12-07--mono-d01-05-dependency-rules/CHANGE.md) joined (config, fixtures, CI step, recorded G-ISO result). D01-04 and INFRA B1a/B1b are already on main. Re-census if a Wave VI workspace, ESLint block or `module-graph` restriction has landed on the tip. The six dead globs named below are still unmatched on this main. The D01-04 `**/build/**` ESLint ignore stays.
 
 ## Authority
 

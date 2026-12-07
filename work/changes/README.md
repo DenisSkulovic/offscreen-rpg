@@ -18,7 +18,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [UI-D01 group](open/ui-foundation/README.md): E1 source on main, bounded G04/G05 recorded; E2 owner-ratified, 02–05 commissioned in Cursor, 06 proof maintenance/repairs assigned, P1–P4 actual proof pending, P5 separate successor; G06 held.
 
-[MONO-D01 group](open/monorepo-engineering/README.md): A1/A2/B1 and B2 ([MONO-D01-04](archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md)) Done at source scope; heavy qualification open; C/D held.
+[MONO-D01 group](open/monorepo-engineering/README.md): A1/A2/B1 and B2 ([MONO-D01-04](archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md)) Done at source scope; heavy qualification open. C/D: [MONO-D01-05](archive/2026-12/other/2026-12-07--mono-d01-05-dependency-rules/CHANGE.md) Done at source scope; D01-06 to -08 pending.
 
 | Change | Role |
 | --- | --- |
