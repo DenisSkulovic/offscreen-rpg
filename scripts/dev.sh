@@ -8,6 +8,7 @@
 #   migrate         apply database migrations explicitly (never automatic)
 #   dev             build workspace dependencies, then run the API and Web together
 #   api | web       run one application (used by `dev`); api-start is the watcher's child
+#   service observability <setup|up|ps|logs|stop|restart>   optional local telemetry group; qualification only, native proof NOT RUN
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"

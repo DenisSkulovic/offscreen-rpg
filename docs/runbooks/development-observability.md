@@ -2,7 +2,7 @@
 
 **Qualification-only draft. This is not a supported route.**
 
-- The `pnpm dev:service observability ...` launcher commands below are built by [GRAF-D01-03](../../work/changes/open/grafana-observability/graf-d01-03-dev-binding/TASKS.md) but are not yet joined or on `main`, and have only run against a stubbed Docker.
+- The `pnpm dev:service observability ...` launcher commands below are built by [GRAF-D01-03](../../work/changes/archive/2026-12/other/2026-12-07--graf-d01-03-dev-binding/CHANGE.md) but are not on `main`, and have only run against a stubbed Docker.
 - No joint G1-G4 proof has run ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
 - Do not advertise or rely on ordinary activation. Qualification runs follow the [joint proof route](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md), in disposable checkouts under its own admission rules. This page grants no operational authority.
 

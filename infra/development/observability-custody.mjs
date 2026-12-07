@@ -131,7 +131,7 @@ const CONTAINER_FORMAT =
 const IMAGE_FORMAT = '{"id":{{json .Id}},"user":{{json .Config.User}}}';
 const VOLUME_FORMAT = '{"name":{{json .Name}},"labels":{{json .Labels}}}';
 const NETWORK_FORMAT =
-  '{"id":{{json .Id}},"name":{{json .Name}},"labels":{{json .Labels}}}';
+  '{"id":{{json .Id}},"name":{{json .Name}},"labels":{{json .Labels}},"containers":{{json .Containers}}}';
 
 export class CustodyError extends Error {
   constructor(code) {
@@ -286,6 +286,17 @@ function checkNetwork(docker, project, members) {
     );
     demand(network.id === id, 'network-id');
     ownedLabels(network, project, 'network', NETWORK);
+    // The endpoint map is the network's own view; null means no active endpoints.
+    const endpoints = network.containers;
+    demand(
+      endpoints === null ||
+        (typeof endpoints === 'object' && !Array.isArray(endpoints)),
+      'docker-output',
+    );
+    for (const holder of Object.keys(endpoints ?? {})) {
+      demand(/^[0-9a-f]{64}$/.test(holder), 'docker-output');
+      holders.add(holder);
+    }
     for (const holder of docker.ids('ps', '-a', '--filter', `network=${id}`))
       holders.add(holder);
   }

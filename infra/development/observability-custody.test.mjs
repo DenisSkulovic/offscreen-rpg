@@ -131,6 +131,7 @@ function world() {
     ),
     network: true,
     extraNetworkHolders: [],
+    endpoints: Object.fromEntries(containers.map((c) => [c.id, {}])),
     missing: new Set(),
     host: 'unix:///var/run/docker.sock',
     fail: null,
@@ -194,6 +195,7 @@ function deps(w) {
           'com.docker.compose.project': PROJECT,
           'com.docker.compose.network': 'observability',
         },
+        containers: w.endpoints,
       });
     if (a === 'image') {
       const i = SERVICE_SPECS.findIndex((s) => s.image === last);
@@ -249,6 +251,7 @@ test('absent group with retained stores is accepted; a partial one reports it', 
   const partial = await custody((w) => {
     w.containers[2] = null;
     w.volumes[1].holders = [];
+    delete w.endpoints[idOf(2)];
     w.containers[0].status = 'exited';
   });
   assert.match(partial.out, /collector 1{64} exited none\n/);
@@ -303,6 +306,34 @@ const refusals = {
     'network-holder',
     (w) => w.extraNetworkHolders.push(FOREIGN),
   ],
+  'foreign endpoint only in network inspect': [
+    'network-holder',
+    (w) => (w.endpoints[FOREIGN] = {}),
+  ],
+  'foreign endpoint with every member absent': [
+    'network-holder',
+    (w) => {
+      w.containers = [];
+      w.volumes.forEach((v) => (v.holders = []));
+      w.endpoints = { [FOREIGN]: {} };
+    },
+  ],
+  'foreign endpoint with one member absent': [
+    'network-holder',
+    (w) => {
+      w.containers[2] = null;
+      w.volumes[1].holders = [];
+      w.endpoints = { [FOREIGN]: {} };
+    },
+  ],
+  'missing endpoint map': ['docker-output', (w) => (w.endpoints = undefined)],
+  'endpoint map that is a list': ['docker-output', (w) => (w.endpoints = [])],
+  'endpoint map that is a string': ['docker-output', (w) => (w.endpoints = '')],
+  'short endpoint key': ['docker-output', (w) => (w.endpoints = { abc: {} })],
+  'uppercase endpoint key': [
+    'docker-output',
+    (w) => (w.endpoints = { ['F'.repeat(64)]: {} }),
+  ],
   'missing volume': ['volume-missing', (w) => w.volumes.shift()],
   'missing network': ['network-missing', (w) => (w.network = false)],
   'network id': [
@@ -331,6 +362,22 @@ for (const [name, [code, change]] of Object.entries(refusals))
     const r = await custody(change);
     assert.deepEqual([r.code, r.out, r.err], [1, '', `refuse ${code}\n`]);
   });
+
+test('empty, null and live endpoint maps accept the selected holders', async () => {
+  for (const endpoints of [{}, null]) {
+    const stopped = await custody((w) => {
+      w.containers.forEach((c) => (c.status = 'exited'));
+      w.endpoints = endpoints;
+    });
+    assert.equal(stopped.code, 0, stopped.err);
+  }
+  const live = await custody();
+  assert.equal(live.code, 0, live.err);
+  const inspect = live.calls.find(
+    (args) => args[2] === 'network' && args[3] === 'inspect',
+  );
+  assert.match(inspect.join(' '), /"containers":\{\{json \.Containers\}\}/);
+});
 
 test('only activate requires the sources of absent members', async () => {
   const change = (w) => {

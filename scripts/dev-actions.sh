@@ -284,8 +284,15 @@ observability_compose() {
     "${OBS_SERVICES[@]}"
 }
 
+observability_require_running() {
+  local i
+  for i in "${!OBS_SERVICES[@]}"; do
+    [ "${OBS_STATUSES[$i]}" = running ] || refuse "${OBS_SERVICES[$i]} is not running"
+  done
+}
+
 observability_action() {
-  local action="$1" i id grafana_before present=0 running=() before=() ready
+  local action="$1" i id line port present=0 running=() before=() verified=() ready
   observability_roles
   case "$action" in
     up|restart|stop) observability_lock ;;
@@ -300,7 +307,20 @@ observability_action() {
   case "$action" in
     ps)
       for i in "${!OBS_SERVICES[@]}"; do
-        echo "${OBS_SERVICES[$i]} ${OBS_IDS[$i]} ${OBS_STATUSES[$i]} ${OBS_HEALTH[$i]}"
+        line="${OBS_SERVICES[$i]} ${OBS_IDS[$i]} ${OBS_STATUSES[$i]} ${OBS_HEALTH[$i]}"
+        # Only these two publish a port; custody has validated the mapping of every present member.
+        case "${OBS_SERVICES[$i]}" in
+          collector) port="$OTLP_PORT" ;;
+          grafana) port="$GRAFANA_PORT" ;;
+          *) port='' ;;
+        esac
+        if [ -n "$port" ]; then
+          case "${OBS_STATUSES[$i]}" in
+            running) line+=" port=127.0.0.1:$port" ;;
+            *) line+=" configured-port=127.0.0.1:$port" ;;
+          esac
+        fi
+        echo "$line"
       done
       return 0 ;;
     logs)
@@ -332,7 +352,7 @@ observability_action() {
       echo "dev: observability group stopped; data is kept"
       return 0 ;;
   esac
-  grafana_before="${OBS_IDS[4]}"
+  before=("${OBS_IDS[@]}")
   if [ "$action" = restart ]; then
     [ "$present" -eq 5 ] || refuse "the observability group is incomplete; run: pnpm dev:service observability up"
     observability_compose restart \
@@ -342,13 +362,17 @@ observability_action() {
       || refuse "observability up did not complete; resources are left in place"
   fi
   observability_custody activate
-  for i in "${!OBS_SERVICES[@]}"; do
-    [ "${OBS_STATUSES[$i]}" = running ] || refuse "${OBS_SERVICES[$i]} is not running"
-  done
-  [ "$grafana_before" = - ] || [ "${OBS_IDS[4]}" = "$grafana_before" ] \
-    || refuse "the Grafana container was replaced"
+  observability_require_running
+  # `up` may create or recreate owned members; `restart` must keep all five.
+  [ "$action" != restart ] || [ "${OBS_IDS[*]}" = "${before[*]}" ] \
+    || refuse "observability containers changed during restart"
+  verified=("${OBS_IDS[@]}")
   ready="$(node "$ROOT/infra/development/observability-custody.mjs" health "$GRAFANA_PORT")" && [ "$ready" = ok ] \
     || refuse "Grafana did not become ready"
+  # The health answer counts only if the same five members are still verified and running.
+  observability_custody activate
+  observability_require_running
+  [ "${OBS_IDS[*]}" = "${verified[*]}" ] || refuse "observability containers changed during the readiness check"
   echo "group started; Grafana ready"
 }
 
@@ -370,6 +394,7 @@ observability_capture() {
   local file port dir entries=() want found entry expected=()
   OBS_SCRATCH="$(mktemp -d 2>/dev/null)" || return 1
   file="$OBS_SCRATCH/projection"
+  (umask 077; : >"$file") || return 1
   # dev.sh re-scrubs the environment. The child writes to a file capped at 16 KiB, never to a pipe.
   (
     umask 077

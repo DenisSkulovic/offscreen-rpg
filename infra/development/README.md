@@ -34,6 +34,10 @@ Shell variables win over the env file, so a launcher must neutralize ambient `CO
 
 `compose.temporal.yaml` (digest-pinned `temporalio/temporal:1.10.1`, two loopback ports 7233/8233, named volume at `/home/temporal` per TMP-P01, 768M/1 CPU, private network, no restart policy) is driven only by `scripts/dev-actions.sh service temporal <setup|up|ps|logs|stop|restart>`. `config.mjs setup-service temporal <port> <ui-port>` writes the project-bound `.env.temporal.ports`. Native T-G02 (volume ownership for the image user, health command on PATH, restart persistence) and the embedded-server advisory recheck are NOT RUN.
 
+## Optional observability group (GRAF-D01-03)
+
+**Qualification only:** native proof G1-G4 is NOT RUN and there is no ordinary activation. `compose.observability.yaml` (Collector, Prometheus, Loki, Tempo, Grafana) is driven only by `pnpm dev:service observability <setup|up|ps|logs|stop|restart>`; `setup <otlp-port> <grafana-port>` writes the project-bound configuration and identity once. [`observability-custody.mjs`](observability-custody.mjs) (header lists its CLI) decides ownership. Source tests: `observability-custody.test.mjs`, `launcher.test.mjs`, `config.test.mjs`.
+
 ## Source checks (no daemon contact)
 
 `node --test infra/development/compose.test.mjs`, `node --test infra/development/config.test.mjs infra/development/host-identity.test.mjs infra/development/launcher.test.mjs` (stubbed Docker and pnpm) and `bash -n infra/development/postgres-init.sh`. The test renders configuration from throwaway fixtures only and needs Docker Compose installed; without it the test fails explicitly (reported NOT RUN locally, never PASS).
