@@ -118,6 +118,28 @@ export function isOwnerRefusal(error: unknown): boolean {
   );
 }
 
+const devCapabilitiesSchema = {
+  safeParse: (value: unknown) => ({
+    success: true as const,
+    data: {
+      inspect: (value as { inspect?: unknown } | null)?.inspect === true,
+      hold: (value as { hold?: unknown } | null)?.hold === true,
+    },
+  }),
+};
+
+/** The developer controls (DWB). A 404 or any failed read leaves them absent. */
+export const devCapabilitiesOptions = (ownerTag: string) =>
+  queryOptions({
+    queryKey: ['dev-capabilities', ownerTag],
+    queryFn: ({ signal }) =>
+      call('/api/dev/capabilities', devCapabilitiesSchema, {
+        ownerTag,
+        signal,
+      }),
+    retry: false,
+  });
+
 export function fetchHome(request: StoriesRequest): Promise<HomeView> {
   return call('/api/stories/home', homeViewSchema, request);
 }

@@ -6,6 +6,7 @@ import { useMemo, useRef, useSyncExternalStore } from 'react';
 import type {
   EffectiveSelection,
   LaunchQuoteResponse,
+  LaunchRequest,
 } from '@offscreen/story-play/schemas';
 import {
   getLaunch,
@@ -79,6 +80,8 @@ const PRE_ADMISSION_REFUSALS = new Set([
   'insufficient_allowance',
   'forbidden',
   'invalid_origin',
+  'inspection_not_permitted',
+  'hold_not_permitted',
   'selection_stale',
   'quote_expired',
   'quote_invalid',
@@ -104,6 +107,8 @@ export function isPreAdmissionRefusal(
   );
 }
 
+type OpeningPolicy = NonNullable<LaunchRequest['openingPolicy']>;
+
 export type LaunchOutcome =
   'storage_unavailable' | 'unknown' | { refused: string } | 'sent';
 
@@ -120,7 +125,13 @@ export function useLaunch({
     // Never paused and replayed later: no offline queue (FSX §5.1).
     networkMode: 'always',
     retry: false,
-    mutationFn: async (quote: LaunchQuoteResponse): Promise<LaunchOutcome> => {
+    mutationFn: async ({
+      quote,
+      openingPolicy,
+    }: {
+      quote: LaunchQuoteResponse;
+      openingPolicy: OpeningPolicy;
+    }): Promise<LaunchOutcome> => {
       const { launchId, quoteToken, effectiveSelection } = quote;
       const record: LaunchPointer = {
         kind: 'launch',
@@ -152,7 +163,7 @@ export function useLaunch({
         const receipt = await putLaunch(ownerTag, launchId, {
           selection: effectiveSelection,
           quoteToken,
-          openingPolicy: 'continue',
+          openingPolicy,
         });
         if (receipt.launchId === launchId) return arrived();
       } catch (error) {
@@ -180,12 +191,12 @@ export function useLaunch({
     pointer,
     sending: begin.isPending,
     outcome: begin.data ?? (begin.isError ? ('unknown' as const) : null),
-    begin(quote: LaunchQuoteResponse) {
+    begin(quote: LaunchQuoteResponse, openingPolicy: OpeningPolicy) {
       // Synchronous guards: pending state alone lets a double click through. An
       // unresolved pointer is never overwritten.
       if (inFlight.current || readRaw(key) !== null) return;
       inFlight.current = true;
-      begin.mutate(quote);
+      begin.mutate({ quote, openingPolicy });
     },
   };
 }

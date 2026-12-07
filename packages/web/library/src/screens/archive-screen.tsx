@@ -162,6 +162,7 @@ export function ArchiveScreen({
             />
           ) : !documents.data ? (
             <div role="status" aria-label="Loading the archive">
+              <span className="sr-only">Loading the archive</span>
               <Skeleton className="h-40 w-full" />
             </div>
           ) : (

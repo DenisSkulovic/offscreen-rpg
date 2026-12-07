@@ -37,6 +37,7 @@ export function JournalScreen({ storyId, ownerTag }: JournalScreenProps) {
         <>
           {pages.isPending && (
             <div role="status" aria-label="Loading the journal">
+              <span className="sr-only">Loading the journal</span>
               <Skeleton className="h-40 w-full" />
             </div>
           )}
