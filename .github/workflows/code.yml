@@ -85,7 +85,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         # depcruise exits with the error count modulo 256, so exactly 256 errors exit 0.
         run: |
-          pnpm -s lint:deps --output-type json > depcruise.json
+          pnpm exec depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/{api-integration,db-migrations,storyteller-publish}/{src,test,scripts}" "tools/verification/{runner,suites}" --config .dependency-cruiser.cjs --output-type json > depcruise.json
           jq -e '.summary.error == 0' depcruise.json
       - name: Dependency rule fixtures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

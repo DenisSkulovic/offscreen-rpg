@@ -219,7 +219,7 @@ export default ts.config(
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
-    ignores: ['packages/domain/story-play/**'],
+    ignores: ['packages/domain/story-play/**', 'packages/commerce/usage/**'],
     rules: {
       // A separate rule id from the layered `no-restricted-imports` blocks, which
       // replace each other per file; this one applies to every other package.
@@ -229,7 +229,7 @@ export default ts.config(
           patterns: banGroups([
             [
               ['@offscreen/usage/composition'],
-              'Only @offscreen/story-play may import the Usage composition subpath.',
+              'Only @offscreen/story-play and Usage may import the Usage composition subpath.',
             ],
           ]),
         },
@@ -251,6 +251,24 @@ export default ts.config(
                 'Only steps/settle.ts (transaction B) may import observeAttempt.',
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    // Type imports too: dependency-cruiser's domain-no-nestjs sees runtime edges only.
+    files: ['packages/domain/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: banGroups([
+            [
+              ['**/apps/**', '**/packages/**'],
+              'Use package names, not deep relative monorepo paths.',
+            ],
+            [['@nestjs/*'], 'Domain packages stay framework-free.'],
+          ]),
         },
       ],
     },
