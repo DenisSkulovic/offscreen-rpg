@@ -1,6 +1,33 @@
-# GRAF-D01-04 | joint qualification (G3 FAIL; G1, G2, G4 BLOCKED)
+# GRAF-D01-04 | joint qualification (G2 FAIL on N3; G3 incomplete; G1, G4 BLOCKED on host capacity)
 
-## Native receipt | 2026-12-07, T03 stopped at G3
+## Native receipt | 2026-12-07, trial 3 on corrected source, parked on host capacity
+
+Tested source `c03ac17ba651bc6164bc5d6a4b4edc60a79c077d`, unmodified, over the normal Windows-wrapper route (`desktop-linux`). Trial `81843429a587a94420f80cb44ea3a278`, enrolled 16:20:17Z (expires 18:20Z); projects A `offscreen-4d26a9da8455aea8`, B `offscreen-ed865f4542002cd7`; ports 25000–25005 and 25100–25104. Same toolchain, engine and image pins as the first receipt. Synthetic credentials, nothing pulled by the launcher.
+
+**N1 and N2 corrections.** `observability_compose` passes command-local `WSLENV=OBS_UID/w:OBS_GID/w`; `CONTAINER_FORMAT` reads health through `index`. `bash -n`; launcher, custody and qualification tests 145/145; Prettier clean (ESLint reports three older findings in `launcher.test.mjs` on untouched lines). Real CLI checks: the corrected Compose function renders the numeric user and groups on the Windows and Linux CLI, while the previous one still fails on Windows; the corrected template renders on both CLIs, null health for the five members and the actual status for PostgreSQL (`unhealthy` stopped, `healthy` running).
+
+| Gate | Result | Basis |
+| --- | --- | --- |
+| P0 | PASS, later breached | Fresh checkouts, install, setup, enrollment, database, migration; Windows preflight at least 3980 MiB |
+| G1 including W and S | NOT RUN, BLOCKED (capacity) | |
+| G2 | **FAIL** (N3); remaining cases BLOCKED (capacity) | |
+| G3 | INCOMPLETE | Cases below; native host environment (H01), secret-absence sweep, cross-checkout data independence by query and a changed mounted inode NOT RUN |
+| G4 | NOT RUN, BLOCKED (capacity) | |
+| Closure | Parked | Both groups stopped by the launcher, database by `pnpm dev:stop` |
+
+**G3 cases that passed.** `up`, `ps`, `logs` and Grafana health on A, then B alongside; member users, groups, ports, networks and mounts accepted by custody. Distinct admin, scrape and CA material; peer or anonymous Grafana API 401; OTLP accepts own client and refuses peer client, no client and peer CA. `restart` of A restarted the same five IDs with B unchanged. Expired mounted server certificate (inode kept), missing client key, missing and invalid Grafana env file, malformed unrelated optional file: `ps`, `logs`, `stop` worked, `up`, `restart` and export binding refused. One member stopped by ID: reported, group stopped, restored. Extra volume holder, wrong port metadata, wrong context: refused with members unchanged. B's four volumes and A's members unchanged throughout. `promtool check config` on the mounted file and the nine rule assertions succeeded.
+
+**N3 (High) | Grafana `/metrics` is unauthenticated on the host.** 200 with no, wrong or the other checkout's credential, returning the Grafana series, against the contract's independent metrics Basic auth. The image entrypoint runs the Grafana binary with no shell, so `GF_METRICS_BASIC_AUTH_PASSWORD__FILE` is never expanded; Prometheus `up=1` therefore proved nothing about auth. Throwaway containers: current form 200/200/200 (none, wrong, right), `GF_METRICS_BASIC_AUTH_PASSWORD=$__file{…}` 401/401/200. Candidate: that form (`$$` in Compose) and the matching assertion in `d1-dev-assets.test.mjs`. It changes an accepted 02 asset, so it needs a decision.
+
+**N4 (Medium).** Grafana downloads and updates plugins, the Prometheus and Loki datasources included, from the internet into its volume at startup; the running plugins are not those of the pinned image.
+
+**O1 (Medium).** In the first fault run, three `up` after restoring a fault and one `ps` refused with `docker-command` (fail-closed). A 25-iteration probe caught one of 50 inspections failing with WSL `UtilAcceptVsock: accept4 failed 110` when starting `docker.exe`; six `stop`/`up` cycles and the repeated fault run had none. The cause of the first four was not captured.
+
+**Capacity.** Windows host available was at least 3022 MiB until 16:32Z, fell below the 1536 MiB floor at 16:33:36Z and stayed mostly below it, minimum 406 MiB. `PioneerGame` (about 4 GiB) and Chrome were running on Windows; no owner application was touched. **The lead noticed only at about 16:43Z and parked then**, so the repeated fault run executed during the breach; the first run and the cycles preceded it. WSL/engine pool stayed above its floor. Another session's `offscreen-w606-t07-pg` started during the trial and was left alone; nothing else outside the trial changed.
+
+**Retained.** Eleven stopped containers, nine volumes, their networks, the private checkouts `.graf-d1-9yWeiQMe` with their records, and raw logs under `.graf-d1-evidence-P3Xk1l8Z/t3`.
+
+## Native receipt | 2026-12-07, trials 1 and 2, stopped at G3 (original failure)
 
 Acceptance lead: Claude Code (Sonnet), assigned by the owner for T03. Tested source `b061f4bfb9561f0f7e99aa0295b204f93970f26b`, unmodified; every trial checkout stayed clean. Node 24.19.0, pnpm 11.19.0, Docker 29.9.3, Compose 5.7.0, engine `8ff2a0be-c4e2-4dfb-abfe-43a8fe178269` (Docker Desktop), all six image pins installed, nothing pulled. Synthetic OAuth only; no provider call or real credential.
 
@@ -27,9 +54,9 @@ Source tests inside trial 1 checkout A: 262/262 (`d1-dev-assets`, `d1-qualificat
 
 **Other observation (Low).** One fresh host certificate was briefly "not currently valid" in trial 2 A: the WSL wall clock stepped back across its `notBefore`. Revalidation passed.
 
-**Cleanup.** Five group containers and the database of trial 2 stopped after verifying exact ID, name and working directory (`container stop`); the trial 1 database stopped by `pnpm dev:stop`. Trial records and database ID files removed; no trial port listening. Engine inventory outside the two trial projects is identical to the baseline. Retained, stopped: seven containers, their volumes and networks of the two A projects, and the private trial checkouts `.graf-d1-pDwXaeEL`, `.graf-d1-4ArlX0B1` and raw logs `.graf-d1-evidence-P3Xk1l8Z` beside the primary checkout. Nothing was removed or pruned.
+**Cleanup.** Containers stopped by exact ID, records removed, no trial port listening, engine inventory outside the two projects identical to baseline. After the correction checks, under the corrective authorization: seven containers, six volumes, three networks and the four trial checkouts removed after verifying engine, project, IDs, labels, stopped state and holders. Inspect projections, logs and receipts are kept in `.graf-d1-evidence-P3Xk1l8Z`.
 
-**Open for the corrective decision.** N1: smallest candidate is passing `WSLENV=OBS_UID:OBS_GID` to the launcher's Compose calls (no effect on a Linux CLI). N2: the expression above. Each needs a check against the real CLI, then a fresh trial from P0.
+N1 and N2 are corrected; see the trial 3 receipt.
 
 ## Proof source state (offline only)
 

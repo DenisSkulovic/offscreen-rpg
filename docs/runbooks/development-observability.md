@@ -2,7 +2,7 @@
 
 **Qualification-only draft. This is not a supported route.**
 
-- The `pnpm dev:service observability ...` launcher commands below are built by [GRAF-D01-03](../../work/changes/archive/2026-12/other/2026-12-07--graf-d01-03-dev-binding/CHANGE.md) but are not on `main`. Their first native run (2026-12-07) failed: `up` cannot start through the Windows `docker.exe` route, and over a Linux socket the launcher cannot verify, list or stop the group it starts.
+- The `pnpm dev:service observability ...` launcher commands below are built by [GRAF-D01-03](../../work/changes/archive/2026-12/other/2026-12-07--graf-d01-03-dev-binding/CHANGE.md) but are not on `main`. Native qualification (2026-12-07) is unfinished. Group start, stop, restart and recovery cases ran on real Docker, but **Grafana `/metrics` answers without credentials** on the loopback port, and application, data and resource cases have not run.
 - Joint G1-G4 proof has not passed ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
 - Do not advertise or rely on ordinary activation. Qualification runs follow the [joint proof route](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md), in disposable checkouts under its own admission rules. This page grants no operational authority.
 
