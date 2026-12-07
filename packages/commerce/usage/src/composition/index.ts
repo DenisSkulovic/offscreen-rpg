@@ -20,10 +20,13 @@ export {
 } from './operations.js';
 export {
   checkCombinedAffordability,
+  discoverMonetaryPolicy,
   lockActorAndPayer,
   type AffordabilityResult,
+  type MonetaryPolicyResult,
   type PayerResult,
 } from './admission.js';
+export type { RuleProposal, ScopeFacts } from '../operations.js';
 export {
   publicationClearance,
   type ClearanceBlock,
@@ -55,6 +58,8 @@ export type {
 export type {
   Admission,
   AttemptBinding,
+  MoneyRule,
   Observation,
   Quote,
+  ScopeRevision,
 } from '../schemas.js';

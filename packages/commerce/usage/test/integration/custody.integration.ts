@@ -477,12 +477,9 @@ const sendOnce = (
 
 async function refresh(p: Profile, w: World): Promise<World> {
   const out: ScopeRevision[] = [];
-  const scopes: Array<['platform' | 'account' | 'story', string]> = [
+  const scopes: Array<['platform' | 'account', string]> = [
     ['platform', 'platform'],
     ['account', w.accountId],
-    ...(w.storyId === null
-      ? []
-      : ([['story', w.storyId]] as Array<['story', string]>)),
   ];
   for (const [kind, key] of scopes) {
     const r = await rows<{ revision: string; digest: string }>(
@@ -1344,7 +1341,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         ),
         { status: 'denied', reason: 'invalid_input' },
       );
-      // Missing story scope denies; an explicit empty story policy opens.
+      // A story needs no policy of its own, and no new one is accepted.
       const sw = await setupWorld(
         p,
         env.op,
@@ -1355,31 +1352,25 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         },
         { laneId },
       );
-      assert.deepEqual(
-        (await newOp(env, await refresh(p, sw), 'ar-story-missing', '1000')).r,
-        { status: 'denied', reason: 'missing_scope' },
-      );
       assert.equal(
-        (
-          await executeAdminCommand(
-            env.op,
-            operatorAuthority,
-            cmd({
-              kind: 'publish_policy',
-              laneId,
-              scopeKind: 'story',
-              scopeKey: 'story-1',
-              expectedRevision: '0',
-              rules: [],
-            }),
-          )
-        ).status,
-        'applied',
-      );
-      assert.equal(
-        (await newOp(env, await refresh(p, sw), 'ar-story-empty', '1000')).r
+        (await newOp(env, await refresh(p, sw), 'ar-story-none', '1000')).r
           .status,
         'opened',
+      );
+      assert.deepEqual(
+        await executeAdminCommand(
+          env.op,
+          operatorAuthority,
+          cmd({
+            kind: 'publish_policy',
+            laneId,
+            scopeKind: 'story',
+            scopeKey: 'story-1',
+            expectedRevision: '0',
+            rules: [],
+          }),
+        ),
+        { status: 'denied', reason: 'story_policy_retired' },
       );
       // The additive-rule case left wB over its one-microUSD rule, which correctly blocks lane resume.
       // Raising limits (same keys, no removal) restores a usable lane for the later subtests.
