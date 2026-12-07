@@ -115,6 +115,11 @@
 - **Test:** batch selection SQL against fixtures; idempotent schedule spec comparison.
 - **Stop:** none.
 
+- **Done (unit scope, fake database and client):** `startAdmitted(receipt, {client, db, taskQueue, log})` and `ensureReconcileSchedule(client, taskQueue)` from `@offscreen/story-play/admission`; `execution/start.ts`, `reconcile/**`. Deferred to T07: all new SQL, the changed erasure locking, real Temporal start, cancel, delete and schedule behaviour.
+- **For review:** erasure now marks every funded attempt of the story, not only those holding the affected digests, because history can carry the bytes (DUR §9, shared contracts §3.3); a partial erasure therefore cancels a running mission. Reconcile batches are random so unresolvable rows cannot starve newer ones. Cleared holds record `held_resolved`.
+- **Open:** no pass ends a `running` attempt whose workflow finished or whose bind was refused, so its Usage operation stays open. T07 should consider partial indexes for held and erasure-pending rows. `admitInTransaction` still has test callers.
+- **For T04:** `attemptWorkflow` must run `close-finance` even when cancelled.
+
 ## T06 | Generic Worker host | PLANNER-READY
 
 - **Release:** env/config and host lifecycle source may overlap T05 after their actual interfaces are available. `createActivities`/workflow wiring consumes T04; final startup consumes T05 `ensureReconcileSchedule`. Scripted mode must receive the explicit test-owned sender (H01); no permissive production default.
