@@ -7,7 +7,7 @@
 
 **Common rules:** linked Change worktree; experiments only in disposable clones (`git clone --local --no-hardlinks <worktree> "$tmp"`; invoke the worktree's `node_modules/.bin/turbo` by absolute path with `cwd` the clone; no install in the clone); no dependency or lock edit in the real tree; proof IDs refer to [PROOF](PROOF.md); stop when an anchor differs.
 
-## T01 | Oracle capture | PLANNED
+## T01 | Oracle capture | DONE
 DEPTH=PATCH (no writes)
 
 **Requires:** D01-06 joined.
@@ -18,7 +18,7 @@ DEPTH=PATCH (no writes)
 
 **Receipt:** oracle table.
 
-## T02 | Native observation | PLANNED
+## T02 | Native observation | DONE
 DEPTH=PATCH (no writes)
 
 **Requires:** T01.
@@ -29,7 +29,7 @@ DEPTH=PATCH (no writes)
 
 **Receipt:** native table beside the oracle table.
 
-## T03 | Close gaps with `globalDependencies` | PLANNED
+## T03 | Close gaps with `globalDependencies` | DONE
 DEPTH=PATCH
 
 **Requires:** T02.
