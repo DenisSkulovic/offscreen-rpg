@@ -1,7 +1,7 @@
 # W6-10 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable`; T01 consumes committed W6-10b T03 deployment schema; each later portion consumes actual admission, step/effect, subscriber, preview, DTO and viewer contracts. Full joined predecessors apply to final integration/proof, not independent source. Record SHA at dispatch.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** none; T01 follows the W6-10b `deployment.ts`.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 source is committed at unit scope; it imports `../deployment.js`, which is only on `change/w6-10b-library`, so this branch does not typecheck until that file joins the target. **Selected task:** none.
 - **Contract owners:** [DWB](../../../../designs/open/story-workbench/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:**
   - the migration stream (T07);
@@ -43,6 +43,8 @@
   - The designation CHECKs.
   - A revoked or expired designation, or a non-member, is refused.
 - **Stop:** the creator identity is not available inside T0 without another read.
+
+- **Done:** `src/inspection/{config,designation,audit}.ts` and the two tables; not yet exported from the package. "`user_id` is the story creator" cannot be a CHECK, because `story` has no creator column: it rests on `designateInTransaction` being called only in T0 with the launching actor. T03 and T05 must commit denial audits outside the refused transaction, and `requireInspector` takes `FOR SHARE`, so that transaction is not read-only. The T07 migration makes `story_diagnostic_access` append-only for `game_runtime`.
 
 ## T02 | Designation and hold providers | PLANNER-READY
 
