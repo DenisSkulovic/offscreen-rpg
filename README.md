@@ -114,7 +114,7 @@ The [architecture atlas](docs/architecture/README.md) distinguishes **current so
 | **Exploring the game design** | [Product wiki](docs/product/README.md) and [architecture atlas](docs/architecture/README.md) |
 | **A planner on any capable client** | [AGENTS.md](AGENTS.md) → the client adapter ([CHATGPT.md](CHATGPT.md), [CLAUDE.md](CLAUDE.md), or Cursor rules) → the relevant planning standard |
 | **An implementation agent** | [AGENTS.md](AGENTS.md) → commissioned Change → bounded task and worktree instructions |
-| **Running locally or checking proofs** | [Choose a local test tier](docs/runbooks/local-development.md); for a Change worktree, [owned dev-stack runbook](docs/runbooks/dev-worktree-stacks.md) → focused tests/evidence |
+| **Running locally or checking proofs** | [Choose a local test tier](docs/runbooks/local-development.md); for a Change worktree, [host development runbook](docs/runbooks/development.md) → focused tests/evidence |
 
 This project deliberately exposes its assumptions, gaps, unsuccessful experiments and development process. Its goal is not to appear finished, but to make both **the software and the way it gets built** understandable and testable.
 

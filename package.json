@@ -15,8 +15,6 @@
     "dev:service": "bash scripts/dev.sh service",
     "dev:migrate": "bash scripts/dev.sh migrate",
     "dev:stop": "bash scripts/dev.sh stop",
-    "dev:legacy:status": "node tools/dev-environments/src/cli/dev-tilt.mjs status",
-    "dev:legacy:stop": "node tools/dev-environments/src/cli/dev-tilt.mjs stop",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

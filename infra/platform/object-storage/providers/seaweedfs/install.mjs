@@ -35,7 +35,7 @@ import {
   observeOwnerPredecessorBeforeIntent,
 } from './observe.mjs';
 import { MIN_HOST_MEMORY_MIB, parseMeminfoMiB } from '../../../../clusters/kind/manager/host-probe.mjs';
-import { readExistingRegistryV2 } from '../../../../../tools/dev-environments/src/domain/dev-worktree-registry.mjs';
+import { readExistingRegistryV2 } from './dev-registry/dev-worktree-registry.mjs';
 
 export const OBJECT_STORE_ADMIN_SECRET = 'object-store-s3';
 

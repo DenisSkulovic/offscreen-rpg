@@ -46,10 +46,9 @@ export const FORBIDDEN_DESTINATION_ROOTS = [
   'infra/lab/',
 ];
 
-// Host development (DEV-D01-02) and the explicit recovery surface of the retired Tilt slots.
+// Host development (DEV-D01-02). The Tilt/Kind development slots and their recovery commands are removed.
 const DEV_ENTRY_SCRIPTS = ['dev', 'dev:setup', 'dev:db', 'dev:migrate', 'dev:stop'];
-const LEGACY_DEV_RECOVERY_SCRIPTS = ['dev:legacy:status', 'dev:legacy:stop'];
-const RETIRED_DEV_SCRIPTS = ['dev:new', 'dev:reserve', 'dev:attach', 'dev:status'];
+const RETIRED_DEV_SCRIPTS = ['dev:new', 'dev:reserve', 'dev:attach', 'dev:status', 'dev:legacy:status', 'dev:legacy:stop'];
 
 // The legacy release stack keeps read-only status and the owned `down` only; up/reset are refused.
 const STACK_ENTRY_SCRIPTS = ['stack:status', 'stack:down', 'stack:acceptance'];
@@ -854,9 +853,6 @@ test('root dev, stack and context entry points match the native flow and the rec
     assert.ok(key in pkg.scripts, `missing ${key}`);
     assert.match(pkg.scripts[key], /^bash scripts\/dev\.sh /);
   }
-  for (const key of LEGACY_DEV_RECOVERY_SCRIPTS) {
-    assert.match(pkg.scripts[key], /dev-tilt\.mjs (status|stop)$/);
-  }
   for (const key of STACK_ENTRY_SCRIPTS) {
     assert.ok(key in pkg.scripts, `missing ${key}`);
     assert.match(pkg.scripts[key], /stack/);
@@ -868,7 +864,6 @@ test('root dev, stack and context entry points match the native flow and the rec
   for (const relativePath of [
     'scripts/dev.sh',
     'infra/development/config.mjs',
-    'tools/dev-environments/src/cli/dev-tilt.mjs',
     'scripts/repo-tools/stack.mjs',
     'scripts/repo-tools/stack-lifecycle.mjs',
     'scripts/repo-tools/stack-preflight.mjs',
@@ -876,10 +871,8 @@ test('root dev, stack and context entry points match the native flow and the rec
     assert.ok(existsSync(join(repoRoot, relativePath)), relativePath);
   }
 
-  // A direct `tilt up` must fail before starting anything.
-  const tiltfile = readFileSync(join(repoRoot, 'Tiltfile'), 'utf8');
-  assert.match(tiltfile, /^fail\('The Tilt development environment is retired/m);
-  assert.doesNotMatch(tiltfile, /allow_k8s_contexts|docker_build|k8s_yaml/);
+  // The root Tiltfile is removed with the Tilt development slots.
+  assert.equal(existsSync(join(repoRoot, 'Tiltfile')), false, 'Tiltfile');
   assert.equal(
     existsSync(join(repoRoot, INF16_RETIRED_RELEASE_TILT_PATH)),
     false,

@@ -64,8 +64,7 @@ Stop owned consumers before separately authorized replacement. Do not delete an 
 node --test infra/platform/temporal/tests/*.test.mjs \
   infra/platform/postgres/tests/temporal-persistence.test.mjs \
   infra/environments/platform-plan.test.mjs \
-  infra/environments/infra-cli.test.mjs \
-  tools/dev-environments/test/dev-temporal-tenant.test.mjs
+  infra/environments/infra-cli.test.mjs
 pnpm infra:verify --suite diagnostic
 ```
 

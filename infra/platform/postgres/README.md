@@ -74,5 +74,4 @@ Profiles: **dev** → context `kind-offscreen-dev`, baseline `dev-pg`; **release
 
 ```bash
 node --test infra/platform/postgres/tests/*.test.mjs
-node --test tools/dev-environments/test/dev-cnpg-bootstrap.test.mjs
 ```

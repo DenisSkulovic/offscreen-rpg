@@ -53,7 +53,7 @@ The following slot-based topology, lifecycle and resource notes are historical/l
 | Stop / park | Stop owned processes, scale owned workloads to zero | Delete tenant data or release reservation |
 | Release / destroy | Explicit lifecycle decisions, not ordinary stop | Reassign retained tenant identities or dispose without authority |
 
-Use the supported commands in [the development runbook](../../runbooks/development.md); the retired slot commands survive only as [legacy recovery](../../runbooks/dev-worktree-stacks.md). Release/destroy intent is not a claim that a public implementation exists. No operation here confers live permission.
+Use the supported commands in [the development runbook](../../runbooks/development.md). Release/destroy intent is not a claim that a public implementation exists. No operation here confers live permission.
 
 Slot secret projection is create-only: distinguish present, absent and unreadable; verify existing fields against approved backing values without logging secrets; refuse incompatible values. SQL provisioning is selected-slot only, proves registered peers without mutating them, and refuses unknown databases. Require the exact schema gate and verified applied count before projecting credentials. Runtime can read the gate, not write it. Preserve the verified dev-only CNPG monitoring CONNECT exception and all unrelated ACLs; see [database infrastructure](database-infrastructure.md). No automatic rotation or destructive repair.
 
@@ -101,9 +101,7 @@ No ordinary launch is demonstrated at this revision. Native Worker proof is scop
 ## Source and operating owners
 
 - `scripts/dev.sh`, `scripts/dev-actions.sh`, `compose*.yaml`, `infra/development/`: the current host development launcher and Compose services; commands in [development.md](../../runbooks/development.md).
-- `tools/dev-environments/src/`: legacy slot recovery (`dev:legacy:status|stop`), registry, lifecycle, tenant reconciliation, rendering and status; startup commands are refused.
-- Root `Tiltfile` (refuses `tilt up`), `infra/images/development/`: legacy, no longer active desired state.
-- `tools/dev-environments/runtime/`: runtime generation and compile-watch support; verify current application entrypoints during reconciliation.
-- [Local platform](local-developer-platform.md), [host development runbook](../../runbooks/development.md), [legacy slot recovery](../../runbooks/dev-worktree-stacks.md), [verification](verification-programmes.md).
+- The Tilt/Kind development slots (`tools/dev-environments`, root `Tiltfile`, `infra/images/development/`, the `dev:legacy:*` recovery commands) were removed on 2026-12-07; development is host processes plus Compose only.
+- [Local platform](local-developer-platform.md), [host development runbook](../../runbooks/development.md), [verification](verification-programmes.md).
 
 Detailed prior contract and historical observations remain recoverable at [the pre-rewrite revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/c22c0f4140955ed575e6301829c4ddd285e29def/docs/technical/platform/developer-environments.md). Existing safety and isolation obligations remain; superseded application profiles are not active requirements.
