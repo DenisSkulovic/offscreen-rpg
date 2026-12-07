@@ -67,14 +67,16 @@ Source anchors for dispositions: published `qualify.mjs` at `d81609e5e0766ae88f9
 | T10    | `039731395` | Independent disabled-activation and appearance-isolation checks; console errors fail; fixes T09 Select labels that included `▼`         |
 | H01-R1 | `b76a571ee` | Disabled option with `pointer-events: none` may be bypassed by the real click, never onto another selectable option                     |
 
-T11 focused checks, run once on `b76a571ee15542ee350fbce7156a078c6d5a51d0`: DS typecheck PASS; DS vitest 56/56 in 5 files PASS; `prettier --check packages/web/design-system` PASS; ESLint on the 23 DS TS/TSX files changed since the target PASS; `node --check test/browser/qualify.mjs` PASS. The engineering owner reported inspection through `039731395`; H01-R1 and this receipt await it. Not joined to the target.
+T11 focused checks, run once on `b76a571ee15542ee350fbce7156a078c6d5a51d0`: DS typecheck PASS; DS vitest 56/56 in 5 files PASS; `prettier --check packages/web/design-system` PASS; ESLint on the 23 DS TS/TSX files changed since the target PASS; `node --check test/browser/qualify.mjs` PASS. Independent engineering-owner review of the source through H01-R1 and of the receipt `9a26017e5` is complete with no source-review blocker.
+
+Joined to `implementation/ui-foundation` as `97f1190856519f1386983164df60e515dd5661ea` (Change head `9a26017e5b4495f8df48253c8537ee8dcde80eeb`). The tested source revision is `b76a571ee`; the joined tree outside `work/` is identical to it, so the focused checks were not repeated.
 
 NOT RUN and still open. This source change does not repair the recorded 68 PASS / 47 FAIL / 6 MANUAL native run, which stands for `f60def214`:
 
 - Native execution of the changed harness, including all H01 isolation and refusal proof. The oracles were checked only statically and with throwaway happy-dom probes.
 - Tooltip accessibility: pinned Base UI renders no `tooltip` role and no description link to the trigger. The slot-based popup assertion is not proof of screen-reader semantics.
 - Manual or scratch witnesses for FieldLabel card focus and InputGroup outline clipping inside `ComboboxContent`.
-- `qualify.mjs` is outside the ESLint global definitions (62 `no-undef`); reconcile with MONO.
+- `qualify.mjs` is outside the ESLint global definitions (`no-undef` on Node and browser globals); reconcile with MONO.
 - Remaining P1–P4 acceptance and reconciliation with current main. At observed main `4abab0f74`, `eslint.config.mjs`, root `package.json`, `pnpm-lock.yaml` and `.github/workflows/code.yml` differ from the UI base.
 - Pruned install stays BLOCKED on supply-chain metadata acquisition; pruned build NOT RUN.
 - P5 stays separate and G06 stays held.
