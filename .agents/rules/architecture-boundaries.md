@@ -61,7 +61,7 @@ Build it as a serious company would build a Next.js App Router app, and nothing 
 
 **Refused outright** (each needs a ratified Design to reverse): universal job/queue/envelope/receipt/settlement abstractions, a custom scheduler, a custom autoscaler, a worker registry or heartbeat system in PostgreSQL or Redis, a common retry engine across transports, plugin or dynamic module loading, loading handler names from environment variables, a speculative `worker-core`/`worker-framework` package, worker-owned business tables, and RabbitMQ/Kafka adapters before a first real use case. Pod count and scaling signals are Kubernetes/KEDA, not worker code. An environment variable selecting a role is not a security boundary: each deployment gets only the credentials and network access it needs.
 
-**Shape:** `main.ts`, `bootstrap.ts`, `config/`, `roles/<role>` (composition only), `health/`, `lifecycle/` when real, `test/`. No `services/`, `repositories/`, `entities/` or `business-logic/` directories.
+**Shape:** `main.ts` is the generic entrypoint and explicit workload-role switch; `roles/<role>` holds workload composition, distinct from transport hosting when that distinction is useful; `transports/<native-sdk>.ts` hosts one real native transport and keeps that SDK's types and lifecycle (no shared transport interface for symmetry; no empty transport files); `config/` for the compiled workload; `health.ts` or `health/` only when probes exist; `bootstrap.ts` and `lifecycle/` only when they hold real code; `test/`. Only real registered roles are selectable—no default role, no transport-only role, no plugin registry. No `services/`, `repositories/`, `entities/` or `business-logic/` directories.
 
 ## Packages | standard internal shape
 

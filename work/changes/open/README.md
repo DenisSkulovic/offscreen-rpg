@@ -24,6 +24,8 @@
 
 **API-CRAFT-01:** [compact Change](api-craft-01/CHANGE.md), commissioned 2026-12-07 from local `main` `64049eaebd542b29d9a2c2808f1c6791e96c2e61`. Behavior-preserving Nest provider renames and `apps/api` README/stack-server reconciliation. Owner directed the `main` join; independent focused review was not performed. Not qualified or architecturally accepted.
 
+**WORKER-CRAFT-01:** [compact Change](worker-craft-01/CHANGE.md), commissioned 2026-12-07 from local `main` `0a50790a5efc28fa12c3a0ea509eb739eea02e35`. Behavior-preserving extraction of Temporal hosting into `apps/worker/src/transports/temporal.ts`. Owner directed the `main` join; independent focused review was not performed. W6-07 native Worker qualification (T06/T07) still owed. Not qualified or architecturally accepted.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 
