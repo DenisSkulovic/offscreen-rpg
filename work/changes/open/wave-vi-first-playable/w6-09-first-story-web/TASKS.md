@@ -1,6 +1,6 @@
 # W6-09 | Task queue
 
-- **Base:** latest `implementation/wave-vi-first-playable`, including accepted ownerTag source. Actual W6-08 DTO outputs release relevant screen source before its full join; joined API and executable predecessors required for final activation/qualification. Record consumed SHA at dispatch.
+- **Base:** latest main, including accepted ownerTag source. Actual W6-08 DTO outputs release relevant screen source before its full join; joined API and executable predecessors required for final activation/qualification. Record consumed SHA at dispatch.
 - **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 done at unit scope; `next build` and browser behaviour NOT RUN. T02 source is committed (16 tests in a composition with the unjoined W6-08 source); this branch does not typecheck until W6-08 joins. T05 source is committed too (21 tests in the same kind of composition). T06 is committed and wired into `NowScreen` (35 package tests). **Selected task:** none; T03 is next, partly held on the browser launch selection.
 - **Contract owners:** [FSX](../../../../designs/open/first-story-experience/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/web/next.config.ts`, `pnpm-workspace.yaml` and the lockfile (custodian).
@@ -171,7 +171,7 @@
 ## T07 | App routes and package activation | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T02–T06 and joined actual W6-08 API for final route activation and Change-level proof. Shared `next.config.ts` and manifest edits are serialized. Do not require W6-10b or W6-10 to join first: retain the existing explicit unavailable picker and absent dev controls if their routes have not landed.
+- **Requires:** T02–T06 and the W6-08 API source on main for route activation; the real API for and Change-level proof. Shared `next.config.ts` and manifest edits are serialized. Do not require W6-10b or W6-10 to join first: retain the existing explicit unavailable picker and absent dev controls if their routes have not landed.
 - **May write:**
   - `apps/web/app/(authenticated)/{home/{page,loading}.tsx,stories/{page,new/page,launches/[launchId]/page,[storyId]/page,[storyId]/history/page,[storyId]/history/[sequence]/page}.tsx}`;
   - `apps/web/next.config.ts`;

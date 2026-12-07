@@ -1,6 +1,6 @@
 # W6-10b | Task queue
 
-- **Base:** latest `implementation/wave-vi-first-playable` with WVW-08 T05a. T03 deployment schema needs no HTTP predecessor; API source uses the actual T01 and archive/guard contracts, final refusal/registration wiring consumes W6-08 T02. Preserve active RH-MAINT-01 source and receipts.
+- **Base:** latest main with WVW-08 T05a. T03 deployment schema needs no HTTP predecessor; API source uses the actual T01 and archive/guard contracts, final refusal/registration wiring consumes W6-08 T02. Preserve active RH-MAINT-01 source and receipts.
 - **State:** commissioned. T01 and T02 done; the `deployment.ts` part of T03 done. **Eligible next:** catalogue and archive controller source; their refusal codes and registration follow the W6-08 T02 table, which is on its unjoined branch.
 - **Contract owners:** [PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/web/next.config.ts`, the package exports and the lockfile (custodian).
@@ -91,7 +91,7 @@
 ## T04 | Archive web package and route | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T02 viewer, W6-09 T01 committed OwnerScope/layout contract and actual Library DTO contract for UI authorship; T03 route and joined prerequisites for final activation. No wait for all W6-09. At the Library join the actual OwnerScope source must be on the target; W6-09 can join with its picker unavailable as specified.
+- **Requires:** T02 viewer, W6-09 T01 committed OwnerScope/layout contract and actual Library DTO contract for UI authorship; T03 route and its prerequisite source on main for final activation. No wait for all W6-09. At the Library join the actual OwnerScope source must be on the target; W6-09 can join with its picker unavailable as specified.
 - **May write:** `packages/web/library/**` (`screens/archive-screen.tsx`, `components/{publication-select,document-tree,version-history}.tsx`, `queries.ts`, `server/**`, `test/**`); `apps/web/app/(authenticated)/stories/[storyId]/archive/page.tsx`; `apps/web/next.config.ts`.
 - **Read:** [PLIB §2.2, §5](../../../../designs/open/product-library/E2-CANDIDATE.md#5-web-placement-and-state).
 - **Algorithm:**

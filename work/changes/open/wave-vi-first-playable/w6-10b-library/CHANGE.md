@@ -17,7 +17,7 @@
 
 - **Design:** [PLIB §2–§5, §9](../../../../designs/open/product-library/E2-CANDIDATE.md#2-surfaces); [DWB §2](../../../../designs/open/story-workbench/E2-CANDIDATE.md#2-experience) viewer paragraph.
 - **Canon:** [security and trust boundaries](../../../../../docs/technical/platform/security-and-trust-boundaries.md) (named history, public head, frozen adoption).
-- **Baseline:** latest `implementation/wave-vi-first-playable` including WVW-08 T05a. T03 deployment schema is independently released; API and web portions consume exact source contracts below, not entire W6-08/W6-09 joins. Final API/route composition and native proof retain actual prerequisites. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest main including WVW-08 T05a. T03 deployment schema is independently released; API and web portions consume exact source contracts below, not entire W6-08/W6-09 joins. Final API/route composition and native proof retain actual prerequisites. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 

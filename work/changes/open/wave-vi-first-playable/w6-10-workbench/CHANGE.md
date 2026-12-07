@@ -24,7 +24,7 @@
   - [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams), the dev timeline and the ephemeral preview;
   - [shared contracts §4](../../../../designs/committee/first-playable/CONVERGENCE.md#4-execution-evidence-and-retention).
 - **Canon:** [security and trust boundaries](../../../../../docs/technical/platform/security-and-trust-boundaries.md#what-this-page-does-not-grant), the OD-W6-3 non-production inspection paragraph.
-- **Baseline:** latest `implementation/wave-vi-first-playable`. T01 follows the actual W6-10b deployment-schema source, not its complete Change; other portions consume exact outputs below. Final provider/route wiring and native proof require their joined predecessors. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest main. T01 follows the actual W6-10b deployment-schema source, not its complete Change; other portions consume exact outputs below. Final provider/route wiring and native proof require their joined predecessors. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 

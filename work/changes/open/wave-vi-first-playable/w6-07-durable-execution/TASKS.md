@@ -1,6 +1,6 @@
 # W6-07 | Task queue
 
-- **Base:** latest `implementation/wave-vi-first-playable` with joined WVW-07/08, W6-04/05/07b. W6-06 joins before financial integration and migration; exact committed admission/policy outputs release dependent source portions earlier. Record SHA and consumed interfaces at dispatch.
+- **Base:** latest main with joined WVW-07/08, W6-04/05/07b. W6-06 joins before financial integration and migration; exact committed admission/policy outputs release dependent source portions earlier. Record SHA and consumed interfaces at dispatch.
 - **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 and the capture, result, unreserved-row and recovery helpers of T02 are done; no migration yet. **Selected task:** `releaseUnsentStep` and wire stability; the financial binding waits for committed W6-06 contracts.
 - **Contract owners:** [DUR §6–§9](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#6-start-reconciliation-and-run-binding), [shared contracts §4](../../../../designs/committee/first-playable/CONVERGENCE.md#4-execution-evidence-and-retention) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07); `package.json` exports, the `@temporalio/*` catalog move and the lockfile belong to the custodian.

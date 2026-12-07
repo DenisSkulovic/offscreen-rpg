@@ -1,6 +1,6 @@
 # W6-11 | Task queue
 
-- **Base:** latest `implementation/wave-vi-first-playable` with WVW-07/08/09 on main. For fixture/test authorship record the exact settled interface source at dispatch; refresh [SOURCE-MAP](SOURCE-MAP.md) anchors as producers land. Real execution uses actual joined prerequisites; T07 aggregate requires every W6 predecessor joined.
+- **Base:** latest main with WVW-07/08/09 on main. For fixture/test authorship record the exact settled interface source at dispatch; refresh [SOURCE-MAP](SOURCE-MAP.md) anchors as producers land. Real execution uses actual joined prerequisites; T07 aggregate requires every W6 predecessor joined.
 - **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** independent fixture and scenario authorship only; execution held. T01 is authored; the stack, smoke spec and browser guard are NOT RUN.
 - **Contract owners:** the six ratified designs and [CONVERGENCE](../../../../designs/committee/first-playable/CONVERGENCE.md); this [CHANGE](CHANGE.md) for scope.
 - **Shared locks:** `apps/web/package.json`, the root `package.json` scripts, `pnpm-workspace.yaml` catalog and the lockfile (custodian).

@@ -6,7 +6,8 @@
 - target `implementation/wave-vi-first-playable`, cut from main;
 - resources: disposable PostgreSQL 18 and a local Temporal dev server only.
 - The six Wave VI designs and their [shared contracts](../../../designs/committee/first-playable/CONVERGENCE.md) were owner-ratified on 2026-12-06 at `7aa286d42`. The ratification covered design and canon promotion and construction planning. It is recorded in the [committee README](../../../designs/committee/first-playable/README.md).
-- Not authorized: integration of implementation source into main, paid calls, funded activation, Worker activation in shared environments, deployment, Usage lane concurrency, OD-W6-10, fork, and Collections withdrawal.
+- **Trunk construction (owner commission 2026-12-07):** recurring nonfinal checkpoints of Wave VI source into main are authorized, including incomplete source, temporary compilation or test failures and outstanding review or qualification. Main is the source-availability boundary. A checkpoint accepts nothing and marks no Change Done. Use ordinary non-force merges under the main join lock, then merge main back into the target and Change branches.
+- Not authorized: deployment, paid calls, funded activation, shared Worker activation, unsafe migration execution or protected-data operations, Usage lane concurrency, OD-W6-10, fork, Collections withdrawal and uncommissioned product scope.
 - Proof standing is recorded in each Change receipt and the construction state below; source joins do not establish joint acceptance.
 
 ## Basis
@@ -17,7 +18,7 @@
 | Planning base | Main `9ec1a05f4` (packages unchanged on main `6f93fcd1c`). Source anchors for Stories, Storyteller, Collections and Story Play were taken from the Wave V target `implementation/domain-wave-v`, now at `10aaebc81` (WVW-10 joined, migration 0005; Stories and Storyteller unchanged since `26a3e2d2f`, Collections line numbers shifted). Story Play anchors are the planned WVW-07/08 outputs; all anchors are rechecked at dispatch. |
 | Wave V dependency | [Wave V writer group](../wave-v-writer/README.md): WVW-07, WVW-08 (including T05a) and WVW-10 are in main `c7ed34cd214d9c27a627269547825330f7cf24da`, source `56c5a11a493253d9ca7e032528f8783afa67d10c`. That is source integration, not acceptance. This target contains that main. WVW-09 is joined and its joint native qualification passed (147/147, review ACCEPT); it is in main `02951092d2cc557512849768f2be358b62861aae` (2026-12-07), so W6-11's WVW-09 edge is satisfied. W6-11's other predecessors remain binding. WVW-10 G03/G04 stay with the acceptance lead and do not gate W6 construction. |
 | Route | Existing commissioned multi-Change batch. Each Change has CHANGE, TASKS, SOURCE-MAP and PROOF. Dispatch uses the current task-level release and scoped source checks; no repeated commission or blanket review. |
-| Branches | Integration target `implementation/wave-vi-first-playable`, created from main after the commission. Each Change uses `change/w6-NN-<slug>` from that target and joins it, never main. |
+| Branches | One `change/w6-NN-<slug>` branch and worktree per Change, refreshed from main. `implementation/wave-vi-first-playable` is the group integration branch; its commits and the Change branches reach main at checkpoints. |
 
 ## Changes
 
@@ -41,9 +42,7 @@
 
 ## Construction state and dispatch (2026-12-07)
 
-**Released:** main `e1dc7bc45` is merged into this target at `3f531f1ca`. It carries W6-08 T01 and W6-10b T01–T02 source; those Changes stay open. W6-04, W6-02, W6-01, W6-03, W6-05, W6-07b and W6-06 are joined. Implementation source does not go to main.
-
-Four terms are separate: a task may be **authored** once the producer interfaces it names are committed; a dependency is **available** when its source is committed; a Change **joins** only with its own proof; **qualification** is W6-11 and group acceptance. Authoring on a committed interface releases no join, and no unfinished producer Change is merged through another Change.
+**Released:** committed source is on main. A task may start as soon as the source and settled contract it consumes are on main; it does not wait for the producer Change to finish, pass native tests, be reviewed or archive. Four states stay distinct: source **available** (on main), source **complete**, Change **Done** (its own proof passed), and group **qualification** (W6-11). No duplicate DTOs, stand-in production adapters or competing implementations. Run focused checks only while building; broad and native suites and independent acceptance run on assembled checkpoints and stay owed to their Change.
 
 | Change | State | Branch and worktree |
 | --- | --- | --- |
@@ -54,32 +53,31 @@ Four terms are separate: a task may be **authored** once the producer interfaces
 | W6-02 | DONE at source scope, joined `8857d0e36`; G02 native 31/31 (migration `0009_serious_thunderbolt.sql` is on this target). G03 STO acceptance is NOT RUN and stays with group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-01 | DONE at source scope, joined `4c747d566`; native Stories 32/32 and Story Play 148/148 (migration `0010_fearless_scarlet_spider.sql` is on this target). G03 Stories acceptance is NOT RUN and stays with W6-06 and group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-06 | DONE at source scope, joined `91ae241a3`; Story Play native 200/200, Usage native 73/73 (migration `0011_narrow_pyro.sql` is on this target); independent review: no Critical or High ([receipt](../../archive/2026-12/other/2026-12-07--w6-06-launch-admission/PROOF.md#receipt-t07-migration-and-gates-2026-12-07)). T0 lock-hold p99 is W6-11's | Retired |
-| W6-08 | T01–T04 released parts done at unit scope, including Home, story list, story view, phase projection and the browser-safe request and response schemas (not the launch selection). T05 waits for `startAdmitted`; T06 and T07 after it | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
-| W6-10b | T01, T02 and the T03 deployment schema done; the T03 controllers are held (refusal table unjoined, API dependencies, and an archive route/read mismatch recorded on the card) | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
-| W6-07 | T01, T02 and T03 (bind, close, publish) done at unit scope; paid step custody also 13/13 natively with a throwaway migration. T03 not-invoked recording held; T04 held (RH-04, decisions below), so T05–T07 wait | `change/w6-07-durable-execution`, `../offscreen-rpg-w6-07-durable-execution` |
-| W6-09 | T01, T02, T05 and T06 source committed; T02 onward proven only in a composition with the unjoined W6-08 source. T03 partly waits on the launch selection decision; T04 and T07 after it | `change/w6-09-first-story-web`, `../offscreen-rpg-w6-09-first-story-web` |
-| W6-10 | T01 source committed; it does not typecheck until the W6-10b deployment schema joins | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
+| W6-08 | T01–T04 released parts built (not the launch selection). T05 to T07 open | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
+| W6-10b | T01, T02, deployment schema built; controllers and T04, T05 open | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
+| W6-07 | T01 to T03 and the workflow contracts built; step custody 13/13 natively with a throwaway migration. Attempt workflow, T05 to T07 open | `change/w6-07-durable-execution`, `../offscreen-rpg-w6-07-durable-execution` |
+| W6-09 | T01, T02, T05, T06 built; T03, T04, T07 open | `change/w6-09-first-story-web`, `../offscreen-rpg-w6-09-first-story-web` |
+| W6-10 | T01 built; reads and developer stream being added; T02, T05 to T07 open | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
 | W6-11 | T01 harness authored; stack, smoke and browser guard NOT RUN | `change/w6-11-joint-qualification`, `../offscreen-rpg-w6-11-qualification` |
 | [RH-MAINT-01](../../archive/2026-12/other/2026-12-07--rh-maint-01-input-correctness/CHANGE.md) (repository maintenance, not a W6 Change) | Publisher containment joined `dc78030c0`; publisher tests 17/17 on the merged tree. Releases no W6 task or gate | Retired |
 
-**Releases and holds (source authorship):** Refill up to four useful construction streams within the existing client and host budget; prioritize producer interfaces that unblock consumers. Separate Change worktrees isolate builds. Independent task workers own disjoint files; serialize actual shared writes and heavy native resource use, not unrelated source.
+**Releases and holds:** keep up to four useful construction streams filled; combine adjacent small tasks; serialize actual shared writes, not Changes. Priority:
 
-1. **W6-06:** joined.
-2. **W6-08:** T02, T03 and T04 need neither W6-06 nor W6-07; `StoryView` actions and pending launches bind the W6-06 outputs, and stream phase projections bind their inputs, when committed. T05 waits for the admission exports and `startAdmitted`. T06 may be authored against settled interfaces; `app.module.ts` writes are serialized. T07 waits for the assembled dependencies.
-3. **W6-09:** T01 → (T02 ∥ T05) once the corresponding W6-08 DTO source is committed; T02 → T03 → T04, T05 → T06, all → T07. No duplicate DTOs or stand-in production adapters. The reference picker shows its unavailable state until the Library contract exists; absent dev capabilities mean no dev controls. W6-09 can join on its actual player API proof without waiting for W6-10b or W6-10.
-4. **W6-10b:** the `deployment.ts` part of T03 first (one closed enum `development-poc`, `staging`, `production`, unset allowed), then the controllers; the refusal table, `env.schema.ts` and `app.module.ts` consume W6-08 T02 and actual read/guard contracts. T04 UI source consumes the viewer, committed Library DTO contract and W6-09 T01 OwnerScope; final route proof uses the actual joined dependencies. T05 fixture authorship overlaps settled source; native execution needs T01/T03 and actual HTTP dependencies, not T04.
-5. **W6-10:** T01 after committed `deployment.ts`; T02–T04 independent source follows their exact admission, step/effect, subscriber and preview contracts. T06 component authorship follows the viewer and inspection DTO/event contract, not all T05 execution. Hold exact evidence reads on RH-04/H02. T07 migration follows joined W6-07; inspection stays unavailable until real providers exist.
-6. **W6-07:** T01 → T02 helpers; the financial binding in T02 waits for the W6-06 policy and authority contracts; T03 waits for custody and admission; T04 retrieval binding is held on RH-04 and the served-observation correction, and Wave V retrieval is not repaired here; T05 ∥ T06 after T04, with T06 startup wiring consuming T05.
-
-7. **W6-11:** T01 fixture/auth/egress setup and T02–T06 test authorship against settled interfaces may overlap construction. Actual stack execution needs the real corresponding joined dependencies, explicit scripted sender and synthetic authority. T07 aggregate execution requires all required joins and acceptance edges, including WVW-09.
+1. **W6-07:** attempt control, Workflow and Activities, `startAdmitted`, reconciliation, Worker composition. Held parts are the retrieval binding and served-effect capture (RH-04) and the decisions below; build around them.
+2. **W6-08:** player controllers and API composition; the parts that call `startAdmitted` follow it.
+3. **W6-09:** creation, launch recovery and app routes.
+4. **W6-10 and W6-10b:** Workbench, catalogue, archive and remaining UI. Exact served-revision reads stay held on RH-04/H02.
+5. **W6-11:** test authorship alongside construction; aggregate execution on the assembled tree.
 
 **Open planner decisions (2026-12-07).** Each is recorded on its card; none stops unaffected work.
 
 | Change | Decision |
 | --- | --- |
-| W6-07 (critical path) | T04 is held on RH-04. Its correction, WVW-R02, is joined on `implementation/domain-wave-v` at `a67158ac2` and is on neither main nor this target. Authorize how it reaches this target |
+| W6-07 (critical path) | The retrieval binding is held on RH-04. Its correction, WVW-R02 (`a67158ac2`), is on `implementation/domain-wave-v` only; the Wave V owner publishes it to main, and Wave VI consumes it from there |
 | W6-07 (before T04) | The Models step result gives only total tokens; without input and output measurements every charge carries a sticky `missing_metering` hold |
 | W6-07 (before T04) | A step refused `unresolved_effect` is failed and gets no further try, and one unknown cost blocks the lane for every player. Say what the writer loop does |
+| W6-07 | `attemptWorkflow` also needs: `runWriterTurn` moved to a pure module; turn deadline, turn id, opening policy and admission id from bind; who chooses the step `try`; the input and history budgets |
+| W6-07 / W6-10 | Steps and effects are numbered separately, so there is no single per-attempt commit order for the developer timeline cursor (LWP §2) |
 | W6-07 | `recordNotInvoked` has no source for the effect row's tool name, version and input digests |
 | W6-07 | A bind refusal leaves the attempt running with its operation open and no path that ends it |
 | W6-08 / W6-09 | The launch selection has no browser-safe home (it depends on Stories and Storyteller definitions) |
@@ -91,18 +89,18 @@ Four terms are separate: a task may be **authored** once the producer interfaces
 | W6-11 | The composition fixture role has no AuthN or Stories grants, so it cannot be the stack runtime role as written |
 | W6-10 | "Designated user is the story creator" has no database mechanism, because `story` records no creator |
 
-**Serialized writes:** `tables.ts`, migrations, manifests, lockfile, `app.module.ts`, `env.schema.ts`, `next.config.ts`, package exports, tooling and the refusal table; also serialize actual shared-file and heavy native-resource collisions. Use exact committed producer interfaces for early authorship. If a build needs unjoined producer source, use an isolated candidate composition for focused checks; never merge an unfinished producer transitively through another Change. Preserve existing Change branch ownership and required join proof, RH-04 and funded/operational holds. Reconcile active branch-owned packet corrections and newer receipts without reverting them.
+**Serialized writes:** `tables.ts`, migrations, manifests, lockfile, `app.module.ts`, `env.schema.ts`, `next.config.ts`, package exports, tooling and the refusal table, and heavy native resources. Preserve Change branch ownership, the RH-04 and funded or operational holds, and newer card receipts.
 
-**Open checks on this target after the main merge** (none is a Wave VI Change gate unless that Change lists it):
+**Checks on the assembled main checkpoint** (deferred proof stays with each Change and W6-11):
 
 | Check | Finding | Owner |
 | --- | --- | --- |
-| ESLint | Baseline findings remain in `apps/api`, `apps/worker/test` and one Usage integration test, which W6-07 and W6-08 touch | Each file's owner |
-| `repo:module-graph` | Fails on the baseline; no Wave VI proof depends on it | MONO (retirement) |
-| Workspace import declared only in `devDependencies` | `lint:deps` does not refuse it from production source, and does not check package-level cycles, until MONO’s retirement join adds its reduced manifest and cycle checks to `lint:deps` | MONO |
+| build, typecheck, unit tests, `lint:deps` | 74 of 75 turbo tasks pass; `lint:deps` has no errors (first checkpoint) | Each Change |
+| db-migrations drift test | FAIL, expected: `story_play_attempt` gained columns with no migration, and the step and inspection tables are not yet registered | W6-07 T07, then W6-10 T07 |
+| Native database, browser, Temporal, assembled routes | NOT RUN on the assembled tree | Each Change; W6-11 |
 | Turbo test inputs | `content/` is outside the `content-packages` and `story-play` test inputs, so a content-only edit can return a cached PASS | MONO |
 
-**Migration numbers:** this target carries 0000–0011 (`0011_narrow_pyro.sql` adds the admission composition digest and the attempt Usage operation and start state). The migration stream is free; the next migration is generated from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+**Migration numbers:** main carries 0000–0011 (`0011_narrow_pyro.sql` adds the admission composition digest and the attempt Usage operation and start state). The migration stream is free; the next migration is generated from refreshed main. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
 **UI-D01 coordination:** E2 is ratified at `4ea467e95dc4b5cf634dff8495df00d0def145e4` and commissioned; [current UI group](../ui-foundation/README.md) records its source and qualification. At frontend dispatch consume the actual ratified primitives present on the refreshed target, respecting outstanding UI adoption/qualification boundaries. Coordinate any shared primitive or required integration change with the UI owner; no Wave VI rewrite of the shared design system. Screen-specific components remain inside their feature packages. Independent component authorship does not wait for UI-wide acceptance; use the stable published primitives, not an unqualified alternative or duplicate primitive. UI-D01's remaining adoption and qualification remain its own obligations.
 

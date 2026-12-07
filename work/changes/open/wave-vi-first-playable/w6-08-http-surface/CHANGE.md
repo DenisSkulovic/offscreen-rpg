@@ -28,7 +28,7 @@
 - **Rules:**
   - [architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation);
   - [stack server](../../../../../.agents/rules/stack-server.md#nestjs-appsapi): authorize → parse → delegate → map; RFC 9457 Problem Details with a stable `code`; `StandardSchemaValidationPipe`.
-- **Baseline:** latest `implementation/wave-vi-first-playable` with joined Wave V and W6-01/02/03; accepted T01 is present on the target. T02 host, T03 DTO/list/publication source and T04 subscriber/stream mechanics are independent of the W6-06/07 join. Final projections and controllers consume actual prerequisite outputs below. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest main with joined Wave V and W6-01/02/03; accepted T01 is present on the target. T02 host, T03 DTO/list/publication source and T04 subscriber/stream mechanics are independent of the W6-06/07 join. Final projections and controllers consume actual prerequisite outputs below. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 

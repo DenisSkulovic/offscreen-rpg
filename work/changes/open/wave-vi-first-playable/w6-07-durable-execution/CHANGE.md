@@ -15,7 +15,7 @@
 
 - **Design:** [DUR §4–§9, §12](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#4-placement); [shared contracts §1.3, §3.2, §3.3, §4](../../../../designs/committee/first-playable/CONVERGENCE.md#4-execution-evidence-and-retention); [LWP §8](../../../../designs/open/agent-streaming/E2-CANDIDATE.md) (preview sink, consumed only).
 - **Rules:** [architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) (the worker owns hosting, never business work); [stack server, Temporal](../../../../../.agents/rules/stack-server.md#temporal-messaging-and-background-work).
-- **Baseline:** latest `implementation/wave-vi-first-playable`. WVW-07/08 and W6-04/05/07b source is joined. T01 and independent T02/T03 portions do not wait for the full W6-06 join; consume its exact committed interfaces at their real edges. Complete integration and migration retain the joined prerequisites. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest main. WVW-07/08 and W6-04/05/07b source is joined. T01 and independent T02/T03 portions do not wait for the full W6-06 join; consume its exact committed interfaces at their real edges. Complete integration and migration retain the joined prerequisites. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 

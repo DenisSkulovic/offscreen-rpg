@@ -22,7 +22,7 @@
 - **Rules:**
   - [architecture boundaries, web family](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03);
   - [stack web](../../../../../.agents/rules/stack-web.md).
-- **Baseline:** latest `implementation/wave-vi-first-playable` with accepted ownerTag source incorporated. Each screen consumes the actual committed owner DTOs; do not wait for the complete W6-08 join to author source. Final activation and proof consume the actual joined API. Source facts are in [SOURCE-MAP](SOURCE-MAP.md). Library and dev controls retain their explicit unavailable/absent behavior until their own routes land; no mutual whole-Change join dependency.
+- **Baseline:** latest main with accepted ownerTag source incorporated. Each screen consumes the actual committed owner DTOs; do not wait for the complete W6-08 join to author source. Final activation and proof consume the actual joined API. Source facts are in [SOURCE-MAP](SOURCE-MAP.md). Library and dev controls retain their explicit unavailable/absent behavior until their own routes land; no mutual whole-Change join dependency.
 
 ## Predecessors (exact postconditions consumed)
 

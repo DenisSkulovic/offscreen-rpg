@@ -1,6 +1,6 @@
 # W6-10 | Task queue
 
-- **Base:** latest `implementation/wave-vi-first-playable`; T01 consumes committed W6-10b T03 deployment schema; each later portion consumes actual admission, step/effect, subscriber, preview, DTO and viewer contracts. Full joined predecessors apply to final integration/proof, not independent source. Record SHA at dispatch.
+- **Base:** latest main; T01 consumes committed W6-10b T03 deployment schema; each later portion consumes actual admission, step/effect, subscriber, preview, DTO and viewer contracts. Full joined predecessors apply to final integration/proof, not independent source. Record SHA at dispatch.
 - **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 source is committed at unit scope; it imports `../deployment.js`, which is only on `change/w6-10b-library`, so this branch does not typecheck until that file joins the target. **Selected task:** none.
 - **Contract owners:** [DWB](../../../../designs/open/story-workbench/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:**
@@ -49,7 +49,7 @@
 ## T02 | Designation and hold providers | PLANNER-READY
 
 - **Depth:** PATCH (no lock order change; no W6-06 file edit).
-- **Requires:** T01, actual W6-06 T04 launch provider contract and W6-08 story-play module source; final provider registration follows joined prerequisites.
+- **Requires:** T01, actual W6-06 T04 launch provider contract and W6-08 story-play module source; final provider registration follows that source on main.
 - **May write:**
   - `apps/api/src/modules/story-play/story-play.module.ts` (the `holdPermitted` and `designate` providers, bound to T01 with the parsed inspection config);
   - `apps/api/test/story-play-providers.test.mjs`.
@@ -176,7 +176,7 @@
 
 - **Registry before generation:** add `storyDiagnosticDesignation` and `storyDiagnosticAccess` to `tools/db-migrations/src/registry/story-play.ts`, which lists tables explicitly.
 - **Depth:** high.
-- **Requires:** T01–T05 and joined W6-07 for migration/native execution; test authorship can overlap settled source. All assigned Change proof and T06 completion remain required before join.
+- **Requires:** T01–T05 and the W6-07 migration on main for migration and native execution; test authorship can overlap settled source. All assigned Change proof and T06 completion remain required before join.
 - **May write:** one generated migration and its journal; `packages/domain/story-play/test/integration/inspection/**`.
 - **Algorithm:** generate the migration last on the stream. Run [PROOF G02](PROOF.md#g02-cases) on a disposable PostgreSQL 18, a disposable Redis and the W6-05 scripted transport.
 - **Stop:** any case needs a live provider or shared Redis.

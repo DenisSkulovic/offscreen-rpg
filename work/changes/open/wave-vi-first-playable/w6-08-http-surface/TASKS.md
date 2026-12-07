@@ -1,6 +1,6 @@
 # W6-08 | Task queue
 
-- **Base:** latest `implementation/wave-vi-first-playable` with Wave V and W6-01/02/03 joined; T01 owner-tag source is present on the target. T02 and independent T03/T04 do not wait for W6-06/07. Record SHA and consumed producer outputs at dispatch.
+- **Base:** latest main with Wave V and W6-01/02/03 joined; T01 owner-tag source is present on the target. T02 and independent T03/T04 do not wait for W6-06/07. Record SHA and consumed producer outputs at dispatch.
 - **State:** T01 and T02 done. The released part of T03 (browser-safe `./schemas`, member Stories list, publication reads) is done at unit scope; its SQL paging and content refusals are native and NOT RUN. `StoryView`, Home, launch and command shapes bind W6-06 outputs. The released part of T04 is done at unit scope; a real Redis drop and restart is NOT RUN, and the phase projection (`ReadPlayerPhase`) is unbound. `readHome`, `listStories`, `readStoryView`, their DTOs and `readPlayerPhase` are done at unit scope. Quote, launch and command request schemas are in `./schemas`, except the launch selection. **Selected task:** none; T05 waits for `startAdmitted`. **For T06:** `invalid-cursor` maps to 400 and `not-available` to 404.
 - **Contract owners:** [FSX §4–§6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract), [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/app.module.ts`, `config/env.schema.ts`, every package `package.json` exports, and the lockfile (custodian).
@@ -218,7 +218,7 @@
 ## T07 | Native API suite | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T05/T06 and joined actual admission/execution source for native execution; fixture/test authorship may overlap against stable contracts.
+- **Requires:** T05/T06 and the actual admission and execution source on main for native execution; fixture/test authorship may overlap against stable contracts.
 - **May write:** `apps/api/test/integration/first-story-http.test.mjs`; `apps/api/package.json` script `test:integration`.
 - **Algorithm:** boot the real Nest app over a disposable PostgreSQL 18 (`DB_TEST_ADMIN_URL`), a disposable Redis, a local Temporal dev server and the W6-05 scripted transport. Run the [PROOF G02](PROOF.md#g02-cases) cases.
 - **Stop:** any case needs a live provider, a shared namespace or a shared Redis.
