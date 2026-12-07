@@ -24,7 +24,7 @@
 | Change | Outcome | Source predecessors | Can start before Wave V merges |
 | --- | --- | --- | --- |
 | [W6-01](w6-01-stories-successor/CHANGE.md) | Stories successor: creative settings, provenance, launch intent v2 | Wave V; W6-02 T01 (settings schema) | No |
-| [W6-02](w6-02-storyteller-builtins/CHANGE.md) | Storyteller built-in profiles, skills, creative defaults, operator publisher | Wave V (WVW-03/04) | Content files only |
+| [W6-02](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/CHANGE.md) | Storyteller built-in profiles, skills, creative defaults, operator publisher | Wave V (WVW-03/04) | Content files only |
 | [W6-03](w6-03-starter-content/CHANGE.md) | Starter templates, Bell Beneath the Tide, verified `publishPreparedOpening` | T04: W6-02 T06. T05: WVW-07/08, W6-02 | **T01–T03 yes** |
 | [W6-04](../../archive/2026-12/other/2026-12-06--w6-04-usage-composition/CHANGE.md) | Usage `financeTransaction` composition, tx-scoped operations, Run binding, sponsored funding | None | **Yes** |
 | [W6-05](../../archive/2026-12/other/2026-12-06--w6-05-models-agents-execution/CHANGE.md) | Models production step adapter, provider fetch wrapper, transport factory, preview sink; Agents `notInvoked` | None | **Yes** |
@@ -41,7 +41,7 @@
 
 ## Construction state and resume schedule (2026-12-06)
 
-**Released:** main `c7ed34cd214d9c27a627269547825330f7cf24da` is merged into this target at `72bbf47c0`. No constituent Change from the current construction round is joined yet. Implementation source does not go to main.
+**Released:** main `c7ed34cd214d9c27a627269547825330f7cf24da` is merged into this target at `72bbf47c0`. W6-04 and W6-02 from the current construction round are joined. Implementation source does not go to main.
 
 | Change | State | Branch and worktree (preserved) |
 | --- | --- | --- |
@@ -50,14 +50,14 @@
 | W6-04 | DONE at source scope, joined `64775a900`; G02 native 63/63 (migration `0008_lying_union_jack.sql` is on this target) | Retired |
 | W6-03 | T01–T04 committed at `6835a6d5a`. T05 waits for W6-01 T01 and the W6-02 join | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
 | W6-08 | T01 accepted (`228a6f4d6`). T02–T07 wait for W6-06/07. `refusal-codes.ts` does not exist yet | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
-| W6-02 | T01–T06 committed at `c4d9f7593`. T07 is not started: it must generate its migration only after W6-04's `0008` is on this target | `change/w6-02-storyteller-builtins`, `../offscreen-rpg-w6-02-storyteller-builtins` |
+| W6-02 | DONE at source scope, joined `8857d0e36`; G02 native 31/31 (migration `0009_serious_thunderbolt.sql` is on this target). G03 STO acceptance is NOT RUN and stays with group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-10b | T01 and T02 committed at `47d41be72`. T03 waits for `apps/api/src/http/refusal-codes.ts` | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
-| W6-01, 06, 07, 09, 10, 11 | Not started. W6-01 waits until the W6-02 settings schema is on this target. W6-11's WVW-09 edge is satisfied (main `02951092d`); it still waits for every other predecessor | None yet |
+| W6-01, 06, 07, 09, 10, 11 | Not started. W6-01's W6-02 predecessors are joined. W6-11's WVW-09 edge is satisfied (main `02951092d`); it still waits for every other predecessor | None yet |
 
 **Dispatch order.** Completed source stays on its Change branch until a guarded join. Tasks not ordered against each other may run in parallel. Implementation source does not go to main.
 
-1. W6-02 T01–T06, W6-03 T01–T04 and W6-10b T01–T02 are committed on their Change branches. W6-04 is joined.
-2. W6-02 T07 (W6-04's `0008` is now joined). W6-01 after the W6-02 settings schema is on this target. W6-03 T05 after W6-01 T01 and the W6-02 join.
+1. W6-03 T01–T04 and W6-10b T01–T02 are committed on their Change branches. W6-04 and W6-02 are joined.
+2. W6-01 is eligible. W6-03 T05 follows W6-01 T01.
 3. W6-10b T03 after T01 and after W6-08 creates the refusal table.
 4. W6-06 after W6-01, W6-03 and W6-04.
 5. W6-07 after W6-06. W6-05 and W6-07b are joined.
@@ -65,7 +65,7 @@
 7. W6-09, W6-10 and the rest of W6-10b.
 8. W6-11 after every other predecessor. WVW-09 is satisfied: joint native 147/147 on main `02951092d` (the earlier candidate `5516cdda0`, 128 PASS / 17 FAIL, is superseded).
 
-**Migration numbers:** this target carries 0000–0008 (`0008_lying_union_jack.sql` adds the Usage run-binding columns). W6-02 T07 generates the next migration from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+**Migration numbers:** this target carries 0000–0009 (`0009_serious_thunderbolt.sql` adds the Storyteller built-in release relation). The migration stream is free; W6-01 T05 generates the next migration from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
 **UI-D01 coordination:**
 - UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](https://github.com/DenisSkulovic/offscreen-rpg/blob/e8281de08d5fe78fbd9302224d785d2d3ad7711a/work/designs/open/ui-foundation/E2-INVESTIGATION.md).
