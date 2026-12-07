@@ -1,8 +1,11 @@
-import { and, asc, eq, gt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, lt, lte } from 'drizzle-orm';
 import {
+  decodePathCursor,
   documentHistory,
+  encodePathCursor,
   listDocumentsAt,
   readDocumentAt,
+  windowUtf16,
   type Actor,
   type Db,
   type DocumentSummary,
@@ -40,6 +43,12 @@ const entryInput = z.strictObject({
   storyId: uuid,
   sequence: z.number().int().min(1),
 });
+const documentsInput = z.strictObject({
+  storyId: uuid,
+  publicationId: uuid.optional(),
+  cursor: z.string().min(1).max(4096).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
 const documentInput = z.strictObject({
   storyId: uuid,
   publicationId: uuid,
@@ -57,7 +66,7 @@ const historyInput = z.strictObject({
   publicationId: uuid,
   documentId: uuid,
   beforeEdition: z.number().int().min(1).optional(),
-  limit: z.number().int().min(1).optional(),
+  limit: page,
 });
 
 export interface ArchivePassage {
@@ -275,7 +284,72 @@ export async function readArchiveEntry(
   });
 }
 
-/** An exact document version at the publication's edition; no latest fallback. */
+/**
+ * Every committed document at one publication's edition, path-ordered (PLIB §3). Without a
+ * `publicationId` the latest publication is resolved once; the answer names it, and the
+ * cursor is bound to it, so later pages must name it too.
+ */
+export async function readArchiveDocuments(
+  db: Db,
+  actor: Actor,
+  input: {
+    storyId: string;
+    publicationId?: string | undefined;
+    cursor?: string | undefined;
+    limit?: number | undefined;
+  },
+): Promise<
+  | {
+      readonly kind: 'ok';
+      readonly publicationId: string;
+      readonly edition: number;
+      readonly items: readonly DocumentSummary[];
+      readonly nextCursor?: string;
+    }
+  | { readonly kind: 'invalid-cursor' }
+  | NotAvailable
+> {
+  const { storyId, publicationId, cursor, limit } = documentsInput.parse(input);
+  return db.transaction(async (tx) => {
+    await authorizeRead(tx, storyId, actor.userId);
+    const collectionId = await managedCollectionOf(tx, storyId);
+    if (collectionId === undefined) return NOT_AVAILABLE;
+    const [row] =
+      publicationId === undefined
+        ? await tx
+            .select()
+            .from(storyPublication)
+            .where(eq(storyPublication.storyId, storyId))
+            .orderBy(desc(storyPublication.sequence))
+            .limit(1)
+        : [await publicationById(tx, storyId, publicationId)];
+    if (row === undefined) return NOT_AVAILABLE;
+    const view = [storyId, row.id, row.collectionEdition];
+    let afterPath: string | undefined;
+    if (cursor !== undefined) {
+      afterPath = decodePathCursor(view, cursor);
+      if (afterPath === undefined) return { kind: 'invalid-cursor' };
+    }
+    const listed = await listDocumentsAt(tx, {
+      ref: { collectionId, edition: row.collectionEdition },
+      ...(afterPath === undefined ? {} : { afterPath }),
+      ...(limit === undefined ? {} : { limit }),
+      authorize: (t) => authorizeRead(t, storyId, actor.userId),
+    });
+    if (listed.kind !== 'ok') return NOT_AVAILABLE;
+    return {
+      kind: 'ok',
+      publicationId: row.id,
+      edition: row.collectionEdition,
+      items: listed.documents,
+      ...(listed.nextAfterPath === undefined
+        ? {}
+        : { nextCursor: encodePathCursor(view, listed.nextAfterPath) }),
+    };
+  });
+}
+
+/** A bounded range of an exact document version at the publication's edition; no latest fallback. */
 export async function readArchiveDocument(
   db: Db,
   actor: Actor,
@@ -292,24 +366,34 @@ export async function readArchiveDocument(
     await authorizeRead(tx, parsed.storyId, actor.userId);
     const scope = await scopeOf(tx, parsed.storyId, parsed.publicationId);
     if (scope === undefined) return NOT_AVAILABLE;
-    return readDocumentAt(tx, {
+    const read = await readDocumentAt(tx, {
       ref: scope,
       documentId: parsed.documentId,
       versionId: parsed.versionId,
-      ...(parsed.range === undefined
-        ? {}
-        : {
-            range:
-              parsed.range.end === undefined
-                ? { start: parsed.range.start }
-                : { start: parsed.range.start, end: parsed.range.end },
-          }),
       authorize: (t) => authorizeRead(t, parsed.storyId, actor.userId),
     });
+    if (read.kind !== 'ok') return read;
+    const window = windowUtf16(
+      read.text,
+      parsed.range?.start,
+      parsed.range?.end,
+    );
+    if (window.kind !== 'ok') return window;
+    return {
+      ...window,
+      publicationId: parsed.publicationId,
+      edition: scope.edition,
+      documentId: read.documentId,
+      versionId: read.versionId,
+      path: read.path,
+    };
   });
 }
 
-/** Retained versions of one document at or before the publication's edition, newest first. */
+/**
+ * Retained versions of one document at or before the publication's edition, newest first,
+ * each with the first publication that shows it. A version no publication shows is omitted.
+ */
 export async function readDocumentHistory(
   db: Db,
   actor: Actor,
@@ -329,6 +413,7 @@ export async function readDocumentHistory(
         readonly toEdition: number | null;
         readonly path: string;
         readonly title: string;
+        readonly publicationId: string;
       }[];
       readonly nextBeforeEdition?: number;
     }
@@ -345,12 +430,39 @@ export async function readDocumentHistory(
   const history = await documentHistory(db, scope, parsed.documentId, {
     authorize: (tx) => authorizeRead(tx, parsed.storyId, actor.userId),
     beforeEdition: parsed.beforeEdition,
-    limit: parsed.limit,
+    limit: parsed.limit ?? ARCHIVE_PAGE,
   });
   // No mask is passed, so the query cannot be refused as invalid.
   if (history.kind === 'invalid-query')
     throw new Error('unexpected masked query');
-  return history;
+  if (history.kind !== 'ok') return history;
+  // A document with no version at all is the same answer as a missing publication.
+  if (history.versions.length === 0 && parsed.beforeEdition === undefined)
+    return NOT_AVAILABLE;
+  return db.transaction(async (tx) => {
+    await authorizeRead(tx, parsed.storyId, actor.userId);
+    const versions = [];
+    for (const version of history.versions) {
+      const [shown] = await tx
+        .select({ id: storyPublication.id })
+        .from(storyPublication)
+        .where(
+          and(
+            eq(storyPublication.storyId, parsed.storyId),
+            gte(storyPublication.collectionEdition, version.fromEdition),
+            lte(storyPublication.collectionEdition, scope.edition),
+            version.toEdition === null
+              ? undefined
+              : lt(storyPublication.collectionEdition, version.toEdition),
+          ),
+        )
+        .orderBy(asc(storyPublication.sequence))
+        .limit(1);
+      if (shown !== undefined)
+        versions.push({ ...version, publicationId: shown.id });
+    }
+    return { ...history, versions };
+  });
 }
 
 async function scopeOf(

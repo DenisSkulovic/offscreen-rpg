@@ -3,7 +3,7 @@ import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createApp } from './app.js';
 import { createStorySurface } from './bootstrap/story-surface.js';
 import { readHostTlsOptions } from './config/host-tls.js';
-import { readConfig } from './config/env.schema.js';
+import { readConfig, readStoryArchiveEnabled } from './config/env.schema.js';
 import { createAuth, readAuthConfig } from '@offscreen/authn';
 
 export async function run(
@@ -16,6 +16,7 @@ export async function run(
   let story: Awaited<ReturnType<typeof createStorySurface>> | undefined;
   try {
     const config = readConfig(process.env);
+    const storyArchive = readStoryArchiveEnabled(process.env) ? {} : undefined;
     const httpsOptions = readHostTlsOptions(process.env);
     const authConfig = readAuthConfig(process.env);
     story = await createStorySurface(process.env, logger);
@@ -26,7 +27,13 @@ export async function run(
       database,
       createAuth(database.db, authConfig),
       authConfig.origin,
-      { logger, onShutdown: shutdownTelemetry, httpsOptions, story },
+      {
+        logger,
+        onShutdown: shutdownTelemetry,
+        httpsOptions,
+        story,
+        storyArchive,
+      },
     );
     app.enableShutdownHooks();
     await app.listen(config.port, config.host);

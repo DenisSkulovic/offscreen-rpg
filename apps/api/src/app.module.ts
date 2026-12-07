@@ -7,6 +7,10 @@ import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
+import { CollectionsModule } from './modules/collections/collections.module.js';
+import type { CollectionOperations } from './modules/collections/collections.controller.js';
+import { StoryArchiveModule } from './modules/story-archive/story-archive.module.js';
+import type { ArchiveOperations } from './modules/story-archive/story-archive.controller.js';
 import { StoriesModule } from './modules/stories/stories.module.js';
 import { StoryPlayModule } from './modules/story-play/story-play.module.js';
 import type { StorySurface } from './modules/story-play/story-surface.js';
@@ -20,6 +24,11 @@ export type BuildAppModuleInput = Readonly<{
   onShutdown?: (() => Promise<void>) | undefined;
   /** Absent in hosts without story routes (auth and health tests). */
   story?: StorySurface | undefined;
+  /** Present only when the unfiltered archive is configured. */
+  storyArchive?:
+    { operations?: Partial<ArchiveOperations> | undefined } | undefined;
+  /** Replaced only by tests. */
+  collectionOperations?: Partial<CollectionOperations> | undefined;
 }>;
 
 export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
@@ -35,6 +44,20 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
       AuthOperationsModule,
       HealthModule.register(input.database),
       auth,
+      CollectionsModule.register({
+        auth,
+        database: input.database,
+        operations: input.collectionOperations,
+      }),
+      ...(input.storyArchive
+        ? [
+            StoryArchiveModule.register({
+              auth,
+              database: input.database,
+              operations: input.storyArchive.operations,
+            }),
+          ]
+        : []),
       ...(story
         ? [StoriesModule.register(story), StoryPlayModule.register(story)]
         : []),

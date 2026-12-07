@@ -355,6 +355,7 @@ test('package root exports the archive reads, the verified prepared opening and 
     'publishPreparedOpening',
     'readArchive',
     'readArchiveDocument',
+    'readArchiveDocuments',
     'readArchiveEntry',
     'readDocumentHistory',
     'verifyPreparedRelease',

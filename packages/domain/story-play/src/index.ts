@@ -5,6 +5,7 @@
 export {
   readArchive,
   readArchiveDocument,
+  readArchiveDocuments,
   readArchiveEntry,
   readDocumentHistory,
 } from './archive/read.js';
