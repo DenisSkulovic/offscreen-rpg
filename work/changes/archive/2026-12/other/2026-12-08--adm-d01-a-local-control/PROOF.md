@@ -50,7 +50,7 @@ The original confirmation attachment for `5749983a9` never reached the agent. Th
 
 The exceptions stand: the focused design re-review and the packet-readiness review were waived by the owner and never passed ([CHANGE](CHANGE.md)).
 
-The closing merge adds main `fbba2ada6` (Models and Story Play) to the tested source. On that merged tree, build and typecheck of API and Web with their dependencies passed (47 of 47 tasks), as did the unit tests of Models 143, Story Play 353, Usage 97, Admin 31, admin-web 37 and API 80. The end-to-end and native suites were not rerun.
+The closing merge adds main `fbba2ada6` (Models and Story Play) to the tested source. On that merged tree, build and typecheck of API and Web with their dependencies passed (47 of 47 tasks), as did the unit tests of Models 143, Story Play 353, Usage 97, Admin 31, admin-web 37 and API 80. Main then added `d6a1a0afa` (GAME-OBS-02, Worker telemetry); with it, build and typecheck passed 49 of 49 and observability 12, Worker 20, API 80 and Admin 31 passed. The end-to-end and native suites were not rerun.
 
 ## Owner-reported operational smoke
 
