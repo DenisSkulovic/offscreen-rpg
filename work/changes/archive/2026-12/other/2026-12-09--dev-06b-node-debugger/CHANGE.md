@@ -1,6 +1,6 @@
 # DEV-06B | Shared Node attach debugger configuration
 
-Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `10788f00f9f2c567005f8b59779c8f449091825f` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at join SHA recorded in the December archive index (candidate `10788f00f`).
+Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `10788f00f9f2c567005f8b59779c8f449091825f` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `56f289bd8` (candidate `10788f00f`).
 
 ## Outcome
 
