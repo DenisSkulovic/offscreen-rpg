@@ -276,12 +276,25 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart> | codec <port>"; }
+
+# The attempt Workflow's Search Attributes must exist before an attempt starts; repeating is safe.
+ensure_search_attributes() {
+  local temporal_id="$1" name
+  for name in OffscreenStoryId OffscreenAttemptId OffscreenPurpose OffscreenOutcome; do
+    dk exec "$temporal_id" temporal operator search-attribute create \
+      --address 127.0.0.1:7233 --namespace "$COMPOSE_PROJECT_NAME" \
+      --name "$name" --type Keyword >/dev/null \
+      || refuse "could not register the Temporal Search Attribute $name"
+  done
+}
 
 run_dev_apps() {
   pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
   if [ -e "$ROOT/.env.play" ]; then
     pnpm exec turbo run build --filter='@offscreen/worker'
+    # Before the API starts, because it starts attempts too.
+    bash "$ROOT/scripts/dev.sh" play search-attributes
     bash "$ROOT/scripts/dev.sh" play worker &
     worker_pid=$!
     trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
@@ -385,6 +398,10 @@ case "$action" in
     done
     load_role compose
     case "$sub" in
+      search-attributes)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh play search-attributes"
+        temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
+        ensure_search_attributes "$temporal_id" ;;
       prepare)
         [ "$#" -eq 2 ] || refuse "usage: dev.sh play prepare <worker-health-port> <live|scripted>"
         node "$ROOT/infra/development/config.mjs" setup-play "$1" "$2"
@@ -447,6 +464,7 @@ case "$action" in
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
         load_role worker
         temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
+        ensure_search_attributes "$temporal_id"
         # Pinned versioning: new Runs need a current deployment version, which exists only once the
         # Worker's pollers have registered.
         (
@@ -460,8 +478,17 @@ case "$action" in
         ) &
         cd "$ROOT/apps/worker"
         exec node dist/main.js ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|search-attributes|worker>" ;;
     esac ;;
+  codec)
+    arity 1 "$@"
+    [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> <live|scripted>"
+    pnpm exec turbo run build --filter='@offscreen/temporal-payloads'
+    load_role temporalPorts
+    load_role worker
+    # Decoding needs the payload keys and object storage, and nothing that can spend or write.
+    unset DATABASE_URL MODELS_API_KEY STORY_LIVE_AUTHORIZATION
+    exec node "$ROOT/infra/development/temporal-codec-server.mjs" "$1" ;;
   admin)
     sub="${1:-}"
     [ "$#" -gt 0 ] && shift
@@ -509,5 +536,5 @@ case "$action" in
     cd "$ROOT/apps/web"
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|service|play|admin" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|service|play|admin|codec" ;;
 esac

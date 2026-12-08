@@ -161,6 +161,46 @@ An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically
 - The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
 - If the database is recreated, delete `.env.play.funding`.
 
+## Reading story executions in the Temporal UI
+
+Open the UI at `http://127.0.0.1:<temporal-ui-port>` (`TEMPORAL_UI_PORT` in `.env.temporal.ports`) and pick this checkout's namespace. `pnpm dev` and `pnpm dev:scripted` register the four Search Attributes below before the API or Worker starts; `pnpm dev:play search-attributes` does only that.
+
+| Search Attribute | Value |
+| --- | --- |
+| `OffscreenStoryId` | the story (known once the attempt is bound) |
+| `OffscreenAttemptId` | the attempt (set when the execution starts) |
+| `OffscreenPurpose` | `initialization`, `opening` or `continuation` |
+| `OffscreenOutcome` | `running`, `published`, `held`, `failed`, `refused`, `cancelled` or `unknown` |
+
+Queries for the UI's filter box:
+
+| To see | Query |
+| --- | --- |
+| Story attempts, without the 60-second reconciliation runs | `WorkflowType = "attemptWorkflow"` |
+| One story | `OffscreenStoryId = "<story id>"` |
+| Attempts waiting on money | `OffscreenOutcome = "held"` |
+| Executions that ended without recording an outcome | `OffscreenOutcome = "running" AND ExecutionStatus != "Running"` |
+
+Save a query with **Save as New**, and add the `Offscreen…` columns with **Configure Columns**.
+
+**What the outcome means.** It is what the execution knew when it ended and is never updated afterwards. If the reconciler later resolves a hold or publishes a seal, the execution still reads `held` or `unknown`; the database has the current state. `completed` is Temporal's status for the Workflow, not for the story: a held, failed or refused attempt also completes. Executions started before this existed have no attributes.
+
+### Showing decoded payloads
+
+Payloads are encrypted, including the one-line step summaries (`model step 2`, `tool call 3: read_file`). To read them, run in a second terminal:
+
+```
+pnpm dev:codec <port>
+```
+
+It prints a one-run login link. Open it once, then in the Temporal UI open **Configure Codec Server** (top bar), choose the browser setting, set the endpoint to `http://127.0.0.1:<port>` and turn on **Include cross-origin credentials**. Stop it with Ctrl-C when done.
+
+It only decodes, only this checkout's namespace, only on loopback, and only for a browser that opened the link. Anyone holding that link can read **every story in the namespace**: it does not apply the per-story inspection designation or write the inspection access log.
+
+### Following one execution into the Worker log
+
+Every Worker `activity …` record carries `workflowId`, `runId` and `activityId`, matching the Temporal UI, plus the attempt, step or tool call it worked on ([fields](../../packages/domain/story-play/README.md#activity-diagnostics)).
+
 ## Local Admin access
 
 Offscreen Control (`/control`) is for local development only: it shows your own account's Usage and lets you set its allowance. Nobody has access until you grant it.

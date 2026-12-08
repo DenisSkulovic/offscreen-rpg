@@ -58,6 +58,7 @@ import {
   sealCutoffAt,
   type ActivityRuntime,
 } from './runtime.js';
+import { factsOf, outcomeOf } from './report.js';
 
 export interface StoryPlayActivityDeps extends ReconcileDeps {
   readonly invoker: StepInvoker;
@@ -110,6 +111,14 @@ export function createActivities(
   const runtime = deps.runtime ?? currentRuntime;
   const db: Db = deps.db;
   const missions = new Map<string, ReturnType<typeof composeWriterMission>>();
+
+  const report = (entry: ActivityReport): void => {
+    try {
+      deps.reportActivity?.(entry);
+    } catch {
+      // Diagnostics never change what the Activity does.
+    }
+  };
 
   const hint = async (storyId: string): Promise<void> => {
     try {
@@ -228,9 +237,10 @@ export function createActivities(
     async abandon({ attemptId, failureCode }) {
       const found = await loadAttempt(attemptId);
       // Another Run's attempt is not this one's to end.
-      if (found.bound !== null && found.bound !== found.executorRef) return;
+      if (found.bound !== null && found.bound !== found.executorRef)
+        return undefined;
       const input = { attemptId, outcome: { failureCode } };
-      committed(
+      const closed = committed(
         found.bound === null
           ? await ops.closeUnboundAttempt(db, input)
           : await ops.closeAttempt(db, {
@@ -239,10 +249,12 @@ export function createActivities(
             }),
       );
       await hint(found.story_id);
+      return closed;
     },
 
-    generateStep: ({ attemptId, request, try: tryNumber }) =>
+    generateStep: (input) =>
       alive(runtime, async (signal) => {
+        const { attemptId, request, try: tryNumber } = input;
         const attempt = forNewWork(await requireOwned(attemptId));
         const writer = await getOrCreateWriter(attemptId, attempt);
         return generateStep(
@@ -254,6 +266,13 @@ export function createActivities(
             liveAuthority: deps.liveAuthority,
             custody: deps.custody,
             preview: deps.preview,
+            reportSettlement: (settlement) =>
+              report({
+                activity: 'generateStep',
+                event: 'settled',
+                ...factsOf(runtime, input),
+                ...settlement,
+              }),
             ...(deps.generationLookup !== undefined && {
               generationLookup: deps.generationLookup,
             }),
@@ -393,14 +412,6 @@ export function createActivities(
     },
   };
 
-  const report = (entry: ActivityReport): void => {
-    try {
-      deps.reportActivity?.(entry);
-    } catch {
-      // Diagnostics never change what the Activity does.
-    }
-  };
-
   return Object.fromEntries(
     Object.entries(activities).map(
       ([name, run]: [string, (input: never) => Promise<unknown>]) => [
@@ -409,22 +420,25 @@ export function createActivities(
           const activity = name as keyof StoryPlayActivities;
           const startedAt = performance.now();
           const durationMs = () => Math.round(performance.now() - startedAt);
-          report({ activity, event: 'started' });
+          const facts = factsOf(runtime, input);
+          report({ activity, event: 'started', ...facts });
           try {
             const result = await run(input);
-            report({ activity, event: 'completed', durationMs: durationMs() });
+            report({
+              activity,
+              event: 'completed',
+              durationMs: durationMs(),
+              ...facts,
+              ...outcomeOf(result),
+            });
             return result;
           } catch (error) {
             const failure = sanitized(error);
+            const ended = { activity, durationMs: durationMs(), ...facts };
             report(
               failure instanceof CancelledFailure
-                ? { activity, event: 'cancelled', durationMs: durationMs() }
-                : {
-                    activity,
-                    event: 'failed',
-                    durationMs: durationMs(),
-                    failureCode: failure.type,
-                  },
+                ? { ...ended, event: 'cancelled' }
+                : { ...ended, event: 'failed', failureCode: failure.type },
             );
             throw failure;
           }

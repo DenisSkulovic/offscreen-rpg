@@ -1,0 +1,64 @@
+# TEMPORAL-OPS-01 | Temporal useful to human operators
+
+**State: AWAITING INDEPENDENT REVIEW.** Compact direct Change; not joined.
+
+## Authority
+
+Owner commission 2026-12-08. Inspected baseline `main` `9cf2a3c88d75551661d284a71afd9b0bfea30b25`. Branch `change/temporal-ops-01-operator-visibility`, worktree `/home/dskul/projects/offscreen-rpg-temporal-ops-01`. **Stacked on GAME-OBS-03** (`39594bb91`), whose activity report this extends; GAME-OBS-03 joins first. Target `main` after review.
+
+## Outcome
+
+- Attempt executions carry four Search Attributes; paid and tool Activities carry a one-line summary. A `patched` marker keeps earlier histories replayable.
+- `pnpm dev:codec` decodes this checkout's payloads for its own Temporal UI.
+- Worker activity records carry execution identity, story records, result codes and step settlement.
+
+`pnpm dev` and `pnpm dev:scripted` with story play configured now stop before starting the API if Redis, Temporal or object storage is not healthy, because registration comes first; before, the Worker alone failed in the background.
+
+Operation: [runbook](../../../../docs/runbooks/development.md#reading-story-executions-in-the-temporal-ui). Contracts: [Story Play](../../../../packages/domain/story-play/README.md#temporal-visibility). `abandon` now returns the close result it already computed; Activity types, IDs, retries, financial writes and recovery are otherwise unchanged. No new dependency.
+
+## For the reviewer: the decoder's trust boundary
+
+Neither existing operator authentication fits: local Admin grants account allowance operations, and developer inspection is per designated story, audited and bound to the web application. Reusing either would widen what it means. The decoder instead trusts a one-run link printed to whoever started it, who must be able to read the checkout's payload key file. Consequence: that person reads every story in the namespace, without the inspection designation or access log. Reject this if decoding must go through the application's accounts.
+
+## Proof
+
+| Check | Result |
+| --- | --- |
+| Story Play unit tests | PASS (358/358) |
+| Temporal payloads unit tests, including the codec server's refusals | PASS (16/16) |
+| `turbo run build typecheck test` for Worker, API and their dependencies | PASS (API 80/80, Worker 22/22) |
+| Development launcher, configuration and Compose tests (stubbed Docker) | PASS (96/96) |
+| `pnpm lint:deps` | PASS (0 errors) |
+| ESLint on changed folders | Two errors in `writing/steps/settle.ts`, unchanged by this Change |
+| `temporal-codec-server.mjs` with throwaway settings | Starts on loopback; signed-in 200, unsigned 401 |
+| Durable integration suites (disposable PostgreSQL 18, Temporal CLI 1.10.1) | PASS (17/17), with outcome, filter and summary assertions |
+| Baseline-workflow histories replayed by the new Workflow (published, held, publish failure, bind refusal) | PASS; throwaway case, not committed |
+| An execution started by a baseline Worker finished by the new one | PASS, no failed Workflow task |
+| Negative control: the same replay with the patch guard forced on | Rejected, `DeterminismViolationError` |
+| Temporal UI 2.56.4 in Chromium | Filters, columns, summaries; inline and claim-check decode 200 when signed in, 401 otherwise |
+| The owner's own histories and running development stack | NOT RUN (untouched) |
+| `pnpm dev`, `pnpm dev:codec` and the registration step against a real checkout | NOT RUN |
+| Browser end-to-end suite | NOT RUN |
+
+Evidence: [list by outcome](evidence/list-by-outcome.png), [timeline summaries](evidence/timeline-summaries.png), [decoded claim-check input](evidence/decoded-claim-check.png). Specimen data only.
+
+## Reconciliation frequency (measured, unchanged)
+
+One scheduled run is 11 events, 1.4 KB of history: about 1,440 runs, 16,000 events and 2 MB a day, bounded by the development namespace's 24-hour retention.
+
+| Pass (disposable local database and server) | Median |
+| --- | --- |
+| Idle, empty database | 2 ms |
+| 20 lost starts started | 64–81 ms |
+| 20 open executions described | 31–33 ms |
+| Same, with 10,000 finished stories | 44–52 ms |
+| Same, with 100,000 finished stories | 97 ms |
+
+**Keep 60 seconds.** A lost start waits at most about 90 seconds (30-second grace plus one interval); a longer interval lengthens a player's stall in proportion. The cost does not come from the cadence: four of the five selections are served by partial indexes (under 1 ms at 200,000 attempts), while `dueOpeningsQuery` scans every admission and foundation publication each pass (11 ms at 10,000 stories, 63 ms and about 68,000 buffers at 100,000).
+
+## Limits
+
+- **Medium:** `dueOpeningsQuery` grows with all stories ever. Needs its own bounded access path (a schema decision), not a slower schedule.
+- **Medium:** an environment other than local development must register the four Search Attributes before running this code, or attempt starts are refused. No deployment path does so yet.
+- **Low:** outcome is not updated after the execution closes.
+- **Low:** step summaries need the decoder to be readable, because the SDK encrypts them.

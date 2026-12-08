@@ -4,11 +4,24 @@
 import {
   ActivityCancellationType,
   CancellationScope,
+  patched,
   proxyActivities,
+  upsertSearchAttributes,
   workflowInfo,
+  type ActivityOptions,
 } from '@temporalio/workflow';
+import type { SearchAttributeUpdatePair } from '@temporalio/common';
 import type { StepObservation, TurnPorts } from '@offscreen/agents/turn';
 import type { SkippedCall, StoryPlayActivities } from '../activities/types.js';
+import {
+  ATTEMPT_ID,
+  OUTCOME,
+  PURPOSE,
+  STORY_ID,
+  type AttemptOutcome,
+} from '../execution/visibility.js';
+import type { ClosedAttempt } from '../writing/attempts/close.js';
+import type { PublishedAttempt } from '../publication/publish-attempt.js';
 import type { ReadObservation } from '../writing/tools/read-observations.js';
 import { runWriterTurn, WRITER_EXECUTION } from '../writing/run.js';
 
@@ -20,53 +33,112 @@ const control = proxyActivities<StoryPlayActivities>({
     nonRetryableErrorTypes: ['story_play_authority_denied'],
   },
 });
-const generation = proxyActivities<StoryPlayActivities>({
+/*
+ * A paid or tool Activity is scheduled with a one-line summary, so repeated calls can be
+ * told apart in the Temporal UI. A summary is encrypted like any payload.
+ */
+const GENERATION: ActivityOptions = {
   startToCloseTimeout: '10 minutes',
   heartbeatTimeout: '30 seconds',
   retry: { maximumAttempts: 1 },
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
-});
-const tools = proxyActivities<StoryPlayActivities>({
+};
+const TOOL: ActivityOptions = {
+  ...GENERATION,
   startToCloseTimeout: '2 minutes',
-  heartbeatTimeout: '30 seconds',
-  retry: { maximumAttempts: 1 },
-  cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
-});
+};
+const summarized = (options: ActivityOptions, summary: string) =>
+  proxyActivities<StoryPlayActivities>({ ...options, summary });
 
 const utf8Bytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length;
+
+type SetAttributes = (pairs: SearchAttributeUpdatePair[]) => void;
+
+const closedAs = (
+  closed: ClosedAttempt | undefined,
+  whenFailed: AttemptOutcome,
+): AttemptOutcome => {
+  if (closed?.kind === 'failed_known') return whenFailed;
+  if (closed?.kind === 'held' || closed?.kind === 'published')
+    return closed.kind;
+  return 'unknown';
+};
+
+const publishedAs = ({ kind }: PublishedAttempt): AttemptOutcome => {
+  if (kind === 'published' || kind === 'refused') return kind;
+  // Finance is not clear: the seal waits.
+  return kind === 'blocked' ? 'held' : 'unknown';
+};
 
 export async function attemptWorkflow({
   attemptId,
 }: {
   readonly attemptId: string;
 }): Promise<void> {
+  // Asked once, first: a history from before the Search Attributes replays without them.
+  const visible = patched('attempt-search-attributes');
+  let outcomeRecorded = false;
+  const setAttributes: SetAttributes = (pairs) => {
+    if (visible) upsertSearchAttributes(pairs);
+  };
+  const recordOutcome = (outcome: AttemptOutcome): void => {
+    outcomeRecorded = true;
+    setAttributes([{ key: OUTCOME, value: outcome }]);
+  };
+  try {
+    await runAttempt(attemptId, setAttributes, recordOutcome);
+  } catch (error) {
+    if (!outcomeRecorded) recordOutcome('unknown');
+    throw error;
+  }
+}
+
+async function runAttempt(
+  attemptId: string,
+  setAttributes: SetAttributes,
+  recordOutcome: (outcome: AttemptOutcome) => void,
+): Promise<void> {
   let cancelled = false;
   CancellationScope.current().cancelRequested.catch(() => {
     cancelled = true;
   });
   const settle = <T>(run: () => Promise<T>): Promise<T> =>
     CancellationScope.nonCancellable(run);
-  const abandon = (failureCode: string): Promise<void> =>
-    settle(() => control.abandon({ attemptId, failureCode }));
+  const abandon = async (
+    failureCode: string,
+    whenFailed: AttemptOutcome,
+  ): Promise<void> => {
+    const closed = await settle(() =>
+      control.abandon({ attemptId, failureCode }),
+    );
+    recordOutcome(closedAs(closed, whenFailed));
+  };
 
   let bound;
   try {
     bound = await control.bind({ attemptId });
   } catch {
-    await abandon('bind_failed');
+    await abandon('bind_failed', cancelled ? 'cancelled' : 'failed');
     return;
   }
   if (bound.kind === 'refused') {
-    await abandon(bound.reason);
+    await abandon(bound.reason, 'refused');
     return;
   }
   const { storyId, turnId, definition } = bound;
+  setAttributes([
+    { key: STORY_ID, value: storyId },
+    { key: ATTEMPT_ID, value: attemptId },
+    { key: PURPOSE, value: bound.purpose },
+  ]);
   const ids = { storyId, attemptId };
   const toolOf = new Map(definition.manifest.tools.map((t) => [t.name, t]));
   /** Every proposed call in order: the effect key of call `n` is `<turnId>:e<n>`. */
   const proposed: { toolName: string; input: unknown }[] = [];
   let failureCode: string | undefined;
+  /** A step was refused: by the model, by Usage or by the Workflow's own size bounds. */
+  let refused = false;
   /** What the writer has read, as of the last tool result received. Tool calls run one at a time. */
   let observations: readonly ReadObservation[] = [];
 
@@ -76,11 +148,12 @@ export async function attemptWorkflow({
     for (let attempt = 1; attempt <= WRITER_EXECUTION.maxStepTries; attempt++) {
       if (cancelled) return { kind: 'cancelled', code: 'workflow-cancelled' };
       try {
-        return await generation.generateStep({
-          ...ids,
-          request,
-          try: attempt,
-        });
+        const stepNumber = request.stepId.slice(`${turnId}:s`.length);
+        const retried = attempt > 1 ? `, try ${attempt}` : '';
+        return await summarized(
+          GENERATION,
+          `model step ${stepNumber}${retried}`,
+        ).generateStep({ ...ids, request, try: attempt });
       } catch {
         // Read only: what the database holds decides, never the Activity's failure.
         const step = { ...ids, stepId: request.stepId };
@@ -130,19 +203,24 @@ export async function attemptWorkflow({
             : undefined;
       if (over !== undefined) {
         failureCode = over;
+        refused = true;
         return { kind: 'refused', code: 'context-limit' };
       }
       const observed = await generate(request);
+      if (observed.kind === 'refused') refused = true;
       if (observed.kind === 'proposals') proposed.push(...observed.calls);
       else if (observed.kind !== 'answer') failureCode = observed.code;
       return observed;
     },
     async invokeTool(call) {
       const input = { ...ids, call, observations };
+      // The model chose the name, so only a listed one is repeated.
+      const name = toolOf.has(call.toolName) ? call.toolName : 'unlisted tool';
+      const tool = summarized(TOOL, `tool call ${call.ordinal}: ${name}`);
       try {
         const result = await (call.toolName === 'submit_proposal'
-          ? tools.seal(input)
-          : tools.invokeTool(input));
+          ? tool.seal(input)
+          : tool.invokeTool(input));
         observations = result.observations;
         return result.outcome;
       } catch {
@@ -191,8 +269,13 @@ export async function attemptWorkflow({
     });
   });
   // The stored status decides, so a seal whose acknowledgement was lost still publishes.
-  if (closed.kind !== 'sealed') return;
+  if (closed.kind !== 'sealed') {
+    const whenFailed = cancelled ? 'cancelled' : refused ? 'refused' : 'failed';
+    recordOutcome(closedAs(closed, whenFailed));
+    return;
+  }
   const published = await settle(() => control.publish({ attemptId }));
+  recordOutcome(publishedAs(published));
   if (
     published.kind === 'published' &&
     bound.purpose === 'initialization' &&

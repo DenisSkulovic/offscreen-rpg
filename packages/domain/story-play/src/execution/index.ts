@@ -8,6 +8,7 @@ import { readSyntheticFunding } from './synthetic-funding.js';
 
 export { startAdmitted } from './start.js';
 export type { StartAdmittedDeps } from './start.js';
+export { ATTEMPT_SEARCH_ATTRIBUTES } from './visibility.js';
 export { ensureReconcileSchedule } from './recovery/schedule.js';
 export { readSyntheticFunding } from './synthetic-funding.js';
 export {

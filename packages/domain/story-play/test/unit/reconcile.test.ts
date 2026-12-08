@@ -124,6 +124,16 @@ test('a pending attempt starts once with the attempt identity', async () => {
         args: [{ attemptId: ID }],
         workflowRunTimeout: '24 hours',
         workflowIdReusePolicy: 'REJECT_DUPLICATE',
+        typedSearchAttributes: [
+          {
+            key: { name: 'OffscreenAttemptId', type: 'KEYWORD' },
+            value: ID,
+          },
+          {
+            key: { name: 'OffscreenOutcome', type: 'KEYWORD' },
+            value: 'running',
+          },
+        ],
       },
     },
   ]);

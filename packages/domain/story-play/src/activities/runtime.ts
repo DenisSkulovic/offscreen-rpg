@@ -6,6 +6,8 @@ import type { ActivityFailureCode } from './types.js';
 
 export interface ActivityRuntime {
   readonly run: RunRef;
+  /** Temporal's own id of this Activity within the Run. */
+  readonly activityId?: string;
   readonly signal: AbortSignal;
   /** The Activity's own timeouts, as Temporal's `Info` reports them. */
   readonly startToCloseTimeoutMs: number;
@@ -37,6 +39,7 @@ export function currentRuntime(): ActivityRuntime {
       workflowId: workflowExecution.workflowId,
       runId: workflowExecution.runId,
     },
+    activityId: context.info.activityId,
     signal: context.cancellationSignal,
     startToCloseTimeoutMs,
     scheduledTimestampMs,

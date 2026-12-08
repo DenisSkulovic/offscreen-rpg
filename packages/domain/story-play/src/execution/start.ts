@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import type { CommandResult } from '../commands/run-command.js';
 import type { LaunchResult } from '../commands/launch.js';
+import { ATTEMPT_ID, OUTCOME } from './visibility.js';
 
 /*
  * Starting the attempt Workflow (DUR §6). The committed attempt row is the start intent;
@@ -55,6 +56,10 @@ export async function startAttempt(
       args: [{ attemptId }],
       workflowRunTimeout: '24 hours',
       workflowIdReusePolicy: 'REJECT_DUPLICATE',
+      typedSearchAttributes: [
+        { key: ATTEMPT_ID, value: attemptId },
+        { key: OUTCOME, value: 'running' },
+      ],
     });
     return 'started';
   } catch (error) {

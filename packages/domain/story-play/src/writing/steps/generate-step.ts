@@ -46,6 +46,10 @@ import {
   type SettleStepDeps,
 } from './settle.js';
 import { WRITER_EXECUTION } from '../run.js';
+import {
+  settlementReport,
+  type StepSettlement,
+} from './settlement-report.js';
 
 /** The configured writer route for the attempt's admission purpose. */
 async function purposePolicyForStep(
@@ -95,6 +99,8 @@ export interface GenerateStepContext extends StoryPlayAuthorityDeps {
   readonly generationLookup?: (
     input: OpenRouterGenerationLookupInput,
   ) => Promise<OpenRouterGenerationReceipt>;
+  /** Told once how a sent step settled. Diagnostics only; must not throw. */
+  readonly reportSettlement?: (settlement: StepSettlement) => void;
 }
 
 export interface GenerateStepInput {
@@ -551,6 +557,7 @@ export async function generateStep(
           measurements:
             identityConflict !== undefined ? [] : measured(native),
         };
+        let lookup: OpenRouterGenerationReceipt | undefined;
         if (purposePolicy.transport === 'live') {
           const builder = ensureLiveReceiptBuilder();
           if (identityConflict !== undefined) {
@@ -583,6 +590,7 @@ export async function generateStep(
               deadlineAtMs: deadlineAt,
               signal,
             });
+            lookup = metadata;
             if (metadata.kind === 'ok') {
               if (streamContradictsMetadata(native, metadata, streamAmount)) {
                 builder?.withUnresolved({
@@ -704,6 +712,17 @@ export async function generateStep(
               : {}),
           },
           liveSettleDeps(),
+        );
+        ctx.reportSettlement?.(
+          settlementReport(
+            settled.status !== 'committed'
+              ? 'unacknowledged'
+              : settled.value.kind === 'refused'
+                ? 'refused'
+                : settled.value.financialDisposition,
+            effectId,
+            lookup,
+          ),
         );
         if (settled.status !== 'committed') {
           unacknowledged = true;

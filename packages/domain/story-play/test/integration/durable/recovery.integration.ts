@@ -20,6 +20,10 @@ import {
 import { reconcile } from '../../../src/execution/recovery/reconcile.js';
 import { deleteStoryExecutions } from '../../../src/execution/recovery/erasure.js';
 import { STEP_CUSTODY } from '../../../src/writing/steps/generate-step.js';
+import {
+  ATTEMPT_SEARCH_ATTRIBUTES,
+  OUTCOME,
+} from '../../../src/execution/visibility.js';
 import { createActivities } from '../../../src/activities/index.js';
 import type { StoryPlayActivities } from '../../../src/activities/types.js';
 import { eraseContent } from '../../../src/content/erase.js';
@@ -45,6 +49,7 @@ before(async () => {
       executable: { type: 'existing-path', path: cli },
       ip: '127.0.0.1',
       ui: false,
+      searchAttributes: ATTEMPT_SEARCH_ATTRIBUTES,
     },
   });
 });
@@ -242,6 +247,9 @@ async function rig(fault: Fault = {}) {
     }
   };
   const start = () => startAdmitted(launched, deps);
+  /** What an operator filtering by `OffscreenOutcome` sees. */
+  const outcome = async () =>
+    (await handle.describe()).typedSearchAttributes.get(OUTCOME);
   return {
     h,
     deps,
@@ -251,6 +259,7 @@ async function rig(fault: Fault = {}) {
     attemptId,
     state,
     start,
+    outcome,
     run,
     logged,
   };
@@ -273,6 +282,7 @@ test('1: Worker dies after the send, before settlement', async () => {
     );
     assert.equal((await reconcile(r.deps)).holdsResolved, 0);
     assert.equal((await r.state()).status, 'held');
+    assert.equal(await r.outcome(), 'held');
     assert.equal(sent.length, 1);
   });
 });
@@ -301,6 +311,7 @@ test('2: Worker dies after the reservation, before dispatch', async () => {
       'settled:0.000001',
     ]);
     assert.deepEqual((found.steps as string[])[0], 'failed:released_unsent');
+    assert.equal(await r.outcome(), 'published');
     // The initialization sent once; the opening it admits is its own attempt.
     assert.equal(sent.filter((s) => s === 'initialization').length, 1);
   });
@@ -337,6 +348,7 @@ for (const [name, lost] of [
       await r.handle.result();
       const found = await r.state();
       report(name.slice(0, 2), found);
+      assert.equal(await r.outcome(), 'held');
       assert.equal(sent.length, 1);
       assert.deepEqual(
         [found.status, found.closed, found.published],
@@ -387,6 +399,8 @@ for (const [name, operation, cancel] of [
       report(`case4 ${name} execution=${execution.name}`, stranded);
       assert.equal(stranded.status, 'sealed');
       assert.equal(stranded.published, 0);
+      // The execution failed before it learned of a publication, so it claims none.
+      assert.equal(await r.outcome(), 'unknown');
       await age(r);
       const passes = await Promise.all([reconcile(r.deps), reconcile(r.deps)]);
       const found = await r.state();
@@ -633,6 +647,7 @@ test('8: a read whose answer is lost fails the turn with no effect left open', a
     await r.handle.result();
     const found = await r.state();
     report('case8', found);
+    assert.equal(await r.outcome(), 'failed');
     assert.deepEqual(
       writer.calls.map((call) => call.name),
       ['write_file', 'read_file'],
@@ -724,6 +739,7 @@ test('10: cancelled while the seal waits for a lock: nothing is sealed or publis
     await r.handle.result().catch(() => undefined);
     const found = await r.state();
     report('case10', found);
+    assert.equal(await r.outcome(), 'cancelled');
     assert.deepEqual(
       [found.status, found.closed, found.published],
       ['failed_known', true, 0],

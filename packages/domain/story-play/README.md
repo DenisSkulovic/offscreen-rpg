@@ -68,24 +68,39 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
 ## Activity diagnostics
 
 `createActivities` takes an optional `reportActivity` callback and tells it when each Activity
-execution starts and ends. The package logs nothing itself; the Worker host writes each report
-as a record.
+execution starts and ends, and how each sent model step settled. The package logs nothing
+itself; the Worker host writes each report as a record.
 
-| Record | When | Fields |
+| Record | When | Fields besides the common ones |
 | --- | --- | --- |
-| `activity started` | before the Activity runs | `activity` |
-| `activity completed` | it returned | `activity`, `durationMs` |
-| `activity cancelled` | it threw Temporal's `CancelledFailure` | `activity`, `durationMs` |
-| `activity failed` | it threw anything else | `activity`, `durationMs`, `failureCode` |
+| `activity started` | before the Activity runs | none |
+| `activity completed` | it returned | `durationMs`, `outcome`, `reason` |
+| `activity cancelled` | it threw Temporal's `CancelledFailure` | `durationMs` |
+| `activity failed` | it threw anything else | `durationMs`, `failureCode` |
+| `activity settled` | a sent model step reached settlement | `financialDisposition`, `providerGenerationId`, `lookupAttempts`, `lookupElapsedMs`, `lookupReason` |
 
-- `activity`: `bind`, `abandon`, `generateStep`, `invokeTool`, `seal`, `recoverStep`,
-  `releaseStep`, `recordNotInvoked`, `closeFinance`, `publish`, `admitOpening`, `reconcile`.
-- `durationMs`: whole milliseconds from a monotonic clock.
+- Common: `activity` (`bind`, `abandon`, `generateStep`, `invokeTool`, `seal`, `recoverStep`,
+  `releaseStep`, `recordNotInvoked`, `closeFinance`, `publish`, `admitOpening`, `reconcile`)
+  and, where the Activity has them, `workflowId`, `runId`, `activityId`, `attemptId`,
+  `storyId`, `step`, `try`, `toolCall`.
+- `outcome` and `reason`: the result's own code words, such as `held` and `unsettled_attempt`.
+- `financialDisposition`: `compatible`, `held`, `unresolved`, `refused` or `unacknowledged`.
+  The lookup fields appear only on live transport.
 - `failureCode`: `story_play_authority_denied` or `story_play_activity_failed`.
+- Only UUIDs, numbers, code words and the provider's generation id are written
+  (`activities/report.ts`): never story text, tool input or output, or an error.
 
 **Completed is not success.** An Activity that returns a refusal or a held financial outcome
-completed; the record says nothing about money or publication. A cancellation that surfaces as
-some other error is recorded as failed. A callback that throws is ignored.
+completed; read `outcome`. A cancellation that surfaces as some other error is recorded as
+failed. A callback that throws is ignored.
+
+## Temporal visibility
+
+`execution/visibility.ts` declares the Search Attributes of an attempt execution.
+`execution/start.ts` sets the attempt id, the Workflow adds the story and purpose after bind
+and the outcome when it ends. A namespace must register all four first; the development
+launcher does. How to query them:
+[development runbook](../../../docs/runbooks/development.md#reading-story-executions-in-the-temporal-ui).
 
 ## Development inspection
 

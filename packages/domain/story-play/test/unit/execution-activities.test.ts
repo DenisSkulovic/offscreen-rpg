@@ -762,7 +762,7 @@ function recovering(
 /** The reports without their durations, which are checked here. */
 function withoutDurations(reports: readonly ActivityReport[]) {
   return reports.map((report) => {
-    if (report.event === 'started') return report;
+    if (report.event === 'started' || report.event === 'settled') return report;
     const { durationMs, ...rest } = report;
     assert.ok(Number.isInteger(durationMs) && durationMs >= 0);
     return rest;
@@ -771,7 +771,11 @@ function withoutDurations(reports: readonly ActivityReport[]) {
 
 test('a returned result is unchanged and reported as completed, refusal or not', async () => {
   const reports: ActivityReport[] = [];
-  const result = { kind: 'refused', reason: 'secret-result' };
+  const result = {
+    kind: 'refused',
+    reason: 'secret: a sentence',
+    text: 'secret',
+  };
   assert.equal(
     await recovering(
       async () => result,
@@ -779,11 +783,51 @@ test('a returned result is unchanged and reported as completed, refusal or not',
     ),
     result,
   );
+  const execution = { workflowId: 'w', runId: 'r' };
   assert.deepEqual(withoutDurations(reports), [
-    { activity: 'recoverStep', event: 'started' },
-    { activity: 'recoverStep', event: 'completed' },
+    { activity: 'recoverStep', event: 'started', ...execution },
+    {
+      activity: 'recoverStep',
+      event: 'completed',
+      outcome: 'refused',
+      ...execution,
+    },
   ]);
-  assert.doesNotMatch(JSON.stringify(reports), /secret-/);
+  assert.doesNotMatch(JSON.stringify(reports), /secret/);
+});
+
+test('a report names the execution, the story records and the result code', async () => {
+  const reports: ActivityReport[] = [];
+  const storyId = '11111111-1111-4111-8111-111111111111';
+  const attemptId = '22222222-2222-4222-8222-222222222222';
+  const activities = createActivities({
+    db: {},
+    reportActivity: (report: ActivityReport) => reports.push(report),
+    runtime: () => ({ run: RUN, activityId: '7' }),
+    operations: {
+      recoverStep: async () => ({
+        kind: 'terminal',
+        reason: 'released_unsent',
+      }),
+    },
+  } as unknown as StoryPlayActivityDeps);
+  await activities.recoverStep({
+    storyId,
+    attemptId,
+    stepId: `${attemptId}:s3`,
+  });
+  assert.deepEqual(withoutDurations(reports)[1], {
+    activity: 'recoverStep',
+    event: 'completed',
+    workflowId: RUN.workflowId,
+    runId: RUN.runId,
+    activityId: '7',
+    storyId,
+    attemptId,
+    step: 3,
+    outcome: 'terminal',
+    reason: 'released_unsent',
+  });
 });
 
 test('a thrown failure is reported by its fixed code and thrown as without reporting', async () => {
@@ -815,9 +859,15 @@ test('a thrown failure is reported by its fixed code and thrown as without repor
         assert.equal(thrown.nonRetryable, false);
       }
     }
+    const execution = { workflowId: 'w', runId: 'r' };
     assert.deepEqual(withoutDurations(reports), [
-      { activity: 'recoverStep', event: 'started' },
-      { activity: 'recoverStep', event, ...(failureCode && { failureCode }) },
+      { activity: 'recoverStep', event: 'started', ...execution },
+      {
+        activity: 'recoverStep',
+        event,
+        ...execution,
+        ...(failureCode && { failureCode }),
+      },
     ]);
     assert.doesNotMatch(JSON.stringify(reports), /secret-/);
   }

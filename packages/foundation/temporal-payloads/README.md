@@ -6,5 +6,6 @@ Server-only foundation package: the one Temporal data converter shared by every 
 - **Failures:** `failure-converter.ts` exports `failureConverter` (`encodeCommonAttributes: true`), so failure messages and stacks go through the codecs. The SDK needs a path, not an object: pass `failureConverterPath`.
 - **Claim check:** `ClaimCheckCodec` stores encrypted payloads over 128 KiB in object storage at `temporal/<namespace>/<sha256>` and leaves a reference in history. Storage errors propagate so the task retries before any Activity runs.
 - **Assembly:** `createDataConverter({ keyRing, claimCheck? })` returns `{ payloadCodecs: [encryption, claimCheck?], failureConverterPath }`.
+- **Codec server:** `@offscreen/temporal-payloads/codec-server` serves Temporal's remote decode protocol over the same codec chain, for one namespace, to one Temporal UI origin, behind a one-run login link. Development only; `pnpm dev:codec` ([runbook](../../../docs/runbooks/development.md#showing-decoded-payloads)).
 
 No bucket, lifecycle rule or key is provisioned here. Key custody and wiring belong to the composition roots.

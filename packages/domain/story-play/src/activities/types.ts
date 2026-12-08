@@ -12,6 +12,7 @@ import type {
 import type { OpeningAdvanceResult } from '../commands/continue-opening.js';
 import type { ClosedAttempt } from '../writing/attempts/close.js';
 import type { PublishedAttempt } from '../publication/publish-attempt.js';
+import type { StepSettlement } from '../writing/steps/settlement-report.js';
 import type { RecoveredStep } from '../writing/steps/recover.js';
 import type { ReleasedStep } from '../writing/steps/release.js';
 import type { ReadObservation } from '../writing/tools/read-observations.js';
@@ -68,25 +69,49 @@ export interface SkippedCall {
 export type ActivityFailureCode =
   'story_play_authority_denied' | 'story_play_activity_failed';
 
+/** Which execution, and which story records, a report is about. */
+export interface ActivityFacts {
+  readonly workflowId?: string | undefined;
+  readonly runId?: string | undefined;
+  readonly activityId?: string | undefined;
+  readonly storyId?: string;
+  readonly attemptId?: string;
+  /** The model step, and which try of it. */
+  readonly step?: number;
+  readonly try?: number;
+  /** The tool call's position in the turn. */
+  readonly toolCall?: number;
+}
+
+/** A returned result's own verdict, as code words. */
+export interface ActivityOutcome {
+  readonly storyId?: string;
+  readonly outcome?: string;
+  readonly reason?: string;
+}
+
 /**
- * What a host may record about one Activity execution: names and numbers only, never input,
- * result or error. `completed` means the Activity returned, which includes a refusal or a held
- * outcome; it does not say the business operation succeeded.
+ * What a host may record about one Activity execution: names, ids, numbers and code words,
+ * never story text, tool input or output, or an error. `completed` means the Activity
+ * returned, which includes a refusal or a held outcome; `outcome` and `reason` say which.
  */
 export type ActivityReport = {
   readonly activity: keyof StoryPlayActivities;
-} & (
-  | { readonly event: 'started' }
-  | {
-      readonly event: 'completed' | 'cancelled';
-      readonly durationMs: number;
-    }
-  | {
-      readonly event: 'failed';
-      readonly durationMs: number;
-      readonly failureCode: ActivityFailureCode;
-    }
-);
+} & ActivityFacts &
+  (
+    | { readonly event: 'started' }
+    | ({
+        readonly event: 'completed';
+        readonly durationMs: number;
+      } & ActivityOutcome)
+    | { readonly event: 'cancelled'; readonly durationMs: number }
+    | {
+        readonly event: 'failed';
+        readonly durationMs: number;
+        readonly failureCode: ActivityFailureCode;
+      }
+    | ({ readonly event: 'settled' } & StepSettlement)
+  );
 
 export interface StoryPlayActivities {
   bind(input: { readonly attemptId: string }): Promise<BoundMission>;
@@ -94,7 +119,7 @@ export interface StoryPlayActivities {
   abandon(input: {
     readonly attemptId: string;
     readonly failureCode: string;
-  }): Promise<void>;
+  }): Promise<ClosedAttempt | undefined>;
   generateStep(input: GenerateStepActivityInput): Promise<StepObservation>;
   invokeTool(input: ToolActivityInput): Promise<ToolActivityResult>;
   /** The `submit_proposal` call. */

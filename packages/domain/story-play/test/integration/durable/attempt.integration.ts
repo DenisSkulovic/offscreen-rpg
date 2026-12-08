@@ -11,12 +11,17 @@ import {
   createTransport,
 } from '@offscreen/models/execution';
 import { Client } from '@temporalio/client';
+import { defaultPayloadConverter } from '@temporalio/common';
 import { launchStory } from '../../../src/commands/launch.js';
 import { quoteLaunch } from '../../../src/commands/quotes.js';
 import {
   attemptWorkflowId,
   startAdmitted,
 } from '../../../src/execution/start.js';
+import {
+  ATTEMPT_SEARCH_ATTRIBUTES,
+  PURPOSE,
+} from '../../../src/execution/visibility.js';
 import { createActivities } from '../../../src/activities/index.js';
 import { WRITER_EXECUTION } from '../../../src/writing/run.js';
 import {
@@ -51,6 +56,7 @@ before(async () => {
       executable: { type: 'existing-path', path: cli },
       ip: '127.0.0.1',
       ui: false,
+      searchAttributes: ATTEMPT_SEARCH_ATTRIBUTES,
     },
   });
 });
@@ -202,7 +208,35 @@ test('funded launch runs to a published opening on Temporal', async () => {
         client.workflow.getHandle(attemptWorkflowId(id)).result();
       await result(launched.attemptId);
       for (const attempt of await attempts()) await result(attempt.id);
+      await client.workflow.execute('reconcileWorkflow', {
+        workflowId: 'visibility-reconcile',
+        taskQueue: TASK_QUEUE,
+      });
     });
+
+    // The operator's filters: the story's two attempts, as published, without the reconciler.
+    const listed = async (query: string): Promise<string[]> => {
+      for (let tries = 0; ; tries++) {
+        const found: string[] = [];
+        for await (const w of client.workflow.list({ query }))
+          found.push(
+            `${w.type}:${String(w.typedSearchAttributes.get(PURPOSE))}`,
+          );
+        // Visibility is written after the execution closes.
+        if (found.length >= 2 || tries === 50) return found.sort();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    };
+    assert.deepEqual(
+      await listed(
+        `OffscreenStoryId='${launched.storyId}' and OffscreenOutcome='published'`,
+      ),
+      ['attemptWorkflow:initialization', 'attemptWorkflow:opening'],
+    );
+    assert.deepEqual(await listed("WorkflowType='attemptWorkflow'"), [
+      'attemptWorkflow:initialization',
+      'attemptWorkflow:opening',
+    ]);
 
     // No retried or failed task or Activity, and both histories replay.
     for (const attempt of await attempts()) {
@@ -218,6 +252,19 @@ test('funded launch runs to a published opening on Temporal', async () => {
           event.activityTaskTimedOutEventAttributes,
       );
       assert.equal(failed.length, 0, `${attempt.purpose} has failed events`);
+      const summaries: unknown[] = [];
+      for (const event of history.events!) {
+        let payloads = [event.userMetadata?.summary].filter((p) => p != null);
+        for (const codec of [...dataConverter.payloadCodecs].reverse())
+          payloads = await codec.decode(payloads);
+        summaries.push(
+          ...payloads.map((p) => defaultPayloadConverter.fromPayload(p)),
+        );
+      }
+      assert.deepEqual(summaries, [
+        'model step 1',
+        'tool call 0: submit_proposal',
+      ]);
       // The stored, encrypted size, kept as evidence beside the Workflow's own budget.
       const { raw } = await client.workflow.getHandle(workflowId).describe();
       const bytes = Number(raw.workflowExecutionInfo?.historySizeBytes);

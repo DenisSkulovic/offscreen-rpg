@@ -215,6 +215,11 @@ export async function startStack(
         namespace,
         '--db-filename',
         join(workDir, 'temporal.db'),
+        // The attempt Workflow's Search Attributes.
+        ...['StoryId', 'AttemptId', 'Purpose', 'Outcome'].flatMap((name) => [
+          '--search-attribute',
+          `Offscreen${name}=Keyword`,
+        ]),
       ],
       cwd: workDir,
       env: baseEnv(),
