@@ -1,6 +1,6 @@
 # GAME-OBS-08A | Local API request traces and log-to-trace navigation
 
-**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `5b1552ec7`, zero blocking findings; squash-joined to `main`. Operational verification below is outstanding.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `5b1552ec7`, zero blocking findings; squash-joined to `main` at `af74ed94c`. Operational verification below is outstanding.
 
 ## Authority
 
