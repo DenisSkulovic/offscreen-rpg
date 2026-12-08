@@ -18,13 +18,13 @@ Every `/api` failure classified as HTTP 5xx writes one `request exception` error
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `pnpm exec turbo run build --filter=@offscreen/api...` | PASS (18 tasks) |
-| `node --test` on `problem-details`, `request-logging` and `nest-logger` tests | PASS (8/8) |
-| `pnpm --filter @offscreen/api test` | PASS (80/80) |
-| `pnpm --filter @offscreen/api typecheck` | PASS |
-| Prettier and ESLint on the changed source and test files | PASS |
+| Check                                                                         | Result          |
+| ----------------------------------------------------------------------------- | --------------- |
+| `pnpm exec turbo run build --filter=@offscreen/api...`                        | PASS (18 tasks) |
+| `node --test` on `problem-details`, `request-logging` and `nest-logger` tests | PASS (8/8)      |
+| `pnpm --filter @offscreen/api test`                                           | PASS (80/80)    |
+| `pnpm --filter @offscreen/api typecheck`                                      | PASS            |
+| Prettier and ESLint on the changed source and test files                      | PASS            |
 
 **Remaining:** independent focused diff review before the join. Records reaching a Collector or Grafana from a running process: NOT RUN.
 
