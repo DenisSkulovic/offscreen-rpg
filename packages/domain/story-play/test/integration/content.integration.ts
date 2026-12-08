@@ -1,3 +1,4 @@
+import { AuthorityDenied } from '@offscreen/stories';
 // WVW-07 T06c native suite: the story content store (chain policy, class rule, corruption,
 // idempotence, large documents, erased-digest edges). Requires DB_TEST_ADMIN_URL
 // (disposable PostgreSQL only); serial.
@@ -35,6 +36,7 @@ import {
   openWorking,
   sha256,
   withSuperuser,
+  clearErasureMarker,
 } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
@@ -481,6 +483,8 @@ test('an erased digest stays erased: reads return content-erased, writes are ref
     assert.equal(contentFailureClass(e), 'content-erased');
     return true;
   });
+  await assert.rejects(h.mount().fs.readFile('gone.md'), AuthorityDenied);
+  await clearErasureMarker(fx, h.attemptId);
   await assert.rejects(h.mount().fs.readFile('gone.md'), ContentErasedRefusal);
 
   // Re-inserting the digest, by text or by reference, is refused and leaves the row erased.

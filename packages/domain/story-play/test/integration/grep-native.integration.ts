@@ -22,7 +22,10 @@ import {
   type GrepMount,
 } from '../../src/writing/retrieval/grep.js';
 import { effectiveDocuments } from '../../src/workspace/views.js';
-import { draftGrepMount, editionGrepMount } from '../../src/writing/retrieval/grep-mounts.js';
+import {
+  draftGrepMount,
+  editionGrepMount,
+} from '../../src/writing/retrieval/grep-mounts.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import {
@@ -73,7 +76,15 @@ const settle = <T>(p: Promise<T>) =>
 
 async function slowPage(
   how: 'deadline' | 'abort',
-): Promise<{ elapsed: number; waitersAfter: number; settled: Awaited<ReturnType<typeof settle<Awaited<ReturnType<typeof runGrep>>>>>; effects: Awaited<ReturnType<typeof effectRows>>; again: Awaited<ReturnType<typeof runGrep>> }> {
+): Promise<{
+  elapsed: number;
+  waitersAfter: number;
+  settled: Awaited<
+    ReturnType<typeof settle<Awaited<ReturnType<typeof runGrep>>>>
+  >;
+  effects: Awaited<ReturnType<typeof effectRows>>;
+  again: Awaited<ReturnType<typeof runGrep>>;
+}> {
   const h = await openWorking(fx, { base: { 'a.md': 'alpha' } });
   const hold = await holdTableLock(fx, 'working_set');
   const controller = new AbortController();
@@ -106,12 +117,19 @@ test('slow page cancel mechanics: the remaining-deadline statement_timeout ends 
   assert.equal(r.waitersAfter, 0, 'the page query is no longer waiting');
   // Negative control: the same grep with the table free finds the document.
   assert.equal(r.again.incomplete, null);
-  assert.deepEqual(r.again.matches.map((m) => m.path), ['a.md']);
+  assert.deepEqual(
+    r.again.matches.map((m) => m.path),
+    ['a.md'],
+  );
 });
 
 test('slow page contract: the cancelled page returns incomplete "deadline" and an ok effect row', async () => {
   const r = await slowPage('deadline');
-  assert.equal(r.settled.error, undefined, `rejected with ${String(r.settled.error)}`);
+  assert.equal(
+    r.settled.error,
+    undefined,
+    `rejected with ${String(r.settled.error)}`,
+  );
   assert.equal(r.settled.value?.incomplete, 'deadline');
   assert.equal(r.effects.at(-1)?.status, 'ok');
 });
@@ -120,13 +138,21 @@ test('abort cancel mechanics: abort ends the in-flight page query long before th
   const r = await slowPage('abort');
   assert.ok(r.elapsed < 3500, `elapsed ${r.elapsed}`);
   assert.equal(r.waitersAfter, 0);
-  assert.equal(r.again.incomplete, null, 'a later operation on the pool is not hit by a stray cancel');
+  assert.equal(
+    r.again.incomplete,
+    null,
+    'a later operation on the pool is not hit by a stray cancel',
+  );
   assert.equal(r.again.matches.length, 1);
 });
 
 test('abort contract: the aborted page returns incomplete "aborted"', async () => {
   const r = await slowPage('abort');
-  assert.equal(r.settled.error, undefined, `rejected with ${String(r.settled.error)}`);
+  assert.equal(
+    r.settled.error,
+    undefined,
+    `rejected with ${String(r.settled.error)}`,
+  );
   assert.equal(r.settled.value?.incomplete, 'aborted');
 });
 
@@ -135,7 +161,11 @@ test('no row lock is held while the worker matches: a write fence acquires the a
   await h.mount().fs.writeFile('cat.md', `${'a'.repeat(300)}c`);
   const grep = runGrep(h, { pattern: 'a*a*a*a*a*b', deadlineMs: 3000 });
   const probe = await waitForMatching(fx);
-  assert.equal(probe.has_xmin, true, 'one snapshot is held across statements (REPEATABLE READ)');
+  assert.equal(
+    probe.has_xmin,
+    true,
+    'one snapshot is held across statements (REPEATABLE READ)',
+  );
   await withSuperuser(fx, async (c) => {
     const { rows } = await c.query(
       `select locktype, mode, granted from pg_locks where pid = $1`,
@@ -165,7 +195,11 @@ test('no row lock is held while the worker matches: a write fence acquires the a
     );
   });
   const out = await bounded(grep);
-  assert.equal(out.incomplete, 'deadline', 'the catastrophic pattern was bounded by the worker deadline');
+  assert.equal(
+    out.incomplete,
+    'deadline',
+    'the catastrophic pattern was bounded by the worker deadline',
+  );
   assert.equal(
     (await runtimeBackends(fx, `state = 'idle in transaction'`)).length,
     0,
@@ -281,10 +315,7 @@ test('an edit committed while the aggregate scans stays out of it: one version a
   const writer: GrepMount = {
     prefix: '/between',
     scan: async () => {
-      await bounded(
-        h.mount().fs.writeFile('a.md', 'needle after'),
-        15_000,
-      );
+      await bounded(h.mount().fs.writeFile('a.md', 'needle after'), 15_000);
       await bounded(h.mount().fs.writeFile('c.md', 'needle new'), 15_000);
     },
   };
@@ -462,10 +493,7 @@ test('no authority row lock while a reference matcher is paused: the executor is
     AuthorityDenied,
   );
   assert.equal(replaced, true, 'the replacement committed during matching');
-  assert.deepEqual(
-    await effectsFor(fx, h.attemptId, invocation.effectKey),
-    [],
-  );
+  assert.deepEqual(await effectsFor(fx, h.attemptId, invocation.effectKey), []);
 });
 
 test('a source erased before settlement is neither returned nor stored again', async () => {
@@ -475,11 +503,7 @@ test('a source erased before settlement is neither returned nor stored again', a
     prefix: '/z',
     scan: async () => {
       await bounded(
-        eraseContent(
-          fx.runtime,
-          h.storyId,
-          sha256('needle to be erased'),
-        ),
+        eraseContent(fx.runtime, h.storyId, sha256('needle to be erased')),
         15_000,
       );
     },
@@ -491,10 +515,8 @@ test('a source erased before settlement is neither returned nor stored again', a
       [story(h), eraser],
       request('needle'),
     ),
-    ContentErasedError,
+    AuthorityDenied,
   );
-  assert.deepEqual(await effectsFor(fx, h.attemptId, invocation.effectKey), [
-    { status: 'recoverable', served_observations: null, result_digest: null },
-  ]);
+  assert.deepEqual(await effectsFor(fx, h.attemptId, invocation.effectKey), []);
   assert.equal(await storedResults(h), 0);
 });

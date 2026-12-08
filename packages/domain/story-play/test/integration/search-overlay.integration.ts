@@ -288,10 +288,8 @@ test('a ranked working body erased before settlement refuses the whole result', 
       15_000,
     );
   });
-  await assert.rejects(search.run(), ContentErasedError);
-  assert.deepEqual(await search.rows(), [
-    { status: 'recoverable', served_observations: null, result_digest: null },
-  ]);
+  await assert.rejects(search.run(), AuthorityDenied);
+  assert.deepEqual(await search.rows(), []);
 });
 
 test('metadata search finds new and renamed working documents, literally and case-sensitively', async () => {

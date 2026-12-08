@@ -242,6 +242,22 @@ export async function seedNextAdmission(
   return { storyId, admissionId, attemptId };
 }
 
+/**
+ * `eraseContent` marks every running attempt, which then may not read or write. This lifts the
+ * mark so a test can reach erased content the way an attempt admitted afterwards would.
+ */
+export async function clearErasureMarker(
+  fx: StoryPlayFixture,
+  attemptId: string,
+) {
+  await withMigrator(fx, (c) =>
+    c.query(
+      'update story_play_attempt set erasure_pending_at = null where id = $1',
+      [attemptId],
+    ),
+  );
+}
+
 /** Stories has no add-member operation yet: the migrator connection inserts the member row. */
 export async function addMember(
   fx: StoryPlayFixture,

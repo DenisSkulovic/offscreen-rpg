@@ -4,9 +4,9 @@ Playing a story: accept what the player asked for, run the writer, keep its draf
 publish the result, and show it back. The API host and the Worker host call this package;
 neither holds story logic of its own. All paths below are under `src/`.
 
-**Not yet proven on this layout.** The database and Temporal suites (`test:integration`, the
-API's `first-story-http` test) have not been run since the source was reorganised. Typecheck,
-build and unit tests do not replace them.
+**One end-to-end check is missing.** The database and Temporal suites pass on this layout. The
+API's `first-story-http` test (`apps/api`, `test:integration`) does not finish: it hangs until
+timed out, as it did before the reorganisation.
 
 **Drain before activation.** The tool Activities' wire shape changed: `invokeTool` and `seal`
 now take the writer's read observations and return `{ outcome, observations }`

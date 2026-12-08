@@ -17,6 +17,7 @@ import {
   signQuote,
   type QuotePayload,
 } from '../../src/commands/quote-token.js';
+import { quoteCommand } from '../../src/commands/quotes.js';
 import { selectionDigest } from '../../src/commands/quotes.js';
 import { admitRetry } from '../../src/commands/retry.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
@@ -37,6 +38,7 @@ import {
   createHarness,
   holding,
   KEYS,
+  POLICY,
   launchedRef,
   overlap,
   quotedCommand,
@@ -127,13 +129,21 @@ test('prepared-opening admission creates no attempt and no retry', async () => {
     await count('story_play_attempt', 'admission_id = $1', [adm.id]),
     0,
   );
-  const retry = await quotedCommand(h, p, result.storyId, 'retry', {
-    expectedAttemptId: randomUUID(),
-  });
-  assert.deepEqual(
-    await writesNothing(retry.send),
-    refused('retry_not_eligible'),
+  // With no attempt there is nothing to retry: not even a price is offered.
+  const quote = await writesNothing(() =>
+    quoteCommand(
+      h.db,
+      { policy: POLICY, keys: KEYS },
+      p.actor,
+      result.storyId,
+      {
+        purpose: 'retry',
+        commandKey: randomUUID(),
+        tuple: { expectedAttemptId: randomUUID() },
+      },
+    ),
   );
+  assert.deepEqual(quote, refused('retry_not_eligible'));
 });
 
 test('retry branch: a cleared known failure admits attempt 2; a live, sealed or held predecessor is not retryable', async () => {
