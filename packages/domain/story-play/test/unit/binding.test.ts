@@ -182,6 +182,52 @@ const QUALIFIED_METADATA: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }> =
   operationalFinality: 'qualified',
 };
 
+test('live source rejects a fabricated final-charge digest without runtime observation commitment', async () => {
+  const tx = (stored: unknown) =>
+    ({
+      execute: async () => ({ rows: [{ binding: stored }] }),
+    }) as unknown as Tx;
+  const exchange = {
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  };
+  const receipt = createLiveExchangeReceipt(exchange)
+    .withIdentity('gen-1')
+    .withMetadata(QUALIFIED_METADATA)
+    .build();
+  const forged = buildObservation({
+    kind: 'final_charge',
+    binding,
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: '9.99',
+      measurements: [],
+    },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  assert.deepEqual(
+    await liveEvidenceSource(receipt).authenticate(tx(binding), {
+      source: 'runtime',
+      actorId: 'user',
+      attemptId: ID,
+      correlation: correlationOf(binding),
+      evidenceDigest: forged.evidence.evidenceDigest,
+    }),
+    { ok: false },
+  );
+});
+
 test('live final charge requires qualified supplier metadata on the receipt', () => {
   const exchange = {
     operationId: binding.operationId,
@@ -202,7 +248,10 @@ test('live final charge requires qualified supplier metadata on the receipt', ()
   const evidence = {
     providerEffectId: 'gen-1',
     amountLexeme: '0.01',
-    measurements: [],
+    measurements: [
+      { state: 'known' as const, name: 'input_tokens', value: '4' },
+      { state: 'known' as const, name: 'output_tokens', value: '2' },
+    ],
   };
   assert.equal(
     settlementObservationKind({ transport: 'live' }, evidence, builder.build()),

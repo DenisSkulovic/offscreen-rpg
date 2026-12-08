@@ -478,6 +478,15 @@ export function assertScriptedPlayFunding(root) {
     throw new Error('synthetic funding is not available in live mode');
 }
 
+/** Private OpenRouter credential for live local worker qualification (read-only lookups). */
+export function readPlayProviderKey(root) {
+  if (!playConfigured(root)) throw new Error('story play is not configured');
+  if (readPlayMode(root) !== 'live')
+    throw new Error('live provider credential requires MODELS_TRANSPORT=live');
+  return readPrivateNamed(root, PLAY_PROVIDER_FILE, PLAY_PROVIDER_KEYS)
+    .MODELS_API_KEY;
+}
+
 /** Live provisioning requires the owned development checkout in live transport. */
 export function assertLivePlayProvisioning(root) {
   if (!playConfigured(root)) throw new Error('story play is not configured');

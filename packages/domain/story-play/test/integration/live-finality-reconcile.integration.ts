@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  assertReconcileAllowed,
   executePreparedReconcile,
   loadReconcileTargetByProviderEffect,
   prepareReconcileHeldGeneration,
@@ -20,7 +19,6 @@ test('operator reconcile settles a held live attempt once and replays safely', a
   const h = await createLiveActivateHarness();
   t.after(async () => h.close());
   const id = generationId();
-  assertReconcileAllowed(id, true);
   const lane = await heldGenerateStep(h, id);
   const target = await loadReconcileTargetByProviderEffect(h.operatorDb, id);
   assert.ok(target);

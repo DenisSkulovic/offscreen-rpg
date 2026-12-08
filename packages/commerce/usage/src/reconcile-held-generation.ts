@@ -15,9 +15,6 @@ import {
 } from './schemas.js';
 import { storedCorrelation } from './settlement.js';
 
-export const OWNER_HELD_GENERATION_ID =
-  'gen-1796754385-OFclVC8L0FoEFCg5zrEF' as const;
-
 export const STORY_DISPOSITION_AFTER_RECONCILE =
   'Initialization was not promoted and live retry is unsupported: reconcile money only. The story remains held at its last initialization checkpoint without a new writer run, publication, or automatic resume.' as const;
 
@@ -37,6 +34,10 @@ export interface ReconcileAttemptTarget {
   readonly storyId: string | null;
   readonly providerEffectId: string | null;
   readonly attemptState: string;
+  readonly modelId: string;
+  readonly providerId: string;
+  readonly routeId: string;
+  readonly routeVersion: string;
 }
 
 export interface PreparedReconcileCommand {
@@ -125,9 +126,14 @@ export async function loadReconcileTargetByProviderEffect(
     story_id: string | null;
     provider_effect_id: string | null;
     attempt_state: string;
+    model_id: string;
+    provider_id: string;
+    route_id: string;
+    route_version: string;
   }>(sql`
     select a.id as attempt_id, a.lane_id, a.operation_id, o.account_id,
-           o.beneficiary_user_id, o.story_id, a.provider_effect_id, a.state as attempt_state
+           o.beneficiary_user_id, o.story_id, a.provider_effect_id, a.state as attempt_state,
+           o.model_id, o.provider_id, o.route_id, o.route_version
       from usage_attempt a
       join usage_operation o on o.id = a.operation_id
      where a.provider_effect_id = ${providerEffectId}
@@ -144,6 +150,10 @@ export async function loadReconcileTargetByProviderEffect(
     storyId: row.story_id,
     providerEffectId: row.provider_effect_id,
     attemptState: row.attempt_state,
+    modelId: row.model_id,
+    providerId: row.provider_id,
+    routeId: row.route_id,
+    routeVersion: row.route_version,
   };
 }
 
@@ -206,15 +216,4 @@ export async function executePreparedReconcile(
     manifestAuthorityFor(prepared.command),
     prepared.command,
   );
-}
-
-export function assertReconcileAllowed(
-  providerEffectId: string,
-  disposable: boolean,
-): void {
-  if (providerEffectId === OWNER_HELD_GENERATION_ID && !disposable) {
-    throw new Error(
-      'owner held generation reconciliation is blocked outside disposable qualification',
-    );
-  }
 }

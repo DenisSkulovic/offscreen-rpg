@@ -1,15 +1,14 @@
-// LIVE-FINALITY-01 reconcile-held-generation unit on disposable PostgreSQL.
+// LIVE-FINALITY-01 reconcile target shape on disposable PostgreSQL (fixtures in story-play reconcile tests).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  OWNER_HELD_GENERATION_ID,
-  assertReconcileAllowed,
-} from '../../src/reconcile-held-generation.js';
+import { loadReconcileTargetByProviderEffect } from '../../src/reconcile-held-generation.js';
 
-test('owner held generation is blocked outside disposable qualification', () => {
-  assert.throws(
-    () => assertReconcileAllowed(OWNER_HELD_GENERATION_ID, false),
-    /blocked outside disposable qualification/,
+test('missing provider effect returns undefined without touching operator reconciliation', async () => {
+  assert.equal(
+    await loadReconcileTargetByProviderEffect(
+      { execute: async () => ({ rows: [] }) } as never,
+      'gen-missing',
+    ),
+    undefined,
   );
-  assert.doesNotThrow(() => assertReconcileAllowed(OWNER_HELD_GENERATION_ID, true));
 });

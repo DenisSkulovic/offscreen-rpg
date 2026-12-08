@@ -1,11 +1,11 @@
 import { sql } from 'drizzle-orm';
-import type {
-  LiveExchangeBinding,
-  LiveExchangeReceipt,
-  LiveExchangeReceiptBuilder,
-  LiveReceiptClassification,
-  LiveReceiptMeasurement,
-  PreparedWire,
+import {
+  runtimeObservationAuthentic,
+  type LiveExchangeBinding,
+  type LiveExchangeReceipt,
+  type LiveExchangeReceiptBuilder,
+  type LiveReceiptMeasurement,
+  type PreparedWire,
 } from '@offscreen/models/execution';
 import type {
   AttemptBinding,
@@ -208,39 +208,21 @@ export function settlementObservationKind(
   return 'final_charge';
 }
 
-type QualifiedLiveMetadata = {
-  readonly stage: 'metadata';
-  readonly providerEffectId: string;
-  readonly amountLexeme: string;
-  readonly measurements: readonly LiveReceiptMeasurement[];
-  readonly finality: 'qualified';
-};
-
-function isQualifiedLiveMetadata(
-  classification: LiveReceiptClassification,
-): classification is QualifiedLiveMetadata {
-  return classification.stage === 'metadata' && classification.finality === 'qualified';
-}
-
 export function registerObservationOnReceipt(
   receipt: LiveExchangeReceiptBuilder,
   input: ObservationInput,
 ): Observation {
-  if (input.kind === 'final_charge') {
-    const classification = receipt.build().classification;
-    if (!isQualifiedLiveMetadata(classification)) {
-      throw new Error('live final charge requires qualified supplier metadata');
-    }
-    const metadata = classification;
-    if (
-      input.evidence.providerEffectId !== metadata.providerEffectId ||
-      input.evidence.amountLexeme !== metadata.amountLexeme
-    ) {
-      throw new Error('live final charge evidence must match qualified supplier receipt');
-    }
-  }
   const observation = buildObservation(input);
-  receipt.registerEvidenceDigest(observation.evidence.evidenceDigest);
+  receipt.commitRuntimeObservation({
+    kind: input.kind,
+    evidenceDigest: observation.evidence.evidenceDigest,
+    providerEffectId: input.evidence.providerEffectId,
+    amountLexeme: input.evidence.amountLexeme,
+    measurements: observation.evidence.measurements.filter(
+      (measurement): measurement is LiveReceiptMeasurement =>
+        measurement.state === 'known',
+    ),
+  });
   return observation;
 }
 
@@ -325,7 +307,7 @@ export function liveEvidenceSource(
       ) {
         return { ok: false };
       }
-      return receipt.allowedEvidenceDigests.has(request.evidenceDigest)
+      return runtimeObservationAuthentic(receipt, request.evidenceDigest)
         ? { ok: true }
         : { ok: false };
     },
