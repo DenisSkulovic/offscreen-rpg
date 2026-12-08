@@ -383,9 +383,30 @@ test('openRouter routing carries exact serialized native prices only', () => {
   );
 });
 
+test('microusd conversion accepts only exact JSON decimal USD-per-million values', () => {
+  assert.equal(microusdPerMillionTokensToUsd('0'), 0);
+  assert.equal(JSON.stringify(microusdPerMillionTokensToUsd('0')), '0');
+  assert.equal(microusdPerMillionTokensToUsd('1'), 0.000001);
+  assert.equal(JSON.stringify(microusdPerMillionTokensToUsd('1')), '0.000001');
+  assert.equal(microusdPerMillionTokensToUsd('150000'), 0.15);
+  assert.equal(
+    JSON.stringify(microusdPerMillionTokensToUsd('150000')),
+    '0.15',
+  );
+  assert.equal(microusdPerMillionTokensToUsd('600000'), 0.6);
+  assert.equal(
+    JSON.stringify(microusdPerMillionTokensToUsd('600000')),
+    '0.6',
+  );
+});
+
 test('unsafe microusd conversion refuses before dispatch', () => {
   assert.throws(
     () => microusdPerMillionTokensToUsd(String(Number.MAX_SAFE_INTEGER + 1)),
+    RangeError,
+  );
+  assert.throws(
+    () => microusdPerMillionTokensToUsd('9007199254740971'),
     RangeError,
   );
 });

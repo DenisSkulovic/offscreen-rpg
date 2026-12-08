@@ -47,14 +47,6 @@ export const LIVE_ROUTE_DIGEST_RESTRICTIONS = Object.freeze({
   ...LIVE_ROUTE_FINANCIAL_POLICY,
 });
 
-/** @deprecated Use {@link LIVE_ROUTE_DIGEST_RESTRICTIONS} for digests and {@link LIVE_OPENROUTER_NATIVE_ROUTING} for wire. */
-export const LIVE_PROVIDER_ROUTING_RESTRICTIONS = LIVE_ROUTE_DIGEST_RESTRICTIONS;
-
-/** Internal financial-policy keys that must never appear on the serialized OpenRouter `provider` object. */
-export const LIVE_ROUTE_FINANCIAL_POLICY_KEYS = Object.freeze(
-  Object.keys(LIVE_ROUTE_FINANCIAL_POLICY),
-);
-
 const text = z.string().refine((value) => {
   const bytes = Buffer.byteLength(value, 'utf8');
   return bytes >= 1 && bytes <= 256;
@@ -156,6 +148,15 @@ export type WriterAdmissionPolicy = Readonly<
   Record<WriterPurpose, WriterPurposePolicy>
 >;
 
+const JSON_USD_PER_MILLION =
+  /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
+
+function microusdFromJsonUsdDecimal(jsonDecimal: string): bigint {
+  const [whole = '0', frac = ''] = jsonDecimal.split('.');
+  const fractional = (frac + '000000').slice(0, 6);
+  return BigInt(whole) * MILLION_MICROUSD + BigInt(fractional);
+}
+
 /** Converts integer microusd-per-million-tokens to USD-per-million-tokens for OpenRouter `max_price`. */
 export function microusdPerMillionTokensToUsd(microusdPerMillion: string): number {
   if (!/^(0|[1-9][0-9]{0,18})$/.test(microusdPerMillion)) {
@@ -165,9 +166,17 @@ export function microusdPerMillionTokensToUsd(microusdPerMillion: string): numbe
   if (microusd > BigInt(Number.MAX_SAFE_INTEGER)) {
     throw new RangeError('microusd per million tokens exceeds safe JSON integer range');
   }
-  const asNumber = Number(microusd);
-  const usdPerMillion = asNumber / Number(MILLION_MICROUSD);
-  if (Math.round(usdPerMillion * Number(MILLION_MICROUSD)) !== asNumber) {
+  if (microusd === 0n) {
+    return 0;
+  }
+  const usdPerMillion = Number(microusd) / Number(MILLION_MICROUSD);
+  const jsonDecimal = JSON.stringify(usdPerMillion);
+  if (!JSON_USD_PER_MILLION.test(jsonDecimal)) {
+    throw new RangeError(
+      'microusd per million tokens has no exact JSON decimal USD-per-million representation',
+    );
+  }
+  if (microusdFromJsonUsdDecimal(jsonDecimal) !== microusd) {
     throw new RangeError(
       'microusd per million tokens has no exact JSON decimal USD-per-million representation',
     );
