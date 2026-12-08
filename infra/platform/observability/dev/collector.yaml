@@ -48,12 +48,19 @@ processors:
     - (scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0") and scope.name != "offscreen.http"
     - scope.name == "offscreen.http" and (resource.attributes["service.name"] != "game-api" or metric.name != "http.server.request.duration")
     - scope.name == "offscreen.http" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_HISTOGRAM or metric.aggregation_temporality != AGGREGATION_TEMPORALITY_CUMULATIVE)
-    # A request duration point has a method, an outcome and, if the headers were sent, a status, and nothing else.
+    # A request duration point has a method, an outcome, a status if the headers were sent, a route
+    # if a listed one matched, and nothing else. A point of another shape is dropped, not stripped,
+    # which would merge it into another series.
     - scope.name == "offscreen.http" and (not IsString(datapoint.attributes["http.request.method"]) or not IsMatch(datapoint.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$"))
     - scope.name == "offscreen.http" and (not IsString(datapoint.attributes["offscreen.http.outcome"]) or not IsMatch(datapoint.attributes["offscreen.http.outcome"], "^(completed|aborted)$"))
     - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and (not IsInt(datapoint.attributes["http.response.status_code"]) or datapoint.attributes["http.response.status_code"] < 100 or datapoint.attributes["http.response.status_code"] > 599)
-    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and (datapoint.attributes["offscreen.http.outcome"] == "completed" or Len(datapoint.attributes) != 2)
-    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and Len(datapoint.attributes) != 3
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and datapoint.attributes["offscreen.http.outcome"] == "completed"
+    # The route and method pairs of `apps/api/src/bootstrap/request-outcome.ts`.
+    - scope.name == "offscreen.http" and datapoint.attributes["http.route"] != nil and (not IsString(datapoint.attributes["http.route"]) or not IsMatch(Concat([datapoint.attributes["http.request.method"], datapoint.attributes["http.route"]], " "), "^(GET /healthz/live|GET /healthz/ready|GET /api/me|GET /api/auth/callback/github|GET /api/admin/me|GET /api/admin/accounts|GET /api/admin/accounts/:userId|GET /api/admin/accounts/:userId/usage|GET /api/collections|GET /api/collections/:collectionId/editions/:edition/documents|GET /api/collections/:collectionId/editions/:edition/documents/:documentId|GET /api/dev/capabilities|GET /api/dev/stories/:storyId/events|GET /api/dev/stories/:storyId/workbench|GET /api/dev/stories/:storyId/attempts/:attemptId/events|GET /api/storyteller/profiles|GET /api/creative-settings/options|GET /api/starter/templates|GET /api/starter/experiences|GET /api/stories/home|GET /api/stories|GET /api/stories/:storyId/archive|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history|GET /api/stories/launches/:launchId|GET /api/stories/:storyId|GET /api/stories/:storyId/operations/:operationId|GET /api/stories/:storyId/publications|GET /api/stories/:storyId/publications/:sequence|GET /api/stories/:storyId/events|POST /api/auth/sign-in/social|POST /api/auth/sign-out|POST /api/stories/launch-quotes|POST /api/stories/:storyId/quotes|PUT /api/admin/accounts/:userId/usage/allowance/:commandId|PUT /api/stories/launches/:launchId|PUT /api/stories/:storyId/decisions/:operationId|PUT /api/stories/:storyId/opening-start/:operationId|PUT /api/stories/:storyId/retries/:operationId)$"))
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and datapoint.attributes["http.route"] == nil and Len(datapoint.attributes) != 2
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and datapoint.attributes["http.route"] != nil and Len(datapoint.attributes) != 3
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and datapoint.attributes["http.route"] == nil and Len(datapoint.attributes) != 3
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and datapoint.attributes["http.route"] != nil and Len(datapoint.attributes) != 4
     - scope.name != "offscreen.http" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
     - metric.name == "nodejs.eventloop.time" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
       != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != true)
@@ -88,7 +95,7 @@ processors:
     - keep_keys(scope.attributes, [])
     - set(scope.version, "")
     - set(log.event_name, "")
-    - keep_keys(log.attributes, ["requestId", "responseTime", "method", "status"]) where (log.body == "request completed" or log.body == "request
+    - keep_keys(log.attributes, ["requestId", "responseTime", "method", "status", "route"]) where (log.body == "request completed" or log.body == "request
       failed" or log.body == "request aborted")
     - keep_keys(log.attributes, ["port"]) where log.body == "api listening"
     - keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"
@@ -101,6 +108,8 @@ processors:
       "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
     - set(log.attributes["method"], "OTHER") where log.attributes["method"] != nil and (not IsString(log.attributes["method"]) or not IsMatch(log.attributes["method"],
       "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$"))
+    # A route is optional and removed unless it is a listed pair with the method, which is checked above.
+    - delete_key(log.attributes, "route") where log.attributes["route"] != nil and (not IsString(log.attributes["route"]) or log.attributes["method"] == nil or not IsMatch(Concat([log.attributes["method"], log.attributes["route"]], " "), "^(GET /healthz/live|GET /healthz/ready|GET /api/me|GET /api/auth/callback/github|GET /api/admin/me|GET /api/admin/accounts|GET /api/admin/accounts/:userId|GET /api/admin/accounts/:userId/usage|GET /api/collections|GET /api/collections/:collectionId/editions/:edition/documents|GET /api/collections/:collectionId/editions/:edition/documents/:documentId|GET /api/dev/capabilities|GET /api/dev/stories/:storyId/events|GET /api/dev/stories/:storyId/workbench|GET /api/dev/stories/:storyId/attempts/:attemptId/events|GET /api/storyteller/profiles|GET /api/creative-settings/options|GET /api/starter/templates|GET /api/starter/experiences|GET /api/stories/home|GET /api/stories|GET /api/stories/:storyId/archive|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history|GET /api/stories/launches/:launchId|GET /api/stories/:storyId|GET /api/stories/:storyId/operations/:operationId|GET /api/stories/:storyId/publications|GET /api/stories/:storyId/publications/:sequence|GET /api/stories/:storyId/events|POST /api/auth/sign-in/social|POST /api/auth/sign-out|POST /api/stories/launch-quotes|POST /api/stories/:storyId/quotes|PUT /api/admin/accounts/:userId/usage/allowance/:commandId|PUT /api/stories/launches/:launchId|PUT /api/stories/:storyId/decisions/:operationId|PUT /api/stories/:storyId/opening-start/:operationId|PUT /api/stories/:storyId/retries/:operationId)$"))
     - delete_key(log.attributes, "status") where log.attributes["status"] != nil and not IsInt(log.attributes["status"])
     - delete_key(log.attributes, "status") where log.attributes["status"] != nil and (log.attributes["status"] < 100 or log.attributes["status"]
       > 599)
