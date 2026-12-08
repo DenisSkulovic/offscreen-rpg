@@ -305,11 +305,15 @@ const commandBase = {
   evidenceDigest: digestSchema,
 };
 
+export const laneTransportSchema = z.enum(['scripted', 'live']);
+export type LaneTransport = z.infer<typeof laneTransportSchema>;
+
 export const routeApprovalSchema = z.strictObject({
   routeId: textId,
   routeVersion: textId,
   providerId: textId,
   modelId: textId,
+  priceDigest: digestSchema.optional(),
 });
 export const routeApprovalsSchema = boundedList(routeApprovalSchema, 20);
 
@@ -319,6 +323,7 @@ export const adminCommandSchema = z.discriminatedUnion('kind', [
     kind: z.literal('create_lane'),
     issuer: textId,
     billingNamespace: textId,
+    transport: laneTransportSchema.optional(),
   }),
   z.strictObject({
     ...commandBase,
@@ -372,6 +377,7 @@ export const adminCommandSchema = z.discriminatedUnion('kind', [
     kind: z.literal('resume_lane'),
     laneId: uuidSchema,
     expectedRevision: positiveBigint,
+    transport: laneTransportSchema.optional(),
   }),
 ]);
 export type AdminCommand = z.infer<typeof adminCommandSchema>;

@@ -5,6 +5,7 @@ import {
   type ScopeRef,
   type SelectorFacts,
 } from '../budgets.js';
+import { liveSpendingAuthorityReady } from '../live-admission.js';
 import type { MoneyRule } from '../schemas.js';
 import {
   usageAccount,
@@ -333,12 +334,19 @@ export async function projectRule(
 export type LaneRefusal =
   | 'lane_missing'
   | 'lane_not_synthetic'
+  | 'lane_not_live_enabled'
+  | 'lane_transport_mismatch'
+  | 'live_price_digest_mismatch'
+  | 'live_spending_authority_missing'
   | 'route_not_approved'
   | 'unresolved_effect'
   | 'unacknowledged_hold'
   | 'resume_required';
 
+export type LaneTransport = 'scripted' | 'live';
+
 export interface LaneFacts {
+  readonly transport: LaneTransport;
   readonly mode: string;
   readonly lastResumeRevision: bigint;
   readonly routeApprovals: unknown;
@@ -348,11 +356,21 @@ export interface LaneFacts {
   readonly maxHoldRevision: bigint | null;
 }
 
-export interface LaneRoute {
+export interface LaneAdmissionContext {
+  readonly transport: LaneTransport;
   readonly routeId: string;
   readonly routeVersion: string;
   readonly providerId: string;
   readonly modelId: string;
+  readonly priceDigest: string;
+}
+
+interface StoredRouteApproval {
+  readonly routeId: string;
+  readonly routeVersion: string;
+  readonly providerId: string;
+  readonly modelId: string;
+  readonly priceDigest?: string;
 }
 
 /**
@@ -362,22 +380,30 @@ export interface LaneRoute {
  */
 export function decideLane(
   facts: LaneFacts,
-  route: LaneRoute,
+  context: LaneAdmissionContext,
 ): LaneRefusal | undefined {
-  if (facts.mode !== 'synthetic_only') return 'lane_not_synthetic';
+  if (context.transport !== facts.transport) return 'lane_transport_mismatch';
+  if (facts.transport === 'scripted') {
+    if (facts.mode !== 'synthetic_only') return 'lane_not_synthetic';
+  } else if (facts.mode !== 'live_enabled') {
+    return 'lane_not_live_enabled';
+  }
   const approvals = Array.isArray(facts.routeApprovals)
-    ? facts.routeApprovals
+    ? (facts.routeApprovals as StoredRouteApproval[])
     : [];
-  const approved = approvals.some(
-    (entry: unknown) =>
-      typeof entry === 'object' &&
-      entry !== null &&
-      (entry as LaneRoute).routeId === route.routeId &&
-      (entry as LaneRoute).routeVersion === route.routeVersion &&
-      (entry as LaneRoute).providerId === route.providerId &&
-      (entry as LaneRoute).modelId === route.modelId,
+  const approved = approvals.find(
+    (entry) =>
+      entry.routeId === context.routeId &&
+      entry.routeVersion === context.routeVersion &&
+      entry.providerId === context.providerId &&
+      entry.modelId === context.modelId,
   );
-  if (!approved) return 'route_not_approved';
+  if (approved === undefined) return 'route_not_approved';
+  if (facts.transport === 'live') {
+    if (approved.priceDigest !== context.priceDigest) {
+      return 'live_price_digest_mismatch';
+    }
+  }
   if (facts.unresolvedEffect) return 'unresolved_effect';
   if (facts.unacknowledgedHold) return 'unacknowledged_hold';
   if (
@@ -386,16 +412,34 @@ export function decideLane(
   ) {
     return 'resume_required';
   }
+  if (facts.transport === 'live' && !liveSpendingAuthorityReady()) {
+    return 'live_spending_authority_missing';
+  }
   return undefined;
+}
+
+/** True when the lane already has an operation still open to new work. */
+export async function laneHasOpenOperation(
+  tx: Tx,
+  laneId: string,
+): Promise<boolean> {
+  const result = await tx.execute<{ busy: boolean }>(sql`
+    select exists (
+      select 1 from usage_operation
+      where lane_id = ${laneId}::uuid and closed_to_new_at is null
+    ) as busy`);
+  const row = result.rows[0];
+  return row === undefined ? true : row.busy;
 }
 
 export async function laneEligible(
   tx: Tx,
   laneId: string,
-  route: LaneRoute,
+  context: LaneAdmissionContext,
 ): Promise<LaneRefusal | undefined> {
   const lane = await findLane(tx, laneId);
   if (lane === undefined) return 'lane_missing';
+  const transport = lane.transport as LaneTransport;
   const result = await tx.execute<{
     unresolved: boolean;
     unacked: boolean;
@@ -416,6 +460,7 @@ export async function laneEligible(
   if (row === undefined) throw new Error('Lane facts returned no row');
   return decideLane(
     {
+      transport,
       mode: lane.mode,
       lastResumeRevision: lane.lastResumeRevision,
       routeApprovals: lane.routeApprovals,
@@ -423,7 +468,7 @@ export async function laneEligible(
       unacknowledgedHold: row.unacked,
       maxHoldRevision: row.max_hold === null ? null : integerText(row.max_hold),
     },
-    route,
+    context,
   );
 }
 

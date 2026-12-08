@@ -404,7 +404,7 @@ test('synthetic funding bypasses no payer, sponsorship or revision check', async
   });
 });
 
-test('Usage refuses a lane that is not synthetic_only', () => {
+test('Usage refuses a scripted lane that is not synthetic_only', () => {
   const { decideLane } = load(
     join(
       dirname(load.resolve('@offscreen/usage/composition')),
@@ -412,7 +412,20 @@ test('Usage refuses a lane that is not synthetic_only', () => {
       'db',
       'queries.js',
     ),
-  ) as { decideLane(facts: object, route: object): string | undefined };
-  for (const mode of ['disabled', 'live'])
-    assert.equal(decideLane({ mode }, ROUTE), 'lane_not_synthetic');
+  ) as {
+    decideLane(facts: object, context: object): string | undefined;
+  };
+  const ctx = {
+    transport: 'scripted',
+    ...ROUTE,
+    priceDigest: 'a'.repeat(64),
+  };
+  assert.equal(
+    decideLane({ transport: 'scripted', mode: 'disabled' }, ctx),
+    'lane_not_synthetic',
+  );
+  assert.equal(
+    decideLane({ transport: 'scripted', mode: 'live_enabled' }, ctx),
+    'lane_not_synthetic',
+  );
 });

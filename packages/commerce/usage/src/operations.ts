@@ -22,6 +22,9 @@ import {
   findOperationByTask,
   isAfter,
   laneEligible,
+  laneHasOpenOperation,
+  type LaneAdmissionContext,
+  type LaneTransport,
   latestPolicy,
   listAttempts,
   listIncidents,
@@ -83,6 +86,7 @@ export type { Db, Tx } from './db/queries.js';
 /** Bounded, complete, validated current facts read under the actual stable locks. */
 export const currentAdmissionSchema = z.strictObject({
   version: z.literal(1),
+  transport: z.enum(['scripted', 'live']),
   accountId: z.uuid(),
   actorId: textId,
   beneficiaryUserId: textId,
@@ -140,6 +144,11 @@ export type DenyReason =
   | 'account_unavailable'
   | 'lane_missing'
   | 'lane_not_synthetic'
+  | 'lane_not_live_enabled'
+  | 'lane_transport_mismatch'
+  | 'live_price_digest_mismatch'
+  | 'live_spending_authority_missing'
+  | 'lane_active_operation'
   | 'route_not_approved'
   | 'unresolved_effect'
   | 'unacknowledged_hold'
@@ -293,11 +302,14 @@ async function checkAuthority(
   admission: Admission,
   binding: AttemptBinding | undefined,
   now: string,
-): Promise<DenyReason | undefined> {
+): Promise<
+  | { readonly ok: false; readonly reason: DenyReason }
+  | { readonly ok: true; readonly current: z.infer<typeof currentAdmissionSchema> }
+> {
   const answer = await context.checkCurrentAdmission(tx, admission, binding);
-  if (!answer.ok) return 'authority_refused';
+  if (!answer.ok) return { ok: false, reason: 'authority_refused' };
   const parsed = currentAdmissionSchema.safeParse(answer.current);
-  if (!parsed.success) return 'authority_refused';
+  if (!parsed.success) return { ok: false, reason: 'authority_refused' };
   const current = parsed.data;
   const wanted: CurrentFacts = admission;
   const fields = [
@@ -314,7 +326,7 @@ async function checkAuthority(
     'priceDigest',
   ] as const;
   if (fields.some((field) => current[field] !== wanted[field])) {
-    return 'authority_drift';
+    return { ok: false, reason: 'authority_drift' };
   }
   if (
     !sameDigest(
@@ -322,14 +334,37 @@ async function checkAuthority(
       sortVector(wanted.scopeRevisions),
     )
   ) {
-    return 'authority_drift';
+    return { ok: false, reason: 'authority_drift' };
   }
   // The authority must outlive the operation and must not already have lapsed.
-  if (!(await isAfter(tx, current.validUntil, now))) return 'authority_expired';
-  if (Date.parse(current.validUntil) < Date.parse(wanted.expiresAt)) {
-    return 'authority_expired';
+  if (!(await isAfter(tx, current.validUntil, now))) {
+    return { ok: false, reason: 'authority_expired' };
   }
-  return undefined;
+  if (Date.parse(current.validUntil) < Date.parse(wanted.expiresAt)) {
+    return { ok: false, reason: 'authority_expired' };
+  }
+  return { ok: true, current };
+}
+
+function laneAdmissionOf(
+  admission: Pick<
+    Admission,
+  | 'routeId'
+    | 'routeVersion'
+    | 'providerId'
+    | 'modelId'
+    | 'priceDigest'
+  >,
+  transport: LaneTransport,
+): LaneAdmissionContext {
+  return {
+    transport,
+    routeId: admission.routeId,
+    routeVersion: admission.routeVersion,
+    providerId: admission.providerId,
+    modelId: admission.modelId,
+    priceDigest: admission.priceDigest,
+  };
 }
 
 /** Whose money rules apply: the account's, with the story the expense is attributed to. */
@@ -468,16 +503,11 @@ async function checkAccountAndLane(
   tx: Tx,
   accountId: string,
   laneId: string,
-  route: {
-    readonly routeId: string;
-    readonly routeVersion: string;
-    readonly providerId: string;
-    readonly modelId: string;
-  },
+  context: LaneAdmissionContext,
 ): Promise<DenyReason | undefined> {
   const account = await findAccount(tx, accountId);
   if (account === undefined || !account.enabled) return 'account_unavailable';
-  return laneEligible(tx, laneId, route);
+  return laneEligible(tx, laneId, context);
 }
 
 /* ---------- T0: open the whole-task envelope ---------- */
@@ -546,14 +576,20 @@ export async function openIn(
     undefined,
     now,
   );
-  if (authority !== undefined) return denied(authority);
+  if (!authority.ok) return denied(authority.reason);
   const lane = await checkAccountAndLane(
     tx,
     admission.accountId,
     admission.laneId,
-    admission,
+    laneAdmissionOf(admission, authority.current.transport),
   );
   if (lane !== undefined) return denied(lane);
+  if (
+    authority.current.transport === 'live' &&
+    (await laneHasOpenOperation(tx, admission.laneId))
+  ) {
+    return denied('lane_active_operation');
+  }
   const rules = await checkRules(
     tx,
     admission,
@@ -774,8 +810,13 @@ export async function reserveIn(
     bindingData,
     now,
   );
-  if (authority !== undefined) return denied(authority);
-  const gate = await checkAccountAndLane(tx, row.accountId, row.laneId, row);
+  if (!authority.ok) return denied(authority.reason);
+  const gate = await checkAccountAndLane(
+    tx,
+    row.accountId,
+    row.laneId,
+    laneAdmissionOf(admission, authority.current.transport),
+  );
   if (gate !== undefined) return denied(gate);
   const rules = await checkRules(
     tx,

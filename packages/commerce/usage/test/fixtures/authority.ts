@@ -262,6 +262,7 @@ export function createAuthority(): Authority {
         ok: true,
         current: {
           version: 1,
+          transport: 'scripted' as const,
           accountId: admission.accountId,
           actorId: admission.actorId,
           beneficiaryUserId: admission.beneficiaryUserId,
