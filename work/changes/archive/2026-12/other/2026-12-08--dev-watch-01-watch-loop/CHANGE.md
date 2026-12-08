@@ -1,6 +1,6 @@
 # DEV-WATCH-01 | `pnpm dev` recompiles and reloads on edits
 
-Compact direct Change, commissioned by the owner on 2026-12-08. Branch `change/dev-watch-loop`. **Not merged. Final candidate awaiting confirmation.** How it behaves and its limits: [development runbook](../../../../docs/runbooks/development.md#daily-use).
+Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `df11cb5a9` independently confirmed for source integration on 2026-12-08. How it behaves and its limits: [development runbook](../../../../../../docs/runbooks/development.md#daily-use).
 
 ## Outcome
 
@@ -45,4 +45,4 @@ Turbo caching is off in the watch loop, so every edit re-runs the incremental `t
 
 ## CI
 
-`main` at `9cf2a3c88` already failed the same code, database, infrastructure and documentation jobs.
+On `df11cb5a9` the code, database, infrastructure and documentation jobs failed with the same failure lines as `main`; identity passed. No candidate-specific regression.

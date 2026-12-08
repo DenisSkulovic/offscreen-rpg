@@ -52,6 +52,9 @@ What the watch loop does not do:
 - **Version workflow edits.** The Worker keeps its pinned build ID, so a changed workflow can fail Runs that are already open. Finish or discard them first.
 - **Survive `turbo.json` edits gracefully.** They restart every task without draining. Restart `pnpm dev` yourself after changing dependencies, `.env` files or migrations.
 - **Recover an API that never had output.** If the first build on a fresh or cleaned checkout fails, fix the error and restart `pnpm dev`.
+- **Reload quickly.** After an edit in a shared backend package, new code serves in about 14 to 17 s and the API is unavailable for 3 to 5 s of that (measured once on WSL2). Every upstream package re-runs `tsc` because Turbo caching is off.
+
+Not yet exercised under the watch loop: live mode, a real Story Play activity during shutdown and the local Admin entry. The API image has not been built since builds became incremental.
 
 Turbo caching is off inside the watch loop. With it on, `turbo watch` 2.10.13 exited after a few edits ("Package change channel closed"); turning it off stopped that in testing, though the cause is not confirmed.
 
