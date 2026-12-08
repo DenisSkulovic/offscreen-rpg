@@ -42,4 +42,4 @@ Production `live-admission.ts` returns `false` unless `USAGE_TEST_LIVE_FENCE_OPE
 
 ## Candidate SHA
 
-Record after commit on `change/live-activate-01`.
+`167d565bd9695547f06b6418599c61ac9538aec3` on branch `change/live-activate-01`.
