@@ -1,6 +1,6 @@
 # GAME-OBS-07A | Native HTTP request metrics
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main`. Independent review ACCEPT of `9a1b3b1d3d0725f4f27d755492a65d9a5eb27d2e`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main` at `95814d67f`. Independent review ACCEPT of `9a1b3b1d3d0725f4f27d755492a65d9a5eb27d2e`.
 
 ## Authority
 
