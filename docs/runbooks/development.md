@@ -60,6 +60,20 @@ Turbo caching is off inside the watch loop. With it on, `turbo watch` 2.10.13 ex
 
 Runs of `pnpm test` and friends do not use this stack. A deployment is unchanged: the production API still starts over plain HTTP from its image and the Gateway owns `/api`; only host development uses the loopback TLS.
 
+## Debugging Node (API or Worker)
+
+Use the repository in Cursor with the WSL remote so host processes are visible to the debugger.
+
+1. Start the ordinary development launcher (`pnpm dev` or a single-app `pnpm --filter @offscreen/api dev`).
+2. Open **Run and Debug** and choose **Attach to Offscreen Node process**.
+3. In the process picker, select the actual API or Worker child process (the `node --watch` application), not the Turbo parent or unrelated `node` tools.
+4. Set breakpoints in original TypeScript sources under `apps/` or `packages/`; the shared launch configuration resolves maps from each package's `dist/` tree.
+5. If the API watcher restarts after a compile, the debug session disconnects; attach again to the new process.
+
+Debugging pauses execution and can interfere with Worker activity deadlines. Use disposable scripted development workloads only, not active paid execution.
+
+Node enables the inspector on demand when you attach; the launcher does not open a permanent debug port. Do not publish or forward the inspector port outside your machine.
+
 ## Optional disposable Redis (source only; native proof NOT RUN)
 
 A checkout may run its own cache-only Redis, separate from PostgreSQL:
