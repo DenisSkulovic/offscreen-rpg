@@ -6,7 +6,7 @@ Admin is the staff-facing product intent: the jobs employees must be able to do 
 
 Staff work is organized by jobs and scoped, purpose-bound grants. A job name, a persona, a workspace or a case assignment never grants a capability. Metadata, private narrative, raw model context and secrets are separate disclosure classes, each opened by its own grant.
 
-Only a narrow set of Admin slices has landed: player-safe reads, case anchors, redacted diagnostic reads and audit. They do not expand into the journeys written here. Production grant issuance for live Support workers is absent, and the Situation UI in OBS06/07 is synthetic or disposable-grant proof only. Technical owners state what is realized and guaranteed.
+The first selected release is Offscreen Control for local development only: an explicitly designated operator finds exactly the accounts they were granted, reads Usage state and sets one account's lifetime provider-spending ceiling. It is not a production staff grant and none of the other journeys written here are built. Technical owners state what is realized and guaranteed.
 
 Most pages below are **proposed operating policy**, written here so each proposal has one owner. They are not production grants and not a silent acceptance of refunds, raw-prompt access or emergency world edits.
 
