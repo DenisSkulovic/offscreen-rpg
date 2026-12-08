@@ -76,9 +76,9 @@ Exact E1 SELECT columns, selected from current queries rather than `SELECT *` co
 | Table | Columns |
 | --- | --- |
 | `usage_account` | `id,owner_user_id,enabled,revision` |
-| `usage_lane` | `id,mode,revision,last_resume_revision` |
+| `usage_lane` | `id,transport,mode,revision,last_resume_revision` |
 | `usage_policy_revision` | `scope_kind,scope_key,revision,rules,digest` |
-| `usage_operation` | `id,account_id,lane_id,cap_microusd,closed_to_new_at,capability,route_id,provider_id,model_id,purpose` |
+| `usage_operation` | `id,account_id,cap_microusd,closed_to_new_at,capability,route_id,provider_id,model_id,purpose` |
 | `usage_attempt` | `id,operation_id,lane_id,state,actual_usd,reserved_microusd,dispatch_committed_at` |
 | `usage_observation` | `id,attempt_id,requires_hold,hold_lane_revision` |
 | `usage_admin_action` | `id,kind,operator_id,lane_id,account_id,scope_kind,scope_key,expected_revision,result_revision,command_digest,evidence_digest,resolution_evidence,incident_id` |

@@ -14,6 +14,7 @@
     "dev:service": "bash scripts/dev.sh service",
     "dev:migrate": "bash scripts/dev.sh migrate",
     "dev:play": "bash scripts/dev.sh play",
+    "dev:admin": "bash scripts/dev.sh admin",
     "dev:stop": "bash scripts/dev.sh stop",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",

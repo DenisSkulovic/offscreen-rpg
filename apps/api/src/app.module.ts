@@ -2,11 +2,12 @@ import 'reflect-metadata';
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
-import { DATABASE, ON_SHUTDOWN } from './database-token.js';
+import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from './database-token.js';
 import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
+import { AdminModule, type LocalAdmin } from './modules/admin/admin.module.js';
 import { DevStoriesModule } from './modules/dev-stories/dev-stories.module.js';
 import type { DevOperations } from './modules/dev-stories/dev-stories.providers.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
@@ -29,6 +30,8 @@ export type BuildAppModuleInput = Readonly<{
   /** Present only when the unfiltered archive is configured. */
   storyArchive?:
     { operations?: Partial<ArchiveOperations> | undefined } | undefined;
+  /** Present only in the local development entry; absent means no Admin routes. */
+  admin?: LocalAdmin | undefined;
   /** Replaced only by tests. */
   devOperations?: Partial<DevOperations> | undefined;
   /** Replaced only by tests. */
@@ -49,6 +52,9 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
       AuthOperationsModule,
       HealthModule.register(input.database),
       auth,
+      ...(input.admin
+        ? [AdminModule.register({ auth, operations: input.admin.operations })]
+        : []),
       CollectionsModule.register({
         auth,
         database: input.database,
@@ -89,6 +95,7 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
       DatabaseLifecycle,
       { provide: DATABASE, useValue: input.database },
       { provide: ON_SHUTDOWN, useValue: input.onShutdown },
+      { provide: LOCAL_ADMIN, useValue: input.admin },
     ],
   };
 }

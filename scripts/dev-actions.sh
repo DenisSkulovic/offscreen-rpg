@@ -19,6 +19,7 @@ load_role() {
     case "$1" in
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
       temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      admin) refuse "local Admin profile .env.admin is invalid or inconsistent; see infra/development/README.md" ;;
       *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
     esac
   fi
@@ -256,7 +257,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|worker> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
 
 run_dev_apps() {
   pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
@@ -405,6 +406,20 @@ case "$action" in
         exec node dist/main.js ;;
       *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|worker>" ;;
     esac ;;
+  admin)
+    sub="${1:-}"
+    [ "$#" -gt 0 ] && shift
+    case "$sub" in
+      setup)
+        [ "$#" -eq 1 ] || refuse "usage: dev.sh admin setup <email>"
+        check_db
+        pnpm exec turbo run build --filter='@offscreen/db' --filter='@offscreen/authn' --filter='@offscreen/admin...'
+        exec node "$ROOT/infra/development/admin-setup.mjs" setup "$1" ;;
+      disable)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh admin disable"
+        exec node "$ROOT/infra/development/admin-setup.mjs" disable ;;
+      *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
+    esac ;;
   api)
     arity 0 "$@"
     check_db
@@ -415,8 +430,15 @@ case "$action" in
     arity 0 "$@"
     check_db
     load_role api
+    # Local Admin is opt-in: only this child gets the Admin database password. -L also catches a
+    # dangling link, which load_role then refuses. The cookie prefix is the checkout's project name.
+    entry=(dist/src/main.js)
+    if [ -e "$ROOT/.env.admin" ] || [ -L "$ROOT/.env.admin" ]; then
+      load_role admin
+      entry=(dist/src/admin-dev-main.js --environment "$BETTER_AUTH_COOKIE_PREFIX" --profile "$ROOT/.env.admin")
+    fi
     cd "$ROOT/apps/api"
-    exec node dist/src/main.js ;;
+    exec node "${entry[@]}" ;;
   web)
     arity 0 "$@"
     for name in .env .env.local .env.development .env.development.local; do
@@ -430,5 +452,5 @@ case "$action" in
     cd "$ROOT/apps/web"
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|service|play" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|service|play|admin" ;;
 esac

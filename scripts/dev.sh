@@ -8,6 +8,7 @@
 #   migrate         apply database migrations explicitly (never automatic)
 #   dev | dev-scripted   build workspace dependencies, then run the API and Web (and story Worker when configured)
 #   api | web       run one application (used by `dev`); api-start is the watcher's child
+#   admin setup <email> | admin disable   turn local account administration on or off for the API
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"

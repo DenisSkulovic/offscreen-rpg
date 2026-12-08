@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
-import { DATABASE, ON_SHUTDOWN } from '../database-token.js';
+import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from '../database-token.js';
+import type { LocalAdmin } from '../modules/admin/admin.module.js';
 import { AuthOperations } from '../modules/auth/auth-operations.js';
 
-/** Native shutdown order: Nest stops accepting and drains, admitted auth work settles, the database closes, then telemetry. */
+/** Native shutdown order: Nest stops accepting and drains, admitted auth and Admin work settles, the database pools close, then telemetry. */
 @Injectable()
 export class DatabaseLifecycle {
   constructor(
@@ -11,13 +12,24 @@ export class DatabaseLifecycle {
     @Inject(ON_SHUTDOWN)
     private readonly onShutdown: (() => Promise<void>) | undefined,
     private readonly operations: AuthOperations,
+    @Inject(LOCAL_ADMIN) private readonly admin: LocalAdmin | undefined,
   ) {}
+
+  /** Runs before Nest stops the HTTP server: no new staff request is admitted from here on. */
+  beforeApplicationShutdown() {
+    this.admin?.operations.stopAdmission();
+  }
 
   async onApplicationShutdown() {
     try {
       // Never close the database under a live borrower.
       await this.operations.settled();
-      await this.database.close();
+      await this.admin?.operations.settled();
+      try {
+        await this.admin?.close();
+      } finally {
+        await this.database.close();
+      }
     } finally {
       await this.onShutdown?.();
     }

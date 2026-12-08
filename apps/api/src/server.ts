@@ -1,5 +1,7 @@
 import { createLogger } from '@offscreen/observability';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
+import type { OpenLocalAdmin } from './bootstrap/local-admin.js';
+import type { LocalAdmin } from './modules/admin/admin.module.js';
 import { createApp } from './app.js';
 import { createStoryRuntime } from './bootstrap/story-runtime.js';
 import { readHostTlsOptions } from './config/host-tls.js';
@@ -9,11 +11,14 @@ import { createAuth, readAuthConfig } from '@offscreen/authn';
 export async function run(
   level: string,
   shutdownTelemetry: () => Promise<void>,
+  /** Passed only by `admin-dev-main.ts`; without it no admin credential is read. */
+  openLocalAdmin?: OpenLocalAdmin,
 ): Promise<void> {
   const logger = createLogger({ serviceName: 'game-api', level });
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
   let database: ReturnType<typeof createDatabase> | undefined;
   let story: Awaited<ReturnType<typeof createStoryRuntime>> | undefined;
+  let admin: LocalAdmin | undefined;
   try {
     const config = readConfig(process.env);
     const storyArchive = readStoryArchiveEnabled(process.env) ? {} : undefined;
@@ -23,6 +28,12 @@ export async function run(
     database = createDatabase(readDatabaseConfig(process.env), () =>
       logger.error('database connection error outside a request'),
     );
+    admin = await openLocalAdmin?.({
+      env: process.env,
+      runtimeDb: database.db,
+      cookiePrefix: authConfig.cookiePrefix,
+      logger,
+    });
     app = await createApp(
       database,
       createAuth(database.db, authConfig),
@@ -33,6 +44,7 @@ export async function run(
         httpsOptions,
         story,
         storyArchive,
+        admin,
       },
     );
     app.enableShutdownHooks();
@@ -43,6 +55,8 @@ export async function run(
     logger.error('api startup failed');
     // The app's own shutdown closes the database; close it directly only if the app never existed.
     await (app ? app.close() : database?.close())?.catch(() => undefined);
+    // Idempotent; covers a failure before the app took ownership of the admin pool.
+    await admin?.close().catch(() => undefined);
     // Idempotent; open story connections would keep the failed process alive.
     await story?.close?.().catch(() => undefined);
     await shutdownTelemetry();

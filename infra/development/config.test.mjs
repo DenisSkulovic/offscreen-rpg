@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  readdirSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -18,9 +19,14 @@ import process from 'node:process';
 import { after, before, test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { disableAdmin, localDatabase, setupAdmin } from './admin-setup.mjs';
 import {
+  adminDatabaseUrl,
   assertScriptedPlayFunding,
+  createAdminProfile,
   emit,
+  findAdminProfile,
+  readAdminProfile,
   initializeHostIdentity,
   projectName,
   readPlayMode,
@@ -1226,4 +1232,304 @@ test('setup-play validates an existing mode and never overwrites keys', () => {
   assert.equal(configCli(dir, 'setup-play', '19533', 'scripted').status, 0);
   assert.equal(readFileSync(join(dir, '.env.play'), 'utf8'), before);
   assert.notEqual(configCli(dir, 'setup-play', '19533', 'live').status, 0);
+});
+
+/* ---------- Local Admin access (`pnpm dev:admin`) ---------- */
+
+const ADMIN_USER = 'k3Jd9QmZ2xLr7TnB4vWc8HsY1pFa6GeU';
+const NOW = new Date('2026-12-08T10:00:00.000Z');
+const WEEK_LATER = '2026-12-15T10:00:00.000Z';
+
+function adminCheckout() {
+  const dir = checkout();
+  setupHost(dir, options('4300', '4301', '15461'));
+  return dir;
+}
+
+/** Stands in for `localDatabase`: one signed-up user and a role that may or may not exist. */
+function fakeDatabase({ roleExists = false, userId = ADMIN_USER, fail } = {}) {
+  const database = {
+    calls: [],
+    roleExists,
+    passwords: [],
+    async checkMigrated() {},
+    findUserIdByEmail: async () => userId,
+    adminRoleExists: async () => database.roleExists,
+    async createAdminRole(password) {
+      database.calls.push('create');
+      database.passwords.push(password);
+      database.roleExists = true;
+    },
+    async checkAdminLogin(url) {
+      database.calls.push(`login ${new URL(url).username}`);
+      if (fail) throw new Error('rights differ');
+    },
+  };
+  return database;
+}
+
+const adminFiles = (dir) =>
+  readdirSync(dir)
+    .filter((name) => name.startsWith('.env.admin'))
+    .sort();
+
+test('first admin setup creates the role, checks the login, then writes one private profile', async () => {
+  const dir = adminCheckout();
+  const database = fakeDatabase();
+  const result = await setupAdmin(dir, 'a@example.test', database, NOW);
+  assert.deepEqual(result, { renewed: false, expiresAt: WEEK_LATER });
+  assert.deepEqual(database.calls, ['create', 'login game_admin_allowance']);
+  assert.deepEqual(adminFiles(dir), ['.env.admin']);
+  assert.equal(statSync(join(dir, '.env.admin')).mode & 0o777, 0o600);
+  const profile = readAdminProfile(dir, 'active');
+  assert.equal(profile.userId, ADMIN_USER);
+  assert.equal(
+    profile.databaseUrl,
+    adminDatabaseUrl(dir, database.passwords[0]),
+  );
+  assert.match(
+    profile.databaseUrl,
+    /^postgresql:\/\/game_admin_allowance:[A-Za-z0-9_-]{43}@127\.0\.0\.1:15461\/game$/,
+  );
+});
+
+test('renewal, disable and re-enable keep the user, designation and password', async () => {
+  const dir = adminCheckout();
+  const database = fakeDatabase();
+  await setupAdmin(dir, 'a@example.test', database, NOW);
+  const first = readAdminProfile(dir, 'active');
+
+  const later = new Date('2026-12-10T10:00:00.000Z');
+  const renewed = await setupAdmin(dir, 'a@example.test', database, later);
+  assert.deepEqual(renewed, {
+    renewed: true,
+    expiresAt: '2026-12-17T10:00:00.000Z',
+  });
+  assert.deepEqual(readAdminProfile(dir, 'active'), {
+    ...first,
+    expiresAt: renewed.expiresAt,
+  });
+
+  disableAdmin(dir);
+  assert.deepEqual(adminFiles(dir), ['.env.admin.disabled']);
+  assert.equal(statSync(join(dir, '.env.admin.disabled')).mode & 0o777, 0o600);
+  disableAdmin(dir);
+  assert.deepEqual(adminFiles(dir), ['.env.admin.disabled']);
+  assert.throws(() => emit(dir, 'admin'), /not active/);
+
+  await setupAdmin(dir, 'a@example.test', database, NOW);
+  assert.deepEqual(adminFiles(dir), ['.env.admin']);
+  assert.deepEqual(readAdminProfile(dir, 'active'), first);
+  assert.equal(database.passwords.length, 1);
+});
+
+test('admin setup changes nothing for another user, a lost or unknown role, or a failed check', async () => {
+  const dir = adminCheckout();
+  assert.throws(() => disableAdmin(dir), /never set up/);
+  for (const [database, message] of [
+    [fakeDatabase({ userId: null }), /sign up first/],
+    [fakeDatabase({ userId: 'has space' }), /cannot be written/],
+    [fakeDatabase({ roleExists: true }), /no Admin profile for it/],
+    [fakeDatabase({ fail: true }), /rights differ/],
+  ]) {
+    await assert.rejects(setupAdmin(dir, 'a@example.test', database), message);
+    assert.deepEqual(adminFiles(dir), []);
+  }
+
+  await setupAdmin(dir, 'a@example.test', fakeDatabase(), NOW);
+  const before = readFileSync(join(dir, '.env.admin'), 'utf8');
+  for (const [database, message] of [
+    [fakeDatabase({ roleExists: true, userId: 'other-user' }), /another user/],
+    [fakeDatabase({ roleExists: false }), /role does not/],
+    [fakeDatabase({ roleExists: true, fail: true }), /rights differ/],
+  ]) {
+    await assert.rejects(setupAdmin(dir, 'a@example.test', database), message);
+    assert.equal(readFileSync(join(dir, '.env.admin'), 'utf8'), before);
+    assert.ok(!database.calls.includes('create'));
+    assert.deepEqual(adminFiles(dir), ['.env.admin']);
+  }
+});
+
+/** A valid profile with one line replaced, written over `.env.admin`. */
+function withAdminLine(dir, key, value) {
+  const text = readFileSync(join(dir, '.env.admin'), 'utf8');
+  write(
+    dir,
+    '.env.admin',
+    text.replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${value}`),
+  );
+}
+
+function configuredAdmin() {
+  const dir = adminCheckout();
+  createAdminProfile(dir, {
+    userId: ADMIN_USER,
+    designationId: '5a0f7c1e-2b3d-4c5e-8f90-1a2b3c4d5e6f',
+    expiresAt: WEEK_LATER,
+    databaseUrl: adminDatabaseUrl(dir, 'p'.repeat(43)),
+  });
+  return dir;
+}
+
+const BAD_ADMIN_LINES = [
+  ['ADMIN_PROJECT', `offscreen-${'0'.repeat(16)}`],
+  ['ADMIN_USER_ID', 'a$b'],
+  ['ADMIN_USER_ID', 'u'.repeat(257)],
+  ['ADMIN_DESIGNATION_ID', '5A0F7C1E-2B3D-4C5E-8F90-1A2B3C4D5E6F'],
+  ['ADMIN_EXPIRES_AT', '2026-02-30T10:00:00Z'],
+  ['ADMIN_EXPIRES_AT', '2026-12-15T10:00:00+02:00'],
+  [
+    'ADMIN_DATABASE_URL',
+    `postgresql://game_runtime:${'p'.repeat(43)}@127.0.0.1:15461/game`,
+  ],
+  [
+    'ADMIN_DATABASE_URL',
+    `postgresql://game_admin_allowance:${'p'.repeat(43)}@127.0.0.1:15462/game`,
+  ],
+  [
+    'ADMIN_DATABASE_URL',
+    `postgresql://game_admin_allowance:${'p'.repeat(43)}@127.0.0.1:15461/game?host=elsewhere`,
+  ],
+];
+
+test('emit admin gives only the Admin database URL; no other role ever gets it', () => {
+  const dir = configuredAdmin();
+  assert.deepEqual(emitEnv(dir, 'admin'), {
+    ADMIN_DATABASE_URL: adminDatabaseUrl(dir, 'p'.repeat(43)),
+  });
+  for (const role of ['compose', 'postgres', 'api', 'migrate', 'web'])
+    assert.ok(!emit(dir, role).includes('game_admin_allowance'), role);
+  assert.throws(() => emit(dir, 'admin', { admit: true }), /no admit/);
+});
+
+test('a malformed, loose, linked, doubled or foreign admin profile is refused without its values', () => {
+  const refuses = (dir) =>
+    assert.throws(
+      () => emit(dir, 'admin'),
+      (error) => !error.message.includes('ppppp'),
+    );
+
+  for (const [key, value] of BAD_ADMIN_LINES) {
+    const dir = configuredAdmin();
+    withAdminLine(dir, key, value);
+    refuses(dir);
+  }
+  const extraKey = configuredAdmin();
+  const text = readFileSync(join(extraKey, '.env.admin'), 'utf8');
+  write(extraKey, '.env.admin', `${text}ADMIN_EXTRA=1\n`);
+  refuses(extraKey);
+
+  for (const mode of [0o400, 0o640]) {
+    const loose = configuredAdmin();
+    chmodSync(join(loose, '.env.admin'), mode);
+    refuses(loose);
+  }
+
+  const linked = configuredAdmin();
+  const elsewhere = configuredAdmin();
+  rmSync(join(linked, '.env.admin'));
+  symlinkSync(join(elsewhere, '.env.admin'), join(linked, '.env.admin'));
+  refuses(linked);
+
+  const doubled = configuredAdmin();
+  write(doubled, '.env.admin.disabled', 'x\n');
+  assert.throws(() => findAdminProfile(doubled), /both exist/);
+  assert.throws(() => disableAdmin(doubled), /both exist/);
+  refuses(doubled);
+});
+
+const SERVER_PARSER = new URL(
+  '../../packages/domain/admin/dist/src/local-profile.js',
+  import.meta.url,
+);
+
+test(
+  'the API profile reader accepts what setup writes and refuses what the launcher refuses',
+  { skip: !existsSync(SERVER_PARSER) && '@offscreen/admin is not built' },
+  async () => {
+    const { readLocalAdminProfile } = await import(SERVER_PARSER);
+    const dir = configuredAdmin();
+    const expected = {
+      environment: projectName(dir),
+      cookiePrefix: projectName(dir),
+      runtimeDatabaseUrl: readRole(dir, 'api').DATABASE_URL,
+    };
+    const path = join(dir, '.env.admin');
+    const server = readLocalAdminProfile(path, expected);
+    assert.equal(server.userId, ADMIN_USER);
+    assert.equal(server.expiresAt, WEEK_LATER);
+    assert.equal(server.databaseUrl, emitEnv(dir, 'admin').ADMIN_DATABASE_URL);
+
+    const valid = readFileSync(path, 'utf8');
+    for (const [key, value] of BAD_ADMIN_LINES) {
+      write(dir, '.env.admin', valid);
+      withAdminLine(dir, key, value);
+      assert.throws(() => readLocalAdminProfile(path, expected), `${key}`);
+    }
+  },
+);
+
+test('role creation sends the password only on stdin and enables login last', async () => {
+  const dir = adminCheckout();
+  const runs = [];
+  const password = 'p'.repeat(43);
+  await localDatabase(dir, {
+    psql: (args, input) => runs.push({ args, input }),
+  }).createAdminRole(password);
+
+  assert.equal(runs.length, 3);
+  const [create, setPassword, enable] = runs;
+  assert.match(
+    create.input,
+    /^BEGIN;\nCREATE ROLE game_admin_allowance NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2;\n/,
+  );
+  assert.ok(
+    create.input.includes(
+      readFileSync(
+        new URL('./admin-allowance-grants.sql', import.meta.url),
+        'utf8',
+      ),
+    ),
+  );
+  assert.match(create.input, /\nCOMMIT;\n$/);
+  assert.deepEqual(setPassword.args, ['-c', '\\password game_admin_allowance']);
+  assert.equal(setPassword.input, `${password}\n${password}\n`);
+  assert.equal(enable.input, 'ALTER ROLE game_admin_allowance LOGIN;\n');
+  assert.ok(!JSON.stringify(runs.map((run) => run.args)).includes(password));
+});
+
+test('setup refuses an admin login with anything missing or extra', async () => {
+  const dir = adminCheckout();
+  const check = (difference) =>
+    localDatabase(dir, {
+      connect: async () => ({
+        query: async () => ({ rows: [] }),
+        end: async () => {},
+      }),
+      compareRights: async () => difference,
+    }).checkAdminLogin(adminDatabaseUrl(dir, 'p'.repeat(43)));
+  await check({ unexpected: [], missing: [] });
+  await assert.rejects(
+    check({ unexpected: ['role membership'], missing: [] }),
+    /unexpected: \[role membership\]/,
+  );
+  await assert.rejects(
+    check({ unexpected: [], missing: ['schema public USAGE'] }),
+    /missing: \[schema public USAGE\]/,
+  );
+});
+
+test('setup needs the runtime login and the migrated audit table', async () => {
+  const dir = adminCheckout();
+  const check = (row) =>
+    localDatabase(dir, {
+      connect: async () => ({
+        query: async () => ({ rows: [row] }),
+        end: async () => {},
+      }),
+    }).checkMigrated();
+  const good = { role: 'game_runtime', database: 'game', can_audit: true };
+  await check(good);
+  await assert.rejects(check({ ...good, can_audit: false }), /dev:migrate/);
+  await assert.rejects(check({ ...good, role: 'game_migrate' }), /expected/);
 });

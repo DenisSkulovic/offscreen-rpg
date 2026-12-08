@@ -27,23 +27,32 @@ function lookupSession(
 }
 
 /**
- * For a response that outlives the guard: whether the session that opened it is still current.
- * The owner tag binds user and session, so a different session of the same user does not pass.
+ * For work that outlives the guard: a fresh look at the session that opened the request.
+ * The owner tag binds user and session, so a different session of the same user is `changed`.
  */
+export function recheckSession(
+  auth: Auth,
+  operations: AuthOperations,
+  request: AuthenticatedRequest,
+): () => Promise<'current' | 'changed' | 'unauthenticated' | 'unavailable'> {
+  const { id, ownerTag } = request.user;
+  return async () => {
+    const now = await lookupSession(auth, operations, request);
+    if (now.status !== 'authenticated') return now.status;
+    return now.user.id === id && now.user.ownerTag === ownerTag
+      ? 'current'
+      : 'changed';
+  };
+}
+
+/** The same look, for a response stream that only needs yes or no. */
 export function sessionStillCurrent(
   auth: Auth,
   operations: AuthOperations,
   request: AuthenticatedRequest,
 ): () => Promise<boolean> {
-  const { id, ownerTag } = request.user;
-  return async () => {
-    const now = await lookupSession(auth, operations, request);
-    return (
-      now.status === 'authenticated' &&
-      now.user.id === id &&
-      now.user.ownerTag === ownerTag
-    );
-  };
+  const recheck = recheckSession(auth, operations, request);
+  return async () => (await recheck()) === 'current';
 }
 
 /** Fail-closed session check: only a verified, database-backed session reaches a handler. */

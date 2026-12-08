@@ -7,6 +7,10 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
+    "./administration": {
+      "types": "./dist/src/account-administration.d.ts",
+      "default": "./dist/src/account-administration.js"
+    },
     "./composition": {
       "types": "./dist/src/composition/index.d.ts",
       "default": "./dist/src/composition/index.js"

@@ -1,0 +1,136 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import {
+  compareAllowanceRights,
+  createAccountAdministration,
+  createAdminOperations,
+  readLocalAdminProfile,
+} from '@offscreen/admin';
+import {
+  createDatabase,
+  readDatabaseConfig,
+  type Database,
+} from '@offscreen/db';
+import type { Logger } from '@offscreen/observability';
+import { readConfig } from '../config/env.schema.js';
+import type { LocalAdmin } from '../modules/admin/admin.module.js';
+
+/** What the ordinary startup already has. */
+export type AdminHost = Readonly<{
+  env: Record<string, string | undefined>;
+  /** The ordinary `game_runtime` pool: AuthN reads and audit inserts. */
+  runtimeDb: Database['db'];
+  cookiePrefix: string | undefined;
+  logger: Logger;
+}>;
+
+export type OpenLocalAdmin = (host: AdminHost) => Promise<LocalAdmin>;
+
+// From `dist/src/bootstrap` up to the checkout.
+const THIS_CHECKOUT = fileURLToPath(
+  new URL('../../../../../', import.meta.url),
+);
+
+/**
+ * Checks that this is a local development process of this checkout, then opens the
+ * dedicated allowance pool. Throws, with the pool closed, before anything listens.
+ */
+export async function openLocalAdmin(
+  argv: string[],
+  { env, runtimeDb, cookiePrefix, logger }: AdminHost,
+  /** Replaced only by tests. */
+  { checkout = THIS_CHECKOUT, openDatabase = createDatabase } = {},
+): Promise<LocalAdmin> {
+  // The reasons are fixed text: no file value, URL or driver message is logged.
+  const refuse = (reason: string): never => {
+    logger.error(`local admin: ${reason}`);
+    throw new Error(`local admin: ${reason}`);
+  };
+
+  if (
+    env.NODE_ENV === 'production' ||
+    !['development-poc', undefined].includes(env.OFFSCREEN_DEPLOYMENT)
+  ) {
+    refuse('only for local development');
+  }
+  if (readConfig(env).host !== '127.0.0.1') {
+    refuse('the API must listen on 127.0.0.1');
+  }
+
+  const root = realpathSync(checkout);
+  // The same name as `projectName` in infra/development/config.mjs.
+  const environment = `offscreen-${createHash('sha256').update(root).digest('hex').slice(0, 16)}`;
+  const { values } = parseArgs({
+    args: argv,
+    options: { environment: { type: 'string' }, profile: { type: 'string' } },
+  });
+  const profilePath = join(root, '.env.admin');
+  if (values.environment !== environment || values.profile !== profilePath) {
+    refuse('--environment and --profile must name this checkout');
+  }
+
+  let profile;
+  try {
+    profile = readLocalAdminProfile(profilePath, {
+      environment,
+      cookiePrefix: cookiePrefix ?? '',
+      runtimeDatabaseUrl: env.DATABASE_URL ?? '',
+    });
+  } catch (error) {
+    // The profile reader's messages never contain file values.
+    logger.error((error as Error).message);
+    throw error;
+  }
+  if (env.ADMIN_DATABASE_URL !== profile.databaseUrl) {
+    refuse('ADMIN_DATABASE_URL does not match the profile');
+  }
+  if (Date.parse(profile.expiresAt) <= Date.now()) {
+    logger.warn(
+      'local admin: the grants have expired; renew with `pnpm dev:admin setup <email>` and restart',
+    );
+  }
+
+  const pool = openDatabase(
+    readDatabaseConfig({
+      DATABASE_URL: profile.databaseUrl,
+      DB_POOL_MAX: '2',
+      DB_CONNECT_TIMEOUT_MS: '2000',
+      DB_STATEMENT_TIMEOUT_MS: '5000',
+      DB_IDLE_TRANSACTION_TIMEOUT_MS: '5000',
+    }),
+    () => logger.error('admin database connection error outside a request'),
+  );
+  try {
+    const { unexpected, missing } = await compareAllowanceRights(
+      async (text) => (await pool.db.execute(text)).rows,
+      readFileSync(
+        join(root, 'infra/development/admin-allowance-grants.sql'),
+        'utf8',
+      ),
+    );
+    if (unexpected.length > 0 || missing.length > 0) {
+      refuse(
+        `the database login is not as expected; unexpected: [${unexpected.join('; ')}] missing: [${missing.join('; ')}]`,
+      );
+    }
+    const { grants } = profile;
+    return {
+      operations: createAdminOperations({
+        db: runtimeDb,
+        accountAdministration: createAccountAdministration(pool.db, {
+          environment,
+          grants,
+        }),
+        environment,
+        grants,
+      }),
+      close: () => pool.close(),
+    };
+  } catch (error) {
+    await pool.close().catch(() => undefined);
+    throw error;
+  }
+}

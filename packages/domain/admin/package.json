@@ -1,0 +1,37 @@
+{
+  "name": "@offscreen/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/src/schemas.d.ts",
+      "default": "./dist/src/schemas.js"
+    },
+    "./db": {
+      "types": "./dist/src/db/tables.d.ts",
+      "default": "./dist/src/db/tables.js"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js"
+  },
+  "dependencies": {
+    "@offscreen/authn": "workspace:*",
+    "@offscreen/db": "workspace:*",
+    "@offscreen/usage": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

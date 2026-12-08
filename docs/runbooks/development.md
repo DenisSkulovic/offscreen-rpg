@@ -144,3 +144,21 @@ An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically
 - The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
 - If the database is recreated, delete `.env.play.funding`.
 
+## Local Admin access
+
+Offscreen Control (`/control`) is for local development only: it shows your own account's Usage and lets you set its allowance. Nobody has access until you grant it.
+
+```bash
+pnpm dev:db && pnpm dev:migrate          # the database must be up and migrated
+# sign up in the browser first, then:
+pnpm dev:admin setup <your-account-email>
+pnpm dev                                 # or pnpm dev:scripted; restart if it was already running
+```
+
+- Setup grants access to that one signed-up user for 7 days. It does not fund the account or change what it may spend.
+- **Renew:** run the same `setup` again, then restart the API. The user and database password stay the same.
+- **Turn off:** stop the dev servers, then `pnpm dev:admin disable`. A running API keeps Admin access until it is restarted. The setting is kept as `.env.admin.disabled`; `setup` with the same email turns it back on.
+- Changing an allowance in Control needs no restart. Adding, renewing or removing Admin access does.
+- If setup refuses (half-finished role, recreated database, different user), it has changed no profile: see [Local Admin access](../../infra/development/README.md#local-admin-access).
+- The real database behaviour of this command is not yet proven (NOT RUN).
+

@@ -11,3 +11,9 @@ export {
   deriveOwnerTagKey,
 } from './owner-tag.js';
 export type { OwnerTagCheck } from './owner-tag.js';
+export {
+  findLocalAdminUserIdByEmail,
+  readAdminAccount,
+  readAdminAccounts,
+} from './admin-accounts.js';
+export type { AdminAccountRecord } from './admin-accounts.js';
