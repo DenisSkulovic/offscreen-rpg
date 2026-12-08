@@ -29,7 +29,8 @@ export type CreateAppOptions = Readonly<{
   collectionOperations?: BuildAppModuleInput['collectionOperations'];
   /** The local staff routes; the app closes `admin` when it shuts down. */
   admin?: BuildAppModuleInput['admin'];
-  devOperations?: BuildAppModuleInput['devOperations'];
+  /** The local inspection routes; absent means they are not registered. */
+  localInspection?: BuildAppModuleInput['localInspection'];
 }>;
 
 export async function createApp(
@@ -57,7 +58,7 @@ export async function createApp(
         story: options.story,
         storyArchive: options.storyArchive,
         collectionOperations: options.collectionOperations,
-        devOperations: options.devOperations,
+        localInspection: options.localInspection,
         admin: options.admin,
       }),
       new ExpressAdapter(server),

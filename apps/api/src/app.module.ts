@@ -9,8 +9,6 @@ import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 import { AdminModule, type LocalAdmin } from './modules/admin/admin.module.js';
-import { DevStoriesModule } from './modules/dev-stories/dev-stories.module.js';
-import type { DevOperations } from './modules/dev-stories/dev-stories.providers.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
 import type { CollectionOperations } from './modules/collections/collections.providers.js';
 import { StoryArchiveModule } from './modules/story-archive/story-archive.module.js';
@@ -21,6 +19,16 @@ import type { StoryRuntimeDependencies } from './modules/story-play/story-play.p
 
 @Module({})
 export class AppModule {}
+
+/**
+ * Supplied only by the local development entries (`bootstrap/local-inspection.ts`). This
+ * module must not import the inspection routes: the release image is built without them.
+ */
+export type LocalInspectionRegistration = (input: {
+  auth: DynamicModule;
+  database: Database;
+  story: StoryRuntimeDependencies | undefined;
+}) => DynamicModule | undefined;
 
 export type BuildAppModuleInput = Readonly<{
   database: Database;
@@ -34,8 +42,8 @@ export type BuildAppModuleInput = Readonly<{
     { operations?: Partial<ArchiveOperations> | undefined } | undefined;
   /** Present only in the local development entry; absent means no Admin routes. */
   admin?: LocalAdmin | undefined;
-  /** Replaced only by tests. */
-  devOperations?: Partial<DevOperations> | undefined;
+  /** Present only in the local development entries; absent means no inspection routes. */
+  localInspection?: LocalInspectionRegistration | undefined;
   /** Replaced only by tests. */
   collectionOperations?: Partial<CollectionOperations> | undefined;
 }>;
@@ -47,7 +55,11 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
     database: input.database,
     runtimeDependencies: input.story,
   };
-  const inspection = input.story?.inspection;
+  const inspectionModule = input.localInspection?.({
+    auth,
+    database: input.database,
+    story: input.story,
+  });
   return {
     module: AppModule,
     imports: [
@@ -80,20 +92,7 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
             }),
           ]
         : []),
-      ...(inspection?.OFFSCREEN_DEPLOYMENT === 'development-poc'
-        ? [
-            DevStoriesModule.register({
-              auth,
-              database: input.database,
-              dependencies: {
-                inspection,
-                subscriber: input.story?.subscriber,
-                previewSubscriber: input.story?.previewSubscriber,
-              },
-              operations: input.devOperations,
-            }),
-          ]
-        : []),
+      ...(inspectionModule ? [inspectionModule] : []),
     ],
     controllers: [],
     providers: [
