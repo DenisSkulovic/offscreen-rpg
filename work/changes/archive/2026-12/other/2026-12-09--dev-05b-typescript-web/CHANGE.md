@@ -1,6 +1,6 @@
 # DEV-05B | Consolidate web TypeScript compiler preset
 
-Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `4a3fdba22cf2bde239bfa7f32149eb33ba77d64c` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `<JOIN_SHA>` (candidate `4a3fdba22`).
+Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `4a3fdba22cf2bde239bfa7f32149eb33ba77d64c` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `82be1dc21` (candidate `4a3fdba22`).
 
 ## Outcome
 
