@@ -328,6 +328,7 @@ test('story settings are all absent or all valid', () => {
         outputMicrousdPerMillionTokens: '1',
       },
       maxPhysicalDispatches: 1,
+      maxOutputTokensPerStep: 65536,
       capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
     }),
     OBJECT_STORAGE_BUCKET: 'bucket',

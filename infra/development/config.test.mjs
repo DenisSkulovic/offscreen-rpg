@@ -1086,6 +1086,7 @@ function liveRoute(overrides = {}) {
       outputMicrousdPerMillionTokens: '0',
     },
     maxPhysicalDispatches: 1,
+    maxOutputTokensPerStep: 65536,
     capMicrousd: { initialization: '0', opening: '0', continuation: '0' },
     ...overrides,
   };

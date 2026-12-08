@@ -46,6 +46,7 @@ const ROUTE: WriterRouteConfiguration = {
     outputMicrousdPerMillionTokens: '400',
   },
   maxPhysicalDispatches: 4,
+  maxOutputTokensPerStep: 65536,
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 };
 const POLICY = writerAdmissionPolicy(ROUTE);
@@ -223,6 +224,7 @@ test('the route configuration is strict and has no default', () => {
     'issuer',
     'billingNamespace',
     'capMicrousd',
+    'maxOutputTokensPerStep',
   ] as const) {
     const route: Partial<WriterRouteConfiguration> = { ...ROUTE };
     delete route[missing];
@@ -239,6 +241,11 @@ test('the route configuration is strict and has no default', () => {
       capMicrousd: { ...ROUTE.capMicrousd, opening: '0' },
     }),
   );
+  for (const maxOutputTokensPerStep of [0, 1.5, 65537]) {
+    assert.throws(() =>
+      writerAdmissionPolicy({ ...ROUTE, maxOutputTokensPerStep }),
+    );
+  }
 });
 
 test('a built admission parses with the Usage admission schema', () => {

@@ -177,7 +177,13 @@ before(async () => {
       effectIdHeaders: ['x-generation-id'],
     }),
     model: ROUTE.modelId,
-    routing: { only: [ROUTE.providerId], allow_fallbacks: false, zdr: true },
+    routing: {
+      only: [ROUTE.providerId],
+      allow_fallbacks: false,
+      require_parameters: true,
+      data_collection: 'deny',
+      zdr: true,
+    },
     caps: {
       events: 200_000,
       textUnits: 1024 * 1024,

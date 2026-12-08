@@ -36,6 +36,7 @@ const valid = {
       outputMicrousdPerMillionTokens: '1',
     },
     maxPhysicalDispatches: 1,
+    maxOutputTokensPerStep: 65536,
     capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
   }),
   MODELS_TRANSPORT: 'scripted',

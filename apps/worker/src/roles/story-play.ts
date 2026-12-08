@@ -88,6 +88,8 @@ export async function createStoryPlayRole(
     routing: {
       only: [route.providerId],
       allow_fallbacks: false,
+      require_parameters: true,
+      data_collection: 'deny',
       zdr: true,
     },
     caps: STREAM_CAPS,

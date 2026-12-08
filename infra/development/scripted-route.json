@@ -12,6 +12,7 @@
     "outputMicrousdPerMillionTokens": "1000000"
   },
   "maxPhysicalDispatches": 8,
+  "maxOutputTokensPerStep": 65536,
   "capMicrousd": {
     "initialization": "1000000",
     "opening": "1000000",

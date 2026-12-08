@@ -41,6 +41,7 @@ export const writerRouteConfigurationSchema = z.strictObject({
     outputMicrousdPerMillionTokens: amount,
   }),
   maxPhysicalDispatches: z.int().min(1).max(1000),
+  maxOutputTokensPerStep: z.int().min(1).max(65_536),
   capMicrousd: z.strictObject({
     initialization: cap,
     opening: cap,

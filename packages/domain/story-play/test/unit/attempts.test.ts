@@ -72,6 +72,7 @@ const policy = writerAdmissionPolicy({
     outputMicrousdPerMillionTokens: '1',
   },
   maxPhysicalDispatches: 4,
+  maxOutputTokensPerStep: 65536,
   capMicrousd: { initialization: '100', opening: '100', continuation: '100' },
 });
 const capture = {

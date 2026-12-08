@@ -325,10 +325,9 @@ test('the wire carries the output cap and the result carries the provider token 
   const { invoker, wires } = await makeInvoker(() => completion('hi'));
   const req = request({}) satisfies { maxOutputTokens: number };
   const prepared = await invoker.prepareWire(req);
-  assert.equal(
-    JSON.parse(Buffer.from(prepared.bytes).toString('utf8')).max_tokens,
-    512,
-  );
+  const body = JSON.parse(Buffer.from(prepared.bytes).toString('utf8'));
+  assert.equal(body.max_tokens, 512);
+  assert.equal(body.provider.require_parameters, true);
   const result = await invoker.invokeNative(req, ctx());
   assert.deepEqual(Buffer.from(wires[0]!), Buffer.from(prepared.bytes));
   assert.deepEqual(result.tokens, { input: 4, output: 3 });
@@ -728,6 +727,8 @@ test('createStepInvoker refuses routing that could fall back or retain data', as
     { ...ROUTING, allow_fallbacks: undefined },
     { ...ROUTING, zdr: false },
     { ...ROUTING, only: [] },
+    { ...ROUTING, require_parameters: false },
+    { ...ROUTING, require_parameters: undefined },
     { allow_fallbacks: false, zdr: true },
   ]) {
     assert.throws(

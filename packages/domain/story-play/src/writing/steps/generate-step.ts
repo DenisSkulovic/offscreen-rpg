@@ -21,15 +21,33 @@ import { z } from 'zod';
 import type { Db } from '@offscreen/db';
 import type { StoryPlayAuthorityDeps } from '../usage.js';
 import type { PreviewPublisher } from '../preview.js';
+import { WRITER_PURPOSES } from '../policy.js';
+import type { WriterPurposePolicy } from '../route-policy.js';
 import { authorizeStep } from './authorize.js';
 import { captureBodies } from './capture.js';
 import { releaseUnsentStep } from './release.js';
-import { prepareStableWire, reserveStep } from './reserve.js';
+import type { FenceIdentity } from '../attempts/fence.js';
+import { lockStepAttempt, prepareStableWire, reserveStep } from './reserve.js';
 import { recordEffectId, settleStep, storeResult } from './settle.js';
 import { WRITER_EXECUTION } from '../run.js';
 
+/** The configured writer route for the attempt's admission purpose. */
+async function purposePolicyForStep(
+  db: Db,
+  deps: Pick<StoryPlayAuthorityDeps, 'policy'>,
+  identity: Pick<FenceIdentity, 'storyId' | 'attemptId' | 'executorRef'>,
+): Promise<WriterPurposePolicy> {
+  return db.transaction(async (tx) => {
+    const attempt = await lockStepAttempt(tx, identity);
+    const purpose = WRITER_PURPOSES.find((p) => p === attempt.purpose);
+    if (!purpose) throw new Error('story play attempt has no funded operation');
+    return deps.policy[purpose];
+  });
+}
+
 export const STEP_CUSTODY = {
   captureBodies,
+  purposePolicyForStep,
   prepareStableWire,
   reserveStep,
   authorizeStep,
@@ -166,10 +184,12 @@ export async function generateStep(
     stepId: request.stepId,
     try: input.try,
   };
+  const purposePolicy = await custody.purposePolicyForStep(db, ctx, identity);
   // One cap for the wire, the send and the quote.
   const maxOutputTokens = Math.min(
     WRITER_EXECUTION.maxStepOutputTokens,
     request.remaining.outputTokens,
+    purposePolicy.maxOutputTokensPerStep,
   );
   const wireRequest: LaneNativeRequest<Messages, Tools, never> & {
     readonly maxOutputTokens: number;

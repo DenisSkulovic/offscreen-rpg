@@ -125,7 +125,7 @@ pnpm dev:play fund <your-account-email>
 ```bash
 pnpm dev:play prepare <worker-health-port> live
 # mode 0600, same rules as other private role files:
-# .env.play.route.json — JSON object whose endpoint is exactly https://openrouter.ai/api/v1/chat/completions
+# .env.play.route.json — writer route JSON (required fields include routeId, providerId, modelId, unitPrices, maxPhysicalDispatches, maxOutputTokensPerStep per-purpose caps in capMicrousd, and endpoint exactly https://openrouter.ai/api/v1/chat/completions)
 # .env.play.provider — MODELS_API_KEY=<your OpenRouter key> (Worker only; never emitted to API, Web or migrator)
 pnpm dev
 ```

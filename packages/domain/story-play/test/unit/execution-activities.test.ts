@@ -50,6 +50,9 @@ async function runStep(
   const settled: Record<string, unknown>[] = [];
   const committed = (value: unknown) => ({ status: 'committed', value });
   const fakes: Record<string, unknown> = {
+    purposePolicyForStep: async () => ({
+      maxOutputTokensPerStep: 65536,
+    }),
     captureBodies: async (
       _db: unknown,
       _identity: unknown,
@@ -156,6 +159,7 @@ test('a step captures, reserves, authorizes, sends once and settles in order', a
     order.filter((name) => name !== 'consumePermit'),
     [
       'captureBodies',
+      'purposePolicyForStep',
       'prepareStableWire',
       'reserveStep',
       'authorizeStep',
@@ -223,6 +227,28 @@ test('a step offers its deltas to the installed preview under its own identity',
 
 test('the quoted output cap is on the checked wire and on the send', async () => {
   const { outcome, sent } = await runStep();
+  await outcome;
+  assert.deepEqual(
+    sent.map((s) => (s as { maxOutputTokens: number }).maxOutputTokens),
+    [10, 10, 10],
+  );
+});
+
+test('a lower route output ceiling applies on the wire, quote and send', async () => {
+  const { outcome, sent } = await runStep({
+    purposePolicyForStep: async () => ({ maxOutputTokensPerStep: 3 }),
+  });
+  await outcome;
+  assert.deepEqual(
+    sent.map((s) => (s as { maxOutputTokens: number }).maxOutputTokens),
+    [3, 3, 3],
+  );
+});
+
+test('the remaining turn output budget still wins when it is lower', async () => {
+  const { outcome, sent } = await runStep({
+    purposePolicyForStep: async () => ({ maxOutputTokensPerStep: 100 }),
+  });
   await outcome;
   assert.deepEqual(
     sent.map((s) => (s as { maxOutputTokens: number }).maxOutputTokens),
