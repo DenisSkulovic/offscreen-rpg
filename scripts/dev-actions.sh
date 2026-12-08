@@ -38,6 +38,7 @@ load_role() {
     case "$1" in
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
       temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      observability*) refuse "Observability configuration is invalid or inconsistent; see infra/development/README.md" ;;
       admin) refuse "local Admin profile .env.admin is invalid or inconsistent; see infra/development/README.md" ;;
       *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
     esac
@@ -271,12 +272,255 @@ check_db() {
   )
 }
 
+# The optional observability group: five fixed members, custody decided only by observability-custody.mjs.
+# ps/logs/stop use structural custody and never load the Compose model or activation material.
+OBS_SERVICES=(collector prometheus loki tempo grafana)
+OBS_IDS=()
+OBS_STATUSES=()
+OBS_HEALTH=()
+
+observability_roles() {
+  load_role compose
+  [ -e "$ROOT/.env.observability.ports" ] || [ -L "$ROOT/.env.observability.ports" ] \
+    || refuse "Observability is not configured for this checkout; run: pnpm dev:service observability setup <otlp-port> <grafana-port>"
+  load_role observabilityPorts
+}
+
+# Held on fd 9 (inherited by Docker children) until the action and its re-verification have settled.
+observability_lock() {
+  local lock="$ROOT/.offscreen-dev-runtime/observability/lock" held named
+  exec 9<"$lock" || refuse "observability lock is unreadable"
+  flock -n 9 || refuse "another observability action is in progress"
+  held="$(stat -L -c '%d:%i' /proc/self/fd/9)" && named="$(stat -c '%d:%i' "$lock")" \
+    && [ "$held" = "$named" ] || refuse "observability lock changed while it was being taken"
+}
+
+# $1 = inspect | activate. Accepts only the complete exact answer and fills the OBS_* arrays.
+observability_custody() {
+  local out lines=() i line
+  out="$(node "$ROOT/infra/development/observability-custody.mjs" "$1" "$ROOT" "$DOCKER_CONTEXT" \
+    "$COMPOSE_PROJECT_NAME" "$OTLP_PORT" "$GRAFANA_PORT" && printf .)" \
+    || refuse "observability custody was not confirmed"
+  [[ "$out" == *$'\nok\n.' ]] || refuse "observability custody answer is incomplete"
+  mapfile -t lines < <(printf '%s' "${out%.}")
+  [ "${#lines[@]}" -eq 6 ] && [ "${lines[5]}" = ok ] || refuse "observability custody answer is incomplete"
+  for i in "${!OBS_SERVICES[@]}"; do
+    line="${lines[$i]}"
+    [[ "$line" =~ ^${OBS_SERVICES[$i]}\ (-\ absent\ none|[0-9a-f]{64}\ (created|running|restarting|paused|exited)\ [a-z]{1,16})$ ]] \
+      || refuse "observability custody answer is malformed"
+    read -r _ "OBS_IDS[$i]" "OBS_STATUSES[$i]" "OBS_HEALTH[$i]" <<<"$line"
+  done
+}
+
+observability_compose() {
+  # Windows docker.exe sees only the variables WSLENV names: bridge the two numeric identities, nothing else.
+  WSLENV=OBS_UID/w:OBS_GID/w timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+    --project-directory "$ROOT" --env-file "$ROOT/.env.observability.ports" -f "$ROOT/compose.observability.yaml" "$@" \
+    "${OBS_SERVICES[@]}"
+}
+
+observability_require_running() {
+  local i
+  for i in "${!OBS_SERVICES[@]}"; do
+    [ "${OBS_STATUSES[$i]}" = running ] || refuse "${OBS_SERVICES[$i]} is not running"
+  done
+}
+
+observability_action() {
+  local action="$1" i id line port present=0 running=() before=() verified=() ready
+  observability_roles
+  case "$action" in
+    up|restart|stop) observability_lock ;;
+  esac
+  case "$action" in
+    up|restart)
+      load_role observabilityActivation
+      observability_custody activate ;;
+    *) observability_custody inspect ;;
+  esac
+  for id in "${OBS_IDS[@]}"; do [ "$id" = - ] || present=$((present + 1)); done
+  case "$action" in
+    ps)
+      for i in "${!OBS_SERVICES[@]}"; do
+        line="${OBS_SERVICES[$i]} ${OBS_IDS[$i]} ${OBS_STATUSES[$i]} ${OBS_HEALTH[$i]}"
+        # Only these two publish a port; custody has validated the mapping of every present member.
+        case "${OBS_SERVICES[$i]}" in
+          collector) port="$OTLP_PORT" ;;
+          grafana) port="$GRAFANA_PORT" ;;
+          *) port='' ;;
+        esac
+        if [ -n "$port" ]; then
+          case "${OBS_STATUSES[$i]}" in
+            running) line+=" port=127.0.0.1:$port" ;;
+            *) line+=" configured-port=127.0.0.1:$port" ;;
+          esac
+        fi
+        echo "$line"
+      done
+      return 0 ;;
+    logs)
+      [ "$present" -gt 0 ] || echo "dev: no observability containers for this checkout"
+      for i in "${!OBS_SERVICES[@]}"; do
+        [ "${OBS_IDS[$i]}" != - ] || continue
+        echo "== ${OBS_SERVICES[$i]}"
+        timeout --kill-after=5 30 docker --context "$DOCKER_CONTEXT" logs --tail 200 "${OBS_IDS[$i]}" \
+          || refuse "logs for ${OBS_SERVICES[$i]} are unreadable"
+      done
+      return 0 ;;
+    stop)
+      [ "$present" -gt 0 ] || { echo "dev: no observability containers for this checkout"; return 0; }
+      for i in "${!OBS_SERVICES[@]}"; do
+        case "${OBS_STATUSES[$i]}" in running|restarting|paused) running+=("${OBS_IDS[$i]}") ;; esac
+      done
+      before=("${OBS_IDS[@]}")
+      if [ "${#running[@]}" -gt 0 ]; then
+        timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" container stop --time 30 "${running[@]}" \
+          || refuse "observability stop did not complete; inspect with: pnpm dev:service observability ps"
+        observability_custody inspect
+      fi
+      [ "${OBS_IDS[*]}" = "${before[*]}" ] || refuse "observability containers changed during stop"
+      for i in "${!OBS_SERVICES[@]}"; do
+        case "${OBS_STATUSES[$i]}" in
+          running|restarting|paused) refuse "${OBS_SERVICES[$i]} is still running after stop" ;;
+        esac
+      done
+      echo "dev: observability group stopped; data is kept"
+      return 0 ;;
+  esac
+  before=("${OBS_IDS[@]}")
+  if [ "$action" = restart ]; then
+    [ "$present" -eq 5 ] || refuse "the observability group is incomplete; run: pnpm dev:service observability up"
+    observability_compose restart \
+      || refuse "observability restart did not complete; resources are left in place"
+  else
+    observability_compose up -d --wait --wait-timeout 60 --pull never \
+      || refuse "observability up did not complete; resources are left in place"
+  fi
+  observability_custody activate
+  observability_require_running
+  # `up` may create or recreate owned members; `restart` must keep all five.
+  [ "$action" != restart ] || [ "${OBS_IDS[*]}" = "${before[*]}" ] \
+    || refuse "observability containers changed during restart"
+  verified=("${OBS_IDS[@]}")
+  ready="$(node "$ROOT/infra/development/observability-custody.mjs" health "$GRAFANA_PORT")" && [ "$ready" = ok ] \
+    || refuse "Grafana did not become ready"
+  # The health answer counts only if the same five members are still verified and running.
+  observability_custody activate
+  observability_require_running
+  [ "${OBS_IDS[*]}" = "${verified[*]}" ] || refuse "observability containers changed during the readiness check"
+  echo "group started; Grafana ready"
+}
+
+# Optional application telemetry. A credential-clean child of the public launcher decides it; this
+# shell accepts only the complete expected projection, before any application secret is loaded. Every
+# failure leaves export off and never stops the application.
+OBS_PROJECTION=()
+OBS_SCRATCH=''
+OBS_CAPTURE_REASON=''
+
+observability_scratch_remove() {
+  [ -n "$OBS_SCRATCH" ] || return 0
+  rm -f -- "$OBS_SCRATCH/projection"
+  rmdir -- "$OBS_SCRATCH" 2>/dev/null || true
+  OBS_SCRATCH=''
+}
+
+# Runs in a condition context (no errexit): every step returns explicitly.
+observability_capture() {
+  local file port dir entries=() want found entry expected=() capture_status=0
+  OBS_CAPTURE_REASON=''
+  OBS_SCRATCH="$(mktemp -d 2>/dev/null)" || return 1
+  file="$OBS_SCRATCH/projection"
+  (umask 077; : >"$file") || return 1
+  # dev.sh re-scrubs the environment. The child writes to a file capped at 16 KiB, never to a pipe.
+  exec 3>&2
+  exec 2>/dev/null
+  capture_status=0
+  (
+    umask 077
+    ulimit -f 16
+    exec timeout --signal=TERM --kill-after=1s 9s bash "$ROOT/scripts/dev.sh" observability-client
+  ) </dev/null >"$file" 2>/dev/null || capture_status=$?
+  exec 2>&3
+  exec 3>&-
+  if [ "$capture_status" -ne 0 ]; then
+    case "$capture_status" in
+      124) OBS_CAPTURE_REASON='projection timed out' ;;
+      137) OBS_CAPTURE_REASON='projection force-terminated' ;;
+      143) OBS_CAPTURE_REASON='projection terminated' ;;
+      *) OBS_CAPTURE_REASON='projection child failed' ;;
+    esac
+    return 1
+  fi
+  port="$(load_role observabilityPorts && printf '%s' "$OTLP_PORT")" 2>/dev/null \
+    || { OBS_CAPTURE_REASON='invalid projection'; return 1; }
+  dir="$ROOT/.offscreen-dev-runtime/observability"
+  expected=(
+    OTEL_SDK_DISABLED=false
+    "OTEL_EXPORTER_OTLP_ENDPOINT=https://127.0.0.1:$port"
+    DEPLOYMENT_ENVIRONMENT=development
+    "OTEL_EXPORTER_OTLP_CERTIFICATE=$dir/ca.crt"
+    "OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE=$dir/client.crt"
+    "OTEL_EXPORTER_OTLP_CLIENT_KEY=$dir/client.key"
+  )
+  mapfile -d '' -t entries <"$file" || {
+    OBS_CAPTURE_REASON='invalid projection'
+    return 1
+  }
+  [ "${#entries[@]}" -eq 7 ] && [ "${entries[6]}" = OFFSCREEN_CONFIG_OK ] || {
+    OBS_CAPTURE_REASON='invalid projection'
+    return 1
+  }
+  # Byte equality rejects an unterminated last field.
+  printf '%s\0' "${entries[@]}" | cmp -s - "$file" || {
+    OBS_CAPTURE_REASON='invalid projection'
+    return 1
+  }
+  unset 'entries[6]'
+  # Six entries containing each of six distinct literals once: nothing extra, duplicate or altered.
+  for want in "${expected[@]}"; do
+    found=0
+    for entry in "${entries[@]}"; do [ "$entry" != "$want" ] || found=$((found + 1)); done
+    [ "$found" -eq 1 ] || {
+      OBS_CAPTURE_REASON='invalid projection'
+      return 1
+    }
+  done
+  OBS_PROJECTION=("${entries[@]}")
+}
+
+# Fills OBS_PROJECTION or leaves it empty. Without any observability configuration nothing runs.
+observability_projection() {
+  local path selected=0
+  for path in .env.observability.ports .env.observability.grafana .offscreen-dev-runtime/observability; do
+    if [ -e "$ROOT/$path" ] || [ -L "$ROOT/$path" ]; then selected=1; fi
+  done
+  [ "$selected" -eq 1 ] || return 0
+  trap observability_scratch_remove EXIT
+  observability_capture || {
+    if [ -n "$OBS_CAPTURE_REASON" ]; then
+      echo "dev: observability export is off (optional telemetry was not admitted: $OBS_CAPTURE_REASON); starting without it" >&2
+    else
+      echo "dev: observability export is off (optional telemetry was not admitted); starting without it" >&2
+    fi
+  }
+  # Removed here: the final exec would never run the trap.
+  observability_scratch_remove
+  trap - EXIT
+}
+
+# Only immediately before the final exec of an application.
+observability_export() {
+  local entry
+  for entry in "${OBS_PROJECTION[@]}"; do export "${entry%%=*}=${entry#*=}"; done
+}
+
 # Validate one role (and its identity) in a subshell so nothing is exported into the caller.
 admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>"; }
 
 check_play_services() {
   local service state
@@ -307,6 +551,7 @@ run_dev_apps() {
 
 run_worker() {
   local temporal_id
+  observability_projection
   load_role worker
   temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
   # Pinned versioning: new Runs need a current deployment version, which exists only once the
@@ -321,6 +566,7 @@ run_worker() {
     echo "dev: could not set the current Worker deployment version" >&2
   ) &
   cd "$ROOT/apps/worker"
+  observability_export
   exec node dist/main.js
 }
 
@@ -350,7 +596,8 @@ case "$action" in
       redis) setup_usage='setup <port>' ;;
       temporal) setup_usage='setup <port> <ui-port>' ;;
       objects) setup_usage='setup <port>' ;;
-      *) refuse "usage: dev.sh service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>" ;;
+      observability) setup_usage='setup <otlp-port> <grafana-port>' ;;
+      *) refuse "usage: dev.sh service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>" ;;
     esac
     shift
     action="${1:-}"
@@ -358,11 +605,12 @@ case "$action" in
     case "$action" in
       setup)
         want=1
-        [ "$service" != temporal ] || want=2
+        case "$service" in temporal|observability) want=2 ;; esac
         [ "$#" -eq "$want" ] || refuse "usage: dev.sh service $service $setup_usage"
         exec node "$ROOT/infra/development/config.mjs" setup-service "$service" "$@" ;;
       up|ps|logs|stop|restart)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh service $service $action"
+        [ "$service" != observability ] || { observability_action "$action"; exit 0; }
         # Port-collision admission is a start-time check only.
         admit_arg=""
         [ "$action" != up ] || admit_arg=admit
@@ -499,6 +747,7 @@ case "$action" in
     # `api-watch` is the development process: Node restarts it when a compiled file it loaded changes.
     arity 0 "$@"
     check_db
+    observability_projection
     load_role api
     # Local Admin is opt-in: only this child gets the Admin database password. -L also catches a
     # dangling link, which load_role then refuses. The cookie prefix is the checkout's project name.
@@ -511,6 +760,7 @@ case "$action" in
     [ "$action" != api-watch ] \
       || entry=(--watch --watch-preserve-output --import "$ROOT/infra/development/check-db-before-start.mjs" "${entry[@]}")
     cd "$ROOT/apps/api"
+    observability_export
     exec node "${entry[@]}" ;;
   api-dev)
     # The API alone, with its workspace dependencies rebuilt on edit.
@@ -518,6 +768,14 @@ case "$action" in
     check_db
     admit api
     watch_apps --filter=@offscreen/api ;;
+  observability-client)
+    # Private child of observability_projection: stdout carries only the final projection.
+    arity 0 "$@"
+    observability_roles
+    load_role observabilityActivation
+    observability_custody activate
+    [ "${OBS_STATUSES[0]}" = running ] || refuse "the observability collector is not running"
+    exec node "$ROOT/infra/development/config.mjs" emit observabilityClient ;;
   web)
     arity 0 "$@"
     for name in .env .env.local .env.development .env.development.local; do
@@ -527,8 +785,10 @@ case "$action" in
     done
     admit web
     node "$ROOT/infra/development/config.mjs" ready >/dev/null || refuse "the host API is not ready; start it first: pnpm --filter @offscreen/api dev"
+    observability_projection
     load_role web
     cd "$ROOT/apps/web"
+    observability_export
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
     refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api-dev|api-start|api-watch|check-db|web|service|play|admin" ;;

@@ -54,7 +54,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - max by (job, instance) (timestamp(nodejs_eventloop_utilization_ratio{job=~\"game-api|game-web\"}))",
+          "expr": "time() - max by (job, instance) (timestamp(nodejs_eventloop_utilization_ratio))",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"

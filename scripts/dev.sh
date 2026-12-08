@@ -11,6 +11,7 @@
 #   api-start        one API process, no watching
 #   api-watch | web  one application process, started by `dev`
 #   check-db         refuse unless this checkout's PostgreSQL is the healthy one
+#   service observability <setup|up|ps|logs|stop|restart>   optional local telemetry group; qualification only, native proof NOT RUN
 #   admin setup <email> | admin disable   turn local account administration on or off for the API
 set -euo pipefail
 

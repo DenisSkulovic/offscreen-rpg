@@ -39,9 +39,9 @@ NOT RUN: live mode, a real Story Play activity during shutdown, API image build,
 
 Turbo caching is off in the watch loop, so every edit re-runs the incremental `tsc` of every upstream package. That is most of the 14 to 17 s.
 
-## Merging with GAME-OBS-04
+## Join with GAME-OBS-04
 
-`change/game-obs-04-collector-convergence` is not on `main` and conflicts in `scripts/dev-actions.sh` and `scripts/dev.sh`. Whichever lands second keeps its `observability_projection` and `observability_export` calls in all three launches: `run_worker()`, the `api-start|api-watch` case and `web`.
+`main` at `ca928f2a9` was merged in first. The optional telemetry calls are in all three launches: `run_worker()`, `api-start|api-watch` and `web`. On the merged tree: launcher, observability custody and image source tests 95/95 PASS; one scripted start, shared-package edit and Ctrl-C PASS, with observability not configured.
 
 ## CI
 

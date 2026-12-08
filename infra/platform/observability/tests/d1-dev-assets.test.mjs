@@ -340,9 +340,12 @@ test('credential scopes, native users and native Grafana authentication are exac
       GF_ANALYTICS_REPORTING_ENABLED: 'false',
       GF_AUTH_ANONYMOUS_ENABLED: 'false',
       GF_AUTH_LOGIN_COOKIE_NAME: `grafana_${spec.project}`,
-      GF_METRICS_BASIC_AUTH_PASSWORD__FILE: SECRET_PATH,
+      // `compose config` re-escapes the literal `$` of Grafana's file provider.
+      GF_METRICS_BASIC_AUTH_PASSWORD: `$$__file{${SECRET_PATH}}`,
       GF_METRICS_BASIC_AUTH_USERNAME: 'offscreen-metrics',
       GF_METRICS_ENABLED: 'true',
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: 'false',
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true',
       GF_SECURITY_ADMIN_PASSWORD: `fixture-admin-password-${spec.dir}`,
       GF_SECURITY_ADMIN_USER: `fixture-admin-${spec.dir}`,
       GF_SERVER_ROOT_URL: `http://127.0.0.1:${spec.GRAFANA_PORT}`,
@@ -517,12 +520,25 @@ test('queries select only actual families and jobs, without trace or RED placeho
     '${job:regex}',
     'collector',
     scrapeJobs.join('|'),
-    'game-api|game-web',
   ]);
-  assert.ok(
-    read(`${DEV}/collector.yaml`).includes('"^(game-api|game-web)$"'),
-    'application jobs are the admitted services',
+  // Applications are discovered from the runtime metric itself, so a new one
+  // needs no dashboard edit.
+  const [overview, runtime] = all;
+  assert.equal(
+    overview.panels[0].targets[0].expr,
+    'time() - max by (job, instance) (timestamp(nodejs_eventloop_utilization_ratio))',
   );
+  const jobVariable = runtime.templating.list[0];
+  for (const query of [jobVariable.query, jobVariable.definition]) {
+    assert.equal(
+      query,
+      'label_values(nodejs_eventloop_utilization_ratio, job)',
+    );
+  }
+  assert.equal(jobVariable.allValue, '.*');
+  for (const value of strings(all)) {
+    assert.doesNotMatch(value, /game-/, 'no hardcoded application job');
+  }
 
   const text = all.flatMap((d) => [
     d.title,

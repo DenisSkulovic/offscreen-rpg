@@ -42,8 +42,8 @@
           "type": "prometheus",
           "uid": "offscreen-metrics"
         },
-        "query": "label_values(nodejs_eventloop_utilization_ratio{job=~\"game-api|game-web\"}, job)",
-        "definition": "label_values(nodejs_eventloop_utilization_ratio{job=~\"game-api|game-web\"}, job)",
+        "query": "label_values(nodejs_eventloop_utilization_ratio, job)",
+        "definition": "label_values(nodejs_eventloop_utilization_ratio, job)",
         "refresh": 1,
         "includeAll": true,
         "allValue": ".*",

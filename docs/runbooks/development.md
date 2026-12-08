@@ -103,7 +103,7 @@ The distro is derived from `wslpath -w /`; `WSL_DISTRO_NAME` is not used. Labels
 Limits you should know:
 
 * The opaque tree, the hash rule and the `/mnt/wsl/docker-desktop` probe are observed Docker Desktop internals on one version (client 29.9.3, Compose 5.7.0), not an upstream API or contract. A Docker Desktop change may make the check refuse.
-* Inode replacement: rewriting a bound file by rename (for example `postgres-init.sh` or `users.acl`, or `git checkout` of them) gives a new inode, and the verifier then refuses your own container (fail closed). Recovery is a deliberate owner recreate. The launcher never repairs, adopts, deletes or recreates automatically after a failed verification.
+* Inode replacement is detected only for form 3, which is the only form that exposes an inode to compare. There, rewriting a bound file by rename (for example `postgres-init.sh` or `users.acl`, or `git checkout` of them) gives a new inode, and the verifier then refuses your own container (fail closed). Forms 1 and 2 are matched by exact path, so a file replaced at the same path is accepted; Docker Desktop reports form 2 on this machine. Ownership, project, mount destination and path checks apply to all forms. Recovery from a refusal is a deliberate owner recreate. The launcher never repairs, adopts, deletes or recreates automatically after a failed verification.
 * Native proof D4-G02 is PARTIAL (2026-12-05, two disposable fixtures): opaque and UNC sources, refusals, isolation and PostgreSQL/Redis/Temporal start passed; `service redis stop` returned exit 1 (uninvestigated), the watcher was not proven and credential-rewrite coverage is incomplete. DEV-04/05/07 are not fully qualified. See the archived DEV-D01-08 PROOF.
 
 ## Failure rules
