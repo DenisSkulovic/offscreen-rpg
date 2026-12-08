@@ -101,6 +101,13 @@ No other part of a result is reported: no id, failure code, block or refusal rea
 completed; read `outcome` for what it decided. A cancellation that surfaces as some other error
 is recorded as failed. A callback that throws is ignored.
 
+**Limits.**
+
+- A hold that stays held is reported once, by the `closeFinance` that returned it; later
+  reconcile passes do not report it again. No record does not mean nothing is held.
+- A hold the reconciler classifies itself appears only in `attemptsClosed`, without its reason.
+- Records carry no attempt, story or execution identifier, so they cannot be tied to one attempt.
+
 ## Development inspection
 
 `inspection/` is server only and for designated developers. `inspection/launch.ts` hooks into

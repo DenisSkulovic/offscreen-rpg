@@ -93,7 +93,7 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 | `story play attempt start failed; left to the reconciler` | The command was admitted, but the request could not start its Workflow. The Worker's reconciler retries; look for the Worker's `activity` records, and for `story play reconciliation of a row failed`. |
 | `redis connection error` | An API Redis connection failed. It repeats on every reconnect attempt, so count it as an outage in progress, not as separate faults. Live progress hints and previews may stop; reload to read the current state. |
 
-Held settlements and reconciliation, in Explore with Loki (**not verified** against a running Loki):
+Held settlements and reconciliation, in Explore with Loki. **Not verified:** neither these queries against a running Loki nor delivery of the outcome, reason and count fields from a running Worker.
 
 ```logql
 {service_name="game-worker"} |= "activity completed" | activity="closeFinance" | outcome="held"
@@ -104,8 +104,10 @@ sum(sum_over_time({service_name="game-worker"} |= "activity completed" | activit
 {service_name="game-worker"} |~ "story play reconciliation of a row failed|activity failed"
 ```
 
-- A hold is reported when `closeFinance` returns it. A hold that stays held is not reported again: reconcile counts only `holdsResolved`, and its `attemptsClosed` mixes `held` with `failed_known`. No data therefore does not mean nothing is held.
-- `failed` counts rows that threw in one pass; the same row can fail again in the next pass, so a sum is not a number of broken rows. No record names the story or attempt.
+- A hold is reported when `closeFinance` returns it. A hold that stays held is not reported again: reconcile counts only `holdsResolved`. No data therefore does not mean nothing is held.
+- A hold the reconciler classifies itself has no record or reason of its own; it is part of `attemptsClosed`, which mixes `held` with `failed_known`.
+- `failed` counts rows that threw in one pass; the same row can fail again in the next pass, so a sum is not a number of broken rows.
+- There is no per-attempt correlation yet: no record names the story or attempt. To investigate one, use the database or Temporal history.
 - A pass that cannot run at all is `activity failed` with `activity="reconcile"` and no counts.
 
 ## Stale, absent, zero and off
