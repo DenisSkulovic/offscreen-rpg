@@ -1,6 +1,6 @@
 # DEV-03A | Retire dependency-cruiser historical package blacklist
 
-Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `d6764df99f` independently accepted by ChatGPT on 2026-12-08. Squash-joined to `main` at `JOIN_SHA` (candidate d6764df99).
+Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `d6764df99f` independently accepted by ChatGPT on 2026-12-08. Squash-joined to `main` at `6168acd4f` (candidate d6764df99).
 
 ## Outcome
 
