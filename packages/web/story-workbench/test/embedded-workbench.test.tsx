@@ -1,0 +1,333 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EmbeddedWorkbench } from '../src';
+import { server } from './server';
+
+const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
+const id = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const STORY = id(1);
+const OTHER_STORY = id(9);
+const LATEST = id(2);
+const OLDER = id(4);
+
+const entry = (attemptId: string, attemptOrdinal: number) => ({
+  admissionId: id(100 + attemptOrdinal),
+  purpose: 'opening',
+  attemptId,
+  attemptOrdinal,
+  status: 'published',
+  publicationSequence: null,
+});
+
+const manifest = (storyId: string, attemptId: string) => ({
+  storyId,
+  phase: 'completed',
+  revision: 'r1',
+  cursor: 'c0',
+  selected: {
+    ...entry(attemptId, attemptId === LATEST ? 2 : 1),
+    startState: null,
+    heldReason: null,
+    failureCode: null,
+  },
+  attempts: [entry(LATEST, 2), entry(OLDER, 1)],
+  attemptsTruncated: false,
+  sections: {
+    steps: { state: 'available', count: 1 },
+    effects: { state: 'unavailable', coverage: 'not recorded' },
+  },
+});
+
+const page = (stepId: string) => ({
+  steps: [
+    {
+      ordinal: 1,
+      stepId,
+      logicalAttemptId: 'l',
+      turnId: 't',
+      parentEffectKey: null,
+      status: 'answer',
+      reason: null,
+      createdAt: '2026-12-07T00:00:00.000Z',
+      dispatchedAt: null,
+      terminalAt: null,
+    },
+  ],
+  effects: [],
+  cursor: 'c1',
+  more: false,
+});
+
+class FakeEventSource extends EventTarget {
+  static opened: FakeEventSource[] = [];
+  static open = () => FakeEventSource.opened.filter((one) => !one.closed);
+  closed = false;
+  constructor(readonly url: string) {
+    super();
+    FakeEventSource.opened.push(this);
+  }
+  close() {
+    this.closed = true;
+  }
+  send(frame: object) {
+    act(() => {
+      this.dispatchEvent(
+        new MessageEvent('message', { data: JSON.stringify(frame) }),
+      );
+    });
+  }
+  ready() {
+    this.send({
+      type: 'ready',
+      protocol: 1,
+      tier: 'dev',
+      owner: OWNER_TAG,
+      storyId: STORY,
+    });
+  }
+  fail() {
+    act(() => {
+      this.dispatchEvent(new Event('error'));
+    });
+  }
+}
+
+/** What the fake API answers; a test changes it between reads. */
+let api: { status: number; stepId: string };
+let requests: string[];
+
+const refuse = () =>
+  HttpResponse.json(
+    { status: api.status, code: 'nope' },
+    { status: api.status },
+  );
+
+beforeEach(() => {
+  api = { status: 200, stepId: 'step-one' };
+  requests = [];
+  FakeEventSource.opened = [];
+  vi.stubGlobal('EventSource', FakeEventSource);
+  server.events.on('request:start', ({ request }) => {
+    requests.push(`${request.method} ${new URL(request.url).pathname}`);
+  });
+  server.use(
+    http.get('*/api/dev/stories/:story/workbench', ({ params, request }) => {
+      if (api.status !== 200) return refuse();
+      const attempt = new URL(request.url).searchParams.get('attempt');
+      return HttpResponse.json(
+        manifest(String(params.story), attempt ?? LATEST),
+      );
+    }),
+    http.get(
+      '*/api/dev/stories/:story/attempts/:attempt/events',
+      ({ params }) => {
+        if (api.status !== 200) return refuse();
+        const suffix = params.attempt === OLDER ? '-older' : '';
+        const story = params.story === OTHER_STORY ? 'other-' : '';
+        return HttpResponse.json(page(`${story}${api.stepId}${suffix}`));
+      },
+    ),
+  );
+});
+
+afterEach(() => {
+  server.events.removeAllListeners();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  window.localStorage.clear();
+  window.happyDOM.setViewport({ width: 1024 });
+});
+
+declare global {
+  interface Window {
+    happyDOM: { setViewport(viewport: { width: number }): void };
+  }
+}
+
+/** Stands in for the player: its count is lost if it is ever remounted. */
+function Player() {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount(count + 1)}>turns {count}</button>;
+}
+
+function open(storyId: string | undefined) {
+  const client = new QueryClient();
+  const view = (story: string | undefined) => (
+    <QueryClientProvider client={client}>
+      <EmbeddedWorkbench storyId={story} ownerTag={OWNER_TAG}>
+        <Player />
+      </EmbeddedWorkbench>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(view(storyId));
+  return {
+    client,
+    show: (story: string | undefined) => rerender(view(story)),
+  };
+}
+
+const click = (name: string) =>
+  userEvent.click(screen.getByRole('button', { name }));
+const cached = (client: QueryClient) => client.getQueryCache().getAll().length;
+const row = (text: string | RegExp = /step-one/) => screen.findByText(text);
+const noRow = () =>
+  expect(screen.queryByText(/step-one/)).not.toBeInTheDocument();
+
+describe('EmbeddedWorkbench', () => {
+  it('keeps the center mounted and inspects nothing until a panel opens', async () => {
+    const { show } = open(undefined);
+    await click('turns 0');
+    expect(
+      screen.queryByRole('button', { name: 'Agent execution' }),
+    ).not.toBeInTheDocument();
+
+    show(STORY);
+    expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
+    expect(requests).toEqual([]);
+    expect(FakeEventSource.opened).toHaveLength(0);
+
+    await click('Documents');
+    expect(screen.getByText(/Document evidence is unavailable/)).toBeVisible();
+    await click('Agent execution');
+    expect(await row()).toBeVisible();
+    expect(FakeEventSource.open()).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
+    expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
+  });
+
+  it('closes the stream and forgets what was read when both panels close', async () => {
+    const { client } = open(STORY);
+    await click('Agent execution');
+    expect(await row()).toBeVisible();
+    await click('Agent execution');
+    noRow();
+    expect(FakeEventSource.open()).toHaveLength(0);
+    await waitFor(() => expect(cached(client)).toBe(0));
+  });
+
+  it('removes panels and data on a refusal and leaves the center alone', async () => {
+    const { client } = open(STORY);
+    await click('turns 0');
+    await click('Documents');
+    await click('Agent execution');
+    expect(await row()).toBeVisible();
+
+    api.status = 404;
+    FakeEventSource.open()[0]!.fail();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Agent execution' }),
+      ).not.toBeInTheDocument(),
+    );
+    noRow();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
+    expect(FakeEventSource.open()).toHaveLength(0);
+    await waitFor(() => expect(cached(client)).toBe(0));
+  });
+
+  it('drops the previous story when the story changes', async () => {
+    const { client, show } = open(STORY);
+    await click('Agent execution');
+    expect(await row(/\. step-one/)).toBeVisible();
+    show(OTHER_STORY);
+    expect(screen.queryByText(/\. step-one/)).not.toBeInTheDocument();
+    expect(await row(/other-step-one/)).toBeVisible();
+    expect(FakeEventSource.open()).toHaveLength(1);
+    expect(FakeEventSource.open()[0]!.url).toContain(OTHER_STORY);
+    await waitFor(() =>
+      expect(
+        client
+          .getQueryCache()
+          .getAll()
+          .filter((query) => query.queryKey[2] === STORY),
+      ).toHaveLength(0),
+    );
+  });
+
+  it('hides everything after a lost stream until a re-read succeeds', async () => {
+    open(STORY);
+    await click('Agent execution');
+    expect(await row()).toBeVisible();
+    FakeEventSource.open()[0]!.ready();
+
+    api.status = 500;
+    FakeEventSource.open()[0]!.fail();
+    noRow();
+    expect(await screen.findByRole('alert')).toBeVisible();
+    noRow();
+
+    api.status = 200;
+    await click('Try again');
+    expect(await row()).toBeVisible();
+  });
+
+  it('keeps a picked attempt when updates arrive', async () => {
+    open(STORY);
+    await click('Agent execution');
+    expect(await row()).toBeVisible();
+    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    expect(await row(/step-one-older/)).toBeVisible();
+
+    const stream = FakeEventSource.open()[0]!;
+    stream.ready();
+    api.stepId = 'changed';
+    stream.send({ type: 'changed' });
+    expect(await row(/changed-older/)).toBeVisible();
+    expect(screen.getByRole('combobox')).toHaveValue(OLDER);
+  });
+
+  it('polls without a stream and re-reads rows that changed in place', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open(STORY);
+    act(() => {
+      screen.getByRole('button', { name: 'Agent execution' }).click();
+    });
+    expect(await row()).toBeVisible();
+    // The manifest is identical; only the row differs.
+    api.stepId = 'rewritten';
+    await act(() => vi.advanceTimersByTimeAsync(15_500));
+    expect(await row(/rewritten/)).toBeVisible();
+  });
+
+  it('treats a silent stream as lost, and a heartbeat keeps it alive', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open(STORY);
+    act(() => {
+      screen.getByRole('button', { name: 'Agent execution' }).click();
+    });
+    const stream = FakeEventSource.open()[0]!;
+    stream.ready();
+    expect(await row()).toBeVisible();
+
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    stream.send({ type: 'heartbeat' });
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.getByText(/Live: live/)).toBeVisible();
+
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    expect(await screen.findByText(/Live: unavailable/)).toBeVisible();
+    expect(stream.closed).toBe(false);
+    stream.send({ type: 'heartbeat' });
+    expect(await screen.findByText(/Live: live/)).toBeVisible();
+  });
+
+  it('shows one side panel at a time on a narrow screen', async () => {
+    window.happyDOM.setViewport({ width: 500 });
+    open(STORY);
+    await click('turns 0');
+    await click('Documents');
+    await click('Agent execution');
+    expect(screen.getAllByRole('complementary')).toHaveLength(1);
+    expect(
+      screen.getByRole('complementary', { name: 'Agent execution' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
+    expect(FakeEventSource.open()).toHaveLength(1);
+  });
+});
