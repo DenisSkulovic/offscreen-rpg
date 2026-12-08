@@ -1,6 +1,6 @@
 # DEV-02C | Remove redundant ESLint web restriction blocks
 
-Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `a433cf550c2aa72300c9cd250ee287959c4ecef3` independently accepted by ChatGPT on 2026-12-08. Squash-joined to `main` at `<JOIN_SHA>` (candidate a433cf550).
+Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `a433cf550c2aa72300c9cd250ee287959c4ecef3` independently accepted by ChatGPT on 2026-12-08. Squash-joined to `main` at `c8bb014b43d36b7864efdef11d123defe333a0db` (candidate a433cf550).
 
 ## Outcome
 
