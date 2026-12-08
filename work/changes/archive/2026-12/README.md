@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [DEV-06B](other/2026-12-09--dev-06b-node-debugger/CHANGE.md) — Done at source scope (2026-12-09); shared Node attach debugger configuration; candidate ACCEPT `10788f00f`; Cursor process-picker attach and TypeScript breakpoints NOT RUN.
 - [GAME-OBS-06B](other/2026-12-09--game-obs-06b-aborted-requests/CHANGE.md) — SOURCE JOINED at `830888920` (2026-12-09); Candidate ACCEPT `693693c06`; unfinished HTTP responses logged as `request aborted`; separate Overview series; Collector probe PASS; D2 HTTP specimen retained in the design area; Loki query and Grafana panel NOT RUN.
 - [GAME-OBS-06A](other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md) — SOURCE JOINED at `724ec4319` (2026-12-09); log-derived HTTP and gameplay panels on the Grafana Overview; candidate ACCEPT `7248589ca`; synthetic Loki specimen PASS; Grafana rendering, real application delivery and query cost NOT RUN.
 - [DEV-06A](other/2026-12-09--dev-06a-typescript-sourcemaps/CHANGE.md) — Done at source scope (2026-12-09); Node preset `sourceMap`; API image strips first-party dist maps with `node_modules` prune; candidate ACCEPT `d7cf7e6ea`; joined `main` at `d3b36b86f`.
