@@ -4,6 +4,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
+[DWB-D01 E3 construction draft](open/story-workbench/README.md): independently defended; owner ratification, packet readiness and commission pending.
+
 [DOM-D01 E3 construction draft](open/story-play-reconstruction/README.md): corrected author candidate under focused review; parallel planning only, no ratification, Ready status or commission.
 
 [GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability, on `main` for provisional local development use (2026-12-08); 01–03 and GAME-OBS-04 done at source scope; 04 open, joint G1–G4 not passed; D2/R separate.

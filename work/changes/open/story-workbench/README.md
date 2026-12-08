@@ -1,0 +1,9 @@
+# DWB-D01 E3 | Embedded workbench construction
+
+**Standing:** draft construction plan for defended E3; owner ratification, independent readiness and commission pending. Not dispatch authority. [Design](../../../designs/open/story-workbench/E3-CANDIDATE.md), [independent pass 01](../../../designs/open/story-workbench/committee/pass-01.md), reviewed candidate `f3906232293f444bbe3b204d263a75bb77eb2e2c` (dossier blob `62695b3423260414c03042456ebd77303cb2a984`). Plan source baseline `e089913eb3f11b6eb82f20dd0558d3303fced970`. The only intervening commit changes an unrelated committee receipt.
+
+| Change | Outcome | Source gate |
+| --- | --- | --- |
+| [DWB-E3-01](dwb-e3-01-embedded-workbench/CHANGE.md) | Embedded developer shell and physically excluded release UI/HTTP implementation | Ratification, readiness, commission; existing W6-10 metadata interfaces; separate source waves in TASKS |
+
+Proposed integration branch `implementation/story-workbench`, cut from main containing owner-ratified E3 and accepted packet. Change branch `change/dwb-e3-01-embedded-workbench`, sibling worktree. Coordinator checks local worktree/dirty paths and active custody; these are not visible to ChatGPT. Shared DEV-WATCH, INFRA, UI, W6-10 and DOM-D01 paths require coordination. No duplicate W6-10 Change: [W6-10](../wave-vi-first-playable/w6-10-workbench/CHANGE.md) owns document/context/usage/detail reads and stream qualification. Its existing metadata DTO is the shell's starting contract; each later safe DTO is integrated by its owning W6-10 task without an E3 redesign. E3 does not mark the complete Workbench done. No paid calls, migration, grant, deployment, actual owner data, preview activation or unrelated rewrites. Heavy browser and artifact checks use owned disposable resources, not the primary development stack.
