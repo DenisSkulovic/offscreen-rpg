@@ -68,7 +68,7 @@
 
 **GAME-OBS-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06b-aborted-requests/CHANGE.md), owner source join 2026-12-09; accepted candidate `693693c06`. Aborted HTTP requests logged as `request aborted`; Loki query and Grafana panel NOT RUN.
 
-**GAME-OBS-08A:** [compact Change](game-obs-08a-api-request-traces/CHANGE.md), commissioned 2026-12-09. API request spans in Tempo and log-to-trace navigation; source candidate with review corrections applied; development deployment only; Grafana link not clicked.
+**GAME-OBS-08A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-08a-api-request-traces/CHANGE.md), owner source join 2026-12-09; accepted candidate `5b1552ec7`. API request traces in Tempo and log-to-trace links, development deployment only; abort delivery to Loki, Grafana link, overhead and storage growth NOT RUN.
 
 **GAME-OBS-07B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-07b-http-route-diagnostics/CHANGE.md), owner source join 2026-12-09; accepted candidate `69c656940`. Route templates on API request metrics and logs, route panels and recent 5xx records; Grafana rendering and the running API NOT RUN.
 

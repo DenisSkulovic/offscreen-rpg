@@ -1,16 +1,16 @@
 # GAME-OBS-08A | Local API request traces and log-to-trace navigation
 
-**State: SOURCE CANDIDATE, focused review corrections applied.** Compact direct Change. Not joined to `main`.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `5b1552ec7`, zero blocking findings; squash-joined to `main`. Operational verification below is outstanding.
 
 ## Authority
 
 Owner commission 2026-12-09, compact direct Change within the GRAF-D01 D2 direction. Baseline `73b06687c8561cd7535622fa013e70ec7c43b757`, with `main` `8eade340f` (repository formatting and ESLint corrections) merged in before review. Branch `change/game-obs-08a-api-traces`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-08a`. No paid call, no new dependency or service, no change to the owner's primary checkout or running stack.
 
-The explicit OpenTelemetry API was selected over automatic HTTP instrumentation, which records an abandoned request as a 200, exports unsafe metadata and lost request logs ([specimen](../../../../work/designs/open/grafana-observability/specimens/d2-http/README.md)).
+The explicit OpenTelemetry API was selected over automatic HTTP instrumentation, which records an abandoned request as a 200, exports unsafe metadata and lost request logs ([specimen](../../../../../../work/designs/open/grafana-observability/specimens/d2-http/README.md)).
 
 ## Outcome
 
-In the `development` deployment the API makes one server span per request, admits only that span, and exports it through the Collector to Tempo; request records carry its IDs and Grafana links them to it. The [platform contract](../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../docs/runbooks/development-observability.md#request-traces) its use.
+In the `development` deployment the API makes one server span per request, admits only that span, and exports it through the Collector to Tempo; request records carry its IDs and Grafana links them to it. The [platform contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../../../docs/runbooks/development-observability.md#request-traces) its use.
 
 **OBS-02:** its span admission is inside `agent-tracing.ts` on its unmerged branch and tied to Phoenix, so nothing was available to reuse. This Change adds a generic drop-only processor in `startup.ts`, which OBS-02 does not edit. Whichever joins second may share it. Phoenix registration, Temporal propagation and agent instrumentation are untouched.
 
@@ -18,7 +18,7 @@ In the `development` deployment the API makes one server span per request, admit
 
 ## Rollout
 
-Stop the API, run `pnpm dev:service observability restart`, then start the API. An older Collector drops every log record of a traced request.
+Follow the [steps for mounted files](../../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files): stop the API and the observability group before pulling, start both afterwards, and check. A restart alone may leave a container on the old files. An older Collector drops every log record of a traced request.
 
 ## Focused review of `88b374088`
 
@@ -57,6 +57,15 @@ The table above and the fixture below are of `88b374088`, before the corrections
 - One mixed batch of 34 hand-built spans: the five valid ones arrived (resource, scope and schema extras removed), the 29 others did not. Logs: API with both IDs or none kept; one ID alone, and IDs from Worker or Web, dropped. No Collector warning or error.
 - Grafana loaded the derived field with `${__value.raw}` and read a trace through its Tempo datasource.
 - Export off: no spans or IDs. Unreachable Collector: the same responses and logs; shutdown took 9 ms refused and 3.0 s unanswered, the export timeout.
+
+## Outstanding operational verification
+
+None of these has been run:
+
+- the corrected `request aborted` records, with their IDs, arriving in Loki;
+- the **Open trace** link used in Grafana;
+- request tracing overhead;
+- Tempo storage growth.
 
 ## Limits
 

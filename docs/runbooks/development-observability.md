@@ -50,6 +50,18 @@ pnpm dev:service observability restart
 - `up` never pulls (`--pull never`). If an image is missing, pull the exact digest named in `compose.observability.yaml` yourself.
 - Before a `git pull`, checkout or merge that can replace mounted configuration, dashboard or rule files, run `stop` while the group is still verifiably yours.
 
+## Pulling changes to mounted files
+
+The containers read their configuration, dashboard and rule files from this checkout. To take a change to any of them:
+
+1. Stop the applications (Ctrl-C on `pnpm dev`). The dev watcher can otherwise restart them on new code while the containers still run the old files.
+2. Run `pnpm dev:service observability stop`.
+3. Pull.
+4. Run `pnpm dev:service observability up`, then start `pnpm dev`.
+5. Check that the change took effect.
+
+Starting again is not proof that it did. On this machine a container [may keep the old file content until it is recreated](#recovery-and-refusals), and `up` or `restart` does not recreate a container because a mounted file changed. If the old behaviour remains, stop there: no supported command recreates the group. Keep the volumes and ask the owner to authorize recreating your own containers.
+
 ## Signing in to Grafana
 
 Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up. The user is `admin`; the generated password is `GF_SECURITY_ADMIN_PASSWORD` in `.env.observability.grafana` at the checkout root.
@@ -111,7 +123,7 @@ Each API request is one trace with one span: method, route template, status and 
 - To find abandoned requests in Tempo: `{ span.offscreen.http.outcome = "aborted" }`.
 - A trace can be fetched by ID within seconds; Tempo's search may lag behind it.
 
-After pulling the change that added traces, stop the API, run `pnpm dev:service observability restart`, then start the API. An older Collector drops **every** log record of a traced request, and has nowhere to put the spans. Grafana reads the log-to-trace link when it starts, which the same restart covers.
+Taking the change that added traces needs the [steps for mounted files](#pulling-changes-to-mounted-files). An older Collector drops **every** log record of a traced request and has nowhere to put the spans, and an older Grafana has no **Open trace** link. To check: call the API, then find its `request completed` record in Loki with the link beside `trace_id`.
 
 **Seen** (2026-12-09): traces read back from a throwaway pinned Tempo by ID, and their records from Loki, fed by the built API code; the link's configuration loaded by a throwaway pinned Grafana. **Not verified:** the link clicked in Grafana, either query above in a running Grafana, and traces from the running applications.
 
@@ -119,7 +131,7 @@ After pulling the change that added traces, stop the API, run `pnpm dev:service 
 
 **HTTP panels** read the API's request duration histogram in Prometheus (`http_server_request_duration_seconds_count`, `_sum` and `_bucket`; labels `http_request_method`, `http_response_status_code`, `offscreen_http_outcome` and, for a listed route, `http_route`). The aggregate panels count health probes, streams and ordinary requests together.
 
-The Collector reads its configuration when it starts. After pulling a change to `dev/collector.yaml`, run `pnpm dev:service observability restart` before restarting the API: an older Collector drops every request metric that has a route.
+A change to `dev/collector.yaml` needs the [steps for mounted files](#pulling-changes-to-mounted-files): an older Collector drops every request metric that has a route.
 
 | Panel | What it shows |
 | ----- | ------------- |
