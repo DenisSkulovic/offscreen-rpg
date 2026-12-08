@@ -1,7 +1,12 @@
 'use client';
 
 import { type ReactNode, type Ref, useSyncExternalStore } from 'react';
-import { Button } from '@offscreen/design-system';
+import {
+  Button,
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from '@offscreen/design-system';
 
 export type PanelName = 'documents' | 'agent';
 export type OpenPanels = Record<PanelName, boolean>;
@@ -14,6 +19,18 @@ const ELEMENT_IDS: Record<PanelName, string> = {
   documents: 'workbench-documents',
   agent: 'workbench-agent',
 };
+
+const RESIZE_LABELS: Record<PanelName, string> = {
+  documents: 'Resize documents panel',
+  agent: 'Resize agent execution panel',
+};
+
+// The panel library sets these as inline styles, hence the `!`.
+/** Panels on top of each other, each as tall as its content, the center last. */
+const STACKED =
+  'flex-col! *:data-panel:flex-none! [&>#workbench-center-panel]:order-last';
+/** With nothing to drag, touch scrolling and zooming stay as on any page. */
+const NORMAL_TOUCH = 'touch-auto!';
 
 const NARROW_QUERY = '(max-width: 1023px)';
 
@@ -47,22 +64,39 @@ export type WorkbenchLayoutProps = {
 };
 
 /**
- * The center keeps the same place in the tree whatever the panels do, so React never
- * remounts it.
+ * Narrow and wide screens use the same elements, and the center keeps the same place among
+ * them whatever the side panels do, so React never remounts it. The group is as tall as
+ * its content and the center does not clip, so the page scrolls as it does without panels.
  */
 export function WorkbenchLayout({ center, panels }: WorkbenchLayoutProps) {
+  const narrow = panels?.narrow ?? false;
+  const resizable =
+    !!panels && !narrow && (panels.open.documents || panels.open.agent);
+  const touch = resizable ? '' : NORMAL_TOUCH;
+
   const side = (name: PanelName) =>
     panels?.open[name] && (
-      <aside
+      <ResizablePanel
         key={name}
-        id={ELEMENT_IDS[name]}
-        ref={panels.refs[name]}
-        aria-label={LABELS[name]}
-        className={
-          panels.narrow
-            ? 'order-first w-full p-2'
-            : 'w-80 shrink-0 overflow-auto p-2'
-        }
+        id={`${ELEMENT_IDS[name]}-panel`}
+        defaultSize="25%"
+        minSize="15%"
+      >
+        <aside
+          id={ELEMENT_IDS[name]}
+          ref={panels.refs[name]}
+          aria-label={LABELS[name]}
+          className="p-2"
+        />
+      </ResizablePanel>
+    );
+  const handle = (name: PanelName) =>
+    resizable &&
+    panels.open[name] && (
+      <ResizableHandle
+        key={`${name}-handle`}
+        aria-label={RESIZE_LABELS[name]}
+        withHandle
       />
     );
 
@@ -88,13 +122,27 @@ export function WorkbenchLayout({ center, panels }: WorkbenchLayoutProps) {
           ))}
         </div>
       )}
-      <div className={panels?.narrow ? 'flex flex-col' : 'flex items-start'}>
+      <ResizablePanelGroup
+        id="workbench-panels"
+        orientation="horizontal"
+        disabled={narrow}
+        className={`${touch} ${narrow ? STACKED : ''}`}
+        style={{ height: 'auto', overflow: 'visible' }}
+      >
         {side('documents')}
-        <div key="center" id="workbench-center" className="min-w-0 flex-1">
-          {center}
-        </div>
+        {handle('documents')}
+        <ResizablePanel
+          key="center"
+          id="workbench-center-panel"
+          minSize="30%"
+          className={touch}
+          style={{ overflow: 'visible' }}
+        >
+          <div id="workbench-center">{center}</div>
+        </ResizablePanel>
+        {handle('agent')}
         {side('agent')}
-      </div>
+      </ResizablePanelGroup>
     </div>
   );
 }

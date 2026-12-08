@@ -317,6 +317,54 @@ describe('EmbeddedWorkbench', () => {
     expect(await screen.findByText(/Live: live/)).toBeVisible();
   });
 
+  it('resizes the side panels with the keyboard around the same center', async () => {
+    // happy-dom does no layout, and the panel group waits for a non-zero width.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000);
+    open(STORY);
+    await click('turns 0');
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    await click('Documents');
+    await click('Agent execution');
+
+    const documents = screen.getByRole('separator', {
+      name: 'Resize documents panel',
+    });
+    expect(documents).toHaveAttribute('aria-valuenow', '25');
+    act(() => documents.focus());
+    await userEvent.keyboard('{ArrowRight}');
+    expect(documents).toHaveAttribute('aria-valuenow', '30');
+
+    // This separator reports the center, which is before it.
+    const agent = screen.getByRole('separator', {
+      name: 'Resize agent execution panel',
+    });
+    expect(agent).toHaveAttribute('aria-valuenow', '45');
+    act(() => agent.focus());
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(agent).toHaveAttribute('aria-valuenow', '40');
+
+    // Narrowing the window and widening it again keeps the center and the stream.
+    const resizeWindow = (width: number) =>
+      act(() => {
+        window.happyDOM.setViewport({ width });
+        window.dispatchEvent(new Event('resize'));
+      });
+    resizeWindow(500);
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('complementary')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
+    resizeWindow(1024);
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
+    expect(FakeEventSource.open()).toHaveLength(1);
+
+    await click('Documents');
+    await click('Agent execution');
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
+  });
+
   it('shows one side panel at a time on a narrow screen', async () => {
     window.happyDOM.setViewport({ width: 500 });
     open(STORY);
@@ -327,6 +375,7 @@ describe('EmbeddedWorkbench', () => {
     expect(
       screen.getByRole('complementary', { name: 'Agent execution' }),
     ).toBeVisible();
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
     expect(FakeEventSource.open()).toHaveLength(1);
   });
