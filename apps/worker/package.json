@@ -20,6 +20,7 @@
     "@offscreen/db": "workspace:*",
     "@offscreen/models": "workspace:*",
     "@offscreen/object-storage": "workspace:*",
+    "@offscreen/observability": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/temporal-payloads": "workspace:*",
     "@temporalio/client": "1.24.0",
