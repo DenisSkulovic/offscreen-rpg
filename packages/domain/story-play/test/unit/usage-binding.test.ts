@@ -608,7 +608,6 @@ test('Usage refuses a scripted lane that is not synthetic_only', () => {
     decideLane(facts: object, context: object): string | undefined;
   };
   const ctx = {
-    transport: 'scripted',
     ...ROUTE,
     priceDigest: 'a'.repeat(64),
   };
