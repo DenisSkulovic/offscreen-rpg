@@ -84,12 +84,14 @@ test('the Node preset emits external source maps without inline or declaration m
 test('the API image strips first-party dist source maps before the runtime stage', () => {
   assert.match(
     DOCKERFILES.api,
-    /find \.\/apps \.\/packages -path '\*\/dist\/\*' -name '\*\.js\.map' -type f -delete/,
+    /find \.\/apps \.\/packages[\s\S]*-type d -name node_modules -prune[\s\S]*-path '\*\/dist\/\*' -name '\*\.js\.map' -type f -exec rm -- \{\} \+/,
   );
   const turboBuild = DOCKERFILES.api.indexOf(
     'pnpm exec turbo run build --filter=@offscreen/api',
   );
-  const mapStrip = DOCKERFILES.api.indexOf("find ./apps ./packages -path '*/dist/*'");
+  const mapStrip = DOCKERFILES.api.indexOf(
+    'find ./apps ./packages',
+  );
   const runtimeCopy = DOCKERFILES.api.indexOf('COPY --from=build');
   assert.ok(turboBuild >= 0 && mapStrip > turboBuild && runtimeCopy > mapStrip);
 });
