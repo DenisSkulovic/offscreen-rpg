@@ -101,30 +101,74 @@ const ready = {
 };
 
 test('full compatible inventory preserves existing instance count', () => {
-  const result = ensureReleaseCnpg({ ...ready, resources: [compatibleNamespace(), compatibleCluster({ instances: 4 })],
-    fullAssessment: { operator: 'ready', namespace: 'compatible', cluster: 'ready', observedInstances: 4, refusals: [] },
-  }, { authorize: true });
+  const result = ensureReleaseCnpg(
+    {
+      ...ready,
+      resources: [compatibleNamespace(), compatibleCluster({ instances: 4 })],
+      fullAssessment: {
+        operator: 'ready',
+        namespace: 'compatible',
+        cluster: 'ready',
+        observedInstances: 4,
+        refusals: [],
+      },
+    },
+    { authorize: true },
+  );
   assert.equal(result.ok, true);
   assert.equal(result.expectedInstances, 4);
   assert.equal(result.mutated, false);
-  assert.deepEqual(result.actions.map(a => a.op), ['verify-operator', 'wait-cluster-ready']);
+  assert.deepEqual(
+    result.actions.map((a) => a.op),
+    ['verify-operator', 'wait-cluster-ready'],
+  );
 });
 
 test('full cold inventory previews native create-only operations', () => {
-  const result = ensureReleaseCnpg({ ...ready, fullAssessment: {
-    operator: 'absent', namespace: 'absent', cluster: 'absent', refusals: [],
-  } }, { authorize: true });
+  const result = ensureReleaseCnpg(
+    {
+      ...ready,
+      fullAssessment: {
+        operator: 'absent',
+        namespace: 'absent',
+        cluster: 'absent',
+        refusals: [],
+      },
+    },
+    { authorize: true },
+  );
   assert.equal(result.ok, true);
   assert.equal(result.mutated, false);
-  assert.deepEqual(result.actions.map(a => a.op),
-    ['apply-operator', 'create-namespace', 'create-cluster', 'wait-cluster-ready']);
+  assert.deepEqual(
+    result.actions.map((a) => a.op),
+    [
+      'apply-operator',
+      'create-namespace',
+      'create-cluster',
+      'wait-cluster-ready',
+    ],
+  );
 });
 
 test('projected, partial, and foreign observations refuse mutation preview', () => {
-  for (const probe of [ready, { ...ready, fullAssessment: {
-    operator: 'partial', namespace: 'absent', cluster: 'absent',
-    refusals: [{ id: 'operator-partial', detail: 'partial inventory' }],
-  } }, { ...ready, resources: [{ kind: 'Namespace', name: RELEASE_CNPG_NAMESPACE, labLabel: null }] }]) {
+  for (const probe of [
+    ready,
+    {
+      ...ready,
+      fullAssessment: {
+        operator: 'partial',
+        namespace: 'absent',
+        cluster: 'absent',
+        refusals: [{ id: 'operator-partial', detail: 'partial inventory' }],
+      },
+    },
+    {
+      ...ready,
+      resources: [
+        { kind: 'Namespace', name: RELEASE_CNPG_NAMESPACE, labLabel: null },
+      ],
+    },
+  ]) {
     const result = ensureReleaseCnpg(probe, { authorize: true });
     assert.equal(result.ok, false);
     assert.equal(result.mutated, false);
@@ -136,8 +180,15 @@ test('plan is read-only; mismatched manifest digest refuses', () => {
   const plan = planReleaseCnpg(ready, { run: helmRun });
   assert.equal(plan.readOnly, true);
   assert.deepEqual(plan.actions, []);
-  const result = ensureReleaseCnpg(ready, { authorize: true, operatorManifestSha256: 'a'.repeat(64) });
-  assert.ok(result.refusals.some(item => item.id === 'operator-manifest-sha-mismatch'));
+  const result = ensureReleaseCnpg(ready, {
+    authorize: true,
+    operatorManifestSha256: 'a'.repeat(64),
+  });
+  assert.ok(
+    result.refusals.some(
+      (item) => item.id === 'operator-manifest-sha-mismatch',
+    ),
+  );
 });
 test('release installer CLI validates structured render and actually executes', () => {
   const result = spawnSync(
@@ -173,4 +224,3 @@ test('release render guard rejects wrong pin, count and identity', () => {
   );
   assert.throws(() => assertReleaseClusterPin([], pin), /identity/);
 });
-

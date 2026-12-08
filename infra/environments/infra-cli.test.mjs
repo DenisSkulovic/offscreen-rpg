@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse, parseAllDocuments, stringify } from 'yaml';
@@ -877,15 +884,26 @@ test('parseInfraCliArgs rejects unknown commands, missing env, and positionals',
   assert.equal(parseInfraCliArgs(['plan']).ok, false);
   assert.equal(parseInfraCliArgs(['up']).ok, false);
   assert.equal(parseInfraCliArgs(['plan', 'release']).ok, false);
-  assert.equal(parseInfraCliArgs(['up', '--env', 'release', '--services', 'none']).exitCode, 2);
-  assert.equal(parseInfraCliArgs(['plan', '--env', 'release', 'extra']).ok, false);
-  assert.equal(parseInfraCliArgs(['status', '--env', 'release', 'extra']).ok, false);
+  assert.equal(
+    parseInfraCliArgs(['up', '--env', 'release', '--services', 'none'])
+      .exitCode,
+    2,
+  );
+  assert.equal(
+    parseInfraCliArgs(['plan', '--env', 'release', 'extra']).ok,
+    false,
+  );
+  assert.equal(
+    parseInfraCliArgs(['status', '--env', 'release', 'extra']).ok,
+    false,
+  );
   assert.equal(parseInfraCliArgs(['plan', '--env', 'staging']).ok, false);
 });
 
 test('parseInfraCliArgs rejects duplicate, conflicting, and invalid format flags', () => {
   assert.equal(
-    parseInfraCliArgs(['status', '--env', 'release', '--env', 'release']).message,
+    parseInfraCliArgs(['status', '--env', 'release', '--env', 'release'])
+      .message,
     'duplicate option: --env',
   );
   assert.equal(
@@ -901,7 +919,8 @@ test('parseInfraCliArgs rejects duplicate, conflicting, and invalid format flags
     'duplicate option: --services',
   );
   assert.match(
-    parseInfraCliArgs(['status', '--env', 'release', '--human', '--json']).message,
+    parseInfraCliArgs(['status', '--env', 'release', '--human', '--json'])
+      .message,
     /conflicting options/,
   );
   assert.equal(
@@ -939,7 +958,10 @@ test('default and explicit --json stdout stay equivalent', () => {
   });
   const run = releaseWarmRun(false);
   const baseline = runInfraCliArgv(argv, { io: io(defaultOut), run });
-  const explicit = runInfraCliArgv([...argv, '--json'], { io: io(jsonOut), run });
+  const explicit = runInfraCliArgv([...argv, '--json'], {
+    io: io(jsonOut),
+    run,
+  });
   assert.equal(baseline.exitCode, 0);
   assert.equal(explicit.exitCode, 0);
   assert.equal(defaultOut.join(''), jsonOut.join(''));
@@ -1023,7 +1045,6 @@ test('human refusal uses formatter stdout without dispatch stderr', () => {
   assert.match(stdout.join(''), /"ok":false/);
 });
 
-
 test('malformed args leave run and runner untouched', () => {
   const runCalls = [];
   const runnerCalls = [];
@@ -1044,7 +1065,6 @@ test('malformed args leave run and runner untouched', () => {
   assert.equal(runCalls.length, 0);
   assert.equal(runnerCalls.length, 0);
 });
-
 
 test('status performs read-only kind and kubectl observation', () => {
   /** @type {Array<[string, string[]]>} */
@@ -1090,40 +1110,36 @@ test('legacy redis observe fixtures never report installed', () => {
   assert.notEqual(mapped.state, 'installed');
 });
 
-test(
-  'redis status maps native readiness',
-  { skip: !helmPinned },
-  () => {
-    const cases = /** @type {const} */ ([
-      ['ready', 'installed'],
-      ['absent', 'not-installed'],
-      ['legacy', 'not-ready'],
-      ['partial', 'not-ready'],
-      ['drift', 'not-ready'],
-      ['unreadable', 'unreadable'],
-    ]);
-    assert.ok(nativeInstalled);
+test('redis status maps native readiness', { skip: !helmPinned }, () => {
+  const cases = /** @type {const} */ ([
+    ['ready', 'installed'],
+    ['absent', 'not-installed'],
+    ['legacy', 'not-ready'],
+    ['partial', 'not-ready'],
+    ['drift', 'not-ready'],
+    ['unreadable', 'unreadable'],
+  ]);
+  assert.ok(nativeInstalled);
 
-    for (const [scenario, expected] of cases) {
-      const { run } = createNativeRedisStatusRun(
-        scenario,
-        scenario === 'ready' || scenario === 'drift'
-          ? nativeInstalled
-          : undefined,
-      );
-      const mapped = observeSelectedServiceState('release', 'redis', { run });
-      assert.equal(
-        mapped.state,
-        expected,
-        `${scenario} should map to ${expected} (${mapped.detail ?? ''})`,
-      );
-      if (scenario === 'legacy' || scenario === 'partial') {
-        assert.notEqual(mapped.state, 'installed');
-        assert.notEqual(mapped.state, 'not-installed');
-      }
+  for (const [scenario, expected] of cases) {
+    const { run } = createNativeRedisStatusRun(
+      scenario,
+      scenario === 'ready' || scenario === 'drift'
+        ? nativeInstalled
+        : undefined,
+    );
+    const mapped = observeSelectedServiceState('release', 'redis', { run });
+    assert.equal(
+      mapped.state,
+      expected,
+      `${scenario} should map to ${expected} (${mapped.detail ?? ''})`,
+    );
+    if (scenario === 'legacy' || scenario === 'partial') {
+      assert.notEqual(mapped.state, 'installed');
+      assert.notEqual(mapped.state, 'not-installed');
     }
-  },
-);
+  }
+});
 
 test(
   'redis status path issues no helm install or kubectl apply/delete',
@@ -1195,7 +1211,6 @@ test('inventoryKindClusters requires exact kind success', () => {
   assert.equal(unreadable.ok, false);
   assert.equal(unreadable.state, 'unreadable');
 });
-
 
 test('release postgres status uses topology alignment, not Ready alone', () => {
   const clusterMeta = { name: 'lab-pg', namespace: 'lab-postgres' };
@@ -1552,7 +1567,6 @@ test('rabbitmq observer maps unreadable inventory to unreadable service state', 
     );
   }
 });
-
 
 test('observeSelectedServiceState routes observability', () => {
   for (const profileId of ['release']) {

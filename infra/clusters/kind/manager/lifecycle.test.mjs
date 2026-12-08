@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readKindProfile, renderKindConfig, RELEASE_API_PORT } from './config.mjs';
+import {
+  readKindProfile,
+  renderKindConfig,
+  RELEASE_API_PORT,
+} from './config.mjs';
 import { createKindCluster } from './lifecycle.mjs';
 import {
   assessReleaseCreateInventory,
@@ -47,7 +51,14 @@ test('shared create uses the exact cluster name', () => {
     },
   );
   assert.equal(release.ok, true);
-  assert.deepEqual(calls[0].args, ['create', 'cluster', '--name', releaseProfile.clusterName, '--config', '-']);
+  assert.deepEqual(calls[0].args, [
+    'create',
+    'cluster',
+    '--name',
+    releaseProfile.clusterName,
+    '--config',
+    '-',
+  ]);
 });
 
 test('failed create restores the previous context', () => {
@@ -95,7 +106,8 @@ test('failed restore is reported without masking a create failure', () => {
 test('foreign or stale release inventory refuses without kind mutations', async () => {
   const calls = [];
   const foreign = await executeReleaseClusterCreate({
-    collectProbes: async () => healthyReleaseProbes({ currentContext: 'minikube' }),
+    collectProbes: async () =>
+      healthyReleaseProbes({ currentContext: 'minikube' }),
     run(command, args) {
       calls.push({ command, args });
       return { ok: true };
@@ -103,11 +115,17 @@ test('foreign or stale release inventory refuses without kind mutations', async 
   });
   assert.equal(foreign.ok, false);
   assert.equal(foreign.mutated, false);
-  assert.ok(foreign.refusals.some((refusal) => refusal.id === 'foreign-context'));
+  assert.ok(
+    foreign.refusals.some((refusal) => refusal.id === 'foreign-context'),
+  );
   assert.equal(calls.length, 0);
 
   const existing = await executeReleaseClusterCreate({
-    collectProbes: async () => healthyReleaseProbes({ ownedClusterExists: true, currentContext: CONTEXT_NAME }),
+    collectProbes: async () =>
+      healthyReleaseProbes({
+        ownedClusterExists: true,
+        currentContext: CONTEXT_NAME,
+      }),
     run(command, args) {
       calls.push({ command, args });
       return { ok: true };
@@ -115,9 +133,18 @@ test('foreign or stale release inventory refuses without kind mutations', async 
   });
   assert.equal(existing.ok, false);
   assert.equal(existing.mutated, false);
-  assert.ok(existing.refusals.some((refusal) => refusal.id === 'release-cluster-exists'));
+  assert.ok(
+    existing.refusals.some(
+      (refusal) => refusal.id === 'release-cluster-exists',
+    ),
+  );
 
-  const inventory = assessReleaseCreateInventory({ kindInventoryOk: false, ownedClusterExists: false });
-  assert.ok(inventory.some((refusal) => refusal.id === 'kind-inventory-failed'));
+  const inventory = assessReleaseCreateInventory({
+    kindInventoryOk: false,
+    ownedClusterExists: false,
+  });
+  assert.ok(
+    inventory.some((refusal) => refusal.id === 'kind-inventory-failed'),
+  );
   assert.equal(calls.length, 0);
 });

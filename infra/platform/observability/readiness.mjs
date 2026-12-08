@@ -20,10 +20,7 @@ import {
   assessClusterBindingOwnership,
   findAbsentNamespaceRbacCollisions,
 } from './inventory.mjs';
-import {
-  ARTIFACT_HISTORY_ROWS,
-  HISTORY_ROLES,
-} from './artifact-history.mjs';
+import { ARTIFACT_HISTORY_ROWS, HISTORY_ROLES } from './artifact-history.mjs';
 import { readPending } from './custody.mjs';
 import {
   loadObservabilityVariants,
@@ -964,7 +961,10 @@ export function resolveHistoryDescriptors(artifactSet, row) {
     if (typeof bundle.artifactId !== 'string') {
       return historyFail('artifact-id-missing');
     }
-    if (bundles.has(bundle.artifactId) && bundles.get(bundle.artifactId) !== bundle) {
+    if (
+      bundles.has(bundle.artifactId) &&
+      bundles.get(bundle.artifactId) !== bundle
+    ) {
       return historyFail(`artifact-ambiguous-${bundle.artifactId}`);
     }
     bundles.set(bundle.artifactId, bundle);
@@ -990,7 +990,8 @@ export function resolveHistoryDescriptors(artifactSet, row) {
     const names = new Set(roles[role].map((entry) => entry.release.name));
     if (names.size !== 1) return historyFail(`release-name-${role}`);
   }
-  const namespace = roles.collector[0].bundle.profile?.namespaces?.observability;
+  const namespace =
+    roles.collector[0].bundle.profile?.namespaces?.observability;
   if (typeof namespace !== 'string' || namespace.length === 0) {
     return historyFail('history-namespace');
   }
@@ -1113,7 +1114,13 @@ export function verifyHistoryHelmRevisions(snapshot, artifactSet, row) {
   return { ok: true };
 }
 
-const HISTORY_STORAGE_LABELS = new Set(['owner', 'name', 'status', 'version', 'modifiedAt']);
+const HISTORY_STORAGE_LABELS = new Set([
+  'owner',
+  'name',
+  'status',
+  'version',
+  'modifiedAt',
+]);
 
 /**
  * Helm storage Secrets are in exact bijection with the row's retained
@@ -1176,7 +1183,9 @@ export function verifyHistoryHelmStorage(snapshot, artifactSet, row) {
   }
   for (const [name, want] of expected) {
     if (!observed.has(name)) {
-      return historyFail(`helm-storage-missing-${want.release}-v${want.revision}`);
+      return historyFail(
+        `helm-storage-missing-${want.release}-v${want.revision}`,
+      );
     }
   }
   return { ok: true };
@@ -1191,7 +1200,8 @@ function namespacedView(view, namespace) {
   /** @type {Record<string, any>} */
   const out = {};
   for (const entry of view.entries) {
-    if (entry.namespace === namespace) out[`${entry.kind}/${entry.name}`] = entry.object;
+    if (entry.namespace === namespace)
+      out[`${entry.kind}/${entry.name}`] = entry.object;
   }
   return out;
 }
@@ -1255,14 +1265,17 @@ export function verifyHistoryWorkloads(snapshot, artifactSet, row) {
     const revisions = resolved.roles[role];
     const current = revisions[revisions.length - 1].release;
     const entries = Object.entries(current.expectedWorkloads ?? {});
-    if (entries.length === 0) return historyFail(`workloads-undeclared-${role}`);
+    if (entries.length === 0)
+      return historyFail(`workloads-undeclared-${role}`);
     for (const [key, containers] of entries) {
-      const match = /^namespaced\/([^/]+)\/(Deployment|StatefulSet)\/(.+)$/.exec(key);
+      const match =
+        /^namespaced\/([^/]+)\/(Deployment|StatefulSet)\/(.+)$/.exec(key);
       if (!match || match[1] !== resolved.namespace) {
         return historyFail(`workload-scope-${role}`);
       }
       const objectKey = `${match[2]}/${match[3]}`;
-      if (declared.has(objectKey)) return historyFail(`workload-duplicate-${match[3]}`);
+      if (declared.has(objectKey))
+        return historyFail(`workload-duplicate-${match[3]}`);
       declared.set(objectKey, containers);
     }
   }
@@ -1280,15 +1293,18 @@ export function verifyHistoryWorkloads(snapshot, artifactSet, row) {
         : statefulSetRolloutReady(live);
     if (!ready) return historyFail(`${name}-stale-generation`);
     const pods = Object.values(objects).filter(
-      (object) => object.kind === 'Pod' && controllerWorkloadKey(objects, object) === key,
+      (object) =>
+        object.kind === 'Pod' && controllerWorkloadKey(objects, object) === key,
     );
     if (pods.length < 1) return historyFail(`${name}-missing-pod`);
     for (const pod of pods) {
-      if (isTerminating(pod.metadata)) return historyFail(`${name}-pod-terminating`);
+      if (isTerminating(pod.metadata))
+        return historyFail(`${name}-pod-terminating`);
       if (!exactContainers(pod.spec, containers)) {
         return historyFail(`${name}-pod-containers`);
       }
-      if (pod.status?.phase !== 'Running') return historyFail(`${name}-pod-phase`);
+      if (pod.status?.phase !== 'Running')
+        return historyFail(`${name}-pod-phase`);
       const statuses = pod.status?.containerStatuses;
       if (
         !Array.isArray(statuses) ||
@@ -1298,14 +1314,17 @@ export function verifyHistoryWorkloads(snapshot, artifactSet, row) {
         return historyFail(`${name}-runtime-status-count`);
       }
       for (const container of containers) {
-        const entry = statuses.find((candidate) => candidate?.name === container.name);
+        const entry = statuses.find(
+          (candidate) => candidate?.name === container.name,
+        );
         if (!entry) return historyFail(`${name}-runtime-status-name`);
         const runtime = verifyContainerRuntimeIdentity(
           { containerStatuses: [entry] },
           container.name,
           container.canonicalReference,
         );
-        if (!runtime.ok) return historyFail(`${name}-runtime-${runtime.reason}`);
+        if (!runtime.ok)
+          return historyFail(`${name}-runtime-${runtime.reason}`);
       }
     }
   }
@@ -1313,10 +1332,14 @@ export function verifyHistoryWorkloads(snapshot, artifactSet, row) {
     if (object.kind === 'Pod' || object.kind === 'ReplicaSet') {
       const owner = controllerWorkloadKey(objects, object);
       if (!owner || !declared.has(owner)) {
-        return historyFail(`unexpected-${object.kind.toLowerCase()}-${object.metadata?.name}`);
+        return historyFail(
+          `unexpected-${object.kind.toLowerCase()}-${object.metadata?.name}`,
+        );
       }
     } else if (
-      ['Deployment', 'StatefulSet', 'DaemonSet', 'Job', 'CronJob'].includes(object.kind) &&
+      ['Deployment', 'StatefulSet', 'DaemonSet', 'Job', 'CronJob'].includes(
+        object.kind,
+      ) &&
       !declared.has(key)
     ) {
       return historyFail(`unexpected-workload-${object.metadata?.name}`);
@@ -1365,13 +1388,18 @@ export function verifyHistoryRbac(snapshot, artifactSet, row) {
     const live = view.scoped[key];
     const name = doc.metadata.name;
     if (!live) return historyFail(`rbac-missing-${name}`);
-    if (typeof live.metadata?.uid !== 'string' || live.metadata.uid.length === 0) {
+    if (
+      typeof live.metadata?.uid !== 'string' ||
+      live.metadata.uid.length === 0
+    ) {
       return historyFail(`rbac-uid-${name}`);
     }
-    if (isTerminating(live.metadata)) return historyFail(`rbac-terminating-${name}`);
+    if (isTerminating(live.metadata))
+      return historyFail(`rbac-terminating-${name}`);
     if (
       !hasHelmOwnership(live, release) ||
-      live.metadata.annotations?.['meta.helm.sh/release-namespace'] !== resolved.namespace
+      live.metadata.annotations?.['meta.helm.sh/release-namespace'] !==
+        resolved.namespace
     ) {
       return historyFail(`rbac-ownership-${name}`);
     }
@@ -1466,7 +1494,12 @@ export function assessHistoryShape(snapshot, artifactSet, row) {
       !generated.has(entry[3]) &&
       !hasHelmOwnership(live, entry[4])
     ) {
-      return { ok: false, state: 'foreign', reasonCode: 'foreign', detail: `helm-ownership-${entry[3]}` };
+      return {
+        ok: false,
+        state: 'foreign',
+        reasonCode: 'foreign',
+        detail: `helm-ownership-${entry[3]}`,
+      };
     }
   }
   const steps = [
@@ -1474,7 +1507,8 @@ export function assessHistoryShape(snapshot, artifactSet, row) {
     verifyHistoryHelmStorage(snapshot, artifactSet, row),
     verifyHistoryRbac(snapshot, artifactSet, row),
     (() => {
-      const lokiCurrent = resolved.roles.loki[resolved.roles.loki.length - 1].bundle;
+      const lokiCurrent =
+        resolved.roles.loki[resolved.roles.loki.length - 1].bundle;
       return verifyHeadlessServices(objects, lokiCurrent);
     })(),
     verifyPersistentVolumeClaims(objects, snapshot.persistentVolumes ?? []),
@@ -1494,7 +1528,12 @@ export function assessHistoryShape(snapshot, artifactSet, row) {
       continue;
     }
     if (!allowed.has(key)) {
-      return { ok: false, state: 'foreign', reasonCode: 'foreign', detail: key };
+      return {
+        ok: false,
+        state: 'foreign',
+        reasonCode: 'foreign',
+        detail: key,
+      };
     }
   }
   return { ok: true, state: 'ready', reasonCode: 'ready', detail: 'ready' };
@@ -1765,11 +1804,11 @@ export function classifyOperationalInventory(snapshot, artifactSet) {
       pending: false,
     });
   }
-  const bundles = [...(artifactSet.admissible ?? []), artifactSet.desired].filter(
-    Boolean,
-  );
-  const profileId =
-    snapshot.profileId ?? bundles[0]?.profile?.id ?? null;
+  const bundles = [
+    ...(artifactSet.admissible ?? []),
+    artifactSet.desired,
+  ].filter(Boolean);
+  const profileId = snapshot.profileId ?? bundles[0]?.profile?.id ?? null;
   if (
     typeof profileId !== 'string' ||
     bundles.length === 0 ||
@@ -1834,7 +1873,8 @@ export function classifyOperationalInventory(snapshot, artifactSet) {
     return base('not-ready', 'not-ready', 'mixed-or-unmatched');
   }
   const row = matched[0];
-  const artifacts = bundles.find((b) => b.artifactId === row.artifactId) ?? null;
+  const artifacts =
+    bundles.find((b) => b.artifactId === row.artifactId) ?? null;
   const identity = { artifactId: row.artifactId, historyId: row.id, artifacts };
   const desiredConverged =
     artifactSet.desired != null &&
@@ -1989,7 +2029,6 @@ export function observeObservability(profileId, deps = {}) {
     return unreadable(message);
   }
 }
-
 
 /**
  * Operational observation: one identity-bound bounded observation plus

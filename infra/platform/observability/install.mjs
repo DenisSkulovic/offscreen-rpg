@@ -7,10 +7,7 @@ import process from 'node:process';
 import { performance } from 'node:perf_hooks';
 
 import { readPlatformProfile } from '../common/profile.mjs';
-import {
-  helmValuesArgv,
-  loadOperationalArtifactSet,
-} from './artifacts.mjs';
+import { helmValuesArgv, loadOperationalArtifactSet } from './artifacts.mjs';
 import { acquireCustody, readPending, runMutation } from './custody.mjs';
 import {
   captureIdentity,

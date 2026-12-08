@@ -840,10 +840,7 @@ function validateWorkloadContainer(container, mode) {
   }
   if (
     mode === 'native' &&
-    !jsonExact(
-      normalizedContainerPorts(container.ports),
-      CHAIN_CONTAINER_PORTS,
-    )
+    !jsonExact(normalizedContainerPorts(container.ports), CHAIN_CONTAINER_PORTS)
   ) {
     return false;
   }
@@ -1078,7 +1075,9 @@ function validateLiveStructuralChain(chain) {
     ports[0]?.name !== 's3' ||
     ports[0]?.port !== 8333 ||
     (ports[0]?.targetPort !== 's3' && ports[0]?.targetPort !== 8333) ||
-    ports.some((port) => port?.protocol !== undefined && port.protocol !== 'TCP')
+    ports.some(
+      (port) => port?.protocol !== undefined && port.protocol !== 'TCP',
+    )
   ) {
     return { ok: false, reason: 'object-store Service port mismatch' };
   }
@@ -1424,12 +1423,7 @@ function exactlyOne(items, predicate) {
  * @param {string} namespace
  * @param {unknown} priorReceipt
  */
-function readLiveChainObservation(
-  run,
-  profile,
-  namespace,
-  priorReceipt,
-) {
+function readLiveChainObservation(run, profile, namespace, priorReceipt) {
   const contextName = profile.contextName;
   const kubeSystem =
     priorReceipt != null

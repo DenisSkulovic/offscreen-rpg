@@ -123,11 +123,7 @@ function isolatedLiveCheckout() {
   setupService(dir, 'objects', { port: '28533' });
   setupPlay(dir, '29533', 'live');
   write(dir, '.env.play.route.json', `${JSON.stringify(liveRoute())}\n`);
-  write(
-    dir,
-    '.env.play.provider',
-    `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`,
-  );
+  write(dir, '.env.play.provider', `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`);
   return dir;
 }
 
@@ -161,18 +157,21 @@ const LAUNCH_SELECTION = {
 };
 
 after(() => {
-  for (const root of disposableRoots) rmSync(root, { recursive: true, force: true });
+  for (const root of disposableRoots)
+    rmSync(root, { recursive: true, force: true });
 });
 
 test('compiled Story Play execution entry exports writer route helpers', async () => {
   assertBuiltExports();
-  const { writerRouteConfigurationSchema, writerAdmissionPolicy } = await import(
-    pathToFileURL(STORY_PLAY_EXEC).href
-  );
+  const { writerRouteConfigurationSchema, writerAdmissionPolicy } =
+    await import(pathToFileURL(STORY_PLAY_EXEC).href);
   assert.equal(typeof writerRouteConfigurationSchema.parse, 'function');
   assert.equal(typeof writerAdmissionPolicy, 'function');
   const route = writerRouteConfigurationSchema.parse(liveRoute());
-  assert.match(writerAdmissionPolicy(route).initialization.priceDigest, /^[a-f0-9]{64}$/);
+  assert.match(
+    writerAdmissionPolicy(route).initialization.priceDigest,
+    /^[a-f0-9]{64}$/,
+  );
 });
 
 test('validateLivePlayRoute loads compiled execution exports', async () => {
@@ -190,11 +189,11 @@ test('mission-selection-digest CLI loads compiled Story Play exports', () => {
   );
   writeFileSync(selectionPath, JSON.stringify(LAUNCH_SELECTION));
   const script = join(REPO, 'infra/development/mission-selection-digest.mjs');
-  const run = spawnSync(
-    process.execPath,
-    [script, 'begin', selectionPath],
-    { cwd: REPO, encoding: 'utf8', env: { ...process.env, DATABASE_URL: undefined } },
-  );
+  const run = spawnSync(process.execPath, [script, 'begin', selectionPath], {
+    cwd: REPO,
+    encoding: 'utf8',
+    env: { ...process.env, DATABASE_URL: undefined },
+  });
   assert.equal(run.status, 0, run.stderr || run.stdout);
   assert.match(run.stdout.trim(), /^[a-f0-9]{64}$/);
   rmSync(dirname(selectionPath), { recursive: true, force: true });
@@ -202,7 +201,12 @@ test('mission-selection-digest CLI loads compiled Story Play exports', () => {
 
 test(
   'provision-live CLI provisions and replays on disposable development database',
-  { skip: process.env.USAGE_TEST_DISPOSABLE !== '1' ? 'USAGE_TEST_DISPOSABLE=1 required' : false },
+  {
+    skip:
+      process.env.USAGE_TEST_DISPOSABLE !== '1'
+        ? 'USAGE_TEST_DISPOSABLE=1 required'
+        : false,
+  },
   async () => {
     assertBuiltExports();
     const usageFixture = join(
@@ -231,7 +235,10 @@ test(
       const dir = isolatedLiveCheckout();
       const script = join(dir, 'infra/development/provision-live.mjs');
 
-      const loaderPath = join(tmpdir(), `provision-live-loader-${randomUUID()}.mjs`);
+      const loaderPath = join(
+        tmpdir(),
+        `provision-live-loader-${randomUUID()}.mjs`,
+      );
       const importBootstrapPath = join(
         tmpdir(),
         `provision-live-register-${randomUUID()}.mjs`,
@@ -295,8 +302,12 @@ register(pathToFileURL(${JSON.stringify(loaderPath)}), import.meta.url);
         refused.stderr,
         /operator did not approve the configuration digest/,
       );
-      const refusedLines = refused.stdout.split('\n').map((line) => line.trim());
-      const marker = refusedLines.indexOf('Live bootstrap configuration digest:');
+      const refusedLines = refused.stdout
+        .split('\n')
+        .map((line) => line.trim());
+      const marker = refusedLines.indexOf(
+        'Live bootstrap configuration digest:',
+      );
       assert.ok(marker >= 0, refused.stdout + refused.stderr);
       const approvedManifestDigest = refusedLines[marker + 1];
       assert.match(approvedManifestDigest, /^[a-f0-9]{64}$/);
@@ -343,7 +354,6 @@ register(pathToFileURL(${JSON.stringify(loaderPath)}), import.meta.url);
         );
         assert.equal(actions.rows[0].n, 6);
       });
-
     } finally {
       await profile.cleanup();
       await admin.close();

@@ -38,12 +38,14 @@ export const RELEASE_ACCEPTANCE_PLAN_STAGES = Object.freeze([
   {
     id: 'pin-release-identity',
     mode: 'read-only',
-    summary: 'Pin git HEAD, dirty tree state, and release image tags for kind-offscreen-release',
+    summary:
+      'Pin git HEAD, dirty tree state, and release image tags for kind-offscreen-release',
   },
   {
     id: 'turn03-lab-preflight',
     mode: 'read-only',
-    summary: 'Read-only lab infrastructure and OAuth prerequisites via TURN03 preflight',
+    summary:
+      'Read-only lab infrastructure and OAuth prerequisites via TURN03 preflight',
     turn03GateIds: ['cluster-real-app', 'auth-ssr'],
   },
   {
@@ -60,7 +62,8 @@ export const RELEASE_ACCEPTANCE_PLAN_STAGES = Object.freeze([
   {
     id: 'provider-free-scene-smoke',
     mode: 'mutating-gated',
-    summary: 'Plan signed-in provider-free scene trace (TURN03 gates; no implicit live execution)',
+    summary:
+      'Plan signed-in provider-free scene trace (TURN03 gates; no implicit live execution)',
     turn03GateIds: [
       'candidate-start',
       'auth-ssr',
@@ -118,7 +121,10 @@ export function parseReleaseImageSelection(csv) {
   if (!selected) {
     return [];
   }
-  return selected.split(',').map((part) => part.trim()).filter(Boolean);
+  return selected
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -218,7 +224,11 @@ export function classifyReleasePlanStages(template, turn03Report) {
 
     let classification = 'planned';
     if (gateIds.length > 0) {
-      if (gateIds.some((id) => linkedGates[id] === 'BLOCKED' || linkedGates[id] === 'FAIL')) {
+      if (
+        gateIds.some(
+          (id) => linkedGates[id] === 'BLOCKED' || linkedGates[id] === 'FAIL',
+        )
+      ) {
         classification = 'blocked';
       } else if (gateIds.every((id) => linkedGates[id] === 'NOT-RUN')) {
         classification = 'not-run';
@@ -259,8 +269,7 @@ export async function runReleaseAcceptancePreflightSmoke(options = {}) {
   const runPreflight = options.runPreflight ?? runTurn03Preflight;
   const runColdTrace = options.runColdTrace ?? runTurn03ColdTrace;
 
-  const authorizeMutating =
-    options.authorizeMutatingAcceptance === true;
+  const authorizeMutating = options.authorizeMutatingAcceptance === true;
   const authorizeFaultSuite = options.authorizeFaultSuite === true;
 
   /** @type {string[]} */
@@ -315,10 +324,14 @@ export async function runReleaseAcceptancePreflightSmoke(options = {}) {
   const preflight = await runPreflight({
     run,
     repoRoot,
-    readEnvFile: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null),
+    readEnvFile: (path) =>
+      existsSync(path) ? readFileSync(path, 'utf8') : null,
   });
 
-  if (preflight.missing.includes('oauthEnv') || !preflight.checks.oauthEnvPresent) {
+  if (
+    preflight.missing.includes('oauthEnv') ||
+    !preflight.checks.oauthEnvPresent
+  ) {
     readOnlyRefusal = true;
     refusalReasons.push(
       'Refusing release acceptance: GitHub OAuth env prerequisites missing in root .env',

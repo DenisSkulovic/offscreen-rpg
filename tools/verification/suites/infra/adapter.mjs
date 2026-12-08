@@ -106,7 +106,12 @@ function aggregateObservationStatus(observations) {
  * @param {string} scenarioId
  * @param {boolean} live
  */
-export function mapInfraScenarioFromChild(childSuite, childReport, scenarioId, live) {
+export function mapInfraScenarioFromChild(
+  childSuite,
+  childReport,
+  scenarioId,
+  live,
+) {
   if (childSuite === 'source') {
     const scenarios = Array.isArray(childReport.scenarios)
       ? childReport.scenarios
@@ -186,12 +191,7 @@ export async function invokeInfraVerifyChild(options) {
   }
 
   const run = options.run ?? runCommand;
-  const args = [
-    VERIFY_ENTRY,
-    '--suite',
-    options.childSuite,
-    '--json',
-  ];
+  const args = [VERIFY_ENTRY, '--suite', options.childSuite, '--json'];
   const started = Date.now();
   const result = await run(process.execPath, args, {
     cwd: options.repoRoot,
@@ -323,7 +323,10 @@ export function createInfraScenarioRunner(plan, deps) {
       const absolute = child.childReportPath.startsWith(deps.repoRoot)
         ? child.childReportPath
         : join(deps.repoRoot, child.childReportPath);
-      row.childReportPath = relative(deps.repoRoot, absolute).replace(/\\/g, '/');
+      row.childReportPath = relative(deps.repoRoot, absolute).replace(
+        /\\/g,
+        '/',
+      );
     }
     return row;
   };

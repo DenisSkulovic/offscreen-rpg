@@ -316,7 +316,9 @@ function awaitBoundedChild(child, timeoutMs, input) {
     child.stdout?.on('error', terminate);
     child.stderr?.on('error', terminate);
     child.stdin?.on('error', terminate);
-    child.on('error', () => { failed = true; });
+    child.on('error', () => {
+      failed = true;
+    });
     const timer = setTimeout(() => {
       timedOut = true;
       terminate();
@@ -692,7 +694,9 @@ export async function withObjectStorageMutation(
 
       const afterWrite = await readIdentity(profileId);
       if (afterWrite.state !== 'known' || !afterWrite.identity) {
-        throw new Error(`Object storage identity unknown after write: ${afterWrite.reason ?? 'unclassified'}`);
+        throw new Error(
+          `Object storage identity unknown after write: ${afterWrite.reason ?? 'unclassified'}`,
+        );
       }
       if (
         !identityAdoptAfterWrite(
@@ -713,19 +717,31 @@ export async function withObjectStorageMutation(
     const runWrite = (command, args, options = {}) => {
       if (!active || inFlight || writeFailed) {
         writeFailed = true;
-        throw new Error('Object storage write outside active sequential custody');
+        throw new Error(
+          'Object storage write outside active sequential custody',
+        );
       }
       const task = executeWrite(command, args, options);
       inFlight = task;
       task.then(
-        () => { inFlight = null; },
-        () => { writeFailed = true; inFlight = null; },
+        () => {
+          inFlight = null;
+        },
+        () => {
+          writeFailed = true;
+          inFlight = null;
+        },
       );
       return task;
     };
     let outcome;
     try {
-      outcome = await operation({ runWrite, remaining, identity: captured, profileId });
+      outcome = await operation({
+        runWrite,
+        remaining,
+        identity: captured,
+        profileId,
+      });
     } finally {
       active = false;
       if (inFlight) {
@@ -780,7 +796,12 @@ export function createObjectStorageIdentityReader(deps = {}) {
 // --- Pending state classification ---
 
 const PENDING_MAX_BYTES = 16 * 1024;
-const LEGACY_PENDING_KEYS = ['contextName', 'identity', 'profileId', 'startedAt'];
+const LEGACY_PENDING_KEYS = [
+  'contextName',
+  'identity',
+  'profileId',
+  'startedAt',
+];
 function sameKeys(value, keys) {
   return (
     value !== null &&
@@ -848,7 +869,13 @@ function readPendingBytes(path) {
     const buffer = Buffer.alloc(stat.size);
     let offset = 0;
     while (offset < buffer.length) {
-      const n = readSync(opened, buffer, offset, buffer.length - offset, offset);
+      const n = readSync(
+        opened,
+        buffer,
+        offset,
+        buffer.length - offset,
+        offset,
+      );
       if (n === 0) break;
       offset += n;
     }

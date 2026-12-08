@@ -278,7 +278,10 @@ export async function ensureObjectStorage(profileId, deps = {}) {
           metadata: {
             name: OBJECT_STORE_ADMIN_SECRET,
             namespace,
-            labels: { app: 'object-store', 'offscreen.rpg/lab': profile.ownerValue },
+            labels: {
+              app: 'object-store',
+              'offscreen.rpg/lab': profile.ownerValue,
+            },
           },
           stringData: {
             'access-key-id': credentials.accessKeyId,
@@ -366,7 +369,6 @@ export async function ensureObjectStorage(profileId, deps = {}) {
     return { ...base, ok: false, mutated, reason, actions, refusals };
   }
 }
-
 
 /**
  * @param {string} command

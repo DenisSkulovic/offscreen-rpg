@@ -73,7 +73,12 @@ export function buildInfraCliHelp(focusedCommand) {
     '  node infra/environments/infra-cli.mjs status --env release --services postgres',
   ];
   if (focusedCommand) {
-    lines.splice(2, 0, '', `focused: ${focusedCommand} (read-only legacy recovery)`);
+    lines.splice(
+      2,
+      0,
+      '',
+      `focused: ${focusedCommand} (read-only legacy recovery)`,
+    );
   }
   return `${lines.join('\n')}\n`;
 }

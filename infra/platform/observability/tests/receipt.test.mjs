@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import  from 'node:process';
 import test from 'node:test';
 
 import {
