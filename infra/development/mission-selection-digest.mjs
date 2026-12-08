@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = process.cwd();
-const storyPlay = join(root, 'packages/domain/story-play/dist/src/index.js');
+const storyPlay = join(
+  root,
+  'packages/domain/story-play/dist/src/execution/index.js',
+);
 const quotes = join(root, 'packages/domain/story-play/dist/src/commands/quotes.js');
 const {
   writerRouteConfigurationSchema,

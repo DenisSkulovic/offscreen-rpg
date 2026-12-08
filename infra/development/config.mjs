@@ -473,7 +473,10 @@ export function assertLivePlayProvisioning(root) {
 
 export async function validateLivePlayRoute(root) {
   const route = readLiveRoute(root);
-  const storyPlay = join(root, 'packages/domain/story-play/dist/src/index.js');
+  const storyPlay = join(
+    root,
+    'packages/domain/story-play/dist/src/execution/index.js',
+  );
   const { writerRouteConfigurationSchema, writerAdmissionPolicy } = await import(
     pathToFileURL(storyPlay).href
   );
