@@ -1,6 +1,6 @@
 # GAME-OBS-04 | Collector convergence for API, Web and Worker
 
-**State: SOURCE CANDIDATE, awaiting independent review. Not on `main`; native proof NOT RUN; operational activation HELD.**
+**State: ACCEPTED at source construction scope (`96f799698`); native demonstration and G1-W PASS ([receipt](../graf-d01-04-qualification/PROOF.md)); the later wire-fixture fix and O2 documentation await review. Not on `main`; no joint gate passed; operational activation HELD.**
 
 ## Authority
 
@@ -22,4 +22,4 @@ The story Worker gets the same optional telemetry projection as API and Web. The
 
 ## Proof
 
-Source checks only; results are in the candidate commit message. A real Collector has not loaded this configuration, so OTTL parsing and evaluation are unproven. The remaining native obligations are in [GRAF-D01-04 proof](../graf-d01-04-qualification/PROOF.md).
+Source check results are in the candidate commit messages. Native results of 2026-12-08 and the remaining obligations are in [GRAF-D01-04 proof](../graf-d01-04-qualification/PROOF.md).

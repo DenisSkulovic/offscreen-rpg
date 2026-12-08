@@ -1,5 +1,25 @@
 # GRAF-D01-04 | joint qualification (unfinished; N3 and N4 proven, G1–G4 incomplete on host capacity)
 
+## Native receipt | 2026-12-08, GAME-OBS-04
+
+Windows-wrapper route (`desktop-linux`), synthetic credentials, scripted model, nothing pulled. Two fresh trials; private evidence in `/home/dskul/projects/.graf-obs4-evidence-2LKEodQ6` (source `96f7996981649a2793032137f8b438b8f47044bd`) and `.graf-obs4b-evidence-rh4GMcOq` (source `9b72ad1d09a6700a413745c398ef53da82c4683d`).
+
+| Check | Result | Source |
+| --- | --- | --- |
+| Pinned Collector 0.165.0 loads the candidate configuration | PASS | `96f799698` |
+| 47 OTLP records, valid and invalid, in one export request, read back from Loki: 21 stored with exactly the listed fields, 26 dropped, no canary, only service and environment indexed | PASS | `96f799698` |
+| Scripted story in a browser to passage 2; Worker activity records in Loki match its local records; runtime metrics for API, Web and Worker; Overview, Runtime and Explore show them | PASS | `96f799698` |
+| `observe --worker running` | PASS | `96f799698` |
+| Worker with the group stopped starts with export off; a single SIGTERM delivers `worker stopped` | PASS | `96f799698` |
+| Three concurrent admissions, three rounds: 1.1 to 3.6 s against the 9 s bound; all three applications admitted at start | observed | `96f799698` |
+| G1-W wire matrix, seven cases and the capture field contract | PASS | `9b72ad1d0` |
+
+**Not run:** G1-S shutdown ordering; the rest of G1 (telemetry from a replacement process, outage tolerance with the Worker); G2 synthetic negatives for metrics, stale and zero presentation, Tempo empty state; G3 on this source; G4 five-minute windows and backend outages. No joint gate has passed.
+
+**Observations.** The first run was stopped by the memory guard at 534 MiB free on Windows (host load: WSL VM, browser, another development stack); the run without file watchers passed. Grafana sampled 467 of its 512 MiB. O1 (`docker-command`, WSL vsock) recurred and failed closed; a deliberate retry passed. Docker's predefined network address pools were exhausted (30 networks); only this trial's own networks were removed. The wire receiver passed Linux paths to `docker.exe` (fixed in `9b72ad1d0`).
+
+**Resources.** The 2026-12-07 trial 4 containers, volumes, networks and worktrees were removed with owner authority; its evidence is kept. Today's trials are stopped and retained: no removal authority for their volumes and worktrees.
+
 ## Disposition after trial 3 | 2026-12-07
 
 ChatGPT reviewed receipt `6f843a349b9b617c6ece844a22ad00be4c3ca6d9` and source `c03ac17ba651bc6164bc5d6a4b4edc60a79c077d`: **N1 and N2 independently confirmed CLOSED.** N3 and N4 corrections authorized; O1 is a nonblocking observation (keep fail-closed, capture sanitized Docker failure detail if it recurs, no mutation retry).
@@ -141,7 +161,7 @@ After both enrollment records valid, run `pnpm dev:db`, explicit `pnpm dev:migra
 
 ## G1 | actual app signal and trust/lifecycle
 1. With A group valid, native `pnpm dev` host API/Web after explicit DB/migration. Wait authenticated existing API ready and Web. GET public `/healthz/live`, `/healthz/ready`, 404 synthetic URL/cookie/header canary, safe origin refusal (no OAuth/AI/provider traffic) at verified loopback/API trust; use public Web route; actual Pino requestId from source-safe completion, verify generated UUID and bounded fields, no raw URL/header/body/context/errorName or provider identifiers. Capture actual producer wire using the explicit isolated G1-W subtrial below (only synthetic fixture data, no production debug exporter); compare field/type contract with actual retained G2 output, not raw records from unrelated processes; known safe API static startup/DB/Nest events and runtime instrument types, no unsupported fake events. 01 focused tests cover source error cases. Two actual processes/replica IDs: restart selected process and verify fresh new instance, stale prior not zero; simultaneous native same-service instance where practical in disposable harness without port collision (S2 supports mechanism, actual G2 verifies selection). Web has runtime metrics not guaranteed Pino records. All eight actual raw instruments expected, legitimate dimension drift investigated, not silently widened/dropped.
-3. Worker, **NOT RUN**: with story play configured in A (Redis, Temporal and object storage running), `pnpm dev:scripted` starts the Worker; `observe ... --worker running` must then report fresh `game-worker` runtime metrics and the retained `worker starting` record. The lead also checks in Explore that each admitted role and activity record arrives with only its listed fields, and that malformed records are rejected. Record how long the three concurrent telemetry admissions took against the 9 s bound. The harness was written for the database and observability group only; running the story play services in a trial checkout is untried.
+3. Worker (2026-12-08 receipt above covers its signals and admission timing): with story play configured in A (Redis, Temporal and object storage running), `pnpm dev:scripted` starts the Worker; `observe ... --worker running` must then report fresh `game-worker` runtime metrics and the retained `worker starting` record. The lead also checks in Explore that each admitted role and activity record arrives with only its listed fields, and that malformed records are rejected. Record how long the three concurrent telemetry admissions took against the 9 s bound.
 2. Correct checkout TLS delivers real enabled log/metric signals; wrong server root/client CA, missing client and system-trusted-but-not-checkout where feasible, foreign listener reuse/ambient env, expired/invalid, group off/down. Use the explicit G1-W native transport negative subtrial below; no genuine secrets, no wrong-listener telemetry and otherwise valid fixture app remains usable. Native Next host existing API TLS CA trust must compose without global changes; API watcher replacement checked. Start unconfigured/stopped group -> default off and app valid. Enabled app backend outage -> bounded best-effort loss, not fatal; restore valid peer -> fresh data. API native shutdown waits admitted AuthOperations and DB close then telemetry: execute G1-S real DB-borrower scenario below, record ordered events and actual duration vs native grace; Next exit measured, no asserted graceful flush. IP SNI warning separately recorded, not hidden. Source/pinned mismatch or trust violation blocks affected activation.
 
 
