@@ -23,11 +23,6 @@ import {
   RELEASE_BASELINE_NAMESPACE,
 } from '../../../common/commands.mjs';
 import { readPlatformProfile } from '../../../common/profile.mjs';
-import {
-  resolvePlatformChartPath,
-  resolvePlatformProfilePath,
-} from '../../../common/render.mjs';
-
 export const LOCK_WAIT_SECONDS = 30;
 export const INSTALL_BUDGET_MS = 600_000;
 export const HELM_WAIT_SECONDS = 180;

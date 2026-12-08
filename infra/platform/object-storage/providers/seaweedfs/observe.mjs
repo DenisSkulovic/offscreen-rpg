@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { join } from 'node:path';
 import { parse, parseAllDocuments } from 'yaml';
 import {
   assertPlatformTarget,
@@ -15,7 +14,6 @@ import {
 import {
   documentIdentity,
   renderPlatformDocuments,
-  resolvePlatformChartPath,
   resolvePlatformProfilePath,
 } from '../../../common/render.mjs';
 

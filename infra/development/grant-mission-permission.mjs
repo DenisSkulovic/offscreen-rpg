@@ -1,7 +1,6 @@
 // `pnpm dev:play grant-mission-permission …`: one immutable spending permission in authorization.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   assertLivePlayProvisioning,
   readPlayLiveAuthorization,

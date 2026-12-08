@@ -3,7 +3,6 @@ import process from 'node:process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  assertPlatformTarget,
   readPlatformObject,
   runPlatformCommand,
 } from '../platform/common/commands.mjs';

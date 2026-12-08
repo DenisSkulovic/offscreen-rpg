@@ -2,8 +2,7 @@ import { parseAllDocuments } from 'yaml';
 import { runPlatformCommand } from '../common/commands.mjs';
 import {
   INVENTORY_BUDGET_MS,
-  PREFLIGHT_COMMAND_TIMEOUT_MS,
-} from './identity.mjs';
+  } from './identity.mjs';
 import { OBSERVABILITY_RELEASE_ORDER } from './artifacts.mjs';
 import { readPending as custodyReadPending } from './custody.mjs';
 import { readPlatformProfile } from '../common/profile.mjs';

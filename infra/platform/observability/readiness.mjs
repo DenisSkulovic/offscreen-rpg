@@ -26,7 +26,6 @@ import {
 } from './artifact-history.mjs';
 import { readPending } from './custody.mjs';
 import {
-  loadArtifacts,
   loadObservabilityVariants,
   loadOperationalArtifactSet,
 } from './artifacts.mjs';

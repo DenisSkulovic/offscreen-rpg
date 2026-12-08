@@ -30,7 +30,7 @@ import {
   type WriterRouteConfiguration,
 } from '../../src/writing/route-policy.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { newProfile, type Pin } from '../fixtures/rows.js';
+import { newProfile } from '../fixtures/rows.js';
 import { bell } from '../fixtures/starter.js';
 import {
   FURTHER_TABLES,

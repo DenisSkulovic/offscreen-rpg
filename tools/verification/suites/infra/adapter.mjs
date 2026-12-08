@@ -1,5 +1,4 @@
 import { join, relative } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { runCommand } from '../../../../infra/verification/diagnostic-engine.mjs';
 import {
   INFRA_SECTION_BY_ID,

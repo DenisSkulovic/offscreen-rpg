@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import {
   CLUSTER_NAME,
   CONTEXT_NAME,
-  RELEASE_IMAGES,
   runTurn03Preflight,
 } from './turn03/preflight.mjs';
 import { TURN03_MANDATORY_GATE_IDS } from './turn03/report.mjs';

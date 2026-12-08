@@ -15,8 +15,7 @@ import {
   RELEASE_CNPG_CLUSTER_NAME,
   RELEASE_LAB_LABEL_VALUE,
   RELEASE_CNPG_MIN_MEMORY_MIB,
-  RELEASE_OPERATOR_FIELD_MANAGER,
-} from '../config.mjs';
+  } from '../config.mjs';
 import {
   assertPositiveCnpgInstances,
   resolveExpectedCnpgInstances,

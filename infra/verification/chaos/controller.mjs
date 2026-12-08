@@ -4,7 +4,7 @@
  * Execute mode performs one memoized graceful Pod delete when fully confirmed.
  */
 
-import fs from 'node:fs';
+import  from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 import { runPreflightPlan, LAB_CONTEXT_NAME } from './preflight.mjs';

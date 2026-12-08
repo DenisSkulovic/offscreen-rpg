@@ -19,8 +19,6 @@ import {
   renderOwnedPostgresCluster,
 } from '../topology.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
-import { parseAllDocuments } from 'yaml';
-
 const postgresRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pinText = readFileSync(join(postgresRoot, 'operator.pin'), 'utf8');
 const pins = parsePins(pinText, POSTGRES_OPERATOR_PIN_KEYS);

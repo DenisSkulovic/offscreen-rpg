@@ -1,6 +1,5 @@
 import process from 'node:process';
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   readPlatformObject,

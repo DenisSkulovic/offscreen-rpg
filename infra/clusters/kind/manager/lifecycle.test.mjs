@@ -7,7 +7,6 @@ import {
   executeReleaseClusterCreate,
 } from './cli.mjs';
 import {
-  CLUSTER_NAME,
   CONTEXT_NAME,
   MIN_MEM_AVAILABLE_KIB,
   readInfraPinFiles,

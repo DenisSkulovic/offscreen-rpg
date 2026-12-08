@@ -7,7 +7,7 @@ import {
   type OperationRow,
   type Tx,
 } from './db/queries.js';
-import { usageOperation } from './db/tables.js';
+import type { usageOperation } from './db/tables.js';
 import {
   livePermissionAssociationOf,
   type Admission,

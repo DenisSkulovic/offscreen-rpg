@@ -16,7 +16,6 @@ import {
   RELEASE_CNPG_CONTEXT,
   ensureReleaseCnpg,
   assertReleaseClusterPin,
-  executeAuthorizedReleaseCnpg,
   planReleaseCnpg,
 } from '../release-install.mjs';
 import { CNPG_HEALTHY_PHASE } from '../topology.mjs';

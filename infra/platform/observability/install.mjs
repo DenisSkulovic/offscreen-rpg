@@ -9,7 +9,6 @@ import { performance } from 'node:perf_hooks';
 import { readPlatformProfile } from '../common/profile.mjs';
 import {
   helmValuesArgv,
-  loadArtifacts,
   loadOperationalArtifactSet,
 } from './artifacts.mjs';
 import { acquireCustody, readPending, runMutation } from './custody.mjs';
