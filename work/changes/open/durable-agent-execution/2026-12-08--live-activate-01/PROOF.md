@@ -63,4 +63,4 @@ Integrated cases: zero allowance without custody; HTTP 402 mapping; permission m
 
 ## Candidate SHA
 
-`fb9ee95dd5cbe29f72d0e53895fd64b04a54a92a` on branch `change/live-activate-01`. Not merged to `main` until reviewed.
+Branch `change/live-activate-01` (tip tracks on GitHub). Qualification implementation commit: `fb9ee95dd5cbe29f72d0e53895fd64b04a54a92a`. Not merged to `main` until reviewed.
