@@ -282,6 +282,26 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.getByRole('combobox')).toHaveValue(OLDER);
   });
 
+  it('re-reads on a heartbeat when the hint for a changed row was lost', async () => {
+    const { client } = open(STORY);
+    await click('Agent execution');
+    expect(await row()).toBeVisible();
+    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    expect(await row(/step-one-older/)).toBeVisible();
+    const stream = FakeEventSource.open()[0]!;
+    stream.ready();
+    expect(await screen.findByText(/Live: live/)).toBeVisible();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    // Same step ordinal, and no `changed` or `timeline` frame announces it.
+    api.stepId = 'rewritten';
+    stream.send({ type: 'heartbeat' });
+
+    expect(await row(/rewritten-older/)).toBeVisible();
+    expect(screen.getByRole('combobox')).toHaveValue(OLDER);
+    expect(FakeEventSource.opened).toHaveLength(1);
+  });
+
   it('polls without a stream and re-reads rows that changed in place', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     open(STORY);

@@ -150,7 +150,8 @@ export function useDevEvents({
         setPreview((current) => current && interrupt(current));
       } else if (event.type === 'preview-unavailable') {
         setPreviewUnavailable(true);
-      } else if (event.type !== 'heartbeat') {
+      } else {
+        // A heartbeat reads too: a hint can be lost, and a row can change in place.
         if (event.type === 'snapshot') setPreview(undefined);
         reread();
       }
