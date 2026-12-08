@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { APIError } from 'better-auth/api';
 import { createApp } from '../dist/src/app.js';
-import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { APIError, createAuth, deriveOwnerTag } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'auth-me-http-only-placeholder-secret-12';

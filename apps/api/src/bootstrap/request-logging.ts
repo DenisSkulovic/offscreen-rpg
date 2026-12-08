@@ -2,32 +2,16 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Logger } from '@offscreen/observability';
 import { pinoHttp } from 'pino-http';
+import { isAborted, knownMethod, sentStatus } from './request-outcome.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const METHODS = new Set([
-  'GET',
-  'HEAD',
-  'POST',
-  'PUT',
-  'PATCH',
-  'DELETE',
-  'OPTIONS',
-]);
-
-/** The response never finished: the connection or the response stream ended first. */
-const isAborted = (res: ServerResponse) => !res.writableFinished;
-
-/**
- * The only fields of a completion record; a value outside its bounds is omitted.
- * An aborted response has a status only if its headers were sent.
- */
+/** The only fields of a completion record; a value outside its bounds is omitted. */
 function completionFields(
   req: IncomingMessage,
   res: ServerResponse,
   value: { responseTime?: unknown },
 ) {
   const { id } = req;
-  const { statusCode } = res;
   const { responseTime } = value;
   return {
     requestId: typeof id === 'string' && UUID.test(id) ? id : undefined,
@@ -37,15 +21,8 @@ function completionFields(
       responseTime >= 0
         ? responseTime
         : undefined,
-    method: METHODS.has(req.method ?? '') ? req.method : 'OTHER',
-    status:
-      // Before the headers are sent, `statusCode` is Node's default, not a response.
-      (!isAborted(res) || res.headersSent) &&
-      Number.isInteger(statusCode) &&
-      statusCode >= 100 &&
-      statusCode <= 599
-        ? statusCode
-        : undefined,
+    method: knownMethod(req) ?? 'OTHER',
+    status: sentStatus(res),
   };
 }
 
