@@ -1,6 +1,6 @@
 # DEV-07C-3 | ESLint unused imports and Usage type imports
 
-**State: candidate corrected for ChatGPT re-review.** Compact direct Change on `change/DEV-07C-3-eslint-unused-imports`. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-3-eslint-unused-imports`. Base `main` after DEV-07C-2 join (`8eade340f`).
+**State: candidate corrected for ChatGPT re-review.** Compact direct Change on `change/DEV-07C-3-eslint-unused-imports`. Candidate `b691973f2` (supersedes rejected `1fdd0d142`). Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-3-eslint-unused-imports`. Base `main` after DEV-07C-2 join (`8eade340f`).
 
 ## Outcome
 
