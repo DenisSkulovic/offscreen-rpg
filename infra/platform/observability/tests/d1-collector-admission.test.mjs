@@ -96,6 +96,7 @@ const WORKER_ERROR = [
 const API_MESSAGES = [
   'request completed',
   'request failed',
+  'request aborted',
   'request exception',
   'api listening',
   'database connection error outside a request',
@@ -160,6 +161,10 @@ test('the producer source was read', () => {
   assert.match(
     read('apps/api/src/http/problem-details.filter.ts'),
     /'request exception'/,
+  );
+  assert.match(
+    read('apps/api/src/bootstrap/request-logging.ts'),
+    /'request aborted'/,
   );
   assert.match(
     read('apps/api/src/bootstrap/story-runtime.ts'),
@@ -241,6 +246,14 @@ test('the API warnings are admitted at WARN only', () => {
   admitsExactly(patterns(warn)[0], API_WARN, API_MESSAGES);
 });
 
+test('an aborted request is admitted at INFO only', () => {
+  assert.ok(
+    logConditions.includes(
+      'log.body == "request aborted" and log.severity_number != SEVERITY_NUMBER_INFO',
+    ),
+  );
+});
+
 test('request exception and every worker message are bound to their severity', () => {
   assert.ok(
     logConditions.includes(
@@ -295,7 +308,7 @@ test('only the listed attributes survive each message', () => {
   );
   const completion = '["requestId", "responseTime", "method", "status"]';
   assert.deepEqual(kept.slice(0, -1), [
-    `keep_keys(log.attributes, ${completion}) where (log.body == "request completed" or log.body == "request failed")`,
+    `keep_keys(log.attributes, ${completion}) where (log.body == "request completed" or log.body == "request failed" or log.body == "request aborted")`,
     'keep_keys(log.attributes, ["port"]) where log.body == "api listening"',
     'keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"',
     'keep_keys(log.attributes, ["activity"]) where log.body == "activity started"',
@@ -310,6 +323,7 @@ test('only the listed attributes survive each message', () => {
     [
       'request completed',
       'request failed',
+      'request aborted',
       'request exception',
       'api listening',
       'activity started',

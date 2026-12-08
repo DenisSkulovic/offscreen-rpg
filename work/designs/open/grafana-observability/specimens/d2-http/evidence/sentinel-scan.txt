@@ -1,0 +1,20 @@
+#### default
+  spans.traceState SENTINEL-TRACESTATE
+  spans.attributes.server.address sentinel-host.test
+  spans.attributes.user_agent.original SENTINEL-UA
+  spans.attributes.client.address 203.0.113.77
+  spans.attributes.url.path SENTINEL-PATH-1 SENTINEL-PATH-2 SENTINEL-PATH-404 SENTINEL-PATH-ROOT SENTINEL-PATH-3 SENTINEL-PATH-4 SENTINEL-PATH-5 SENTINEL-PATH-6 SENTINEL-PATH-7 SENTINEL-PATH-8
+  spans.attributes.url.query SENTINEL-QUERY
+  spans.events.attributes.exception.message SENTINEL-EXCEPTION-express SENTINEL-EXCEPTION-cookie
+  spans.events.attributes.exception.stacktrace SENTINEL-EXCEPTION-express SENTINEL-EXCEPTION-cookie
+  spans.status.message SENTINEL-EXCEPTION-express SENTINEL-EXCEPTION-cookie
+  spans.attributes.url.full SENTINEL-OUTPATH
+#### proposed
+  spans.traceState SENTINEL-TRACESTATE
+  spans.attributes.url.full SENTINEL-OUTPATH
+#### https
+  spans.traceState SENTINEL-TRACESTATE
+  spans.attributes.url.full SENTINEL-OUTPATH
+#### incoming-only
+  spans.traceState SENTINEL-TRACESTATE
+#### metrics-only

@@ -1,8 +1,12 @@
-/* global fetch */
+/* global fetch, setImmediate */
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
 import { test } from 'node:test';
+import express from 'express';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
+import { requestLogging } from '../dist/src/bootstrap/request-logging.js';
 import { createAuth } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
@@ -78,3 +82,139 @@ test('completion logs carry only safe fields, for success, 404, refusal and othe
   }
   assert.equal(flushed, 1);
 });
+
+/**
+ * Serves one request with `handler` behind the real middleware, lets `client` read or
+ * abandon the response, and returns every record written for it.
+ */
+async function recordsFor(handler, client) {
+  const lines = [];
+  const logger = createLogger(
+    { serviceName: 'game-api' },
+    { write: (l) => lines.push(JSON.parse(l)) },
+  );
+  const server = express();
+  server.use(requestLogging(logger));
+  let handled;
+  let closed;
+  const reached = new Promise((resolve) => (handled = resolve));
+  const over = new Promise((resolve) => (closed = resolve));
+  server.get('/things/:id', (request, response) => {
+    // Registered after the middleware's own listeners, so its record is written by now.
+    response.once('close', closed);
+    handler(request, response);
+    handled();
+  });
+  const listening = server.listen(0, '127.0.0.1');
+  await once(listening, 'listening');
+  const outgoing = httpRequest({
+    port: listening.address().port,
+    host: '127.0.0.1',
+    path: '/things/SECRET-PATH?token=SECRET-QUERY',
+    headers: { authorization: 'Bearer SECRET-BEARER' },
+    agent: false,
+  });
+  outgoing.on('error', () => {});
+  outgoing.end();
+  await client(outgoing, reached);
+  await over;
+  listening.closeAllConnections();
+  listening.close();
+  assert.ok(!JSON.stringify(lines).includes('SECRET'), 'no raw content');
+  return lines;
+}
+
+const readAll = async (outgoing) => {
+  const [response] = await once(outgoing, 'response');
+  response.resume();
+  await once(response, 'end');
+};
+const leaveBeforeHeaders = async (outgoing, reached) => {
+  await reached;
+  outgoing.destroy();
+};
+const leaveAfterFirstChunk = async (outgoing) => {
+  const [response] = await once(outgoing, 'response');
+  response.on('error', () => {});
+  await once(response, 'data');
+  outgoing.destroy();
+};
+
+const COMMON = [
+  'level',
+  'method',
+  'msg',
+  'requestId',
+  'responseTime',
+  'service',
+];
+const terminalCases = [
+  {
+    name: 'a completed 200',
+    handler: (_request, response) => response.end('ok'),
+    client: readAll,
+    expected: { msg: 'request completed', level: 'info', status: 200 },
+  },
+  {
+    name: 'a completed 500',
+    handler: (_request, response) => {
+      response.err = new Error('SECRET-ERROR');
+      response.statusCode = 500;
+      response.end('SECRET-BODY');
+    },
+    client: readAll,
+    expected: { msg: 'request failed', level: 'error', status: 500 },
+  },
+  {
+    name: 'a completed streaming response',
+    handler: (_request, response) => {
+      response.write('first');
+      setImmediate(() => response.end('last'));
+    },
+    client: readAll,
+    expected: { msg: 'request completed', level: 'info', status: 200 },
+  },
+  {
+    name: 'a disconnect before the headers',
+    handler: () => {},
+    client: leaveBeforeHeaders,
+    expected: { msg: 'request aborted', level: 'info' },
+  },
+  {
+    name: 'a disconnect after the headers',
+    handler: (_request, response) => response.write('SECRET-CHUNK'),
+    client: leaveAfterFirstChunk,
+    expected: { msg: 'request aborted', level: 'info', status: 200 },
+  },
+  {
+    // `pino-http` takes its error callbacks for a 5xx status, finished or not.
+    name: 'a disconnect before the headers of a response already marked 500',
+    handler: (_request, response) => {
+      response.err = new Error('SECRET-ERROR');
+      response.statusCode = 500;
+    },
+    client: leaveBeforeHeaders,
+    expected: { msg: 'request aborted', level: 'info' },
+  },
+];
+
+for (const { name, handler, client, expected } of terminalCases) {
+  test(`${name} writes one terminal record`, async () => {
+    const records = await recordsFor(handler, client);
+    assert.equal(records.length, 1);
+    const [record] = records;
+    assert.deepEqual(
+      Object.fromEntries(
+        Object.keys(expected).map((key) => [key, record[key]]),
+      ),
+      expected,
+    );
+    assert.deepEqual(
+      Object.keys(record).sort(),
+      [...COMMON, ...('status' in expected ? ['status'] : []), 'time'].sort(),
+    );
+    assert.equal(record.method, 'GET');
+    assert.match(record.requestId, /^[0-9a-f-]{36}$/);
+    assert.ok(record.responseTime >= 0);
+  });
+}

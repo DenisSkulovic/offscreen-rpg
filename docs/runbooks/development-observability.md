@@ -86,6 +86,15 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 
 The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo is provisioned but empty: there are no application traces, HTTP metrics or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
+Every request ends in exactly one of `request completed`, `request failed` or `request aborted`. An aborted record means the response did not finish: usually the client left, but a server that drops its own response, or shuts down with it open, looks the same. Without a `status`, no response headers were sent; with one, the response had started. It does not say whether the work behind the request was done: check the current state before retrying a command.
+
+```logql
+{service_name="game-api"} |= "request aborted"
+{service_name="game-api"} |= "request aborted" | status=""
+```
+
+The second finds requests that ended before any response. **Not verified:** neither query against a running Loki.
+
 Two API warnings concern story play (`{service_name="game-api"} | severity_text="warn"`; neither carries a story, request or error field):
 
 | API warning | Meaning |
@@ -99,16 +108,17 @@ The Overview dashboard counts and summarizes the log records in Loki. These are 
 
 | Panel | What it shows |
 | ----- | ------------- |
-| API request completions per interval | `request completed` and `request failed` records, one per request. `request exception` is not counted. |
+| API request completions per interval | `request completed` and `request failed` records, one per finished response. `request aborted` and `request exception` are not counted. |
 | API 5xx completions per interval | The same records with status 500 or higher. |
-| Observed request log latency p50 / p95 | Their `responseTime` in milliseconds. Long-lived connections such as streams are included. |
+| Observed request log latency p50 / p95 | Their `responseTime` in milliseconds. A long-lived stream is included only if the server finished it. |
+| API aborted requests per interval | `request aborted` records: the response never finished. A browser closing a live story stream is one, so this is not a fault count. |
 | Worker activity duration p95 by activity | `durationMs` of `activity completed`; failed and cancelled executions are not included. |
 | Worker technical failures by activity | `activity failed`, counting each retry. |
 | Business outcomes reported per interval | `outcome` by activity, including `held` and `blocked`. |
 | Reconcile failed-row observations per interval | The sum of `failed` over reconcile passes, not a number of distinct rows. |
 | Recent held, refused, blocked and failed reconciliation records | The newest such records, at most 100 of each of the four kinds. |
 
-**Seen:** these queries against a throwaway pinned Loki holding synthetic records (2026-12-09). **Not verified:** the panels in a running Grafana, and the same queries over records from the running applications.
+**Seen:** these queries, except the aborted-request one, against a throwaway pinned Loki holding synthetic records (2026-12-09). **Not verified:** the aborted-request query, the panels drawn in a running Grafana, and any of these queries over records from the running applications.
 
 Further queries for held settlements and reconciliation, in Explore with Loki. **Not verified:** neither these queries against a running Loki nor delivery of the outcome, reason and count fields from a running Worker.
 

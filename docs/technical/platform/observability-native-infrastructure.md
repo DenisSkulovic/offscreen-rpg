@@ -13,6 +13,7 @@
   | Producer | Admitted log records | Fields kept |
   | --- | --- | --- |
   | `game-api` | `request completed`, `request failed` | `requestId`, `method`, `status`, `responseTime` |
+  | `game-api` | `request aborted` (info): the response never finished, whichever side ended it; one terminal record replaces completed or failed | `requestId`, `method`, `responseTime`; `status` only if the headers were sent |
   | `game-api` | `api listening` | `port` |
   | `game-api` | `database connection error outside a request`, `api startup failed`, `nest warning`, `nest error` | none |
   | `game-api` | `redis connection error`, `story play attempt start failed; left to the reconciler` (both warn only) | none |
