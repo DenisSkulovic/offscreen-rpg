@@ -1,5 +1,7 @@
 # Open Changes | current sprint / execution horizon
 
+**DOM-D01 E3:** [parallel construction draft](story-play-reconstruction/README.md), prepared while focused H01/H02 confirmation runs; no ratification, plan Ready status, commission or selection.
+
 **Development pause (owner direction 2026-12-07):** all construction except this consolidation is paused while the owner and ChatGPT run the Story Play package-architecture review. `QUEUE.md` stays `Current work: none`. No new commissions follow from the frozen baseline alone.
 
 **Frozen engineering baseline (2026-12-07):** `main` `3876988b4a767c11478beff15d44ed5ff8e8a66a` publishes Wave VI checkpoints, craftsmanship joins through WORKER-CRAFT-01, WEB-SESSION-01 and the WVW-R02 retrieval correction (selective merge, not wholesale domain-wave-v). Native qualification, activation and architectural acceptance remain open on their existing owners.
