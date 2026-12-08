@@ -17,6 +17,7 @@
     "dev:admin": "bash scripts/dev.sh admin",
     "dev:stop": "bash scripts/dev.sh stop",
     "build": "turbo run build",
+    "build:clean": "rm -rf apps/*/dist packages/*/*/dist tools/*/dist && turbo run build --force",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:admin:e2e": "node --test --test-force-exit infra/development/local-admin.e2e.mjs",

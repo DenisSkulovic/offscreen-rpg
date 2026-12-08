@@ -11,7 +11,7 @@ pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>   # e.g. d
 $EDITOR .env.api                                                         # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET
 pnpm dev:db                                                              # start this checkout's PostgreSQL
 pnpm dev:migrate                                                         # apply migrations (explicit, never automatic)
-pnpm dev                                                                 # build workspace dependencies, run API + Web
+pnpm dev                                                                 # watch the workspace, run API + Web
 ```
 
 All three ports are explicit, distinct and in 1024..65535 without leading zeros; two checkouts on one host simply choose different ports. `dev:setup` writes five ignored files in the checkout root, each readable only by you and holding only what one role needs: `.env.compose` (project name, context, ports), `.env.postgres` (the three database passwords, used only by the container), `.env.api` (API port, runtime database URL, auth settings), `.env.migrate` (migrator URL), `.env.web` (port and API address). It also creates this checkout's host TLS identity (below). It never overwrites or adopts an existing file; if any destination already exists it refuses before writing anything, and an interrupted setup leaves a state that ordinary launch refuses. The Compose project name is derived from the canonical checkout path, so two checkouts never share a database. The files are not sourced into your shell and are not shared between roles.
@@ -37,12 +37,28 @@ A checkout set up before the API port became explicit keeps working for `pnpm de
 | --- | --- |
 | `pnpm dev:db` | Start this checkout's PostgreSQL and wait until healthy. Refuses a foreign or mismatching container or volume rather than adopting it. |
 | `pnpm dev:migrate` | Rebuild the database package, then run its compiled migration CLI as the migrator role. Run it after pulling migrations. Refuses if this checkout's database is not the single healthy container on the configured port. |
-| `pnpm dev` | Same health check, builds workspace dependencies once, then runs the API (`tsc-watch`, restarting after each successful build) and Web (`next dev`) together. The Web server starts only after the API answers over verified TLS (bounded wait, no port hopping). Ctrl-C stops both. Does no DDL. |
+| `pnpm dev` | Same health check, then `turbo watch`: builds workspace dependencies in order and rebuilds the ones you edit, runs the API (`node --watch`), Web (`next dev`) and, when story play is configured, the Worker. The Web server starts only after the API answers over verified TLS (bounded wait, no port hopping). Ctrl-C stops everything; the Worker first drains its in-flight activities (press it again to force). Does no DDL. |
+| `pnpm build:clean` | Delete every `dist/` and build from scratch. Run it after deleting or renaming source files, with `pnpm dev` stopped. |
 | `pnpm dev:stop` | Stop this checkout's PostgreSQL (the volume and data are kept). Never uses `down -v`. |
 
 `pnpm --filter @offscreen/api dev` and `pnpm --filter @offscreen/web dev` run one application each through the same launcher with the same checks; start the API first. The Web server also refuses to start when `apps/web` contains `.env`, `.env.local`, `.env.development` or `.env.development.local`: checkout configuration lives only in the root `.env.web`. The launcher runs with a minimal clean environment, so ambient `DATABASE_URL`, provider, Docker or TLS variables never reach the applications.
 
-After editing a workspace package that the apps consume, rerun `pnpm dev` (dependencies are rebuilt on start). Runs of `pnpm test` and friends do not use this stack. A deployment is unchanged: the production API still starts over plain HTTP from its image and the Gateway owns `/api`; only host development uses the loopback TLS.
+Leave `pnpm dev` running while you or an agent edit. The API keeps running while a package compiles and restarts when its compiled files change. Each restart checks the database again; if the check fails, the API says why and waits until it passes. A compile with errors prints them and writes nothing, so the last good code keeps running; the next edit compiles again. `pnpm --filter @offscreen/api dev` does the same for the API alone.
+
+What the watch loop does not do:
+
+- **Remove old output.** Builds only add and overwrite, so a deleted or renamed source stays in `dist/` and can still be imported. Stop `pnpm dev` and run `pnpm build:clean`.
+- **Restart the Worker on edits.** Restart `pnpm dev` to run changed Worker or Story Play code. Turbo kills a restarted task within about a second, which would cut off an in-flight activity.
+- **Version workflow edits.** The Worker keeps its pinned build ID, so a changed workflow can fail Runs that are already open. Finish or discard them first.
+- **Survive `turbo.json` edits gracefully.** They restart every task without draining. Restart `pnpm dev` yourself after changing dependencies, `.env` files or migrations.
+- **Recover an API that never had output.** If the first build on a fresh or cleaned checkout fails, fix the error and restart `pnpm dev`.
+- **Reload quickly.** After an edit in a shared backend package, new code serves in about 14 to 17 s and the API is unavailable for 3 to 5 s of that (measured once on WSL2). Every upstream package re-runs `tsc` because Turbo caching is off.
+
+Not yet exercised under the watch loop: live mode, a real Story Play activity during shutdown and the local Admin entry. The API image has not been built since builds became incremental.
+
+Turbo caching is off inside the watch loop. With it on, `turbo watch` 2.10.13 exited after a few edits ("Package change channel closed"); turning it off stopped that in testing, though the cause is not confirmed.
+
+Runs of `pnpm test` and friends do not use this stack. A deployment is unchanged: the production API still starts over plain HTTP from its image and the Gateway owns `/api`; only host development uses the loopback TLS.
 
 ## Optional disposable Redis (source only; native proof NOT RUN)
 

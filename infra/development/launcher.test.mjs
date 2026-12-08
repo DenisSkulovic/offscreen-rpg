@@ -156,6 +156,13 @@ else printf '%s%s\\n' "\${root%\\\\}" "$(printf '%s' "$2" | tr / '\\\\')"; fi`,
     'pnpm',
     `echo "pnpm $* [$(env | cut -d= -f1 | sort | paste -sd, -)]" >> "$(dirname "$0")/receipts.log"`,
   );
+  // The launcher runs Turbo's own binary, not `pnpm exec turbo`.
+  mkdirSync(join(tree, 'node_modules/.bin'), { recursive: true });
+  writeFileSync(
+    join(tree, 'node_modules/.bin/turbo'),
+    `#!/usr/bin/env bash\necho "turbo $* [$(env | cut -d= -f1 | sort | paste -sd, -)]" >> "${receipts}"\n`,
+    { mode: 0o755 },
+  );
 });
 after(async () => {
   await new Promise((resolve) => apiServer.close(resolve));
@@ -454,7 +461,7 @@ test('migrate and every API start need the one running healthy owned database on
     { ps: '', ls: '', container: 'null' },
   ]) {
     const scenario = { ...owned(), ...patch };
-    for (const action of ['migrate', 'api', 'api-start', 'dev']) {
+    for (const action of ['migrate', 'api-dev', 'api-start', 'dev']) {
       const result = await run([action], scenario);
       assert.notEqual(result.status, 0, action);
       assert.doesNotMatch(result.log, /^pnpm|MIGRATE|API-MAIN/m);
@@ -554,7 +561,7 @@ test('with an active admin profile api-start runs the admin entry with the extra
       !(admin.log + admin.stdout + admin.stderr).includes(ADMIN_PASSWORD),
     );
 
-    for (const action of ['api', 'migrate', 'web', 'dev']) {
+    for (const action of ['api-dev', 'migrate', 'web', 'dev']) {
       const other = await run([action]);
       assert.equal(other.status, 0, other.stderr);
       assert.doesNotMatch(other.log, /ADMIN_DATABASE_URL|ADMIN-MAIN/, action);
@@ -636,14 +643,14 @@ test('admin accepts only its two exact forms and setup needs the owned healthy d
   assert.doesNotMatch(stopped.log, / exec -T postgres /);
 });
 
-test('api checks the database and identity first, then runs only the native watcher without role secrets', async () => {
-  const { status, log, stderr } = await run(['api']);
+test('api-dev checks the database and identity first, then watches the API without role secrets', async () => {
+  const { status, log, stderr } = await run(['api-dev']);
   assert.equal(status, 0, log + stderr);
   assert.match(
     log,
-    /pnpm exec tsc-watch -p tsconfig\.json --noClear --noEmitOnError --onSuccess bash \.\.\/\.\.\/scripts\/dev\.sh api-start \[/,
+    /^turbo watch serve --continue=always --filter=@offscreen\/api \[/m,
   );
-  const keys = keysOf(log, 'pnpm exec tsc-watch');
+  const keys = keysOf(log, 'turbo watch');
   for (const name of [
     ...AMBIENT,
     'DATABASE_URL',
@@ -653,18 +660,41 @@ test('api checks the database and identity first, then runs only the native watc
     'SSL_CERT_FILE',
   ])
     assert.ok(!keys.has(name), name);
-  assert.doesNotMatch(log, / up -d |dev\.sh api\n/);
-  // A missing identity file is refused before the watcher starts.
+  // A missing identity file is refused before anything is watched.
   const paths = identityPaths(tree);
   const hidden = `${paths.key}.hidden`;
   renameSync(paths.key, hidden);
   try {
-    const refused = await run(['api']);
+    const refused = await run(['api-dev']);
     assert.notEqual(refused.status, 0);
-    assert.doesNotMatch(refused.log, /^pnpm/m);
+    assert.doesNotMatch(refused.log, /^turbo/m);
   } finally {
     renameSync(hidden, paths.key);
   }
+});
+
+test('check-db passes only for the healthy owned database', async () => {
+  const healthy = await run(['check-db']);
+  assert.equal(healthy.status, 0, healthy.log + healthy.stderr);
+  const starting = await run(
+    ['check-db'],
+    mutate((s) => {
+      s.container.health = { Status: 'starting' };
+    }),
+  );
+  assert.notEqual(starting.status, 0);
+});
+
+test('play worker refuses before starting anything when the database is not healthy', async () => {
+  const { status, stderr, log } = await run(
+    ['play', 'worker'],
+    mutate((s) => {
+      s.container.health = { Status: 'starting' };
+    }),
+  );
+  assert.notEqual(status, 0);
+  assert.match(stderr, /not this checkout's running healthy container/);
+  assert.doesNotMatch(log, / exec /);
 });
 
 test('web admits only its role after authenticated API readiness and starts Next directly', async () => {
@@ -733,28 +763,22 @@ test('web refuses app-local dotenv files by path existence, including symlinks',
   }
 });
 
-test('dev checks the database, builds dependencies once, then starts both without credentials', async () => {
+test('dev checks the database, then hands the watch loop to turbo without credentials', async () => {
   const { status, log, stderr } = await run(['dev']);
   assert.equal(status, 0, log + stderr);
   assert.match(
     log,
-    /pnpm exec turbo run build --filter=@offscreen\/api\^\.\.\. --filter=@offscreen\/web\^\.\.\. \[/,
+    /^turbo watch serve --continue=always --filter=@offscreen\/api --filter=@offscreen\/web \[/m,
   );
-  assert.match(
-    log,
-    /pnpm --parallel --filter @offscreen\/api --filter @offscreen\/web run dev:host \[/,
-  );
-  for (const prefix of ['pnpm exec turbo', 'pnpm --parallel']) {
-    const keys = keysOf(log, prefix);
-    for (const name of [
-      ...AMBIENT,
-      'DATABASE_URL',
-      'BETTER_AUTH_SECRET',
-      'DEV_API_TLS_KEY_FILE',
-      'SSL_CERT_FILE',
-    ])
-      assert.ok(!keys.has(name), name);
-  }
+  const keys = keysOf(log, 'turbo watch');
+  for (const name of [
+    ...AMBIENT,
+    'DATABASE_URL',
+    'BETTER_AUTH_SECRET',
+    'DEV_API_TLS_KEY_FILE',
+    'SSL_CERT_FILE',
+  ])
+    assert.ok(!keys.has(name), name);
 });
 
 test('setup and host-identity forward only their exact arity; unknown actions and extra arguments are refused', async () => {
@@ -767,8 +791,10 @@ test('setup and host-identity forward only their exact arity; unknown actions an
     ['migrate', 'x'],
     ['dev', 'x'],
     ['dev-scripted', 'x'],
-    ['api', 'x'],
+    ['api-dev', 'x'],
     ['api-start', 'x'],
+    ['api-watch', 'x'],
+    ['check-db', 'x'],
     ['web', 'x'],
     ['host-identity', 'x'],
     ['setup', 'ctx', '3100', '15432'],
@@ -794,11 +820,16 @@ test('package manifests route supported host paths through the public launcher o
   const web = JSON.parse(
     readFileSync(join(repo, 'apps/web/package.json'), 'utf8'),
   );
-  assert.equal(api.scripts.dev, 'bash ../../scripts/dev.sh api');
-  assert.equal(api.scripts['dev:host'], 'bash ../../scripts/dev.sh api');
+  assert.equal(api.scripts.dev, 'bash ../../scripts/dev.sh api-dev');
+  assert.equal(api.scripts.serve, 'bash ../../scripts/dev.sh api-watch');
   assert.equal(api.scripts.start, 'bash ../../scripts/dev.sh api-start');
   assert.equal(web.scripts.dev, 'bash ../../scripts/dev.sh web');
-  assert.equal(web.scripts['dev:host'], 'bash ../../scripts/dev.sh web');
+  assert.equal(web.scripts.serve, 'bash ../../scripts/dev.sh web');
+  // The Worker's only launch route is the one that admits its database and services.
+  const worker = JSON.parse(
+    readFileSync(join(repo, 'apps/worker/package.json'), 'utf8'),
+  );
+  assert.equal(worker.scripts.serve, 'bash ../../scripts/dev.sh play worker');
   assert.equal(web.scripts.build, 'next build');
 });
 

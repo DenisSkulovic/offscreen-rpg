@@ -32,7 +32,17 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
-    "dev": {
+    "@offscreen/api#serve": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true
+    },
+    "@offscreen/worker#serve": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true
+    },
+    "serve": {
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true,

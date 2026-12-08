@@ -6,8 +6,11 @@
 #   host-identity   create the host identity for a checkout upgraded by hand to the four-port shape
 #   db | stop       start / stop this checkout's PostgreSQL (data is kept)
 #   migrate         apply database migrations explicitly (never automatic)
-#   dev | dev-scripted   build workspace dependencies, then run the API and Web (and story Worker when configured)
-#   api | web       run one application (used by `dev`); api-start is the watcher's child
+#   dev | dev-scripted   watch the workspace and run the API and Web (and story Worker when configured)
+#   api-dev          watch and run the API alone
+#   api-start        one API process, no watching
+#   api-watch | web  one application process, started by `dev`
+#   check-db         refuse unless this checkout's PostgreSQL is the healthy one
 #   service observability <setup|up|ps|logs|stop|restart>   optional local telemetry group; qualification only, native proof NOT RUN
 #   admin setup <email> | admin disable   turn local account administration on or off for the API
 set -euo pipefail

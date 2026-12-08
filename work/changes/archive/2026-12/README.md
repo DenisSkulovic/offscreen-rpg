@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [DEV-WATCH-01](other/2026-12-08--dev-watch-01-watch-loop/CHANGE.md) — Done at source scope (2026-12-08); `pnpm dev` watch loop with incremental builds; live mode and image build NOT RUN.
 - [GAME-OBS-04](other/2026-12-08--game-obs-04-collector-convergence/CHANGE.md) — Done at source scope (2026-12-08); Worker telemetry enrollment and Collector admission for API, Web and Worker; native demonstration and G1-W PASS; G1–G4 not passed; provisional local development use.
 - [GAME-OBS-03](other/2026-12-08--game-obs-03-activity-diagnostics/CHANGE.md) — SOURCE JOINED at `cb35cdfbe` (2026-12-08); Worker and Story Play activity diagnostics; candidate ACCEPT `39594bb91`; Temporal and Collector delivery NOT RUN.
 - [ADM-D01 A](other/2026-12-08--adm-d01-a-local-control/CHANGE.md) — Done (2026-12-08), owner-accepted; local-development Offscreen Control; tested `08c1ce878`; no production authorization or provider spending.

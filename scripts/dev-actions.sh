@@ -520,19 +520,54 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>"; }
+
+check_play_services() {
+  local service state
+  for service in redis temporal objects; do
+    state="$(service_state "$service")"
+    [ "$state" = "present running healthy" ] || refuse "$service is not running healthy; run: pnpm dev:service $service up"
+  done
+}
+
+# `turbo watch` owns the loop: it rebuilds edited packages in dependency order and stops everything on
+# Ctrl-C. The API restarts itself (`node --watch`) and Web hot-reloads (`next dev`). A failed build
+# writes nothing, and `--continue=always` still starts the apps on the last good output. The Worker is
+# not restarted on edits.
+# Cache off while watching: with it on, `turbo watch` 2.10.13 exits after a few edits.
+# Run Turbo's own binary: `pnpm exec` forwards a second Ctrl-C, which Turbo reads as "force kill".
+watch_apps() {
+  TURBO_CACHE=local:,remote: exec "$ROOT/node_modules/.bin/turbo" watch serve --continue=always "$@"
+}
 
 run_dev_apps() {
-  pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
+  local apps=(--filter=@offscreen/api --filter=@offscreen/web)
   if [ -e "$ROOT/.env.play" ]; then
-    pnpm exec turbo run build --filter='@offscreen/worker'
-    bash "$ROOT/scripts/dev.sh" play worker &
-    worker_pid=$!
-    trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
-    pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
-  else
-    exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
+    check_play_services
+    apps+=(--filter=@offscreen/worker)
   fi
+  watch_apps "${apps[@]}"
+}
+
+run_worker() {
+  local temporal_id
+  observability_projection
+  load_role worker
+  temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
+  # Pinned versioning: new Runs need a current deployment version, which exists only once the
+  # Worker's pollers have registered.
+  (
+    for _ in $(seq 1 60); do
+      sleep 1
+      dk exec "$temporal_id" temporal worker deployment set-current-version \
+        --address 127.0.0.1:7233 --namespace "$TEMPORAL_NAMESPACE" \
+        --deployment-name "$WORKER_DEPLOYMENT_NAME" --build-id "$WORKER_BUILD_ID" --yes >/dev/null 2>&1 && exit 0
+    done
+    echo "dev: could not set the current Worker deployment version" >&2
+  ) &
+  cd "$ROOT/apps/worker"
+  observability_export
+  exec node dist/main.js
 }
 
 case "$action" in
@@ -625,10 +660,7 @@ case "$action" in
     sub="${1:-}"
     [ "$#" -gt 0 ] && shift
     check_db
-    for service in redis temporal objects; do
-      state="$(service_state "$service")"
-      [ "$state" = "present running healthy" ] || refuse "$service is not running healthy; run: pnpm dev:service $service up"
-    done
+    check_play_services
     load_role compose
     case "$sub" in
       prepare)
@@ -691,23 +723,7 @@ case "$action" in
         exec node "$ROOT/infra/development/mission-selection-digest.mjs" "$@" ;;
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
-        observability_projection
-        load_role worker
-        temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
-        # Pinned versioning: new Runs need a current deployment version, which exists only once the
-        # Worker's pollers have registered.
-        (
-          for _ in $(seq 1 60); do
-            sleep 1
-            dk exec "$temporal_id" temporal worker deployment set-current-version \
-              --address 127.0.0.1:7233 --namespace "$TEMPORAL_NAMESPACE" \
-              --deployment-name "$WORKER_DEPLOYMENT_NAME" --build-id "$WORKER_BUILD_ID" --yes >/dev/null 2>&1 && exit 0
-          done
-          echo "dev: could not set the current Worker deployment version" >&2
-        ) &
-        cd "$ROOT/apps/worker"
-        observability_export
-        exec node dist/main.js ;;
+        run_worker ;;
       *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
     esac ;;
   admin)
@@ -724,13 +740,11 @@ case "$action" in
         exec node "$ROOT/infra/development/admin-setup.mjs" disable ;;
       *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
     esac ;;
-  api)
+  check-db)
     arity 0 "$@"
-    check_db
-    admit api
-    cd "$ROOT/apps/api"
-    exec pnpm exec tsc-watch -p tsconfig.json --noClear --noEmitOnError --onSuccess 'bash ../../scripts/dev.sh api-start' ;;
-  api-start)
+    check_db ;;
+  api-start|api-watch)
+    # `api-watch` is the development process: Node restarts it when a compiled file it loaded changes.
     arity 0 "$@"
     check_db
     observability_projection
@@ -743,9 +757,17 @@ case "$action" in
       export NODE_ENV=development
       entry=(dist/src/admin-dev-main.js --environment "$BETTER_AUTH_COOKIE_PREFIX" --profile "$ROOT/.env.admin")
     fi
+    [ "$action" != api-watch ] \
+      || entry=(--watch --watch-preserve-output --import "$ROOT/infra/development/check-db-before-start.mjs" "${entry[@]}")
     cd "$ROOT/apps/api"
     observability_export
     exec node "${entry[@]}" ;;
+  api-dev)
+    # The API alone, with its workspace dependencies rebuilt on edit.
+    arity 0 "$@"
+    check_db
+    admit api
+    watch_apps --filter=@offscreen/api ;;
   observability-client)
     # Private child of observability_projection: stdout carries only the final projection.
     arity 0 "$@"
@@ -769,5 +791,5 @@ case "$action" in
     observability_export
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|service|play|admin" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api-dev|api-start|api-watch|check-db|web|service|play|admin" ;;
 esac
