@@ -1,0 +1,83 @@
+# Optional authenticated Phoenix trace UI for ONE checkout. Not part of default development:
+# run only through `pnpm dev:service phoenix <action>` (explicit --project-name,
+# --project-directory, --env-file .env.phoenix.ports); secrets stay in `.env.phoenix` for Compose
+# only. Stop/restart discards the session SQLite store. See infra/development/README.md.
+services:
+  phoenix:
+    image: docker.io/arizephoenix/phoenix@sha256:c72f6ca6d61b19d1f037c4e0830d030ef219d6ef31076a7d2b8b0adc191dcccd
+    platform: linux/amd64
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    sysctls:
+      net.ipv4.ip_forward: '0'
+    env_file:
+      - .env.phoenix
+    environment:
+      PHOENIX_HOST: '0.0.0.0'
+      PHOENIX_WORKING_DIR: /data
+      PHOENIX_ENABLE_AUTH: 'true'
+      PHOENIX_ALLOW_EXTERNAL_RESOURCES: 'false'
+      PHOENIX_TELEMETRY_ENABLED: 'false'
+      PHOENIX_DISABLE_AGENT_ASSISTANT: 'true'
+      PHOENIX_ENABLE_MCP_SERVER: 'false'
+      PHOENIX_ALLOWED_PROVIDERS: NONE
+      PHOENIX_ALLOWED_SANDBOX_PROVIDERS: NONE
+      PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: '7'
+    tmpfs:
+      - /data:uid=65532,gid=65532,mode=0700,size=192m
+      - /tmp:size=32m
+    networks:
+      - phoenix-backend
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '2'
+
+  haproxy:
+    image: docker.io/library/haproxy@sha256:12f5bd5226e570b7f600a3569406c1a53b000e2359d163d5960b357b92918e82
+    platform: linux/amd64
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    sysctls:
+      net.ipv4.ip_forward: '0'
+    depends_on:
+      - phoenix
+    ports:
+      - '127.0.0.1:${PHOENIX_PORT:?required}:6006'
+    volumes:
+      - type: bind
+        source: ./infra/development/phoenix-haproxy.cfg
+        target: /usr/local/etc/haproxy/haproxy.cfg
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - phoenix-backend
+      - phoenix-ingress
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '2'
+
+networks:
+  phoenix-backend:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  phoenix-ingress: {}
