@@ -46,9 +46,9 @@
 
 **GAME-OBS-02:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-02-worker-observability/CHANGE.md), owner source join 2026-12-08; accepted candidate `71f02d3eb`. Native Worker observability foundation; Temporal signal drain and Collector delivery NOT RUN.
 
-**GAME-OBS-03:** [compact Change](game-obs-03/CHANGE.md), commissioned 2026-12-08; Worker and Story Play activity diagnostics, awaiting independent review.
+**GAME-OBS-03:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-03-activity-diagnostics/CHANGE.md), owner source join 2026-12-08; accepted candidate `39594bb91`. Worker and Story Play activity diagnostics; Temporal and Collector delivery NOT RUN.
 
-**TEMPORAL-OPS-01:** [compact Change](temporal-ops-01/CHANGE.md), commissioned 2026-12-08; Temporal operator visibility and local payload decoding, stacked on GAME-OBS-03, awaiting independent review.
+**TEMPORAL-OPS-01:** [compact Change](temporal-ops-01/CHANGE.md), commissioned 2026-12-08; Temporal operator visibility and local payload decoding, awaiting independent review.
 
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 

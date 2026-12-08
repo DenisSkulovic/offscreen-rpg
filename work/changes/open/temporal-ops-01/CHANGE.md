@@ -4,7 +4,7 @@
 
 ## Authority
 
-Owner commission 2026-12-08. Inspected baseline `main` `9cf2a3c88d75551661d284a71afd9b0bfea30b25`. Branch `change/temporal-ops-01-operator-visibility`, worktree `/home/dskul/projects/offscreen-rpg-temporal-ops-01`. **Stacked on GAME-OBS-03** (`39594bb91`), whose activity report this extends; GAME-OBS-03 joins first. Target `main` after review.
+Owner commission 2026-12-08. Inspected baseline `main` `9cf2a3c88d75551661d284a71afd9b0bfea30b25`. Branch `change/temporal-ops-01-operator-visibility`, worktree `/home/dskul/projects/offscreen-rpg-temporal-ops-01`. Extends the GAME-OBS-03 activity report, on `main` at `cb35cdfbe`; `main` `e534f856e` is merged into this branch. Target `main` after review.
 
 ## Outcome
 
@@ -60,5 +60,6 @@ One scheduled run is 11 events, 1.4 KB of history: about 1,440 runs, 16,000 even
 
 - **Medium:** `dueOpeningsQuery` grows with all stories ever. Needs its own bounded access path (a schema decision), not a slower schedule.
 - **Medium:** an environment other than local development must register the four Search Attributes before running this code, or attempt starts are refused. No deployment path does so yet.
+- **Medium:** records reach the Worker's stdout; whether the new fields reach Loki depends on the Collector admitting them (GAME-OBS-04). Export is off in local development.
 - **Low:** outcome is not updated after the execution closes.
 - **Low:** step summaries need the decoder to be readable, because the SDK encrypts them.
