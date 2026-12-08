@@ -14,9 +14,8 @@
     }
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "dev": "bash ../../scripts/dev.sh api",
-    "dev:host": "bash ../../scripts/dev.sh api",
     "start": "bash ../../scripts/dev.sh api-start",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
@@ -54,7 +53,6 @@
     "@offscreen/config": "workspace:*",
     "@types/express": "5.0.6",
     "@types/node": "catalog:",
-    "tsc-watch": "7.2.1",
     "typescript": "catalog:"
   }
 }

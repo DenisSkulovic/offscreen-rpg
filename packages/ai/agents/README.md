@@ -29,7 +29,7 @@ Refusals are returned values, not thrown: context and manifest functions return 
 
 ## Build and test
 
-`pnpm --filter @offscreen/agents build`, `typecheck` and `test` (`node --test test/unit/*.test.mjs`) are the source gate. Tests import the compiled `dist/`, so run `rm -rf dist && pnpm build` first after deletions. Fixtures live under `test/fixtures/` and are not a public export.
+`pnpm --filter @offscreen/agents build`, `typecheck` and `test` (`node --test test/unit/*.test.mjs`) are the source gate. Tests import the compiled `dist/`, and a build does not remove old output, so delete `dist/` and build with `--force` after deleting sources. Fixtures live under `test/fixtures/` and are not a public export.
 
 ## Limits still in force
 

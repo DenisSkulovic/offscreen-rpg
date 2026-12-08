@@ -18,7 +18,7 @@
     }
   },
   "scripts": {
-    "build": "rm -rf dist && tsc",
+    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "schema:generate": "auth generate --config scripts/auth.generate.ts --output src/db/tables.ts --yes",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js"

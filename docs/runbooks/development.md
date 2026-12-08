@@ -11,7 +11,7 @@ pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>   # e.g. d
 $EDITOR .env.api                                                         # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET
 pnpm dev:db                                                              # start this checkout's PostgreSQL
 pnpm dev:migrate                                                         # apply migrations (explicit, never automatic)
-pnpm dev                                                                 # build workspace dependencies, run API + Web
+pnpm dev                                                                 # watch the workspace, run API + Web
 ```
 
 All three ports are explicit, distinct and in 1024..65535 without leading zeros; two checkouts on one host simply choose different ports. `dev:setup` writes five ignored files in the checkout root, each readable only by you and holding only what one role needs: `.env.compose` (project name, context, ports), `.env.postgres` (the three database passwords, used only by the container), `.env.api` (API port, runtime database URL, auth settings), `.env.migrate` (migrator URL), `.env.web` (port and API address). It also creates this checkout's host TLS identity (below). It never overwrites or adopts an existing file; if any destination already exists it refuses before writing anything, and an interrupted setup leaves a state that ordinary launch refuses. The Compose project name is derived from the canonical checkout path, so two checkouts never share a database. The files are not sourced into your shell and are not shared between roles.
@@ -37,12 +37,12 @@ A checkout set up before the API port became explicit keeps working for `pnpm de
 | --- | --- |
 | `pnpm dev:db` | Start this checkout's PostgreSQL and wait until healthy. Refuses a foreign or mismatching container or volume rather than adopting it. |
 | `pnpm dev:migrate` | Rebuild the database package, then run its compiled migration CLI as the migrator role. Run it after pulling migrations. Refuses if this checkout's database is not the single healthy container on the configured port. |
-| `pnpm dev` | Same health check, builds workspace dependencies once, then runs the API (`tsc-watch`, restarting after each successful build) and Web (`next dev`) together. The Web server starts only after the API answers over verified TLS (bounded wait, no port hopping). Ctrl-C stops both. Does no DDL. |
+| `pnpm dev` | Same health check, then `turbo watch`: builds workspace dependencies in order and rebuilds the ones you edit, runs the API (`node --watch`), Web (`next dev`) and, when story play is configured, the Worker. The Web server starts only after the API answers over verified TLS (bounded wait, no port hopping). Ctrl-C stops everything. Does no DDL. |
 | `pnpm dev:stop` | Stop this checkout's PostgreSQL (the volume and data are kept). Never uses `down -v`. |
 
 `pnpm --filter @offscreen/api dev` and `pnpm --filter @offscreen/web dev` run one application each through the same launcher with the same checks; start the API first. The Web server also refuses to start when `apps/web` contains `.env`, `.env.local`, `.env.development` or `.env.development.local`: checkout configuration lives only in the root `.env.web`. The launcher runs with a minimal clean environment, so ambient `DATABASE_URL`, provider, Docker or TLS variables never reach the applications.
 
-After editing a workspace package that the apps consume, rerun `pnpm dev` (dependencies are rebuilt on start). Runs of `pnpm test` and friends do not use this stack. A deployment is unchanged: the production API still starts over plain HTTP from its image and the Gateway owns `/api`; only host development uses the loopback TLS.
+Leave `pnpm dev` running while you or an agent edit. A broken build prints its errors once and waits; the next edit rebuilds, so `pnpm build`, `test` and `typecheck` can run beside it. Restart it yourself after changing dependencies, `.env` files or `turbo.json`, or applying migrations. Runs of `pnpm test` and friends do not use this stack. A deployment is unchanged: the production API still starts over plain HTTP from its image and the Gateway owns `/api`; only host development uses the loopback TLS.
 
 ## Optional disposable Redis (source only; native proof NOT RUN)
 

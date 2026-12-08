@@ -276,19 +276,47 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | worker | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
 
+check_play_services() {
+  local service state
+  for service in redis temporal objects; do
+    state="$(service_state "$service")"
+    [ "$state" = "present running healthy" ] || refuse "$service is not running healthy; run: pnpm dev:service $service up"
+  done
+}
+
+# `turbo watch` owns the whole loop: it builds the workspace packages in dependency order, rebuilds
+# the ones that change, restarts the Worker and stops everything on Ctrl-C. The API restarts itself
+# (`node --watch`) and Web hot-reloads (`next dev`). A broken build waits for the next edit.
 run_dev_apps() {
-  pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
+  local apps=(--filter=@offscreen/api --filter=@offscreen/web)
   if [ -e "$ROOT/.env.play" ]; then
-    pnpm exec turbo run build --filter='@offscreen/worker'
-    bash "$ROOT/scripts/dev.sh" play worker &
-    worker_pid=$!
-    trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
-    pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
-  else
-    exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
+    check_play_services
+    apps+=(--filter=@offscreen/worker)
   fi
+  # Cache off while watching: restoring cached outputs makes `turbo watch` 2.10 lose a file watch and
+  # exit ("Package change channel closed"). Incremental `tsc` keeps rebuilds quick without it.
+  TURBO_CACHE=local:,remote: exec pnpm exec turbo watch dev "${apps[@]}"
+}
+
+run_worker() {
+  local temporal_id
+  load_role worker
+  temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
+  # Pinned versioning: new Runs need a current deployment version, which exists only once the
+  # Worker's pollers have registered.
+  (
+    for _ in $(seq 1 60); do
+      sleep 1
+      dk exec "$temporal_id" temporal worker deployment set-current-version \
+        --address 127.0.0.1:7233 --namespace "$TEMPORAL_NAMESPACE" \
+        --deployment-name "$WORKER_DEPLOYMENT_NAME" --build-id "$WORKER_BUILD_ID" --yes >/dev/null 2>&1 && exit 0
+    done
+    echo "dev: could not set the current Worker deployment version" >&2
+  ) &
+  cd "$ROOT/apps/worker"
+  exec node dist/main.js
 }
 
 case "$action" in
@@ -379,10 +407,7 @@ case "$action" in
     sub="${1:-}"
     [ "$#" -gt 0 ] && shift
     check_db
-    for service in redis temporal objects; do
-      state="$(service_state "$service")"
-      [ "$state" = "present running healthy" ] || refuse "$service is not running healthy; run: pnpm dev:service $service up"
-    done
+    check_play_services
     load_role compose
     case "$sub" in
       prepare)
@@ -437,21 +462,7 @@ case "$action" in
         exec node "$ROOT/infra/development/mission-selection-digest.mjs" "$@" ;;
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
-        load_role worker
-        temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
-        # Pinned versioning: new Runs need a current deployment version, which exists only once the
-        # Worker's pollers have registered.
-        (
-          for _ in $(seq 1 60); do
-            sleep 1
-            dk exec "$temporal_id" temporal worker deployment set-current-version \
-              --address 127.0.0.1:7233 --namespace "$TEMPORAL_NAMESPACE" \
-              --deployment-name "$WORKER_DEPLOYMENT_NAME" --build-id "$WORKER_BUILD_ID" --yes >/dev/null 2>&1 && exit 0
-          done
-          echo "dev: could not set the current Worker deployment version" >&2
-        ) &
-        cd "$ROOT/apps/worker"
-        exec node dist/main.js ;;
+        run_worker ;;
       *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|grant-mission-permission ...|mission-digest ...|worker>" ;;
     esac ;;
   admin)
@@ -468,13 +479,8 @@ case "$action" in
         exec node "$ROOT/infra/development/admin-setup.mjs" disable ;;
       *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
     esac ;;
-  api)
-    arity 0 "$@"
-    check_db
-    admit api
-    cd "$ROOT/apps/api"
-    exec pnpm exec tsc-watch -p tsconfig.json --noClear --noEmitOnError --onSuccess 'bash ../../scripts/dev.sh api-start' ;;
-  api-start)
+  api|api-start)
+    # `api` is the development process: Node restarts it when any compiled file it loaded changes.
     arity 0 "$@"
     check_db
     load_role api
@@ -486,8 +492,14 @@ case "$action" in
       export NODE_ENV=development
       entry=(dist/src/admin-dev-main.js --environment "$BETTER_AUTH_COOKIE_PREFIX" --profile "$ROOT/.env.admin")
     fi
+    [ "$action" != api ] || entry=(--watch --watch-preserve-output "${entry[@]}")
     cd "$ROOT/apps/api"
     exec node "${entry[@]}" ;;
+  worker)
+    # Started and restarted by `turbo watch`; `dev` has already checked the services.
+    arity 0 "$@"
+    load_role compose
+    run_worker ;;
   web)
     arity 0 "$@"
     for name in .env .env.local .env.development .env.development.local; do
@@ -501,5 +513,5 @@ case "$action" in
     cd "$ROOT/apps/web"
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|service|play|admin" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|worker|service|play|admin" ;;
 esac
