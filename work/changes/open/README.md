@@ -58,7 +58,7 @@
 
 **DEV-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06b-node-debugger/CHANGE.md), owner source join 2026-12-09; accepted candidate `10788f00f`. Shared Node attach `launch.json`; Cursor process-picker attach and TypeScript breakpoints NOT RUN.
 
-**DEV-07A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07a-package-formatting/CHANGE.md), owner source join 2026-12-09; accepted candidate `a1ca149b6`; four batch formatting commits `fb92a3b74`, `16d05d662`, `16164c36b`, `6192da2a1`; joined-tree Prettier proof recorded in packet.
+**DEV-07A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07a-package-formatting/CHANGE.md), owner source join 2026-12-09; accepted candidate `a1ca149b6`; joined `main` at `b0bc08711`; formatting commits `fb92a3b74`, `16d05d662`, `16164c36b`, `6192da2a1`; joined-tree Prettier **1038** files, **0** failures.
 
 **DEV-05B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-05b-typescript-web/CHANGE.md), owner source join 2026-12-09; accepted candidate `4a3fdba22`. Shared web TypeScript preset and ten frontend production `tsconfig.json` migrations.
 

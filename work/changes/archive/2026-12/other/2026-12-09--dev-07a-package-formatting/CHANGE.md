@@ -1,6 +1,6 @@
 # DEV-07A | Mechanical apps and packages formatting
 
-Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `a1ca149b64784a1c147e110a74b912c559bda197` independently accepted by ChatGPT on 2026-12-09. Joined to `main` at *(recorded after join)*. No behavioral edits, ESLint, configuration, dependencies, or broad test runs.
+Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `a1ca149b64784a1c147e110a74b912c559bda197` independently accepted by ChatGPT on 2026-12-09. Merged to `main` at `b0bc08711b643e957cb471ff57fd791796d9e7fe` (candidate `a1ca149b6`). No behavioral edits, ESLint, configuration, dependencies, or broad test runs.
 
 ## Outcome
 
@@ -141,6 +141,6 @@ Formatting commits on the integration branch (preserved at join): `fb92a3b74`, `
 
 | Check | Result |
 | --- | --- |
-| Full scoped tracked `apps/` + `packages/` Prettier `--list-different` | *(recorded after join)* |
+| Full scoped tracked `apps/` + `packages/` Prettier `--list-different` (**1038** files on joined `main` `b0bc08711`) | **0** (PASS) |
 
-Paths failing Prettier only because of concurrent `main` changes since branch base (reported separately if any): *(recorded after join)*.
+Concurrent `main` changes since branch base `c4cd69451` added **3** scoped inventory files (for example GAME-OBS-07A API metrics sources); none reported `--list-different` failures separate from the accepted formatting set.
