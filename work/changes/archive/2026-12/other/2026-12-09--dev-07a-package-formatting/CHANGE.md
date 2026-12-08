@@ -1,6 +1,6 @@
 # DEV-07A | Mechanical apps and packages formatting
 
-Compact direct Change, commissioned by the owner on 2026-12-09. **Review candidate (4/4 batches complete).** No behavioral edits, ESLint, configuration, dependencies, or broad test runs.
+Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `a1ca149b64784a1c147e110a74b912c559bda197` independently accepted by ChatGPT on 2026-12-09. Joined to `main` at *(recorded after join)*. No behavioral edits, ESLint, configuration, dependencies, or broad test runs.
 
 ## Outcome
 
@@ -133,6 +133,14 @@ Changed files: **81** (+1706 / −679). Batch 4 formatting commit: `6192da2a1`.
 
 Fetched `origin/main` at qualification. Since branch base `c4cd69451`, **13** tracked `apps/` + `packages/` paths changed on `main` (GAME-OBS-07A API request metrics, join `95814d67f`). **Zero** path intersection with this branch’s `apps/` + `packages/` diff since the same base (**210** formatting paths). No concurrent source conflict on identical paths observed; join still needs a normal merge/rebase onto current `main` before landing. **Not merged, rebased or conflict-resolved in this candidate.**
 
-## Remaining
+## Join
 
-Independent review and join to `main`.
+Formatting commits on the integration branch (preserved at join): `fb92a3b74`, `16d05d662`, `16164c36b`, `6192da2a1`. Merged `main` at `52a129bc1` before closure (`ec65d7ade`).
+
+## Joined-tree proof
+
+| Check | Result |
+| --- | --- |
+| Full scoped tracked `apps/` + `packages/` Prettier `--list-different` | *(recorded after join)* |
+
+Paths failing Prettier only because of concurrent `main` changes since branch base (reported separately if any): *(recorded after join)*.
