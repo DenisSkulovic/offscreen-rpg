@@ -1,6 +1,6 @@
 # DEV-07C-3 | ESLint unused imports and Usage type imports
 
-Compact direct Change on `change/DEV-07C-3-eslint-unused-imports`. **Done at source scope.** Candidate `9718270292f7223c54cc7ec89386a9aa6d29eece` independently accepted by ChatGPT on 2026-12-09 (corrected series `b691973f2` after review of `1fdd0d142`). Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-3-eslint-unused-imports`. Base `main` after DEV-07C-2 join (`8eade340f`).
+Compact direct Change on `change/DEV-07C-3-eslint-unused-imports`. **Done at source scope.** Candidate `9718270292f7223c54cc7ec89386a9aa6d29eece` independently accepted by ChatGPT on 2026-12-09 (corrected series `b691973f2` after review of `1fdd0d142`). Joined `main` at `57a9346030ef3583a1c73d8073b49dcf00812ffb`. Base `main` after DEV-07C-2 join (`8eade340f`).
 
 ## Outcome
 
@@ -63,6 +63,8 @@ Isolated `transpileModule` check: `dispatch.ts` emit **identical**; `live-permis
 | `@offscreen/usage` unit test | **97/97** PASS |
 
 NOT RUN: full root `pnpm lint` clean baseline; broad integration suites beyond the focused infra bundle and usage unit tests.
+
+**Joined-tree proof (main at `57a934603`):** root `eslint . -f json` **84** errors, **5** warnings, **0** fatal; `pnpm lint:web` PASS.
 
 ### Inherited unresolved infrastructure finding (not repaired here)
 

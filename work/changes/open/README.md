@@ -64,7 +64,7 @@
 
 **DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-3-eslint-unused-imports/CHANGE.md), owner source join pending on `main`; accepted candidate `971827029`; ESLint JSON **84** errors; **37** import bindings removed; focused infra tests **116/116**; `pnpm lint:web` PASS; INFRA-REV-01 backlog for `lifecycle.test.mjs` foreign-context refusal (not repaired in this Change).
+**DEV-07C-3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-3-eslint-unused-imports/CHANGE.md), owner source join 2026-12-09; accepted candidate `971827029`; joined `main` at `57a934603`. Unused import specifiers and Usage type imports; ESLint JSON **84** errors; `pnpm lint:web` PASS; INFRA-REV-01 for `lifecycle.test.mjs` foreign-context refusal (not repaired).
 
 **DEV-05B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-05b-typescript-web/CHANGE.md), owner source join 2026-12-09; accepted candidate `4a3fdba22`. Shared web TypeScript preset and ten frontend production `tsconfig.json` migrations.
 
