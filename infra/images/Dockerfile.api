@@ -23,6 +23,8 @@ COPY --from=prune /src/out/json/ ./
 RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile
 COPY --from=prune /src/out/full/ ./
 RUN pnpm exec turbo run build --filter=@offscreen/api
+# First-party source maps aid local and CI debugging; they are stripped before the runtime image.
+RUN find ./apps ./packages -path '*/dist/*' -name '*.js.map' -type f -delete
 # Incremental compiler state is not part of the image.
 RUN find . -path '*/dist/.tsbuildinfo' -delete
 RUN --mount=type=cache,target=/pnpm/store \

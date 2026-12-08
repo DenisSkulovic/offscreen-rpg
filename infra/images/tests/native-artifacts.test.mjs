@@ -72,6 +72,28 @@ test('runtime stages are nonroot with direct commands and no shim', () => {
   assert.match(DOCKERFILES.web, /^EXPOSE 3000$/m);
 });
 
+test('the Node preset emits external source maps without inline or declaration maps', () => {
+  const nodePreset = read('packages/foundation/config/typescript/node.json');
+  const parsed = JSON.parse(nodePreset);
+  assert.equal(parsed.compilerOptions.sourceMap, true);
+  assert.equal(parsed.compilerOptions.inlineSourceMap, undefined);
+  assert.equal(parsed.compilerOptions.inlineSources, undefined);
+  assert.equal(parsed.compilerOptions.declarationMap, undefined);
+});
+
+test('the API image strips first-party dist source maps before the runtime stage', () => {
+  assert.match(
+    DOCKERFILES.api,
+    /find \.\/apps \.\/packages -path '\*\/dist\/\*' -name '\*\.js\.map' -type f -delete/,
+  );
+  const turboBuild = DOCKERFILES.api.indexOf(
+    'pnpm exec turbo run build --filter=@offscreen/api',
+  );
+  const mapStrip = DOCKERFILES.api.indexOf("find ./apps ./packages -path '*/dist/*'");
+  const runtimeCopy = DOCKERFILES.api.indexOf('COPY --from=build');
+  assert.ok(turboBuild >= 0 && mapStrip > turboBuild && runtimeCopy > mapStrip);
+});
+
 test('the API image installs production dependencies only and keeps the migration CLI path', () => {
   assert.match(DOCKERFILES.api, /pnpm install --frozen-lockfile --prod/);
   // The migration Job runs this exact path from /app (see the chart).
