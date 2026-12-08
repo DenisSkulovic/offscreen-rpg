@@ -1,6 +1,6 @@
 # GAME-OBS-05B | Gameplay outcome and reconciliation diagnostics
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main`. Independent review ACCEPT of `d819babf41fb495349151ec622e8366d16ef6b71`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main` at `6827df28d`. Independent review ACCEPT of `d819babf41fb495349151ec622e8366d16ef6b71`.
 
 ## Authority
 
