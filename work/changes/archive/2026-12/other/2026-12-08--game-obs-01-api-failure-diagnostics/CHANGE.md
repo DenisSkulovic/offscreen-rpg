@@ -1,10 +1,10 @@
 # GAME-OBS-01 | Structured API failure diagnostics
 
-**State: IMPLEMENTED — REVIEW PENDING.** Compact direct Change.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change. Independent review ACCEPT of `18566a1829dc13285c5f578aa2ec7e9c566b01f8`.
 
 ## Authority
 
-Owner commission 2026-12-08. Base: `main` `50153e81c374e9d0869aa87a375f1cf3829d7ef4`. Branch `change/game-obs-01-api-failure-diagnostics`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-01`. Target `main`; no merge before independent review.
+Owner commission 2026-12-08. Base: `main` `50153e81c374e9d0869aa87a375f1cf3829d7ef4`. Branch `change/game-obs-01-api-failure-diagnostics`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-01`. Target `main`, squash join after review.
 
 ## Outcome
 
@@ -26,6 +26,11 @@ Every `/api` failure classified as HTTP 5xx writes one `request exception` error
 | `pnpm --filter @offscreen/api typecheck`                                      | PASS            |
 | Prettier and ESLint on the changed source and test files                      | PASS            |
 
-**Remaining:** independent focused diff review before the join. Records reaching a Collector or Grafana from a running process: NOT RUN.
+## Review
 
-The request id pattern in the filter repeats the one in `bootstrap/request-logging.ts`, which is outside this scope.
+**ACCEPT**, candidate `18566a1829dc13285c5f578aa2ec7e9c566b01f8` (2026-12-08, independent review, relayed by the owner). No blocking findings; the implementation and the HTTP regression tests satisfy the source contract.
+
+Nonblocking:
+
+- The filter repeats the request id pattern in `bootstrap/request-logging.ts`. Consolidate when a later change naturally touches both.
+- Delivery to a Collector or Grafana: NOT RUN, owned by the forthcoming Collector convergence Change.

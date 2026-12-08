@@ -42,7 +42,7 @@
 
 **LIVE-BOOT-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--live-boot-01/CHANGE.md), owner source join 2026-12-08; accepted candidate `60a81612d`. Disposable PG18 bootstrap integration proof per packet; repository qualification NOT RUN; `live-admission.ts` fence retained. Not qualified or architecturally accepted.
 
-**GAME-OBS-01:** [compact Change](game-obs-01/CHANGE.md), commissioned 2026-12-08 from `main` `50153e81c`. Structured API failure diagnostics. On its Change branch; awaiting independent review.
+**GAME-OBS-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-01-api-failure-diagnostics/CHANGE.md), owner source join 2026-12-08; accepted candidate `18566a182`. Structured API failure diagnostics; Collector delivery NOT RUN.
 
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
