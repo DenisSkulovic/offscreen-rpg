@@ -263,7 +263,7 @@ test('each refusal code has its HTTP status', async () => {
 });
 
 test('the session is looked up again before a response is released', async () => {
-  const { APIError } = await import('better-auth/api');
+  const { APIError } = await import('@offscreen/authn');
   const storageFailure = APIError.from('INTERNAL_SERVER_ERROR', {
     code: 'FAILED_TO_GET_SESSION',
     message: 'postgres://leaked',
@@ -286,7 +286,7 @@ test('the session is looked up again before a response is released', async () =>
 });
 
 test('allowance: audit first, and no receipt or "nothing changed" claim after a lost session', async () => {
-  const { APIError } = await import('better-auth/api');
+  const { APIError } = await import('@offscreen/authn');
   const storageFailure = APIError.from('INTERNAL_SERVER_ERROR', {
     code: 'FAILED_TO_GET_SESSION',
     message: 'x',
