@@ -1,6 +1,6 @@
 # GAME-OBS-02 | Native Worker observability foundation
 
-**State: COMMISSIONED — IMPLEMENTING.** Compact direct Change.
+**State: IMPLEMENTED — REVIEW PENDING.** Compact direct Change.
 
 ## Authority
 
@@ -18,4 +18,19 @@ The Worker starts the shared telemetry SDK (`game-worker`, no traces, off by def
 
 ## Proof
 
-Builds, focused observability and Worker tests, Worker and API typecheck, changed-file formatting and lint. Results: pending.
+| Check                                                                                | Result                                        |
+| ------------------------------------------------------------------------------------ | --------------------------------------------- |
+| `turbo run build` for Worker, API and their dependencies                             | PASS                                          |
+| `@offscreen/observability` tests                                                     | PASS (12/12)                                  |
+| `@offscreen/worker` tests                                                            | PASS (16/16)                                  |
+| `@offscreen/api` tests                                                               | PASS (80/80)                                  |
+| Typecheck: observability, Worker, API                                                | PASS                                          |
+| `pnpm lint:deps`                                                                     | PASS (exit 0; warnings only)                  |
+| Prettier on changed source, tests, manifests and READMEs                             | PASS                                          |
+| ESLint on changed source and tests except `start.test.mjs`                           | PASS                                          |
+| ESLint on `apps/worker/test/start.test.mjs`                                          | FAIL, 7 errors, the same count as on the base |
+| Built entry with export enabled toward a closed port and an incomplete configuration | refused and exited 1 in 2.5 s                 |
+
+**Remaining:** independent diff review before the join. NOT RUN: a Worker running against Temporal, signal drain followed by telemetry shutdown, and record or metric delivery to a Collector.
+
+**Notes:** the role's callback reports (database, Redis, attempt start) are now all `worker diagnostic` until GAME-OBS-03. Web keeps its own copy of the telemetry reader, outside this scope.

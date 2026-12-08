@@ -1,26 +1,34 @@
 // Generic bounded Worker host: one role per process; the role's package owns the work.
-import { ConfigurationError, readWorkerConfig } from './config/env.schema.js';
-import { createStoryPlayRole } from './roles/story-play.js';
-import { runTemporalWorker } from './transports/temporal.js';
+import { readTelemetryConfig } from '@offscreen/observability/config';
+import { startTelemetry } from '@offscreen/observability/startup';
 
-/** Raw errors can carry connection strings or content; only their name is printed. */
-const log = (message: string, error?: unknown): void =>
-  console.error(error instanceof Error ? `${message}: ${error.name}` : message);
-
-async function main(): Promise<void> {
-  const config = readWorkerConfig(process.env);
-
-  switch (config.WORKER_ROLE) {
-    case 'story-play': {
-      const role = await createStoryPlayRole(config, log);
-      await runTemporalWorker(config, role);
-      break;
-    }
+/** Both refusals precede the logger, so they are printed locally. */
+function startup() {
+  let config: ReturnType<typeof readTelemetryConfig>;
+  try {
+    config = readTelemetryConfig(process.env);
+  } catch (error) {
+    // The reader names variables only.
+    console.error((error as Error).message);
+    process.exit(1);
+  }
+  try {
+    const telemetry = startTelemetry({
+      serviceName: 'game-worker',
+      enabled: config.enabled,
+      endpoint: config.endpoint,
+      deployment: config.deployment,
+      traces: false,
+    });
+    return { level: config.level, shutdownTelemetry: telemetry.shutdown };
+  } catch {
+    // The SDK's own errors are arbitrary text.
+    console.error('Worker telemetry could not start');
+    process.exit(1);
   }
 }
 
-main().catch((error: unknown) => {
-  if (error instanceof ConfigurationError) log(error.message);
-  else log('Worker stopped', error);
-  process.exit(1);
-});
+const { level, shutdownTelemetry } = startup();
+// Loaded only now, so the telemetry hooks see Pino, Temporal and the role.
+const { run } = await import('./host.js');
+await run(level, shutdownTelemetry);

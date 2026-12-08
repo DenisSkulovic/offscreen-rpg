@@ -343,6 +343,9 @@ importers:
       '@offscreen/object-storage':
         specifier: workspace:*
         version: link:../../packages/foundation/object-storage
+      '@offscreen/observability':
+        specifier: workspace:*
+        version: link:../../packages/foundation/observability
       '@offscreen/story-play':
         specifier: workspace:*
         version: link:../../packages/domain/story-play
@@ -760,6 +763,9 @@ importers:
       pino:
         specifier: 10.4.0
         version: 10.4.0
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
