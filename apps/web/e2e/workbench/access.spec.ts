@@ -104,10 +104,11 @@ async function beginInspected(
   await beginButton(page).click();
   await page.waitForURL(/\/stories\/launches\//);
   const launchId = new URL(page.url()).pathname.split('/').at(-1) as string;
+  // A held launch stops at ready foundations and offers the opening for review.
   await expect(
-    options.hold
-      ? page.getByText('Foundations ready. Opening has not started.')
-      : page.getByRole('link', { name: 'Open first scene' }),
+    page.getByRole('link', {
+      name: options.hold ? 'Review opening cost' : 'Open first scene',
+    }),
   ).toBeVisible();
   const { ownerTag } = await me(page);
   const launch = await page.request.get(`/api/stories/launches/${launchId}`, {
