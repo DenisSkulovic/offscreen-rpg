@@ -1,18 +1,18 @@
 # GAME-OBS-07A | Native HTTP request metrics
 
-**State: SOURCE CANDIDATE, awaiting focused review.** Not joined.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main`. Independent review ACCEPT of `9a1b3b1d3d0725f4f27d755492a65d9a5eb27d2e`.
 
 ## Authority
 
-Owner commission 2026-12-09, compact direct Change. Inspected baseline `55a3a3fe9f6cb9247ca133a38e00469b1587c9ac`; branch base `main` `530c87e60`, which holds the joined predecessor GAME-OBS-06B. Branch `change/game-obs-07a-http-request-metrics`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-07a`. Not to be merged to `main` before review. No paid call.
+Owner commission 2026-12-09, compact direct Change. Inspected baseline `55a3a3fe9f6cb9247ca133a38e00469b1587c9ac`; branch base `main` `530c87e60`, which holds the joined predecessor GAME-OBS-06B. Branch `change/game-obs-07a-http-request-metrics`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-07a`. Owner commission to join after review, same date. No paid call.
 
 ## Outcome
 
-The API records one request duration per request, the Collector admits it and the Overview HTTP panels read it from Prometheus. The [platform contract](../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../docs/runbooks/development-observability.md#http-and-gameplay-panels) the panels. The request log and the metric share one classification (`apps/api/src/bootstrap/request-outcome.ts`).
+The API records one request duration per request, the Collector admits it and the Overview HTTP panels read it from Prometheus. The [platform contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../../../docs/runbooks/development-observability.md#http-and-gameplay-panels) the panels. The request log and the metric share one classification (`apps/api/src/bootstrap/request-outcome.ts`).
 
 **Exclusions:** routes, tracing and its startup, HTTP instrumentation, Temporal, business behavior, mounts, services, the running development stack.
 
-## Dependency effect, for review
+## Dependency effect
 
 `@opentelemetry/api` `1.9.1` is a direct API dependency, and `@opentelemetry/sdk-metrics` `2.12.1` (already used by the workspace) a development one for the tests.
 
@@ -37,6 +37,10 @@ Resolution also moved in the lockfile: `@opentelemetry/api-logs` now uses API `1
 - Hand-built OTLP points: only the valid control and the aborted point without status arrived. Dropped: another service or scope, wrong name, unit, temporality or type, bad or wrongly typed values, completed without status, an extra attribute, a missing outcome.
 - No canary string in any series. Runtime metrics were still admitted. The Collector logged no warning or error.
 - The five dashboard queries returned values, and no series for a window without data.
+
+## Review
+
+**ACCEPT** at source scope, candidate `9a1b3b1d3d0725f4f27d755492a65d9a5eb27d2e` (2026-12-09, independent review, relayed by the owner). No blocking findings. The Better Auth re-export correction and the dependency resolution changes are accepted; the single-copy rule is in the [authn README](../../../../../../packages/platform/authn/README.md).
 
 ## Limits
 
