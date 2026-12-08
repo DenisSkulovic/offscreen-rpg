@@ -176,15 +176,19 @@ export default ts.config(
   js.configs.recommended,
   {
     files: ['**/*.mjs'],
-    ignores: ['packages/web/design-system/test/browser/**'],
     languageOptions: {
       globals: {
         ...globals.nodeBuiltin,
       },
     },
-    rules: {
-      // Legacy `/* global */` comments remain on many Node tests and tools.
-      'no-redeclare': ['error', { builtinGlobals: false }],
+  },
+  {
+    files: ['packages/web/design-system/test/browser/qualify.mjs'],
+    languageOptions: {
+      globals: {
+        document: globals.browser.document,
+        getComputedStyle: globals.browser.getComputedStyle,
+      },
     },
   },
   {
@@ -193,9 +197,6 @@ export default ts.config(
       globals: {
         ...globals.node,
       },
-    },
-    rules: {
-      'no-redeclare': ['error', { builtinGlobals: false }],
     },
   },
   ...ts.configs.recommended,
