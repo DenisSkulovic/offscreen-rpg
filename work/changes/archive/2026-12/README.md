@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [DEV-01](other/2026-12-08--dev-01-align-node-types/CHANGE.md) — Done at source scope (2026-12-08); catalog `@types/node` aligned to Node 24 (`24.19.4`); frozen install and focused typecheck PASS.
 - [DEV-WATCH-01](other/2026-12-08--dev-watch-01-watch-loop/CHANGE.md) — Done at source scope (2026-12-08); `pnpm dev` watch loop with incremental builds; live mode and image build NOT RUN.
 - [GAME-OBS-04](other/2026-12-08--game-obs-04-collector-convergence/CHANGE.md) — Done at source scope (2026-12-08); Worker telemetry enrollment and Collector admission for API, Web and Worker; native demonstration and G1-W PASS; G1–G4 not passed; provisional local development use.
 - [GAME-OBS-03](other/2026-12-08--game-obs-03-activity-diagnostics/CHANGE.md) — SOURCE JOINED at `cb35cdfbe` (2026-12-08); Worker and Story Play activity diagnostics; candidate ACCEPT `39594bb91`; Temporal and Collector delivery NOT RUN.
