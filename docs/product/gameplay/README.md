@@ -25,7 +25,6 @@ Demonstrated capability for a claim may differ from selected intent. Cross-check
 
 Governing implementation detail for recall and cost lives outside product gameplay:
 
-- [Storyteller-facing memory tools](../../technical/storyteller/context-selection-and-recall.md#storyteller-facing-memory-tools)
 - [Window accounting and admission](../../technical/platform/spending-and-entitlements.md#window-accounting-and-admission)
 
 ## How the concepts fit together

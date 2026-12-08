@@ -2,8 +2,6 @@
 
 **Owns:** how a staff member investigates an account, a campaign and a case without treating payer, participant and character as the same person.
 
-**Technical:** [investigation and privacy](../../technical/admin/investigation-and-privacy.md), [Turn Capsule](../../technical/observability/identities-and-evidence.md#turn-evidence-capsule).
-
 **Status:** proposed product target, 2026-11-14, except where a landed Admin slice is named below.
 
 ## Target Player 360 and current support projections
@@ -49,7 +47,7 @@ Every shown fact carries its source and freshness, and a view projects the minim
 
 ## Shared campaigns
 
-Shared campaigns are a deferred design ([shared play](../../../work/designs/backlog/shared-play/README.md)). This section keeps the vocabulary ready so Admin is not reinvented when multiplayer arrives; nothing here depends on it.
+Shared campaigns are a deferred design ([shared play](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/designs/backlog/shared-play/README.md)). This section keeps the vocabulary ready so Admin is not reinvented when multiplayer arrives; nothing here depends on it.
 
 Open a campaign from a player profile and keep that participation context. Distinguish shared committed state from each member's character. Show whether an incident affects one participant, a character, or the shared world, and show blast radius before any intervention.
 

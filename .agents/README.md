@@ -47,16 +47,8 @@ Permanent product and technical truth lives under [docs/product](../docs/product
 
 Discover under [`skills/`](skills/) — load bodies on demand when the task matches the skill description. Change workflow: [`change-workflow`](skills/change-workflow/SKILL.md); standalone operational Task workflow: [`task-workflow`](skills/task-workflow/SKILL.md).
 
-**Cursor cost/outcome evaluation:** [small measurement procedure](references/cursor-usage-evaluation.md) and `pnpm repo:cursor-usage` (offline CSV summarizer). Keep raw chat transcripts and exported usage files local, not in the public repository.
-
 ## Repository commands (read-only orientation)
 
-- `pnpm repo:brief` — STATUS + Current work (Change, standalone Task, or none) (optional `--checkpoint`; `--json` prints the local SHA and dirty paths and does not contact a remote)
-- `pnpm repo:snapshot:chatgpt` — export revision-stamped source + **required portable wiki index** for ordinary ChatGPT. Explicit `--no-index` creates a source-only ZIP; see the [runbook](../docs/runbooks/chatgpt-design-snapshot.md).
-- `pnpm repo:docs-health` — Change checkpoints and docs taxonomy checks
-- `pnpm repo:maintenance` — read-only route, lifecycle, and freshness report. `--strict` fails high-confidence lifecycle defects. Warnings are review candidates, not permission to edit product docs. See [repository maintenance](references/repository-maintenance.md).
-- `pnpm repo:brief --health` — the same brief plus the top three maintenance candidates
-- `python scripts/check_docs.py` — Markdown link check
-- `pnpm wiki:health` — maintained wiki graph (`docs/`, open designs, open Changes, source READMEs). Exit 1 on broken paths, broken anchors, or a docs page with no directed route from `docs/README.md`. `pnpm wiki:graph` writes JSON and DOT under gitignored `out/wiki-health/`. Neither command calls a model, and neither score is a quality grade.
-- `pnpm wiki:bench:static` — zero-model routes, Wiki Hopper, and lexical Recall/MRR/nDCG for the frozen 30-question set. A graph hard error marks the run blocked. It is not an agent trial.
-- Retired, not runnable: `repo:retrieval-compare`, `repo:semantic-pilot`, and `wiki:bench:agent`. Their results stay in the [experiment register](../research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md). Git history keeps the old runners.
+- `pnpm docs:check` — broken Markdown links and heading anchors (`remark-validate-links`), then `docs/` pages with no link route from `docs/README.md`. Passing it does not make a page true.
+- `pnpm repo:footprint --base <ref>` — lines added and removed by kind of file.
+- `pnpm repo:snapshot` writes `out/offscreen-snapshot.zip` from committed HEAD, without closed Changes and session notes.

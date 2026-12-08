@@ -6,7 +6,7 @@
 
 ## NestJS (`apps/api`)
 
-**Shape (D)**, consistent with [API-D01](../../work/designs/archive/api-app-foundation/README.md):
+**Shape (D)**, consistent with [API-D01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/designs/archive/api-app-foundation/README.md):
 
 ```text
 apps/api/src/

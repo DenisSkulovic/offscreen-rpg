@@ -2,7 +2,7 @@
 
 **Owns:** what a staff member may do, to which subject, for which reason, under which constraints, and which extra approval is required.
 
-**Does not own:** the technical grant schema ([topology and authorization](../../technical/admin/topology-and-authorization.md)).
+**Does not own:** the technical grant schema.
 
 **Status:** proposed operating policy, 2026-11-14, pending owner review of the package catalog. Landed Admin access and audit slices do not accept this catalog as production grants. Production `support-investigator` grant issuance for live workers remains **absent**, and the OBS06/07 Situation UI is synthetic or disposable-grant proof only.
 

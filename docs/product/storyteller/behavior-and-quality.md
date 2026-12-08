@@ -1,10 +1,8 @@
 # Storyteller behavior and quality
 
-**First Playable Campaign, D05 E1 (selected, not implemented):** an opening and admitted-choice continuation writer specialization with captured creative direction, mandatory typed canon-invention permission, exact knowledge provenance and private proposal interpretation. It does not implement tool execution, publish scenes, or change legacy gameplay. See [mission semantics](../../../packages/domain/storyteller/NARRATIVE-MISSIONS.md) and [integration holds](../../../packages/domain/storyteller/NARRATIVE-INTEGRATION.md). Existing longer-term creative freedoms and quality goals remain unchanged.
+**First Playable Campaign, D05 E1 (selected, not implemented):** an opening and admitted-choice continuation writer specialization with captured creative direction, mandatory typed canon-invention permission, exact knowledge provenance and private proposal interpretation. It does not implement tool execution, publish scenes, or change legacy gameplay. See [mission semantics](https://github.com/DenisSkulovic/offscreen-rpg/blob/914ac379141e6e9ce4c611d44c310740c580af6e/packages/domain/storyteller/NARRATIVE-MISSIONS.md) and [integration holds](https://github.com/DenisSkulovic/offscreen-rpg/blob/914ac379141e6e9ce4c611d44c310740c580af6e/packages/domain/storyteller/NARRATIVE-INTEGRATION.md). Existing longer-term creative freedoms and quality goals remain unchanged.
 
 The Storyteller writes. Game Authority decides what becomes true. Players are owed a writer who can invent freely inside that split—and who may research, revise, load versioned writing skills, and hand a separable question to a bounded assistant when a turn needs it. Those capabilities are available, not mandatory: no fixed number of rounds, no standing cast of NPC agents, and no claim that sustained multi-turn creative quality has already been proved. [STATUS](../../../STATUS.md) still lists that longer proof as open; targets beyond shipped capability stay targets.
-
-The technical controller contract is [Storyteller operation](../../technical/storyteller/operation-and-controller.md). How an admitted result becomes playable is [generation and publication](../../technical/storyteller/generation-and-publication.md).
 
 **Illustrative (not demonstrated):** A quiet day fishing can still carry a remembered loan from an earlier scene; a cultivated encounter planned farther along an abandoned path is reconsidered rather than played as if nothing changed.
 
@@ -49,7 +47,7 @@ The writer does not decide that the character heroically stops a threat. It does
 
 It does not award an unearned reward after the fact, reroll a check, spend past policy, or present a private future plan as something that already happened. It does not act for a human unless an admitted decision or admitted delegation rule says so. It has no authority to start paid work or authorize provider spend on its own.
 
-Model memory of a recognizable franchise is not canon supplied to the story. What may be invented is the domain permission in [canon invention policy](profiles-and-settings.md#canon-invention-policy), not a function of temperature or price tier. The prompt must stay inside these prohibitions: [what the prompt must not grant](../../technical/storyteller/prompts-and-tools.md#what-the-prompt-must-not-grant).
+Model memory of a recognizable franchise is not canon supplied to the story. What may be invented is the domain permission in [canon invention policy](profiles-and-settings.md#canon-invention-policy), not a function of temperature or price tier. The prompt must stay inside these prohibitions: [what the prompt must not grant](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/prompts-and-tools.md#what-the-prompt-must-not-grant).
 
 ## Investigative writing, revision and delegation
 
@@ -84,7 +82,7 @@ These ten principles are adopted product tests. The first nine were adopted earl
 
 ## Evaluation and evidence
 
-The **multi-day evaluation family** is proposed and blocked. It illustrates questions; it is not ratified acceptance, and it sets no percentage of drama, no fixed dramatic density, and no required incident rate. Its two named rehearsals—the **remembered promise** and the **quiet breakfast**—are **dated offline rehearsals**, not live play and not certification of live narrative quality. Evidence limits are stated in [supported behavior and evidence limits](../../technical/storyteller/operation-and-controller.md#supported-behavior-and-evidence-limits).
+The **multi-day evaluation family** is proposed and blocked. It illustrates questions; it is not ratified acceptance, and it sets no percentage of drama, no fixed dramatic density, and no required incident rate. Its two named rehearsals—the **remembered promise** and the **quiet breakfast**—are **dated offline rehearsals**, not live play and not certification of live narrative quality. Evidence limits are stated in [supported behavior and evidence limits](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/operation-and-controller.md#supported-behavior-and-evidence-limits).
 
 Keep five concerns separate:
 
@@ -92,7 +90,7 @@ Keep five concerns separate:
 - **Limited initiative** — whether this campaign allows cultivated pressure, including none.
 - **Private possibility** — not a public event; [six kinds of record](../gameplay/continuity.md#six-kinds-of-record) holds that distinction.
 - **Canon invention** — domain permission in [canon invention policy](profiles-and-settings.md#canon-invention-policy).
-- **Funding and tools** — [provider and budget boundary](../../technical/storyteller/operation-and-controller.md#provider-and-budget-boundary). A later controller design is not a live feature.
+- **Funding and tools** — [provider and budget boundary](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/operation-and-controller.md#provider-and-budget-boundary). A later controller design is not a live feature.
 
 Read the family in three bounded ways against source that already exists:
 
@@ -114,7 +112,7 @@ An evaluation must not force a dramatic incident on every quiet day, treat a dis
 
 ## Narrative initiative
 
-Stored passages and a private narrative intention do not prove that a long life stays coherent or enjoyable. This section selects permission to author developments inside **admitted** world changes. It does not make multi-step memory exploration the live default, and it does not claim sustained creative proof [STATUS](../../../STATUS.md) still lists as unproved. Treating a discarded plan as truth, or producing a turn that cannot be reviewed against the declared profile, is a quality failure. Cost notes and unratified experiment notes stay in [product-reality economics](../../../research/product-reality/ECONOMICS-2026-11-18.md); that page authorizes no spend.
+Stored passages and a private narrative intention do not prove that a long life stays coherent or enjoyable. This section selects permission to author developments inside **admitted** world changes. It does not make multi-step memory exploration the live default, and it does not claim sustained creative proof [STATUS](../../../STATUS.md) still lists as unproved. Treating a discarded plan as truth, or producing a turn that cannot be reviewed against the declared profile, is a quality failure. Cost notes and unratified experiment notes stay in [product-reality economics](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/product-reality/ECONOMICS-2026-11-18.md); that page authorizes no spend.
 
 The writer is not limited to extrapolating the last player action. When the campaign’s selected direction permits proactive authorship, the writer may keep a private, revisable narrative intention and introduce a development the character’s immediate routine would not have produced. A player may spend the day fishing while a war begins or a meteor approaches; the writer may make that pressure real through an admitted world change. [Authority limits](#authority-limits) still apply, including the prohibition on deciding that the character heroically stops the threat.
 
@@ -130,7 +128,7 @@ The writer may compress an uneventful afternoon or stay close to a conversation 
 
 A choice may privately name a few exact sources the next turn will need. Those hints stay invisible, stay bounded, and are used **only if that choice is selected**. They are not a reason to invent a calendar or dramatic machinery for a world that has neither.
 
-Invention is captured by domain. Permission to invent descriptive lore is not permission to invent executable rules or skip state admission. Where a story has admitted a clock, the clock contract in [versioned settings](../../technical/storyteller/versioned-settings.md#clock-and-speed) still governs. This page does not turn instant pace into clockless play, and does not require a clock of a story that has not admitted one.
+Invention is captured by domain. Permission to invent descriptive lore is not permission to invent executable rules or skip state admission. Where a story has admitted a clock, the clock contract in [versioned settings](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/versioned-settings.md#clock-and-speed) still governs. This page does not turn instant pace into clockless play, and does not require a clock of a story that has not admitted one.
 
 In shared play, the fastest player does not dictate every other character’s behavior. How conflicting intentions are collected is not accepted until an owner chooses a method; this page does not choose it. **Shared conflicting intentions stay unresolved** here.
 

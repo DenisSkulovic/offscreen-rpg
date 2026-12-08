@@ -60,4 +60,4 @@ At Undertaking kickoff, every material Change integration or milestone, scope/pr
 - Preserve a human-first perspective. This is a **navigation and communication contract**, not a new work selector, an executor’s T-ID checklist or the product bible.
 - On closure, provide a final before/after view and retire the temporary page with the dossier. Durable product rules go to canonical docs; unique evidence stays in evidence/history.
 
-**Links:** [technical undertaking scope](UNDERTAKING.md) · [demonstrated status](../../../../STATUS.md) · [active work](../../../QUEUE.md).
+**Links:** technical undertaking scope (`UNDERTAKING.md`) · [demonstrated status](/STATUS.md) · [active work](/work/QUEUE.md).

@@ -16,7 +16,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [Wave V writer group](open/wave-v-writer/README.md): WVW-01–WVW-09 for ratified E2 steps 1–4 plus the joint scripted-model qualification. PLANNED, not commissioned, not independently reviewed. WVW-06 is blocked on owner decision OD-1; WVW-04 typed settings are held (OD-2). Paid publication, durable recovery and real providers are held.
 
-[ENT-D01-01](archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility Done at source scope on `implementation/entitlements`. AUTHZ has no runtime Change.
+[ENT-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility Done at source scope on `implementation/entitlements`. AUTHZ has no runtime Change.
 
 [UI-D01 group](open/ui-foundation/README.md): E1 source on main, bounded G04/G05 recorded; E2 owner-ratified, 02–05 commissioned in Cursor, 06 proof maintenance/repairs assigned, P1–P4 actual proof pending, P5 separate successor; G06 held.
 
@@ -27,15 +27,15 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 | Change | Role |
 | --- | --- |
 | [HOR-LEG-01](archive/2026-12/other/2026-12-06--hor-leg-01-retire-gameplay-tools/CHANGE.md) | Done at integrated source scope (`50184adf6e`); obsolete gameplay tools and report test retired; focused 2/2 PASS |
-| [OBJ-D01-01](archive/2026-12/other/2026-12-04--obj-d01-01-native-storage/CHANGE.md) | Done 2026-12-04 at integrated source scope (`d76d423cc`); native S3 NOT RUN |
-| [AI-D01-01](archive/2026-12/other/2026-12-04--ai-d01-01-openrouter-offline/CHANGE.md) | Done 2026-12-04 at offline component scope (`be0eaa017`); not a production AI runtime |
-| [CACHE-D01-01](archive/2026-12/other/2026-12-04--cache-d01-01-native-cache/CHANGE.md) | Done 2026-12-04 at integrated source scope (`ce7650b27`); real Redis NOT RUN |
-| [WIKI-D01-01](archive/2026-12/other/knowledge-architecture/wiki-d01-01-trust-orientation/CHANGE.md) | Done 2026-12-04 at source scope (`96e640d36`); independently source-accepted |
-| [MONO-D01-01](archive/2026-12/other/2026-12-04--mono-d01-01-command-ci/CHANGE.md) | Done 2026-12-04 at source scope (`907db26d5`); isolated-DB CI NOT RUN |
-| [MONO-D01-02](archive/2026-12/other/2026-12-04--mono-d01-02-web-lint/CHANGE.md) | Done 2026-12-04 at source scope (`d3f0ef84a`); lint and 134 negatives PASS |
-| [MONO-D01-03](archive/2026-12/other/2026-12-04--mono-d01-03-catalogs/CHANGE.md) | Done 2026-12-04 at source scope (`483393ba0`); no resolution drift |
-| [WIKI-D01-02](archive/2026-12/other/knowledge-architecture/wiki-d01-02-semantic-pilot/CHANGE.md) | Done 2026-12-04 at source scope (`96e640d36`); independently source-accepted |
-| [DOC-D01-01](archive/2026-12/other/2026-12-04--doc-d01-01-exact-text/CHANGE.md) | Done 2026-12-04 at integrated offline source scope (`173ea8cc1`); DOC-H02 native NOT RUN |
+| [OBJ-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--obj-d01-01-native-storage/CHANGE.md) | Done 2026-12-04 at integrated source scope (`d76d423cc`); native S3 NOT RUN |
+| [AI-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--ai-d01-01-openrouter-offline/CHANGE.md) | Done 2026-12-04 at offline component scope (`be0eaa017`); not a production AI runtime |
+| [CACHE-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--cache-d01-01-native-cache/CHANGE.md) | Done 2026-12-04 at integrated source scope (`ce7650b27`); real Redis NOT RUN |
+| [WIKI-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/knowledge-architecture/wiki-d01-01-trust-orientation/CHANGE.md) | Done 2026-12-04 at source scope (`96e640d36`); independently source-accepted |
+| [MONO-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--mono-d01-01-command-ci/CHANGE.md) | Done 2026-12-04 at source scope (`907db26d5`); isolated-DB CI NOT RUN |
+| [MONO-D01-02](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--mono-d01-02-web-lint/CHANGE.md) | Done 2026-12-04 at source scope (`d3f0ef84a`); lint and 134 negatives PASS |
+| [MONO-D01-03](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--mono-d01-03-catalogs/CHANGE.md) | Done 2026-12-04 at source scope (`483393ba0`); no resolution drift |
+| [WIKI-D01-02](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/knowledge-architecture/wiki-d01-02-semantic-pilot/CHANGE.md) | Done 2026-12-04 at source scope (`96e640d36`); independently source-accepted |
+| [DOC-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--doc-d01-01-exact-text/CHANGE.md) | Done 2026-12-04 at integrated offline source scope (`173ea8cc1`); DOC-H02 native NOT RUN |
 | [HOR-ROOT-01](archive/2026-12/other/2026-12-03--hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
 | [HOR-DOM-RESET-01](archive/2026-12/other/2026-12-03--hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |
 

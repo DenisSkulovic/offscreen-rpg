@@ -1,7 +1,6 @@
 # Presentation
 
-**Owns:** what players should perceive—atmospheric scene expression, honest media, and illustration that never blocks reading.  
-**Technical owner:** presentation runtime and scene language under [presentation runtime](../../technical/client/presentation-runtime.md) (P3); enforcement of hierarchy and ownership stays in [semantic design foundation](../../technical/client/semantic-design-foundation.md).
+**Owns:** what players should perceive—atmospheric scene expression, honest media, and illustration that never blocks reading.
 
 Owner-ratified **X1** keeps **stable reader semantics** while **composition may vary** with fiction: a quiet ship, a dark cave, or a no-art life should feel different without changing what choices mean, what is current, or who owns commands. This page does not accept a final palette, illustration style, or art direction.
 

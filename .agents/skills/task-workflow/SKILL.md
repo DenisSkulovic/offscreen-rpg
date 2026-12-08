@@ -21,8 +21,8 @@ When a Task reveals a required source change, **stop and propose a Change** in `
 
 ## 3. Prove and retire
 
-Record exact commands/cwd, Git SHA/dirty status, start/end, actor, resource and version identifiers, normal/negative observations, failures and NOT-RUN gates in the authoritative [evidence](../../../evidence/README.md) collection. An exit code zero does not prove a story scene was published, a migration was applied safely, or a chaos run preserved state.
+Record exact commands/cwd, Git SHA/dirty status, start/end, actor, resource and version identifiers, normal/negative observations, failures and NOT-RUN gates in the authoritative evidence collection. An exit code zero does not prove a story scene was published, a migration was applied safely, or a chaos run preserved state.
 
 After a verified terminal outcome, set `Done` or `Cancelled` with reason and evidence link; move Task packet to `work/tasks/archive/YYYY-MM/<leaf>/TASK.md`; update open/archive indexes and clear its selection in `work/QUEUE.md` (only if selected). Preserve evidence, negative results and original links. **Failed/Blocked work stays open** with exact next action, rather than being renamed into a “Completed” folder.
 
-**Repository guard:** `pnpm repo:maintenance --strict` checks Task routing, selector identity, orphan packets and terminal/open placement; `pnpm repo:brief` reports the one selected Change or Task. Maintain source-specific runbooks if an operation has special recovery requirements. No duplicate queue, no second product truth.
+**Placement check at close:** the Task is routed from its index, the selector in work/QUEUE.md names it or nothing, and a terminal Task has moved to the archive. Maintain source-specific runbooks if an operation has special recovery requirements. No duplicate queue, no second product truth.

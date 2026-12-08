@@ -3,7 +3,7 @@
 `@offscreen/content-packages` reads authored world, rule, and start source
 bundles and returns validated **prepared** packages with deterministic document
 IDs. It also reads the reviewed starter release (templates and prepared
-experiences; see the [authoring runbook](../../../docs/runbooks/content-package-authoring.md#starter-release)). It does not persist documents; [Text Versioning](../../foundation/text-versioning/README.md) and [Library](../library/README.md) own durable revision storage.
+experiences; see the [authoring runbook](../../../docs/runbooks/content-package-authoring.md#starter-release)). It does not persist documents; [Text Versioning](../../foundation/text-versioning/README.md) and Library own durable revision storage.
 
 Preparation validates `WORLD.md`, `RULES.md`, and `START.md`, licenses, engine
 pins, activation classes, path limits, and the checks formerly enforced by

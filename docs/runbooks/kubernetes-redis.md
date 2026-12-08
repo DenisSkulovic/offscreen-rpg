@@ -1,6 +1,6 @@
 # Kubernetes Redis
 
-Disposable Redis on the [Kubernetes lab](kubernetes-lab.md) cluster. This is **optional** lab acceleration only. It is not the game, not Compose, not a shared development service, and not [First hosted deployment](../technical/platform/deployment-and-compatibility.md#first-hosted-deployment). Nothing in the application packages or dev stack turns it on by default.
+Disposable Redis on the [Kubernetes lab](kubernetes-lab.md) cluster. This is **optional** lab acceleration only. It is not the game, not Compose, not a shared development service, and not [First hosted deployment](../technical/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility). Nothing in the application packages or dev stack turns it on by default.
 
 The cache rule stays on [Redis boundary](../technical/platform/persistence-and-caching.md#redis-boundary). PostgreSQL remains the authoritative record. Redis is an unauthenticated, explicitly isolated, disposable instance. It is not an automatic application runtime and not a shared dev cache until a separate CACHE isolation and authentication contract is selected.
 

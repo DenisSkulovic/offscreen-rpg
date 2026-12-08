@@ -50,4 +50,4 @@ Test-only specimen of one agent turn run as a Temporal Workflow, under `test/int
 
 **Result:** 29 tests pass in about 55 s, offline.
 
-**Limits:** the tool Activity has no Usage-fence verify endpoint, so tool fencing is evidenced by the commit log, not by a fence read. Skill state is per process. Synthetic Usage only; not money evidence. See [CONTRACT](CONTRACT.md#durable-specimen-agf-06-e1-b).
+**Limits:** the tool Activity has no Usage-fence verify endpoint, so tool fencing is evidenced by the commit log, not by a fence read. Skill state is per process. Synthetic Usage only; not money evidence. See [CONTRACT](CONTRACT.md#durable-specimen-agf-06-e1-b-test-scope).

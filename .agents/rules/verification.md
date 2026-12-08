@@ -1,6 +1,6 @@
 # Verification: smallest convincing evidence
 
-**Policy revised for the November 2026 AI-development reset, the November 12 execution-economics direction, and the November 27 construction-first owner decision.** Neither _no checks by habit_ nor _full checks after every edit_ is efficient. Choose the **cheapest check capable of catching a plausible regression at a useful boundary**. The [React/Next playbook](../../research/legacy-engineering/frontend-execution-playbook.md#4-verification-ladder-stop-checking-every-keystroke) (soft-retired; skill entry [.agents/skills/frontend-engineering](../../.agents/skills/frontend-engineering/SKILL.md)) defines V0–V4 staged gates. This remains a pre-POC, not a production release.
+**Policy revised for the November 2026 AI-development reset, the November 12 execution-economics direction, and the November 27 construction-first owner decision.** Neither _no checks by habit_ nor _full checks after every edit_ is efficient. Choose the **cheapest check capable of catching a plausible regression at a useful boundary**. The [React/Next playbook](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/legacy-engineering/frontend-execution-playbook.md#4-verification-ladder-stop-checking-every-keystroke) (soft-retired; skill entry [.agents/skills/frontend-engineering](../../.agents/skills/frontend-engineering/SKILL.md)) defines V0–V4 staged gates. This remains a pre-POC, not a production release.
 
 This file owns staged verification and evidence scheduling. [Progressive resolution](target-driven-renewal.md) owns how a selected evolution is designed. [AGENTS.md](../../AGENTS.md) owns delivery; [review policy](review-policy.md) owns severity, [Git lifecycle](git-lifecycle.md) owns integration, and this rule owns the proof boundary. Do not create a verification ledger, an execution-classification registry, a proof-deferral form, a new lifecycle status or another committee for this policy.
 
@@ -91,7 +91,7 @@ A known financial-integrity defect or an unsafe live operation stops the affecte
 
 | Change | Default evidence at its proof boundary | Expand only if needed |
 | --- | --- | --- |
-| Documentation, rules, skills | Readability and ownership review; check affected links when they changed | `python scripts/check_docs.py` when links or routes moved. `pnpm wiki:health --self-test` when the wiki graph tool changes |
+| Documentation, rules, skills | Readability and ownership review; check affected links when they changed | `pnpm docs:check` when links or routes moved |
 | Construction of source whose behavior is proved later | Expected artifacts, decided edits, ownership and focused diff; name the downstream proof owner | An early check only for a consequential prerequisite or an exposure listed above |
 | Standalone fix on main, or a local pure function at its own proof boundary | Focused local test and/or targeted typecheck, including a discriminating negative when behavior can fail | Adjacent package test if its public contract changed |
 | Frontend interaction at its proof boundary | Targeted typecheck plus manual visual and interaction check of the changed flow | Browser end-to-end when a user-visible regression has a reliable harness |

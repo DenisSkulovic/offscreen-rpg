@@ -26,6 +26,6 @@
 
 ## Custodian disposition (same day)
 
-C1, C2 and N1–N3 are recorded in record §5 (D3, D5, D7 and specimen constraint 3), §12.3, and the [AGF-06](../../../changes/open/agent-foundation/agf-06-durable-specimen/CHANGE.md) source map and tasks. Each is a specimen mechanics clarification within the defended architecture; none changes ownership. The reviewer's "not verified" items stay as AGF-06 A6-G00/G01 obligations.
+C1, C2 and N1–N3 are recorded in record §5 (D3, D5, D7 and specimen constraint 3), §12.3, and the [AGF-06](https://github.com/DenisSkulovic/offscreen-rpg/blob/a8a523cfecdf834abf7eddf001c7cab54de4246d/work/changes/open/agent-foundation/agf-06-durable-specimen/CHANGE.md) source map and tasks. Each is a specimen mechanics clarification within the defended architecture; none changes ownership. The reviewer's "not verified" items stay as AGF-06 A6-G00/G01 obligations.
 
 **Remaining:** owner acceptance of the corrected E1-B clauses, plus EG-2 and EG-3.

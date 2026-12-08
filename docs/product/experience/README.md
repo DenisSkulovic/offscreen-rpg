@@ -1,6 +1,6 @@
 # Player experience
 
-**Routes questions; does not own them.** This hub orients a reader through arrival, living a scene, return, and saved history. Permanent guarantees, screen behavior, and proof boundaries live in the articles linked below—not in this router. Shared campaigns remain a [deferred design](../../../work/designs/backlog/shared-play/README.md), not a promise here. Browser/runtime boundaries sit in [client state and server boundary](../../technical/client/state-and-server-boundary.md); game rules sit under [Gameplay](../gameplay/README.md); staff Admin UX under [Admin](../admin/README.md).
+**Routes questions; does not own them.** This hub orients a reader through arrival, living a scene, return, and saved history. Permanent guarantees, screen behavior, and proof boundaries live in the articles linked below—not in this router. Shared campaigns remain a [deferred design](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/designs/backlog/shared-play/README.md), not a promise here. Game rules sit under [Gameplay](../gameplay/README.md); staff Admin UX under [Admin](../admin/README.md).
 
 ## Core promise
 
@@ -83,8 +83,8 @@ flowchart TB
 | --- | --- |
 | What the product **selects** as reader-facing meaning | Sibling articles linked above |
 | What is **demonstrated** in the running system | [STATUS](../../../STATUS.md) |
-| First Living Book **historical** selection, geometry, and deferred items | [Living Book POC record](../../../research/player-experience/README.md#living-book-poc-record) and [technical POC route](../../technical/client/living-book-poc.md) — evidence, not current universal architecture |
-| Demo scripting and baseline inspection notes | [Presentation runtime](../../technical/client/presentation-runtime.md) (technical); product boundary at [Demo vs live](play-and-decisions.md#demo-vs-live) |
+| First Living Book **historical** selection, geometry, and deferred items | [Living Book POC record](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/player-experience/README.md#living-book-poc-record) and [technical POC route](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/client/living-book-poc.md) — evidence, not current universal architecture |
+| Demo scripting and baseline inspection notes | [Presentation runtime](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/client/presentation-runtime.md) (technical); product boundary at [Demo vs live](play-and-decisions.md#demo-vs-live) |
 | Honesty about human UX validation | [Human validation honesty](play-and-decisions.md#human-validation-honesty) |
 
 Landed UX, presentation, and portfolio work is **not** a claim that human UX comprehension is validated. Historical Living Book geometry stays evidence on the research record and the technical POC route above. This hub does not keep a second copy of those rules.

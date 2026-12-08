@@ -6,11 +6,11 @@ Prepared experiences may expose optional customization; custom [Story Prompts](l
 
 Shared application behavior is creatively neutral. Radically different profiles receive the same bounded narrative and mechanical capabilities. The application supplies no fallback taste for excitement, restraint, humor, option density, or pace. **Effective creative direction** is the resolved combination of the selected profile, campaign direction, opening, and established fiction. Evaluation first asks whether a result fulfilled those captured commitments; reviewer enjoyment is a separate observation and cannot silently redefine engine defaults.
 
-Profiles express fictional tone and initiative. They are separate from **model route, effort, entitlement, and spend** ([Storyteller constitution](../storyteller/behavior-and-quality.md), [adaptive bounded operating model](../../technical/storyteller/operation-and-controller.md)). Landed SA packets are archived Changes (end-state companion note, 2026-11-14), not a second contract. Gameplay quality remains unproved in [STATUS](../../../STATUS.md).
+Profiles express fictional tone and initiative. They are separate from **model route, effort, entitlement, and spend** ([Storyteller constitution](../storyteller/behavior-and-quality.md)). Landed SA packets are archived Changes (end-state companion note, 2026-11-14), not a second contract. Gameplay quality remains unproved in [STATUS](../../../STATUS.md).
 
 **Owns:** creative controls a player may set, their meanings, and the consent semantics of changing or locking them.
 
-**Companions:** [behavior and quality](behavior-and-quality.md), [Library and workbench](library-and-workbench.md), [versioned settings](../../technical/storyteller/versioned-settings.md), [usage policy](../../technical/platform/spending-and-entitlements.md).
+**Companions:** [behavior and quality](behavior-and-quality.md), [Library and workbench](library-and-workbench.md), [usage policy](../../technical/platform/spending-and-entitlements.md).
 
 The sections through [Free and locked campaigns](#free-and-locked-campaigns) are the selected product contract, realized so far only for profiled solo stories. [Current implementation boundary](#current-implementation-boundary) records dated realization and offline rehearsal limits.
 
@@ -43,7 +43,7 @@ Distinguish these layers:
 - **World truth** — admitted facts, pinned packages, and campaign canon; not adjustable by tone alone.
 - **Model route, effort, and entitlement** — which models, budgets, and tool surfaces the server allows; never widened by creative prose.
 
-Creative temperament, limited initiative, private possibilities, canon invention, and funding or tool permissions are different controls. A profile's voice does not grant canon invention. Initiative does not make a private possibility true or choose the player's response; it only permits the Storyteller to cultivate pressure. Funding and tools stay with [Provider and budget boundary](../../technical/storyteller/operation-and-controller.md#provider-and-budget-boundary).
+Creative temperament, limited initiative, private possibilities, canon invention, and funding or tool permissions are different controls. A profile's voice does not grant canon invention. Initiative does not make a private possibility true or choose the player's response; it only permits the Storyteller to cultivate pressure. Funding and tools stay with [Provider and budget boundary](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/operation-and-controller.md#provider-and-budget-boundary).
 
 Narrative initiative is not surprise frequency: a rare meteor can be part of deliberate long-range direction rather than a random incident, while a high-surprise slice-of-life campaign may contain many small disruptions and no central arc. Explicit campaign choice, including “no grand narrative,” overrides a preset default.
 
@@ -115,11 +115,11 @@ A future fork into an editable campaign must be visibly a new continuation, not 
 
 A settings lock is only that. It is not anti-cheat, not permadeath, and not Ironman. Ironman may eventually bundle permadeath and other commitments without equating a lock to the whole mode. In the recorded POC realization the lock is enforced server-side and cannot be silently disabled; that is a narrow realization claim, not anti-cheat certification or an implemented permadeath system. For the initial feature, label it **Locked settings**, with a visible summary before Start.
 
-See [game rules](../gameplay/rules.md) and [settings execution](../../technical/storyteller/versioned-settings.md).
+See [game rules](../gameplay/rules.md).
 
 ## Current implementation boundary
 
-This section is a dated realization note, not product contract. Editor boundary, revision history, lock and pause behavior, offline-narrator limits, and tag handling are recorded in [versioned settings: Current adapters](../../technical/storyteller/versioned-settings.md#current-adapters).
+This section is a dated realization note, not product contract. Editor boundary, revision history, lock and pause behavior, offline-narrator limits, and tag handling are recorded in [versioned settings: Current adapters](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/versioned-settings.md#current-adapters).
 
 Product-facing gaps as of this writing:
 

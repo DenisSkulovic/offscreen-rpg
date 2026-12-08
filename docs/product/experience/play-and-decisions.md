@@ -75,7 +75,7 @@ The terminal client is another way to read and choose over the **same authority*
 - Sign-in is **browser-approved one-time device pairing**. The issued bearer scope is **`player-story` only**. Copying a browser session cookie, granting Admin rights, private Writer prompts, SQL rows, provider secrets, or an **alternate fictional clock** is not acceptable.
 - Machine-readable **`--json`** is **only the authorized player projection**—not staff tooling, not raw persistence.
 
-**Evidence (kept here until a technical destination is separately selected).** `@offscreen/terminal` can list stories, launch, play, choose, inspect history, fork, and resume. **CL01** proves disposable SQL pairing and **fixture-driven** terminal play. A live browser click-through of **`/terminal/connect` is NOT RUN**. [CL01 Change](../../../work/changes/archive/2026-11/experience/2026-11-22--cl01-terminal-player-client/CHANGE.md).
+**Evidence (kept here until a technical destination is separately selected).** `@offscreen/terminal` can list stories, launch, play, choose, inspect history, fork, and resume. **CL01** proves disposable SQL pairing and **fixture-driven** terminal play. A live browser click-through of **`/terminal/connect` is NOT RUN**. [CL01 Change](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/experience/2026-11-22--cl01-terminal-player-client/CHANGE.md).
 
 ## Reader jobs and non-negotiable outcomes
 
@@ -119,7 +119,7 @@ What the in-story experience must never compromise:
 
 ## Demo vs live
 
-**Public `/demo` (authored prototype).** The route is an **authored** browser prototype that needs no sign-in or provider. Its manual time and reset behavior are recorded in [presentation runtime](../../technical/client/presentation-runtime.md#source-grounded-baseline-inspection-2026-11-13-revalidate-before-px01). Refreshing starts over. Demo controls explore presentation; they are **not** production rules for time or absence, and **demo time is never real game time**.
+**Public `/demo` (authored prototype).** The route is an **authored** browser prototype that needs no sign-in or provider. Its manual time and reset behavior are recorded in [presentation runtime](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/client/presentation-runtime.md#source-grounded-baseline-inspection-2026-11-13-revalidate-before-px01). Refreshing starts over. Demo controls explore presentation; they are **not** production rules for time or absence, and **demo time is never real game time**.
 
 **Authenticated live stories.** A live story shows truthful waits against server deadlines (including Pause/Resume when controllable). Reloading must not restart an accepted wait.
 

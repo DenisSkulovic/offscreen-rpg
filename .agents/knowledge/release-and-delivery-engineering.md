@@ -110,7 +110,7 @@ A Temporal workflow may outlive several application deployments; changing determ
 
 Suppose a release swaps the code after an expensive model request was dispatched but before its response/publishing step. The new worker must reconcile the **same durable attempt** under correct authority, not call the provider again because old process disappeared. A deploy coordinator can restart workers, but only application operation state and provider evidence decide billability.
 
-**The right layer:** release engineering manages process lifecycle, compatibility and rollout. The [application/Storyteller contracts](../../docs/technical/storyteller/operation-and-controller.md) decide business publication, attribution and cost.
+**The right layer:** release engineering manages process lifecycle, compatibility and rollout. The application/Storyteller contracts decide business publication, attribution and cost.
 
 ## 6. Rollback is a business and data protocol
 

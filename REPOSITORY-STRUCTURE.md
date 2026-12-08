@@ -82,9 +82,9 @@ The detailed classification lives in [work taxonomy](work/WORK-TAXONOMY.md). The
 
 | Area                                          | Expected artifacts                                                                     | Review / preservation                                                                                                 |
 | --------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| [`evidence/runs/`](evidence/README.md)        | Actual commands, source SHA, environment, negative observations, failure/proof results | Keep unique proof and reproducibility; an unexecuted test plan belongs in a Change `PROOF.md`, not a PASS record      |
-| [`evidence/inspections/`](evidence/README.md) | Source/UX/system inspections, dated review snapshots and immutable observations        | Preserve causal provenance; detect duplicate retained copies and sensitivity before any consolidation                 |
-| [`research/`](research/README.md)             | Concluded studies, alternatives tested, negative results and reopening conditions      | Non-normative. Promote accepted decisions to product/technical wiki, never turn research into silent code authority   |
+| `evidence/runs/`                              | Actual commands, source SHA, environment, negative observations, failure/proof results | Keep unique proof and reproducibility; an unexecuted test plan belongs in a Change `PROOF.md`, not a PASS record      |
+| `evidence/inspections/`                       | Source/UX/system inspections, dated review snapshots and immutable observations        | Preserve causal provenance; detect duplicate retained copies and sensitivity before any consolidation                 |
+| `research/`                                   | Concluded studies, alternatives tested, negative results and reopening conditions      | Non-normative. Promote accepted decisions to product/technical wiki, never turn research into silent code authority   |
 | [`docs/decisions/`](docs/decisions/README.md) | Accepted rationale and alternatives                                                    | Norm still has one owning product/technical heading; link superseding decisions                                       |
 | `Git commits / full-SHA ledger links`         | Recoverable original working packet and its disposition                                | Source history complements curated evidence; don't assume Git is sufficient for all external/required proof retention |
 
@@ -94,32 +94,26 @@ Run receipts and experiments are distinct from proposed design dossiers. Histori
 
 **Read-only triage does not require inventing a new Change.** Choose one zone and inspect current branch/HEAD, actual contents, owners and inbound references. A lasting new validator/script is a Change. An independently scheduled no-diff cleanup operation can be a standalone Task. A small safe link edit need not become another Undertaking.
 
-| Zone                                     | Typical stale signal                                                               | Action                                                                                                           |
-| ---------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Root, `.agents/`, Cursor/Claude adapters | Contradictory branching/cost rule; obsolete skill; duplicated owner                | Trace to canonical rule, reconcile adapter and remove duplicate _after_ dependency check                         |
-| Product/technical wiki                   | Selected target mislabeled implemented, stale guarantee, contradictory claim       | Semantic review against actual current owners, code, and STATUS; do not rewrite canon merely to flatter code     |
-| Architecture/runbooks                    | Diagram shows retired route; command no longer works                               | Verify actual path/command and distinguish target from source                                                    |
-| `work/designs/open/`                     | “Promoted”, “Done”, “dormant” or historical but still open; no owner/next decision | Classify and move outcome/ledger references, then review for retirement                                          |
-| `work/changes/open/`                     | Completed but open, stale Blocked rationale, absent next proof, duplicate scope    | Verify acceptance, reconcile and archive; do not falsely mark Done                                               |
-| `work/tasks/open/`                       | Run completed, authorization expired, environment changed                          | Record actual receipt, retire or keep blocked with reason                                                        |
-| `work/changes/archive/`, sessions        | Review buffer elapsed and no unique value remaining after promotion                | Run retirement inventory, check complete SHA ledger, unique evidence, link referrers; prune only when authorized |
-| Evidence/research                        | Duplicate snapshots, missing SHA/context, unlinked result, sensitive old artifact  | Curate or preserve, not bulk age deletion                                                                        |
+| Zone                                     | Typical stale signal                                                               | Action                                                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Root, `.agents/`, Cursor/Claude adapters | Contradictory branching/cost rule; obsolete skill; duplicated owner                | Trace to canonical rule, reconcile adapter and remove duplicate _after_ dependency check                     |
+| Product/technical wiki                   | Selected target mislabeled implemented, stale guarantee, contradictory claim       | Semantic review against actual current owners, code, and STATUS; do not rewrite canon merely to flatter code |
+| Architecture/runbooks                    | Diagram shows retired route; command no longer works                               | Verify actual path/command and distinguish target from source                                                |
+| `work/designs/open/`                     | “Promoted”, “Done”, “dormant” or historical but still open; no owner/next decision | Classify and move outcome/ledger references, then review for retirement                                      |
+| `work/changes/open/`                     | Completed but open, stale Blocked rationale, absent next proof, duplicate scope    | Verify acceptance, reconcile and archive; do not falsely mark Done                                           |
+| `work/tasks/open/`                       | Run completed, authorization expired, environment changed                          | Record actual receipt, retire or keep blocked with reason                                                    |
+| `work/changes/archive/`, sessions        | Review buffer elapsed and no unique value remaining after promotion                | Check complete SHA ledger, unique evidence, link referrers; prune only when authorized                       |
+| Evidence/research                        | Duplicate snapshots, missing SHA/context, unlinked result, sensitive old artifact  | Curate or preserve, not bulk age deletion                                                                    |
 
 ### Safe read-only scan
 
 ```bash
 git status -sb
-pnpm repo:brief
-pnpm repo:maintenance
-pnpm repo:code-health
+pnpm docs:check
 pnpm lint:deps
-pnpm repo:retirement
-pnpm repo:docs-health
-pnpm wiki:health
-pnpm wiki:content-health
 ```
 
-Use the commands relevant to the zone and real available runtime. `pnpm repo:maintenance --strict` is a **high-confidence lifecycle/route check**; freshness signals remain warnings. `pnpm repo:code-health` reports production source shape and growth against an explicit `--base` when you pass one. Its default exit stays 0 for existing size warnings. `--strict-new` fails only newly crossed severe bands, and exit 2 means the baseline was unavailable. `pnpm lint:deps` needs a prior `pnpm build`. It runs the dependency-cruiser rules and then the narrow `module-graph.mjs` checks (undeclared workspace imports, package cycles, retired contracts dependency, unreadable manifests); any failure exits nonzero, except that the native exit status is the error count modulo 256, so CI also gates on the native JSON error count. `pnpm lint:deps:test` runs both fixture suites, including the database manifest contracts. `pnpm wiki:health` verifies paths/heading reachability, **not semantic correctness**. `pnpm wiki:content-health` produces review signals, not autonomous rewrite permission. `python scripts/check_docs.py` helps check Markdown links. No huge full-test suite for a narrow documentation move.
+Use the commands relevant to the zone and real available runtime. `pnpm docs:check` verifies links and `docs/` reachability, **not semantic correctness**. `pnpm lint:deps` needs a prior `pnpm build`. It runs the dependency-cruiser rules; the native exit status is the error count modulo 256, so CI also gates on the native JSON error count. No huge full-test suite for a narrow documentation move.
 
 For each candidate record briefly: **path, current owner/lane, exact observed problem, inbound references, unique evidence, current successor, proposed keep/update/promote/retire disposition and authorization gate**. Inspect and resolve link dependencies first; don't replace broken citations with silence.
 

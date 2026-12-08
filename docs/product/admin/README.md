@@ -6,7 +6,7 @@ Admin is the staff-facing product intent: the jobs employees must be able to do 
 
 Staff work is organized by jobs and scoped, purpose-bound grants. A job name, a persona, a workspace or a case assignment never grants a capability. Metadata, private narrative, raw model context and secrets are separate disclosure classes, each opened by its own grant.
 
-Only a narrow set of Admin slices has landed: player-safe reads, case anchors, redacted diagnostic reads and audit. They do not expand into the journeys written here. Production grant issuance for live Support workers is absent, and the Situation UI in OBS06/07 is synthetic or disposable-grant proof only. Technical owners state what is realized and guaranteed ([admin technical](../../technical/admin/topology-and-authorization.md)).
+Only a narrow set of Admin slices has landed: player-safe reads, case anchors, redacted diagnostic reads and audit. They do not expand into the journeys written here. Production grant issuance for live Support workers is absent, and the Situation UI in OBS06/07 is synthetic or disposable-grant proof only. Technical owners state what is realized and guaranteed.
 
 Most pages below are **proposed operating policy**, written here so each proposal has one owner. They are not production grants and not a silent acceptance of refunds, raw-prompt access or emergency world edits.
 
@@ -31,13 +31,11 @@ Staff will eventually need to inspect what a player's game looked like at a past
 
 | Proposed capability | Owning Change |
 | --- | --- |
-| Scene history and game state | [ADI01 scene history/game state](../../../work/changes/backlog/experience-admin/2026-11-22--adi01-scene-history-game-state-explorer/CHANGE.md) |
-| Historical Library files and diffs | [ADI02 historical Library files/diffs](../../../work/changes/backlog/experience-admin/2026-11-22--adi02-historical-library-explorer/CHANGE.md) |
-| Historical effective model, entitlement and configuration | [ADI03 historical effective model/entitlement/configuration](../../../work/changes/backlog/experience-admin/2026-11-22--adi03-effective-policy-history-explorer/CHANGE.md) |
-| Safe re-admission after changed plans or retired models (**non-Admin runtime**) | [CFG03](../../../work/changes/backlog/policy-finance/2026-11-22--cfg03-resume-policy-eligibility-and-portability/CHANGE.md) |
+| Scene history and game state | [ADI01 scene history/game state](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/backlog/experience-admin/2026-11-22--adi01-scene-history-game-state-explorer/CHANGE.md) |
+| Historical Library files and diffs | [ADI02 historical Library files/diffs](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/backlog/experience-admin/2026-11-22--adi02-historical-library-explorer/CHANGE.md) |
+| Historical effective model, entitlement and configuration | [ADI03 historical effective model/entitlement/configuration](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/backlog/experience-admin/2026-11-22--adi03-effective-policy-history-explorer/CHANGE.md) |
+| Safe re-admission after changed plans or retired models (**non-Admin runtime**) | [CFG03](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/backlog/policy-finance/2026-11-22--cfg03-resume-policy-eligibility-and-portability/CHANGE.md) |
 
-Adjacent owners stay separate: [AI03](../../../work/changes/backlog/agent-runtime/2026-11-22--ai03-staff-agent-context-inspector/CHANGE.md) owns model-visible request/thread inspection, and [CFG02](../../../work/changes/backlog/policy-finance/2026-11-22--cfg02-admin-policy-management/CHANGE.md) owns future policy editing.
+Adjacent owners stay separate: [AI03](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/backlog/agent-runtime/2026-11-22--ai03-staff-agent-context-inspector/CHANGE.md) owns model-visible request/thread inspection, and [CFG02](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/backlog/policy-finance/2026-11-22--cfg02-admin-policy-management/CHANGE.md) owns future policy editing.
 
 The scene is the chronological player-facing unit, not a chapter, not one Workflow, and not always one model request. Historical Library availability, exact model-visible context and actual effective mission policy are three distinct evidence surfaces. All are metadata-first and capability scoped. Product, Support, Engineering and Business roles require individually authorized projections, not universal access.
-
-Technical companion: [admin technical](../../technical/admin/topology-and-authorization.md).

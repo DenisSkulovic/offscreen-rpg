@@ -52,6 +52,6 @@ The former navigation page, with the November slot and release-lab layout, is at
 
 ## Evidence
 
-- DEV-D01-08 desktop bind identity: partial native receipt in [its Change](../work/changes/archive/2026-12/other/2026-12-05--dev-d01-08-desktop-bind-identity/CHANGE.md); the Redis stop exited 1 and watcher and credential-rewrite proof are incomplete.
-- INFRA-D01 E1: source-only register in [REGISTER.md](../work/changes/archive/2026-12/application-deployment/REGISTER.md); native test-cluster, image, migration and rollout proof is NOT RUN.
+- DEV-D01-08 desktop bind identity: partial native receipt in [its Change](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-05--dev-d01-08-desktop-bind-identity/CHANGE.md); the Redis stop exited 1 and watcher and credential-rewrite proof are incomplete.
+- INFRA-D01 E1: source-only register in [REGISTER.md](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/application-deployment/REGISTER.md); native test-cluster, image, migration and rollout proof is NOT RUN.
 - Actual coverage: [STATUS](../STATUS.md). No page here is a qualification claim.

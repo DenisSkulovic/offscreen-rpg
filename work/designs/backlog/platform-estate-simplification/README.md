@@ -10,4 +10,4 @@
 
 **Sequencing constraint:** after foundation construction lands; INFRA scope C changes `artifacts.mjs`/`artifact-history.mjs` inside this machinery and must not be blocked or widened by this candidate.
 
-**Owner:** owner/coordinator. Next step if selected: a normal Design opening through [work authority](../../../.agents/rules/work-authority.md) and the [design method](../../../.agents/rules/target-driven-renewal.md); nothing else is authorized by this record.
+**Owner:** owner/coordinator. Next step if selected: a normal Design opening through [work authority](../../../../.agents/rules/work-authority.md) and the [design method](../../../../.agents/rules/target-driven-renewal.md); nothing else is authorized by this record.

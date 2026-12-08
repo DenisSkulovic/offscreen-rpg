@@ -9,9 +9,9 @@
 | Deployment testing | [Deployment testing](deployment-testing.md), [dedicated test cluster](../../infra/clusters/README.md); separately authorized, native NOT RUN |
 | Specific component proof | [Capability catalog](../../infra/verification/CAPABILITIES.md), then the exact component procedure and separately authorized target |
 | Exceptional fault, uncertain outcome or restore | [Uncertain work](uncertain-work-recovery.md), [restore readiness](release-restore-readiness.md), [fault harness](kubernetes-fault.md); not ordinary startup |
-| Dated lab experiments and historical receipts | Component-specific pages below and [evidence](../../evidence/README.md); the old disposable lab commands are not the default operating path |
+| Dated lab experiments and historical receipts | Component-specific pages below and [evidence](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/evidence/README.md); the old disposable lab commands are not the default operating path |
 
-[Workstation observability](workstation-observability.md) (target; persistent local metrics and incident reconstruction).
+[Development observability](development-observability.md) · [Workstation observability](workstation-observability.md) (target; persistent local metrics and incident reconstruction).
 
 The [permanent capability catalog](../../infra/verification/CAPABILITIES.md) routes repeatable verification. [Infrastructure navigation](../../infra/README.md) lists current source and the recovery-only commands for legacy Kind and Tilt material.
 
@@ -42,10 +42,6 @@ Source-adjacent package procedures may remain beside code.
 | [Kubernetes Temporal](kubernetes-temporal.md) | How do I provision, inspect and operate the native Helm Temporal release with shared CNPG? |
 | [Kubernetes service skeletons](kubernetes-skeletons.md) | How do I run four synthetic placeholders, and what does a duplicate operation id do? |
 | [Local integration tests](local-integration-tests.md) | How do I run provider-free database and identity checks on a disposable database? |
-| [Provider-free game tests](provider-free-game-tests.md) | Bounded launch-grant harness; real lab SQL writes require separate operator permission. |
-| [Local Storyteller rehearsal](local-storyteller-rehearsal.md) | How do I run a provider-free Chamber demo, and where does an explicitly authorized paid rehearsal stay separated? |
-| [ChatGPT design snapshot](chatgpt-design-snapshot.md) | How do I export a source ZIP for design investigation in ordinary ChatGPT? |
-| [Agent-native harness evaluation](agent-native-harness-evaluation.md) | Where is the historical A/B method after the fake runner was removed? |
 | [Content package authoring](content-package-authoring.md) | How do I author, validate and pin a world, rule or start package? |
 | [Uncertain work recovery](uncertain-work-recovery.md) | What do I read before holding, recording unknown, or escalating an uncertain Storyteller or workflow operation? |
 | [Release and restore readiness](release-restore-readiness.md) | Which backup and restore checks are a selected requirement, a local record, hosted-unproven, or blocked? |

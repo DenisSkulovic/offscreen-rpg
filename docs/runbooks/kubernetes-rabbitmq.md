@@ -1,6 +1,6 @@
 # Kubernetes RabbitMQ (native optional platform)
 
-Optional RabbitMQ on the disposable kind clusters from [Kubernetes lab](kubernetes-lab.md). It is **not** the game, not the PostgreSQL outbox, not a shared development broker by default, and not [First hosted deployment](../technical/platform/deployment-and-compatibility.md#first-hosted-deployment). Enable only when an actual consumer requirement exists and authorized live proof is in scope.
+Optional RabbitMQ on the disposable kind clusters from [Kubernetes lab](kubernetes-lab.md). It is **not** the game, not the PostgreSQL outbox, not a shared development broker by default, and not [First hosted deployment](../technical/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility). Enable only when an actual consumer requirement exists and authorized live proof is in scope.
 
 Implementation and contract: [Native RabbitMQ infrastructure](../technical/platform/rabbitmq-native-infrastructure.md). **Runtime live install, fresh release runtime, migration, and fault proof are NOT RUN** on the integration branch; source tests exist under `infra/platform/rabbitmq/tests/` and `infra/verification/smoke/rabbitmq/`.
 

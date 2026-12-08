@@ -25,7 +25,7 @@ Measure connection overhead and active-query saturation at the selected 100-conn
 
 - Positive: separate idle-connection overhead and active-work curves, measured latency/throughput and memory pressure, retained operator access, owned fixture cleanup; no arbitrary recommendation without evidence.
 - Negative/stop: unexpected identity, unavailable operator reserve, host pressure, OOM/restarts, error/latency stop threshold or unowned resource. Report unsuccessful/partial runs honestly; no automatic larger trial.
-- Durable follow-up: measured recommendations inform [DBOPS02](../../../changes/backlog/platform-operations/2026-11-22--dbops02-postgres-operational-health-and-performance/CHANGE.md); DBF G2 credential authority and VER04 correctness remain separate.
+- Durable follow-up: measured recommendations inform [DBOPS02](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/backlog/platform-operations/2026-11-22--dbops02-postgres-operational-health-and-performance/CHANGE.md); DBF G2 credential authority and VER04 correctness remain separate.
 
 ## Receipt and closure
 

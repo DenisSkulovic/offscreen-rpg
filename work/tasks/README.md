@@ -10,7 +10,7 @@
 | [archive/](archive/README.md) | Done/Cancelled Task packets with links to durable evidence |
 | [TEMPLATE.md](TEMPLATE.md) | Minimal exact, safe, Composer-friendly run contract |
 
-DXK-FINAL cancelled and [archived](archive/2026-11/2026-11-20--dxk-final-wsl-clean-room-acceptance/TASK.md) 2026-11-27; no execution or PASS. Current infrastructure acceptance belongs to its existing owners.
+DXK-FINAL cancelled and [archived](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/tasks/archive/2026-11/2026-11-20--dxk-final-wsl-clean-room-acceptance/TASK.md) 2026-11-27; no execution or PASS. Current infrastructure acceptance belongs to its existing owners.
 
 **No standalone Tasks selected at adoption (2026-11-20).** Do not create or select an empty placeholder Task for every Change-owned test or Composer `Txx`. Existing Change-owned work remains [under Changes](../changes/README.md).
 

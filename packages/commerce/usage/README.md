@@ -1,6 +1,6 @@
 # @offscreen/usage
 
-Provider-expense custody component for Usage E1: whole-task cost envelopes, reservations, one-use private dispatch permits, exact settlement and protected operator recovery. Selected by [USG-D01-01](../../../work/changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md); contract in its [INTERFACES](../../../work/changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/INTERFACES.md).
+Provider-expense custody component for Usage E1: whole-task cost envelopes, reservations, one-use private dispatch permits, exact settlement and protected operator recovery. Selected by [USG-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md); contract in its [INTERFACES](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/INTERFACES.md).
 
 **Status: source only.** The package is a private workspace (`private: true`), unconsumed by any app or package. Funded activation, provider calls and a production consumer are not provided.
 

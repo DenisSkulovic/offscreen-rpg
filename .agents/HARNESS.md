@@ -33,7 +33,7 @@ Historical anchor for the pre-cutover promotion record; the coherent E1 target i
 | `.agents/references/`            | Selected primary-source or economic question                      | Curated expertise, industry evidence and investigation strategy                  |
 | `docs/`, packages and tests      | After scope and authority selection                               | Product intent, technical contract, current implementation and verification      |
 
-**Documentation retrieval standard:** [layer-zero document architecture](references/documentation-navigation-standard.md) governs how coding agents find and maintain product/technical knowledge. [Technical owner index](../docs/technical/README.md) and [engineering index](../research/engineering-manuals.md) are on-demand routers, not mandatory startup context.
+**Documentation retrieval standard:** [layer-zero document architecture](references/documentation-navigation-standard.md) governs how coding agents find and maintain product/technical knowledge. [Technical owner index](../docs/technical/README.md) is an on-demand router, not mandatory startup context.
 
 **Cold start:** root instructions + user task. Find the correct authority **by topic**, then open one relevant section, a source symbol/caller when needed and the smallest useful proof. This file is a _map_, not mandatory startup reading. Do not preload all rules, skills, docs or code to exploit a large context window.
 
@@ -73,9 +73,9 @@ Each client keeps its own native roster and model policy. Cursor's roster and al
 
 For substantial source investigations, design handoffs, reviews and writes, name the inspected branch/ref and full HEAD SHA at the start and recheck affected paths if the branch advances before committing. A local agent must distinguish committed HEAD from dirty/untracked files; a GitHub-API-only assistant must say the local worktree is **unobservable**, not clean. Separate **ratified target**, **source-observed implementation**, **fixture/test proof**, **live proof**, and **proposal**. Include relevant exact headings/source anchors, one meaningful contrary/negative case, checks actually run versus skipped, and the post-write commit SHA when applicable. Avoid repeating this receipt for trivial prose edits.
 
-**Optional retrieval tooling is evidence-gated, not startup infrastructure.** Built-in agent tools plus existing `wiki:find`/`wiki:read` are the baseline; no automatic Cognee, Serena, semantic DB, Docker stack or always-on MCP additions. Any retrieval-tool experiment requires separate selection, measured evidence and permission; no linked proposal creates a default service.
+**Optional retrieval tooling is evidence-gated, not startup infrastructure.** Built-in agent tools (file search and `rg` over `docs/`) are the baseline; no automatic Cognee, Serena, semantic DB, Docker stack or always-on MCP additions. Any retrieval-tool experiment requires separate selection, measured evidence and permission; no linked proposal creates a default service.
 
-**Ordinary ChatGPT without a checkout:** the owner may use `pnpm repo:snapshot:chatgpt` to package committed source/docs into an ignored, versioned ZIP with provenance. The default exporter **requires** a portable heading/authority/link index generated with the existing parser against the committed snapshot tree; missing index is an error. Only explicit `--no-index` allows a source-only ZIP. Omitted history remains clearly labeled. See the [ChatGPT source snapshot runbook](../docs/runbooks/chatgpt-design-snapshot.md). The upload is a frozen Git revision, not a live worktree or tested runtime; reconcile remote HEAD before publishing designs. This is optional, not mandatory agent startup context.
+**Ordinary ChatGPT without a checkout:** `pnpm repo:snapshot` writes `out/offscreen-snapshot.zip` from committed HEAD, without closed Changes and session notes. It is a frozen revision, not a live worktree or a tested runtime; reconcile remote HEAD before publishing designs. Optional, not agent startup context.
 
 ## Context-expansion protocol
 

@@ -101,8 +101,6 @@ Apply [packet readiness](packet-readiness-review.md) to each actual candidate re
 
 Reject "inspect forks.ts, reads.ts and checkpoint.ts; figure out historical fork". Planner instead inspects actual schema/checkpoints, forkCurrent, campaign manifest identity, source pins, ownership API and existing writer/tests; settles scene-as-of reconstruction, exact remapping, safe refusal, historical GET DTO, idempotent fork command and SQL/root/branch fencing with negatives. This is an illustrative method, not current DATA04 facts or commission.
 
-Measure accepted outcomes/rework via [usage evaluation](cursor-usage-evaluation.md) when available; no guaranteed zero-search or token saving.
-
 ## Current checkpoint and narrow investigation
 
 Trace the narrow actual route; prefer the existing owning operation to a new framework, service or parallel truth store. Record discoveries as owner, actual source, consequence and smallest useful next step. At meaningful interruption update the selected Change's current PLAN checkpoint if present: phase, files, checks and limits, unresolved issue, exact next step and source revision; not a diary. Preserve explicitly retained historical dossiers until reconciled.

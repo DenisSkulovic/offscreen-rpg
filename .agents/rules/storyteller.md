@@ -1,6 +1,6 @@
 # Storyteller tuning discipline
 
-Read before tuning quality, profiles, prompts, context, output contracts or model routes. Use the [tuning manual](../../research/storyteller/README.md) and this rule to investigate; [spending](spending.md) independently controls provider work.
+Read before tuning quality, profiles, prompts, context, output contracts or model routes. Use the [tuning manual](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/storyteller/README.md) and this rule to investigate; [spending](spending.md) independently controls provider work.
 
 Treat a disappointing model result as evidence to classify, not permission to
 edit the nearest shared prompt. Before tuning, identify which layer owns the

@@ -31,9 +31,8 @@ A heading named `Contract dependencies` defines binding review edges, not see-al
 
 Use [semantic maintenance](../rules/documentation.md) and [reconciliation](../skills/documentation-reconciliation/SKILL.md) on affected owners. Navigation-only changes preserve approved meaning and repair inbound anchors. Preserve unique proof/decisions before authorized retirement.
 
-- `python scripts/check_docs.py`: Markdown paths/headings, including nested source READMEs under apps/packages/tools and open Designs. Terminal Change archive outside scan.
-- `pnpm wiki:health`: maintained graph, broken paths/anchors and directed reachability of docs pages from docs/README.md. No terminal Change archive. A graph pass is not semantic proof.
-- `pnpm wiki:content-health` and [repository maintenance](repository-maintenance.md): review signals, not automatic rewriting.
+- `pnpm docs:check`: broken Markdown paths and heading anchors everywhere except closed work records, and `docs/` pages with no link route from `docs/README.md`. A pass is not semantic proof.
+- [Repository maintenance](repository-maintenance.md): review by reading, not automatic rewriting.
 
 Optional high-impact product promotion uses `## Claim impact | claim-impact.v1`: claim, disposition, evidence. Allowed dispositions: promoted, illustrative, parked, source-observed, selected-experience, rejected. Promoted needs local Markdown evidence route; Cognee cannot be promoted. Checker does not scan ordinary prose or decide whether a product rule is good. No extra ledger solely for style.
 
@@ -59,7 +58,7 @@ No repetitive TypeScript banners. Comment beside surprising invariants (GET must
 
 ### Mechanical retrieval protocol, including Windows
 
-- Known route: `pnpm wiki:read path#heading`. Unknown question: `pnpm wiki:find` (five headings), then exact wiki:read. Open STATUS or source for realization questions. Use known Change/map before global search.
+- Known route: open that heading. Unknown question: search headings with `rg` in `docs/`, then read the exact section. Open STATUS or source for realization questions. Use known Change/map before global search.
 - `wiki.route.v2` authority is section-local: explicit status/self-label wins, else inherit settled parent. Mention of another proposal does not downgrade a selected heading; nested proposal stays unselected; "not implemented" does not make selected target proposed. Uncertain/proposal/status hit retains path#heading, index SHA and dirty bit; not gameplay authority or spend permission. Portable index preserves authority/lane.
 - Use `rg --files`, first ~20 lines and `rg -n '^#{1,4} ' <exact-doc>`, then matching range. PowerShell: `Get-Content <path> -TotalCount 20`, then `Get-Content <path> | Select-Object -Skip N -First M`. `rg -n -C 5 'SymbolName' <specific-files>` for code; add immediate callers/tests for actual seam.
 - Read only relevant ranges, split large output batches and retrieve missing ranges on truncation. No whole-wiki preload, historical minutes by default, or professional manuals when selected task already settles decision. Escalate real contradiction.

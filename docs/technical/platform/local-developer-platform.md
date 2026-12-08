@@ -6,7 +6,7 @@ Owner direction 2026-11-24. Reviewed integration baseline `91bc2af40a94cdf9a95ee
 
 **Operator presentation and inspection:** [infrastructure operator experience](infrastructure-operator-experience.md) defines shared CLI output, progress, diagnostics and migration standards; implementation is incremental.
 
-**Owner-ratified successor target (2026-12-03):** [developer environments](developer-environments.md#ratified-dev-d01-development-target-2026-12-03) and [deployment](deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03), candidate `65840316a57b62be671e83af1ce99b8863bfae2c`, replace the former shared-slot/Kind/Tilt platform direction with native Compose + host development and independent on-demand Kind deployment testing. The material below describes historical/legacy mechanisms and is not the selected new platform contract. Retain recovery access and valid safety obligations until actual disposition; no implementation, operation or deletion permission follows.
+**Owner-ratified successor target (2026-12-03):** [developer environments](developer-environments.md#ratified-dev-d01-e1-development-target-2026-12-03) and [deployment](deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03), candidate `65840316a57b62be671e83af1ce99b8863bfae2c`, replace the former shared-slot/Kind/Tilt platform direction with native Compose + host development and independent on-demand Kind deployment testing. The material below describes historical/legacy mechanisms and is not the selected new platform contract. Retain recovery access and valid safety obligations until actual disposition; no implementation, operation or deletion permission follows.
 
 ## Goal and non-goals
 

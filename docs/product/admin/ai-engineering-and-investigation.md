@@ -2,8 +2,6 @@
 
 **Owns:** how staff explain a Storyteller task: what was admitted, what was attempted, what committed, what the player saw, and what it cost.
 
-**Technical companions:** [forensic read contract](../../technical/observability/investigation-and-reconstruction.md), [request cost](../../technical/storyteller/request-context-and-cost.md).
-
 **Status:** proposed workspace, 2026-11-14. Some redacted diagnostic reads exist from the Admin and observability slices. Those reads are not this workspace, and they are not a production grant to open raw prompts. No observability implementation, storage scheme, provider policy or alert threshold is selected here ([illustrative examples](README.md#what-this-section-establishes-and-what-it-does-not)).
 
 An investigator explains a task through role-scoped evidence in disclosure tiers. Each tier is a separate grant, and nothing is inferred from missing data. An incident review is staff diagnosis of the task, not a replay of the player's game.

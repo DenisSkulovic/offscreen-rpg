@@ -6,7 +6,7 @@ Current work: none
 
 **Development freeze LIFTED (owner direction 2026-12-03).** The freeze of 2026-12-02 stopped the previous automated generation cycle; it no longer applies. Selection still requires an explicit `Current work:` pointer or an owner-named commission; lifting confers no commission, spend, deployment or migration permission. Open designs: [WEB-D01, API-D01, WRK-D01](designs/README.md).
 
-**Reconciliation 2026-11-25:** INF49 composition source Done/archived (live install NOT-RUN); INF50 residual regression source Done/archived; INF47 historical CLI source Done/archived (live query NOT-RUN); INF52 lifecycle programmes source Done/archived (live NOT-RUN; capability catalog); INF38 deferred; no current commission. INF51 archived, INF29 superseded. [Consolidation](undertakings/archive/storyteller-workshop/CONSOLIDATION.md). No change to selection pointer or live permission.
+**Reconciliation 2026-11-25:** INF49 composition source Done/archived (live install NOT-RUN); INF50 residual regression source Done/archived; INF47 historical CLI source Done/archived (live query NOT-RUN); INF52 lifecycle programmes source Done/archived (live NOT-RUN; capability catalog); INF38 deferred; no current commission. INF51 archived, INF29 superseded. [Consolidation](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/undertakings/archive/storyteller-workshop/CONSOLIDATION.md). No change to selection pointer or live permission.
 
 The [open Changes](changes/open/README.md) are the current sprint, including all current proposed, blocked and dependency-gated packets, not just the next dispatch. The [domain backlog](changes/backlog/README.md) holds genuinely deferred work outside that sprint (potentially weeks or months later). Neither location selects work or confers commission, spend or deploy permission. `Current work:` remains the one default selector.
 
@@ -24,8 +24,6 @@ Use exactly one `Current work:` line near the top. Valid values are `none`, a Ma
 | Execute independently tracked verification, migration or maintenance | [Tasks](tasks/README.md) | Each `TASK.md` with prerequisites, scope, stops and evidence |
 | Resolve an unknown or design choice | [Designs](designs/README.md) | Open study; not automatically executable |
 | Understand the current themed integration push | [Undertakings](undertakings/README.md) | Coordination envelope only; never a work selector |
-| Read concluded investigations | [Research](../research/README.md) | Non-normative findings |
-| Assess actual successful/failed runs | [Evidence](../evidence/README.md) | Dated reproducible observations |
 | Know shipped/observed capability | [STATUS](../STATUS.md) | Demonstrated implementation only |
 
 ## Dispatch
