@@ -23,11 +23,7 @@ import { readTexts } from '../../content/content.js';
 import { pathViolation } from '../../documents/path.js';
 import { editionExists, liveAt, type EditionRef } from '../../editions/read.js';
 import { retryOnSerializationFailure } from '../../operations.js';
-import {
-  GrepIncompleteError,
-  grepEdition,
-  type GrepLimits,
-} from './grep.js';
+import { GrepIncompleteError, grepEdition, type GrepLimits } from './grep.js';
 
 export interface EditionFilesystemOptions {
   readonly db: Db;
@@ -107,7 +103,10 @@ export function editionFilesystem(
       .innerJoin(
         collectionContent,
         and(
-          eq(collectionContent.collectionId, collectionDocumentVersion.collectionId),
+          eq(
+            collectionContent.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
           eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
         ),
       )
@@ -160,7 +159,10 @@ export function editionFilesystem(
       .innerJoin(
         collectionContent,
         and(
-          eq(collectionContent.collectionId, collectionDocumentVersion.collectionId),
+          eq(
+            collectionContent.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
           eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
         ),
       )
@@ -202,9 +204,9 @@ export function editionFilesystem(
         if (logical === undefined) throw new FileNotFoundError(path);
         const file = logical === '' ? undefined : await findFile(tx, logical);
         if (file !== undefined) {
-          const text = (await readTexts(tx, ref.collectionId, [file.digest])).get(
-            file.digest,
-          );
+          const text = (
+            await readTexts(tx, ref.collectionId, [file.digest])
+          ).get(file.digest);
           if (text === undefined) throw new Error('document text is missing');
           return { documentId: file.documentId, path: logical, text };
         }
@@ -285,7 +287,9 @@ export function editionFilesystem(
      * relative to the search root, as Mastra's tool joins them back onto it; a file root
      * yields its basename.
      */
-    async grep(grepOptions: FilesystemGrepOptions): Promise<FilesystemGrepResult[]> {
+    async grep(
+      grepOptions: FilesystemGrepOptions,
+    ): Promise<FilesystemGrepResult[]> {
       const logical = toLogicalPath(grepOptions.path);
       return inReadTransaction(async (tx) => {
         if (logical === undefined) return [];

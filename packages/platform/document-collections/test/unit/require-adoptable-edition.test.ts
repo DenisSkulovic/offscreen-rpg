@@ -36,7 +36,11 @@ test('a missing or ineligible root refuses before the grant is read', async () =
     await requireAdoptableEdition(tx, alice, pin),
     NOT_AVAILABLE,
   );
-  assert.deepEqual(log, ['select'], 'grant select must not run after a managed root');
+  assert.deepEqual(
+    log,
+    ['select'],
+    'grant select must not run after a managed root',
+  );
 });
 
 test('a missing grant refuses after the root lock without pinning', async () => {
@@ -46,7 +50,14 @@ test('a missing grant refuses after the root lock without pinning', async () => 
       log.push('select');
       return chain(
         log.length === 1
-          ? [{ id: ID, mode: 'ordinary', retiredAt: null, managerScopeId: null }]
+          ? [
+              {
+                id: ID,
+                mode: 'ordinary',
+                retiredAt: null,
+                managerScopeId: null,
+              },
+            ]
           : log.length === 2
             ? []
             : [{ edition: 0 }],

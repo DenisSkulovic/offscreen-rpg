@@ -15,19 +15,30 @@ export type MaskRefusal = 'too-many-masked' | 'invalid-masked-id';
  */
 export function normalizeMaskedIds(
   masked: ReadonlySet<string> | undefined,
-): { readonly ok: true; readonly ids: ReadonlySet<string> } | { readonly ok: false; readonly reason: MaskRefusal } {
-  if (masked === undefined || masked.size === 0) return { ok: true, ids: new Set() };
-  if (masked.size > MAX_MASKED_DOCUMENTS) return { ok: false, reason: 'too-many-masked' };
+):
+  | { readonly ok: true; readonly ids: ReadonlySet<string> }
+  | { readonly ok: false; readonly reason: MaskRefusal } {
+  if (masked === undefined || masked.size === 0)
+    return { ok: true, ids: new Set() };
+  if (masked.size > MAX_MASKED_DOCUMENTS)
+    return { ok: false, reason: 'too-many-masked' };
   const ids = new Set<string>();
   for (const id of masked) {
-    if (typeof id !== 'string' || !UUID.test(id)) return { ok: false, reason: 'invalid-masked-id' };
+    if (typeof id !== 'string' || !UUID.test(id))
+      return { ok: false, reason: 'invalid-masked-id' };
     ids.add(id.toLowerCase());
   }
   return { ok: true, ids };
 }
 
 /** `column <> all(array[...]::uuid[])` over already normalized ids; undefined when none. */
-export function maskedOut(column: AnyColumn, ids: ReadonlySet<string>): SQL | undefined {
+export function maskedOut(
+  column: AnyColumn,
+  ids: ReadonlySet<string>,
+): SQL | undefined {
   if (ids.size === 0) return undefined;
-  return sql`${column} <> all(array[${sql.join([...ids].map((id) => sql`${id}`), sql`, `)}]::uuid[])`;
+  return sql`${column} <> all(array[${sql.join(
+    [...ids].map((id) => sql`${id}`),
+    sql`, `,
+  )}]::uuid[])`;
 }

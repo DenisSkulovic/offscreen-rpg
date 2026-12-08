@@ -60,7 +60,9 @@ function parseTarget(target: MigrationTarget): void {
   }
 }
 
-async function readLedger(client: Client): Promise<AppliedMigrationLedgerRow[]> {
+async function readLedger(
+  client: Client,
+): Promise<AppliedMigrationLedgerRow[]> {
   const exists = await client.query<{ ledger: string | null }>(
     "SELECT to_regclass('drizzle.__drizzle_migrations') AS ledger",
   );

@@ -329,7 +329,10 @@ async function checkAuthority(
   now: string,
 ): Promise<
   | { readonly ok: false; readonly reason: DenyReason }
-  | { readonly ok: true; readonly current: z.infer<typeof currentAdmissionSchema> }
+  | {
+      readonly ok: true;
+      readonly current: z.infer<typeof currentAdmissionSchema>;
+    }
 > {
   const answer = await context.checkCurrentAdmission(tx, admission, binding);
   if (!answer.ok) return { ok: false, reason: 'authority_refused' };
@@ -382,11 +385,7 @@ async function checkAuthority(
 function laneAdmissionOf(
   admission: Pick<
     Admission,
-  | 'routeId'
-    | 'routeVersion'
-    | 'providerId'
-    | 'modelId'
-    | 'priceDigest'
+    'routeId' | 'routeVersion' | 'providerId' | 'modelId' | 'priceDigest'
   >,
   transport: LaneTransport,
 ): LaneAdmissionContext {
