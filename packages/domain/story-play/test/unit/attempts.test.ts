@@ -59,6 +59,7 @@ function fakeDb(
 }
 
 const policy = writerAdmissionPolicy({
+  transport: 'scripted',
   routeId: 'route',
   routeVersion: '1',
   providerId: 'provider',

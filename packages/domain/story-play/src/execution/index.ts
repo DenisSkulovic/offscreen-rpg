@@ -5,11 +5,19 @@ export { ensureReconcileSchedule } from './recovery/schedule.js';
 export { readSyntheticFunding } from './synthetic-funding.js';
 export { WRITER_EXECUTION } from '../writing/run.js';
 export {
+  LIVE_OPENROUTER_CHAT_ENDPOINT,
+  LIVE_OPENROUTER_NATIVE_ROUTING,
+  LIVE_ROUTE_DIGEST_RESTRICTIONS,
+  LIVE_ROUTE_FINANCIAL_POLICY,
+  microusdPerMillionTokensToUsd,
+  openRouterProviderRouting,
   writerAdmissionPolicy,
   writerRouteConfigurationSchema,
 } from '../writing/route-policy.js';
 export type {
   WriterAdmissionPolicy,
+  LiveWriterRouteConfiguration,
+  ScriptedWriterRouteConfiguration,
   WriterRouteConfiguration,
 } from '../writing/route-policy.js';
 export { compositionDigest } from '../writing/composition-digest.js';

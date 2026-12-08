@@ -143,7 +143,9 @@ const STORY_ENV = {
   PAYLOAD_CODEC_KEYS: JSON.stringify({
     current: { id: 'k1', key: Buffer.alloc(32, 8).toString('base64url') },
   }),
+  MODELS_TRANSPORT: 'scripted',
   WRITER_ROUTE: JSON.stringify({
+    transport: 'scripted',
     routeId: 'r',
     routeVersion: '1',
     providerId: 'p',

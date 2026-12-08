@@ -1073,21 +1073,27 @@ function emitEnv(dir, role) {
 
 function liveRoute(overrides = {}) {
   return {
+    transport: 'live',
     routeId: 'live-test',
     routeVersion: '1',
-    providerId: 'openrouter',
-    modelId: 'test/model',
+    providerId: 'openai',
+    modelId: 'openai/gpt-4o-mini',
     issuer: 'dev',
     billingNamespace: 'dev',
     endpoint: OPENROUTER_ENDPOINT,
     priceVersion: 'dev-1',
     unitPrices: {
-      inputMicrousdPerMillionTokens: '0',
-      outputMicrousdPerMillionTokens: '0',
+      inputMicrousdPerMillionTokens: '150000',
+      outputMicrousdPerMillionTokens: '600000',
     },
+    maxInputTokensPerStep: 128_000,
     maxPhysicalDispatches: 1,
-    maxOutputTokensPerStep: 65536,
-    capMicrousd: { initialization: '0', opening: '0', continuation: '0' },
+    maxOutputTokensPerStep: 8192,
+    capMicrousd: {
+      initialization: '300000',
+      opening: '250000',
+      continuation: '200000',
+    },
     ...overrides,
   };
 }

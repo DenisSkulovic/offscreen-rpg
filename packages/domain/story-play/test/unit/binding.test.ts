@@ -32,6 +32,7 @@ const { parseObservation, planNonFinal } = usage<{
 
 // A non-ASCII route id shows the digest does not escape it.
 const POLICY = writerAdmissionPolicy({
+  transport: 'scripted',
   routeId: 'route-ü',
   routeVersion: 'v1',
   providerId: 'provider-a',

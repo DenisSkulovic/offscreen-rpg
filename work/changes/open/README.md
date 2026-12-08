@@ -34,7 +34,9 @@
 
 **DEV-LIVE-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--dev-live-01-configurable-runtime/CHANGE.md), commissioned 2026-12-08 from `main` `5c1b1a090`. Configurable live and scripted story-play transport in the development launcher; owner directed join to `main` 2026-12-08. Independent focused review was not performed. Not qualified or architecturally accepted.
 
-**LIVE-LANE-01:** [compact Change](durable-agent-execution/live-lane-01/CHANGE.md), commissioned 2026-12-08 from `29f3df994`. Corrected candidate `2d3024e956` (`fd599c436` packet tip) on `change/live-lane-01` after focused built-source review fixes; lane-transport 6/6 + unit 81/81 PASS (see PROOF). Focused confirmation pending; not merged.
+**LIVE-LANE-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--live-lane-01-lane-transport/CHANGE.md), owner source join 2026-12-08; accepted candidate `55874926e`. Focused built-source review PASS with corrections; proof per packet; repository qualification NOT RUN; `live-admission.ts` fence retained until LIVE-AUTH-01. Not qualified or architecturally accepted.
+
+**LIVE-PRICE-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--live-price-01-route-configuration/CHANGE.md), owner source join 2026-12-08; accepted candidate `b3100216d`. ChatGPT focused corrective confirmation PASS; provider-free proof per packet; full `config.test.mjs` observability CA limitation unchanged. Not qualified or architecturally accepted.
 
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 

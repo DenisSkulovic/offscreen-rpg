@@ -132,6 +132,10 @@ const schema = z
       env.OFFSCREEN_DEPLOYMENT === 'staging';
     if (deployed && env.WORKFLOW_BUNDLE_PATH === undefined)
       refuse('WORKFLOW_BUNDLE_PATH');
+    if (env.WRITER_ROUTE.transport !== env.MODELS_TRANSPORT) {
+      refuse('MODELS_TRANSPORT');
+      refuse('WRITER_ROUTE');
+    }
   });
 
 /** Throws with variable names only: the configuration holds credentials. */

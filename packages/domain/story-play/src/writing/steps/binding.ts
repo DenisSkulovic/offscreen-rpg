@@ -9,7 +9,10 @@ import type {
   TrustedEvidenceSource,
 } from '@offscreen/usage/composition';
 import { sha256Hex } from '../../commands/intent.js';
-import type { WriterPurposePolicy } from '../route-policy.js';
+import {
+  quoteInputTokenCeiling,
+  type WriterPurposePolicy,
+} from '../route-policy.js';
 
 /*
  * Pure builders of the Usage step inputs; every field comes from a named source. Usage
@@ -45,7 +48,7 @@ export interface StepQuoteInput {
 
 export function buildStepQuote(input: StepQuoteInput): Quote {
   const { wire, maxOutputTokens, policy } = input;
-  const units = inputUnits(wire.size);
+  const units = quoteInputTokenCeiling(policy, wire.size);
   const perMillion =
     units * BigInt(policy.unitPrices.inputMicrousdPerMillionTokens) +
     BigInt(maxOutputTokens) *

@@ -81,7 +81,8 @@ const payloadKeyRingSchema = z
     return new Set(ids).size === ids.length;
   });
 
-const storySchema = z.object({
+const storySchema = z
+  .object({
   STORY_QUOTE_TTL: z
     .string()
     .regex(/^\d+$/)
@@ -105,7 +106,14 @@ const storySchema = z.object({
   OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
   OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
-});
+  MODELS_TRANSPORT: z.enum(['live', 'scripted']),
+})
+  .superRefine((env, context) => {
+    if (env.WRITER_ROUTE.transport !== env.MODELS_TRANSPORT) {
+      context.addIssue({ code: 'custom', path: ['MODELS_TRANSPORT'] });
+      context.addIssue({ code: 'custom', path: ['WRITER_ROUTE'] });
+    }
+  });
 
 // The unfiltered archive exists only in the one named development deployment.
 const archiveSchema = z

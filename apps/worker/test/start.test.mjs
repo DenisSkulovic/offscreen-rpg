@@ -9,6 +9,27 @@ import { listenHealth } from '../dist/health.js';
 
 const main = new URL('../dist/main.js', import.meta.url).pathname;
 
+const liveWriterRoute = {
+  transport: 'live',
+  routeId: 'live',
+  routeVersion: '1',
+  providerId: 'openai',
+  modelId: 'openai/gpt-4o-mini',
+  issuer: 'i',
+  billingNamespace: 'b',
+  endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+  priceVersion: '1',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '150000',
+    outputMicrousdPerMillionTokens: '600000',
+  },
+  maxInputTokensPerStep: 128_000,
+  maxPhysicalDispatches: 1,
+  maxOutputTokensPerStep: 8192,
+  capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+};
+const LIVE_WRITER_ROUTE = JSON.stringify(liveWriterRoute);
+
 const valid = {
   WORKER_ROLE: 'story-play',
   OFFSCREEN_DEPLOYMENT: 'development-poc',
@@ -23,6 +44,7 @@ const valid = {
     current: { id: 'k1', key: Buffer.alloc(32).toString('base64url') },
   }),
   WRITER_ROUTE: JSON.stringify({
+    transport: 'scripted',
     routeId: 'r',
     routeVersion: '1',
     providerId: 'p',
@@ -91,7 +113,7 @@ test('preview and inspection are refused outside their bounds', () => {
     WORKFLOW_BUNDLE_PATH: 'b.js',
     MODELS_TRANSPORT: 'live',
     MODELS_API_KEY: 'k',
-    MODELS_SCRIPT_MODULE: undefined,
+    WRITER_ROUTE: LIVE_WRITER_ROUTE,
   };
   delete deployed.MODELS_SCRIPT_MODULE;
   assert.equal(
@@ -126,8 +148,26 @@ test('transport, key and route have no default', () => {
   }
   const { MODELS_SCRIPT_MODULE: _, ...live } = valid;
   assert.equal(
-    refusal({ ...live, MODELS_TRANSPORT: 'live' }),
+    refusal({
+      ...live,
+      MODELS_TRANSPORT: 'live',
+      WRITER_ROUTE: LIVE_WRITER_ROUTE,
+    }),
     invalid('MODELS_API_KEY'),
+  );
+});
+
+test('route transport must match MODELS_TRANSPORT', () => {
+  assert.throws(
+    () =>
+      readWorkerConfig({
+        ...valid,
+        ...database,
+        MODELS_TRANSPORT: 'live',
+        MODELS_API_KEY: 'k',
+        MODELS_SCRIPT_MODULE: undefined,
+      }),
+    /MODELS_TRANSPORT/,
   );
 });
 
@@ -180,7 +220,12 @@ test('synthetic funding refuses a live transport or another deployment', () => {
     STORY_SYNTHETIC_FUNDING: 'enabled',
     STORY_SYNTHETIC_FUNDING_ACCOUNTS: '22222222-2222-4222-8222-222222222222',
   };
-  const live = { ...funded, MODELS_TRANSPORT: 'live', MODELS_API_KEY: 'k' };
+  const live = {
+    ...funded,
+    MODELS_TRANSPORT: 'live',
+    MODELS_API_KEY: 'k',
+    WRITER_ROUTE: LIVE_WRITER_ROUTE,
+  };
   delete live.MODELS_SCRIPT_MODULE;
   assert.match(refusal(live), /synthetic funding: MODELS_TRANSPORT/);
   // Without the funding variables the same live configuration parses.

@@ -29,6 +29,7 @@ const KEYS: QuoteKeyRing = {
   previous: [],
 };
 const ROUTE = {
+  transport: 'scripted' as const,
   routeId: 'route-a',
   routeVersion: 'v1',
   providerId: 'provider-a',
