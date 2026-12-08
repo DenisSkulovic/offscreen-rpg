@@ -35,7 +35,7 @@ Container check, synthetic secrets, disposable project, removed afterwards: T01 
 
 | Network tried | Host reaches 6006 | Phoenix can reach internet and host |
 | --- | --- | --- |
-| Phoenix on `internal: true` only | no (`Ports` is empty) | no |
+| Phoenix on `internal: true` only | no (`Ports` is empty) | no internet; **can reach the Docker VM at the bridge gateway** (focused confirmation) |
 | bridge with IP masquerade off | yes | **yes** |
 | **Selected:** Phoenix on an internal, isolated-gateway network; HAProxy on it and on an ingress network, publishing loopback | yes (anonymous read 401, version 22.1.0, also after `compose restart`) | no |
 
