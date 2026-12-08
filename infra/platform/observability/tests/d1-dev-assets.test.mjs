@@ -432,6 +432,7 @@ const dashboards = () =>
   );
 
 const isLogPanel = (panel) => panel.datasource?.type === 'loki';
+const API_ERRORS = 'Recent API 5xx diagnostic records';
 
 const REQUEST_DURATION = 'http_server_request_duration_seconds';
 const isRequestPanel = (panel) =>
@@ -483,8 +484,11 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
       ['row', 'HTTP | API request metrics'],
       ['timeseries', 'API completed requests per second'],
       ['timeseries', 'API 5xx responses per second'],
-      ['timeseries', 'API completed response duration p50 / p95'],
+      ['timeseries', 'API duration of all completed responses p50 / p95'],
       ['timeseries', 'API aborted requests per second'],
+      ['timeseries', 'API requests per second by method and route'],
+      ['timeseries', 'API response duration p95 by method and route'],
+      ['logs', 'Recent API 5xx diagnostic records'],
       ['row', 'Gameplay | observed log events, not current story state'],
       ['timeseries', 'Worker activity duration p95 by activity'],
       ['timeseries', 'Worker technical failures by activity'],
@@ -598,7 +602,7 @@ test('metric queries select only actual families and jobs, without trace or RED 
 test('log queries count each request once, use admitted names and invent no values', () => {
   const [overview] = dashboards();
   const queries = overview.panels
-    .filter(isLogPanel)
+    .filter((p) => isLogPanel(p) && p.title !== API_ERRORS)
     .flatMap((p) => p.targets.map((t) => t.expr));
   const { log_statements: statements } = yaml(`${DEV}/collector.yaml`)
     .processors['transform/sanitize'];
@@ -618,24 +622,49 @@ test('log queries count each request once, use admitted names and invent no valu
   }
 });
 
+test('the API 5xx panel lists records by status and message and counts nothing', () => {
+  const [overview] = dashboards();
+  const panel = overview.panels.find((p) => p.title === API_ERRORS);
+  assert.equal(panel.type, 'logs');
+  assert.deepEqual(
+    panel.targets.map((t) => t.expr),
+    [
+      '{service_name="game-api"} |~ "request (completed|failed|aborted)" | status >= 500 | __error__="" | line_format "{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}"',
+      '{service_name="game-api"} |= "request exception" | line_format "{{__line__}}: {{.status}} {{.code}} {{.requestId}}"',
+    ],
+  );
+});
+
 test('request queries keep abandoned requests apart and invent no values', () => {
   const [overview] = dashboards();
   const queries = overview.panels
     .filter(isRequestPanel)
     .flatMap((p) => p.targets.map((t) => t.expr));
-  assert.equal(queries.length, 5);
+  assert.equal(queries.length, 7);
   for (const query of queries) {
-    assert.match(query, /\{service_name="game-api",offscreen_http_outcome="/);
+    assert.match(query, /\{service_name="game-api"[,}]/);
     assert.match(query, /\[\$__rate_interval\]/);
     assert.doesNotMatch(query, /vector\(/);
   }
-  // Only the aborted panel reads abandoned requests; counts, 5xx and duration exclude them.
+  // Besides the aborted panel, only the rate by route reads abandoned requests; completed
+  // counts, 5xx and durations exclude them.
   assert.deepEqual(
     queries.filter((q) => !q.includes('offscreen_http_outcome="completed"')),
     [
       `sum(rate(${REQUEST_DURATION}_count{service_name="game-api",offscreen_http_outcome="aborted"}[$__rate_interval]))`,
+      `label_replace(sum by (http_request_method, http_route) (rate(${REQUEST_DURATION}_count{service_name="game-api"}[$__rate_interval])), "http_route", "unclassified", "http_route", "")`,
     ],
   );
+  const byRoute = queries.find((q) => q.includes('sum by (le, http_request'));
+  assert.ok(byRoute.startsWith('histogram_quantile(0.95, '));
+  assert.ok(byRoute.includes('http_route!="",'));
+  const left = byRoute.match(/http_route!~"([^"]*)"/)[1].split('|');
+  assert.deepEqual(left, [
+    '/healthz/live',
+    '/healthz/ready',
+    '/api/stories/:storyId/events',
+    '/api/dev/stories/:storyId/events',
+  ]);
 });
 
 test('the PromQL fixture keeps nine assertions over the actual runtime queries', () => {
