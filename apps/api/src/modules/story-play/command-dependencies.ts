@@ -1,12 +1,13 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
+import type { Logger } from '@offscreen/observability';
 import type { LaunchDeps } from '@offscreen/story-play/commands';
 import {
   startAdmitted,
   type StartAdmittedDeps,
 } from '@offscreen/story-play/execution';
 import { inspectionLaunchDeps } from '@offscreen/story-play/inspection';
-import { DATABASE } from '../../database-token.js';
+import { DATABASE, LOGGER } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import {
   STORY_RUNTIME_DEPENDENCIES,
@@ -21,12 +22,11 @@ type Receipt = Parameters<typeof startAdmitted>[0];
  */
 @Injectable()
 export class CommandDependencies {
-  private readonly logger = new Logger('StoryCommands');
-
   constructor(
     @Inject(STORY_RUNTIME_DEPENDENCIES)
     private readonly runtimeDependencies: StoryRuntimeDependencies,
     @Inject(DATABASE) private readonly database: Database,
+    @Inject(LOGGER) private readonly logger: Logger | undefined,
   ) {}
 
   requireConfigured(): {
@@ -54,8 +54,12 @@ export class CommandDependencies {
     const startDeps: StartAdmittedDeps = {
       ...execution,
       db: this.database.db,
-      // The swallowed error is not logged: it may carry arbitrary text.
-      log: (message) => this.logger.warn(message),
+      // Neither argument is logged: only this fixed text reaches the record. The Nest
+      // logger is not used because it replaces every message with `nest warning`.
+      log: () =>
+        this.logger?.warn(
+          'story play attempt start failed; left to the reconciler',
+        ),
     };
     return {
       deps: {

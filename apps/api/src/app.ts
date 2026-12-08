@@ -52,6 +52,7 @@ export async function createApp(
       buildAppModule({
         database,
         auth,
+        logger: options.logger,
         onShutdown: options.onShutdown,
         story: options.story,
         storyArchive: options.storyArchive,

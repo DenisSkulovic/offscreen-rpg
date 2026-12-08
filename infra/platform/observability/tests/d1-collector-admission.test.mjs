@@ -74,6 +74,11 @@ const API_MESSAGES = [
   'nest warning',
   'nest error',
 ];
+/** Admitted from game-api at WARN only. */
+const API_WARN = [
+  'redis connection error',
+  'story play attempt start failed; left to the reconciler',
+];
 
 // ------------------------------------------------------------------- helpers
 
@@ -126,6 +131,14 @@ test('the producer source was read', () => {
   assert.match(
     read('apps/api/src/http/problem-details.filter.ts'),
     /'request exception'/,
+  );
+  assert.match(
+    read('apps/api/src/bootstrap/story-runtime.ts'),
+    /logger\.warn\('redis connection error'\)/,
+  );
+  assert.match(
+    read('apps/api/src/modules/story-play/command-dependencies.ts'),
+    /this\.logger\?\.warn\(\s*'story play attempt start failed; left to the reconciler',?\s*\)/,
   );
 });
 
@@ -180,11 +193,23 @@ test('each service admits its own messages and not the other service’s', () =>
   assert.equal(messageSet.length, 1);
   const [worker] = patterns(messageSet[0]);
   const workerMessages = [...WORKER_INFO, ...WORKER_ERROR];
-  admitsExactly(api, API_MESSAGES, [
-    ...workerMessages,
+  // Two messages are emitted by both services, each at its own severity.
+  const apiMessages = [...API_MESSAGES, ...API_WARN];
+  const only = (list, other) => list.filter((name) => !other.includes(name));
+  admitsExactly(api, apiMessages, [
+    ...only(workerMessages, apiMessages),
     'unhandled request error',
   ]);
-  admitsExactly(worker, workerMessages, [...API_MESSAGES, 'worker restarted']);
+  admitsExactly(worker, workerMessages, [
+    ...only(apiMessages, workerMessages),
+    'worker restarted',
+  ]);
+});
+
+test('the API warnings are admitted at WARN only', () => {
+  const warn = entry(logConditions, `${API} and IsMatch(`);
+  assert.ok(warn.endsWith('and log.severity_number != SEVERITY_NUMBER_WARN'));
+  admitsExactly(patterns(warn)[0], API_WARN, API_MESSAGES);
 });
 
 test('request exception and every worker message are bound to their severity', () => {

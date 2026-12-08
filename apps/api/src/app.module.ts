@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
+import type { Logger } from '@offscreen/observability';
 import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from './database-token.js';
 import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.js';
@@ -24,6 +25,7 @@ export class AppModule {}
 export type BuildAppModuleInput = Readonly<{
   database: Database;
   auth: Auth;
+  logger?: Logger | undefined;
   onShutdown?: (() => Promise<void>) | undefined;
   /** Absent in hosts without story routes (auth and health tests). */
   story?: StoryRuntimeDependencies | undefined;
@@ -72,7 +74,10 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
       ...(storyRegistration
         ? [
             StoriesModule.register(storyRegistration),
-            StoryPlayModule.register(storyRegistration),
+            StoryPlayModule.register({
+              ...storyRegistration,
+              logger: input.logger,
+            }),
           ]
         : []),
       ...(inspection?.OFFSCREEN_DEPLOYMENT === 'development-poc'

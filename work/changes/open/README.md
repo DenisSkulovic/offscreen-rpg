@@ -48,6 +48,8 @@
 
 **GAME-OBS-03:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-03-activity-diagnostics/CHANGE.md), owner source join 2026-12-08; accepted candidate `39594bb91`. Worker and Story Play activity diagnostics; Temporal and Collector delivery NOT RUN.
 
+**GAME-OBS-05A:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-05a-api-diagnostic-records/CHANGE.md), owner source join 2026-12-08; accepted candidate `3551f9825`. Missing API diagnostic records; real Collector load and delivery NOT RUN.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 

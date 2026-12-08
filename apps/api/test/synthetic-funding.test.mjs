@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createLogger } from '@offscreen/observability';
+import { Connection } from '@temporalio/client';
 import { createStoryRuntime } from '../dist/src/bootstrap/story-runtime.js';
 
 const starterContentDir = join(
@@ -93,10 +96,7 @@ test('startup refuses incompatible synthetic funding', async () => {
       /requires story settings|Invalid API configuration/,
     ],
   ])
-    await assert.rejects(
-      createStoryRuntime({ ...base, ...over }, {}),
-      message,
-    );
+    await assert.rejects(createStoryRuntime({ ...base, ...over }, {}), message);
   assert.deepEqual(await createStoryRuntime({}, {}), {});
 });
 
@@ -114,4 +114,44 @@ test('live story settings start without STORY_LIVE_AUTHORIZATION before Temporal
       !/STORY_LIVE_AUTHORIZATION/.test(error.message) &&
       !/secret-canary/.test(error.message),
   );
+});
+test('an unreachable Redis writes a fixed warning and nothing from the error', async (t) => {
+  // Only Temporal is replaced; the Redis clients are real and find nothing listening.
+  t.mock.method(Connection, 'connect', async () => ({
+    close: async () => {},
+    plugins: [],
+    workflowService: {},
+  }));
+  const lines = [];
+  let warned;
+  const first = new Promise((resolve) => (warned = resolve));
+  const logger = createLogger(
+    { serviceName: 'game-api' },
+    {
+      write: (line) => {
+        lines.push(JSON.parse(line));
+        warned();
+      },
+    },
+  );
+  const runtime = await createStoryRuntime(
+    { ...STORY_ENV, REDIS_URL: 'redis://user:secret-canary@127.0.0.1:1' },
+    logger,
+  );
+  try {
+    await first;
+  } finally {
+    await runtime.close();
+  }
+  for (const line of lines) {
+    assert.equal(line.level, 'warn');
+    assert.equal(line.msg, 'redis connection error');
+    assert.deepEqual(Object.keys(line).sort(), [
+      'level',
+      'msg',
+      'service',
+      'time',
+    ]);
+  }
+  assert.doesNotMatch(JSON.stringify(lines), /secret-canary|ECONNREFUSED/);
 });
