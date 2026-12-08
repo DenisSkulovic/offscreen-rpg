@@ -1,0 +1,368 @@
+// What the development Collector admits from game-api, game-web and game-worker, checked against
+// the producers' source so that a new message, activity or 5xx code fails here.
+//
+// NOT PROVEN HERE: that a real Collector parses these OTTL statements or evaluates them as read.
+// These tests read collector.yaml and run its regular expressions with JavaScript.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { parse as parseYaml } from 'yaml';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const read = (path) => readFileSync(join(root, path), 'utf8');
+
+const collector = parseYaml(
+  read('infra/platform/observability/dev/collector.yaml'),
+);
+const admission = collector.processors['filter/admission'];
+const sanitize = collector.processors['transform/sanitize'];
+
+// ------------------------------------------------------------ producer source
+
+const host = read('apps/worker/src/host.ts');
+const only = (text, pattern) => {
+  const match = text.match(pattern);
+  assert.ok(match, `source no longer matches ${pattern}`);
+  return match[1];
+};
+const quoted = (text) => [...text.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+
+const roleMessages = quoted(
+  only(host, /ROLE_DIAGNOSTICS[^=]*= new Set\(\[([\s\S]*?)\]\)/),
+);
+const lifecycle = [
+  ...host.matchAll(/logger\.(info|error)\('(worker [a-z]+)'\)/g),
+].map((m) => [m[2], m[1]]);
+
+const types = read('packages/domain/story-play/src/activities/types.ts');
+const activityNames = [
+  ...only(types, /interface StoryPlayActivities \{([\s\S]*?)\n\}/).matchAll(
+    /^ {2}(\w+)\(/gm,
+  ),
+].map((m) => m[1]);
+const failureCodes = quoted(only(types, /type ActivityFailureCode =([^;]*);/));
+
+const refusals = [
+  ...only(
+    read('apps/api/src/http/refusal-codes.ts'),
+    /REFUSAL_STATUS = \{([\s\S]*?)\n\} as const/,
+  ).matchAll(/^ {2}(\w+): (\d{3}),/gm),
+].map((m) => [m[1], Number(m[2])]);
+
+const WORKER_INFO = [
+  'worker starting',
+  'worker stopped',
+  'activity started',
+  'activity completed',
+  'activity cancelled',
+];
+const WORKER_ERROR = [
+  'worker failed',
+  'worker diagnostic',
+  ...roleMessages,
+  'activity failed',
+];
+const API_MESSAGES = [
+  'request completed',
+  'request failed',
+  'request exception',
+  'api listening',
+  'database connection error outside a request',
+  'api startup failed',
+  'nest warning',
+  'nest error',
+];
+
+// ------------------------------------------------------------------- helpers
+
+/** The one entry of `list` that starts with `prefix`. */
+const entry = (list, prefix) => {
+  const found = list.filter((line) => line.startsWith(prefix));
+  assert.equal(found.length, 1, `exactly one entry starts with ${prefix}`);
+  return found[0];
+};
+/** The regular expressions of one condition or statement, in order. */
+const patterns = (line) =>
+  [...line.matchAll(/IsMatch\((?:[^,"]|"[^"]*")+, "([^"]*)"\)/g)].map(
+    (m) => new RegExp(m[1]),
+  );
+
+/** `pattern` matches every one of `accepted`, no near miss of them, and none of `rejected`. */
+const admitsExactly = (pattern, accepted, rejected = []) => {
+  for (const value of accepted) {
+    assert.match(value, pattern);
+    assert.doesNotMatch(`${value} secret`, pattern);
+    assert.doesNotMatch(`secret ${value}`, pattern);
+  }
+  for (const value of rejected) assert.doesNotMatch(value, pattern);
+  // Nothing is listed in the pattern beyond what is expected.
+  const listed = pattern.source.replace(/^\^\(|\)\$$/g, '').split('|');
+  assert.deepEqual(listed.sort(), [...accepted].sort());
+};
+
+const logConditions = admission.log_conditions;
+const statements = sanitize.log_statements;
+const API = 'resource.attributes["service.name"] == "game-api"';
+const WORKER = 'resource.attributes["service.name"] == "game-worker"';
+
+// --------------------------------------------------------------------- tests
+
+test('the producer source was read', () => {
+  assert.equal(roleMessages.length, 6);
+  assert.equal(activityNames.length, 12);
+  assert.deepEqual(failureCodes, [
+    'story_play_authority_denied',
+    'story_play_activity_failed',
+  ]);
+  assert.deepEqual(lifecycle, [
+    ['worker starting', 'info'],
+    ['worker stopped', 'info'],
+    ['worker failed', 'error'],
+  ]);
+  assert.match(host, /'worker diagnostic'/);
+  assert.match(host, /event === 'failed' \? 'error' : 'info'/);
+  assert.match(
+    read('apps/api/src/http/problem-details.filter.ts'),
+    /'request exception'/,
+  );
+});
+
+test('logs and metrics admit the three services; web logs stay dropped', () => {
+  for (const list of [logConditions, admission.metric_conditions]) {
+    const [services] = patterns(
+      entry(list, 'not IsMatch(resource.attributes["service.name"]'),
+    );
+    admitsExactly(
+      services,
+      ['game-api', 'game-web', 'game-worker'],
+      ['game-admin', 'worker', ''],
+    );
+  }
+  assert.ok(
+    logConditions.includes(
+      'resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"',
+    ),
+  );
+  assert.equal(
+    admission.metric_conditions.filter((line) => line.includes('service.name'))
+      .length,
+    1,
+    'metric rules do not differ between services',
+  );
+});
+
+test('environment, instance id, scope, trace and severity limits remain', () => {
+  const [instanceId] = patterns(
+    entry(logConditions, 'not IsString(resource.attributes["service.instance'),
+  );
+  assert.match('0b8f9c52-3f7a-4d3e-9a51-2f4f6b1c8d90', instanceId);
+  assert.doesNotMatch('0b8f9c52-3f7a-1d3e-9a51-2f4f6b1c8d90', instanceId);
+  for (const condition of [
+    'resource.attributes["deployment.environment.name"] != "development"',
+    'scope.name != "@opentelemetry/instrumentation-pino" or scope.version != "0.69.0"',
+    'not IsString(log.body)',
+    'not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)',
+    'log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR',
+  ]) {
+    assert.ok(logConditions.includes(condition), condition);
+  }
+});
+
+test('each service admits its own messages and not the other service’s', () => {
+  const [api] = patterns(entry(logConditions, `${API} and not IsMatch`));
+  const messageSet = logConditions.filter(
+    (line) =>
+      line.startsWith(`${WORKER} and not IsMatch(`) &&
+      !line.includes('log.severity_number'),
+  );
+  assert.equal(messageSet.length, 1);
+  const [worker] = patterns(messageSet[0]);
+  const workerMessages = [...WORKER_INFO, ...WORKER_ERROR];
+  admitsExactly(api, API_MESSAGES, [
+    ...workerMessages,
+    'unhandled request error',
+  ]);
+  admitsExactly(worker, workerMessages, [...API_MESSAGES, 'worker restarted']);
+});
+
+test('request exception and every worker message are bound to their severity', () => {
+  assert.ok(
+    logConditions.includes(
+      'log.body == "request exception" and log.severity_number != SEVERITY_NUMBER_ERROR',
+    ),
+  );
+  const info = entry(logConditions, `${WORKER} and IsMatch(`);
+  const error = logConditions.filter(
+    (line) =>
+      line.startsWith(`${WORKER} and not IsMatch(`) &&
+      line.includes('log.severity_number'),
+  );
+  assert.equal(error.length, 1);
+  assert.ok(info.endsWith('and log.severity_number != SEVERITY_NUMBER_INFO'));
+  assert.ok(
+    error[0].endsWith('and log.severity_number != SEVERITY_NUMBER_ERROR'),
+  );
+  for (const line of [info, error[0]]) {
+    admitsExactly(patterns(line)[0], WORKER_INFO, WORKER_ERROR);
+  }
+});
+
+test('an activity record without its required fields is dropped', () => {
+  const [records, names] = patterns(
+    entry(logConditions, 'IsMatch(log.body, "^activity (started|'),
+  );
+  for (const event of ['started', 'completed', 'cancelled', 'failed']) {
+    assert.match(`activity ${event}`, records);
+  }
+  admitsExactly(names, activityNames, ['Publish', 'delete', '']);
+
+  const duration = entry(logConditions, 'IsMatch(log.body, "^activity (comp');
+  const [timed] = patterns(duration);
+  for (const event of ['completed', 'cancelled', 'failed']) {
+    assert.match(`activity ${event}`, timed);
+  }
+  assert.doesNotMatch('activity started', timed);
+  assert.ok(
+    duration.endsWith(
+      'and (not IsInt(log.attributes["durationMs"]) or log.attributes["durationMs"] < 0 or log.attributes["durationMs"] > 86400000)',
+    ),
+  );
+
+  const failed = entry(logConditions, 'log.body == "activity failed" and');
+  assert.ok(failed.includes('(not IsString(log.attributes["failureCode"]) or'));
+  admitsExactly(patterns(failed)[0], failureCodes, ['story_play_other']);
+});
+
+test('only the listed attributes survive each message', () => {
+  const kept = statements.filter((line) =>
+    line.startsWith('keep_keys(log.attributes'),
+  );
+  const completion = '["requestId", "responseTime", "method", "status"]';
+  assert.deepEqual(kept.slice(0, -1), [
+    `keep_keys(log.attributes, ${completion}) where (log.body == "request completed" or log.body == "request failed")`,
+    'keep_keys(log.attributes, ["port"]) where log.body == "api listening"',
+    'keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"',
+    'keep_keys(log.attributes, ["activity"]) where log.body == "activity started"',
+    'keep_keys(log.attributes, ["activity", "durationMs"]) where (log.body == "activity completed" or log.body == "activity cancelled")',
+    'keep_keys(log.attributes, ["activity", "durationMs", "failureCode"]) where log.body == "activity failed"',
+  ]);
+  // Everything else, including every worker lifecycle and role message, keeps nothing.
+  assert.ok(kept.at(-1).startsWith('keep_keys(log.attributes, []) where not '));
+  admitsExactly(
+    patterns(kept.at(-1))[0],
+    [
+      'request completed',
+      'request failed',
+      'request exception',
+      'api listening',
+      'activity started',
+      'activity completed',
+      'activity cancelled',
+      'activity failed',
+    ],
+    ['worker failed', 'worker diagnostic', ...roleMessages, 'nest error'],
+  );
+});
+
+test('request exception keeps only a 5xx status and a 5xx refusal code', () => {
+  const serverErrors = refusals.filter(([, status]) => status >= 500);
+  const unavailable = serverErrors.filter(([, status]) => status === 503);
+  assert.equal(unavailable.length, 5);
+  assert.deepEqual(
+    serverErrors.map(([code]) => code).sort(),
+    ['internal_error', ...unavailable.map(([code]) => code)].sort(),
+  );
+
+  const code = entry(statements, 'delete_key(log.attributes, "code")');
+  assert.ok(code.includes('(not IsString(log.attributes["code"]) or not'));
+  admitsExactly(
+    patterns(code)[0],
+    serverErrors.map(([name]) => name),
+    refusals.filter(([, status]) => status < 500).map(([name]) => name),
+  );
+
+  // Non-integers and values above 599 are already deleted for every record.
+  for (const statement of [
+    'delete_key(log.attributes, "status") where log.attributes["status"] != nil and not IsInt(log.attributes["status"])',
+    'delete_key(log.attributes, "status") where log.attributes["status"] != nil and (log.attributes["status"] < 100 or log.attributes["status"] > 599)',
+    'delete_key(log.attributes, "status") where log.body == "request exception" and IsInt(log.attributes["status"]) and log.attributes["status"] < 500',
+  ]) {
+    assert.ok(statements.includes(statement), statement);
+  }
+  // The new fields are deleted when invalid, never rewritten.
+  assert.ok(
+    statements.every(
+      (line) =>
+        !/^set\(log\.attributes\["(status|code|activity|durationMs|failureCode)"/.test(
+          line,
+        ),
+    ),
+  );
+});
+
+test('receivers, limits, pipelines, exporters and queues are unchanged', () => {
+  assert.equal(admission.error_mode, 'propagate');
+  assert.equal(sanitize.error_mode, 'propagate');
+  assert.deepEqual(collector.receivers.otlp.protocols, {
+    grpc: {
+      endpoint: '0.0.0.0:4317',
+      tls: {
+        cert_file: '/etc/offscreen/tls/server.crt',
+        key_file: '/etc/offscreen/tls/server.key',
+        client_ca_file: '/etc/offscreen/tls/ca.crt',
+      },
+    },
+  });
+  assert.deepEqual(collector.processors.memory_limiter, {
+    check_interval: '1s',
+    limit_mib: 384,
+    spike_limit_mib: 96,
+  });
+  assert.deepEqual(collector.processors.batch, {
+    timeout: '1s',
+    send_batch_size: 512,
+    send_batch_max_size: 1024,
+  });
+  const exporter = (endpoint) => ({
+    endpoint,
+    timeout: '3s',
+    sending_queue: {
+      enabled: true,
+      sizer: 'bytes',
+      queue_size: 4194304,
+      num_consumers: 1,
+      wait_for_result: false,
+      block_on_overflow: false,
+    },
+    retry_on_failure: {
+      enabled: true,
+      initial_interval: '1s',
+      max_interval: '5s',
+      max_elapsed_time: '30s',
+    },
+  });
+  assert.deepEqual(collector.exporters, {
+    'otlp_http/loki': exporter('http://loki:3100/otlp'),
+    'otlp_http/prometheus': exporter('http://prometheus:9090/api/v1/otlp'),
+  });
+  const processors = [
+    'memory_limiter',
+    'filter/admission',
+    'transform/sanitize',
+    'batch',
+  ];
+  assert.deepEqual(collector.service.pipelines, {
+    logs: {
+      receivers: ['otlp'],
+      processors,
+      exporters: ['otlp_http/loki'],
+    },
+    metrics: {
+      receivers: ['otlp'],
+      processors,
+      exporters: ['otlp_http/prometheus'],
+    },
+  });
+});

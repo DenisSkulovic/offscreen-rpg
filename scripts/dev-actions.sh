@@ -691,6 +691,7 @@ case "$action" in
         exec node "$ROOT/infra/development/mission-selection-digest.mjs" "$@" ;;
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
+        observability_projection
         load_role worker
         temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
         # Pinned versioning: new Runs need a current deployment version, which exists only once the
@@ -705,6 +706,7 @@ case "$action" in
           echo "dev: could not set the current Worker deployment version" >&2
         ) &
         cd "$ROOT/apps/worker"
+        observability_export
         exec node dist/main.js ;;
       *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
     esac ;;

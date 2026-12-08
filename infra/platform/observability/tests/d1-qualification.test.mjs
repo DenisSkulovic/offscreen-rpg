@@ -234,6 +234,9 @@ test('argument grammar is exact', () => {
     at('a', ...observe, '--request-id', REQUEST_ID.replace('-4', '-1')),
     at('a', ...observe, ...id, ...id),
     at('b', ...observe, ...id),
+    at('a', ...observe, ...id, '--worker', 'stopped'),
+    at('b', ...observe, '--worker', 'running'),
+    at('a', ...sample, '--worker', 'running'),
     at('a', ...sample, ...id),
     at('a', '--phase', 'wire', ...id),
     at('a', '--phase', 'shutdown', ...stopped('loki')),
@@ -679,7 +682,7 @@ function grafana(override = () => undefined) {
   return { request, seen };
 }
 
-async function observeWith(t, member, override, query = {}) {
+async function observeWith(t, member, override, query = {}, extra = []) {
   const f = await enrolled(t);
   const stub = grafana(override);
   let clock = NOW;
@@ -700,6 +703,7 @@ async function observeWith(t, member, override, query = {}) {
       ...['--root', f.roots[member], '--source', SOURCE],
       ...['--context', 'default', '--trial', TRIAL, '--phase', 'observe'],
       ...(member === 'a' ? ['--request-id', REQUEST_ID] : []),
+      ...extra,
     ],
     f.deps,
   );
@@ -790,6 +794,59 @@ test('observe refuses absent, stale, wrong and unauthenticated evidence', async 
     const { result } = await observeWith(t, 'a', when(logs, streams(patch)));
     assert.equal(result.err, 'refuse log-field\n', JSON.stringify(patch));
   }
+});
+
+test('observe with a running Worker also needs its runtime metrics and start record', async (t) => {
+  const REQUEST_ONLY = ['requestId', 'method', 'status', 'responseTime'];
+  const resource = Object.fromEntries(
+    Object.entries(LOG_STREAM).filter(([key]) => !REQUEST_ONLY.includes(key)),
+  );
+  const workerStreams = (patch = {}, line = 'worker starting') =>
+    ok({
+      resultType: 'streams',
+      result: [
+        {
+          stream: { ...resource, service_name: 'game-worker', ...patch },
+          values: [['1', line]],
+        },
+      ],
+    });
+  const observe = (answer = workerStreams(), override = () => undefined) =>
+    observeWith(
+      t,
+      'a',
+      (call) =>
+        override(call) ??
+        (call.query.includes('game-worker') &&
+        call.url.pathname.includes('offscreen-logs') &&
+        call.auth?.password === PASSWORD
+          ? answer
+          : undefined),
+      {},
+      ['--worker', 'running'],
+    );
+
+  const { result } = await observe();
+  assert.equal(
+    result.out,
+    'ok observe a scrape=up auth=refused game-api=fresh:1,stale:0 game-web=fresh:1,stale:0 game-worker=fresh:1,stale:0 marker=found worker-log=found\n',
+  );
+
+  const refusals = [
+    ['worker-log-absent', ok({ resultType: 'streams', result: [] })],
+    ['log-body', workerStreams({}, 'worker failed')],
+    ['log-field', workerStreams({ activity: 'bind' })],
+    ['log-field', workerStreams({ service_name: 'game-api' })],
+  ];
+  for (const [code, answer] of refusals) {
+    assert.equal((await observe(answer)).result.err, `refuse ${code}\n`);
+  }
+  const silent = await observe(workerStreams(), ({ query }) =>
+    query.startsWith('timestamp(') && query.includes('game-worker')
+      ? vector({})
+      : undefined,
+  );
+  assert.equal(silent.result.err, 'refuse metric-absent\n');
 });
 
 test('observe refuses a shared or accepted peer scrape credential', async (t) => {

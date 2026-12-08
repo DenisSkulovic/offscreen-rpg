@@ -6,7 +6,7 @@
 - Joint G1-G4 proof has not passed ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
 - Do not advertise or rely on ordinary activation. Qualification runs follow the [joint proof route](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md), in disposable checkouts under its own admission rules. This page grants no operational authority.
 
-The platform guarantees are owned by [native local observability](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API and Web stay on the host. Nothing here starts or needs Kubernetes.
+The platform guarantees are owned by [native local observability](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API, Web and Worker stay on the host. Nothing here starts or needs Kubernetes.
 
 ## Setup
 
@@ -59,7 +59,7 @@ Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up.
 1. Run `up` and confirm the Collector is running with `ps`.
 2. Restart the application normally: stop `pnpm dev` with Ctrl-C and start it again.
 
-The launcher checks the group before starting each application and sets the exporter variables itself. Do not set `OTEL_*` or TLS variables by hand; the launcher discards ambient ones.
+The launcher checks the group before starting each application (API, Web and, when story play is configured, the Worker) and sets the exporter variables itself. Do not set `OTEL_*` or TLS variables by hand; the launcher discards ambient ones.
 
 - If observability is not configured, stopped, foreign or invalid, the application still starts, export stays off, and a configured but unusable group produces a short local diagnostic. Local application logs are unaffected.
 - To turn export off, stop the group and restart the application.
@@ -77,9 +77,9 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU) and observed fresh heap (not RSS). Filter by `job` and `instance`. |
 | `Offscreen \| Telemetry`    | Metric points and log records per second at each pipeline stage. No exact loss figure.                          |
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
-| Explore, Loki               | `{service_name="game-api"}`. Request IDs are structured metadata, not labels.                                   |
+| Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
 
-The only admitted producers are `game-api` and `game-web` in `development`. Web sends runtime metrics; do not expect Web log records. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
 ## Stale, absent, zero and off
 

@@ -1,6 +1,6 @@
 // scripts/dev.sh and scripts/dev-actions.sh against stub docker/pnpm executables: records exact argv and
-// the environment key NAMES (never values) each child sees. No daemon, no package manager, no real
-// credentials; the "API" is a synthetic loopback HTTPS server using this fixture's own host identity.
+// the environment key NAMES each child sees (never values, except the Worker's non-secret
+// OTEL_SDK_DISABLED switch). No daemon, no package manager, no real credentials; the "API" is a synthetic loopback HTTPS server using this fixture's own host identity.
 import assert from 'node:assert/strict';
 import {
   chmodSync,
@@ -27,6 +27,7 @@ import {
   adminDatabaseUrl,
   createAdminProfile,
   setupHost,
+  setupPlay,
   setupService,
 } from './config.mjs';
 import { identityPaths } from './host-identity.mjs';
@@ -1926,7 +1927,7 @@ async function appRun(action, answers) {
   writeFileSync(join(bin, 'custody.json'), JSON.stringify(answers));
   writeFileSync(join(bin, 'custody-env.log'), '');
   const scratch = mkdtempSync(join(tree, 'tmp-'));
-  const result = await run([action], owned(), {
+  const result = await run(action.split(' '), owned(), {
     TMPDIR: scratch,
     OTEL_EXPORTER_OTLP_HEADERS: 'ambient',
     OTEL_EXPORTER_OTLP_ENDPOINT: 'ambient',
@@ -2039,7 +2040,8 @@ test('absent, stopped, foreign or invalid groups leave the base launch working w
   }
 });
 
-test('a partial, altered, failed, oversized or stalled projection is discarded whole', async () => {
+/** Replaces config.mjs so the projection child answers from `fixture` while that file exists. */
+function fakeProjectionReplies() {
   const config = join(tree, 'infra/development/config.mjs');
   const real = join(tree, 'infra/development/config-real.mjs');
   const fixture = join(bin, 'projection.json');
@@ -2067,6 +2069,18 @@ if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
 }
 `,
   );
+  return {
+    fixture,
+    restore() {
+      rmSync(fixture, { force: true });
+      rmSync(`${fixture}.mode`, { force: true });
+      renameSync(real, config);
+    },
+  };
+}
+
+test('a partial, altered, failed, oversized or stalled projection is discarded whole', async () => {
+  const { fixture, restore } = fakeProjectionReplies();
   try {
     const dir = join(tree, '.offscreen-dev-runtime/observability');
     const fields = [
@@ -2137,8 +2151,235 @@ if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
       assertDisabled(result, (log) => mainKeys(log, 'API-MAIN'), name, reason);
     }
   } finally {
-    rmSync(fixture, { force: true });
-    rmSync(`${fixture}.mode`, { force: true });
-    renameSync(real, config);
+    restore();
   }
+});
+
+// `play worker`. Its role already says OTEL_SDK_DISABLED=true, so only the other five fields are new.
+const CERTIFICATE_AND_ENDPOINT = TELEMETRY.filter(
+  (key) => key !== 'OTEL_SDK_DISABLED',
+);
+const WORKER_CREDENTIALS = [
+  'DATABASE_URL',
+  'PAYLOAD_CODEC_KEYS',
+  'REDIS_URL',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'MODELS_API_KEY',
+];
+
+function ownedObjects(port) {
+  return {
+    volume: {
+      name: `${project}_objects-data`,
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.volume': 'objects-data',
+      },
+    },
+    network: {
+      name: `${project}_objects`,
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.network': 'objects',
+      },
+    },
+    container: {
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.service': 'objects',
+        'com.docker.compose.project.working_dir': tree,
+        'com.docker.compose.project.config_files': `${tree}/compose.objects.yaml`,
+        'com.docker.compose.container-number': '1',
+        'com.docker.compose.oneoff': 'False',
+      },
+      ports: { '8333/tcp': [{ HostIp: '127.0.0.1', HostPort: port }] },
+      mounts: [
+        {
+          Type: 'volume',
+          Name: `${project}_objects-data`,
+          Destination: '/data',
+        },
+        {
+          Type: 'bind',
+          Source: `${tree}/.offscreen-dev-runtime/objects/s3.json`,
+          Destination: '/etc/offscreen/s3.json',
+          RW: false,
+        },
+      ],
+      networks: { [`${project}_objects`]: {} },
+      status: 'running',
+      health: { Status: 'healthy' },
+    },
+  };
+}
+
+/** A docker stub that, unlike the shared one, answers for all four services `play` checks at once. */
+function playDockerStub(objectsPort) {
+  const dir = join(bin, 'play');
+  mkdirSync(dir, { recursive: true });
+  const services = {
+    postgres: owned(),
+    redis: ownedRedis(),
+    temporal: ownedTemporal(),
+    objects: ownedObjects(objectsPort),
+  };
+  const volumes = [];
+  const networks = [];
+  const cases = [];
+  const answer = (pattern, file, value) => {
+    writeFileSync(join(dir, file), `${JSON.stringify(value)}\n`);
+    cases.push(`${pattern}) cat "$dir/play/${file}" ;;`);
+  };
+  Object.entries(services).forEach(([service, state], index) => {
+    const id = 'abcd'[index].repeat(12);
+    for (const [kind, list] of [
+      ['volume', volumes],
+      ['network', networks],
+    ]) {
+      const resource = state[kind];
+      if (!resource) continue;
+      list.push(resource.name);
+      answer(
+        `*" ${kind} inspect "*" ${resource.name} "*`,
+        `${service}.${kind}`,
+        resource,
+      );
+    }
+    answer(
+      `*" container inspect "*" ${id} "*`,
+      `${service}.container`,
+      state.container,
+    );
+    cases.push(`*"service=${service} "*|*"-${service}-1\\$ "*) echo ${id} ;;`);
+  });
+  return `dir="$(dirname "$0")"
+echo "docker $*" >> "$dir/receipts.log"
+case " $* " in
+" context inspect "*) echo 'unix:///var/run/docker.sock|false' ;;
+*" volume ls "*) printf '%s\\n' ${volumes.join(' ')} ;;
+*" network ls "*) printf '%s\\n' ${networks.join(' ')} ;;
+*" port postgres 5432 "*) echo 127.0.0.1:${ports.pg} ;;
+${cases.join('\n')}
+esac`;
+}
+
+let objectsPort;
+
+/**
+ * Live-mode story play (fake provider key, no call is made) so the Worker holds every credential it
+ * can. The play files are removed again: they would also change what the API role receives.
+ */
+async function withPlayWorker(body) {
+  await configured();
+  await temporalConfigured();
+  if (!objectsPort) {
+    objectsPort = await freePort();
+    setupService(tree, 'objects', { port: objectsPort });
+    mkdirSync(join(tree, 'apps/worker/dist'), { recursive: true });
+    writeFileSync(
+      join(tree, 'apps/worker/dist/main.js'),
+      `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'WORKER-MAIN sdk-disabled=' + process.env.OTEL_SDK_DISABLED + ' ' + Object.keys(process.env).sort().join(',') + '\\n');`,
+    );
+  }
+  setupPlay(tree, await freePort(), 'live');
+  const playFiles = [
+    '.env.play',
+    '.env.play.provider',
+    '.env.play.route.json',
+  ].map((name) => join(tree, name));
+  writeFileSync(playFiles[1], 'MODELS_API_KEY=fake-key\n', { mode: 0o600 });
+  writeFileSync(
+    playFiles[2],
+    JSON.stringify({
+      endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    }),
+    { mode: 0o600 },
+  );
+  const shared = join(bin, 'docker');
+  renameSync(shared, `${shared}.shared`);
+  stub('docker', playDockerStub(objectsPort));
+  try {
+    await body();
+  } finally {
+    renameSync(`${shared}.shared`, shared);
+    for (const path of playFiles) rmSync(path, { force: true });
+  }
+}
+
+function assertWorkerExportOff(result, name, stderr) {
+  assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+  assert.equal(result.stderr, stderr, name);
+  assert.match(result.log, /^WORKER-MAIN sdk-disabled=true /m, name);
+  const got = mainKeys(result.log, 'WORKER-MAIN');
+  for (const key of [...CERTIFICATE_AND_ENDPOINT, 'OTEL_EXPORTER_OTLP_HEADERS'])
+    assert.ok(!got.has(key), `${name}: ${key}`);
+}
+
+test('play worker gets the six fields from a running owned Collector; the child sees no Worker credential', async () => {
+  await withPlayWorker(async () => {
+    const off = await appRun('play worker', [null]);
+    const on = await appRun('play worker', [obsAnswer(all('running'))]);
+    assert.equal(on.status, 0, on.stderr);
+    assert.equal(on.stderr, '');
+    assert.equal(on.stdout, '');
+    assert.match(on.log, /^WORKER-MAIN sdk-disabled=false /m);
+    const offKeys = mainKeys(off.log, 'WORKER-MAIN');
+    const onKeys = mainKeys(on.log, 'WORKER-MAIN');
+    assert.deepEqual(
+      [...onKeys].filter((key) => !offKeys.has(key)).sort(),
+      CERTIFICATE_AND_ENDPOINT,
+    );
+    for (const key of offKeys) assert.ok(onKeys.has(key), key);
+    const child = new Set(on.childEnv.trim().split(','));
+    assert.ok(child.has('COMPOSE_PROJECT_NAME'));
+    for (const key of WORKER_CREDENTIALS) {
+      assert.ok(onKeys.has(key), `worker: ${key}`);
+      assert.ok(!child.has(key), `child: ${key}`);
+    }
+    for (const key of [...AMBIENT, 'STORY_QUOTE_KEYS', ...TELEMETRY])
+      assert.ok(!child.has(key), `child: ${key}`);
+  });
+});
+
+test('play worker still launches with export off when telemetry is not admitted', async () => {
+  await withPlayWorker(async () => {
+    for (const [name, answer] of [
+      ['absent', obsAnswer(all('absent'))],
+      ['stopped', obsAnswer(all('exited'))],
+      ['foreign', null],
+      ['malformed', obsAnswer(all('running')).replace('ok\n', '')],
+    ])
+      assertWorkerExportOff(
+        await appRun('play worker', [answer]),
+        name,
+        diagnostic(REASON.childFailed),
+      );
+
+    const { fixture, restore } = fakeProjectionReplies();
+    try {
+      writeFileSync(fixture, JSON.stringify({ text: '', stall: true }));
+      assertWorkerExportOff(
+        await appRun('play worker', [obsAnswer(all('running'))]),
+        'timed out',
+        diagnostic(REASON.timedOut),
+      );
+    } finally {
+      restore();
+    }
+
+    const paths = [
+      '.env.observability.ports',
+      '.env.observability.grafana',
+      '.offscreen-dev-runtime/observability',
+    ].map((path) => join(tree, path));
+    for (const path of paths) renameSync(path, `${path}.away`);
+    try {
+      const result = await appRun('play worker', []);
+      assertWorkerExportOff(result, 'not configured', '');
+      assert.doesNotMatch(result.log, /custody/);
+    } finally {
+      for (const path of paths) renameSync(`${path}.away`, path);
+    }
+  });
 });

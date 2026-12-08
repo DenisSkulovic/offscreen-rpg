@@ -143,14 +143,15 @@ function exactKeys(value, keys, code) {
 
 /**
  * Exact grammar: `--flag value` pairs, each once. `--wire-port` belongs to enroll only,
- * `--request-id` is required for A observe and `--expected-stopped` is optional for A sample.
+ * `--request-id` is required for A observe, `--worker running` is optional for A observe and
+ * `--expected-stopped` is optional for A sample.
  */
 export function parseArgs(argv) {
   const values = {};
   need(argv.length % 2 === 0, 'usage');
   for (let i = 0; i < argv.length; i += 2) {
     const match =
-      /^--(root|source|context|trial|phase|wire-port|request-id|expected-stopped)$/.exec(
+      /^--(root|source|context|trial|phase|wire-port|request-id|worker|expected-stopped)$/.exec(
         argv[i],
       );
     need(match && !Object.hasOwn(values, match[1]), 'usage');
@@ -160,7 +161,10 @@ export function parseArgs(argv) {
   const memberA = isText(values.root) && basename(values.root) === 'a';
   const flags = [...BASE_FLAGS];
   if (values.phase === 'enroll') flags.push('wire-port');
-  if (values.phase === 'observe' && memberA) flags.push('request-id');
+  if (values.phase === 'observe' && memberA) {
+    flags.push('request-id');
+    if (Object.hasOwn(values, 'worker')) flags.push('worker');
+  }
   if (
     values.phase === 'sample' &&
     memberA &&
@@ -185,6 +189,10 @@ export function parseArgs(argv) {
   if (flags.includes('request-id')) {
     need(isUuid(values['request-id']), 'usage');
     args.requestId = values['request-id'];
+  }
+  if (flags.includes('worker')) {
+    need(values.worker === 'running', 'usage');
+    args.workerRunning = true;
   }
   if (flags.includes('expected-stopped')) {
     need(OUTAGE_MEMBERS.includes(values['expected-stopped']), 'usage');
@@ -1084,6 +1092,7 @@ const SERIES_LIMIT = 64;
 const PROXY = '/api/datasources/proxy/uid';
 const APP_JOBS = ['game-api', 'game-web'];
 const STATIC_BODY = 'request completed';
+const WORKER_BODY = 'worker starting';
 // The retained fields of the marker's `GET` 404 completion record (collector.yaml, loki.yaml). The
 // default Loki query response merges indexed labels and structured metadata into `stream`.
 const LOG_FIELDS = {
@@ -1115,6 +1124,7 @@ const NOT_READY = new Set([
   'scrape-down',
   'heap-absent',
   'marker-absent',
+  'worker-log-absent',
 ]);
 
 /** One bounded GET to the loopback IPv4 address: no redirect following, agent or ambient proxy. */
@@ -1281,6 +1291,44 @@ export function checkLogMarker(response, requestId) {
   need(found > 0, 'marker-absent');
 }
 
+/** The Worker's start record keeps resource, scope and severity only: no custom field at all. */
+export function checkWorkerStartLog(response) {
+  need(
+    REQUEST_CANARIES.every((canary) => !response.body.includes(canary)),
+    'canary-leak',
+  );
+  const fields = {
+    service_name: (v) => v === 'game-worker',
+    deployment_environment_name: LOG_FIELDS.deployment_environment_name,
+    service_instance_id: LOG_FIELDS.service_instance_id,
+    scope_name: LOG_FIELDS.scope_name,
+    severity_number: LOG_FIELDS.severity_number,
+    severity_text: LOG_FIELDS.severity_text,
+  };
+  let found = 0;
+  for (const entry of successData(response, 'streams')) {
+    need(
+      entry?.stream !== null &&
+        typeof entry?.stream === 'object' &&
+        Array.isArray(entry.values),
+      'query-invalid',
+    );
+    need(
+      Object.keys(fields).every((key) => Object.hasOwn(entry.stream, key)) &&
+        Object.entries(entry.stream).every(([key, value]) =>
+          (fields[key] ?? LOKI_FIELDS[key])?.(value),
+        ),
+      'log-field',
+    );
+    for (const value of entry.values) {
+      need(Array.isArray(value) && value.length === 2, 'query-invalid');
+      need(value[1] === WORKER_BODY, 'log-body');
+      found += 1;
+    }
+  }
+  need(found > 0, 'worker-log-absent');
+}
+
 async function untilReady(now, sleep, attempt) {
   const deadline = now() + READY_TIMEOUT_MS;
   for (;;) {
@@ -1397,7 +1445,8 @@ async function observe(args, admission, deps) {
   );
 
   let receipt = 'scrape=up auth=refused';
-  for (const job of requestId ? APP_JOBS : []) {
+  const jobs = args.workerRunning ? [...APP_JOBS, 'game-worker'] : APP_JOBS;
+  for (const job of requestId ? jobs : []) {
     const counts = await untilReady(now, sleep, async () => {
       const elu = `nodejs_eventloop_utilization_ratio{job="${job}"}`;
       const heap = `v8js_memory_heap_used_bytes{job="${job}"}`;
@@ -1425,25 +1474,32 @@ async function observe(args, admission, deps) {
     });
     receipt += ` ${job}=fresh:${counts.fresh},stale:${counts.stale}`;
   }
+  const queryLogs = (query) => {
+    const end = BigInt(Math.trunc(now())) * 1_000_000n;
+    const params = new URLSearchParams({
+      query,
+      start: String(end - BigInt(TTL_MS) * 1_000_000n),
+      end: String(end),
+      limit: '10',
+    });
+    return get(
+      `${PROXY}/offscreen-logs/loki/api/v1/query_range?${params}`,
+      auth,
+    );
+  };
   if (requestId) {
     const selector = `{service_name="game-api",deployment_environment_name="development"} | requestId="${requestId}"`;
-    await untilReady(now, sleep, async () => {
-      const end = BigInt(Math.trunc(now())) * 1_000_000n;
-      const params = new URLSearchParams({
-        query: selector,
-        start: String(end - BigInt(TTL_MS) * 1_000_000n),
-        end: String(end),
-        limit: '10',
-      });
-      checkLogMarker(
-        await get(
-          `${PROXY}/offscreen-logs/loki/api/v1/query_range?${params}`,
-          auth,
-        ),
-        requestId,
-      );
-    });
+    await untilReady(now, sleep, async () =>
+      checkLogMarker(await queryLogs(selector), requestId),
+    );
     receipt += ' marker=found';
+  }
+  if (args.workerRunning) {
+    const selector = `{service_name="game-worker",deployment_environment_name="development"} |= "${WORKER_BODY}"`;
+    await untilReady(now, sleep, async () =>
+      checkWorkerStartLog(await queryLogs(selector)),
+    );
+    receipt += ' worker-log=found';
   }
   await readmit(args, deps, admission);
   return {
@@ -2131,6 +2187,18 @@ const COMPLETION_FIELDS = {
 const LOG_BODIES = {
   'request completed': COMPLETION_FIELDS,
   'request failed': COMPLETION_FIELDS,
+  // The producer omits requestId when the request never got one; a capture request always has one.
+  'request exception': {
+    requestId: typed(isUuid, 'stringValue'),
+    status: typed((v) => Number(v) >= 500 && Number(v) <= 599, 'intValue'),
+    code: typed(
+      (v) =>
+        /^(internal_error|unavailable|outcome_unknown|content_unavailable|content_busy|default_profile_unavailable)$/.test(
+          v,
+        ),
+      'stringValue',
+    ),
+  },
   'api listening': {
     port: typed((v) => Number(v) >= 1 && Number(v) <= 65_535, 'intValue'),
   },
