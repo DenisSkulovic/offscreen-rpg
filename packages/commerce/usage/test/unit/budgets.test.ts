@@ -270,6 +270,7 @@ test('a new revision keeps stable keys and semantics; only the cap may change', 
 });
 
 const lane = (overrides: Partial<LaneFacts> = {}): LaneFacts => ({
+  transport: 'scripted',
   mode: 'synthetic_only',
   lastResumeRevision: 0n,
   routeApprovals: [
@@ -280,42 +281,50 @@ const lane = (overrides: Partial<LaneFacts> = {}): LaneFacts => ({
   maxHoldRevision: null,
   ...overrides,
 });
-const route = {
+const scriptedContext = {
+  transport: 'scripted' as const,
   routeId: 'r',
   routeVersion: 'v',
   providerId: 'p',
   modelId: 'm',
+  priceDigest: 'a'.repeat(64),
 };
 
 test('lane eligibility needs mode, route approval, no unresolved effect and a later resume', () => {
-  assert.equal(decideLane(lane(), route), undefined);
+  assert.equal(decideLane(lane(), scriptedContext), undefined);
   assert.equal(
-    decideLane(lane({ mode: 'disabled' }), route),
+    decideLane(lane({ mode: 'disabled' }), scriptedContext),
     'lane_not_synthetic',
   );
   assert.equal(
-    decideLane(lane(), { ...route, modelId: 'x' }),
+    decideLane(lane(), { ...scriptedContext, modelId: 'x' }),
     'route_not_approved',
   );
   assert.equal(
-    decideLane(lane({ routeApprovals: null }), route),
+    decideLane(lane({ routeApprovals: null }), scriptedContext),
     'route_not_approved',
   );
   assert.equal(
-    decideLane(lane({ unresolvedEffect: true }), route),
+    decideLane(lane({ unresolvedEffect: true }), scriptedContext),
     'unresolved_effect',
   );
   assert.equal(
-    decideLane(lane({ unacknowledgedHold: true }), route),
+    decideLane(lane({ unacknowledgedHold: true }), scriptedContext),
     'unacknowledged_hold',
   );
   // Acknowledged hold at revision 3 still needs a resume newer than 3.
   assert.equal(
-    decideLane(lane({ maxHoldRevision: 3n, lastResumeRevision: 3n }), route),
+    decideLane(
+      lane({ maxHoldRevision: 3n, lastResumeRevision: 3n }),
+      scriptedContext,
+    ),
     'resume_required',
   );
   assert.equal(
-    decideLane(lane({ maxHoldRevision: 3n, lastResumeRevision: 4n }), route),
+    decideLane(
+      lane({ maxHoldRevision: 3n, lastResumeRevision: 4n }),
+      scriptedContext,
+    ),
     undefined,
   );
 });

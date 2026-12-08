@@ -32,7 +32,10 @@ import {
   evidenceSchema,
   policyRulesSchema,
   quoteSchema,
+  digestSchema,
+  laneTransportSchema,
   routeApprovalsSchema,
+  type LaneTransport,
   type AdminCommand,
   type MoneyRule,
   type ScopeKind,
@@ -221,6 +224,28 @@ export type ResumeRefusal =
   | 'platform_policy_missing'
   | 'rule_headroom'
   | 'revision_exhausted';
+
+const legacyScriptedTransport = (
+  transport: LaneTransport | undefined,
+): LaneTransport => transport ?? 'scripted';
+
+function routeApprovalsValid(
+  transport: LaneTransport,
+  raw: unknown,
+): string | undefined {
+  const parsed = routeApprovalsSchema.safeParse(raw);
+  if (!parsed.success) return 'route_approvals_invalid';
+  for (const entry of parsed.data) {
+    if (transport === 'live') {
+      if (entry.priceDigest === undefined || !digestSchema.safeParse(entry.priceDigest).success) {
+        return 'live_approval_incomplete';
+      }
+    } else if (entry.priceDigest !== undefined) {
+      return 'scripted_approval_shape';
+    }
+  }
+  return undefined;
+}
 
 export function resumeRefusal(facts: {
   readonly revision: bigint;
@@ -474,10 +499,12 @@ export async function executeAdminCommand(
           .from(usageLane)
           .limit(1);
         if (any.length > 0) return refuse('lane_exists');
+        const transport = legacyScriptedTransport(cmd.transport);
         await tx.insert(usageLane).values({
           id: cmd.commandId,
           issuer: cmd.issuer,
           billingNamespace: cmd.billingNamespace,
+          transport,
           mode: 'disabled',
           revision: 1n,
           lastResumeRevision: 0n,
@@ -498,13 +525,25 @@ export async function executeAdminCommand(
         if (lane.revision !== BigInt(cmd.expectedRevision)) {
           return refuse('revision_mismatch');
         }
+        const laneTransport = lane.transport as LaneTransport;
+        const approvalRefusal = routeApprovalsValid(
+          laneTransport,
+          cmd.routeApprovals,
+        );
+        if (approvalRefusal !== undefined) return refuse(approvalRefusal);
         const revision = nextRevision(lane.revision);
+        const approvalsChanged =
+          canonicalDigest(cmd.routeApprovals) !==
+          canonicalDigest(lane.routeApprovals);
+        let mode = cmd.disable ? 'disabled' : lane.mode;
+        // Live route binding changes require an explicit later resume.
+        if (laneTransport === 'live' && approvalsChanged) mode = 'disabled';
         // Approved routes are replaced and the lane may be disabled, never enabled.
         const moved = await tx
           .update(usageLane)
           .set({
             routeApprovals: cmd.routeApprovals,
-            mode: cmd.disable ? 'disabled' : lane.mode,
+            mode,
             revision,
             changedAt: now,
           })
@@ -773,6 +812,14 @@ export async function executeAdminCommand(
         if (lane.revision !== BigInt(cmd.expectedRevision)) {
           return refuse('revision_mismatch');
         }
+        const laneTransport = lane.transport as LaneTransport;
+        const requestedTransport = legacyScriptedTransport(cmd.transport);
+        if (requestedTransport !== laneTransport) return refuse('transport_mismatch');
+        const approvalRefusal = routeApprovalsValid(
+          laneTransport,
+          lane.routeApprovals,
+        );
+        if (approvalRefusal !== undefined) return refuse(approvalRefusal);
         const exposure = await laneExposure(tx, lane.id);
         const policy = await policyState(tx, now);
         const approvals = routeApprovalsSchema.safeParse(lane.routeApprovals);
@@ -786,11 +833,13 @@ export async function executeAdminCommand(
         });
         if (refusal !== undefined) return refuse(refusal);
         const revision = nextRevision(lane.revision);
+        const enabledMode =
+          laneTransport === 'live' ? 'live_enabled' : 'synthetic_only';
         // The fence moves to the new revision; any later hold records a higher one.
         const moved = await tx
           .update(usageLane)
           .set({
-            mode: 'synthetic_only',
+            mode: enabledMode,
             revision,
             lastResumeRevision: revision,
             changedAt: now,

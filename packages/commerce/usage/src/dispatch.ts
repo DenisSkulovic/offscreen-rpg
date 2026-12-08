@@ -392,7 +392,10 @@ async function freshAuthority(
   admission: Admission,
   binding: AttemptBinding,
   now: string,
-): Promise<{ readonly validUntil: string } | { readonly refusal: DenyReason }> {
+): Promise<
+  | { readonly validUntil: string; readonly transport: 'scripted' | 'live' }
+  | { readonly refusal: DenyReason }
+> {
   const answer = await context.checkCurrentAdmission(tx, admission, binding);
   if (!answer.ok) return { refusal: 'authority_refused' };
   const parsed = currentAdmissionSchema.safeParse(answer.current);
@@ -426,7 +429,7 @@ async function freshAuthority(
   ) {
     return { refusal: 'authority_expired' };
   }
-  return { validUntil: current.validUntil };
+  return { validUntil: current.validUntil, transport: current.transport };
 }
 
 /** End of the fixed window that currently contains `now`; rolling and lifetime have none. */
@@ -634,7 +637,14 @@ export async function authorizeIn(
   if (account === undefined || !account.enabled) {
     return refuse('account_unavailable');
   }
-  const gate = await laneEligible(tx, operation.laneId, operation);
+  const gate = await laneEligible(tx, operation.laneId, {
+    transport: authority.transport,
+    routeId: operation.routeId,
+    routeVersion: operation.routeVersion,
+    providerId: operation.providerId,
+    modelId: operation.modelId,
+    priceDigest: operation.priceDigest,
+  });
   if (gate !== undefined) return refuse(gate);
   // As at reserve: nothing further is needed, the operation's own hold is in H.
   const rules = await checkRules(

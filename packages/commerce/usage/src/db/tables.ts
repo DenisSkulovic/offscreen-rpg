@@ -45,6 +45,7 @@ export const usageLane = pgTable(
     id: id(),
     issuer: text('issuer').notNull(),
     billingNamespace: text('billing_namespace').notNull(),
+    transport: text('transport').notNull(),
     mode: text('mode').notNull(),
     revision: revision('revision').notNull(),
     lastResumeRevision: revision('last_resume_revision').notNull(),
@@ -59,8 +60,17 @@ export const usageLane = pgTable(
     check('usage_lane_issuer_check', textBytes('issuer', 256)),
     check('usage_lane_namespace_check', textBytes('billing_namespace', 256)),
     check(
+      'usage_lane_transport_check',
+      inList('transport', ['scripted', 'live']),
+    ),
+    check(
       'usage_lane_mode_check',
-      inList('mode', ['disabled', 'synthetic_only']),
+      inList('mode', ['disabled', 'synthetic_only', 'live_enabled']),
+    ),
+    check(
+      'usage_lane_transport_mode_check',
+      sql`(${t.transport} = 'scripted' and ${t.mode} in ('disabled', 'synthetic_only'))
+        or (${t.transport} = 'live' and ${t.mode} in ('disabled', 'live_enabled'))`,
     ),
     check('usage_lane_revision_check', sql`${t.revision} > 0`),
     check(

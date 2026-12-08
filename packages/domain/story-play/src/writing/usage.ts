@@ -193,6 +193,7 @@ export function storyPlayTrustedContext(
         return refused('scope_revision_stale');
 
       const facts = {
+        transport: 'scripted' as const,
         accountId,
         actorId,
         beneficiaryUserId: actorId,
