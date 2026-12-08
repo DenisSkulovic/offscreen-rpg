@@ -1,5 +1,15 @@
 # OBS-02 | readiness review 2026-12-09
 
+**Current verdict: READY** (OBS02-H1 closed by the focused confirmation below). Not a commission for the remaining tasks.
+
+## Focused confirmation 2026-12-09
+
+A fresh reviewer checked only OBS02-H1, at `af9ba3e8e`, and found it **CLOSED** with no new Critical or High. Its own offline fixture (5/5, no network): with the middleware all three markers were in the model's stream and on no span surface, while answer text, tool call and input/output token counts remained; without it the reasoning text was exported; `prepareWire` recorded 3 spans unwrapped and 0 wrapped with the same hash and size. NOT RUN: Change source, repository build and tests, pnpm peer resolution.
+
+Its Low points on markers, comparison target and which invoker each check uses are now in T03.
+
+## Original review
+
 **Verdict: PLANNER-BLOCKED** (OBS02-H1, T03 only). T01 → T02 are separately eligible. Not a commission. Reviewed packet at `b14adaf63` on main `340b10e3ab932e94dba4aca1bef8eb4c26576991`; reviewer did not author it (reviewer also wrote design pass 03). Evidence: [SOURCE-MAP](SOURCE-MAP.md#bound-pins). Source build and tests of the Change: NOT RUN.
 
 | Gate | Result | Evidence |
