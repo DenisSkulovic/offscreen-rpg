@@ -92,9 +92,7 @@ function ImageAsText({ alt, src }: ImageAsTextProps) {
 
 const markdownComponents: Components = {
   a: ({ href, children }) => (
-    <InertSafeLink
-      {...(href !== undefined ? { href } : {})}
-    >
+    <InertSafeLink {...(href !== undefined ? { href } : {})}>
       {children}
     </InertSafeLink>
   ),

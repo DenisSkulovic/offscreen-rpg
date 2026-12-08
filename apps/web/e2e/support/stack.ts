@@ -12,11 +12,7 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStackDatabase, type StackDatabase } from './database';
-import {
-  ACCOUNT_COUNT,
-  createFundingLane,
-  type FundingState,
-} from './funding';
+import { ACCOUNT_COUNT, createFundingLane, type FundingState } from './funding';
 import { startGateway } from './gateway';
 import type { Preconditions } from './preconditions';
 import { freePort, httpOk, ManagedProcess, run } from './processes';
@@ -247,24 +243,24 @@ export async function startStack(
     // exists only once the Worker's pollers registered, so the step is retried for a bounded time.
     await retried(30_000, () =>
       run({
-      command: pre.temporalCli,
-      args: [
-        'worker',
-        'deployment',
-        'set-current-version',
-        '--address',
-        temporalAddress,
-        '--namespace',
-        namespace,
-        '--deployment-name',
-        DEPLOYMENT_NAME,
-        '--build-id',
-        BUILD_ID,
-        '--yes',
-      ],
-      cwd: workDir,
-      env: baseEnv(),
-    }),
+        command: pre.temporalCli,
+        args: [
+          'worker',
+          'deployment',
+          'set-current-version',
+          '--address',
+          temporalAddress,
+          '--namespace',
+          namespace,
+          '--deployment-name',
+          DEPLOYMENT_NAME,
+          '--build-id',
+          BUILD_ID,
+          '--yes',
+        ],
+        cwd: workDir,
+        env: baseEnv(),
+      }),
     );
     await add('web', {
       command: process.execPath,
