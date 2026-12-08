@@ -146,14 +146,6 @@ const schema = z
       refuse('STORY_LIVE_AUTHORIZATION');
       refuse('STORY_SYNTHETIC_FUNDING');
     }
-    if (
-      env.WRITER_ROUTE.transport === 'live' &&
-      env.MODELS_TRANSPORT === 'live' &&
-      env.OFFSCREEN_DEPLOYMENT === 'development-poc' &&
-      env.STORY_LIVE_AUTHORIZATION === undefined
-    ) {
-      refuse('STORY_LIVE_AUTHORIZATION');
-    }
   });
 
 /** Throws with variable names only: the configuration holds credentials. */

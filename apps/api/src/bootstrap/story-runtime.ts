@@ -47,9 +47,7 @@ export async function createStoryRuntime(
   } catch (error) {
     throw new Error((error as Error).message);
   }
-  if (config.writerRoute.transport === 'live' && liveAuthority === undefined) {
-    throw new Error('Live writer route requires STORY_LIVE_AUTHORIZATION');
-  }
+  // Missing local live authorization blocks funded admission, not API startup (LIVE-BOOT-01).
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
     config.objectStorage;

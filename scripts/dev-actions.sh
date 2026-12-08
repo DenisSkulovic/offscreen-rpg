@@ -9,6 +9,25 @@ cd "$ROOT"
 
 refuse() { echo "dev: $*" >&2; exit 1; }
 
+# Create the development bucket only when `s3.bucket.list` does not already name it.
+ensure_object_storage_bucket() {
+  local objects_id="$1" bucket="$2" listing create_out
+  listing="$(echo 's3.bucket.list' | dk exec -i "$objects_id" weed shell 2>&1)" \
+    || refuse "object storage bucket list failed"
+  export OFFSCREEN_WEED_BUCKET_LIST="$listing" OFFSCREEN_WEED_BUCKET_NAME="$bucket"
+  if node --input-type=module -e "
+    import { bucketListed } from '$ROOT/infra/development/object-storage-bucket.mjs';
+    process.exit(bucketListed(process.env.OFFSCREEN_WEED_BUCKET_LIST ?? '', process.env.OFFSCREEN_WEED_BUCKET_NAME ?? '') ? 0 : 1);
+  "; then
+    unset OFFSCREEN_WEED_BUCKET_LIST OFFSCREEN_WEED_BUCKET_NAME
+    return 0
+  fi
+  unset OFFSCREEN_WEED_BUCKET_LIST OFFSCREEN_WEED_BUCKET_NAME
+  create_out="$(echo "s3.bucket.create -name $bucket" | dk exec -i "$objects_id" weed shell 2>&1)" && return 0
+  printf '%s\n' "$create_out" >&2
+  refuse "object storage bucket create failed"
+}
+
 # Export one validated role (requires the success sentinel from the config module). An optional second
 # argument "admit" asks the module for its start-time collision checks.
 load_role() {
@@ -372,8 +391,10 @@ case "$action" in
         # Development-local only: the shipped role and migration contract does not grant these.
         sed 's/__ROLE__/game_runtime/g' "$ROOT/infra/development/usage-custody-grants.sql" \
           | compose exec -T postgres psql -X -q --set=ON_ERROR_STOP=1 -U postgres -d game
-        objects_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-objects-1\$")"
-        echo 's3.bucket.create -name offscreen-dev' | dk exec -i "$objects_id" weed shell >/dev/null
+        objects_ids="$(dk ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter "label=com.docker.compose.service=objects")"
+        objects_id="$(single_id "$objects_ids" 'Object storage')"
+        dev_object_bucket="$(node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.mjs'; console.log(OBJECTS_BUCKET)")"
+        ensure_object_storage_bucket "$objects_id" "$dev_object_bucket"
         (
           load_role api
           node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development

@@ -101,7 +101,7 @@ const OBJECTS_KEYS = [
   'OBJECT_STORAGE_ACCESS_KEY_ID',
   'OBJECT_STORAGE_SECRET_ACCESS_KEY',
 ];
-const OBJECTS_BUCKET = 'offscreen-dev';
+export const OBJECTS_BUCKET = 'offscreen-dev';
 const PLAY_QUEUE = 'story-play-dev';
 const BUILD_ID = 'dev';
 const REDIS_ACL = 'users.acl';
