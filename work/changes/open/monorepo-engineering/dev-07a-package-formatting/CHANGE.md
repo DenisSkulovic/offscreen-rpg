@@ -1,6 +1,6 @@
 # DEV-07A | Mechanical apps and packages formatting
 
-Compact direct Change, commissioned by the owner on 2026-12-09. **In progress (batch 2 of 4 published).** No behavioral edits, ESLint, configuration, dependencies, or broad test runs.
+Compact direct Change, commissioned by the owner on 2026-12-09. **In progress (batch 3 of 4 published).** No behavioral edits, ESLint, configuration, dependencies, or broad test runs.
 
 ## Outcome
 
@@ -23,8 +23,8 @@ Full-scope inventory before any write: **1035** scoped tracked files; **211** Pr
 | --- | --- | --- |
 | 1 | `packages/foundation/`, `packages/platform/`, `packages/commerce/` | Published (see below) |
 | 2 | `packages/ai/models/`, `packages/ai/agents/` | Published (see below) |
-| 3 | TBD | Not started |
-| 4 | TBD | Remaining `apps/` + `packages/` |
+| 3 | `apps/`, `packages/web/` | Published (see below) |
+| 4 | Remaining `apps/` + `packages/` | Not started |
 
 ## Batch 1 proof
 
@@ -60,7 +60,7 @@ Scoped inventory: **66** tracked files (`packages/ai/models`, `packages/ai/agent
 | After `--list-different` | **0** files (PASS) |
 | Parser failures | **none** |
 | Changed paths outside batch scope | **none** |
-| Mechanical equivalence (`16d05d662`, parent → `--stdin-filepath` vs commit) | **51/52** PASS; **1** mismatch (see below) |
+| Mechanical equivalence (`16d05d662`, parent → `--stdin-filepath` vs commit) | **52/52** PASS; **1** of them needs two passes (see below) |
 
 Changed files: **52** (+7455 / −1877). Batch 2 formatting commit: `16d05d662`.
 
@@ -69,10 +69,32 @@ Changed files: **52** (+7455 / −1877). Batch 2 formatting commit: `16d05d662`.
 | 28 | `packages/ai/models` |
 | 24 | `packages/ai/agents` |
 
-**Mechanical equivalence exception:** `packages/ai/agents/src/tools/workspace-tools.ts`. Inventory PASS uses `prettier --write` on the file path; the equivalence check uses `git show parent | prettier --stdin-filepath`. Pinned Prettier 3.9.7 yields a stable file-path fixpoint that differs by one `safeParse(...)` break from the single-pass `--stdin-filepath` output on the parent blob. No manual source edits were applied; scoped `--list-different` remains **0** on the 66-file inventory.
+**Two-pass case:** `packages/ai/agents/src/tools/workspace-tools.ts`. Pinned Prettier 3.9.7 needs two passes to settle this file: the parent blob formatted twice with `--stdin-filepath` (second pass fed the first output) is identical to the committed file. No manual source edits.
+
+## Batch 3 proof
+
+Scoped inventory: **387** tracked files (`apps/`, `packages/web/`). Same `--list-different` / `--write` loop; one write round.
+
+| Check | Result |
+| --- | --- |
+| Before `--list-different` | **23** files |
+| After `--list-different` | **0** files (PASS) |
+| Parser failures | **none** |
+| Changed paths outside batch scope | **none** |
+| Mechanical equivalence (`16164c36b`, parent → `--stdin-filepath` vs commit) | **23/23** PASS, all in one pass |
+
+Changed files: **23** (+106 / −110). Batch 3 formatting commit: `16164c36b`.
+
+| Count | Workspace |
+| ---: | --- |
+| 9 | `apps/web` |
+| 8 | `packages/web/document-viewer` |
+| 4 | `apps/api` |
+| 1 | `apps/worker` |
+| 1 | `packages/web/stories` |
 
 NOT RUN: CI, ESLint, typecheck, unit/integration tests.
 
 ## Remaining
 
-Batches 3–4, final scoped Prettier PASS across all `apps/` + `packages/`, independent review, and join to `main`.
+Batch 4, final scoped Prettier PASS across all `apps/` + `packages/`, independent review, and join to `main`.
