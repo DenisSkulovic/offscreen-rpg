@@ -1,5 +1,6 @@
 # Change archive | 2026-12
 - [GAME-OBS-06A](other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md) — SOURCE JOINED at `724ec4319` (2026-12-09); log-derived HTTP and gameplay panels on the Grafana Overview; candidate ACCEPT `7248589ca`; synthetic Loki specimen PASS; Grafana rendering, real application delivery and query cost NOT RUN.
+- [DEV-05B](other/2026-12-09--dev-05b-typescript-web/CHANGE.md) — Done at source scope (2026-12-09); shared `@offscreen/config/typescript/web` preset; ten frontend production configs migrated; candidate ACCEPT `4a3fdba22`.
 - [DEV-05A](other/2026-12-09--dev-05a-typescript-node/CHANGE.md) — Done at source scope (2026-12-09); shared `@offscreen/config/typescript/node` preset; twenty production Node configs migrated; candidate ACCEPT `54fb5067`; Turbo `globalDependencies` `typescript/*.json`.
 - [DEV-04B](other/2026-12-09--dev-04b-knip-entrypoints/CHANGE.md) — Done at source scope (2026-12-09); root `knip.json` for nonstandard entrypoints and design exclusions; candidate ACCEPT `165e0b9c`; residual committee specimen unlisted-deps preserved; no further Knip tuning.
 - [DEV-04A](other/2026-12-09--dev-04a-knip-baseline/CHANGE.md) — Done at source scope (2026-12-09); Knip `6.53.0` and initial dead-code baseline; candidate ACCEPT `bf8657798`; no `knip.json` or lockfile dependency-age exclude.
