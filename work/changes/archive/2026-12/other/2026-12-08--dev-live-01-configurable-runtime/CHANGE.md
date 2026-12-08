@@ -13,7 +13,7 @@ Owner commission 2026-12-08 against integration target `main`. Planner-inspected
 | Branch             | `change/dev-live-01-configurable-runtime` (tip `2cb373ef8`, join prep `6b1495a9d`) |
 | Worktree           | `/home/dskul/projects/offscreen-rpg-dev-live-01` (retired after join)        |
 | Integration target | `main`, owner-directed squash                                                |
-| Joined revision    | Recorded on `main` after squash merge                                          |
+| Joined revision    | `main` `6afc974854fa4383cd43f3b7976275a2a0a0cda3` (squash, owner direction 2026-12-08) |
 
 ## Scope
 
