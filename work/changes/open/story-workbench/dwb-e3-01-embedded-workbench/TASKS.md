@@ -1,6 +1,6 @@
 # DWB-E3-01 | Task queue
 
-Base: `009a4b7d8a4cb6b62b72cda2b0c65c595b70767c`; refresh and confirm exact affected contracts at dispatch. Owner-ratified design; independently READY at `25766f59479945d956c98a2ad75d5c2e34252909` (2026-12-09); commission pending. Contract: [E3](../../../../designs/open/story-workbench/E3-CANDIDATE.md) §§1,3–5 and [defense](../../../../designs/open/story-workbench/committee/pass-01.md). Shared files: UI custodian manifest/lock; W6-10 custodian Workbench views; DEV/INFRA custodian config, launcher and image. No E3 implementation before commission and actual custody checks. Existing task dependency gates are unchanged.
+Base: `009a4b7d8a4cb6b62b72cda2b0c65c595b70767c`; refresh and confirm exact affected contracts at dispatch. Owner-ratified design; independently READY at `25766f59479945d956c98a2ad75d5c2e34252909` (2026-12-09); commissioned 2026-12-09. Contract: [E3](../../../../designs/open/story-workbench/E3-CANDIDATE.md) §§1,3–5 and [defense](../../../../designs/open/story-workbench/committee/pass-01.md). Shared files: UI custodian manifest/lock; W6-10 custodian Workbench views; DEV/INFRA custodian config, launcher and image. Commission and custody are recorded in the group README. Existing task dependency gates are unchanged.
 
 | Wave | Tasks | Custody |
 | --- | --- | --- |
