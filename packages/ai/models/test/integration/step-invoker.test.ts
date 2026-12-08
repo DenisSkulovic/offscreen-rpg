@@ -436,6 +436,19 @@ test('a header id reaches onEffectId exactly once, before the first text-delta i
   );
 });
 
+test('conflicting header and response-metadata ids both reach onEffectId', async () => {
+  const ids: string[] = [];
+  const { invoker } = await makeInvoker(() =>
+    completion('hello', 'stop', {}, { 'x-generation-id': 'hdr-1' }),
+  );
+  await invoker.invokeNative(
+    request(),
+    ctx({ onEffectId: (id) => void ids.push(id) }),
+  );
+  await tick();
+  assert.deepEqual(ids, ['hdr-1', 'fixture-gen-1']);
+});
+
 test('an onEffectId that never resolves does not delay the stream or change the result', async () => {
   const { invoker } = await makeInvoker(() =>
     completion('hello', 'stop', {}, { 'x-generation-id': 'hdr-1' }),

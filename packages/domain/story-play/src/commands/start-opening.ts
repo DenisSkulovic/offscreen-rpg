@@ -11,6 +11,7 @@ import {
   type CommandDeps,
   type CommandResult,
 } from './run-command.js';
+import { isLiveAuthority } from './live-binding.js';
 import { refuse } from './refusals.js';
 
 export const openingStartInputSchema = z.strictObject({
@@ -31,6 +32,9 @@ export async function admitOpeningStart(
 ): Promise<CommandResult> {
   const parsed = openingStartInputSchema.safeParse(request);
   if (!parsed.success) return { status: 'refused', code: 'invalid_input' };
+  if (isLiveAuthority(deps)) {
+    return { status: 'refused', code: 'not_available' };
+  }
   const { storyId, operationId, quoteToken, ...tuple } = parsed.data;
   return acceptStoryCommand(db, deps, {
     purpose: 'opening-start',

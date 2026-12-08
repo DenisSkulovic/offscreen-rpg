@@ -10,8 +10,11 @@ import {
   buildStepQuote,
   buildTrustedClose,
   correlationOf,
+  liveEvidenceSource,
+  registerObservationOnReceipt,
   scriptedEvidenceSource,
 } from '../../src/writing/steps/binding.js';
+import { createLiveExchangeReceipt } from '@offscreen/models/execution';
 
 // Usage's own parsers and digest, loaded beside the composition entry.
 const load = createRequire(__filename);
@@ -101,6 +104,66 @@ test('an uncertain observation parses, requests no hold and retains the reservat
   );
   const plan = planNonFinal({ state: 'dispatch_committed', claim: 'assign' });
   assert.equal(plan.toUncertain, true);
+});
+
+test('the live source authenticates only registered exchange-bound digests', async () => {
+  const tx = (stored: unknown) =>
+    ({
+      execute: async () => ({ rows: [{ binding: stored }] }),
+    }) as unknown as Tx;
+  const request = {
+    source: 'runtime' as const,
+    actorId: 'user',
+    attemptId: ID,
+    correlation: correlationOf(binding),
+    evidenceDigest: 'b'.repeat(64),
+  };
+  const receipt = createLiveExchangeReceipt({
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  })
+    .withIdentity('gen-1')
+    .build();
+  assert.deepEqual(await liveEvidenceSource(receipt).authenticate(tx(binding), request), {
+    ok: false,
+  });
+  const registered = createLiveExchangeReceipt({
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  });
+  const observation = registerObservationOnReceipt(registered, {
+    kind: 'uncertain',
+    binding,
+    evidence: { providerEffectId: 'gen-1', amountLexeme: null, measurements: [] },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  assert.deepEqual(
+    await liveEvidenceSource(registered.build()).authenticate(tx(binding), {
+      ...request,
+      evidenceDigest: observation.evidence.evidenceDigest,
+    }),
+    { ok: true },
+  );
 });
 
 test('the scripted source authenticates only the stored binding of a runtime observation', async () => {

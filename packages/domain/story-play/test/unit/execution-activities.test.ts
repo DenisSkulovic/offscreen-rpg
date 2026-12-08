@@ -9,6 +9,7 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   generateStep,
   StepUnacknowledged,
+  type GenerateStepContext,
   type StepCustody,
 } from '../../src/writing/steps/generate-step.js';
 import {
@@ -48,6 +49,7 @@ async function runStep(
   cost: object = KNOWN,
   tokens?: object,
   preview?: PreviewPublisher,
+  invoker?: Partial<GenerateStepContext['invoker']>,
 ) {
   const sent: unknown[] = [];
   const order: string[] = [];
@@ -120,6 +122,7 @@ async function runStep(
           await ctx.onEffectId('gen-1');
           return { ...native(cost), ...(tokens && { tokens }) } as never;
         },
+        ...invoker,
       },
     },
     {
@@ -301,6 +304,30 @@ test('reported token counts reach settlement; an unreported one stays absent', a
 test('an unknown cost is settled as unknown and ends the turn', async () => {
   const { outcome, settled } = await runStep({}, { state: 'absent' });
   assert.equal((await outcome).kind, 'unknown');
+  assert.equal(
+    (settled[0]!.evidence as { amountLexeme: unknown }).amountLexeme,
+    null,
+  );
+});
+
+test('different provider generation ids fail the step and retain unresolved custody', async () => {
+  const { outcome, settled } = await runStep(
+    {},
+    KNOWN,
+    undefined,
+    undefined,
+    {
+      invokeNative: async (request, ctx) => {
+        await ctx.onEffectId('gen-a');
+        await ctx.onEffectId('gen-b');
+        return { ...native(KNOWN) } as never;
+      },
+    },
+  );
+  assert.deepEqual(await outcome, {
+    kind: 'failed',
+    code: 'provider-identity-conflict',
+  });
   assert.equal(
     (settled[0]!.evidence as { amountLexeme: unknown }).amountLexeme,
     null,

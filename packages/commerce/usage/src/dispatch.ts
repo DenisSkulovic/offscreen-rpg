@@ -29,9 +29,16 @@ import {
   type TrustedContext,
 } from './operations.js';
 import {
+  associationFromOperationRow,
+  associationsEqual,
+} from './live-permission.js';
+import {
+  admissionDigest,
   admissionSchema,
   attemptBindingSchema,
   canonicalDigest,
+  livePermissionAssociationOf,
+  livePermissionAssociationSchema,
   quoteSchema,
   scopeRevisionSchema,
   type Admission,
@@ -349,6 +356,8 @@ function admissionOf(row: OperationRow): Admission | undefined {
     .max(100)
     .safeParse(row.scopeRevisions);
   if (!owner.success || !vector.success) return undefined;
+  const rowAssociation = associationFromOperationRow(row);
+  if (rowAssociation === 'corrupt') return undefined;
   const parsed = admissionSchema.safeParse({
     version: 1,
     taskNamespace: row.taskNamespace,
@@ -370,9 +379,16 @@ function admissionOf(row: OperationRow): Admission | undefined {
     capMicrousd: row.capMicrousd.toString(),
     maxPhysicalDispatches: row.maxPhysicalDispatches,
     expiresAt: new Date(row.expiresAt).toISOString(),
+    ...(rowAssociation === undefined
+      ? {}
+      : {
+          livePermissionId: rowAssociation.livePermissionId,
+          livePermissionDigest: rowAssociation.livePermissionDigest,
+          liveMissionKey: rowAssociation.liveMissionKey,
+        }),
   });
   if (!parsed.success) return undefined;
-  return canonicalDigest(parsed.data) === row.admissionDigest
+  return admissionDigest(parsed.data) === row.admissionDigest
     ? parsed.data
     : undefined;
 }
@@ -393,7 +409,13 @@ async function freshAuthority(
   binding: AttemptBinding,
   now: string,
 ): Promise<
-  | { readonly validUntil: string; readonly transport: 'scripted' | 'live' }
+  | {
+      readonly validUntil: string;
+      readonly transport: 'scripted' | 'live';
+      readonly livePermissionAssociation?: z.infer<
+        typeof livePermissionAssociationSchema
+      >;
+    }
   | { readonly refusal: DenyReason }
 > {
   const answer = await context.checkCurrentAdmission(tx, admission, binding);
@@ -429,7 +451,21 @@ async function freshAuthority(
   ) {
     return { refusal: 'authority_expired' };
   }
-  return { validUntil: current.validUntil, transport: current.transport };
+  if (
+    !associationsEqual(
+      current.livePermissionAssociation,
+      livePermissionAssociationOf(admission),
+    )
+  ) {
+    return { refusal: 'authority_drift' };
+  }
+  return {
+    validUntil: current.validUntil,
+    transport: current.transport,
+    ...(current.livePermissionAssociation === undefined
+      ? {}
+      : { livePermissionAssociation: current.livePermissionAssociation }),
+  };
 }
 
 /** End of the fixed window that currently contains `now`; rolling and lifetime have none. */

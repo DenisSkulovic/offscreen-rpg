@@ -124,9 +124,17 @@ pnpm dev:play fund <your-account-email>
 
 ```bash
 pnpm dev:play prepare <worker-health-port> live
-# mode 0600, same rules as other private role files:
-# .env.play.route.json — writer route JSON (required fields include routeId, providerId, modelId, unitPrices, maxPhysicalDispatches, maxOutputTokensPerStep per-purpose caps in capMicrousd, and endpoint exactly https://openrouter.ai/api/v1/chat/completions)
-# .env.play.provider — MODELS_API_KEY=<your OpenRouter key> (Worker only; never emitted to API, Web or migrator)
+# mode 0600 private files (never commit; never log):
+# .env.play.route.json — live writer route JSON validated by Story Play (OpenRouter endpoint only)
+# .env.play.provider — MODELS_API_KEY=<OpenRouter key> (Worker only)
+# After GitHub sign-in for the player you will use:
+pnpm dev:play provision-live <your-account-email>
+# Approves a printed configuration digest (or set OFFSCREEN_LIVE_BOOT_APPROVE=<digest>).
+# Writes .env.play.authorization.json with sponsorship only (lane stays disabled; zero allowance).
+# Spending permission is separate: add spendingPermission to that file after computing digests:
+pnpm dev:play mission-digest begin <launch-selection.json>
+pnpm dev:play mission-digest diagnostic <story-id> <decision-command.json>
+pnpm dev:play mission-digest continuation <story-id> <decision-command.json>
 pnpm dev
 ```
 
@@ -135,12 +143,15 @@ pnpm dev
 | `.env.play` | `0600` | `WORKER_HEALTH_PORT`, codec/quote keys and required `MODELS_TRANSPORT` (`live` or `scripted`) |
 | `.env.play.route.json` | `0600` or `0400` | Live route JSON only; ignored in scripted mode |
 | `.env.play.provider` | `0600` | `MODELS_API_KEY` for the live Worker only |
+| `.env.play.authorization.json` | `0600` | Local sponsorship and optional single-mission spending permission |
+| `.env.play.live-bootstrap.json` | `0600` | Operator bootstrap receipt with stable command IDs (not spending authority) |
 
 An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically. Add one line `MODELS_TRANSPORT=scripted` (or `live`) by hand and keep every generated key unchanged.
 
 - `prepare <worker-health-port> <live|scripted>` writes `.env.play` once with the selected mode, creates the `offscreen-dev` bucket and publishes the built-in storytellers. Reruns validate the requested mode matches the file; nothing is rewritten. Without `.env.play`, `pnpm dev` is auth-only (API and Web, no story Worker).
 - `prepare` also grants the Usage custody privileges in `infra/development/usage-custody-grants.sql` to `game_runtime` in this local database only. The shipped role and migration contract does not grant them. Rerun it after recreating the database.
 - `pnpm dev:play fund <email>` is synthetic-only and refuses in live mode (including before any database connection). Funding is off until `fund` names a user. It sponsors that one account with synthetic allowance and records it in `.env.play.funding`. An unfunded player is refused with "This could not be started. Nothing was sent twice." Live mode refuses if `.env.play.funding` exists.
+- `pnpm dev:play provision-live <email>` is live-only, uses the migrator role once, creates a disabled live lane and one real payer with zero sponsored-lifetime allowance, and writes sponsorship into `.env.play.authorization.json`. It never resumes the lane, never issues spending permission, and never prints credentials. Interrupted runs replay the same command IDs from `.env.play.live-bootstrap.json`.
 - The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
 - If the database is recreated, delete `.env.play.funding`.
 

@@ -12,10 +12,13 @@ import type { FenceIdentity } from '../attempts/fence.js';
 import { ContentErasedError } from '../../content/errors.js';
 import { referenceContent } from '../../content/write.js';
 import type { STEP_STATUSES } from '../../db/tables/index.js';
+import type { LiveExchangeReceipt } from '@offscreen/models/execution';
+import type { WriterPurposePolicy } from '../route-policy.js';
 import {
   buildObservation,
   correlationOf,
-  scriptedEvidenceSource,
+  evidenceSourceForTransport,
+  settlementObservationKind,
   type StepEvidence,
 } from './binding.js';
 import {
@@ -79,6 +82,8 @@ export interface SettleStepInput extends ObservedStep {
 export interface SettleStepDeps {
   /** Usage observation; replaced only by unit tests. */
   readonly observeAttempt?: typeof observeAttempt;
+  readonly policy?: Pick<WriterPurposePolicy, 'transport'>;
+  readonly liveReceipt?: LiveExchangeReceipt;
 }
 
 export type FinancialDisposition = 'compatible' | 'held' | 'unresolved';
@@ -116,6 +121,23 @@ const stepRow = (input: ObservedStep) =>
  * row. Late evidence is accepted: no play authority and no `running` attempt is needed,
  * only the caller's executor and Run.
  */
+function observationForStep(
+  deps: SettleStepDeps,
+  input: ObservedStep,
+  kind: 'final_charge' | 'uncertain',
+  evidence: StepEvidence,
+): ReturnType<typeof buildObservation> {
+  const payload = {
+    kind,
+    binding: input.binding,
+    evidence,
+    actorId: input.userId,
+    source: 'runtime' as const,
+    observedAt: input.observedAt,
+  };
+  return buildObservation(payload);
+}
+
 function observeStep(
   db: Db,
   deps: SettleStepDeps,
@@ -149,18 +171,14 @@ function observeStep(
     const result = await observe(
       tx,
       fin,
-      scriptedEvidenceSource(),
+      evidenceSourceForTransport(
+        deps.policy ?? { transport: 'scripted' },
+        deps.liveReceipt,
+      ),
       input.run,
       row.usage_attempt_id,
       correlationOf(input.binding),
-      buildObservation({
-        kind,
-        binding: input.binding,
-        evidence,
-        actorId: input.userId,
-        source: 'runtime',
-        observedAt: input.observedAt,
-      }),
+      observationForStep(deps, input, kind, evidence),
     );
     if (result.status === 'denied')
       return { kind: 'refused', reason: result.reason };
@@ -214,12 +232,13 @@ export async function settleStep(
   deps: SettleStepDeps = {},
 ): Promise<FinanceResult<SettledStep>> {
   const { outcome } = input;
+  const policy = deps.policy ?? { transport: 'scripted' as const };
   const once = () =>
     observeStep(
       db,
       deps,
       input,
-      input.evidence.amountLexeme === null ? 'uncertain' : 'final_charge',
+      settlementObservationKind(policy, input.evidence),
       input.evidence,
       async (tx, step, erasurePending, financialDisposition) => {
         if (step.status !== 'dispatched') return step;
@@ -278,17 +297,18 @@ export async function recordEffectId(
   input: ObservedStep & { readonly providerEffectId: string },
   deps: SettleStepDeps = {},
 ): Promise<FinanceResult<SettledStep>> {
+  const evidence = {
+    providerEffectId: input.providerEffectId,
+    amountLexeme: null,
+    measurements: [],
+  };
   return settled(
     await observeStep(
       db,
-      deps,
+      { ...deps, policy: deps.policy ?? { transport: 'scripted' as const } },
       input,
       'uncertain',
-      {
-        providerEffectId: input.providerEffectId,
-        amountLexeme: null,
-        measurements: [],
-      },
+      evidence,
       async (_tx, step, _erasurePending, _financialDisposition) => step,
     ),
   );

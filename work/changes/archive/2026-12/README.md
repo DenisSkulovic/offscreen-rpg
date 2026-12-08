@@ -1,7 +1,10 @@
 # Change archive | 2026-12
+- [LIVE-EVIDENCE-01](other/2026-12-08--live-evidence-01-receipt-custody/CHANGE.md) — SOURCE JOINED (2026-12-08); OpenRouter metadata lookup and exchange-bound live evidence; candidate `43c68190d`; qualification NOT RUN; live-admission fence retained.
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [LIVE-LANE-01](other/2026-12-08--live-lane-01-lane-transport/CHANGE.md) — SOURCE JOINED (2026-12-08); immutable `usage_lane.transport`; candidate `55874926e`; qualification NOT RUN; live-admission fence retained.
+- [LIVE-PRICE-01](other/2026-12-08--live-price-01-route-configuration/CHANGE.md) — SOURCE JOINED (2026-12-08); live route pricing and native `max_price`; candidate `b3100216d`; ChatGPT corrective review PASS; qualification NOT RUN.
 - [DOMAIN-CRAFT-01](other/2026-12-08--domain-craft-01-database-domain-craft/CHANGE.md) — Done source (2026-12-08); `Db`/`Tx`/`Executor` owned by `@offscreen/db`; Storyteller profile files split by responsibility; behavior-preserving.
 - [GRAF-D01-01-SDK](other/2026-12-07--graf-d01-01-sdk/CHANGE.md) — Done source (2026-12-07); safe API producer fields and native SDK identity and timeouts; G1 NOT RUN.
 - [GRAF-D01-02-NATIVE-ASSETS](other/2026-12-07--graf-d01-02-native-assets/CHANGE.md) — Done source (2026-12-07); inactive D1 native assets and component validation; G1–G4 NOT RUN.

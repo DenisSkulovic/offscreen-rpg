@@ -22,6 +22,7 @@ import {
   requireLiveQuote,
 } from './consent.js';
 import { currentPlayer, lockStoryAndCheckReadAccess } from './eligibility.js';
+import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import { openAttemptOperation } from './funding.js';
 import { prepareIntent, type JsonValue } from './intent.js';
 import type { QuoteKeyRing } from './quote-token.js';
@@ -202,6 +203,7 @@ export async function createFundedAdmission(
   input: {
     readonly storyId: string;
     readonly admission: GeneratedAdmission;
+    readonly livePermission?: LivePermissionBinding | undefined;
   },
 ): Promise<{ admissionId: string; attemptId: string }> {
   const { tx, fin } = context;
@@ -215,6 +217,7 @@ export async function createFundedAdmission(
     actorId: context.actorId,
     accountId: context.accountId,
     storyId,
+    livePermission: input.livePermission,
   });
   const capture = await readCaptureForAdmission(tx, storyId);
   const admissionId = await persistAdmission(tx, {

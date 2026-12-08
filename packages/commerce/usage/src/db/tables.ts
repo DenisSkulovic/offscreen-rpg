@@ -172,6 +172,9 @@ export const usageOperation = pgTable(
     runWorkflowId: text('run_workflow_id'),
     runId: text('run_id'),
     runBoundAt: ts('run_bound_at'),
+    livePermissionId: uuid('live_permission_id'),
+    livePermissionDigest: text('live_permission_digest'),
+    liveMissionKey: text('live_mission_key'),
   },
   (t) => [
     unique('usage_operation_task_unique').on(t.taskNamespace, t.taskId),
@@ -248,6 +251,22 @@ export const usageOperation = pgTable(
       'usage_operation_close_digest_check',
       sql`${t.closeDigest} is null or ${t.closeDigest} ~ '^[0-9a-f]{64}$'`,
     ),
+    check(
+      'usage_operation_live_permission_digest_check',
+      sql`${t.livePermissionDigest} is null or ${t.livePermissionDigest} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'usage_operation_live_mission_key_check',
+      sql`${t.liveMissionKey} is null or octet_length(${t.liveMissionKey}) between 1 and 128`,
+    ),
+    check(
+      'usage_operation_live_permission_shape_check',
+      sql`(${t.livePermissionId} is null and ${t.livePermissionDigest} is null and ${t.liveMissionKey} is null)
+        or (${t.livePermissionId} is not null and ${t.livePermissionDigest} is not null and ${t.liveMissionKey} is not null)`,
+    ),
+    uniqueIndex('usage_operation_live_permission_purpose_unique')
+      .on(t.livePermissionId, t.purpose)
+      .where(sql`${t.livePermissionId} is not null`),
   ],
 );
 

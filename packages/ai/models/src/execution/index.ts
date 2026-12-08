@@ -44,6 +44,29 @@ export type {
   WireCapture,
 } from './transport.js';
 export { createStepInvoker, invokeStepOnModel, nativeFailure } from './step-invoker.js';
+export {
+  lookupOpenRouterGeneration,
+  OPENROUTER_GENERATION_ENDPOINT,
+  parseOpenRouterGenerationBody,
+} from './openrouter-generation.js';
+export type {
+  NativeTokenCounts,
+  OpenRouterGenerationExpectation,
+  OpenRouterGenerationLookupConfig,
+  OpenRouterGenerationLookupInput,
+  OpenRouterGenerationReceipt,
+} from './openrouter-generation.js';
+export { createLiveExchangeReceipt } from './live-receipt.js';
+export type {
+  LiveExchangeBinding,
+  LiveExchangeReceipt,
+  LiveExchangeReceiptBuilder,
+  LiveIdentityConflict,
+  LiveReceiptClassification,
+  LiveReceiptMeasurement,
+  LiveSupplierFinality,
+} from './live-receipt.js';
+export { validateUsdDecimalLexeme, DecimalLexemeError } from './usd-decimal.js';
 export type {
   PreparedWire,
   StepContext,

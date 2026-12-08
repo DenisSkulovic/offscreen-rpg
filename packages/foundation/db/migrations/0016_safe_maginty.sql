@@ -29,8 +29,7 @@ CREATE TABLE "admin"."access_audit" (
 );
 --> statement-breakpoint
 CREATE INDEX "access_audit_actor_time_index" ON "admin"."access_audit" USING btree ("actor_user_id","observed_at");--> statement-breakpoint
-CREATE INDEX "access_audit_time_index" ON "admin"."access_audit" USING btree ("observed_at");
---> statement-breakpoint
+CREATE INDEX "access_audit_time_index" ON "admin"."access_audit" USING btree ("observed_at");--> statement-breakpoint
 REVOKE ALL PRIVILEGES ON SCHEMA "admin" FROM PUBLIC, "game_runtime";--> statement-breakpoint
 REVOKE ALL PRIVILEGES ON TABLE "admin"."access_audit" FROM PUBLIC, "game_runtime";--> statement-breakpoint
 GRANT USAGE ON SCHEMA "admin" TO "game_runtime";--> statement-breakpoint

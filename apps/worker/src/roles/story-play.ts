@@ -7,6 +7,8 @@ import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import {
   createStepInvoker,
   createTransport,
+  lookupOpenRouterGeneration,
+  type OpenRouterGenerationLookupInput,
   type ScriptedTransportConfig,
 } from '@offscreen/models/execution';
 import { S3ObjectStorage } from '@offscreen/object-storage';
@@ -99,6 +101,14 @@ export async function createStoryPlayRole(
     routing,
     caps: STREAM_CAPS,
   });
+  const generationLookup =
+    route.transport === 'live'
+      ? (input: OpenRouterGenerationLookupInput) =>
+          lookupOpenRouterGeneration(
+            { apiKey: config.MODELS_API_KEY! },
+            input,
+          )
+      : undefined;
 
   const s3 = new S3Client({
     region: config.OBJECT_STORAGE_REGION,
@@ -155,7 +165,9 @@ export async function createStoryPlayRole(
       log,
       policy: writerAdmissionPolicy(route),
       funding: config.funding,
+      liveAuthority: config.liveAuthority,
       invoker,
+      ...(generationLookup !== undefined && { generationLookup }),
       ...(hints && {
         hints: { storyChanged: (storyId) => hints.publish(storyId) },
       }),

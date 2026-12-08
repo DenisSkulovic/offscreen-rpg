@@ -7,6 +7,7 @@ import {
   type RuleProposal,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
+import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import type { WriterPurpose } from '../writing/policy.js';
 import {
   buildAdmission,
@@ -48,11 +49,16 @@ export async function openAttemptOperation(
     /** From `lockActorAndPayer`. */
     readonly accountId: string;
     readonly storyId: string;
+    readonly livePermission?: LivePermissionBinding | undefined;
   },
 ): Promise<string> {
   const { accountId, storyId } = input;
   const lane = await findUsageLane(tx, deps.policy[input.purpose]);
   if (lane.status === 'denied') return refuse(lane.reason);
+  const sponsoredLane = deps.liveAuthority?.authorization.sponsorship.laneId;
+  if (sponsoredLane !== undefined && lane.laneId !== sponsoredLane) {
+    return refuse('live_sponsorship_mismatch');
+  }
   const money = await discoverMonetaryPolicy(tx, fin, { accountId, storyId });
   if (money.status === 'denied')
     return refuse(fundingRefusalCode(money.reason));
@@ -90,6 +96,8 @@ export async function openAttemptOperation(
       scopeRevisions,
       expiresAt: await attemptDeadline(tx),
       policy: deps.policy,
+      livePermission: input.livePermission,
+      liveAuthority: deps.liveAuthority,
     }),
   );
   if (opened.status === 'denied')

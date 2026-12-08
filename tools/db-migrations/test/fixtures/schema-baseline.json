@@ -1,6 +1,6 @@
 {
-  "id": "df4d1199-94fb-4629-a856-3286d74d015d",
-  "prevId": "e98ae1c3-ee29-41fe-82fa-90e62437759a",
+  "id": "33d767cc-9c1b-421e-9456-1d97014d455e",
+  "prevId": "660de1db-7f23-4d61-a40e-e36cf46063ff",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1502,6 +1502,24 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "live_permission_id": {
+          "name": "live_permission_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "live_permission_digest": {
+          "name": "live_permission_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "live_mission_key": {
+          "name": "live_mission_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1534,6 +1552,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_operation_live_permission_purpose_unique": {
+          "name": "usage_operation_live_permission_purpose_unique",
+          "columns": [
+            {
+              "expression": "live_permission_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "purpose",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"usage_operation\".\"live_permission_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1667,6 +1707,18 @@
         "usage_operation_close_digest_check": {
           "name": "usage_operation_close_digest_check",
           "value": "\"usage_operation\".\"close_digest\" is null or \"usage_operation\".\"close_digest\" ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_operation_live_permission_digest_check": {
+          "name": "usage_operation_live_permission_digest_check",
+          "value": "\"usage_operation\".\"live_permission_digest\" is null or \"usage_operation\".\"live_permission_digest\" ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_operation_live_mission_key_check": {
+          "name": "usage_operation_live_mission_key_check",
+          "value": "\"usage_operation\".\"live_mission_key\" is null or octet_length(\"usage_operation\".\"live_mission_key\") between 1 and 128"
+        },
+        "usage_operation_live_permission_shape_check": {
+          "name": "usage_operation_live_permission_shape_check",
+          "value": "(\"usage_operation\".\"live_permission_id\" is null and \"usage_operation\".\"live_permission_digest\" is null and \"usage_operation\".\"live_mission_key\" is null)\n        or (\"usage_operation\".\"live_permission_id\" is not null and \"usage_operation\".\"live_permission_digest\" is not null and \"usage_operation\".\"live_mission_key\" is not null)"
         }
       },
       "isRLSEnabled": false

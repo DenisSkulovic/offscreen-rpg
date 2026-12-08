@@ -1,9 +1,9 @@
 import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import {
-  readSyntheticFunding,
+  composeStoryPlayAuthority,
+  writerAdmissionPolicy,
   writerRouteConfigurationSchema,
-  type FundingPolicyProvider,
   WRITER_EXECUTION,
 } from '@offscreen/story-play/execution';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
@@ -100,6 +100,9 @@ const schema = z
     ),
     HEALTH_HOST: text.default('127.0.0.1'),
     HEALTH_PORT: integer(8081, 0, 65535),
+    STORY_LIVE_AUTHORIZATION: z.string().min(2).optional(),
+    STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
+    STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
   })
   .superRefine((env, context) => {
     const refuse = (name: string) =>
@@ -136,6 +139,21 @@ const schema = z
       refuse('MODELS_TRANSPORT');
       refuse('WRITER_ROUTE');
     }
+    if (
+      env.STORY_LIVE_AUTHORIZATION !== undefined &&
+      env.STORY_SYNTHETIC_FUNDING !== undefined
+    ) {
+      refuse('STORY_LIVE_AUTHORIZATION');
+      refuse('STORY_SYNTHETIC_FUNDING');
+    }
+    if (
+      env.WRITER_ROUTE.transport === 'live' &&
+      env.MODELS_TRANSPORT === 'live' &&
+      env.OFFSCREEN_DEPLOYMENT === 'development-poc' &&
+      env.STORY_LIVE_AUTHORIZATION === undefined
+    ) {
+      refuse('STORY_LIVE_AUTHORIZATION');
+    }
   });
 
 /** Throws with variable names only: the configuration holds credentials. */
@@ -148,9 +166,11 @@ export function readWorkerConfig(env: Record<string, string | undefined>) {
     );
   }
   const data = parsed.data;
-  let funding: FundingPolicyProvider | undefined;
+  const policy = writerAdmissionPolicy(data.WRITER_ROUTE);
+  let funding;
+  let liveAuthority;
   try {
-    funding = readSyntheticFunding(env);
+    ({ funding, liveAuthority } = composeStoryPlayAuthority(env, policy));
   } catch (error) {
     throw new ConfigurationError(
       `Invalid Worker configuration: ${(error as Error).message}`,
@@ -159,6 +179,7 @@ export function readWorkerConfig(env: Record<string, string | undefined>) {
   return {
     ...data,
     funding,
+    liveAuthority,
     providerBaseUrl: data.WRITER_ROUTE.endpoint.slice(0, -SEND_PATH.length),
   };
 }

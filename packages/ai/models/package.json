@@ -20,6 +20,7 @@
     "test:proposal": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/proposal-lane.test.ts",
     "typecheck:step-invoker": "tsc -p tsconfig.step-invoker-test.json",
     "test:step-invoker": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/step-invoker.test.ts",
+    "test:openrouter-generation": "timeout --kill-after=5s 60s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/openrouter-generation.test.ts",
     "typecheck:agent-turn": "tsc -p tsconfig.agent-turn-test.json",
     "test:agent-turn": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/agent-turn.test.ts",
     "typecheck:agent-durable": "tsc -p tsconfig.agent-durable-test.json",

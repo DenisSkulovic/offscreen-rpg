@@ -257,7 +257,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
 
 run_dev_apps() {
   pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
@@ -387,6 +387,18 @@ case "$action" in
         pnpm exec turbo run build --filter='@offscreen/usage'
         load_role migrate
         exec node "$ROOT/infra/development/fund.mjs" "$1" ;;
+      provision-live)
+        [ "$#" -eq 1 ] || refuse "usage: dev.sh play provision-live <email>"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "live provisioning requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
+        load_role migrate
+        exec node "$ROOT/infra/development/provision-live.mjs" "$1" ;;
+      mission-digest)
+        [ "$#" -ge 1 ] || refuse "usage: dev.sh play mission-digest <begin|diagnostic|continuation> ..."
+        pnpm exec turbo run build --filter='@offscreen/story-play' >/dev/null
+        exec node "$ROOT/infra/development/mission-selection-digest.mjs" "$@" ;;
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
         load_role worker
@@ -404,7 +416,7 @@ case "$action" in
         ) &
         cd "$ROOT/apps/worker"
         exec node dist/main.js ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|mission-digest ...|worker>" ;;
     esac ;;
   admin)
     sub="${1:-}"

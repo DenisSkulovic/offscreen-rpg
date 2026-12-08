@@ -4,6 +4,11 @@ import type { Db } from '@offscreen/db';
 import { decisionRequestSchema } from '../schemas/commands.js';
 import { decisionEligibility } from './eligibility.js';
 import { continuationAfter } from './records.js';
+import {
+  isLiveAuthority,
+  rootLivePermissionBinding,
+} from './live-binding.js';
+import { commandSelectionDigest } from './quotes.js';
 import { refuse } from './refusals.js';
 import {
   acceptStoryCommand,
@@ -48,12 +53,33 @@ export async function admitDecision(
         );
         if (refusal) return refuse(refusal.reason.replaceAll('-', '_'));
         if (!head) throw new Error('head check passed without a head');
+        const livePermission = isLiveAuthority(deps)
+          ? (() => {
+              const permission =
+                deps.liveAuthority.authorization.spendingPermission;
+              if (
+                permission === undefined ||
+                (permission.missionKind !== 'continuation' &&
+                  permission.missionKind !== 'diagnostic')
+              ) {
+                return refuse('live_permission_mismatch');
+              }
+              return rootLivePermissionBinding(deps, {
+              missionKey: operationId,
+                selectionDigest: commandSelectionDigest(storyId, {
+                  purpose: 'decision',
+                  tuple,
+                }),
+              });
+            })()
+          : undefined;
         return createFundedAdmission(
           deps,
           { ...context, actorId: actor.userId },
           {
             storyId,
             admission: continuationAfter(head, tuple.optionOrdinal),
+            livePermission,
           },
         );
       },

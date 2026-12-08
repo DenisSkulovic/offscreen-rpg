@@ -38,6 +38,8 @@
 
 **LIVE-PRICE-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--live-price-01-route-configuration/CHANGE.md), owner source join 2026-12-08; accepted candidate `b3100216d`. ChatGPT focused corrective confirmation PASS; provider-free proof per packet; full `config.test.mjs` observability CA limitation unchanged. Not qualified or architecturally accepted.
 
+**LIVE-BOOT-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--live-boot-01/CHANGE.md), owner source join 2026-12-08; accepted candidate `60a81612d`. Disposable PG18 bootstrap integration proof per packet; repository qualification NOT RUN; `live-admission.ts` fence retained. Not qualified or architecturally accepted.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 
