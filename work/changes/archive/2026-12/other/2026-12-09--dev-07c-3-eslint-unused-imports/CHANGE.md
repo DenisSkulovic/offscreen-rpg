@@ -1,6 +1,6 @@
 # DEV-07C-3 | ESLint unused imports and Usage type imports
 
-**State: candidate corrected for ChatGPT re-review.** Compact direct Change on `change/DEV-07C-3-eslint-unused-imports`. Candidate `a1d58577a` (repair `b691973f2`; supersedes rejected `1fdd0d142`). Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-3-eslint-unused-imports`. Base `main` after DEV-07C-2 join (`8eade340f`).
+Compact direct Change on `change/DEV-07C-3-eslint-unused-imports`. **Done at source scope.** Candidate `9718270292f7223c54cc7ec89386a9aa6d29eece` independently accepted by ChatGPT on 2026-12-09 (corrected series `b691973f2` after review of `1fdd0d142`). Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-3-eslint-unused-imports`. Base `main` after DEV-07C-2 join (`8eade340f`).
 
 ## Outcome
 
@@ -24,7 +24,7 @@ Independent diff review on `1fdd0d142` found two malformed imports left after sp
 
 ## Lint delta (JSON baseline)
 
-Measured with root `pnpm exec eslint . -f json` against `main` at `8eade340f` (before **123** errors, **0** fatal) and the corrected candidate tree (after).
+Measured with root `pnpm exec eslint . -f json` against `main` at `8eade340f` (before **123** errors, **0** fatal) and the accepted candidate tree (after).
 
 | Metric | Before (`main`) | After (candidate) |
 | --- | ---: | ---: |
@@ -63,6 +63,16 @@ Isolated `transpileModule` check: `dispatch.ts` emit **identical**; `live-permis
 | `@offscreen/usage` unit test | **97/97** PASS |
 
 NOT RUN: full root `pnpm lint` clean baseline; broad integration suites beyond the focused infra bundle and usage unit tests.
+
+### Inherited unresolved infrastructure finding (not repaired here)
+
+| Item | Detail |
+| --- | --- |
+| Test | `infra/clusters/kind/manager/lifecycle.test.mjs` — `foreign or stale release inventory refuses without kind mutations` (L106) |
+| Failed assertion | `assert.equal(foreign.ok, false)` — **actual** `true`, **expected** `false` (`ERR_ASSERTION`, `strictEqual`) |
+| Expected follow-on | `foreign.refusals` should include `id === 'foreign-context'` with `foreign.mutated === false` and zero `kind` subprocess calls; not reached because `ok` is wrongly `true` |
+| Baseline comparison limits | Failure reproduces on isolated checkouts at `main` `8eade340f` and on the accepted candidate; the focused DEV-07C-3 proof bundle did not include this test, so no before/after attribution to this Change’s edits. Not a regression gate for DEV-07C-3 join. |
+| Disposition | Carried to [infrastructure review backlog](../../../open/infra-operational-ownership/README.md#infrastructure-review-backlog); repair outside DEV-07C-3. |
 
 ## Changed paths
 
