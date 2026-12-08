@@ -1,6 +1,6 @@
 # DOM-D01 E3 | Proposed reconstruction map
 
-**Standing:** planner proposal, not ratified, not construction-ready. Inspected main `c05b33b0049e9e96f1e9bd4aaa35378b31d1676b`; historical measured baseline `34c0418f848a2b5ce5e8d0530210a165d2c9aba8`. DOMAIN-CRAFT-01 has integrated type ownership; current source paths remain 117 and test/support paths 73. Use current `@offscreen/db` Db/Tx imports, not the historical Document Collections aliases. [E3](E3-STORY-PLAY-RECONSTRUCTION.md) · [Measured source evidence](STORY-PLAY-SOURCE-MAP.md). All 117 current production source paths and 73 test/support paths allocated below. This is a provisional destination proposal, revised in place as operation-level necessity, legacy and ownership are established; it is not permission to move every existing mechanism unchanged. Detailed external caller reachability, legacy native test refit and compiled/registry proof remain outstanding. No commission or qualification waiver.
+**Standing:** planner proposal, not ratified, not construction-ready. Inspected main `97f3b9f10bbbafa6a539ac74726fc608f849a178`; historical measured baseline `34c0418f848a2b5ce5e8d0530210a165d2c9aba8`. DOMAIN-CRAFT-01 has integrated type ownership; current source paths remain 117 and test/support paths 73. Use current `@offscreen/db` Db/Tx imports, not the historical Document Collections aliases. [E3](E3-STORY-PLAY-RECONSTRUCTION.md) · [Measured source evidence](STORY-PLAY-SOURCE-MAP.md). All 117 current production source paths and 73 test/support paths allocated below. This is a provisional destination proposal, revised in place as operation-level necessity, legacy and ownership are established; it is not permission to move every existing mechanism unchanged. Detailed external caller reachability, legacy native test refit and compiled/registry proof remain outstanding. No commission or qualification waiver.
 
 ## 1. What we are trying to fix
 
@@ -49,7 +49,7 @@ packages/domain/story-inspection/src/
 
 Root `src/workflows/` and `src/activities/` are the fixed native paths in [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md#packages--standard-internal-shape). Keep them and the native registered names. Do not introduce nested framework conventions and adjust enforcement just to make a diagram symmetrical. Ordinary domain functions (including the paid `generateStep` operation) do not depend on Temporal; Activities adapt to the actual executor, and call domain functions. `execution/` has a real native integration purpose: start the job and recover it. The proposed root `writing/` is the story-specific work, not a second runtime abstraction.
 
-A human should be able to trace a decision: `commands/decision.ts` → `commands/run-command.ts` → `execution/start.ts` → `workflows/attempt.workflow.ts` → `activities/create-activities.ts` → `writing/compose-mission.ts`, `writing/steps/generate-step.ts`, `workspace/edit-files.ts` → `publication/seal.ts`, `writing/attempts/publish.ts`, `publication/commit.ts` → `reads/story-view.ts`. Prepared launches still publish directly; retries retain their accepted action. README examples must reflect actual calls rather than imply that all of these are new public APIs.
+A human should be able to trace a decision: `commands/decision.ts` → `commands/run-command.ts` → `execution/start.ts` → `workflows/attempt.workflow.ts` → `activities/create-activities.ts` → `writing/compose-mission.ts`, `writing/steps/generate-step.ts`, `workspace/edit-files.ts` → `publication/submit-proposal.ts`, `publication/publish-attempt.ts`, `publication/commit.ts` → `reads/story-view.ts`. Prepared launches still publish directly; retries retain their accepted action. README examples must reflect actual calls rather than imply that all of these are new public APIs.
 
 ### Complete physical source allocation
 
@@ -73,13 +73,13 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 | `admission/refusals.ts` | commands/refusals.ts |
 | `admission/retry.ts` | commands/retry.ts |
 | `admission/status.ts` | commands/status.ts |
-| `archive/read.ts` | reads/archive.ts |
+| `archive/read.ts` | reads/archive.ts (current exact document/history operations; old readArchive/readArchiveEntry exports are caller-census retirement candidates) |
 | `at-hand/convert.ts` | publication/writer-references.ts |
 | `attempts/attempts.ts` | writing/attempts/records.ts; old unfunded insertAttempt test-only during transition |
 | `attempts/bind.ts` | writing/attempts/bind.ts |
 | `attempts/close.ts` | writing/attempts/close.ts |
 | `attempts/fence.ts` | writing/attempts/fence.ts |
-| `attempts/publish.ts` | writing/attempts/publish.ts |
+| `attempts/publish.ts` | publication/publish-attempt.ts (funded entry, clearance, readback) |
 | `attempts/tools.ts` | writing/tool-effects/not-invoked.ts |
 | `content/content.ts` | content/read.ts + content/write.ts + content/erase.ts + content/errors.ts |
 | `content/policy.ts` | content/policy.ts |
@@ -114,7 +114,7 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 | `progress/player-stream.ts` | progress/player-stream.ts |
 | `progress/preview-publisher.ts` | I:live/preview.ts + writing/preview.ts (existing port types only) |
 | `publication/commit.ts` | publication/commit.ts |
-| `publication/generated.ts` | publication/generated.ts |
+| `publication/generated.ts` | publication/publish-attempt.ts (fold internal generated guard/delegation; retire forwarding file after caller/test reconciliation) |
 | `publication/prepare.ts` | publication/prepare.ts |
 | `publication/prepared-opening.ts` | publication/prepared-opening.ts |
 | `reads/home.ts` | reads/home.ts |
@@ -171,7 +171,7 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 | `writer/proposal.ts` | publication/proposal.ts |
 | `writer/research-tools.ts` | writing/tools/research.ts |
 | `writer/run.ts` | writing/run.ts |
-| `writer/seal.ts` | publication/seal.ts |
+| `writer/seal.ts` | publication/submit-proposal.ts (existing seal, deterministic selected-edition validation pending owner decision/proof) |
 | `writer/search-overlay.ts` | writing/retrieval/search.ts |
 | `writer/submit-tool.ts` | writing/tools/submit.ts |
 
@@ -188,7 +188,7 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 | `working/filesystem.ts` (799 lines) | `filesystem.ts` implements the native interface, calls ordinary read/edit operations; `read-files.ts` owns existing read transaction, deadline, base/working body lookup, directory and observed read handling plus readFile/exists/stat/readdir; `edit-files.ts` owns the shared `applyWorkingEdit` transaction extracted from provider `mutate` and `discardChange`, with existing lock/revision/receipt/effect order; provider edits own quota, path collision, `placeLive`, writeFile/deleteFile/moveFile and specific refusal mapping, while discard keeps its target selection/path restoration and refusal behavior. Do not duplicate the transaction or make it a generic framework. `file-errors.ts` holds the existing errors and error classification. Keep the same `WorkingFilesystemOptions`, invocation and callbacks; read helpers needed by edits can be ordinary imports, not a new repository or executor object. Do not move or repeat SQL across owner boundaries. Preserve the capture-before-write phase and the complete atomic write/record/receipt sequence, including current ESM error-class handling. |
 | `content/content.ts` (558 lines) | `write.ts`: prepareContent, lockRows/liveDependents, putContent/referenceContent and reencoding helpers; `read.ts`: chainRows, readContentTexts/readUnerasedTexts; `erase.ts`: eraseContent and EraseResult, importing same private shared row/encoding operations as needed; `errors.ts`: ContentErasedError and contentFailureClass. `locks.ts` owns the same scope lock. Keep shared helpers in the file that owns them, not an additional generic storage layer. No merged collection/story content store. |
 | `reconcile/reconcile.ts` | Move five existing query constructors (pending starts, due openings, held attempts, unclosed attempts, erasure pending) together to `execution/recovery/queries.ts`; actual recovery pass and report stay together. The native execution erasure helper retains exact describe/cancel/delete and marker-clear rules. Preserve recovery ordering and safety; compare random batch selection with a bounded fair indexed alternative under E3 §7 before freeze. No new scheduler or queue. |
-| `admission/status.ts`, `publication/prepare.ts`, `working/grep.ts`, `writer/search-overlay.ts`, `archive/read.ts` | Retain cohesive bodies initially (with mapped names). They are large, but each has a real job. Avoid mandatory function-count/file-size splitting. Use existing readable phases and remove stale chronology comments as appropriate; status retains both current launch and operation absence proof, retry checks and quote scope. Retrieval keeps aggregate deadline, bounded snapshot, cancellation settlement, masks and effect/disclosure handling. A further split is not required merely by line count. |
+| `admission/status.ts`, `publication/prepare.ts`, `working/grep.ts`, `writer/search-overlay.ts`, `archive/read.ts` | Retain cohesive bodies initially (with mapped names), after archive legacy caller reconciliation. Publication preparation keeps the exact selected digest and ID mapping; submit validates selected final edition before sealing if the proposed correction is approved. Preserve the existing final transactional predicates. No separate publication package. They are large, but each has a real job. Avoid mandatory function-count/file-size splitting. Use existing readable phases and remove stale chronology comments as appropriate; status retains both current launch and operation absence proof, retry checks and quote scope. Retrieval keeps aggregate deadline, bounded snapshot, cancellation settlement, masks and effect/disclosure handling. A further split is not required merely by line count. |
 
 ### Tables (no SQL change)
 
