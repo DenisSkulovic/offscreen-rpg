@@ -664,6 +664,18 @@ test('api-dev checks the database and identity first, then watches the API witho
   }
 });
 
+test('check-db passes only for the healthy owned database', async () => {
+  const healthy = await run(['check-db']);
+  assert.equal(healthy.status, 0, healthy.log + healthy.stderr);
+  const starting = await run(
+    ['check-db'],
+    mutate((s) => {
+      s.container.health = { Status: 'starting' };
+    }),
+  );
+  assert.notEqual(starting.status, 0);
+});
+
 test('play worker refuses before starting anything when the database is not healthy', async () => {
   const { status, stderr, log } = await run(
     ['play', 'worker'],
@@ -772,6 +784,8 @@ test('setup and host-identity forward only their exact arity; unknown actions an
     ['dev-scripted', 'x'],
     ['api-dev', 'x'],
     ['api-start', 'x'],
+    ['api-watch', 'x'],
+    ['check-db', 'x'],
     ['web', 'x'],
     ['host-identity', 'x'],
     ['setup', 'ctx', '3100', '15432'],
@@ -798,7 +812,7 @@ test('package manifests route supported host paths through the public launcher o
     readFileSync(join(repo, 'apps/web/package.json'), 'utf8'),
   );
   assert.equal(api.scripts.dev, 'bash ../../scripts/dev.sh api-dev');
-  assert.equal(api.scripts.serve, 'bash ../../scripts/dev.sh api-start');
+  assert.equal(api.scripts.serve, 'bash ../../scripts/dev.sh api-watch');
   assert.equal(api.scripts.start, 'bash ../../scripts/dev.sh api-start');
   assert.equal(web.scripts.dev, 'bash ../../scripts/dev.sh web');
   assert.equal(web.scripts.serve, 'bash ../../scripts/dev.sh web');

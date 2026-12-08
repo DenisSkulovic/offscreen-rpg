@@ -10,8 +10,7 @@
     }
   },
   "scripts": {
-    "build": "rm -rf dist && tsc",
-    "compile": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/unit/*.test.js test/public/exports.test.mjs && tsc --noEmit --strict --skipLibCheck --target ES2023 --module NodeNext --moduleResolution NodeNext test/public/declarations.ts",
     "test:integration": "rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/integration/*.test.js"

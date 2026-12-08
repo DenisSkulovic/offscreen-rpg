@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "rm -rf dist && tsc",
+    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js && node --test scripts/rolling-guards.test.mjs",
     "check:schema": "pnpm -w exec turbo run build --filter=@offscreen/db-migrations... && node scripts/check-schema.mjs",

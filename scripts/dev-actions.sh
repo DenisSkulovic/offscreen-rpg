@@ -276,7 +276,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
 
 check_play_services() {
   local service state
@@ -286,13 +286,15 @@ check_play_services() {
   done
 }
 
-# `turbo watch` owns the whole loop: it compiles the workspace packages in dependency order,
-# recompiles the ones that change, restarts the API and stops everything on Ctrl-C. Web hot-reloads
-# (`next dev`). A failed compile writes nothing, and `--continue=always` still starts the apps on the
-# last good output. The Worker is not restarted on edits: Turbo kills a restarted task within a second,
-# which would cut off in-flight activities.
+# `turbo watch` owns the loop: it rebuilds edited packages in dependency order and stops everything on
+# Ctrl-C. The API restarts itself (`node --watch`) and Web hot-reloads (`next dev`). A failed build
+# writes nothing, and `--continue=always` still starts the apps on the last good output. The Worker is
+# not restarted on edits.
+# Cache off while watching: with it on, `turbo watch` 2.10.13 exits after a few edits.
 # Run Turbo's own binary: `pnpm exec` forwards a second Ctrl-C, which Turbo reads as "force kill".
-watch_apps() { exec "$ROOT/node_modules/.bin/turbo" watch serve --continue=always "$@"; }
+watch_apps() {
+  TURBO_CACHE=local:,remote: exec "$ROOT/node_modules/.bin/turbo" watch serve --continue=always "$@"
+}
 
 run_dev_apps() {
   local apps=(--filter=@offscreen/api --filter=@offscreen/web)
@@ -490,7 +492,11 @@ case "$action" in
         exec node "$ROOT/infra/development/admin-setup.mjs" disable ;;
       *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
     esac ;;
-  api-start)
+  check-db)
+    arity 0 "$@"
+    check_db ;;
+  api-start|api-watch)
+    # `api-watch` is the development process: Node restarts it when a compiled file it loaded changes.
     arity 0 "$@"
     check_db
     load_role api
@@ -502,10 +508,12 @@ case "$action" in
       export NODE_ENV=development
       entry=(dist/src/admin-dev-main.js --environment "$BETTER_AUTH_COOKIE_PREFIX" --profile "$ROOT/.env.admin")
     fi
+    [ "$action" != api-watch ] \
+      || entry=(--watch --watch-preserve-output --import "$ROOT/infra/development/check-db-before-start.mjs" "${entry[@]}")
     cd "$ROOT/apps/api"
     exec node "${entry[@]}" ;;
   api-dev)
-    # The API alone, with its workspace dependencies compiled on edit.
+    # The API alone, with its workspace dependencies rebuilt on edit.
     arity 0 "$@"
     check_db
     admit api
@@ -523,5 +531,5 @@ case "$action" in
     cd "$ROOT/apps/web"
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api-dev|api-start|web|service|play|admin" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api-dev|api-start|api-watch|check-db|web|service|play|admin" ;;
 esac

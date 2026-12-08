@@ -14,8 +14,7 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "compile": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run build && node --test test/unit/*.test.ts",
     "test:native": "timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI=\"$1\" \"$2\" --test test/integration/*.integration.ts' sh \"${TEMPORAL_CLI:?}\" \"$(command -v node)\"",

@@ -8,7 +8,9 @@
 #   migrate         apply database migrations explicitly (never automatic)
 #   dev | dev-scripted   watch the workspace and run the API and Web (and story Worker when configured)
 #   api-dev          watch and run the API alone
-#   api-start | web  one application process, started by `dev`
+#   api-start        one API process, no watching
+#   api-watch | web  one application process, started by `dev`
+#   check-db         refuse unless this checkout's PostgreSQL is the healthy one
 #   admin setup <email> | admin disable   turn local account administration on or off for the API
 set -euo pipefail
 
