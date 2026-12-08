@@ -1,5 +1,6 @@
 import { builtinModules } from 'node:module';
 import js from '@eslint/js';
+import globals from 'globals';
 import ts from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import nextPlugin from '@next/eslint-plugin-next';
@@ -173,6 +174,30 @@ export default ts.config(
     ],
   },
   js.configs.recommended,
+  {
+    files: ['**/*.mjs'],
+    ignores: ['packages/web/design-system/test/browser/**'],
+    languageOptions: {
+      globals: {
+        ...globals.nodeBuiltin,
+      },
+    },
+    rules: {
+      // Legacy `/* global */` comments remain on many Node tests and tools.
+      'no-redeclare': ['error', { builtinGlobals: false }],
+    },
+  },
+  {
+    files: ['**/*.cjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      'no-redeclare': ['error', { builtinGlobals: false }],
+    },
+  },
   ...ts.configs.recommended,
   {
     files: ['**/*.ts', '**/*.tsx'],
