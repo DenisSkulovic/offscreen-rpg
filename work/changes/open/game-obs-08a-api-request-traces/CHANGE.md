@@ -4,7 +4,7 @@
 
 ## Authority
 
-Owner commission 2026-12-09, compact direct Change within the GRAF-D01 D2 direction. Baseline `73b06687c8561cd7535622fa013e70ec7c43b757`, with `main` `dc33eca48` (repository formatting and ESLint globals) merged in before review. Branch `change/game-obs-08a-api-traces`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-08a`. No paid call, no new dependency or service, no change to the owner's primary checkout or running stack.
+Owner commission 2026-12-09, compact direct Change within the GRAF-D01 D2 direction. Baseline `73b06687c8561cd7535622fa013e70ec7c43b757`, with `main` `8eade340f` (repository formatting and ESLint corrections) merged in before review. Branch `change/game-obs-08a-api-traces`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-08a`. No paid call, no new dependency or service, no change to the owner's primary checkout or running stack.
 
 The explicit OpenTelemetry API was selected over automatic HTTP instrumentation, which records an abandoned request as a 200, exports unsafe metadata and lost request logs ([specimen](../../../../work/designs/open/grafana-observability/specimens/d2-http/README.md)).
 
