@@ -105,6 +105,7 @@ export type LiveReceiptClassification =
       readonly amountLexeme: string;
       readonly measurements: readonly LiveReceiptMeasurement[];
       readonly finality: LiveSupplierFinality;
+      readonly diagnostic?: Readonly<Record<string, string>>;
     }
   | {
       readonly stage: 'unresolved';
@@ -144,6 +145,7 @@ export type LiveExchangeReceiptBuilder = {
   withIdentity(providerEffectId: string): LiveExchangeReceiptBuilder;
   withMetadata(
     metadata: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }>,
+    diagnostic?: Readonly<Record<string, string>>,
   ): LiveExchangeReceiptBuilder;
   withUnresolved(
     input: Omit<
@@ -246,7 +248,7 @@ export function createLiveExchangeReceipt(
       classification = { stage: 'identity-only', providerEffectId };
       return api;
     },
-    withMetadata(metadata) {
+    withMetadata(metadata, diagnostic) {
       const measurements: LiveReceiptMeasurement[] = [];
       measurements.push({
         state: 'known',
@@ -265,6 +267,7 @@ export function createLiveExchangeReceipt(
         measurements,
         finality:
           metadata.operationalFinality === 'qualified' ? 'qualified' : 'unqualified',
+        ...(diagnostic === undefined ? {} : { diagnostic }),
       };
       return api;
     },

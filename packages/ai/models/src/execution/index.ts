@@ -76,7 +76,11 @@ export type {
   LiveSupplierFinality,
   RuntimeObservationCommitment,
 } from './live-receipt.js';
-export { validateUsdDecimalLexeme, DecimalLexemeError } from './usd-decimal.js';
+export {
+  validateUsdDecimalLexeme,
+  usdDecimalLexemesEqual,
+  DecimalLexemeError,
+} from './usd-decimal.js';
 export type {
   PreparedWire,
   StepContext,

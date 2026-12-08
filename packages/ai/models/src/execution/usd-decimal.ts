@@ -37,3 +37,34 @@ export function validateUsdDecimalLexeme(lexeme: string): string {
   if (coefficient < 0n) throw new DecimalLexemeError('negative');
   return lexeme;
 }
+
+type NormalizedUsdDecimal = {
+  readonly coefficient: bigint;
+  readonly exponent: number;
+};
+
+function normalizeUsdDecimalLexeme(lexeme: string): NormalizedUsdDecimal {
+  const exponentAt = lexeme.search(/[eE]/);
+  const mantissa = exponentAt === -1 ? lexeme : lexeme.slice(0, exponentAt);
+  const written = exponentAt === -1 ? 0n : BigInt(lexeme.slice(exponentAt + 1));
+  const [whole = '', fraction = ''] = mantissa.split('.');
+  let coefficient = BigInt(whole + fraction);
+  let exponent = Number(written) - fraction.length;
+  if (coefficient === 0n) return { coefficient: 0n, exponent: 0 };
+  while (coefficient % 10n === 0n) {
+    coefficient /= 10n;
+    exponent += 1;
+  }
+  return { coefficient, exponent };
+}
+
+/** Whether two validated USD lexemes denote the same exact decimal value. */
+export function usdDecimalLexemesEqual(left: string, right: string): boolean {
+  try {
+    const a = normalizeUsdDecimalLexeme(validateUsdDecimalLexeme(left));
+    const b = normalizeUsdDecimalLexeme(validateUsdDecimalLexeme(right));
+    return a.coefficient === b.coefficient && a.exponent === b.exponent;
+  } catch {
+    return false;
+  }
+}
