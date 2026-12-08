@@ -5,7 +5,7 @@
     ".npmrc",
     "pnpm-workspace.yaml",
     "tsconfig*.json",
-    "packages/foundation/config/typescript/base.json",
+    "packages/foundation/config/typescript/*.json",
     "patches/**"
   ],
   "tasks": {

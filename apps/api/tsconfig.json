@@ -1,13 +1,10 @@
 {
-  "extends": "@offscreen/config/typescript/base",
+  "extends": "@offscreen/config/typescript/node",
   "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
     "rootDir": ".",
     "outDir": "dist",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "declaration": true,
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],
