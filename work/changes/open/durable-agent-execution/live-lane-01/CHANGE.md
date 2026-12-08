@@ -1,6 +1,6 @@
 # LIVE-LANE-01 | Immutable financial lane identity and protected activation
 
-**State: IMPLEMENTED — ACCEPTANCE PENDING.** Compact direct Change. Independent built-source review outstanding (owner-assigned to ChatGPT). Not merged to `main`. No live expenditure or funded activation.
+**State: IMPLEMENTED — ACCEPTANCE PENDING (corrected candidate).** Compact direct Change. Focused built-source review at `02bba2efa` supported direction; four corrections applied below. Awaiting focused confirmation only. Not merged to `main`. No live expenditure or funded activation.
 
 ## Authority
 
@@ -12,7 +12,8 @@
 | Branch | `change/live-lane-01` |
 | Worktree | `/home/dskul/projects/offscreen-rpg-live-lane-01` |
 | Integration target | `main` (join withheld until review and owner acceptance). |
-| Published candidate | `39265cb99698db96fcaf5e55178f9b54eb7e8680` on `origin/change/live-lane-01`. |
+| Prior published candidate | `02bba2efa5d1d59402ce3addeb42ce6569db39a0` (pre-correction). |
+| Corrected candidate | *(set at push — see git `change/live-lane-01` tip)*. |
 
 ## Outcome
 
@@ -28,6 +29,13 @@ Immutable `usage_lane.transport` (`scripted` \| `live`) distinct from enabled `m
 
 [PROOF.md](PROOF.md)
 
+## Review corrections (2026-12-08)
+
+1. Migration test: prove **0013 → 0014** upgrade backfill on a pre-existing lane row via migration machinery (`migrationHistoryThrough`).
+2. Concurrency test: competing transactions on an isolated **live** lane under `lockFinance` + `laneHasOpenOperation` only (no fence bypass).
+3. `decideLane`: validate stored approvals with `routeApprovalsSchema`; fail closed on malformed JSON.
+4. Remove duplicate advisory-lock calls in the concurrency specimen (`lockFinance` only).
+
 ## Review
 
-Independent diff / built-source review: **NOT RUN** in-repo; **outstanding** per owner direction for ChatGPT at published candidate SHA after branch push.
+Focused built-source review: **supported** at `02bba2efa`; corrections landed in the corrected candidate. **Focused confirmation** only; no merge.

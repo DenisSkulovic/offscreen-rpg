@@ -88,6 +88,33 @@ test('historical create_lane and resume_lane digests omit optional transport', (
   );
 });
 
+test('decideLane refuses malformed stored route approvals', () => {
+  assert.equal(
+    decideLane(
+      scriptedLane({ routeApprovals: [null] }),
+      scriptedCtx,
+    ),
+    'route_not_approved',
+  );
+  assert.equal(
+    decideLane(
+      scriptedLane({
+        routeApprovals: [
+          {
+            routeId: 'r',
+            routeVersion: 'v',
+            providerId: 'p',
+            modelId: 'm',
+            priceDigest: 'c'.repeat(64),
+          },
+        ],
+      }),
+      scriptedCtx,
+    ),
+    'route_not_approved',
+  );
+});
+
 test('decideLane enforces transport, enabled mode and live price digest', () => {
   assert.equal(decideLane(scriptedLane(), scriptedCtx), undefined);
   assert.equal(

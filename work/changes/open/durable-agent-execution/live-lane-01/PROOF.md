@@ -1,13 +1,13 @@
 # LIVE-LANE-01 | Proof
 
-Recorded 2026-12-08 (Europe/Vilnius). Published candidate SHA `39265cb99698db96fcaf5e55178f9b54eb7e8680` on `origin/change/live-lane-01`.
+Recorded 2026-12-08 (Europe/Vilnius). **Focused built-source review corrections** applied; corrected candidate published on `origin/change/live-lane-01` (see CHANGE.md published SHA).
 
 ## Migration
 
 | Identity | Notes |
 | --- | --- |
 | `0014_clammy_wonder_man.sql` | Adds `transport`, extends `mode`, composite `usage_lane_transport_mode_check`; `UPDATE` backfill to `scripted` then `NOT NULL`; no implicit default for future inserts. |
-| `check:schema` | PASS (`tools/db-migrations`, rolling terminal snapshot matches Drizzle). |
+| `check:schema` | **PASS** (2026-12-08, post-correction). |
 
 ## Unit
 
@@ -15,47 +15,42 @@ Command: `pnpm --filter @offscreen/usage test`
 
 | Suite | Result |
 | --- | --- |
-| All unit tests (80) | **PASS** — includes `lane-transport.test.ts`, `budgets.test.ts` `decideLane`, historical command digest shape. |
+| All unit tests (81) | **PASS** — includes `lane-transport.test.ts` (command digests, `decideLane` transport/live rules, malformed approval refusal). |
 
 ## Native integration (disposable PostgreSQL)
 
-**Fixture:** isolated `postgres:18-alpine` on loopback port `25432`, owned container `offscreen-live-lane-01-223141`, removed after run. Not the development `15432` stack or owner game database.
+**Fixture:** isolated `postgres:18-alpine` on loopback port `25432`, owned container removed after run. Not the development `15432` stack or owner game database.
+
+**Post-correction focused lane-transport run:**
 
 ```text
 env -u DATABASE_URL \
   USAGE_TEST_DISPOSABLE=1 \
   USAGE_TEST_PG_MAJOR=18 \
   USAGE_TEST_ADMIN_URL=postgres://postgres:***@127.0.0.1:25432/postgres \
-  node --test --test-concurrency=1 \
-    build/test/integration/lane-transport.integration.js \
-    build/test/integration/composition.integration.js \
-    build/test/integration/custody.integration.js
+  node --test --test-concurrency=1 build/test/integration/lane-transport.integration.js
 ```
 
 | Suite | Tests | Result |
 | --- | ---: | --- |
-| `lane-transport.integration.ts` (LIVE-LANE-01 focused) | 6 | **PASS** |
-| `composition.integration.ts` (G02 regression) | 15 | **PASS** |
-| `custody.integration.ts` (G03 regression + H01) | 30 | **PASS** |
-| **Total** | **51** | **PASS** |
+| `lane-transport.integration.ts` | 6 | **PASS** |
 
-### LIVE-LANE-01 assertions exercised in native runs
+### Corrections proved in native runs
 
-- Invalid `transport`/`mode` pair refused at database (CHECK `23514`).
-- `create_lane` / `configure_lane` / `resume_lane` transport and live `priceDigest` rules; synthetic-to-live resume refused.
-- Runtime and operator roles cannot `UPDATE` immutable `transport`.
-- Live configure with changed approval disables enabled live lane.
-- Scripted fixture world: `transport = scripted`, `openOperation` still opens on runtime role.
-- `laneHasOpenOperation` predicate under finance lock: second check blocked after first open operation insert.
-- Composition and custody suites green on migration `0014` (scripted historical paths, holds, replay, least privilege).
+1. **0013 → 0014 upgrade:** `migrationHistoryThrough(…, '0013_opposite_santa_claus')`, insert pre-0014 lane row, `p.migrate()` (applies `0014` only); identity, `mode`, `route_approvals`, revisions and `changed_at` preserved; `transport = scripted`.
+2. **Live concurrency specimen:** `Promise.all` competing runtime transactions on an isolated **live** lane; each uses `lockFinance` only; exactly one `inserted`, one `blocked` via `laneHasOpenOperation`. Production `live-admission.ts` fence unchanged.
+3. **`decideLane`:** unit coverage for `null` / scripted+`priceDigest` malformed stored approvals → `route_not_approved`.
+
+**Prior full focused run (pre-correction):** lane-transport + composition + custody **51/51 PASS** at `02bba2efa`; not re-run after correction (affected suites only).
 
 ## Not run
 
-- Full `pnpm --filter @offscreen/usage test:integration` (all integration files).
+- Full `pnpm --filter @offscreen/usage test:integration` after correction.
+- Composition/custody regression re-run after correction.
 - Story Play integration suites.
 - Production role grant census on owner cluster.
-- LIVE-AUTH-01 spending-permission admission (fence intentionally refuses live dispatch).
+- LIVE-AUTH-01 joint live T0 concurrency (fence remains; predicate-only proof above).
 
 ## Review gate
 
-Built-source review: **outstanding** (ChatGPT, owner-assigned). No merge claim.
+Focused built-source review (ChatGPT): **direction supported**; corrections **applied** in this candidate. **Focused confirmation** requested; no further full review. No merge to `main`.

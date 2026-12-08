@@ -6,7 +6,7 @@ import {
   type SelectorFacts,
 } from '../budgets.js';
 import { liveSpendingAuthorityReady } from '../live-admission.js';
-import type { MoneyRule } from '../schemas.js';
+import { routeApprovalsSchema, type MoneyRule } from '../schemas.js';
 import {
   usageAccount,
   usageAttempt,
@@ -365,14 +365,6 @@ export interface LaneAdmissionContext {
   readonly priceDigest: string;
 }
 
-interface StoredRouteApproval {
-  readonly routeId: string;
-  readonly routeVersion: string;
-  readonly providerId: string;
-  readonly modelId: string;
-  readonly priceDigest?: string;
-}
-
 /**
  * Pure decision over the sampled facts. Ordinary reserved attempts are not an
  * unresolved effect (only committed or uncertain ones are); an acknowledged hold
@@ -388,10 +380,9 @@ export function decideLane(
   } else if (facts.mode !== 'live_enabled') {
     return 'lane_not_live_enabled';
   }
-  const approvals = Array.isArray(facts.routeApprovals)
-    ? (facts.routeApprovals as StoredRouteApproval[])
-    : [];
-  const approved = approvals.find(
+  const approvals = routeApprovalsSchema.safeParse(facts.routeApprovals);
+  if (!approvals.success) return 'route_not_approved';
+  const approved = approvals.data.find(
     (entry) =>
       entry.routeId === context.routeId &&
       entry.routeVersion === context.routeVersion &&
@@ -400,9 +391,14 @@ export function decideLane(
   );
   if (approved === undefined) return 'route_not_approved';
   if (facts.transport === 'live') {
-    if (approved.priceDigest !== context.priceDigest) {
+    if (
+      approved.priceDigest === undefined ||
+      approved.priceDigest !== context.priceDigest
+    ) {
       return 'live_price_digest_mismatch';
     }
+  } else if (approved.priceDigest !== undefined) {
+    return 'route_not_approved';
   }
   if (facts.unresolvedEffect) return 'unresolved_effect';
   if (facts.unacknowledgedHold) return 'unacknowledged_hold';

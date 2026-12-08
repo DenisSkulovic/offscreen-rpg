@@ -490,6 +490,33 @@ export async function assertExactRoles(client: Client): Promise<void> {
   assert.equal(members.rowCount, 0);
 }
 
+/** Owned scratch history copied through an inclusive migration tag (journal + SQL files). */
+export function migrationHistoryThrough(
+  profile: Profile,
+  lastTag: string,
+): string {
+  const dir = ownedTempDir(profile, 'usage-through-');
+  mkdirSync(join(dir, 'meta'));
+  const journal = JSON.parse(
+    readFileSync(join(REAL_HISTORY, 'meta/_journal.json'), 'utf8'),
+  ) as { entries: Array<{ tag: string }> };
+  const lastIdx = journal.entries.findIndex((entry) => entry.tag === lastTag);
+  assert.ok(lastIdx >= 0, `missing migration tag ${lastTag}`);
+  const entries = journal.entries.slice(0, lastIdx + 1);
+  for (const entry of entries) {
+    cpSync(
+      join(REAL_HISTORY, `${entry.tag}.sql`),
+      join(dir, `${entry.tag}.sql`),
+    );
+  }
+  journal.entries = entries;
+  writeFileSync(
+    join(dir, 'meta/_journal.json'),
+    JSON.stringify(journal, null, 2),
+  );
+  return dir;
+}
+
 /** Owned scratch history: only 0000 plus journal truncated to the exact first entry. */
 export function seedPrefixHistory(profile: Profile): string {
   const dir = ownedTempDir(profile, 'usage-prefix-');

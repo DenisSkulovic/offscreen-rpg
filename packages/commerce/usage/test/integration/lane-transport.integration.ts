@@ -21,13 +21,12 @@ import {
   FX_OPERATOR,
   FX_RUNTIME,
   MIGRATOR,
+  migrationHistoryThrough,
   provision,
   withClient,
   type FixtureAdmin,
   type Profile,
 } from '../fixtures/postgres.js';
-
-const FINANCE_LOCK_KEY = 714092631;
 
 let admin: FixtureAdmin;
 
@@ -67,8 +66,64 @@ async function devEnv(t: {
   };
 }
 
-test('migration backfill and invalid transport/mode refuse at the database', async (t) => {
-  const { p } = await devEnv(t);
+test('migration 0014 backfill preserves historical lane rows and refuses invalid pairs', async (t) => {
+  const p = await provision(admin, 'dev');
+  t.after(() => p.cleanup());
+  await p.migrate(migrationHistoryThrough(p, '0013_opposite_santa_claus'));
+  const laneId = randomUUID();
+  const routeApprovals = [
+    {
+      routeId: 'historic-route',
+      routeVersion: 'v2',
+      providerId: 'provider-h',
+      modelId: 'model-h',
+    },
+  ];
+  const changedAt = '2024-06-01T12:00:00.000Z';
+  await withClient(p.urlOf(MIGRATOR), async (c) => {
+    await c.query(
+      `INSERT INTO usage_lane (
+        id, issuer, billing_namespace, mode, revision, last_resume_revision,
+        route_approvals, changed_at
+      ) VALUES (
+        $1::uuid, $2, $3, 'synthetic_only', 7, 5, $4::jsonb, $5::timestamptz
+      )`,
+      [
+        laneId,
+        'historic-issuer',
+        'historic-namespace',
+        JSON.stringify(routeApprovals),
+        changedAt,
+      ],
+    );
+  });
+  const before = await withClient(p.urlOf(MIGRATOR), async (c) => {
+    const r = await c.query(
+      `SELECT issuer, billing_namespace, mode, revision::text, last_resume_revision::text,
+              route_approvals, changed_at::text
+       FROM usage_lane WHERE id = $1`,
+      [laneId],
+    );
+    return r.rows[0] as Record<string, unknown>;
+  });
+  await p.migrate();
+  const after = await withClient(p.urlOf(MIGRATOR), async (c) => {
+    const r = await c.query(
+      `SELECT issuer, billing_namespace, mode, revision::text, last_resume_revision::text,
+              transport::text, route_approvals, changed_at::text
+       FROM usage_lane WHERE id = $1`,
+      [laneId],
+    );
+    return r.rows[0] as Record<string, unknown>;
+  });
+  assert.equal(after.transport, 'scripted');
+  assert.equal(after.issuer, before.issuer);
+  assert.equal(after.billing_namespace, before.billing_namespace);
+  assert.equal(after.mode, before.mode);
+  assert.equal(after.revision, before.revision);
+  assert.equal(after.last_resume_revision, before.last_resume_revision);
+  assert.deepEqual(after.route_approvals, before.route_approvals);
+  assert.equal(after.changed_at, before.changed_at);
   await withClient(p.urlOf(MIGRATOR), async (c) => {
     await assert.rejects(
       c.query(
@@ -213,45 +268,62 @@ test('scripted fixture lane backfills to scripted transport', async (t) => {
   );
 });
 
-test('live single open-operation predicate under the finance lock', async (t) => {
+test('live lane: only one competing insert wins under the finance lock', async (t) => {
   const { p, op } = await devEnv(t);
-  const w = await setupWorld(p, op, {
-    platformLifetime: '1000000',
-    accountLifetime: '500000',
-  });
-  const rt = p.open(FX_RUNTIME, 'fx-rt-conc', 4).db;
-  const operationId = randomUUID();
-  const digest = createHash('sha256').update(operationId).digest('hex');
-  const insert = await rt.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(${FINANCE_LOCK_KEY}::bigint)`,
-    );
-    await lockFinance(tx);
-    assert.equal(await laneHasOpenOperation(tx, w.laneId), false);
-    await tx.execute(sql`
-      insert into usage_operation (
-        id, task_namespace, task_id, account_id, lane_id, actor_id, beneficiary_user_id,
-        purpose, story_id, capability, route_id, route_version, provider_id, model_id,
-        price_digest, admission_digest, scope_revisions, execution_binding, cap_microusd,
-        max_physical_dispatches, expires_at, created_at
-      ) values (
-        ${operationId}::uuid, 'concurrency', 'one', ${w.accountId}::uuid,
-        ${w.laneId}::uuid, ${w.actorId}, ${w.beneficiaryUserId}, 'p', null, 'c',
-        'r', 'v', 'p', 'm', ${digest}, ${digest}, '[]'::jsonb,
-        '{"executionInvocationId":"00000000-0000-4000-8000-000000000099"}'::jsonb,
-        1000, 1, (now() at time zone 'utc') + interval '1 hour',
-        (now() at time zone 'utc')
-      )`);
-    return 'inserted' as const;
-  });
-  assert.equal(insert, 'inserted');
-  const blocked = await rt.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(${FINANCE_LOCK_KEY}::bigint)`,
-    );
-    await lockFinance(tx);
-    return (await laneHasOpenOperation(tx, w.laneId)) ? 'blocked' : 'opened';
-  });
-  assert.equal(blocked, 'blocked');
-  void op;
+  const laneId = randomUUID();
+  const accountId = randomUUID();
+  const liveDigest = '2'.repeat(64);
+  await executeAdminCommand(op, operatorAuthority, cmd({
+    kind: 'create_lane',
+    commandId: laneId,
+    issuer: 'live-concurrency',
+    billingNamespace: 'live-concurrency',
+    transport: 'live',
+  }));
+  await executeAdminCommand(op, operatorAuthority, cmd({
+    kind: 'configure_lane',
+    laneId,
+    expectedRevision: '1',
+    routeApprovals: [{ ...ROUTE, priceDigest: liveDigest }],
+    disable: false,
+  }));
+  await executeAdminCommand(op, operatorAuthority, cmd({
+    kind: 'create_account',
+    commandId: accountId,
+    accountKey: `acct-${accountId}`,
+    ownerUserId: 'user-concurrency',
+    laneId,
+  }));
+  const rt = p.open(FX_RUNTIME, 'fx-rt-live-conc', 4).db;
+  const actorId = `actor-${accountId}`;
+  const insertOpenOperation = (operationId: string) =>
+    rt.transaction(async (tx) => {
+      await lockFinance(tx);
+      if (await laneHasOpenOperation(tx, laneId)) {
+        return 'blocked' as const;
+      }
+      const digest = createHash('sha256').update(operationId).digest('hex');
+      await tx.execute(sql`
+        insert into usage_operation (
+          id, task_namespace, task_id, account_id, lane_id, actor_id, beneficiary_user_id,
+          purpose, story_id, capability, route_id, route_version, provider_id, model_id,
+          price_digest, admission_digest, scope_revisions, execution_binding, cap_microusd,
+          max_physical_dispatches, expires_at, created_at
+        ) values (
+          ${operationId}::uuid, 'concurrency', ${operationId}, ${accountId}::uuid,
+          ${laneId}::uuid, ${actorId}, ${actorId}, 'p', null, 'c',
+          ${ROUTE.routeId}, ${ROUTE.routeVersion}, ${ROUTE.providerId}, ${ROUTE.modelId},
+          ${liveDigest}, ${digest}, '[]'::jsonb,
+          '{"executionInvocationId":"00000000-0000-4000-8000-000000000099"}'::jsonb,
+          1000, 1, (now() at time zone 'utc') + interval '1 hour',
+          (now() at time zone 'utc')
+        )`);
+      return 'inserted' as const;
+    });
+  const results = await Promise.all([
+    insertOpenOperation(randomUUID()),
+    insertOpenOperation(randomUUID()),
+  ]);
+  assert.equal(results.filter((r) => r === 'inserted').length, 1);
+  assert.equal(results.filter((r) => r === 'blocked').length, 1);
 });
