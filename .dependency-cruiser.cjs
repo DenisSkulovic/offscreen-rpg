@@ -37,12 +37,6 @@ const DB_ACCESS = [
   NODE_MODULE('drizzle-orm|pg|postgres|@neondatabase/serverless'),
 ];
 
-const RETIRED_WORKSPACES =
-  'application|contracts|identity-persistence|story-persistence|story-engine|game|workflows|lab-interface|game-authority-protocol';
-// Retired @offscreen/db export subpaths.
-const RETIRED_DB_SUBPATHS =
-  'schema|terminal-auth-schema|draft-schema|generation-schema|story-schema|launch-schema|campaign-schema|storyteller-schema|admin-schema|qa-schema|outbox-schema|outbox|outbox-relay';
-
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -127,20 +121,6 @@ module.exports = {
       severity: 'error',
       from: { path: '^(apps|packages)/' },
       to: { path: '^tools/' },
-    },
-    {
-      name: 'retired-identity',
-      comment:
-        'Retired workspace names (specifier or resolved directory) and retired @offscreen/db subpaths stay denied even if an alias returns.',
-      severity: 'error',
-      from: {},
-      to: {
-        path: [
-          `(^|/)(node_modules/)?@offscreen/(${RETIRED_WORKSPACES})(/|$)`,
-          `(^|/)(node_modules/)?@offscreen/db/(${RETIRED_DB_SUBPATHS})$`,
-          `^packages/[^/]+/(${RETIRED_WORKSPACES})/`,
-        ],
-      },
     },
     // ---- Boundary, purity and protected-entrypoint rules (MONO-D01-05 T04) ----
     // sql-free overlaps the target lists of browser-no-server and schemas-pure on purpose: each

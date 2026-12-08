@@ -36,7 +36,7 @@ All NOT RUN at planning. Native gates use a disposable PostgreSQL 18 (`DB_TEST_A
 **Diff:** an erased, corrupt or busy side, the 1 MiB / 200 ms bound, and an authored publication with no trace.
 
 **Stream:**
-- Replay after `Last-Event-ID`.
+- Replay after `Last-Event-ID`; initial and later replay-page audit commits before frames are available, audit failure yields no affected page, revoked session/designation between queued private frames closes; typed heartbeat reaches native EventSource without advancing cursor. Preview activation remains held.
 - Malformed and foreign cursors reset.
 - Preview never advances the cursor.
 - A slow client is closed.
