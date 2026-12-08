@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { AuthorityDenied } from '@offscreen/stories';
-import { CancelledFailure } from '@temporalio/common';
+import { ApplicationFailure, CancelledFailure } from '@temporalio/common';
 import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
 import {
@@ -16,6 +16,7 @@ import {
   createActivities,
   type StoryPlayActivityDeps,
 } from '../../src/activities/create-activities.js';
+import type { ActivityReport } from '../../src/activities/types.js';
 import { recordNotInvoked } from '../../src/writing/tool-effects/not-invoked.js';
 import { installPreviewPublisher } from '../../src/inspection/live/preview.js';
 import type { PreviewPublisher } from '../../src/writing/preview.js';
@@ -311,19 +312,13 @@ test('an unknown cost is settled as unknown and ends the turn', async () => {
 });
 
 test('different provider generation ids fail the step and retain unresolved custody', async () => {
-  const { outcome, settled } = await runStep(
-    {},
-    KNOWN,
-    undefined,
-    undefined,
-    {
-      invokeNative: async (request, ctx) => {
-        await ctx.onEffectId('gen-a');
-        await ctx.onEffectId('gen-b');
-        return { ...native(KNOWN) } as never;
-      },
+  const { outcome, settled } = await runStep({}, KNOWN, undefined, undefined, {
+    invokeNative: async (request, ctx) => {
+      await ctx.onEffectId('gen-a');
+      await ctx.onEffectId('gen-b');
+      return { ...native(KNOWN) } as never;
     },
-  );
+  });
   assert.deepEqual(await outcome, {
     kind: 'failed',
     code: 'provider-identity-conflict',
@@ -729,4 +724,146 @@ test('abandon closes only this Run or an unbound attempt, and failures are sanit
   await abandon('["n","w","other"]');
   await assert.rejects(abandon(null), { type: 'story_play_activity_failed' });
   assert.deepEqual(closes, ['bound', 'unbound']);
+});
+
+const ACTIVITY_NAMES = [
+  'bind',
+  'abandon',
+  'generateStep',
+  'invokeTool',
+  'seal',
+  'recoverStep',
+  'releaseStep',
+  'recordNotInvoked',
+  'closeFinance',
+  'publish',
+  'admitOpening',
+  'reconcile',
+];
+
+/** `recoverStep` as the plainest Activity: it returns or throws what its operation does. */
+function recovering(
+  operation: () => Promise<unknown>,
+  reportActivity?: StoryPlayActivityDeps['reportActivity'],
+) {
+  const activities = createActivities({
+    db: {},
+    reportActivity,
+    runtime: () => ({ run: RUN }),
+    operations: { recoverStep: operation },
+  } as unknown as StoryPlayActivityDeps);
+  return activities.recoverStep({
+    storyId: 'secret-story',
+    attemptId: 'secret-attempt',
+    stepId: 'secret-step',
+  });
+}
+
+/** The reports without their durations, which are checked here. */
+function withoutDurations(reports: readonly ActivityReport[]) {
+  return reports.map((report) => {
+    if (report.event === 'started') return report;
+    const { durationMs, ...rest } = report;
+    assert.ok(Number.isInteger(durationMs) && durationMs >= 0);
+    return rest;
+  });
+}
+
+test('a returned result is unchanged and reported as completed, refusal or not', async () => {
+  const reports: ActivityReport[] = [];
+  const result = { kind: 'refused', reason: 'secret-result' };
+  assert.equal(
+    await recovering(
+      async () => result,
+      (report) => reports.push(report),
+    ),
+    result,
+  );
+  assert.deepEqual(withoutDurations(reports), [
+    { activity: 'recoverStep', event: 'started' },
+    { activity: 'recoverStep', event: 'completed' },
+  ]);
+  assert.doesNotMatch(JSON.stringify(reports), /secret-/);
+});
+
+test('a thrown failure is reported by its fixed code and thrown as without reporting', async () => {
+  const cancelled = new CancelledFailure('secret-cancel');
+  const cases = [
+    [new AuthorityDenied(), 'failed', 'story_play_authority_denied'],
+    [new Error('secret-error'), 'failed', 'story_play_activity_failed'],
+    [cancelled, 'cancelled', undefined],
+  ] as const;
+  for (const [error, event, failureCode] of cases) {
+    const fail = async () => {
+      throw error;
+    };
+    const reports: ActivityReport[] = [];
+    const thrownBy = (run: Promise<unknown>) =>
+      run.then(
+        () => assert.fail('resolved'),
+        (thrown: unknown) => thrown,
+      );
+    for (const thrown of [
+      await thrownBy(recovering(fail)),
+      await thrownBy(recovering(fail, (report) => reports.push(report))),
+    ]) {
+      if (event === 'cancelled') assert.equal(thrown, cancelled);
+      else {
+        assert.ok(thrown instanceof ApplicationFailure);
+        assert.equal(thrown.type, failureCode);
+        assert.equal(thrown.message, failureCode);
+        assert.equal(thrown.nonRetryable, false);
+      }
+    }
+    assert.deepEqual(withoutDurations(reports), [
+      { activity: 'recoverStep', event: 'started' },
+      { activity: 'recoverStep', event, ...(failureCode && { failureCode }) },
+    ]);
+    assert.doesNotMatch(JSON.stringify(reports), /secret-/);
+  }
+});
+
+test('a reporting callback that throws changes neither result nor failure', async () => {
+  let calls = 0;
+  const broken = () => {
+    calls += 1;
+    throw new Error('reporter');
+  };
+  assert.equal(await recovering(async () => 'done', broken), 'done');
+  await assert.rejects(
+    recovering(async () => {
+      throw new AuthorityDenied();
+    }, broken),
+    { type: 'story_play_authority_denied' },
+  );
+  assert.equal(calls, 4);
+});
+
+test('every Activity reports under its own name', async () => {
+  const reports: ActivityReport[] = [];
+  const fail = async () => {
+    throw new Error('secret-error');
+  };
+  const activities = createActivities({
+    db: {},
+    reportActivity: (report: ActivityReport) => reports.push(report),
+    runtime: () => {
+      throw new Error('secret-runtime');
+    },
+    operations: { financeTransaction: fail, reconcile: fail },
+  } as unknown as StoryPlayActivityDeps);
+  assert.deepEqual(Object.keys(activities), ACTIVITY_NAMES);
+  for (const run of Object.values(activities))
+    await assert.rejects(
+      (run as (input: object) => Promise<unknown>)({
+        attemptId: 'secret-attempt',
+      }),
+    );
+  assert.deepEqual(
+    withoutDurations(reports),
+    ACTIVITY_NAMES.flatMap((activity) => [
+      { activity, event: 'started' },
+      { activity, event: 'failed', failureCode: 'story_play_activity_failed' },
+    ]),
+  );
 });

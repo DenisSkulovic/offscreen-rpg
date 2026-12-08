@@ -17,7 +17,10 @@ import {
   openRouterProviderRouting,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
-import { createActivities } from '@offscreen/story-play/activities';
+import {
+  createActivities,
+  type ActivityReport,
+} from '@offscreen/story-play/activities';
 import { createHintPublisher } from '@offscreen/story-play/progress';
 import { installPreviewPublisher } from '@offscreen/story-play/inspection';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
@@ -81,6 +84,7 @@ function databaseSettings() {
 export async function createStoryPlayRole(
   config: WorkerConfig,
   log: (message: string, error?: unknown) => void,
+  reportActivity: (report: ActivityReport) => void,
 ) {
   const databaseConfig = databaseSettings();
   const transport = await transportFor(config);
@@ -104,10 +108,7 @@ export async function createStoryPlayRole(
   const generationLookup =
     route.transport === 'live'
       ? (input: OpenRouterGenerationLookupInput) =>
-          lookupOpenRouterGeneration(
-            { apiKey: config.MODELS_API_KEY! },
-            input,
-          )
+          lookupOpenRouterGeneration({ apiKey: config.MODELS_API_KEY! }, input)
       : undefined;
 
   const s3 = new S3Client({
@@ -163,6 +164,7 @@ export async function createStoryPlayRole(
       client,
       taskQueue: config.TEMPORAL_TASK_QUEUE,
       log,
+      reportActivity,
       policy: writerAdmissionPolicy(route),
       funding: config.funding,
       liveAuthority: config.liveAuthority,

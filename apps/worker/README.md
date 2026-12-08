@@ -19,7 +19,13 @@ Variables are defined in [`src/config/env.schema.ts`](src/config/env.schema.ts) 
 
 ## Logs and telemetry
 
-stdout carries the fixed records `worker starting`, `worker stopped`, `worker failed` and `worker diagnostic` (any report from the role); none holds a message or error detail. A configuration refusal also prints its variable names to stderr, which is not exported. Export is off by default and takes the settings of [`@offscreen/observability/config`](../../packages/foundation/observability/src/config.ts), with service name `game-worker` and no traces. `main.ts` shuts telemetry down after the host settles, including when the host fails to load (reported on stderr as `Worker host could not start`), and only then exits 1 on a failure. Temporal alone handles signals and draining.
+stdout carries these fixed records, none holding an error's name, message, stack or cause:
+
+- Lifecycle: `worker starting`, `worker stopped`, `worker failed`.
+- Role diagnostics, at error level: `database connection error`, `redis error`, `redis connection error`, `story play opening start failed; left to the reconciler`, `story play reconciliation of a row failed`, `story play attempt start failed; left to the reconciler`. Any other message from the role is written as `worker diagnostic`.
+- Activities: `activity started`, `activity completed`, `activity cancelled` (info) and `activity failed` (error), with the fields listed under [Story Play activity diagnostics](../../packages/domain/story-play/README.md#activity-diagnostics).
+
+ A configuration refusal also prints its variable names to stderr, which is not exported. Export is off by default and takes the settings of [`@offscreen/observability/config`](../../packages/foundation/observability/src/config.ts), with service name `game-worker` and no traces. `main.ts` shuts telemetry down after the host settles, including when the host fails to load (reported on stderr as `Worker host could not start`), and only then exits 1 on a failure. Temporal alone handles signals and draining.
 
 Health listens on `HEALTH_HOST:HEALTH_PORT`: `/livez`, `/startupz`, `/readyz`.
 

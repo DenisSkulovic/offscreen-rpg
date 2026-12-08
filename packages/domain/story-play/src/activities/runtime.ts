@@ -2,6 +2,7 @@ import { Context } from '@temporalio/activity';
 import { ApplicationFailure, CancelledFailure } from '@temporalio/common';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { RunRef } from '@offscreen/usage/composition';
+import type { ActivityFailureCode } from './types.js';
 
 export interface ActivityRuntime {
   readonly run: RunRef;
@@ -44,13 +45,18 @@ export function currentRuntime(): ActivityRuntime {
   };
 }
 
-export function sanitized(error: unknown): Error {
+export function sanitized(
+  error: unknown,
+): CancelledFailure | (ApplicationFailure & { type: ActivityFailureCode }) {
   if (error instanceof CancelledFailure) return error;
-  const type =
+  const type: ActivityFailureCode =
     error instanceof AuthorityDenied
       ? 'story_play_authority_denied'
       : 'story_play_activity_failed';
-  return ApplicationFailure.create({ type, message: type });
+  return ApplicationFailure.create({
+    type,
+    message: type,
+  }) as ApplicationFailure & { type: ActivityFailureCode };
 }
 
 /** The epoch time at which a seal that started at `startedAt` must stop. */
