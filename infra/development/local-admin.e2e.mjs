@@ -242,9 +242,11 @@ const endSession = ({ sessionId }) =>
  * `waiting(n)` resolves once n database sessions are stuck behind this lock.
  */
 async function holdTable(table, mode = 'exclusive') {
-  const client = new Client({
-    connectionString: readRole(root, 'migrate').DATABASE_URL,
-  });
+  // The bootstrap superuser: the migrate login allows only two connections.
+  const superuser = new URL(readRole(root, 'migrate').DATABASE_URL);
+  superuser.username = 'postgres';
+  superuser.password = readRole(root, 'postgres').POSTGRES_PASSWORD;
+  const client = new Client({ connectionString: superuser.href });
   await client.connect();
   await client.query('begin');
   await client.query(`lock table ${table} in ${mode} mode`);
@@ -699,7 +701,7 @@ test('shutdown waits for the change in flight, then closes the Admin pool', asyn
 });
 
 test('a grant that expires mid-request stops the answer, not a change already authorized', async () => {
-  const expiresAt = Date.now() + 20_000;
+  const expiresAt = Date.now() + 25_000;
   const profile = at('.env.admin');
   writeFileSync(
     profile,
@@ -710,20 +712,24 @@ test('a grant that expires mid-request stops the answer, not a change already au
   );
   await startApi();
   const change = await nextChange('320000');
-  assert.ok(Date.now() < expiresAt - 1_000, 'the API started too slowly');
-  await sleep(expiresAt - 400 - Date.now());
+  assert.ok(Date.now() < expiresAt - 5_000, 'the API started too slowly');
+  // A wide margin: under WSL2 the wall clock, which expiry uses, can step by seconds.
+  await sleep(expiresAt - 4_000 - Date.now());
 
   const policy = await holdTable('usage_policy_revision');
   const write = setAllowance(...change);
   await policy.waiting(1);
-  // The write is past its own audit row; now hold a read at its audit row.
+  // The write is past its own audit row; hold a read at its audit row.
   const audit = await holdTable('admin.access_audit');
   const read = call(`/accounts/${userId}`);
   await audit.waiting(1);
-  // Wall clock, not a timer's own clock: that is what expiry is compared with.
-  while (Date.now() <= expiresAt + 100) await sleep(10);
+  // Let the write commit, and stop it at the session check that follows.
+  const sessions = await holdTable('session', 'access exclusive');
   await policy.release();
+  await sessions.waiting(1);
+  while (Date.now() <= expiresAt + 100) await sleep(50);
   await audit.release();
+  await sessions.release();
 
   const saved = await write;
   assert.equal(saved.body.code, 'outcome_unknown', JSON.stringify(saved));
