@@ -1,6 +1,6 @@
 # OBS-03 | task queue
 
-Base `d4f3271df`; recheck source at dispatch. PROPOSED; selected task: none. Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md). T01 → T02 → T03 → T04. T01 and T02 may be built side by side; T02 only needs T01 to type-check the join in T03. T05 is separate. No new dependency in T01–T04.
+Base `d4f3271df`; recheck source at dispatch. PROPOSED; selected task: none. Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md). T01 → T02 → T03 → T04. T01 and T02 may be built side by side; T02 only needs T01 to type-check the join in T03. T05 is separate and needs only OBS-02 joined. No new dependency in T01–T04.
 
 ## T01 | Write admitted spans from a plain record | PLANNER-READY, after OBS-02 T01–T02 join
 
@@ -15,7 +15,7 @@ DEPTH=PATCH. May write `packages/foundation/observability/src/agent-tracing.ts`,
 7. `offscreen.coverage`, only on `story.generate`: `observed` when `dispatch` is `not_sent`, or `sent` with a `settlement`; otherwise `partial`.
 
 Test: `pnpm --filter @offscreen/observability build` then `pnpm --filter @offscreen/observability test`, using the existing loopback collector. Negative: a sentinel as tool name, model name, cost and hold reason never reaches the collector.
-Stop: OBS-02's joined API differs from [SOURCE-MAP](SOURCE-MAP.md#tracer-api). Receipt: diff, test result.
+Stop: the OBS-02 built-result review changed the shape of the admission list, or OBS-02's joined API differs from [SOURCE-MAP](SOURCE-MAP.md#tracer-api). Receipt: diff, test result.
 
 ## T02 | Story Play says what each Activity did | PLANNER-READY
 
@@ -42,14 +42,34 @@ DEPTH=PATCH. May write `apps/worker/src/config/env.schema.ts`, `src/roles/story-
 Test: `pnpm exec turbo run test --filter=@offscreen/worker`. Cases: absent and malformed values still start; the codes are logged as written. The wiring itself is a source check; behavior is proved in OBS-06.
 Stop: shutdown could block draining or settlement. Receipt: diff, test result.
 
-## T04 | Launcher supplies the endpoint and key | PLANNER-BLOCKED (OBS-01 T03 not built)
+## T04 | Launcher supplies the endpoint and key | PLANNER-READY, after OBS-01 and T03 join
 
-Settled: a new private file `.env.phoenix.ingest` (mode 0600) holding only `PHOENIX_API_KEY`, written by the operator; `config.mjs` emits a new role from it with `AGENT_TRACING_ENDPOINT=http://127.0.0.1:<PHOENIX_PORT>/v1/traces` and `AGENT_TRACING_API_KEY`. Only `run_worker` asks for it, in a subshell, and exports it just before `exec`. The `worker` role itself does not carry it. No file: do nothing. Invalid file, or Phoenix not owned and running: print one fixed line and start without tracing. The ownership check matters: otherwise whatever listens on that port receives the key.
+DEPTH=PATCH. May write `infra/development/config.mjs`, `config.test.mjs`, `launcher.test.mjs`, `scripts/dev-actions.sh`, `.gitignore` only if `.env.phoenix.ingest` is not already ignored, `docs/runbooks/development-observability.md`, `infra/development/README.md`. Read `config.mjs::emit`, `readPrivateNamed`, `readRole`; `dev-actions.sh::run_worker`, `observability_projection`, `phoenix_state`, `load_role`; `launcher.test.mjs::withPlayWorker`.
 
-Blocked: the ownership check comes from OBS-01 T03 (both members, Phoenix and HAProxy, owned and running), which is not built, so its function cannot be named. Then write the exact function, tests (`node --test infra/development/config.test.mjs infra/development/launcher.test.mjs`) and the runbook steps for creating the key.
+1. `.env.phoenix.ingest`: written by the operator, mode 0600, exactly one key `PHOENIX_API_KEY`.
+2. `config.mjs`: `emit agentTracing` reads that file with `readPrivateNamed` and the port with `readRole(root, 'phoenixPorts')`, and emits exactly `AGENT_TRACING_ENDPOINT=http://127.0.0.1:<PHOENIX_PORT>/v1/traces` and `AGENT_TRACING_API_KEY`. The `worker` role does not carry them.
+3. `dev-actions.sh`: `agent_tracing_ready` returns false silently when the file is absent (a dangling link counts as present). Otherwise, in one subshell with output discarded, `phoenix_state` must print `present running <health> running <health>` and `load_role agentTracing` must succeed. If not, print one fixed line, `dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it`, and return false. Nothing from the check is exported into the caller, and no refusal inside it stops the Worker.
+4. `run_worker` calls it before `load_role worker`, so the Docker calls never see the Worker's secrets, and runs `load_role agentTracing` only just before `exec`, only when it returned true. No other action asks for the role.
 
-## T05 | Synthetic connected tree | PLANNER-BLOCKED
+The ownership check matters: otherwise whatever listens on that port receives the key.
 
-A fixture entry, never part of application startup, that runs a scripted durable attempt with `OpenTelemetryPlugin` on the client and Worker and synthetic content, against its own disposable Phoenix. `@temporalio/interceptors-opentelemetry-v2@1.24.0` would be a development dependency only. Facts: [SOURCE-MAP](SOURCE-MAP.md#temporal-plugin-1240).
+Test: `node --test infra/development/config.test.mjs infra/development/launcher.test.mjs`. Cases: no file means no Phoenix Docker call and no new variable; owned running pair gives the Worker exactly the two variables; stopped, foreign or half pair, wrong mode and extra key each start the Worker without them and print the line. Negative: the key never appears in stdout, stderr, a Docker argument or the API's or Web's environment.
 
-Blocked: OBS-02 T03 (reasoning exclusion, correction awaiting confirmation), the fixture Phoenix, the fixture's location and write list, and whether it is built here or inside OBS-06.
+Runbook steps: `phoenix up`; sign in as `admin@localhost` with the initial password; set a new password when asked (Phoenix marks the initial one for reset); create a system API key in Settings; save it as `PHOENIX_API_KEY=…` in `.env.phoenix.ingest` with `chmod 600`; restart `pnpm dev`. Stop or restart of Phoenix loses the key, so repeat.
+
+Stop: `phoenix_state`'s output differs from step 3 after the OBS-01 review. Receipt: diff, test result.
+
+## T05 | Synthetic connected tree | PLANNER-READY, after OBS-02 joins
+
+DEPTH=PATCH. A test, never part of application startup. May write `packages/domain/story-play/test/integration/durable/traced-tree.integration.ts` (new), `packages/domain/story-play/package.json` (development dependencies and one script), `pnpm-lock.yaml`. Read `test/integration/durable/setup.ts`, the first case of `attempt.integration.ts`, [SOURCE-MAP](SOURCE-MAP.md#temporal-plugin-1240) and `packages/ai/models/test/integration/step-invoker-tracing.test.ts`.
+
+Development dependencies, at the pins already locked or in the source map: `@temporalio/interceptors-opentelemetry-v2@1.24.0`, `@ai-sdk/otel@1.0.183`, `@arizeai/openinference-vercel@3.3.7`, `@opentelemetry/api@1.9.1`, `core`, `context-async-hooks` and `sdk-trace-base` at 2.12.1, `@opentelemetry/exporter-trace-otlp-proto@0.223.1`. No product source changes.
+
+1. In this file only (its own process): register `AsyncLocalStorageContextManager` and `W3CTraceContextPropagator` globally, one `BasicTracerProvider` with an in-memory exporter, and the AI SDK integration on its tracer with `providerMetadata: false`.
+2. Give the same `OpenTelemetryPlugin` to the Client and the Worker, then run the funded opening of `attempt.integration.ts` with the scripted transport and synthetic content.
+3. When both `OBS_FIXTURE_ENDPOINT` and `OBS_FIXTURE_API_KEY` are set, also export to that disposable Phoenix. Absent, the test needs no Phoenix. Reading it back in the Phoenix UI is OBS-06.
+4. Script `test:traced-tree`: `tsc -p tsconfig.test.json && node --test build/test/integration/durable/traced-tree.integration.js`, with `DB_TEST_ADMIN_URL` and `TEMPORAL_CLI` as for the other durable tests.
+
+Assert: the attempt publishes; every span from workflow start through the Activities and model steps has one trace id; every parent id is a span that was recorded; the model span sits under its `generateStep` Activity span; the scripted completion carries no reasoning part. Negative: without the plugin on the Worker the one-trace assertion fails (run once while building and note it in the receipt).
+
+Stop: a peer conflict from the interceptor package, a change to Story Play or Worker source would be needed, or the tree is not connected. Receipt: actual pins, test result.

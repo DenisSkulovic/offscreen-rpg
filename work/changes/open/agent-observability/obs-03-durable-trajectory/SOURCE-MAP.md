@@ -19,9 +19,18 @@ Inspected 2026-12-09, `main` `d4f3271df78c2a686c1c0366084499462db6f716`. Source 
 | `infra/development/config.mjs::playWorker`, `scripts/dev-actions.sh::run_worker` | Worker environment. `observability_projection` is the existing optional, fail-open binding pattern |
 | `scripts/dev.sh` | Clears the environment before every action |
 
+## Built predecessors, 2026-12-09
+
+| Where | Fact |
+| --- | --- |
+| `change/obs-01-phoenix-service` `235e63c45`, `dev-actions.sh::phoenix_state` | Prints `absent` or `present <phoenixStatus> <phoenixHealth> <haproxyStatus> <haproxyHealth>`; refuses (exits) on anything not owned. Loads its own roles, so call it in a subshell |
+| same branch, `launcher.test.mjs::withPlayWorker` | The fake Worker writes its environment variable names to the receipts |
+| `change/obs-02-agent-tracing` `e54c4ea5f` | `agent-tracing.ts` and the Models `prepareWire` suppression are committed |
+| `story-play/test/integration/durable/` | Not matched by the package's `test:integration` glob; run by file |
+
 ## Tracer API
 
-Seen **uncommitted** in `/home/dskul/projects/offscreen-rpg-obs-02`, matching OBS-02 T01: `startAgentTracing({ deployment, endpoint, apiKey, onDiagnostic })` returns `{ tracer, rejectedSpanCount(), shutdown() }` or `undefined`; `isAdmittedSpan(span)`. Service name `game-worker`, scope `offscreen-agent-metadata`. The provider and processor are not exposed. Recheck after the join.
+As built by OBS-02 T01: `startAgentTracing({ deployment, endpoint, apiKey, onDiagnostic })` returns `{ tracer, rejectedSpanCount(), shutdown() }` or `undefined`; `isAdmittedSpan(span)`. Service name `game-worker`, scope `offscreen-agent-metadata`. The provider and processor are not exposed. Recheck after the join.
 
 With Grafana export on, the Worker also gets `OTEL_EXPORTER_OTLP_CERTIFICATE`, `_CLIENT_CERTIFICATE`, `_CLIENT_KEY` and `_ENDPOINT`. Checked with the installed exporter 0.223.1 and a loopback server, using unusable certificate files: an explicit `http://` URL and Authorization header still arrive. No headers variable is set by the launcher.
 
