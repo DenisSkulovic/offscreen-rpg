@@ -329,7 +329,7 @@ test('reserve, authorize and settle a known cost; each replay is idempotent', as
     status: 'committed',
     value: {
       kind: 'settled',
-      incident: false,
+      financialDisposition: 'compatible',
       status: 'answer',
       reason: null,
     },
@@ -485,7 +485,7 @@ test('an unknown cost keeps the reservation held; the late charge books once', a
     status: 'committed',
     value: {
       kind: 'settled',
-      incident: false,
+      financialDisposition: 'compatible',
       status: 'dispatched',
       reason: null,
     },
@@ -499,7 +499,7 @@ test('an unknown cost keeps the reservation held; the late charge books once', a
     status: 'committed',
     value: {
       kind: 'settled',
-      incident: false,
+      financialDisposition: 'compatible',
       status: 'answer',
       reason: null,
     },
@@ -719,7 +719,7 @@ test('an erased result still books the charge and reads as content-erased', asyn
       status: 'committed',
       value: {
         kind: 'settled',
-        incident: false,
+        financialDisposition: 'compatible',
         status: 'failed',
         reason: 'content-erased',
       },
@@ -775,7 +775,7 @@ test('marked after dispatch: the answer is not stored, the charge or the unknown
     status: 'committed',
     value: {
       kind: 'settled',
-      incident: false,
+      financialDisposition: 'compatible',
       status: 'failed',
       reason: 'content-erased',
     },
@@ -811,7 +811,7 @@ test('marked between storage and settlement: nothing is promoted', async () => {
       status: 'committed',
       value: {
         kind: 'settled',
-        incident: false,
+        financialDisposition: 'compatible',
         status: 'failed',
         reason: 'content-erased',
       },

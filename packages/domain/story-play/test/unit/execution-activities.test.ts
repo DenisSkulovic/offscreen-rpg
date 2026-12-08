@@ -80,7 +80,7 @@ async function runStep(
       settled.push(input);
       return committed({
         kind: 'settled',
-        incident: false,
+        financialDisposition: 'compatible',
         status: 'proposals',
         reason: null,
       });
@@ -311,13 +311,43 @@ test('an erased result is settled and never returned', async () => {
       status: 'committed',
       value: {
         kind: 'settled',
-        incident: false,
+        financialDisposition: 'compatible',
         status: 'failed',
         reason: 'content-erased',
       },
     }),
   });
   assert.deepEqual(await outcome, { kind: 'failed', code: 'content-erased' });
+});
+
+test('a held financial disposition ends the turn without returning the answer', async () => {
+  const { outcome } = await runStep({
+    settleStep: async () => ({
+      status: 'committed',
+      value: {
+        kind: 'settled',
+        financialDisposition: 'held',
+        status: 'failed',
+        reason: 'settled-held',
+      },
+    }),
+  });
+  assert.deepEqual(await outcome, { kind: 'failed', code: 'settled-held' });
+});
+
+test('an unresolved financial disposition ends the turn even when cost and effect id are known', async () => {
+  const { outcome } = await runStep({
+    settleStep: async () => ({
+      status: 'committed',
+      value: {
+        kind: 'settled',
+        financialDisposition: 'unresolved',
+        status: 'unknown',
+        reason: 'financial-settlement-unresolved',
+      },
+    }),
+  });
+  assert.deepEqual(await outcome, { kind: 'unknown', code: 'pending' });
 });
 
 test('capture and storage are asked under the attempt identity', async () => {

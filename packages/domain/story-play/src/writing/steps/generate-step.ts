@@ -441,8 +441,10 @@ export async function generateStep(
         // An erased result is settled but never returned.
         if (settled.value.reason === 'content-erased')
           override = { kind: 'failed', code: 'content-erased' };
-        if (settled.value.incident)
+        if (settled.value.financialDisposition === 'held')
           return { kind: 'settled-held', reason: 'incompatible' };
+        if (settled.value.financialDisposition === 'unresolved')
+          return { kind: 'unresolved', reason: 'pending' };
         // Without a final charge and its effect id the money stays held: end the turn.
         return amount === null || effectId === undefined
           ? { kind: 'unresolved', reason: 'pending' }

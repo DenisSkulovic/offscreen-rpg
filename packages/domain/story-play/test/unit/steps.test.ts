@@ -16,7 +16,11 @@ import {
   recordUnreservedStep,
   reserveStep,
 } from '../../src/writing/steps/reserve.js';
-import { settleStep, storeResult } from '../../src/writing/steps/settle.js';
+import {
+  recordEffectId,
+  settleStep,
+  storeResult,
+} from '../../src/writing/steps/settle.js';
 
 type Rows = Record<string, unknown>[];
 
@@ -797,10 +801,21 @@ const dispatchedRow = {
   reason: null,
   usage_attempt_id: usageAttemptId,
 };
-const applied = { status: 'applied' };
-const stored = (status: string, reason: string | null, incident = false) => ({
+const applied = {
+  status: 'applied',
+  state: 'settled',
+  held: false,
+  attemptId: usageAttemptId,
+  observationId: 'o1',
+  replay: false,
+};
+const stored = (
+  status: string,
+  reason: string | null,
+  financialDisposition: 'compatible' | 'held' | 'unresolved' = 'compatible',
+) => ({
   status: 'committed',
-  value: { kind: 'settled', incident, status, reason },
+  value: { kind: 'settled', financialDisposition, status, reason },
 });
 
 test('B settles, promotes the result and records the step; an erased result still settles', async () => {
@@ -837,8 +852,8 @@ test('B on a marked attempt books the charge and promotes nothing', async () => 
 test('B leaves a terminal step, writes nothing on refusal and reruns an unknown commit', async () => {
   const done = moneyFake({ step: { ...dispatchedRow, status: 'answer' } });
   assert.deepEqual(
-    await b(done, { status: 'conflict', observationId: 'o' }),
-    stored('answer', null, true),
+    await b(done, { status: 'conflict', observationId: 'o', held: true }),
+    stored('answer', null, 'held'),
   );
   assert.deepEqual(writes(done.statements), []);
 
@@ -855,4 +870,85 @@ test('B leaves a terminal step, writes nothing on refusal and reruns an unknown 
   const lost = moneyFake({ step: dispatchedRow, loseCommits: 2 });
   assert.deepEqual(await b(lost, applied), { status: 'commitUnknown' });
   assert.equal(lost.log.filter((c) => c === 'observe').length, 2);
+});
+
+test('B records held and unresolved financial dispositions without promoting a result', async () => {
+  const held = moneyFake({ step: dispatchedRow });
+  assert.deepEqual(
+    await b(held, { ...applied, held: true }),
+    stored('failed', 'settled-held', 'held'),
+  );
+  assert.equal(held.find(/set class = 'authoritative'/).length, 0);
+
+  const conflict = moneyFake({ step: dispatchedRow });
+  assert.deepEqual(
+    await b(conflict, {
+      status: 'conflict',
+      observationId: 'o',
+      held: true,
+      attemptId: usageAttemptId,
+    }),
+    stored('failed', 'settled-held', 'held'),
+  );
+
+  const uncertain = moneyFake({ step: dispatchedRow });
+  assert.deepEqual(
+    await b(uncertain, { ...applied, state: 'uncertain' }),
+    stored('unknown', 'financial-settlement-unresolved', 'unresolved'),
+  );
+  assert.equal(uncertain.find(/set class = 'authoritative'/).length, 0);
+});
+
+test('early effect-id observation records Usage but leaves the step dispatched', async () => {
+  const fake = moneyFake({ step: dispatchedRow });
+  assert.deepEqual(
+    await recordEffectId(
+      fake.db,
+      {
+        ...paid,
+        run,
+        stepId: 'step-1',
+        try: 1,
+        binding: { execution: {} } as never,
+        observedAt: '2028-01-01T00:00:00.000Z',
+        providerEffectId: 'gen',
+      },
+      {
+        observeAttempt: fake.call('observe', {
+          ...applied,
+          state: 'uncertain',
+        }) as never,
+      },
+    ),
+    {
+      status: 'committed',
+      value: {
+        kind: 'settled',
+        financialDisposition: 'unresolved',
+        status: 'dispatched',
+        reason: null,
+      },
+    },
+  );
+  assert.deepEqual(writes(fake.statements), []);
+});
+
+test('recoverStep treats settled-held and financial-unresolved rows as non-recoverable success', async () => {
+  assert.deepEqual(await recover({ status: 'failed', reason: 'settled-held' }), {
+    kind: 'terminal',
+    try: 2,
+    status: 'failed',
+    reason: 'settled-held',
+    usageSummary: null,
+  });
+  assert.deepEqual(
+    await recover({
+      status: 'unknown',
+      reason: 'financial-settlement-unresolved',
+    }),
+    {
+      kind: 'unknown',
+      try: 2,
+    },
+  );
 });

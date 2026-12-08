@@ -81,19 +81,31 @@ export interface SettleStepDeps {
   readonly observeAttempt?: typeof observeAttempt;
 }
 
+export type FinancialDisposition = 'compatible' | 'held' | 'unresolved';
+
 export type SettledStep =
-  /** The stored step; `incident` when Usage recorded conflicting evidence. */
-  | ({ readonly kind: 'settled'; readonly incident: boolean } & StoredStep)
+  /** The stored step and how Usage finished financially. */
+  | ({ readonly kind: 'settled'; readonly financialDisposition: FinancialDisposition } & StoredStep)
   /** Nothing was written. */
   | { readonly kind: 'refused'; readonly reason: string };
 
 type Observed =
   | {
       readonly kind: 'applied';
-      readonly incident: boolean;
+      readonly financialDisposition: FinancialDisposition;
       readonly step: StoredStep;
     }
   | { readonly kind: 'refused'; readonly reason: string };
+
+function financialDispositionOf(
+  result:
+    | { readonly status: 'applied'; readonly state: string; readonly held: boolean }
+    | { readonly status: 'conflict' },
+): FinancialDisposition {
+  if (result.status === 'conflict' || result.held) return 'held';
+  if (result.state === 'settled') return 'compatible';
+  return 'unresolved';
+}
 
 const stepRow = (input: ObservedStep) =>
   sql`attempt_id = ${input.attemptId} and step_id = ${input.stepId}
@@ -115,6 +127,7 @@ function observeStep(
     step: StoredStep,
     /** Read under the attempt row lock. */
     erasurePending: boolean,
+    financialDisposition: FinancialDisposition,
   ) => Promise<StoredStep>,
 ): Promise<FinanceResult<Observed>> {
   const observe = deps.observeAttempt ?? observeAttempt;
@@ -154,13 +167,17 @@ function observeStep(
     // A recorded conflict has an observation to commit; a bare one wrote nothing.
     if (result.status !== 'applied' && !('observationId' in result))
       return { kind: 'refused', reason: result.status };
+    const financialDisposition = financialDispositionOf(
+      result.status === 'conflict' ? result : result,
+    );
     return {
       kind: 'applied',
-      incident: result.status === 'conflict',
+      financialDisposition,
       step: await record(
         tx,
         { status: row.status, reason: row.reason },
         attempt.erasurePending,
+        financialDisposition,
       ),
     };
   });
@@ -176,7 +193,11 @@ const settled = (
     value:
       value.kind === 'refused'
         ? value
-        : { kind: 'settled', incident: value.incident, ...value.step },
+        : {
+            kind: 'settled',
+            financialDisposition: value.financialDisposition,
+            ...value.step,
+          },
   };
 };
 
@@ -200,24 +221,37 @@ export async function settleStep(
       input,
       input.evidence.amountLexeme === null ? 'uncertain' : 'final_charge',
       input.evidence,
-      async (tx, step, erasurePending) => {
+      async (tx, step, erasurePending, financialDisposition) => {
         if (step.status !== 'dispatched') return step;
-        let status: StoredStep['status'] = outcome.status;
-        let reason = 'reason' in outcome ? outcome.reason : null;
-        let digest = 'resultDigest' in outcome ? outcome.resultDigest : null;
-        const dropResult = () => {
+        let status: StoredStep['status'];
+        let reason: string | null;
+        let digest: string | null;
+        if (financialDisposition === 'held') {
           status = 'failed';
-          reason = 'content-erased';
+          reason = 'settled-held';
           digest = null;
-        };
-        if (digest !== null && erasurePending) dropResult();
-        else if (digest !== null) {
-          try {
-            await referenceContent(tx, input.storyId, digest);
-          } catch (error) {
-            // Thrown before any write, so the transaction stays usable.
-            if (!(error instanceof ContentErasedError)) throw error;
-            dropResult();
+        } else if (financialDisposition === 'unresolved') {
+          status = 'unknown';
+          reason = 'financial-settlement-unresolved';
+          digest = null;
+        } else {
+          status = outcome.status;
+          reason = 'reason' in outcome ? outcome.reason : null;
+          digest = 'resultDigest' in outcome ? outcome.resultDigest : null;
+          const dropResult = () => {
+            status = 'failed';
+            reason = 'content-erased';
+            digest = null;
+          };
+          if (digest !== null && erasurePending) dropResult();
+          else if (digest !== null) {
+            try {
+              await referenceContent(tx, input.storyId, digest);
+            } catch (error) {
+              // Thrown before any write, so the transaction stays usable.
+              if (!(error instanceof ContentErasedError)) throw error;
+              dropResult();
+            }
           }
         }
         const summary = input.usageSummary
@@ -255,7 +289,7 @@ export async function recordEffectId(
         amountLexeme: null,
         measurements: [],
       },
-      async (_tx, step) => step,
+      async (_tx, step, _erasurePending, _financialDisposition) => step,
     ),
   );
 }
