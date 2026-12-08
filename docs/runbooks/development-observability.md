@@ -86,6 +86,13 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 
 The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
+Two API warnings concern story play (`{service_name="game-api"} | severity_text="warn"`; neither carries a story, request or error field):
+
+| API warning | Meaning |
+| ----------- | ------- |
+| `story play attempt start failed; left to the reconciler` | The command was admitted, but the request could not start its Workflow. The Worker's reconciler retries; look for the Worker's `activity` records, and for `story play reconciliation of a row failed`. |
+| `redis connection error` | An API Redis connection failed. It repeats on every reconnect attempt, so count it as an outage in progress, not as separate faults. Live progress hints and previews may stop; reload to read the current state. |
+
 ## Stale, absent, zero and off
 
 | What you see                                       | Meaning                                   |

@@ -15,6 +15,7 @@
   | `game-api` | `request completed`, `request failed` | `requestId`, `method`, `status`, `responseTime` |
   | `game-api` | `api listening` | `port` |
   | `game-api` | `database connection error outside a request`, `api startup failed`, `nest warning`, `nest error` | none |
+  | `game-api` | `redis connection error`, `story play attempt start failed; left to the reconciler` (both warn only) | none |
   | `game-api` | `request exception` (error) | `requestId` (UUIDv4), `status` (integer 500-599), `code` (`internal_error` or a 503 code of `REFUSAL_STATUS`); an invalid field is removed, the record is kept |
   | `game-worker` | `worker starting`, `worker stopped` (info), `worker failed`, `worker diagnostic` (error) | none |
   | `game-worker` | the six role messages in the [Worker README](../../../apps/worker/README.md) (error) | none |

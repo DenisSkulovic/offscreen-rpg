@@ -28,9 +28,10 @@ processors:
     - not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)
     - log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR
     # Each service has its own fixed messages, and some are admitted at one severity only.
-    - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error)$")
+    - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
     - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|worker failed|worker diagnostic|database connection error|redis error|redis connection error|story play opening start failed; left to the reconciler|story play reconciliation of a row failed|story play attempt start failed; left to the reconciler|activity started|activity completed|activity cancelled|activity failed)$")
     - log.body == "request exception" and log.severity_number != SEVERITY_NUMBER_ERROR
+    - resource.attributes["service.name"] == "game-api" and IsMatch(log.body, "^(redis connection error|story play attempt start failed; left to the reconciler)$") and log.severity_number != SEVERITY_NUMBER_WARN
     - resource.attributes["service.name"] == "game-worker" and IsMatch(log.body, "^(worker starting|worker stopped|activity started|activity completed|activity cancelled)$") and log.severity_number != SEVERITY_NUMBER_INFO
     - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|activity started|activity completed|activity cancelled)$") and log.severity_number != SEVERITY_NUMBER_ERROR
     # An activity record with a missing or malformed field is dropped, not repaired. Type checks

@@ -19,6 +19,7 @@ function launchDeps(inspection) {
       inspection,
     },
     { db: {} },
+    undefined,
   );
   return commandDependencies.requireConfigured().deps;
 }

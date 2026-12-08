@@ -6,8 +6,9 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
+import type { Logger } from '@offscreen/observability';
 import { createStreamLimits } from '@offscreen/story-play/progress';
-import { DATABASE } from '../../database-token.js';
+import { DATABASE, LOGGER } from '../../database-token.js';
 import { CommandDependencies } from './command-dependencies.js';
 import { CommandsController } from './commands.controller.js';
 import { EventsController } from './events.controller.js';
@@ -40,6 +41,7 @@ export class StoryPlayModule {
     auth: DynamicModule;
     database: Database;
     runtimeDependencies: StoryRuntimeDependencies;
+    logger: Logger | undefined;
   }): DynamicModule {
     const { runtimeDependencies } = input;
     return {
@@ -55,6 +57,7 @@ export class StoryPlayModule {
         CommandDependencies,
         StoryConnections,
         { provide: DATABASE, useValue: input.database },
+        { provide: LOGGER, useValue: input.logger },
         { provide: STORY_RUNTIME_DEPENDENCIES, useValue: runtimeDependencies },
         {
           provide: STORY_OPERATIONS,

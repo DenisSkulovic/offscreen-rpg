@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { readStoryConfig } from '../dist/src/config/env.schema.js';
 import { sessionStillCurrent } from '../dist/src/modules/auth/auth.guard.js';
@@ -13,7 +14,7 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
 
 /** The real app with a signed-in session and fake package operations. */
-async function withStory(story, run) {
+async function withStory(story, run, { logger } = {}) {
   // `startAdmitted` reads the pending attempt row before it asks Temporal.
   const database = {
     close: async () => {},
@@ -27,6 +28,7 @@ async function withStory(story, run) {
   });
   auth.api.getSession = async () => ({ user: USER, session: { id: 's-1' } });
   const app = await createApp(database, auth, ORIGIN, {
+    logger,
     story: {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
@@ -201,6 +203,45 @@ test('a command delegates once, starts once and a failed start keeps the 202', a
       assert.equal(seen.length, 7);
     },
   );
+});
+
+test('a failed start writes one fixed warning and nothing from the error', async () => {
+  const lines = [];
+  const logger = createLogger(
+    { serviceName: 'game-api' },
+    { write: (line) => lines.push(JSON.parse(line)) },
+  );
+  const started = [];
+  await withStory(
+    {
+      writer: { policy: {} },
+      execution: execution(started, true),
+      operations: { admitDecision: async () => admitted },
+    },
+    async (call) => {
+      assert.equal((await call('PUT', COMMAND, decision)).status, 202);
+    },
+    { logger },
+  );
+  assert.deepEqual(started, [OTHER]);
+
+  const warnings = lines.filter((line) => line.level === 'warn');
+  assert.equal(warnings.length, 1);
+  assert.equal(
+    warnings[0].msg,
+    'story play attempt start failed; left to the reconciler',
+  );
+  // Only what Pino puts on every record: no error, id or other field.
+  assert.deepEqual(
+    Object.keys(warnings[0]).sort(),
+    Object.keys(lines.find((line) => line.msg === 'request completed'))
+      .filter(
+        (key) =>
+          !['requestId', 'responseTime', 'method', 'status'].includes(key),
+      )
+      .sort(),
+  );
+  assert.doesNotMatch(JSON.stringify(lines), /temporal down/);
 });
 
 test('quotes drop the status member and reads map their results', async () => {
