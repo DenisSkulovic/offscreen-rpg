@@ -1,8 +1,11 @@
 import { sql } from 'drizzle-orm';
-import type {
-  LiveExchangeBinding,
-  LiveExchangeReceipt,
-  PreparedWire,
+import {
+  runtimeObservationAuthentic,
+  type LiveExchangeBinding,
+  type LiveExchangeReceipt,
+  type LiveExchangeReceiptBuilder,
+  type LiveReceiptMeasurement,
+  type PreparedWire,
 } from '@offscreen/models/execution';
 import type {
   AttemptBinding,
@@ -182,21 +185,44 @@ export function liveExchangeBindingOf(
   };
 }
 
-/** Live lanes keep supplier finality unqualified: amounts are uncertain, never final charge. */
+/** Live final charges require qualified supplier metadata bound to the same exchange evidence. */
 export function settlementObservationKind(
   policy: Pick<WriterPurposePolicy, 'transport'>,
   evidence: StepEvidence,
+  liveReceipt?: LiveExchangeReceipt,
 ): 'final_charge' | 'uncertain' {
-  if (policy.transport === 'live') return 'uncertain';
-  return evidence.amountLexeme === null ? 'uncertain' : 'final_charge';
+  if (policy.transport !== 'live') {
+    return evidence.amountLexeme === null ? 'uncertain' : 'final_charge';
+  }
+  const classification = liveReceipt?.classification;
+  if (
+    classification?.stage !== 'metadata' ||
+    classification.finality !== 'qualified' ||
+    evidence.providerEffectId === null ||
+    evidence.amountLexeme === null ||
+    classification.providerEffectId !== evidence.providerEffectId ||
+    classification.amountLexeme !== evidence.amountLexeme
+  ) {
+    return 'uncertain';
+  }
+  return 'final_charge';
 }
 
 export function registerObservationOnReceipt(
-  receipt: { registerEvidenceDigest(digest: string): void },
+  receipt: LiveExchangeReceiptBuilder,
   input: ObservationInput,
 ): Observation {
   const observation = buildObservation(input);
-  receipt.registerEvidenceDigest(observation.evidence.evidenceDigest);
+  receipt.commitRuntimeObservation({
+    kind: input.kind,
+    correlation: correlationOf(input.binding),
+    providerEffectId: input.evidence.providerEffectId,
+    amountLexeme: input.evidence.amountLexeme,
+    measurements: observation.evidence.measurements.filter(
+      (measurement): measurement is LiveReceiptMeasurement =>
+        measurement.state === 'known',
+    ),
+  });
   return observation;
 }
 
@@ -226,37 +252,40 @@ export function buildObservation(input: ObservationInput): Observation {
  * stored for that Usage attempt. The caller holds the attempt lock. The live source is
  * the provider adapter's evidence and is not built.
  */
-async function storedBindingCorrelation(
+async function storedAttemptBinding(
   tx: Parameters<TrustedEvidenceSource['authenticate']>[0],
   attemptId: string,
-): Promise<Correlation | undefined> {
+): Promise<AttemptBinding | undefined> {
   const { rows } = await tx.execute<{ binding: AttemptBinding | null }>(sql`
     select input_manifest -> 'binding' as binding from story_play_step
     where usage_attempt_id = ${attemptId}`);
   const binding = rows[0]?.binding;
-  return binding ? correlationOf(binding) : undefined;
+  return binding ?? undefined;
 }
 
 const bindingMatchesReceipt = (
-  correlation: Correlation,
+  stored: AttemptBinding,
   receipt: LiveExchangeBinding,
 ): boolean =>
-  correlation.operationId === receipt.operationId &&
-  correlation.physicalDispatchKey === receipt.physicalDispatchKey &&
-  correlation.logicalAttemptId === receipt.logicalAttemptId &&
-  correlation.executionInvocationId === receipt.executionInvocationId &&
-  correlation.routeId === receipt.routeId &&
-  correlation.issuer === receipt.issuer &&
-  correlation.billingNamespace === receipt.billingNamespace;
+  stored.operationId === receipt.operationId &&
+  stored.physicalDispatchKey === receipt.physicalDispatchKey &&
+  stored.logicalAttemptId === receipt.logicalAttemptId &&
+  stored.execution.executionInvocationId === receipt.executionInvocationId &&
+  stored.routeId === receipt.routeId &&
+  stored.routeVersion === receipt.routeVersion &&
+  stored.priceDigest === receipt.priceDigest &&
+  stored.issuer === receipt.issuer &&
+  stored.billingNamespace === receipt.billingNamespace &&
+  stored.execution.bytesDigest === receipt.wireSha256;
 
 /** Script-only correlation check; never authenticates live final charges. */
 export function scriptedEvidenceSource(): TrustedEvidenceSource {
   return {
     async authenticate(tx, request) {
       if (request.source !== 'runtime') return { ok: false };
-      const stored = await storedBindingCorrelation(tx, request.attemptId);
+      const stored = await storedAttemptBinding(tx, request.attemptId);
       return stored &&
-        usageDigest(stored) === usageDigest(request.correlation)
+        usageDigest(correlationOf(stored)) === usageDigest(request.correlation)
         ? { ok: true }
         : { ok: false };
     },
@@ -270,15 +299,19 @@ export function liveEvidenceSource(
   return {
     async authenticate(tx, request) {
       if (request.source !== 'runtime') return { ok: false };
-      const stored = await storedBindingCorrelation(tx, request.attemptId);
+      const stored = await storedAttemptBinding(tx, request.attemptId);
       if (
         stored === undefined ||
-        usageDigest(stored) !== usageDigest(request.correlation) ||
+        usageDigest(correlationOf(stored)) !== usageDigest(request.correlation) ||
         !bindingMatchesReceipt(stored, receipt.binding)
       ) {
         return { ok: false };
       }
-      return receipt.allowedEvidenceDigests.has(request.evidenceDigest)
+      return runtimeObservationAuthentic(
+        receipt,
+        request.correlation,
+        request.evidenceDigest,
+      )
         ? { ok: true }
         : { ok: false };
     },

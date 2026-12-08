@@ -14,7 +14,11 @@ import {
   registerObservationOnReceipt,
   scriptedEvidenceSource,
 } from '../../src/writing/steps/binding.js';
-import { createLiveExchangeReceipt } from '@offscreen/models/execution';
+import {
+  createLiveExchangeReceipt,
+  type OpenRouterGenerationReceipt,
+} from '@offscreen/models/execution';
+import { settlementObservationKind } from '../../src/writing/steps/binding.js';
 
 // Usage's own parsers and digest, loaded beside the composition entry.
 const load = createRequire(__filename);
@@ -163,6 +167,290 @@ test('the live source authenticates only registered exchange-bound digests', asy
       evidenceDigest: observation.evidence.evidenceDigest,
     }),
     { ok: true },
+  );
+});
+
+const QUALIFIED_METADATA: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }> = {
+  kind: 'ok',
+  generationId: 'gen-1',
+  model: 'model-a',
+  providerName: 'provider-a',
+  totalCostLexeme: '0.01',
+  cancelled: false,
+  finishReason: 'tool_calls',
+  tokens: { prompt: 4, completion: 2 },
+  operationalFinality: 'qualified',
+};
+
+test('live source rejects a qualified charge digest that does not match committed evidence', async () => {
+  const tx = (stored: unknown) =>
+    ({
+      execute: async () => ({ rows: [{ binding: stored }] }),
+    }) as unknown as Tx;
+  const exchange = {
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  };
+  const builder = createLiveExchangeReceipt(exchange)
+    .withIdentity('gen-1')
+    .withMetadata(QUALIFIED_METADATA);
+  registerObservationOnReceipt(builder, {
+    kind: 'final_charge',
+    binding,
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: '0.01',
+      measurements: [
+        { state: 'known', name: 'input_tokens', value: '4' },
+        { state: 'known', name: 'output_tokens', value: '2' },
+      ],
+    },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  const otherCharge = buildObservation({
+    kind: 'final_charge',
+    binding,
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: '9.99',
+      measurements: [
+        { state: 'known', name: 'input_tokens', value: '4' },
+        { state: 'known', name: 'output_tokens', value: '2' },
+      ],
+    },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  assert.deepEqual(
+    await liveEvidenceSource(builder.build()).authenticate(tx(binding), {
+      source: 'runtime',
+      actorId: 'user',
+      attemptId: ID,
+      correlation: correlationOf(binding),
+      evidenceDigest: otherCharge.evidence.evidenceDigest,
+    }),
+    { ok: false },
+  );
+});
+
+test('live source rejects a final-charge digest after only uncertain registration', async () => {
+  const tx = (stored: unknown) =>
+    ({
+      execute: async () => ({ rows: [{ binding: stored }] }),
+    }) as unknown as Tx;
+  const exchange = {
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  };
+  const builder = createLiveExchangeReceipt(exchange)
+    .withIdentity('gen-1')
+    .withMetadata(QUALIFIED_METADATA);
+  registerObservationOnReceipt(builder, {
+    kind: 'uncertain',
+    binding,
+    evidence: { providerEffectId: 'gen-1', amountLexeme: null, measurements: [] },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  const forgedFinal = buildObservation({
+    kind: 'final_charge',
+    binding,
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: '0.01',
+      measurements: [
+        { state: 'known', name: 'input_tokens', value: '4' },
+        { state: 'known', name: 'output_tokens', value: '2' },
+      ],
+    },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  assert.deepEqual(
+    await liveEvidenceSource(builder.build()).authenticate(tx(binding), {
+      source: 'runtime',
+      actorId: 'user',
+      attemptId: ID,
+      correlation: correlationOf(binding),
+      evidenceDigest: forgedFinal.evidence.evidenceDigest,
+    }),
+    { ok: false },
+  );
+});
+
+test('live source rejects a fabricated final-charge digest without runtime observation commitment', async () => {
+  const tx = (stored: unknown) =>
+    ({
+      execute: async () => ({ rows: [{ binding: stored }] }),
+    }) as unknown as Tx;
+  const exchange = {
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  };
+  const receipt = createLiveExchangeReceipt(exchange)
+    .withIdentity('gen-1')
+    .withMetadata(QUALIFIED_METADATA)
+    .build();
+  const forged = buildObservation({
+    kind: 'final_charge',
+    binding,
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: '9.99',
+      measurements: [],
+    },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  assert.deepEqual(
+    await liveEvidenceSource(receipt).authenticate(tx(binding), {
+      source: 'runtime',
+      actorId: 'user',
+      attemptId: ID,
+      correlation: correlationOf(binding),
+      evidenceDigest: forged.evidence.evidenceDigest,
+    }),
+    { ok: false },
+  );
+});
+
+test('live final charge requires qualified supplier metadata on the receipt', () => {
+  const exchange = {
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  };
+  const builder = createLiveExchangeReceipt(exchange)
+    .withIdentity('gen-1')
+    .withMetadata(QUALIFIED_METADATA);
+  const evidence = {
+    providerEffectId: 'gen-1',
+    amountLexeme: '0.01',
+    measurements: [
+      { state: 'known' as const, name: 'input_tokens', value: '4' },
+      { state: 'known' as const, name: 'output_tokens', value: '2' },
+    ],
+  };
+  assert.equal(
+    settlementObservationKind({ transport: 'live' }, evidence, builder.build()),
+    'final_charge',
+  );
+  assert.throws(
+    () =>
+      registerObservationOnReceipt(builder, {
+        kind: 'final_charge',
+        binding,
+        evidence: { ...evidence, amountLexeme: '0.02' },
+        actorId: 'user',
+        source: 'runtime',
+        observedAt: '2028-01-01T00:00:00.000Z',
+      }),
+    /must match qualified supplier receipt/,
+  );
+  const observation = registerObservationOnReceipt(builder, {
+    kind: 'final_charge',
+    binding,
+    evidence,
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  assert.equal(observation.kind, 'final_charge');
+  assert.equal(observation.evidence.final, true);
+});
+
+test('the live source rejects a mismatched wire or route revision', async () => {
+  const tx = (stored: unknown) =>
+    ({
+      execute: async () => ({ rows: [{ binding: stored }] }),
+    }) as unknown as Tx;
+  const observation = registerObservationOnReceipt(
+    createLiveExchangeReceipt({
+      operationId: binding.operationId,
+      physicalDispatchKey: binding.physicalDispatchKey,
+      logicalAttemptId: binding.logicalAttemptId,
+      executionInvocationId: binding.execution.executionInvocationId,
+      routeId: binding.routeId,
+      routeVersion: 'other',
+      issuer: binding.issuer,
+      billingNamespace: binding.billingNamespace,
+      priceDigest: binding.priceDigest,
+      wireSha256: quote.wireDigest,
+      wireSize: 100,
+    }),
+    {
+      kind: 'uncertain',
+      binding,
+      evidence: { providerEffectId: 'gen-1', amountLexeme: null, measurements: [] },
+      actorId: 'user',
+      source: 'runtime',
+      observedAt: '2028-01-01T00:00:00.000Z',
+    },
+  );
+  assert.deepEqual(
+    await liveEvidenceSource(
+      createLiveExchangeReceipt({
+        operationId: binding.operationId,
+        physicalDispatchKey: binding.physicalDispatchKey,
+        logicalAttemptId: binding.logicalAttemptId,
+        executionInvocationId: binding.execution.executionInvocationId,
+        routeId: binding.routeId,
+        routeVersion: 'other',
+        issuer: binding.issuer,
+        billingNamespace: binding.billingNamespace,
+        priceDigest: binding.priceDigest,
+        wireSha256: quote.wireDigest,
+        wireSize: 100,
+      }).build(),
+    ).authenticate(tx(binding), {
+      source: 'runtime',
+      actorId: 'user',
+      attemptId: ID,
+      correlation: correlationOf(binding),
+      evidenceDigest: observation.evidence.evidenceDigest,
+    }),
+    { ok: false },
   );
 });
 

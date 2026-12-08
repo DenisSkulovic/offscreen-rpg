@@ -424,6 +424,14 @@ case "$action" in
         pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
         load_role migrate
         exec node "$ROOT/infra/development/activate-live-lane.mjs" ;;
+      reconcile-held-openrouter-generation)
+        [ "$#" -ge 1 ] || refuse "usage: dev.sh play reconcile-held-openrouter-generation --generation-id <id> [--confirm] [--command-id <uuid>]"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "held-generation reconciliation requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/models' --filter='@offscreen/usage'
+        load_role migrate
+        exec node "$ROOT/infra/development/reconcile-held-openrouter-generation.mjs" "$@" ;;
       grant-mission-permission)
         [ "$#" -ge 1 ] || refuse "usage: dev.sh play grant-mission-permission <begin|diagnostic|continuation> ... [--expires <iso>]"
         [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
@@ -452,7 +460,7 @@ case "$action" in
         ) &
         cd "$ROOT/apps/worker"
         exec node dist/main.js ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|grant-mission-permission ...|mission-digest ...|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
     esac ;;
   admin)
     sub="${1:-}"

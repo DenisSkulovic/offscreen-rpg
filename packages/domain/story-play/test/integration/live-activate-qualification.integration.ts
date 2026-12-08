@@ -280,7 +280,7 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
     quoteDigest: canonicalDigest(quote),
     deadline: new Date(Date.now() + 10 * 60_000).toISOString(),
   };
-  const oversized: Quote = { ...quote, boundMicrousd: '11' };
+  const oversized: Quote = { ...quote, boundMicrousd: '600000' };
   const oversizedBinding: AttemptBinding = {
     ...binding,
     physicalDispatchKey: `phys-oversize-${admitted.attemptId}`,
