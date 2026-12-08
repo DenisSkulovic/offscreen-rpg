@@ -128,6 +128,7 @@ test('the workbench environments keep the preload, trust one certificate and add
     NODE_ENV: 'development',
     API_INTERNAL_URL: 'https://127.0.0.1:4000',
     OFFSCREEN_DEV_WORKBENCH: '1',
+    OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK: '1',
   });
   for (const name of [
     'DEV_INSPECTORS',
@@ -223,6 +224,68 @@ test('the preload refuses a non-loopback fetch and socket, records them and appl
       },
     );
     assert.equal(aliased.status, 0, aliased.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('only the exact Next version check is answered locally; the guard still refuses the rest', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'egress-'));
+  try {
+    const check = 'https://registry.npmjs.org/-/package/next/dist-tags';
+    const run = (answer) => {
+      const log = join(dir, `egress-${answer}.log`);
+      writeFileSync(log, '');
+      const script = `
+        const url = '${check}';
+        const tried = async (target, init) => {
+          try { return await (await fetch(target, init)).json(); }
+          catch { return 'refused'; }
+        };
+        console.log(JSON.stringify([
+          await tried(url),
+          await tried(url, { method: 'POST' }),
+          await tried(url + '?x=1'),
+          await tried('https://registry.npmjs.org/next'),
+        ]));
+      `;
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--import',
+          pathToFileURL(join(here, 'egress-guard.ts')).href,
+          '--input-type=module',
+          '-e',
+          script,
+        ],
+        {
+          env: {
+            PATH: process.env.PATH,
+            OFFSCREEN_E2E_EGRESS_LOG: log,
+            ...(answer && { OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK: '1' }),
+          },
+          timeout: 20_000,
+          encoding: 'utf8',
+        },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      return {
+        answers: JSON.parse(result.stdout),
+        refused: readFileSync(log, 'utf8').trim().split('\n').length,
+      };
+    };
+    const refused = ['refused', 'refused', 'refused'];
+
+    const workbench = run(true);
+    const [local, ...others] = workbench.answers;
+    assert.equal(local.latest, local.canary);
+    assert.match(local.latest, /^\d+\.\d+\.\d+/);
+    assert.deepEqual(others, refused);
+    assert.equal(workbench.refused, 3);
+
+    const ordinary = run(false);
+    assert.deepEqual(ordinary.answers, ['refused', ...refused]);
+    assert.equal(ordinary.refused, 4);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

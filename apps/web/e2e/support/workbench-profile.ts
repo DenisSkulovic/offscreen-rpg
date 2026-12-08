@@ -63,6 +63,7 @@ export function toWorkbenchEnvs(
     NODE_ENV: 'development',
     API_INTERNAL_URL: input.apiOrigin,
     OFFSCREEN_DEV_WORKBENCH: '1',
+    OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK: '1',
   };
   delete web['OFFSCREEN_E2E_HOST_ALIAS'];
   return {

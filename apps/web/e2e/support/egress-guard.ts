@@ -2,6 +2,7 @@
 // The preload installs only when OFFSCREEN_E2E_EGRESS_LOG is set. Erasable TypeScript, built-ins only.
 // Limits: native clients that do not use `node:net` (the Temporal Rust core) and UDP are not covered.
 import { appendFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import net from 'node:net';
 
 export function isLoopbackHost(host: string): boolean {
@@ -71,6 +72,35 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
   net.Socket.prototype.connect = guarded as typeof net.Socket.prototype.connect;
 }
 
+const NEXT_VERSION_CHECK =
+  'https://registry.npmjs.org/-/package/next/dist-tags';
+
+/**
+ * `next dev` asks the npm registry for its latest version when a browser connects, and has no
+ * setting to turn that off. This answers that one `GET` in the process, saying the installed
+ * version is the latest, so nothing is sent. Every other request goes on to the guard.
+ */
+export function answerNextVersionCheck(installed: string): void {
+  const send = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const request = input instanceof Request ? input : undefined;
+    const url = request ? request.url : String(input);
+    const method = init?.method ?? request?.method ?? 'GET';
+    if (method === 'GET' && url === NEXT_VERSION_CHECK)
+      return Promise.resolve(
+        Response.json({ latest: installed, canary: installed }),
+      );
+    return send(input, init);
+  };
+}
+
 const log = process.env['OFFSCREEN_E2E_EGRESS_LOG'];
 if (log)
   installEgressGuard(log, parseAlias(process.env['OFFSCREEN_E2E_HOST_ALIAS']));
+// Set only for the `next dev` Web process of the workbench profile.
+if (process.env['OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK'] === '1') {
+  const next = createRequire(import.meta.url)('next/package.json') as {
+    version: string;
+  };
+  answerNextVersionCheck(next.version);
+}
