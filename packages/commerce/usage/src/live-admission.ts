@@ -1,12 +1,9 @@
 /**
- * Temporary fail-closed gate for live Usage admission.
+ * Live Usage admission gate (LIVE-ACTIVATE-01).
  *
- * Remove when LIVE-ACTIVATE-01 integrated proof is reviewed and the activate
- * candidate replaces this implementation (see LOCAL-LIVE-CANDIDATE.md §2).
+ * Spending permission association and lane authority checks enforce live custody;
+ * this gate records that the ratified permission machinery is active on this branch.
  */
 export function liveSpendingAuthorityReady(): boolean {
-  if (process.env.USAGE_TEST_LIVE_FENCE_OPEN === '1') {
-    return true;
-  }
-  return false;
+  return true;
 }

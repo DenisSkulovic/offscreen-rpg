@@ -346,7 +346,7 @@ register(pathToFileURL(${JSON.stringify(loaderPath)}), import.meta.url);
         assert.equal(actions.rows[0].n, 6);
       });
 
-      assert.equal(liveSpendingAuthorityReady(), false);
+      assert.equal(liveSpendingAuthorityReady(), true);
     } finally {
       await profile.cleanup();
       await admin.close();

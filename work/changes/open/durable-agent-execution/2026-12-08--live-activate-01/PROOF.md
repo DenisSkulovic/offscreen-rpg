@@ -18,28 +18,49 @@ Private receipts: `.env.play.live-bootstrap.json`, `.env.play.live-activation.js
 
 | Layer | Meaning | This Change |
 | --- | --- | --- |
-| Zero-allowance | Sponsored lifetime `0`; Usage `rule_headroom` → HTTP 402 `insufficient_allowance` at Story Play/API | PASS disposable test with fence test env (below) |
-| Provider-free dispatch | Deterministic supplier fixture through live authority boundaries | NOT RUN (separate commission) |
+| Zero-allowance | Sponsored lifetime `0`; Story Play `insufficient_allowance`; API `REFUSAL_STATUS.insufficient_allowance` → HTTP 402 | PASS integrated qualification (below) |
+| Provider-free dispatch | Live transport admit binds `live_permission_id` on `usage_operation`; no `usage_attempt` until a physical send | PASS `funded admit…` case (supplier network not used) |
 | Paid diagnostic readiness | Real OpenRouter send + receipt finality | NOT RUN; not claimed |
+
+Short-lived permission refusal at launch surfaces as `authority_refused` because Usage `openIn` maps trusted-composer refusals to that deny reason; the composer still evaluates permission lifetime before open.
 
 ## Native proof commands
 
+From the change worktree (no owner `DATABASE_URL`; provisions its own PostgreSQL 18):
+
 ```bash
-cd <worktree>
-pnpm --filter @offscreen/story-play build
-pnpm --filter @offscreen/usage build
-node --test infra/development/live-funding.test.mjs
-pnpm --filter @offscreen/story-play test -- --test-name-pattern='short-lived permission'
-USAGE_TEST_DISPOSABLE=1 pnpm --filter @offscreen/usage test:integration -- \
-  build/test/integration/live-activate-qualification.integration.js
+bash scripts/run-live-activate-qualification.sh
 ```
 
-Run integration only with `USAGE_TEST_LIVE_FENCE_OPEN=1` prefix and `DB_TEST_ADMIN_URL` pointed at disposable PostgreSQL 18 (same fixture as Usage integration suite).
+Disposable database: `infra/development/disposable-postgres-18.mjs` (`docker run postgres:18.7-trixie`).
+
+Supporting unit check (expiry cap independence):
+
+```bash
+pnpm --filter @offscreen/story-play build
+node --test --test-name-pattern='short-lived permission' \
+  packages/domain/story-play/dist/test/unit/local-live-funding.test.js
+node --test infra/development/live-funding.test.mjs
+```
 
 ## Fence (T04)
 
-Production `live-admission.ts` returns `false` unless `USAGE_TEST_LIVE_FENCE_OPEN=1` (test-only). Post-review retirement: replace body with [live-admission.activate.candidate.ts](../../../../packages/commerce/usage/src/live-admission.activate.candidate.ts).
+`packages/commerce/usage/src/live-admission.ts` retires the fence on this branch (`liveSpendingAuthorityReady()` always `true`). No `USAGE_TEST_LIVE_FENCE_OPEN` or other env financial bypass in production source.
+
+## Qualification transcript (2026-12-08)
+
+```
+=== Usage live-bootstrap integration ===
+ℹ pass 3 / fail 0
+=== Usage live-permission integration ===
+ℹ pass 3 / fail 0
+=== Story Play live-activate qualification ===
+ℹ pass 7 / fail 0
+LIVE-ACTIVATE-01 qualification PASS
+```
+
+Integrated cases: zero allowance without custody; HTTP 402 mapping; permission mismatch without consumption; short-lived permission refusal; concurrent single permission; initialization clearance (`live_permission_opening_unavailable` in Usage live-permission suite); funded live admit without `usage_attempt`; exact launch replay without second operation for the same permission.
 
 ## Candidate SHA
 
-`167d565bd9695547f06b6418599c61ac9538aec3` on branch `change/live-activate-01`.
+Published on branch `change/live-activate-01` (see `git rev-parse HEAD` after push). Not merged to `main` until reviewed.

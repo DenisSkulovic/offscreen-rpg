@@ -221,6 +221,6 @@ test('manifest authority refuses commands outside the approved digest set', asyn
   assert.equal(result.status, 'denied');
 });
 
-test('live admission stays fenced without spending authority', () => {
-  assert.equal(liveSpendingAuthorityReady(), false);
+test('live spending authority is ready after LIVE-ACTIVATE-01 fence retirement', () => {
+  assert.equal(liveSpendingAuthorityReady(), true);
 });

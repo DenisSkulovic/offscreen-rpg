@@ -14,8 +14,8 @@
 
 - Operator commands: `pnpm dev:play activate-live-lane`, `pnpm dev:play grant-mission-permission`
 - Independent sponsorship and permission expiry validation; short-lived permissions allowed
-- Disposable qualification with `USAGE_TEST_LIVE_FENCE_OPEN=1` (production fence remains closed)
-- Fence-removal candidate in `live-admission.activate.candidate.ts` (not wired)
+- Disposable PostgreSQL 18 qualification via `scripts/run-live-activate-qualification.sh` (no owner DB)
+- Live spending fence retired in `live-admission.ts` on this branch pending review (not merged)
 
 ## Exclusions
 

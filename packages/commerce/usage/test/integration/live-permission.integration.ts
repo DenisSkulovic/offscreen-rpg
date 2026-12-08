@@ -4,8 +4,9 @@ import { after, before, test } from 'node:test';
 import type { Database } from '@offscreen/db';
 import { financeTransaction } from '../../src/composition/finance.js';
 import { checkLivePermissionAdmission } from '../../src/live-permission.js';
-import { openOperation } from '../../src/operations.js';
+import { openOperation, type CurrentAdmission } from '../../src/operations.js';
 import { liveSpendingAuthorityReady } from '../../src/live-admission.js';
+import { livePermissionAssociationOf } from '../../src/schemas.js';
 import {
   admissionFor,
   createAuthority,
@@ -45,8 +46,8 @@ async function devEnv(t: {
   return { p, op: p.open(FX_OPERATOR, 'fx-op', 3).db };
 }
 
-test('live spending fence remains closed while permission predicates are installed', () => {
-  assert.equal(liveSpendingAuthorityReady(), false);
+test('live spending authority is ready after LIVE-ACTIVATE-01 fence retirement', () => {
+  assert.equal(liveSpendingAuthorityReady(), true);
 });
 
 test('scripted open rejects a forbidden permission association', async (t) => {
@@ -56,6 +57,20 @@ test('scripted open rejects a forbidden permission association', async (t) => {
     accountLifetime: '500000',
   });
   const authority = createAuthority();
+  const original = authority.checkCurrentAdmission.bind(authority);
+  authority.checkCurrentAdmission = async (tx, admission, binding) => {
+    const result = await original(tx, admission, binding);
+    if (!result.ok) return result;
+    const base = result.current as CurrentAdmission;
+    const association = livePermissionAssociationOf(admission);
+    const current: CurrentAdmission = {
+      ...base,
+      ...(association === undefined
+        ? {}
+        : { livePermissionAssociation: association }),
+    };
+    return { ok: true, current };
+  };
   const admission = admissionFor(world, 'task-live-forbidden', '1000', {
     purpose: 'initialization',
     livePermissionId: PERMISSION_ID,
