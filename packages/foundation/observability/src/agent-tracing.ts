@@ -1,5 +1,6 @@
 import {
   type Context,
+  isSpanContextValid,
   SpanKind,
   SpanStatusCode,
   type Tracer,
@@ -35,18 +36,19 @@ export interface StartAgentTracingOptions {
 
 const SCOPE_NAME = 'offscreen-agent-metadata';
 
-const SPAN_NAMES = new Set([
-  'story.bind',
-  'story.generate',
-  'story.tool',
-  'story.seal',
-  'story.close',
-  'story.publish',
-  'story.recover',
-  'story.release',
-  'story.abandon',
-  'story.opening',
-  'story.reconcile',
+// Admitted span names, each with the one OpenInference kind it may carry.
+const SPAN_KIND_BY_NAME = new Map([
+  ['story.bind', 'CHAIN'],
+  ['story.generate', 'LLM'],
+  ['story.tool', 'TOOL'],
+  ['story.seal', 'TOOL'],
+  ['story.close', 'CHAIN'],
+  ['story.publish', 'CHAIN'],
+  ['story.recover', 'CHAIN'],
+  ['story.release', 'CHAIN'],
+  ['story.abandon', 'CHAIN'],
+  ['story.opening', 'CHAIN'],
+  ['story.reconcile', 'CHAIN'],
 ]);
 
 const OUTCOMES = new Set([
@@ -70,30 +72,19 @@ const OUTCOMES = new Set([
 
 const COVERAGE_VALUES = new Set(['partial', 'observed']);
 
-const OPENINFERENCE_KIND_BY_NAME: Record<string, string> = {
-  'story.generate': 'LLM',
-  'story.tool': 'TOOL',
-  'story.seal': 'TOOL',
-};
-
 const RESOURCE_ATTRS = {
   'service.name': 'game-worker',
   'openinference.project.name': 'offscreen-development',
 } as const;
 
-const ALLOWED_ATTRIBUTE_KEYS = new Set([
-  'openinference.span.kind',
-  'offscreen.attempt_id',
-  'offscreen.step_ordinal',
-  'offscreen.try',
-  'offscreen.outcome',
-  'offscreen.coverage',
-  'offscreen.input_tokens',
-  'offscreen.output_tokens',
+const ALLOWED_SCOPE_KEYS = new Set([
+  'name',
+  'version',
+  'schemaUrl',
+  'attributes',
+  'droppedAttributesCount',
 ]);
 
-const TRACE_ID = /^[0-9a-f]{32}$/;
-const SPAN_ID = /^[0-9a-f]{16}$/;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -108,6 +99,15 @@ const BATCH_OPTIONS = {
 } as const;
 
 const EXPORT_TIMEOUT_MS = 3000;
+
+type SerializableScope = {
+  readonly name?: string;
+  readonly version?: string;
+  readonly schemaUrl?: string;
+  readonly attributes?: Readonly<Record<string, unknown>>;
+  readonly droppedAttributesCount?: number;
+  readonly [extra: string]: unknown;
+};
 
 function isHrTime(value: unknown): value is [number, number] {
   if (!Array.isArray(value) || value.length !== 2) {
@@ -146,11 +146,10 @@ function isValidSpanContext(
   if (context === undefined) {
     return true;
   }
-  if (
-    !TRACE_ID.test(context.traceId) ||
-    !SPAN_ID.test(context.spanId) ||
-    (context.traceFlags !== 0 && context.traceFlags !== 1)
-  ) {
+  if (!isSpanContextValid(context)) {
+    return false;
+  }
+  if (context.traceFlags !== 0 && context.traceFlags !== 1) {
     return false;
   }
   if (context.isRemote !== undefined && typeof context.isRemote !== 'boolean') {
@@ -178,21 +177,49 @@ function isExactResource(span: ReadableSpan): boolean {
   );
 }
 
+function scopeHasUnexpectedFields(scope: SerializableScope): boolean {
+  for (const key of Object.keys(scope)) {
+    if (!ALLOWED_SCOPE_KEYS.has(key)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function scopeHasNonemptyAttributes(
+  attributes: Readonly<Record<string, unknown>> | undefined,
+): boolean {
+  if (attributes === undefined) {
+    return false;
+  }
+  return Object.keys(attributes).length > 0;
+}
+
 function isExactScope(span: ReadableSpan): boolean {
-  const scope = span.instrumentationScope;
-  return (
-    scope.name === SCOPE_NAME &&
-    scope.version === undefined &&
-    scope.schemaUrl === undefined
-  );
+  const scope = span.instrumentationScope as SerializableScope;
+  if (scopeHasUnexpectedFields(scope)) {
+    return false;
+  }
+  if (scope.name !== SCOPE_NAME) {
+    return false;
+  }
+  if (scope.version !== undefined || scope.schemaUrl !== undefined) {
+    return false;
+  }
+  if (scopeHasNonemptyAttributes(scope.attributes)) {
+    return false;
+  }
+  if (
+    scope.droppedAttributesCount !== undefined &&
+    scope.droppedAttributesCount !== 0
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function isValidOpenInferenceKind(name: string, value: unknown): boolean {
-  if (typeof value !== 'string') {
-    return false;
-  }
-  const expected = OPENINFERENCE_KIND_BY_NAME[name] ?? 'CHAIN';
-  return value === expected;
+  return typeof value === 'string' && value === SPAN_KIND_BY_NAME.get(name);
 }
 
 function isValidAttemptId(value: unknown): boolean {
@@ -224,9 +251,6 @@ function isValidAttributes(name: string, span: ReadableSpan): boolean {
     return false;
   }
   for (const key of keys) {
-    if (!ALLOWED_ATTRIBUTE_KEYS.has(key)) {
-      return false;
-    }
     const value = attributes[key];
     switch (key) {
       case 'openinference.span.kind':
@@ -272,7 +296,7 @@ export function isAdmittedSpan(span: ReadableSpan): boolean {
   if (!span.ended) {
     return false;
   }
-  if (!SPAN_NAMES.has(span.name)) {
+  if (!SPAN_KIND_BY_NAME.has(span.name)) {
     return false;
   }
   if (span.kind !== SpanKind.INTERNAL) {
@@ -284,11 +308,7 @@ export function isAdmittedSpan(span: ReadableSpan): boolean {
   if (!isValidSpanContext(span.parentSpanContext)) {
     return false;
   }
-  if (
-    !isHrTime(span.startTime) ||
-    !isHrTime(span.endTime) ||
-    !isHrTime(span.duration)
-  ) {
+  if (!isHrTime(span.startTime) || !isHrTime(span.endTime)) {
     return false;
   }
   if (!hrTimeGte(span.endTime, span.startTime)) {
@@ -385,23 +405,33 @@ class AdmissionSpanProcessor implements SpanProcessor {
     return this.rejected;
   }
 
+  private noteRejected(): void {
+    this.rejected += 1;
+    if (!this.reportedFirstRejection) {
+      this.reportedFirstRejection = true;
+      reportDiagnostic(this.onDiagnostic, 'agent_tracing_span_rejected');
+    }
+  }
+
   onStart(span: Span, parentContext: Context): void {
     this.downstream.onStart(span, parentContext);
   }
 
   onEnd(span: ReadableSpan): void {
+    let admitted: boolean;
     try {
-      if (isAdmittedSpan(span)) {
-        this.downstream.onEnd(span);
-        return;
-      }
-      this.rejected += 1;
-      if (!this.reportedFirstRejection) {
-        this.reportedFirstRejection = true;
-        reportDiagnostic(this.onDiagnostic, 'agent_tracing_span_rejected');
-      }
+      admitted = isAdmittedSpan(span);
     } catch {
-      // policy or diagnostic failure drops the span
+      admitted = false;
+    }
+    if (!admitted) {
+      this.noteRejected();
+      return;
+    }
+    try {
+      this.downstream.onEnd(span);
+    } catch {
+      // exporter or queue failure must not affect callers
     }
   }
 

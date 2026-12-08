@@ -4,14 +4,8 @@ Source checks have run ([built result](#built-result-2026-12-09)); the behavior 
 
 ## Built result 2026-12-09
 
-Offline, on this branch: Observability build and unit 24/24; Models build, typecheck, unit 143/143, step-invoker 18/18, step-invoker-tracing 7/7, generation 31/31, agent-turn 46/46. The zero-span `prepareWire` case fails when suppression is removed from the built file. NOT RUN: real OTLP send to Phoenix, UI, byte ceiling, load.
+Offline, on this branch, after the [built-result review](BUILT-REVIEW.md) corrections: Observability build and unit 25/25; Models build, step-invoker 18/18, step-invoker-tracing 7/7. Unchanged since the first built result and not rerun: Models typecheck, unit 143/143, generation 31/31, agent-turn 46/46. The zero-span `prepareWire` case failed when suppression was removed from the built file (first built result). NOT RUN: real OTLP send to Phoenix, UI, byte ceiling, load.
 
-Footprint: tracer 480 lines, its test 569, fixture test 481, `step-invoker.ts` re-indented around one `context.with`.
+Footprint: tracer 510 lines (480 before the corrections; the stricter scope check is longer than the duplicate validation removed).
 
-**For the independent review, necessity and readability** (the estimate was ~100–250 code lines; the author side has not simplified anything):
-
-- `agent-tracing.ts` is about twice the estimate. Most of it is `isAdmittedSpan` and its helpers.
-- Is checking times, duration, span context, trace state, resource and scope shape worth it, when the same file creates the provider, resource and tracer? Several cases can only be produced by hand-built span objects.
-- `ALLOWED_ATTRIBUTE_KEYS` and the `switch` in `isValidAttributes` list the same keys twice; one key-to-check table may read better.
-- Is the 569-line test proportionate to what it protects?
-- OBS-03 T01 extends the same attribute list, so settle the shape before it is built.
+Corrected: H01 (scope fields, attributes and dropped count are rejected), M01 (one name-to-kind map, one `switch` for attribute keys, native span context check, no duration check), M02 (a throwing policy check counts as a rejection; overflow and Authorization header assertions), L01 (fixture checks scope and trace-state surfaces). M03 stays with OBS-03 and the Observability README. Awaiting focused independent confirmation.

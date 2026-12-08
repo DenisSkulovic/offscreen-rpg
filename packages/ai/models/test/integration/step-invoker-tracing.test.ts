@@ -217,23 +217,67 @@ function dropReasoningMiddleware(): LanguageModelV4Middleware {
   };
 }
 
+function serializeTraceState(
+  traceState: ReturnType<ReadableSpan['spanContext']>['traceState'],
+): string | undefined {
+  if (traceState === undefined) {
+    return undefined;
+  }
+  try {
+    const serialized = traceState.serialize();
+    return serialized.length > 0 ? serialized : undefined;
+  } catch {
+    return '(unreadable)';
+  }
+}
+
 function serializedSpanSurfaces(spans: ReadableSpan[]): string {
   return spans
-    .map((span) =>
-      JSON.stringify({
+    .map((span) => {
+      const scope = span.instrumentationScope as {
+        name: string;
+        version?: string;
+        schemaUrl?: string;
+        attributes?: Readonly<Record<string, unknown>>;
+        droppedAttributesCount?: number;
+      };
+      const spanContext = span.spanContext();
+      return JSON.stringify({
         name: span.name,
         kind: span.kind,
         attributes: span.attributes,
         resource: span.resource.attributes,
         scope: {
-          name: span.instrumentationScope.name,
-          version: span.instrumentationScope.version,
+          name: scope.name,
+          version: scope.version,
+          schemaUrl: scope.schemaUrl,
+          attributes: scope.attributes,
+          droppedAttributesCount: scope.droppedAttributesCount,
         },
+        spanContext: {
+          traceId: spanContext.traceId,
+          spanId: spanContext.spanId,
+          traceFlags: spanContext.traceFlags,
+          isRemote: spanContext.isRemote,
+          traceState: serializeTraceState(spanContext.traceState),
+        },
+        parentSpanContext:
+          span.parentSpanContext === undefined
+            ? undefined
+            : {
+                traceId: span.parentSpanContext.traceId,
+                spanId: span.parentSpanContext.spanId,
+                traceFlags: span.parentSpanContext.traceFlags,
+                isRemote: span.parentSpanContext.isRemote,
+                traceState: serializeTraceState(
+                  span.parentSpanContext.traceState,
+                ),
+              },
         status: span.status,
         events: span.events,
         links: span.links,
-      }),
-    )
+      });
+    })
     .join('\n');
 }
 

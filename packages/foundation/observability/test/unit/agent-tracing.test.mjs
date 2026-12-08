@@ -9,6 +9,11 @@ import {
   trace,
 } from '@opentelemetry/api';
 import { resourceFromAttributes } from '@opentelemetry/resources';
+import {
+  BasicTracerProvider,
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+} from '@opentelemetry/sdk-trace-base';
 import { test } from 'node:test';
 import { isAdmittedSpan, startAgentTracing } from '../../dist/agent-tracing.js';
 const SCOPE = 'offscreen-agent-metadata';
@@ -178,9 +183,34 @@ test('isAdmittedSpan accepts the complete expected span shape', () => {
   assert.equal(isAdmittedSpan(makeReadableSpan()), true);
 });
 
+test('isAdmittedSpan rejects scope extensions on an SDK-shaped readable span', async () => {
+  const exporter = new InMemorySpanExporter();
+  const provider = new BasicTracerProvider({
+    resource: RESOURCE,
+    spanProcessors: [new SimpleSpanProcessor(exporter)],
+  });
+  const tracer = provider.getTracer(SCOPE);
+  const span = tracer.startSpan('story.generate', { kind: SpanKind.INTERNAL });
+  span.setAttributes(validAttributes('story.generate'));
+  span.end();
+  const finishedBeforeShutdown = exporter.getFinishedSpans();
+  await provider.shutdown();
+  const [readable] = finishedBeforeShutdown;
+  assert.ok(readable);
+  assert.equal(isAdmittedSpan(readable), true);
+  // This scope object belongs to the local provider above and nothing else.
+  const scope = readable.instrumentationScope;
+  scope.attributes = { sentinel: 'SCOPE_ATTR_SENTINEL_7f3a' };
+  assert.equal(isAdmittedSpan(readable), false);
+  delete scope.attributes;
+  scope.droppedAttributesCount = 1;
+  assert.equal(isAdmittedSpan(readable), false);
+});
+
 test('isAdmittedSpan rejects sentinel and unknown fields one at a time', () => {
   const sentinels = [
     () => makeReadableSpan({ name: 'story.unknown' }),
+    () => makeReadableSpan({ name: 'toString' }),
     () => makeReadableSpan({ kind: SpanKind.CLIENT }),
     () =>
       makeReadableSpan({
@@ -200,6 +230,24 @@ test('isAdmittedSpan rejects sentinel and unknown fields one at a time', () => {
     () =>
       makeReadableSpan({
         instrumentationScope: { name: SCOPE, version: '1.0.0' },
+      }),
+    () =>
+      makeReadableSpan({
+        instrumentationScope: {
+          name: SCOPE,
+          attributes: { sentinel: 'SCOPE_ATTR_SENTINEL_7f3a' },
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        instrumentationScope: { name: SCOPE, droppedAttributesCount: 1 },
+      }),
+    () =>
+      makeReadableSpan({
+        instrumentationScope: {
+          name: SCOPE,
+          unexpectedScopeField: 'sentinel',
+        },
       }),
     () =>
       makeReadableSpan({
@@ -251,6 +299,7 @@ test('tracer forwards only admitted spans to the loopback collector', async () =
   const exports = [];
   const collector = await listenLoopbackCollector((request, response) => {
     if (request.method === 'POST' && request.url === '/v1/traces') {
+      assert.equal(request.headers.authorization, 'Bearer local-test-key');
       const chunks = [];
       request.on('data', (chunk) => chunks.push(chunk));
       request.on('end', () => {
@@ -358,6 +407,10 @@ test('queue overflow drops spans without policy rejection', async () => {
   await collector.close();
 
   const exportedNameCount = countSubstringInExports(exports, spanName);
+  assert.ok(
+    exportedNameCount > 0,
+    'expected at least one admitted span exported',
+  );
   assert.ok(exportedNameCount < 400);
   assert.equal(tracing.rejectedSpanCount(), 0);
 });
