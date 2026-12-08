@@ -123,9 +123,9 @@ All commands, including `ps`, `logs` and `stop`, refuse before changing anything
 - wrong or unaccepted Docker context or engine;
 - foreign, duplicate or ambiguous container, volume or network, or an extra holder or attachment;
 - unexpected image, user, port, mount or mount destination;
-- a mounted source file that is missing or replaced, or missing port metadata or group lock.
+- a mounted source file that is missing, mounted from another path, or (where Docker reports an inode) replaced; or missing port metadata or group lock.
 
-Replacement includes rewriting a mounted configuration, dashboard, certificate or password file by rename, which `git checkout` or a pull can do; see [bind-source identity](development.md#docker-engine-and-bind-source-identity-wsl2-and-docker-desktop). This refusal is intentional and there is no recovery command. Preserve the named volumes and the identity files, and ask the owner to authorize recovery of exactly your own resources.
+What identifies a mounted file depends on how Docker reports it; see [bind-source identity](development.md#docker-engine-and-bind-source-identity-wsl2-and-docker-desktop). For a `\\wsl.localhost\...` source, which Docker Desktop reports here, the exact path identifies it, so a file rewritten at that path (by `git checkout` or a pull) is accepted and the container may keep the old content until recreated. Certificates, keys and passwords are still content-checked at activation. A refusal is intentional and there is no recovery command. Preserve the named volumes and the identity files, and ask the owner to authorize recovery of exactly your own resources.
 
 - Nothing rekeys, resets, repairs, adopts or deletes automatically. Do not use `down -v`, `--remove-orphans` or any prune, do not delete volumes or the runtime directory, and do not create placeholder files to get past a refusal.
 - No procedure exists for re-enrolling expired or damaged credentials or for recreating a group after a mounted file was replaced.

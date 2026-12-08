@@ -1890,6 +1890,8 @@ export function receiverArgv({
   wirePort,
   configPath,
   recordsDir,
+  // How the engine names a file of this WSL filesystem.
+  hostPath = (path) => path,
 }) {
   const { server, clientCa } = selectCase(caseId);
   checkWireRoots(roots);
@@ -1916,7 +1918,7 @@ export function receiverArgv({
   );
   const bind = (source, target, readonly = true) => [
     '--mount',
-    `type=bind,source=${source},target=${target}${readonly ? ',readonly' : ''}`,
+    `type=bind,source=${hostPath(source)},target=${target}${readonly ? ',readonly' : ''}`,
   ];
   return [
     '--context',
@@ -2893,6 +2895,10 @@ async function startReceiver(run, caseId, receiver) {
     wirePort,
     configPath: receiver.configPath,
     recordsDir: receiver.recordsDir,
+    // docker.exe behind the Windows pipe resolves only the Windows form of a WSL path.
+    hostPath: run.record.engineHost.startsWith('npipe:')
+      ? (path) => driver.io.wslpath(path)
+      : undefined,
   };
   const argv = receiverArgv(input);
   checkpoint(run);

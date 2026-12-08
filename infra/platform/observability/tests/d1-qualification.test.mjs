@@ -1367,6 +1367,17 @@ const argvFor = (caseId, overrides = {}) =>
     ...overrides,
   });
 
+test('every receiver bind source is named the way the engine resolves it', () => {
+  const mounts = (overrides) =>
+    argvFor('W-A+', overrides).filter((a) => a.startsWith('type=bind'));
+  const translated = mounts({ hostPath: (path) => `host:${path}` });
+  assert.equal(translated.length, 5);
+  assert.deepEqual(
+    translated,
+    mounts().map((m) => m.replace('source=', 'source=host:')),
+  );
+});
+
 test('server identity mounts vary independently of the always-A client CA', () => {
   const tls = receiverConfig().receivers.otlp.protocols.grpc.tls;
   assert.equal(tls.client_ca_file, '/etc/offscreen/tls/ca.crt');
