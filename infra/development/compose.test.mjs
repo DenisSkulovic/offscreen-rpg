@@ -435,6 +435,8 @@ test('phoenix haproxy config relays one TCP listener with no extras', () => {
     join(root, 'infra/development/phoenix-haproxy.cfg'),
     'utf8',
   );
+  // HAProxy refuses to start on a file whose last line has no newline.
+  assert.ok(cfg.endsWith('\n'), 'missing newline at end of file');
   const binds = [...cfg.matchAll(/\bbind\b/g)];
   const servers = [...cfg.matchAll(/^\s*server\s+/gm)];
   assert.equal(binds.length, 1);
