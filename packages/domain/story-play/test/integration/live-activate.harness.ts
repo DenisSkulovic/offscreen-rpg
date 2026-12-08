@@ -82,7 +82,7 @@ export const LIVE_ROUTE: WriterRouteConfiguration = {
   maxInputTokensPerStep: 128_000,
   maxOutputTokensPerStep: 8192,
   maxPhysicalDispatches: 4,
-  capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
+  capMicrousd: { initialization: '500000', opening: '500000', continuation: '500000' },
 };
 export const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
 
@@ -116,7 +116,19 @@ async function createRole(admin: Client, tables: readonly string[]): Promise<voi
   const mirrored = await admin.query<{ grant: string }>(
     `select format('grant %s on table public.%I to ${ROLE}', privilege_type, table_name) as "grant"
        from information_schema.role_table_grants
-      where grantee = 'game_runtime' and table_schema = 'public' and table_name = any($1::text[])`,
+      where grantee = 'game_runtime' and table_schema = 'public' and table_name = any($1::text[])
+     union all
+     select format('grant %s (%I) on table public.%I to ${ROLE}', privilege_type, column_name, table_name)
+       from information_schema.column_privileges
+      where grantee = 'game_runtime' and table_schema = 'public' and table_name = any($1::text[])
+     union all
+     select format('grant %s on sequence public.%I to ${ROLE}', p.privilege_type, p.object_name)
+       from information_schema.usage_privileges p
+       join pg_class seq on seq.relname = p.object_name and seq.relkind = 'S'
+        and seq.relnamespace = 'public'::regnamespace
+       join pg_depend d on d.objid = seq.oid and d.deptype in ('a', 'i')
+       join pg_class tbl on tbl.oid = d.refobjid
+      where p.grantee = 'game_runtime' and p.object_type = 'SEQUENCE' and tbl.relname = any($1::text[])`,
     [tables],
   );
   for (const row of mirrored.rows) await admin.query(row.grant);
@@ -156,6 +168,8 @@ export interface LiveActivateHarness {
     authorization?: StoryLiveAuthorization,
   ): LaunchDeps;
   close(): Promise<void>;
+  readonly operatorDb: Database['db'];
+  readonly operatorId: string;
 }
 
 export async function createLiveActivateHarness(): Promise<LiveActivateHarness> {
@@ -418,6 +432,8 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
     return {
       fx,
       db,
+      operatorDb: migrator.db,
+      operatorId: OPERATOR,
       laneId,
       release,
       errors,

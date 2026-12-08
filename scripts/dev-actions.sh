@@ -276,7 +276,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | worker | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
 
 check_play_services() {
   local service state
@@ -286,18 +286,21 @@ check_play_services() {
   done
 }
 
-# `turbo watch` owns the whole loop: it builds the workspace packages in dependency order, rebuilds
-# the ones that change, restarts the Worker and stops everything on Ctrl-C. The API restarts itself
-# (`node --watch`) and Web hot-reloads (`next dev`). A broken build waits for the next edit.
+# `turbo watch` owns the whole loop: it compiles the workspace packages in dependency order,
+# recompiles the ones that change, restarts the API and stops everything on Ctrl-C. Web hot-reloads
+# (`next dev`). A failed compile writes nothing, and `--continue=always` still starts the apps on the
+# last good output. The Worker is not restarted on edits: Turbo kills a restarted task within a second,
+# which would cut off in-flight activities.
+# Run Turbo's own binary: `pnpm exec` forwards a second Ctrl-C, which Turbo reads as "force kill".
+watch_apps() { exec "$ROOT/node_modules/.bin/turbo" watch serve --continue=always "$@"; }
+
 run_dev_apps() {
   local apps=(--filter=@offscreen/api --filter=@offscreen/web)
   if [ -e "$ROOT/.env.play" ]; then
     check_play_services
     apps+=(--filter=@offscreen/worker)
   fi
-  # Cache off while watching: restoring cached outputs makes `turbo watch` 2.10 lose a file watch and
-  # exit ("Package change channel closed"). Incremental `tsc` keeps rebuilds quick without it.
-  TURBO_CACHE=local:,remote: exec pnpm exec turbo watch dev "${apps[@]}"
+  watch_apps "${apps[@]}"
 }
 
 run_worker() {
@@ -449,6 +452,14 @@ case "$action" in
         pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
         load_role migrate
         exec node "$ROOT/infra/development/activate-live-lane.mjs" ;;
+      reconcile-held-openrouter-generation)
+        [ "$#" -ge 1 ] || refuse "usage: dev.sh play reconcile-held-openrouter-generation --generation-id <id> [--confirm] [--command-id <uuid>]"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "held-generation reconciliation requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/models' --filter='@offscreen/usage'
+        load_role migrate
+        exec node "$ROOT/infra/development/reconcile-held-openrouter-generation.mjs" "$@" ;;
       grant-mission-permission)
         [ "$#" -ge 1 ] || refuse "usage: dev.sh play grant-mission-permission <begin|diagnostic|continuation> ... [--expires <iso>]"
         [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
@@ -463,7 +474,7 @@ case "$action" in
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
         run_worker ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|grant-mission-permission ...|mission-digest ...|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
     esac ;;
   admin)
     sub="${1:-}"
@@ -479,8 +490,7 @@ case "$action" in
         exec node "$ROOT/infra/development/admin-setup.mjs" disable ;;
       *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
     esac ;;
-  api|api-start)
-    # `api` is the development process: Node restarts it when any compiled file it loaded changes.
+  api-start)
     arity 0 "$@"
     check_db
     load_role api
@@ -492,14 +502,14 @@ case "$action" in
       export NODE_ENV=development
       entry=(dist/src/admin-dev-main.js --environment "$BETTER_AUTH_COOKIE_PREFIX" --profile "$ROOT/.env.admin")
     fi
-    [ "$action" != api ] || entry=(--watch --watch-preserve-output "${entry[@]}")
     cd "$ROOT/apps/api"
     exec node "${entry[@]}" ;;
-  worker)
-    # Started and restarted by `turbo watch`; `dev` has already checked the services.
+  api-dev)
+    # The API alone, with its workspace dependencies compiled on edit.
     arity 0 "$@"
-    load_role compose
-    run_worker ;;
+    check_db
+    admit api
+    watch_apps --filter=@offscreen/api ;;
   web)
     arity 0 "$@"
     for name in .env .env.local .env.development .env.development.local; do
@@ -513,5 +523,5 @@ case "$action" in
     cd "$ROOT/apps/web"
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|worker|service|play|admin" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api-dev|api-start|web|service|play|admin" ;;
 esac

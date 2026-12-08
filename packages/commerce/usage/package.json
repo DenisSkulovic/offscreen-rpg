@@ -18,10 +18,15 @@
     "./db": {
       "types": "./dist/src/db/tables.d.ts",
       "default": "./dist/src/db/tables.js"
+    },
+    "./reconcile-held-generation": {
+      "types": "./dist/src/reconcile-held-generation.d.ts",
+      "default": "./dist/src/reconcile-held-generation.js"
     }
   },
   "scripts": {
-    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "rm -rf dist && tsc",
+    "compile": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/*.test.js",
     "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/*.integration.js"

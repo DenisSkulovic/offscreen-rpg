@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
-    "dev": "bash ../../scripts/dev.sh worker",
+    "build": "rm -rf dist && tsc",
+    "compile": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "serve": "bash ../../scripts/dev.sh play worker",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
     "start": "node dist/main.js"
@@ -21,6 +22,7 @@
     "@offscreen/db": "workspace:*",
     "@offscreen/models": "workspace:*",
     "@offscreen/object-storage": "workspace:*",
+    "@offscreen/observability": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/temporal-payloads": "workspace:*",
     "@temporalio/client": "1.24.0",

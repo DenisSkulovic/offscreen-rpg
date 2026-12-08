@@ -4,6 +4,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
+[DEV-WATCH-01](open/dev-watch-loop/CHANGE.md): `pnpm dev` watch loop on `change/dev-watch-loop`; corrected after review, not merged.
+
 [DOM-D01 E3 construction draft](open/story-play-reconstruction/README.md): corrected author candidate under focused review; parallel planning only, no ratification, Ready status or commission.
 
 [GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability; 01 and 02 done at source scope; 03 and 04 commissioned (04 for offline proof construction), native execution and operational activation held; all G1–G4 joint proof NOT RUN; D2/R separate.

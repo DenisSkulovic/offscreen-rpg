@@ -7,7 +7,8 @@
 #   db | stop       start / stop this checkout's PostgreSQL (data is kept)
 #   migrate         apply database migrations explicitly (never automatic)
 #   dev | dev-scripted   watch the workspace and run the API and Web (and story Worker when configured)
-#   api | web | worker   one application process, started by `dev`; api-start is `api` without the watcher
+#   api-dev          watch and run the API alone
+#   api-start | web  one application process, started by `dev`
 #   admin setup <email> | admin disable   turn local account administration on or off for the API
 set -euo pipefail
 

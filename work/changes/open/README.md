@@ -32,7 +32,7 @@
 
 **WORKER-CRAFT-01:** [compact Change](worker-craft-01/CHANGE.md), commissioned 2026-12-07 from local `main` `0a50790a5efc28fa12c3a0ea509eb739eea02e35`. Behavior-preserving extraction of Temporal hosting into `apps/worker/src/transports/temporal.ts`. Owner directed the `main` join; independent focused review was not performed. W6-07 native Worker qualification (T06/T07) still owed. Not qualified or architecturally accepted.
 
-**ADM-D01 A:** [packet](administration-a/CHANGE.md), owner-commissioned 2026-12-08 with the design and readiness reviews waived; source on main as a non-final checkpoint of accepted `5749983a9`. [Final qualification](administration-a/PROOF.md#still-to-qualify) outstanding; not activated.
+**ADM-D01 A:** [archived Change](../archive/2026-12/other/2026-12-08--adm-d01-a-local-control/CHANGE.md), Done 2026-12-08, owner-accepted for local development only. B1 and later Admin work are not commissioned.
 
 **DEV-LIVE-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--dev-live-01-configurable-runtime/CHANGE.md), commissioned 2026-12-08 from `main` `5c1b1a090`. Configurable live and scripted story-play transport in the development launcher; owner directed join to `main` 2026-12-08. Independent focused review was not performed. Not qualified or architecturally accepted.
 
@@ -41,6 +41,10 @@
 **LIVE-PRICE-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--live-price-01-route-configuration/CHANGE.md), owner source join 2026-12-08; accepted candidate `b3100216d`. ChatGPT focused corrective confirmation PASS; provider-free proof per packet; full `config.test.mjs` observability CA limitation unchanged. Not qualified or architecturally accepted.
 
 **LIVE-BOOT-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--live-boot-01/CHANGE.md), owner source join 2026-12-08; accepted candidate `60a81612d`. Disposable PG18 bootstrap integration proof per packet; repository qualification NOT RUN; `live-admission.ts` fence retained. Not qualified or architecturally accepted.
+
+**GAME-OBS-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-01-api-failure-diagnostics/CHANGE.md), owner source join 2026-12-08; accepted candidate `18566a182`. Structured API failure diagnostics; Collector delivery NOT RUN.
+
+**GAME-OBS-02:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-02-worker-observability/CHANGE.md), owner source join 2026-12-08; accepted candidate `71f02d3eb`. Native Worker observability foundation; Temporal signal drain and Collector delivery NOT RUN.
 
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 

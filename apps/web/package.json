@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "scripts": {
     "dev": "bash ../../scripts/dev.sh web",
+    "serve": "bash ../../scripts/dev.sh web",
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",

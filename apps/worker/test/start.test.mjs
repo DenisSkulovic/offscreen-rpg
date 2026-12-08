@@ -69,16 +69,25 @@ const database = {
   DATABASE_URL: 'postgres://u:secret-canary@127.0.0.1:1/db',
 };
 
-function refusal(env) {
-  const result = spawnSync(process.execPath, [main], {
+const start = (env) =>
+  spawnSync(process.execPath, [main], {
     encoding: 'utf8',
     timeout: 30_000,
     env,
   });
+
+function refusal(env) {
+  const result = start(env);
   assert.equal(result.signal, null);
   assert.equal(result.status, 1);
-  assert.equal(result.stdout, '');
-  assert.doesNotMatch(result.stderr, /secret-canary/);
+  assert.deepEqual(
+    result.stdout
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line).msg),
+    ['worker starting', 'worker failed'],
+  );
+  assert.doesNotMatch(result.stdout + result.stderr, /secret-canary/);
   return result.stderr;
 }
 
@@ -185,10 +194,25 @@ test('the role names a missing database or script setting', () => {
 test('a complete configuration composes the role and fails without Temporal', () => {
   const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
   writeFileSync(script, 'export const script = () => new Response();\n');
-  assert.match(
+  assert.equal(
     refusal({ ...valid, ...database, MODELS_SCRIPT_MODULE: script }),
-    /^Worker stopped: \w+\n$/,
+    '',
   );
+});
+
+test('a telemetry setting is refused before the host loads', () => {
+  for (const [env, message] of [
+    [
+      { OTEL_SDK_DISABLED: 'secret-canary' },
+      'Invalid telemetry configuration: OTEL_SDK_DISABLED\n',
+    ],
+    [{ OTEL_SDK_DISABLED: 'false' }, 'Worker telemetry could not start\n'],
+  ]) {
+    const result = start(env);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, message);
+  }
 });
 
 test('health endpoints follow the probes', async () => {

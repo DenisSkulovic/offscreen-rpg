@@ -28,6 +28,10 @@ Every read is audited and then rechecked before it is returned. A change is audi
 - A lost response or an ended session can hide the receipt of a change that was saved (`outcome_unknown`). Read the account again; nothing is undone or retried automatically.
 - A logout that happens while Usage is already writing does not cancel that write.
 - Grants are fixed when the process starts. Removing or renewing one needs a restart.
+- **Low:** a change in flight at shutdown is saved but answered `outcome_unknown`, because the shared auth drain refuses the final session check. Resending the same command returns the receipt.
+- **Low:** a timeout between two statements is logged with code `unknown`.
+- Account reads slow down as platform history grows; see [Usage](../../commerce/usage/README.md#local-account-administration).
+- Only unit or source tests cover an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files and two payer accounts in the browser.
 - Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
 
 ```bash

@@ -18,7 +18,8 @@
     }
   },
   "scripts": {
-    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "rm -rf dist && tsc",
+    "compile": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js"
   },

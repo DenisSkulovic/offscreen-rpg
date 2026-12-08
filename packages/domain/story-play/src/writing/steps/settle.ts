@@ -238,7 +238,7 @@ export async function settleStep(
       db,
       deps,
       input,
-      settlementObservationKind(policy, input.evidence),
+      settlementObservationKind(policy, input.evidence, deps.liveReceipt),
       input.evidence,
       async (tx, step, erasurePending, financialDisposition) => {
         if (step.status !== 'dispatched') return step;

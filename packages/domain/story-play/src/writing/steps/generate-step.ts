@@ -14,6 +14,7 @@ import {
   type OpenRouterGenerationReceipt,
   type StepInvoker,
   type StepOperationPorts,
+  usdDecimalLexemesEqual,
 } from '@offscreen/models/execution';
 import {
   consumePermit,
@@ -35,6 +36,7 @@ import { lockStepAttempt, prepareStableWire, reserveStep } from './reserve.js';
 import {
   liveExchangeBindingOf,
   registerObservationOnReceipt,
+  settlementObservationKind,
   type StepEvidence,
 } from './binding.js';
 import {
@@ -193,11 +195,31 @@ function streamContradictsMetadata(
   }
   if (
     streamAmountLexeme !== null &&
-    streamAmountLexeme !== metadata.totalCostLexeme
+    !usdDecimalLexemesEqual(streamAmountLexeme, metadata.totalCostLexeme)
   ) {
     return true;
   }
   return false;
+}
+
+/** Sanitized generation metadata lookup trace for live exchange receipts. */
+function liveGenerationLookupDiagnostic(
+  generationId: string,
+  request: StepRequest,
+  tryNumber: number,
+  lookup: OpenRouterGenerationReceipt,
+  boundedReason: string,
+): Readonly<Record<string, string>> {
+  const trace = lookup.diagnostic;
+  return {
+    generationId,
+    stepId: request.stepId,
+    try: String(tryNumber),
+    logicalAttemptId: request.logicalAttemptId,
+    lookupAttempts: trace?.lookupAttempts ?? '1',
+    lookupElapsedMs: trace?.lookupElapsedMs ?? '0',
+    boundedReason,
+  };
 }
 
 function measured(native: Native | undefined) {
@@ -567,6 +589,13 @@ export async function generateStep(
                   stage: 'unresolved',
                   providerEffectId: effectId,
                   reason: 'contradictory-receipt',
+                  diagnostic: liveGenerationLookupDiagnostic(
+                    effectId,
+                    request,
+                    input.try,
+                    metadata,
+                    'contradictory-receipt',
+                  ),
                 });
                 evidence = {
                   providerEffectId: effectId,
@@ -574,7 +603,14 @@ export async function generateStep(
                   measurements: measured(native),
                 };
               } else {
-                builder?.withMetadata(metadata);
+                const lookupDiagnostic = liveGenerationLookupDiagnostic(
+                  effectId,
+                  request,
+                  input.try,
+                  metadata,
+                  'qualified',
+                );
+                builder?.withMetadata(metadata, lookupDiagnostic);
                 evidence = {
                   providerEffectId: effectId,
                   amountLexeme: metadata.totalCostLexeme,
@@ -586,9 +622,16 @@ export async function generateStep(
                 stage: 'unresolved',
                 providerEffectId: effectId,
                 reason: metadata.reason,
-                ...(metadata.diagnostic === undefined
-                  ? {}
-                  : { diagnostic: metadata.diagnostic }),
+                diagnostic: {
+                  ...liveGenerationLookupDiagnostic(
+                    effectId,
+                    request,
+                    input.try,
+                    metadata,
+                    metadata.reason,
+                  ),
+                  ...(metadata.diagnostic ?? {}),
+                },
               });
               evidence = {
                 providerEffectId: effectId,
@@ -619,16 +662,22 @@ export async function generateStep(
         // Null: an erasure is pending, so the answer was not stored and is not returned.
         const erased = stored === null;
         if (erased) override = { kind: 'failed', code: 'content-erased' };
-        const observationInput = {
-          kind: 'uncertain' as const,
-          binding: binding!,
+        const observedAt = new Date().toISOString();
+        const builtReceipt = liveReceiptBuilder?.build();
+        const observationKind = settlementObservationKind(
+          purposePolicy,
           evidence,
-          actorId: input.userId,
-          source: 'runtime' as const,
-          observedAt: new Date().toISOString(),
-        };
+          builtReceipt,
+        );
         if (liveReceiptBuilder !== undefined) {
-          registerObservationOnReceipt(liveReceiptBuilder, observationInput);
+          registerObservationOnReceipt(liveReceiptBuilder, {
+            kind: observationKind,
+            binding: binding!,
+            evidence,
+            actorId: input.userId,
+            source: 'runtime',
+            observedAt,
+          });
         }
         const settled = await custody.settleStep(
           db,

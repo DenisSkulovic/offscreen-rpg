@@ -1,15 +1,25 @@
-// Local Admin end to end: the real launcher actions, this checkout's own Compose PostgreSQL, real
+// Local Admin end to end: the real launcher actions, this checkout's own Compose services, real
 // AuthN sessions, both API entries and a browser. No provider calls.
+//
+// Some tests stop a request part way by locking a table from here, change something (the session,
+// the clock, the process), then unlock. Usage gives up on a lock after 1 s, so those steps are short.
 //
 //   pnpm exec turbo run build --filter=@offscreen/api... --filter=@offscreen/web^...
 //   pnpm test:admin:e2e
 //
 // Run it only in a checkout that was never configured (a fresh worktree): it creates the
-// configuration and database, and removes both afterwards. It refuses anything that already exists.
+// configuration and services, and removes both afterwards. It refuses anything that already exists.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -31,16 +41,15 @@ const { Client } = load('packages/foundation/db')('pg');
 const project = projectName(root);
 const EMAIL = 'operator@example.invalid';
 const NAME = 'Local Operator';
-const CONFIG_FILES = [
-  '.env.compose',
-  '.env.postgres',
-  '.env.migrate',
-  '.env.api',
-  '.env.web',
-  '.env.admin',
-  '.env.admin.disabled',
-  RUNTIME_DIR,
-];
+const PLACEHOLDER_MODELS_KEY = 'e2e-not-a-real-key';
+
+/** Everything a configured checkout has that a fresh one does not. */
+const configurationFiles = () =>
+  readdirSync(root).filter(
+    (name) =>
+      (name.startsWith('.env') && name !== '.env.example') ||
+      name === RUNTIME_DIR,
+  );
 
 let created = false;
 let context;
@@ -170,40 +179,104 @@ async function call(path, { method = 'GET', body, headers = {} } = {}) {
 
 const usage = async () => (await call(`/accounts/${userId}/usage`)).body;
 
-const setAllowance = (accountId, commandId, expectedRevision, limitMicrousd) =>
+const setAllowance = (
+  accountId,
+  commandId,
+  expectedRevision,
+  limitMicrousd,
+  headers,
+) =>
   call(`/accounts/${userId}/usage/allowance/${commandId}`, {
     method: 'PUT',
+    headers,
     body: { accountId, expectedRevision, limitMicrousd, reason: 'e2e' },
   });
 
-/** A signed-up user with a session, one lane, their Usage account and a platform policy. */
-async function createUserAndUsageAccount() {
-  const runtime = apiEnv.DATABASE_URL;
-  userId = `e2e${randomBytes(8).toString('hex')}`;
-  sessionId = randomUUID();
-  const token = randomBytes(24).toString('hex');
+/** The account's current allowance as a change that raises it by one step. */
+async function nextChange(limitMicrousd) {
+  const { accountId, allowance } = await usage();
+  return [accountId, randomUUID(), allowance.revision, limitMicrousd];
+}
+
+async function createUser(email, name) {
+  const id = `e2e${randomBytes(8).toString('hex')}`;
   await query(
-    runtime,
+    apiEnv.DATABASE_URL,
     `insert into "user" (id, name, email, email_verified, created_at, updated_at)
      values ($1, $2, $3, true, now(), now())`,
-    [userId, NAME, EMAIL],
+    [id, name, email],
   );
+  return id;
+}
+
+/** A real AuthN session row and the headers a browser holding it would send. */
+async function signIn(id) {
+  const sessionId = randomUUID();
+  const token = randomBytes(24).toString('hex');
   await query(
-    runtime,
+    apiEnv.DATABASE_URL,
     `insert into session (id, token, user_id, expires_at, created_at, updated_at)
      values ($1, $2, $3, now() + interval '1 day', now(), now())`,
-    [sessionId, token, userId],
+    [sessionId, token, id],
   );
   const signature = createHmac('sha256', apiEnv.BETTER_AUTH_SECRET)
     .update(token)
     .digest('base64');
-  cookie = `${apiEnv.BETTER_AUTH_COOKIE_PREFIX}.session_token=${encodeURIComponent(`${token}.${signature}`)}`;
   const authn = load('packages/platform/authn')('./dist/src/owner-tag.js');
-  ownerTag = authn.deriveOwnerTag(
-    authn.deriveOwnerTagKey(apiEnv.BETTER_AUTH_SECRET),
-    userId,
-    sessionId,
-  );
+  const headers = {
+    cookie: `${apiEnv.BETTER_AUTH_COOKIE_PREFIX}.session_token=${encodeURIComponent(`${token}.${signature}`)}`,
+    'x-offscreen-owner': authn.deriveOwnerTag(
+      authn.deriveOwnerTagKey(apiEnv.BETTER_AUTH_SECRET),
+      id,
+      sessionId,
+    ),
+  };
+  return { sessionId, headers };
+}
+
+const endSession = ({ sessionId }) =>
+  query(apiEnv.DATABASE_URL, 'delete from session where id = $1', [sessionId]);
+
+/**
+ * Locks one table so the next write to it waits (`access exclusive` makes reads wait too).
+ * `waiting(n)` resolves once n database sessions are stuck behind this lock.
+ */
+async function holdTable(table, mode = 'exclusive') {
+  // The bootstrap superuser: the migrate login allows only two connections.
+  const superuser = new URL(readRole(root, 'migrate').DATABASE_URL);
+  superuser.username = 'postgres';
+  superuser.password = readRole(root, 'postgres').POSTGRES_PASSWORD;
+  const client = new Client({ connectionString: superuser.href });
+  await client.connect();
+  await client.query('begin');
+  await client.query(`lock table ${table} in ${mode} mode`);
+  return {
+    async waiting(count) {
+      for (let attempt = 0; attempt < 400; attempt += 1) {
+        const { rows } = await client.query(
+          `select count(*)::int as n from pg_locks
+           where relation = $1::regclass and not granted`,
+          [table],
+        );
+        if (rows[0].n >= count) return;
+        await sleep(5);
+      }
+      throw new Error(`nothing waited for ${table}`);
+    },
+    async release() {
+      await client.query('commit');
+      await client.end();
+    },
+  };
+}
+
+/** A signed-up user with a session, one lane, their Usage account and a platform policy. */
+async function createUserAndUsageAccount() {
+  userId = await createUser(EMAIL, NAME);
+  const session = await signIn(userId);
+  sessionId = session.sessionId;
+  cookie = session.headers.cookie;
+  ownerTag = session.headers['x-offscreen-owner'];
 
   const { executeAdminCommand } = load('packages/commerce/usage')(
     './dist/src/admin.js',
@@ -270,9 +343,36 @@ async function createUserAndUsageAccount() {
   }
 }
 
+/** Containers, volumes and networks of this checkout's project; there were none before. */
+function removeOwnComposeResources() {
+  const mine = ['--filter', `label=com.docker.compose.project=${project}`];
+  for (const [list, remove] of [
+    [
+      ['ps', '-a', '-q'],
+      ['rm', '--force', '--volumes'],
+    ],
+    [
+      ['volume', 'ls', '-q'],
+      ['volume', 'rm'],
+    ],
+    [
+      ['network', 'ls', '-q'],
+      ['network', 'rm'],
+    ],
+  ]) {
+    const ids = docker(...list, ...mine)
+      .split('\n')
+      .filter(Boolean);
+    if (ids.length > 0) docker(...remove, ...ids);
+  }
+}
+
 before(async () => {
-  const existing = CONFIG_FILES.filter((name) => existsSync(at(name)));
-  assert.deepEqual(existing, [], 'this checkout is already configured');
+  assert.deepEqual(
+    configurationFiles(),
+    [],
+    'this checkout is already configured',
+  );
   context = execFileSync('docker', ['context', 'show'], {
     encoding: 'utf8',
   }).trim();
@@ -311,8 +411,8 @@ after(async () => {
     await stop(web);
     await stop(api);
   } finally {
-    if (existsSync(at('.env.compose'))) compose('down', '--volumes');
-    for (const name of CONFIG_FILES)
+    removeOwnComposeResources();
+    for (const name of configurationFiles())
       rmSync(at(name), { recursive: true, force: true });
   }
 });
@@ -487,6 +587,417 @@ test('the browser saves, recovers a lost response and refuses a stale change', a
   } finally {
     await browser.close();
   }
+});
+
+// ---------- Who gets nothing ----------
+
+test('other users get nothing, and a real one looks like a missing one', async () => {
+  const other = await createUser('player@example.invalid', 'Some Player');
+  const player = await signIn(other);
+  for (const path of ['/me', '/accounts', `/accounts/${userId}/usage`]) {
+    const refused = await call(path, { headers: player.headers });
+    assert.equal(refused.status, 403, path);
+    assert.ok(!JSON.stringify(refused.body).includes(NAME));
+  }
+  for (const suffix of ['', '/usage']) {
+    const real = await call(`/accounts/${other}${suffix}`);
+    const missing = await call(`/accounts/nobody${suffix}`);
+    assert.equal(real.status, 404);
+    assert.equal(real.body.code, missing.body.code);
+  }
+  assert.equal(
+    asSuperuser(
+      `select count(*) from admin.access_audit where subject_user_id = '${other}'`,
+    ).trim(),
+    '0',
+  );
+});
+
+// ---------- Requests in flight ----------
+
+test('a fifth request is refused while four are still running', async () => {
+  // Two reads wait inside the database and two for the Admin pool's two connections.
+  const attempts = await holdTable('usage_attempt', 'access exclusive');
+  const four = [1, 2, 3, 4].map(() => call(`/accounts/${userId}/usage`));
+  try {
+    await attempts.waiting(2);
+    await sleep(200);
+    assert.equal((await call(`/accounts/${userId}/usage`)).status, 503);
+  } finally {
+    await attempts.release();
+  }
+  const statuses = (await Promise.all(four)).map((answer) => answer.status);
+  assert.deepEqual(statuses, [200, 200, 200, 200]);
+});
+
+test('a session that ends during a read releases nothing', async () => {
+  const session = await signIn(userId);
+  const audit = await holdTable('admin.access_audit');
+  const read = call(`/accounts/${userId}`, { headers: session.headers });
+  try {
+    await audit.waiting(1);
+    await endSession(session);
+  } finally {
+    await audit.release();
+  }
+  const answer = await read;
+  assert.equal(answer.status, 401);
+  assert.ok(!JSON.stringify(answer.body).includes(NAME));
+});
+
+test('a session lost while a change is saved withholds the receipt, and the retry finds it', async () => {
+  const session = await signIn(userId);
+  const change = await nextChange('300000');
+  const policy = await holdTable('usage_policy_revision');
+  const write = setAllowance(...change, session.headers);
+  try {
+    await policy.waiting(1);
+    await endSession(session);
+  } finally {
+    await policy.release();
+  }
+  const answer = await write;
+  assert.equal(answer.status, 401);
+  assert.equal(answer.body.resultRevision, undefined);
+  assert.equal((await usage()).allowance.limitMicrousd, '300000');
+
+  // The same person signs in again and sends the same command.
+  const again = await signIn(userId);
+  const retry = await setAllowance(...change, again.headers);
+  assert.equal(retry.body.status, 'sameCommand');
+  // A new cookie with the old page's owner tag is a different sign-in.
+  const mixed = await call(`/accounts/${userId}/usage`, {
+    headers: { ...again.headers, 'x-offscreen-owner': ownerTag },
+  });
+  assert.equal(mixed.body.code, 'web_owner_changed');
+  await endSession(again);
+});
+
+test('shutdown waits for the change in flight, then closes the Admin pool', async () => {
+  const change = await nextChange('310000');
+  const policy = await holdTable('usage_policy_revision');
+  const write = setAllowance(...change);
+  try {
+    await policy.waiting(1);
+    process.kill(-api.child.pid, 'SIGTERM');
+    await sleep(300);
+    assert.equal(api.child.exitCode, null, 'left with a change in flight');
+  } finally {
+    await policy.release();
+  }
+  // The change is saved. The session cannot be checked again during shutdown, so
+  // the answer says the outcome is unconfirmed rather than showing a receipt.
+  assert.equal((await write).body.code, 'outcome_unknown');
+  const exit = await Promise.race([api.exited, sleep(15_000, 'running')]);
+  assert.notEqual(exit, 'running');
+  assert.equal(
+    asSuperuser(
+      `select count(*) from pg_stat_activity where usename = 'game_admin_allowance'`,
+    ).trim(),
+    '0',
+  );
+  await startApi();
+  assert.equal((await setAllowance(...change)).body.status, 'sameCommand');
+});
+
+test('a grant that expires mid-request stops the answer, not a change already authorized', async () => {
+  const expiresAt = Date.now() + 25_000;
+  const profile = at('.env.admin');
+  writeFileSync(
+    profile,
+    readFileSync(profile, 'utf8').replace(
+      /^ADMIN_EXPIRES_AT=.*$/m,
+      `ADMIN_EXPIRES_AT=${new Date(expiresAt).toISOString()}`,
+    ),
+  );
+  await startApi();
+  const change = await nextChange('320000');
+  assert.ok(Date.now() < expiresAt - 5_000, 'the API started too slowly');
+  // A wide margin: under WSL2 the wall clock, which expiry uses, can step by seconds.
+  await sleep(expiresAt - 4_000 - Date.now());
+
+  const policy = await holdTable('usage_policy_revision');
+  const write = setAllowance(...change);
+  await policy.waiting(1);
+  // The write is past its own audit row; hold a read at its audit row.
+  const audit = await holdTable('admin.access_audit');
+  const read = call(`/accounts/${userId}`);
+  await audit.waiting(1);
+  // Let the write commit, and stop it at the session check that follows.
+  const sessions = await holdTable('session', 'access exclusive');
+  await policy.release();
+  await sessions.waiting(1);
+  while (Date.now() <= expiresAt + 100) await sleep(50);
+  await audit.release();
+  await sessions.release();
+
+  const saved = await write;
+  assert.equal(saved.body.code, 'outcome_unknown', JSON.stringify(saved));
+  const withheld = await read;
+  assert.equal(withheld.status, 403);
+  assert.ok(!JSON.stringify(withheld.body).includes(NAME));
+  assert.equal((await call('/me')).status, 403);
+  assert.equal(
+    asSuperuser(
+      `select count(*) from usage_admin_action where id = '${change[1]}'`,
+    ).trim(),
+    '1',
+  );
+
+  assert.match(dev('admin', 'setup', EMAIL), /renewed until/);
+  await startApi();
+  assert.equal((await setAllowance(...change)).body.status, 'sameCommand');
+});
+
+// ---------- What the screen shows ----------
+
+/** Spend and an unresolved send, written directly: no model is ever called. */
+function addSettledAndUnresolvedSpend(accountId) {
+  const lane = asSuperuser('select id from usage_lane').trim();
+  const digest = 'b'.repeat(64);
+  const operation = (id, task) => `
+    insert into usage_operation (id, task_namespace, task_id, account_id, lane_id, actor_id,
+      beneficiary_user_id, purpose, capability, route_id, route_version, provider_id, model_id,
+      price_digest, admission_digest, scope_revisions, execution_binding, cap_microusd,
+      max_physical_dispatches, expires_at, created_at)
+    values ('${id}', 'e2e', '${task}', '${accountId}', '${lane}', '${userId}', '${userId}',
+      'e2e', 'e2e', 'r', '1', 'p', 'm', '${digest}', '${digest}', '[]', '{}', 200000, 1,
+      now() + interval '1 day', now());`;
+  const attempt = (id, operationId, state) => `
+    insert into usage_attempt (id, operation_id, lane_id, logical_attempt_id,
+      physical_dispatch_key, execution_binding, wire_digest, quote_digest, quote_evidence,
+      reserved_microusd, ordinal, created_at, quote_expires_at, permit_expires_at,
+      dispatch_committed_at, state)
+    values ('${id}', '${operationId}', '${lane}', 'l', 'k', '{}', '${digest}', '${digest}',
+      '{}', 200000, 1, now(), now() + interval '1 hour', now() + interval '1 hour', now(),
+      '${state}');`;
+  const observation = (id, attemptId, kind, hold) => `
+    insert into usage_observation (id, attempt_id, kind, evidence, digest, actor_id, source,
+      observed_at, requires_hold, hold_lane_revision)
+    values ('${id}', '${attemptId}', '${kind}', '{}', '${digest}', 'e2e', 'runtime', now(),
+      ${hold !== null}, ${hold});`;
+  const [op1, op2, sent, unsure, charge, doubt] = Array.from(
+    { length: 6 },
+    () => randomUUID(),
+  );
+  asSuperuser(
+    [
+      operation(op1, 'settled'),
+      attempt(sent, op1, 'dispatch_committed'),
+      observation(charge, sent, 'final_charge', null),
+      `update usage_attempt set state = 'settled', actual_usd = 0.15,
+         finalized_at = now(), final_observation_id = '${charge}' where id = '${sent}';`,
+      operation(op2, 'unresolved'),
+      attempt(unsure, op2, 'uncertain'),
+      observation(doubt, unsure, 'uncertain', 1),
+    ].join('\n'),
+  );
+}
+
+async function openControl(browser) {
+  const context = await browser.newContext();
+  const session = await signIn(userId);
+  const { headers } = session;
+  const split = headers.cookie.indexOf('=');
+  await context.addCookies([
+    {
+      name: headers.cookie.slice(0, split),
+      value: headers.cookie.slice(split + 1),
+      url: apiEnv.APP_ORIGIN,
+    },
+  ]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(90_000);
+  return { page, session };
+}
+
+test('the browser tells disabled, held, over-spent and missing apart', async () => {
+  const { accountId } = await usage();
+  const accountPage = `${apiEnv.APP_ORIGIN}/control/${userId}`;
+  addSettledAndUnresolvedSpend(accountId);
+  asSuperuser(
+    `update usage_account set enabled = false where id = '${accountId}'`,
+  );
+  const { chromium } = load('apps/web')('@playwright/test');
+  const browser = await chromium.launch();
+  try {
+    const { page } = await openControl(browser);
+    await page.goto(accountPage);
+    const shows = (text) => page.getByText(text).first().waitFor();
+    await shows('The account is disabled.');
+    await shows('An effect is unresolved.');
+    await shows('A hold is not acknowledged.');
+    await shows('Settled: $0.15');
+    await shows('Held: $0.25');
+
+    // Below what is already spent: it needs a second yes, and changes only the cap.
+    const form = page.getByRole('form', { name: 'Set allowance' });
+    const save = form.getByRole('button', { name: 'Set allowance' });
+    await form.getByLabel('New total allowance (USD)').fill('0.1');
+    await shows(/Remaining after this change: -\$0\.3/);
+    assert.ok(await save.isDisabled());
+    await form.getByRole('checkbox').click();
+    await save.click();
+    await shows(/Saved as policy revision/);
+    await shows(/Sponsored lifetime allowance: \$0\.1/);
+    const after = await usage();
+    assert.equal(after.enabled, false);
+    assert.equal(after.administrativeContext.unacknowledgedHold, true);
+    assert.equal(after.lifetimeUsage.heldMicrousd, '250000');
+
+    await form.getByLabel('New total allowance (USD)').fill('0');
+    await form.getByRole('checkbox').click();
+    await save.click();
+    await shows(/Sponsored lifetime allowance: \$0(\.00)? \(/);
+
+    asSuperuser(
+      `delete from usage_admin_action where scope_key = '${accountId}';
+       delete from usage_policy_revision where scope_key = '${accountId}';`,
+    );
+    await page.reload();
+    await shows('No sponsored lifetime allowance is set.');
+    await shows('Settled: $0.15');
+
+    asSuperuser(
+      `update usage_account set owner_user_id = 'someoneelse' where id = '${accountId}'`,
+    );
+    await page.reload();
+    await shows('This user has no Usage account.');
+    assert.equal(await form.count(), 0);
+    asSuperuser(
+      `update usage_account set owner_user_id = '${userId}', enabled = true where id = '${accountId}'`,
+    );
+
+    // The ordinary API behind the same web server: the pages hold nothing private.
+    dev('admin', 'disable');
+    await startApi();
+    for (const url of [`${apiEnv.APP_ORIGIN}/control`, accountPage]) {
+      await page.goto(url);
+      const html = await page.content();
+      assert.ok(!html.includes(NAME) && !html.includes(accountId), url);
+    }
+    dev('admin', 'setup', EMAIL);
+    await startApi();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('an open page drops the figures once its session is gone', async () => {
+  const { accountId } = await usage();
+  const { chromium } = load('apps/web')('@playwright/test');
+  const browser = await chromium.launch();
+  try {
+    const { page, session } = await openControl(browser);
+    await page.goto(`${apiEnv.APP_ORIGIN}/control/${userId}`);
+    await page.getByText(accountId).waitFor();
+    await endSession(session);
+    await page.getByRole('button', { name: 'Refresh figures' }).click();
+    await page.getByText(accountId).waitFor({ state: 'detached' });
+    assert.ok(!(await page.content()).includes(NAME));
+  } finally {
+    await browser.close();
+  }
+});
+
+// ---------- Recovery, as the infra README describes it ----------
+
+const removeAllowanceRole = () => {
+  asSuperuser('drop owned by game_admin_allowance');
+  asSuperuser('drop role game_admin_allowance');
+};
+
+test('a profile or role lost on its own is refused, then recovered by hand', async () => {
+  await stop(api);
+  const profile = at('.env.admin');
+  const aside = at('.env.admin.old');
+  const readsAgain = async () => {
+    await startApi();
+    assert.equal((await call(`/accounts/${userId}/usage`)).status, 200);
+    await stop(api);
+  };
+
+  assert.throws(() => dev('admin', 'setup', 'player@example.invalid'));
+
+  // The role is there, the profile is not.
+  renameSync(profile, aside);
+  assert.throws(() => dev('admin', 'setup', EMAIL));
+  assert.ok(!existsSync(profile), 'a refused setup writes no profile');
+  removeAllowanceRole();
+  assert.match(dev('admin', 'setup', EMAIL), /set up until/);
+  await readsAgain();
+
+  // The profile is there, the role is not.
+  removeAllowanceRole();
+  assert.throws(() => dev('admin', 'setup', EMAIL));
+  renameSync(profile, aside);
+  assert.match(dev('admin', 'setup', EMAIL), /set up until/);
+  await readsAgain();
+});
+
+// ---------- With live story play configured ----------
+
+test('with live story play configured Admin works the same and the API holds no model key', async () => {
+  for (const [service, ...ports] of [
+    ['redis', await freePort()],
+    ['temporal', await freePort(), await freePort()],
+    ['objects', await freePort()],
+  ]) {
+    dev('service', service, 'setup', ...ports);
+    dev('service', service, 'up');
+  }
+  const route = {
+    transport: 'live',
+    routeId: 'e2e-live',
+    routeVersion: '1',
+    providerId: 'openai',
+    modelId: 'openai/gpt-4o-mini',
+    issuer: 'e2e',
+    billingNamespace: 'e2e',
+    endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    priceVersion: 'e2e-1',
+    unitPrices: {
+      inputMicrousdPerMillionTokens: '150000',
+      outputMicrousdPerMillionTokens: '600000',
+    },
+    maxInputTokensPerStep: 128000,
+    maxPhysicalDispatches: 1,
+    maxOutputTokensPerStep: 8192,
+    capMicrousd: {
+      initialization: '300000',
+      opening: '250000',
+      continuation: '200000',
+    },
+  };
+  const secretFile = { mode: 0o600 };
+  writeFileSync(at('.env.play.route.json'), JSON.stringify(route), secretFile);
+  // Only the Worker would read this, and no Worker is started.
+  writeFileSync(
+    at('.env.play.provider'),
+    `MODELS_API_KEY=${PLACEHOLDER_MODELS_KEY}\n`,
+    secretFile,
+  );
+  // Also grants the ordinary login the Usage rights story play needs.
+  dev('play', 'prepare', await freePort(), 'live');
+  asSuperuser(
+    `update usage_lane set transport = 'live', mode = 'live_enabled'`,
+  );
+
+  await startApi();
+  const figures = await usage();
+  assert.equal(figures.transport, 'live');
+  const raised = await setAllowance(
+    figures.accountId,
+    randomUUID(),
+    figures.accountPolicy.revision ?? '0',
+    '550000',
+  );
+  assert.equal(raised.body.status, 'applied', JSON.stringify(raised));
+  assert.equal(emitted('api').MODELS_TRANSPORT, 'live');
+  const environment = readFileSync(`/proc/${api.child.pid}/environ`, 'utf8');
+  assert.match(environment, /ADMIN_DATABASE_URL=/);
+  assert.ok(!environment.includes('MODELS_API_KEY'));
+  assert.ok(!environment.includes(PLACEHOLDER_MODELS_KEY));
 });
 
 test('a revoked session is refused, and the API shuts down cleanly', async () => {

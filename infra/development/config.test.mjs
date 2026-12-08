@@ -35,6 +35,7 @@ import {
   initializeHostIdentity,
   projectName,
   readPlayMode,
+  readPlayProviderKey,
   readRole,
   SENTINEL,
   setup,
@@ -1195,6 +1196,17 @@ test('scripted story play keeps the tracked synthetic route and script module', 
   assert.ok(!('MODELS_API_KEY' in api));
   assert.ok(!('MODELS_API_KEY' in worker));
   assert.ok(!('MODELS_SCRIPT_MODULE' in api));
+});
+
+test('readPlayProviderKey accepts exactly the private provider key set in live mode', () => {
+  const dir = playCheckout('live');
+  assert.equal(readPlayProviderKey(dir), FAKE_MODELS_API_KEY);
+  assert.throws(
+    () => readPlayProviderKey(playCheckout('scripted')),
+    /MODELS_TRANSPORT=live/,
+  );
+  write(dir, PLAY_PROVIDER_FILE, `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\nEXTRA=1\n`);
+  assert.throws(() => readPlayProviderKey(dir), /expected keys/);
 });
 
 test('live API and Worker share route and mode; only the Worker receives the API key', () => {

@@ -13,7 +13,8 @@
     }
   },
   "scripts": {
-    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "rm -rf dist && tsc",
+    "compile": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/unit/*.test.mjs"
   },
