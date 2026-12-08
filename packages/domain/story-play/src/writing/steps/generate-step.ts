@@ -4,10 +4,14 @@
 import type { AgentBindings } from '@offscreen/agents/composition';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import {
+  createLiveExchangeReceipt,
   createPreviewHandoff,
   stepOperation,
   type LaneNativeRequest,
   type LaneNativeResult,
+  type LiveExchangeReceiptBuilder,
+  type OpenRouterGenerationLookupInput,
+  type OpenRouterGenerationReceipt,
   type StepInvoker,
   type StepOperationPorts,
 } from '@offscreen/models/execution';
@@ -28,7 +32,17 @@ import { captureBodies } from './capture.js';
 import { releaseUnsentStep } from './release.js';
 import type { FenceIdentity } from '../attempts/fence.js';
 import { lockStepAttempt, prepareStableWire, reserveStep } from './reserve.js';
-import { recordEffectId, settleStep, storeResult } from './settle.js';
+import {
+  liveExchangeBindingOf,
+  registerObservationOnReceipt,
+  type StepEvidence,
+} from './binding.js';
+import {
+  recordEffectId,
+  settleStep,
+  storeResult,
+  type SettleStepDeps,
+} from './settle.js';
 import { WRITER_EXECUTION } from '../run.js';
 
 /** The configured writer route for the attempt's admission purpose. */
@@ -72,6 +86,13 @@ export interface GenerateStepContext extends StoryPlayAuthorityDeps {
   readonly custody?: Partial<StepCustody> | undefined;
   /** Absent, no preview text leaves the model stream. */
   readonly preview?: PreviewPublisher | undefined;
+  /**
+   * Worker-wired OpenRouter metadata lookup for live lanes only. Story Play never holds
+   * supplier credentials.
+   */
+  readonly generationLookup?: (
+    input: OpenRouterGenerationLookupInput,
+  ) => Promise<OpenRouterGenerationReceipt>;
 }
 
 export interface GenerateStepInput {
@@ -130,6 +151,55 @@ function accepted(native: NativeOk): StepObservation {
  * The provider's token counts under the quote's native units. An unreported count is left
  * out, so Usage keeps its `missing_metering` hold.
  */
+function metadataMeasurements(
+  receipt: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }>,
+): StepEvidence['measurements'] {
+  const items: StepEvidence['measurements'] = [];
+  if (receipt.tokens.prompt !== undefined) {
+    items.push({
+      state: 'known',
+      name: 'input_tokens',
+      value: String(receipt.tokens.prompt),
+    });
+  }
+  if (receipt.tokens.completion !== undefined) {
+    items.push({
+      state: 'known',
+      name: 'output_tokens',
+      value: String(receipt.tokens.completion),
+    });
+  }
+  return items;
+}
+
+function streamContradictsMetadata(
+  native: Native | undefined,
+  metadata: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }>,
+  streamAmountLexeme: string | null,
+): boolean {
+  if (
+    native?.tokens?.input !== undefined &&
+    metadata.tokens.prompt !== undefined &&
+    native.tokens.input !== metadata.tokens.prompt
+  ) {
+    return true;
+  }
+  if (
+    native?.tokens?.output !== undefined &&
+    metadata.tokens.completion !== undefined &&
+    native.tokens.output !== metadata.tokens.completion
+  ) {
+    return true;
+  }
+  if (
+    streamAmountLexeme !== null &&
+    streamAmountLexeme !== metadata.totalCostLexeme
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function measured(native: Native | undefined) {
   const counts = [
     ['input_tokens', native?.tokens?.input],
@@ -227,6 +297,10 @@ export async function generateStep(
   let native: Native | undefined;
   let effectId: string | undefined;
   let effectWrite: Promise<unknown> | undefined;
+  let identityConflict:
+    | { readonly first: string; readonly second: string }
+    | undefined;
+  let liveReceiptBuilder: LiveExchangeReceiptBuilder | undefined;
   /** Replaces the lane's answer where custody knows better. */
   let override: StepObservation | undefined;
   let unacknowledged = false;
@@ -245,6 +319,21 @@ export async function generateStep(
     binding: binding!,
     observedAt: new Date().toISOString(),
   });
+  const liveSettleDeps = (): SettleStepDeps => ({
+    policy: purposePolicy,
+    ...(liveReceiptBuilder === undefined
+      ? {}
+      : { liveReceipt: liveReceiptBuilder.build() }),
+  });
+  const ensureLiveReceiptBuilder = (): LiveExchangeReceiptBuilder | undefined => {
+    if (purposePolicy.transport !== 'live' || binding === undefined) {
+      return undefined;
+    }
+    liveReceiptBuilder ??= createLiveExchangeReceipt(
+      liveExchangeBindingOf(binding, wire),
+    );
+    return liveReceiptBuilder;
+  };
 
   const ports: StepOperationPorts<Messages, Tools, never, unknown> = {
     clock: {
@@ -362,12 +451,43 @@ export async function generateStep(
           custody.consumePermit(permit!, binding!, signal, bytes).status ===
           'consumed',
         onEffectId: (id) => {
-          if (effectId !== undefined) return;
-          effectId = id;
-          // Off the consumer path; a failure leaves the attempt as dispatched.
-          effectWrite = custody
-            .recordEffectId(db, { ...observed(), providerEffectId: id })
-            .catch(() => undefined);
+          if (identityConflict !== undefined) return;
+          if (effectId === undefined) {
+            effectId = id;
+            const builder = ensureLiveReceiptBuilder();
+            if (builder !== undefined) {
+              builder.withIdentity(id);
+              registerObservationOnReceipt(builder, {
+                kind: 'uncertain',
+                binding: binding!,
+                evidence: {
+                  providerEffectId: id,
+                  amountLexeme: null,
+                  measurements: [],
+                },
+                actorId: input.userId,
+                source: 'runtime',
+                observedAt: new Date().toISOString(),
+              });
+            }
+            effectWrite = custody
+              .recordEffectId(
+                db,
+                { ...observed(), providerEffectId: id },
+                liveSettleDeps(),
+              )
+              .catch(() => undefined);
+            return;
+          }
+          if (effectId === id) return;
+          identityConflict = { first: effectId, second: id };
+          ensureLiveReceiptBuilder()?.withUnresolved({
+            stage: 'unresolved',
+            providerEffectId: effectId,
+            reason: 'identity-conflict',
+            identityConflict,
+            diagnostic: { first: effectId, second: id },
+          });
         },
       });
       // Bounded and never awaited: a slow broker cannot delay a paid step.
@@ -397,8 +517,97 @@ export async function generateStep(
           return open;
         }
         await effectWrite;
+        if (identityConflict !== undefined) {
+          override = { kind: 'failed', code: 'provider-identity-conflict' };
+        }
+        const streamAmount =
+          seen.cost.state === 'known' ? seen.cost.value : null;
+        let evidence: StepEvidence = {
+          providerEffectId: effectId ?? null,
+          amountLexeme:
+            identityConflict !== undefined ? null : streamAmount,
+          measurements:
+            identityConflict !== undefined ? [] : measured(native),
+        };
+        if (purposePolicy.transport === 'live') {
+          const builder = ensureLiveReceiptBuilder();
+          if (identityConflict !== undefined) {
+            builder?.withUnresolved({
+              stage: 'unresolved',
+              providerEffectId: effectId ?? null,
+              reason: 'identity-conflict',
+              identityConflict,
+              diagnostic: {
+                first: identityConflict.first,
+                second: identityConflict.second,
+              },
+            });
+          } else if (effectId === undefined) {
+            builder?.withUnresolved({
+              stage: 'unresolved',
+              providerEffectId: null,
+              reason: 'missing-generation-id',
+            });
+            evidence = {
+              providerEffectId: null,
+              amountLexeme: null,
+              measurements: measured(native),
+            };
+          } else if (ctx.generationLookup !== undefined) {
+            const metadata = await ctx.generationLookup({
+              generationId: effectId,
+              modelId: purposePolicy.modelId,
+              providerId: purposePolicy.providerId,
+              deadlineAtMs: deadlineAt,
+              signal,
+            });
+            if (metadata.kind === 'ok') {
+              if (streamContradictsMetadata(native, metadata, streamAmount)) {
+                builder?.withUnresolved({
+                  stage: 'unresolved',
+                  providerEffectId: effectId,
+                  reason: 'contradictory-receipt',
+                });
+                evidence = {
+                  providerEffectId: effectId,
+                  amountLexeme: null,
+                  measurements: measured(native),
+                };
+              } else {
+                builder?.withMetadata(metadata);
+                evidence = {
+                  providerEffectId: effectId,
+                  amountLexeme: metadata.totalCostLexeme,
+                  measurements: metadataMeasurements(metadata),
+                };
+              }
+            } else {
+              builder?.withUnresolved({
+                stage: 'unresolved',
+                providerEffectId: effectId,
+                reason: metadata.reason,
+                ...(metadata.diagnostic === undefined
+                  ? {}
+                  : { diagnostic: metadata.diagnostic }),
+              });
+              evidence = {
+                providerEffectId: effectId,
+                amountLexeme: null,
+                measurements: measured(native),
+              };
+            }
+          } else {
+            builder?.withUnresolved({
+              stage: 'unresolved',
+              providerEffectId: effectId,
+              reason: 'lookup-unconfigured',
+            });
+          }
+        }
         const result =
-          seen.result === 'accepted' && native?.kind === 'ok'
+          identityConflict === undefined &&
+          seen.result === 'accepted' &&
+          native?.kind === 'ok'
             ? accepted(native)
             : undefined;
         const stored =
@@ -410,29 +619,43 @@ export async function generateStep(
         // Null: an erasure is pending, so the answer was not stored and is not returned.
         const erased = stored === null;
         if (erased) override = { kind: 'failed', code: 'content-erased' };
-        const amount = seen.cost.state === 'known' ? seen.cost.value : null;
-        const settled = await custody.settleStep(db, {
-          ...observed(),
-          evidence: {
-            providerEffectId: effectId ?? null,
-            amountLexeme: amount,
-            measurements: measured(native),
+        const observationInput = {
+          kind: 'uncertain' as const,
+          binding: binding!,
+          evidence,
+          actorId: input.userId,
+          source: 'runtime' as const,
+          observedAt: new Date().toISOString(),
+        };
+        if (liveReceiptBuilder !== undefined) {
+          registerObservationOnReceipt(liveReceiptBuilder, observationInput);
+        }
+        const settled = await custody.settleStep(
+          db,
+          {
+            ...observed(),
+            evidence,
+            outcome: erased
+              ? { status: 'failed', reason: 'content-erased' }
+              : result && stored
+                ? {
+                    status: result.kind as 'answer' | 'proposals',
+                    resultDigest: stored.digest,
+                  }
+                : {
+                    status:
+                      seen.code === 'caller-abort' ? 'cancelled' : 'failed',
+                    reason:
+                      identityConflict !== undefined
+                        ? 'provider-identity-conflict'
+                        : seen.code,
+                  },
+            ...(seen.quantity.state === 'known'
+              ? { usageSummary: { totalTokens: seen.quantity.value } }
+              : {}),
           },
-          outcome: erased
-            ? { status: 'failed', reason: 'content-erased' }
-            : result && stored
-              ? {
-                  status: result.kind as 'answer' | 'proposals',
-                  resultDigest: stored.digest,
-                }
-              : {
-                  status: seen.code === 'caller-abort' ? 'cancelled' : 'failed',
-                  reason: seen.code,
-                },
-          ...(seen.quantity.state === 'known'
-            ? { usageSummary: { totalTokens: seen.quantity.value } }
-            : {}),
-        });
+          liveSettleDeps(),
+        );
         if (settled.status !== 'committed') {
           unacknowledged = true;
           return open;
@@ -445,6 +668,10 @@ export async function generateStep(
           return { kind: 'settled-held', reason: 'incompatible' };
         if (settled.value.financialDisposition === 'unresolved')
           return { kind: 'unresolved', reason: 'pending' };
+        if (identityConflict !== undefined) {
+          return { kind: 'unresolved', reason: 'pending' };
+        }
+        const amount = evidence.amountLexeme;
         // Without a final charge and its effect id the money stays held: end the turn.
         return amount === null || effectId === undefined
           ? { kind: 'unresolved', reason: 'pending' }

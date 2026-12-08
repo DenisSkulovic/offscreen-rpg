@@ -1,7 +1,11 @@
 // The Story Play Activities. Each derives its executor from its own `Info`, never from input,
 // and fails with a fixed sanitized type.
 import { createHash } from 'node:crypto';
-import type { StepInvoker } from '@offscreen/models/execution';
+import type {
+  OpenRouterGenerationLookupInput,
+  OpenRouterGenerationReceipt,
+  StepInvoker,
+} from '@offscreen/models/execution';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   financeTransaction,
@@ -55,6 +59,9 @@ import {
 
 export interface StoryPlayActivityDeps extends ReconcileDeps {
   readonly invoker: StepInvoker;
+  readonly generationLookup?: (
+    input: OpenRouterGenerationLookupInput,
+  ) => Promise<OpenRouterGenerationReceipt>;
   /** Development previews; installed only by `installPreviewPublisher`. */
   readonly preview?: PreviewPublisher | undefined;
   /** Replaces the writer's stored-context and base reads. */
@@ -243,6 +250,9 @@ export function createActivities(
             liveAuthority: deps.liveAuthority,
             custody: deps.custody,
             preview: deps.preview,
+            ...(deps.generationLookup !== undefined && {
+              generationLookup: deps.generationLookup,
+            }),
           },
           {
             storyId: attempt.storyId,

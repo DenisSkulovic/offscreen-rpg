@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [LIVE-EVIDENCE-01](other/2026-12-08--live-evidence-01-receipt-custody/CHANGE.md) — SOURCE JOINED (2026-12-08); OpenRouter metadata lookup and exchange-bound live evidence; candidate `43c68190d`; qualification NOT RUN; live-admission fence retained.
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 

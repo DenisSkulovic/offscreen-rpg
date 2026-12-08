@@ -1,5 +1,9 @@
 import { sql } from 'drizzle-orm';
-import type { PreparedWire } from '@offscreen/models/execution';
+import type {
+  LiveExchangeBinding,
+  LiveExchangeReceipt,
+  PreparedWire,
+} from '@offscreen/models/execution';
 import type {
   AttemptBinding,
   Correlation,
@@ -159,6 +163,43 @@ export interface ObservationInput {
 }
 
 /** Never requests a hold: Usage decides holds from the kind and the evidence. */
+export function liveExchangeBindingOf(
+  binding: AttemptBinding,
+  wire: Pick<PreparedWire, 'sha256' | 'size'>,
+): LiveExchangeBinding {
+  return {
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: wire.sha256,
+    wireSize: wire.size,
+  };
+}
+
+/** Live lanes keep supplier finality unqualified: amounts are uncertain, never final charge. */
+export function settlementObservationKind(
+  policy: Pick<WriterPurposePolicy, 'transport'>,
+  evidence: StepEvidence,
+): 'final_charge' | 'uncertain' {
+  if (policy.transport === 'live') return 'uncertain';
+  return evidence.amountLexeme === null ? 'uncertain' : 'final_charge';
+}
+
+export function registerObservationOnReceipt(
+  receipt: { registerEvidenceDigest(digest: string): void },
+  input: ObservationInput,
+): Observation {
+  const observation = buildObservation(input);
+  receipt.registerEvidenceDigest(observation.evidence.evidenceDigest);
+  return observation;
+}
+
 export function buildObservation(input: ObservationInput): Observation {
   const { providerEffectId, amountLexeme, measurements } = input.evidence;
   const evidence = {
@@ -185,22 +226,74 @@ export function buildObservation(input: ObservationInput): Observation {
  * stored for that Usage attempt. The caller holds the attempt lock. The live source is
  * the provider adapter's evidence and is not built.
  */
+async function storedBindingCorrelation(
+  tx: Parameters<TrustedEvidenceSource['authenticate']>[0],
+  attemptId: string,
+): Promise<Correlation | undefined> {
+  const { rows } = await tx.execute<{ binding: AttemptBinding | null }>(sql`
+    select input_manifest -> 'binding' as binding from story_play_step
+    where usage_attempt_id = ${attemptId}`);
+  const binding = rows[0]?.binding;
+  return binding ? correlationOf(binding) : undefined;
+}
+
+const bindingMatchesReceipt = (
+  correlation: Correlation,
+  receipt: LiveExchangeBinding,
+): boolean =>
+  correlation.operationId === receipt.operationId &&
+  correlation.physicalDispatchKey === receipt.physicalDispatchKey &&
+  correlation.logicalAttemptId === receipt.logicalAttemptId &&
+  correlation.executionInvocationId === receipt.executionInvocationId &&
+  correlation.routeId === receipt.routeId &&
+  correlation.issuer === receipt.issuer &&
+  correlation.billingNamespace === receipt.billingNamespace;
+
+/** Script-only correlation check; never authenticates live final charges. */
 export function scriptedEvidenceSource(): TrustedEvidenceSource {
   return {
     async authenticate(tx, request) {
       if (request.source !== 'runtime') return { ok: false };
-      const { rows } = await tx.execute<{
-        binding: AttemptBinding | null;
-      }>(sql`
-        select input_manifest -> 'binding' as binding from story_play_step
-        where usage_attempt_id = ${request.attemptId}`);
-      const binding = rows[0]?.binding;
-      return binding &&
-        usageDigest(correlationOf(binding)) === usageDigest(request.correlation)
+      const stored = await storedBindingCorrelation(tx, request.attemptId);
+      return stored &&
+        usageDigest(stored) === usageDigest(request.correlation)
         ? { ok: true }
         : { ok: false };
     },
   };
+}
+
+/** Exchange-bound receipt for one live send. Caller-observed digests never authenticate themselves. */
+export function liveEvidenceSource(
+  receipt: LiveExchangeReceipt,
+): TrustedEvidenceSource {
+  return {
+    async authenticate(tx, request) {
+      if (request.source !== 'runtime') return { ok: false };
+      const stored = await storedBindingCorrelation(tx, request.attemptId);
+      if (
+        stored === undefined ||
+        usageDigest(stored) !== usageDigest(request.correlation) ||
+        !bindingMatchesReceipt(stored, receipt.binding)
+      ) {
+        return { ok: false };
+      }
+      return receipt.allowedEvidenceDigests.has(request.evidenceDigest)
+        ? { ok: true }
+        : { ok: false };
+    },
+  };
+}
+
+export function evidenceSourceForTransport(
+  policy: Pick<WriterPurposePolicy, 'transport'>,
+  receipt?: LiveExchangeReceipt,
+): TrustedEvidenceSource {
+  if (policy.transport === 'scripted') return scriptedEvidenceSource();
+  if (receipt === undefined) {
+    throw new Error('live step requires an exchange-bound receipt');
+  }
+  return liveEvidenceSource(receipt);
 }
 
 export function buildTrustedClose(operation: {

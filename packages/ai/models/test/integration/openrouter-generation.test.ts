@@ -1,0 +1,144 @@
+// Provider-free OpenRouter generation metadata lookup contract.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  lookupOpenRouterGeneration,
+  OPENROUTER_GENERATION_ENDPOINT,
+  parseOpenRouterGenerationBody,
+  validateUsdDecimalLexeme,
+} from '../../dist/execution/index.js';
+
+const EXPECT = {
+  generationId: 'gen-test-abc',
+  modelId: 'openai/gpt-4o-mini',
+  providerId: 'OpenAI',
+} as const;
+
+const okBody = (overrides: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    data: {
+      id: EXPECT.generationId,
+      model: EXPECT.modelId,
+      provider_name: EXPECT.providerId,
+      is_byok: false,
+      native_tokens_prompt: 10,
+      native_tokens_completion: 5,
+      total_cost: 0.00012345,
+      ...overrides,
+    },
+  });
+
+const lookup = (
+  fetchImpl: typeof fetch,
+  body = okBody(),
+  status = 200,
+  deadlineAtMs = Date.now() + 10_000,
+) =>
+  lookupOpenRouterGeneration(
+    { apiKey: 'fixture-key', fetch: fetchImpl },
+    { ...EXPECT, deadlineAtMs },
+  );
+
+test('parses total_cost lexeme via JSON reviver context', () => {
+  const parsed = parseOpenRouterGenerationBody(
+    '{"data":{"total_cost":0.000123450}}',
+  ) as { data: { total_cost: { lexeme: string } } };
+  assert.equal(parsed.data.total_cost.lexeme, '0.000123450');
+  assert.equal(validateUsdDecimalLexeme('0'), '0');
+});
+
+test('uses a fixed generation URL and encodes the id', async () => {
+  let seen = '';
+  await lookup(async (input) => {
+    seen = String(input);
+    return new Response(okBody(), { status: 200 });
+  });
+  assert.equal(
+    seen,
+    `${OPENROUTER_GENERATION_ENDPOINT}?id=${encodeURIComponent(EXPECT.generationId)}`,
+  );
+});
+
+test('accepts explicit zero total_cost lexeme', async () => {
+  const result = await lookup(async () => new Response(okBody({ total_cost: 0 }), { status: 200 }));
+  assert.equal(result.kind, 'ok');
+  if (result.kind === 'ok') assert.equal(result.totalCostLexeme, '0');
+});
+
+test('refuses missing, malformed and truncated responses', async () => {
+  assert.equal(
+    (await lookup(async () => new Response(okBody({ total_cost: undefined }), { status: 200 })))
+      .kind,
+    'unresolved',
+  );
+  assert.equal(
+    (await lookup(async () => new Response('not-json', { status: 200 }))).kind,
+    'unresolved',
+  );
+  const huge = 'x'.repeat(65 * 1024);
+  assert.equal(
+    (
+      await lookup(
+        async () => new Response(huge, { status: 200 }),
+        okBody(),
+        200,
+      )
+    ).kind,
+    'unresolved',
+  );
+});
+
+test('refuses wrong model, provider, id and BYOK', async () => {
+  for (const body of [
+    okBody({ model: 'other' }),
+    okBody({ provider_name: 'Other' }),
+    okBody({ id: 'gen-other' }),
+    okBody({ is_byok: true }),
+  ]) {
+    assert.equal(
+      (await lookup(async () => new Response(body, { status: 200 }))).kind,
+      'unresolved',
+    );
+  }
+});
+
+test('refuses redirects and HTTP errors without treating 404 as zero', async () => {
+  assert.equal(
+    (await lookup(async () => Response.redirect('https://evil.invalid'), okBody())).kind,
+    'unresolved',
+  );
+  assert.match(
+    (await lookup(async () => new Response('', { status: 404 }))).reason ?? '',
+    /^http-404$/,
+  );
+});
+
+test('refuses a slow lookup past the remaining step deadline', async () => {
+  assert.equal(
+    (
+      await lookup(
+        async (_input, init) => {
+          await new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new Error('aborted'));
+            });
+          });
+          return new Response(okBody(), { status: 200 });
+        },
+        okBody(),
+        200,
+        Date.now() + 40,
+      )
+    ).reason,
+    'timeout',
+  );
+});
+
+test('performs exactly one fetch with no generation retry', async () => {
+  let calls = 0;
+  await lookup(async () => {
+    calls += 1;
+    return new Response(okBody(), { status: 200 });
+  });
+  assert.equal(calls, 1);
+});
