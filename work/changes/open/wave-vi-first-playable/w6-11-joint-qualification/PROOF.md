@@ -24,7 +24,7 @@ All NOT RUN at planning. Provider-free throughout: the W6-05 scripted transport 
 | FSX §6 | Owner tag 428, 400 `web_owner_malformed`, 409 and remount with no old-tag request | T02 |
 | SCP §11 | Prepared launch repeated, concurrent and independent: one story each, no provider call, no money record | T02 |
 | LWP §13 | Dropped subscriber, Redis loss and restart, API restart, slow client, reconnect gap, polling fallback, two users and two tabs | T03, T05 |
-| DWB §10 | Browser run on the real story path; authorization with and without designation; no admission from tab switches | T04 |
+| DWB §10 / E3 N03 | T01/T04 ordinary release and separate opt-in Workbench profiles; real synthetic identity/designation and native HTTPS rewrite, embedded/standalone metadata, authorization with and without designation, no admission from tab switches; typed heartbeat and denial/reconnect. Held exact bodies/expense/revisions/preview remain separately NOT RUN until their own gates. Reuse one receipt for N03, no duplicate stack. | T04 |
 | PLIB §9 | P-02 joint race, P-06 scope switches, P-08 in a real browser | T04 |
 | DUR §12 | Process forms of cases 9, 10, 13, 15 and 16 | T05 |
 | CONVERGENCE §10 | Items 1, 3 and 8 through HTTP | T02 |

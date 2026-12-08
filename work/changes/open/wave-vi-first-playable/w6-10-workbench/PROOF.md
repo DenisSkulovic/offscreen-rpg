@@ -6,7 +6,7 @@ All NOT RUN at planning. Native gates use a disposable PostgreSQL 18 (`DB_TEST_A
 | --- | --- | --- |
 | G01 source | Join | `@offscreen/story-play`, `@offscreen/api`, the Worker and `@offscreen/story-workbench-web`: build, typecheck, lint and unit or component tests; migrations tooling tests |
 | G02 native (T07) | Join | The cases below |
-| G03 browser | W6-11 | DWB §10 "Live and browser" |
+| G03 browser | W6-11 T01/T04 | DWB §10 "Live and browser"; share the explicit ordinary and opt-in Workbench profile / N03 receipt, metadata portion independent of held exact-body and preview cases. Native G02 revocation and audit witnesses stay mandatory. |
 
 ## G02 cases
 
