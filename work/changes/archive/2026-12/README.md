@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [DEV-02A](other/2026-12-08--dev-02a-eslint-retirement/CHANGE.md) — Done at source scope (2026-12-08); retired package identities removed from `eslint.config.mjs`; candidate ACCEPT `bbcff4158`; `pnpm lint:web` PASS.
 - [DEV-01](other/2026-12-08--dev-01-align-node-types/CHANGE.md) — Done at source scope (2026-12-08); catalog `@types/node` aligned to Node 24 (`24.19.4`); frozen install and focused typecheck PASS.
 - [DEV-WATCH-01](other/2026-12-08--dev-watch-01-watch-loop/CHANGE.md) — Done at source scope (2026-12-08); `pnpm dev` watch loop with incremental builds; live mode and image build NOT RUN.
 - [GAME-OBS-05A](other/2026-12-08--game-obs-05a-api-diagnostic-records/CHANGE.md) — SOURCE JOINED at `9c842488a` (2026-12-08); two missing API warnings delivered; candidate ACCEPT `3551f9825`; real Collector load and delivery NOT RUN.

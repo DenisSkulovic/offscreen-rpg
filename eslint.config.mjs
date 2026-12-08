@@ -25,14 +25,8 @@ const interfaceLeafBackendPatterns = banGroups([
       '@offscreen/object-storage/*',
       '@offscreen/temporal-payloads',
       '@offscreen/temporal-payloads/*',
-      '@offscreen/application',
-      '@offscreen/application/*',
-      '@offscreen/story-engine',
-      '@offscreen/story-engine/*',
       '@offscreen/storyteller',
       '@offscreen/storyteller/*',
-      '@offscreen/workflows',
-      '@offscreen/workflows/*',
       '@offscreen/worker',
       '@offscreen/worker/*',
       '**/apps/**',
@@ -48,10 +42,6 @@ const webBackendPatterns = banGroups([
     'Web must not import SQL-backed server packages.',
   ],
   [
-    ['@offscreen/application', '@offscreen/application/*'],
-    'Web must not import application services.',
-  ],
-  [
     [
       '@offscreen/storyteller',
       '@offscreen/storyteller/*',
@@ -60,19 +50,8 @@ const webBackendPatterns = banGroups([
     'Web may import only @offscreen/storyteller/schemas from Storyteller.',
   ],
   [
-    ['@offscreen/workflows', '@offscreen/workflows/*'],
-    'Web must not import Temporal workflows.',
-  ],
-  [
     ['@offscreen/worker', '@offscreen/worker/*'],
     'Web must not import workers.',
-  ],
-  [
-    [
-      '@offscreen/game-authority-protocol',
-      '@offscreen/game-authority-protocol/*',
-    ],
-    'Web must not import private Game Authority protocol.',
   ],
   [
     ['**/apps/**', '**/packages/**'],
@@ -95,7 +74,7 @@ const SERVER_ONLY_SPECIFIERS = [
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|application|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|temporal-payloads)(\/|$)/,
+  /^@offscreen\/(db|worker|object-storage|cache|text-versioning|models|agents|temporal-payloads)(\/|$)/,
   // Admin, Stories, Storyteller, Story Play and Collections publish browser-safe shapes at `./schemas`; nothing else.
   /^@offscreen\/(admin|stories|storyteller|story-play|document-collections)(?!\/schemas$)(\/|$)/,
   /^@offscreen\/authn(\/db)?$/,
@@ -128,19 +107,6 @@ const browserOnlyPaths = [
   })),
 ];
 
-const storyInterfacePaths = [
-  {
-    name: '@offscreen/story-interface/campaign-holds',
-    message:
-      'Campaign holds are server-side vocabulary; not for browser production.',
-  },
-  {
-    name: '@offscreen/story-interface/scene-publication',
-    message:
-      'Scene publication helpers are server-side; not for browser production.',
-  },
-];
-
 const webProductionIgnores = [
   '**/*.test.{ts,tsx}',
   '**/*.stories.{ts,tsx}',
@@ -167,7 +133,7 @@ export const offscreenWebPlugin = {
         schema: [],
         messages: {
           server:
-            '\'use client\' module must not import server-only/backend module "{{source}}". Pure @offscreen/game leaves and interface entrypoints stay allowed.',
+            '\'use client\' module must not import server-only/backend module "{{source}}".',
         },
       },
       create(context) {
@@ -365,7 +331,7 @@ export default ts.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: webBackendPatterns, paths: storyInterfacePaths },
+        { patterns: webBackendPatterns },
       ],
     },
   },
@@ -429,7 +395,7 @@ export default ts.config(
         'error',
         {
           patterns: webClientServerPatterns,
-          paths: [...browserOnlyPaths, ...storyInterfacePaths],
+          paths: browserOnlyPaths,
         },
       ],
     },
@@ -460,8 +426,6 @@ export default ts.config(
                 '@offscreen/authn/db',
                 '@offscreen/admin',
                 '@offscreen/admin/*',
-                '@offscreen/application',
-                '@offscreen/application/*',
                 '@nestjs/*',
                 '@temporalio/*',
                 '**/apps/**',
