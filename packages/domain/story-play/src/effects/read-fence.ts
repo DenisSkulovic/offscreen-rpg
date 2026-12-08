@@ -8,7 +8,8 @@ export type ReadFence = (tx: Tx) => Promise<FenceGrant>;
 
 /**
  * The read fence of CHANGE "Read fence": member row `FOR SHARE` (`can_play`), then the
- * attempt row `FOR SHARE`, `running` with the exact `executor_ref`. Held only for short
+ * attempt row `FOR SHARE`, `running` with the exact `executor_ref` and no erasure pending.
+ * Held only for short
  * statements and never during matching; it never locks the story root, a collection root
  * or a grant row. Any failure is `AuthorityDenied`.
  */
@@ -28,6 +29,7 @@ export function createReadFence(identity: FenceIdentity): ReadFence {
         ordinal: storyPlayAttempt.ordinal,
         status: storyPlayAttempt.status,
         executorRef: storyPlayAttempt.executorRef,
+        erasurePendingAt: storyPlayAttempt.erasurePendingAt,
       })
       .from(storyPlayAttempt)
       .innerJoin(
@@ -44,7 +46,8 @@ export function createReadFence(identity: FenceIdentity): ReadFence {
     if (
       !attempt ||
       attempt.status !== 'running' ||
-      attempt.executorRef !== identity.executorRef
+      attempt.executorRef !== identity.executorRef ||
+      attempt.erasurePendingAt
     )
       throw new AuthorityDenied();
     return {

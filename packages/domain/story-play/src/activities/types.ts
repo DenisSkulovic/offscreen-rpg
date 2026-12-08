@@ -14,6 +14,7 @@ import type { ClosedAttempt } from '../attempts/close.js';
 import type { PublishedAttempt } from '../attempts/publish.js';
 import type { RecoveredStep } from '../steps/recover.js';
 import type { ReleasedStep } from '../steps/release.js';
+import type { ReadObservation } from '../working/read-observations.js';
 
 interface PortActivityInput {
   readonly storyId: string;
@@ -28,6 +29,17 @@ export interface GenerateStepActivityInput extends PortActivityInput {
 
 export interface ToolActivityInput extends PortActivityInput {
   readonly call: Parameters<TurnPorts['invokeTool']>[0];
+  /**
+   * What the writer had read as of the last tool result the Workflow received; empty on the
+   * first call. Never part of the model's input.
+   */
+  readonly observations: readonly ReadObservation[];
+}
+
+export interface ToolActivityResult {
+  readonly outcome: ToolOutcome;
+  /** What the writer has read after this call. */
+  readonly observations: readonly ReadObservation[];
 }
 
 export type BoundMission =
@@ -61,9 +73,9 @@ export interface StoryPlayActivities {
     readonly failureCode: string;
   }): Promise<void>;
   generateStep(input: GenerateStepActivityInput): Promise<StepObservation>;
-  invokeTool(input: ToolActivityInput): Promise<ToolOutcome>;
+  invokeTool(input: ToolActivityInput): Promise<ToolActivityResult>;
   /** The `submit_proposal` call. */
-  seal(input: ToolActivityInput): Promise<ToolOutcome>;
+  seal(input: ToolActivityInput): Promise<ToolActivityResult>;
   recoverStep(
     input: PortActivityInput & { readonly stepId: string },
   ): Promise<RecoveredStep>;

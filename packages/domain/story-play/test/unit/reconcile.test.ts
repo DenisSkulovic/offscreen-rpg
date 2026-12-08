@@ -39,6 +39,7 @@ function fakeDb(answer: (sql: string) => Rows = () => []) {
       statements.push(statement);
       return { rows: answer(statement) };
     },
+    transaction: <T>(run: (tx: Db) => Promise<T>) => run(db),
   } as unknown as Db;
   const written = () => statements.filter((s) => /^\s*update/.test(s));
   return { db, statements, written };
@@ -207,17 +208,20 @@ test('batch selections are bounded and filtered', () => {
     assert.deepEqual(new PgDialect().sqlToQuery(query()).params, [50]);
 });
 
+const marked = (status: string, unbound = false) => ({
+  id: ID,
+  status,
+  unbound,
+  marked: 't',
+});
+
 test('erasure cancels a running attempt and keeps the marker', async () => {
   const { client, cancelled, deleted } = fakeClient({
     [WORKFLOW]: { status: 'RUNNING' },
   });
   const { db, written } = fakeDb();
   assert.equal(
-    await advanceErasure(client, db, {
-      id: ID,
-      status: 'running',
-      marked: 't',
-    }),
+    await advanceErasure(client, db, marked('running')),
     'cancel_requested',
   );
   assert.deepEqual(cancelled, [WORKFLOW]);
@@ -225,35 +229,75 @@ test('erasure cancels a running attempt and keeps the marker', async () => {
   assert.equal(written().length, 0);
 });
 
-test('erasure leaves an open sealed attempt to finish', async () => {
-  const { client, cancelled, deleted } = fakeClient({
-    [WORKFLOW]: { status: 'RUNNING' },
-  });
-  const { db, written } = fakeDb();
-  assert.equal(
-    await advanceErasure(client, db, { id: ID, status: 'sealed', marked: 't' }),
-    'waiting',
-  );
-  assert.equal(cancelled.length + deleted.length + written().length, 0);
-});
-
-test('erasure deletes a closed or held execution, then clears that marker', async () => {
-  for (const [status, execution] of [
-    ['published', 'COMPLETED'],
-    ['held', 'RUNNING'],
-  ] as const) {
-    const { client, deleted } = fakeClient({
-      [WORKFLOW]: { status: execution },
+test('erasure leaves an open sealed or held execution to finish', async () => {
+  for (const status of ['sealed', 'held']) {
+    const { client, cancelled, deleted } = fakeClient({
+      [WORKFLOW]: { status: 'RUNNING' },
     });
     const { db, written } = fakeDb();
     assert.equal(
-      await advanceErasure(client, db, { id: ID, status, marked: 't' }),
+      await advanceErasure(client, db, marked(status)),
+      'waiting',
+      status,
+    );
+    assert.equal(cancelled.length + deleted.length + written().length, 0);
+  }
+});
+
+test('erasure never clears the marker of a running attempt', async () => {
+  const closes: unknown[] = [];
+  const advance = async (
+    executions: Record<string, Execution>,
+    unbound: boolean,
+    result: object = {
+      status: 'committed',
+      value: { kind: 'failed_known', failureCode: 'content-erased' },
+    },
+  ) => {
+    const { client, cancelled, deleted } = fakeClient(executions);
+    const { db, written } = fakeDb();
+    const step = await advanceErasure(client, db, marked('running', unbound), {
+      closeUnboundAttempt: async (_, input) => {
+        closes.push(input);
+        return result as never;
+      },
+    });
+    assert.equal(cancelled.length + deleted.length + written().length, 0);
+    return step;
+  };
+  const closed = { [WORKFLOW]: { status: 'COMPLETED' as const } };
+  // A bound attempt is the ended-Run class's to close; a missing one is still started.
+  assert.equal(await advance(closed, false), 'waiting');
+  assert.equal(await advance({}, false), 'waiting');
+  assert.equal(await advance({}, true), 'waiting');
+  assert.equal(closes.length, 0);
+  assert.equal(await advance(closed, true), 'attempt_closed');
+  assert.deepEqual(closes, [
+    { attemptId: ID, outcome: { failureCode: 'content-erased' } },
+  ]);
+  for (const result of [
+    { status: 'commitUnknown' },
+    { status: 'committed', value: { kind: 'close_refused', reason: 'r' } },
+  ])
+    assert.equal(await advance(closed, true, result), 'waiting');
+});
+
+test('erasure deletes a closed execution, then clears that marker', async () => {
+  for (const status of ['published', 'held']) {
+    const { client, deleted } = fakeClient({
+      [WORKFLOW]: { status: 'COMPLETED' },
+    });
+    const { db, written } = fakeDb();
+    assert.equal(
+      await advanceErasure(client, db, marked(status)),
       'deleted',
+      status,
     );
     assert.deepEqual(deleted, [
       { namespace: 'ns', workflowExecution: { workflowId: WORKFLOW } },
     ]);
     assert.match(written()[0]!, /erasure_pending_at = \$2::timestamptz/);
+    assert.match(written()[0]!, /status <> 'running'/);
   }
 });
 
@@ -263,27 +307,64 @@ test('erasure treats a missing execution as done and keeps the marker on failure
     details: '',
     metadata: {},
   });
-  const absent = fakeDb();
-  await advanceErasure(fakeClient({}, { delete: gone }).client, absent.db, {
-    id: ID,
-    status: 'held',
-    marked: 't',
-  });
-  assert.equal(absent.written().length, 1);
+  // Absent when asked, and gone between the question and the delete.
+  for (const client of [
+    fakeClient().client,
+    fakeClient({ [WORKFLOW]: { status: 'COMPLETED' } }, { delete: gone })
+      .client,
+  ]) {
+    const absent = fakeDb();
+    assert.equal(
+      await advanceErasure(client, absent.db, marked('held')),
+      'deleted',
+    );
+    assert.equal(absent.written().length, 1);
+  }
 
-  const failed = fakeDb((s) =>
-    s.includes('::text as marked')
-      ? [{ id: ID, status: 'held', marked: 't' }]
-      : [],
-  );
+  const failed = fakeDb((s) => {
+    if (s.includes('::text as marked')) return [marked('held')];
+    return s.includes('for no key update of a') ? [{ id: ID }] : [];
+  });
   const result = await deleteStoryExecutions(
-    fakeClient({}, { delete: new Error('unavailable') }).client,
+    fakeClient(
+      { [WORKFLOW]: { status: 'COMPLETED' } },
+      { delete: new Error('unavailable') },
+    ).client,
     failed.db,
     's',
   );
   assert.deepEqual(result, { deleted: 0, pending: 1 });
-  // The marking only.
+  // The marking only, under the exclusive scope lock and ordered row locks.
   assert.equal(failed.written().length, 1);
+  assert.match(failed.statements[0]!, /pg_advisory_xact_lock\(/);
+  assert.match(failed.statements[1]!, /order by a\.id for no key update of a/);
+});
+
+test('a pass ends a marked unbound attempt whose Workflow is over', async () => {
+  const { db, written } = fakeDb((s) =>
+    s.includes('::text as marked')
+      ? [{ ...marked('running', true), story_id: 's' }]
+      : [],
+  );
+  const hinted: string[] = [];
+  const report = await reconcile({
+    ...startDeps(
+      db,
+      fakeClient({ [WORKFLOW]: { status: 'COMPLETED' } }).client,
+    ),
+    policy: {} as ReconcileDeps['policy'],
+    hints: { storyChanged: (storyId) => void hinted.push(storyId) },
+    closeUnboundAttempt: async () => ({
+      status: 'committed',
+      value: { kind: 'failed_known', failureCode: 'content-erased' },
+    }),
+  });
+  assert.deepEqual(
+    [report.attemptsClosed, report.executionsDeleted, report.failed],
+    [1, 0, 0],
+  );
+  assert.deepEqual(hinted, ['s']);
+  assert.equal(written().length, 0);
 });
 
 test('a pass starts, admits, resolves and deletes, and one failure stops nothing', async () => {
@@ -298,7 +379,7 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
         { id: 'cleared', executor_ref: 'run', story_id: 's' },
       ];
     if (s.includes('::text as marked'))
-      return [{ id: ID, status: 'published', marked: 't' }];
+      return [{ ...marked('published'), story_id: 's' }];
     return pending(s);
   });
   const { client, starts } = fakeClient();

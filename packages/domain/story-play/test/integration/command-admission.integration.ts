@@ -4,13 +4,10 @@
 // revoked or second participant, and an aged initialization attempt.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import {
   authorizeDispatch,
   bindRun,
-  closeOperation,
   financeTransaction,
   observeAttempt,
   reserveAttempt,
@@ -25,20 +22,14 @@ import {
   type CommandDeps,
 } from '../../src/admission/decision.js';
 import { openAttemptOperation } from '../../src/admission/launch.js';
-import { admitOpeningStart } from '../../src/admission/opening-start.js';
 import { admitOpeningInTransaction } from '../../src/admission/opening.js';
-import {
-  quoteCommand,
-  type CommandQuoteRequest,
-} from '../../src/admission/quote.js';
-import { admitRetry } from '../../src/admission/retry.js';
 import {
   readLaunchStatus,
   readOperationStatus,
 } from '../../src/admission/status.js';
 import { storyPlayTrustedContext } from '../../src/execution/usage-binding.js';
 import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
-import { publishGenerated } from '../../src/publication/generated.js';
+import { publishGenerated } from '../../src/attempts/publish.js';
 import {
   openManaged,
   prepareOf,
@@ -46,20 +37,25 @@ import {
   sealFoundation,
   sealPassage,
 } from '../fixtures/publish.js';
-import { addMember, bounded } from '../fixtures/rows.js';
-import { REPO_ROOT } from '../fixtures/starter.js';
+import { addMember } from '../fixtures/rows.js';
 import {
+  canonicalDigest,
+  closeAttemptOperation,
+  commandDeps as depsFor,
+  committed as committedIn,
   createHarness,
-  KEYS,
+  holding,
+  launchedRef,
+  operationOf as operationFor,
+  overlap as overlapIn,
   POLICY,
+  quotedCommand as quotedFor,
   ROUTE,
   type Harness,
+  type LaunchedRef as Ref,
   type Player,
+  type Purpose,
 } from './launch-admission.harness.js';
-
-const { canonicalDigest } = createRequire(__filename)(
-  join(REPO_ROOT, 'packages/commerce/usage/dist/src/schemas.js'),
-) as { canonicalDigest(value: unknown): string };
 
 let h: Harness;
 before(async () => {
@@ -73,6 +69,27 @@ after(async () => {
 });
 
 const refused = (code: string) => ({ status: 'refused', code });
+
+const committed = <T>(body: (tx: Tx, fin: FinanceLock) => Promise<T>) =>
+  committedIn(h, body);
+const launched = (
+  openingPolicy: 'continue' | 'hold' = 'continue',
+  player?: Player,
+) => launchedRef(h, openingPolicy, player);
+const commandDeps = (over: Partial<CommandDeps> = {}) => depsFor(h, over);
+const quotedCommand = (
+  who: Player,
+  storyId: string,
+  purpose: Purpose,
+  tuple: Record<string, unknown>,
+  ttlSeconds?: number,
+) => quotedFor(h, who, storyId, purpose, tuple, ttlSeconds);
+const operationOf = (attemptId: string) => operationFor(h, attemptId);
+const closed = (attemptId: string) => closeAttemptOperation(h, attemptId);
+const overlap = <A, B>(
+  holder: (hold: () => Promise<void>) => Promise<A>,
+  waiter: () => Promise<B>,
+) => overlapIn(h, holder, waiter);
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
 async function writesNothing<T>(run: () => Promise<T>): Promise<T> {
@@ -104,51 +121,6 @@ const ONE_ADMISSION = {
   usage_operation: 1,
 };
 
-async function committed<T>(
-  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
-): Promise<T> {
-  const result = await financeTransaction(h.db, body);
-  assert.ok(result.status === 'committed', JSON.stringify(result));
-  return result.value;
-}
-
-interface Ref {
-  readonly player: Player;
-  readonly launchId: string;
-  readonly storyId: string;
-  readonly admissionId: string;
-  readonly attemptId: string;
-}
-
-async function launched(
-  openingPolicy: 'continue' | 'hold' = 'continue',
-  player?: Player,
-): Promise<Ref> {
-  const who = player ?? (await h.player());
-  const q = await h.quote(who);
-  const result = await h.launch(
-    who,
-    q,
-    { holdPermitted: async () => true },
-    { openingPolicy },
-  );
-  assert.ok(
-    result.status === 'admitted',
-    `${JSON.stringify(result)} ${h.errors.join()}`,
-  );
-  const [row] = await h.rows<{ admissionId: string; attemptId: string }>(
-    `select admission_id as "admissionId", attempt_id as "attemptId"
-       from story_play_command where actor_user_id = $1 and command_key = $2`,
-    [who.actor.userId, q.launchId],
-  );
-  return {
-    player: who,
-    launchId: q.launchId,
-    storyId: result.storyId,
-    ...row!,
-  };
-}
-
 const managed = (ref: Ref) =>
   openManaged(h.fx, ref, { owner: ref.player.actor });
 
@@ -159,54 +131,6 @@ async function foundation(openingPolicy: 'continue' | 'hold' = 'hold') {
   await sealFoundation(working, { 'lore/a.md': 'Alpha lore' });
   const { publicationId } = await publish(h.fx, working);
   return { ...ref, foundationId: publicationId };
-}
-
-type Purpose = CommandQuoteRequest['purpose'];
-const ADMIT = {
-  decision: admitDecision,
-  'opening-start': admitOpeningStart,
-  retry: admitRetry,
-} as const;
-
-const commandDeps = (over: Partial<CommandDeps> = {}): CommandDeps => ({
-  ...h.deps(),
-  keys: KEYS,
-  ...over,
-});
-
-/** Quotes now; the returned function sends the command. */
-async function quotedCommand(
-  who: Player,
-  storyId: string,
-  purpose: Purpose,
-  tuple: Record<string, unknown>,
-  ttlSeconds?: number,
-) {
-  const operationId = randomUUID();
-  const quote = await quoteCommand(
-    h.db,
-    { policy: POLICY, keys: KEYS, ttlSeconds },
-    who.actor,
-    storyId,
-    { purpose, commandKey: operationId, tuple },
-  );
-  assert.ok('quoteToken' in quote, JSON.stringify(quote));
-  const request = {
-    storyId,
-    operationId,
-    quoteToken: quote.quoteToken,
-    ...tuple,
-  };
-  const proof = { keys: KEYS, quoteToken: quote.quoteToken };
-  return {
-    operationId,
-    request,
-    expiresAt: quote.expiresAt,
-    status: () =>
-      readOperationStatus(h.db, who.actor, storyId, operationId, proof),
-    send: (over: Partial<CommandDeps> = {}) =>
-      ADMIT[purpose](h.db, commandDeps(over), who.actor, request),
-  };
 }
 
 async function startedOpening(base: Awaited<ReturnType<typeof foundation>>) {
@@ -226,11 +150,11 @@ async function startedOpening(base: Awaited<ReturnType<typeof foundation>>) {
   };
 }
 
-/** A story whose head is a published passage offering one intention. */
-async function passage() {
+/** A story whose head is a published passage offering one intention, or `intentions`. */
+async function passage(intentions?: { label: string; intent: string }[]) {
   const opening = await startedOpening(await foundation());
   const working = await managed(opening);
-  await sealPassage(working, 'opening');
+  await sealPassage(working, 'opening', intentions && { intentions });
   const prepared = await prepareOf(h.fx, working);
   const { publicationId } = await publish(h.fx, working, { prepared });
   return { ...opening, passageId: publicationId, working, prepared };
@@ -239,28 +163,6 @@ async function passage() {
 /* ---------- Usage through its own operations ---------- */
 
 const RUN = { namespace: 'test', workflowId: 'wf', runId: 'run-1' };
-
-interface OperationRow {
-  id: string;
-  task_namespace: string;
-  task_id: string;
-  execution_binding: { executionInvocationId: string };
-  route_id: string;
-  route_version: string;
-  price_digest: string;
-}
-
-async function operationOf(attemptId: string): Promise<OperationRow> {
-  const [row] = await h.rows<OperationRow>(
-    `select o.id, o.task_namespace, o.task_id, o.execution_binding, o.route_id,
-            o.route_version, o.price_digest
-       from usage_operation o join story_play_attempt a on a.usage_operation_id = o.id
-      where a.id = $1`,
-    [attemptId],
-  );
-  assert.ok(row);
-  return row;
-}
 
 /** One physical dispatch, committed and not yet observed. */
 async function dispatched(attemptId: string) {
@@ -379,23 +281,6 @@ async function dispatched(attemptId: string) {
   return { observe };
 }
 
-async function closed(attemptId: string): Promise<void> {
-  const op = await operationOf(attemptId);
-  const result = await committed((tx, fin) =>
-    closeOperation(
-      tx,
-      fin,
-      {
-        executionInvocationId: op.execution_binding.executionInvocationId,
-        expectedBindingDigest: canonicalDigest(op.execution_binding),
-      },
-      op.id,
-      'test close',
-    ),
-  );
-  assert.equal(result.status, 'closed', JSON.stringify(result));
-}
-
 const setStatus = (attemptId: string, status: 'held' | 'failed_known') =>
   h.rows('update story_play_attempt set status = $2 where id = $1', [
     attemptId,
@@ -429,6 +314,82 @@ const advance = (admissionId: string, policy = POLICY) =>
 
 /* ---------- Commands ---------- */
 
+const admissionRow = async (admissionId: string) =>
+  (
+    await h.rows(
+      `select purpose, base_sequence, base_kind, chosen_option_ordinal, publication_sequence,
+              publication_kind, publication_provenance
+         from story_play_admission where id = $1`,
+      [admissionId],
+    )
+  )[0];
+
+test('an opening start under hold is admitted over the foundation with its first attempt', async () => {
+  const s = await startedOpening(await foundation('hold'));
+  assert.deepEqual(await admissionRow(s.admissionId), {
+    purpose: 'opening',
+    base_sequence: 1,
+    base_kind: 'foundation',
+    chosen_option_ordinal: null,
+    publication_sequence: 2,
+    publication_kind: 'passage',
+    publication_provenance: 'generated',
+  });
+  assert.ok(s.attemptId);
+});
+
+test('two concurrent identical decisions admit once and the loser replays', async () => {
+  const s = await passage();
+  const decision = await quotedCommand(s.player, s.storyId, 'decision', {
+    expectedPublicationId: s.passageId,
+    optionOrdinal: 0,
+  });
+  const { result, delta } = await added(() =>
+    Promise.all([decision.send(), decision.send()]),
+  );
+  assert.deepEqual(
+    result.map((r) => r.status).sort(),
+    ['admitted', 'replayed'],
+    h.errors.join(),
+  );
+  const [a, b] = result as { admissionId: string; attemptId: string }[];
+  assert.deepEqual(
+    [a!.admissionId, a!.attemptId],
+    [b!.admissionId, b!.attemptId],
+  );
+  assert.deepEqual(delta, ONE_ADMISSION);
+});
+
+test('one decision key sent with two different options admits one and conflicts the other', async () => {
+  const s = await passage([
+    { label: 'Go on', intent: 'Continue the scene.' },
+    { label: 'Turn back', intent: 'Leave the scene.' },
+  ]);
+  const decision = await quotedCommand(s.player, s.storyId, 'decision', {
+    expectedPublicationId: s.passageId,
+    optionOrdinal: 0,
+  });
+  const { result, delta } = await added(() =>
+    Promise.all([
+      decision.send(),
+      admitDecision(h.db, commandDeps(), s.player.actor, {
+        ...decision.request,
+        optionOrdinal: 1,
+      }),
+    ]),
+  );
+  assert.deepEqual(
+    result.map((r) => r.status).sort(),
+    ['admitted', 'refused'],
+    h.errors.join(),
+  );
+  assert.deepEqual(
+    result.find((r) => r.status === 'refused'),
+    refused('operation_conflict'),
+  );
+  assert.deepEqual(delta, ONE_ADMISSION);
+});
+
 test('a decision on a stale head or an unoffered option is refused', async () => {
   const s = await passage();
   const decide = (expectedPublicationId: string, optionOrdinal: number) =>
@@ -436,18 +397,32 @@ test('a decision on a stale head or an unoffered option is refused', async () =>
       expectedPublicationId,
       optionOrdinal,
     });
-  const stale = await decide(s.foundationId, 0);
-  assert.deepEqual(await writesNothing(stale.send), refused('stale_head'));
-  const unoffered = await decide(s.passageId, 1);
-  assert.deepEqual(
-    await writesNothing(unoffered.send),
-    refused('option_not_offered'),
-  );
+  for (const head of [s.foundationId, randomUUID()]) {
+    const stale = await decide(head, 0);
+    assert.deepEqual(await writesNothing(stale.send), refused('stale_head'));
+  }
+  for (const option of [1, 3, 99]) {
+    const unoffered = await decide(s.passageId, option);
+    assert.deepEqual(
+      await writesNothing(unoffered.send),
+      refused('option_not_offered'),
+    );
+  }
 
   const chosen = await decide(s.passageId, 0);
   const first = await added(chosen.send);
   assert.equal(first.result.status, 'admitted', h.errors.join());
   assert.deepEqual(first.delta, ONE_ADMISSION);
+  assert.ok(first.result.status === 'admitted');
+  assert.deepEqual(await admissionRow(first.result.admissionId), {
+    purpose: 'continuation',
+    base_sequence: 2,
+    base_kind: 'passage',
+    chosen_option_ordinal: 0,
+    publication_sequence: 3,
+    publication_kind: 'passage',
+    publication_provenance: 'generated',
+  });
   const again = await writesNothing(chosen.send);
   assert.deepEqual(again, { ...first.result, status: 'replayed' });
   assert.deepEqual(
@@ -504,6 +479,25 @@ test('an expired status read waits for the command that is still committing', as
   );
   assert.equal(admitted.status, 'admitted', JSON.stringify(admitted));
   assert.ok(answer.status === 'found', JSON.stringify(answer));
+});
+
+test('two opening-start keys racing for one slot admit once and pay once', async () => {
+  const s = await foundation('hold');
+  const start = () =>
+    quotedCommand(s.player, s.storyId, 'opening-start', {
+      expectedFoundationId: s.foundationId,
+    });
+  const a = await start();
+  const b = await start();
+  const { result, delta } = await added(() =>
+    Promise.all([a.send(), b.send()]),
+  );
+  assert.deepEqual(result.map((r) => r.status).sort(), ['admitted', 'refused']);
+  assert.deepEqual(
+    result.find((r) => r.status === 'refused'),
+    refused('slot_taken'),
+  );
+  assert.deepEqual(delta, ONE_ADMISSION);
 });
 
 test('two decision keys racing for one slot admit once and pay once', async () => {
@@ -803,62 +797,6 @@ test('the launch status offers the retry of a cleared initialization', async () 
 
 /* ---------- Lock order ---------- */
 
-const signal = () => {
-  let fire!: () => void;
-  const fired = new Promise<void>((resolve) => (fire = resolve));
-  return { fire, fired };
-};
-
-/** Resolves once a backend of this database waits for a lock. */
-async function someoneWaits(): Promise<void> {
-  for (let i = 0; i < 200; i += 1) {
-    const [row] = await h.rows<{ n: number }>(
-      `select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
-        where not l.granted and a.datname = current_database()`,
-    );
-    if (row!.n > 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  assert.fail('nothing waited for a lock');
-}
-
-/**
- * `holder` runs to the end of its body and keeps its locks; `waiter` must block on them,
- * then both finish. A deadlock or lock timeout fails one of them.
- */
-async function overlap<A, B>(
-  holder: (hold: () => Promise<void>) => Promise<A>,
-  waiter: () => Promise<B>,
-): Promise<[A, B]> {
-  const entered = signal();
-  const release = signal();
-  const first = holder(async () => {
-    entered.fire();
-    await release.fired;
-  });
-  let second: Promise<B> | undefined;
-  try {
-    await bounded(entered.fired);
-    second = waiter();
-    second.catch(() => undefined);
-    await someoneWaits();
-  } finally {
-    release.fire();
-  }
-  return bounded(Promise.all([first, second!]));
-}
-
-const holding =
-  (hold: () => Promise<void>): typeof financeTransaction =>
-  (db, body) =>
-    financeTransaction(db, async (tx, fin) => {
-      try {
-        return await body(tx, fin);
-      } finally {
-        await hold();
-      }
-    });
-
 async function sealedOpening() {
   const s = await startedOpening(await foundation());
   const working = await managed(s);
@@ -874,11 +812,21 @@ async function sealedOpening() {
       executorRef: working.executorRef,
       prepared,
     });
-  return { decision, publishIn };
+  /** No two publications of the story share a sequence, whoever won. */
+  const sequencesStayUnique = async () =>
+    assert.deepEqual(
+      await h.rows(
+        `select sequence from story_publication where story_id = $1
+          group by sequence having count(*) > 1`,
+        [s.storyId],
+      ),
+      [],
+    );
+  return { decision, publishIn, sequencesStayUnique };
 }
 
 test('a decision waits for an in-flight publication and then sees its head', async () => {
-  const { decision, publishIn } = await sealedOpening();
+  const { decision, publishIn, sequencesStayUnique } = await sealedOpening();
   const [publication, result] = await overlap(
     (hold) =>
       h.db.transaction(async (tx) => {
@@ -890,16 +838,18 @@ test('a decision waits for an in-flight publication and then sees its head', asy
   );
   assert.equal(publication.replayed, false);
   assert.deepEqual(result, refused('stale_head'));
+  await sequencesStayUnique();
 });
 
 test('a publication waits for a decision that holds the story', async () => {
-  const { decision, publishIn } = await sealedOpening();
+  const { decision, publishIn, sequencesStayUnique } = await sealedOpening();
   const [result, publication] = await overlap(
     (hold) => decision.send({ financeTransaction: holding(hold) }),
     () => h.db.transaction(publishIn),
   );
   assert.deepEqual(result, refused('wrong_head'));
   assert.equal(publication.replayed, false);
+  await sequencesStayUnique();
 });
 
 test('an admitted decision and a publication replay do not deadlock', async () => {

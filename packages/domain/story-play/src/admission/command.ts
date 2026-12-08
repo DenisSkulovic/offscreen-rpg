@@ -1,18 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
-import type {
-  DecisionCommand,
-  OpeningStartCommand,
-  PlayRefusal,
-} from './head.js';
-import {
-  ADMISSION_PURPOSES,
-  OPENING_BLOCKS,
-  OPENING_POLICIES,
-  storyPlayCommand,
-  type AdmissionPurpose,
-} from '../db/tables.js';
+import type { Head } from './head.js';
+import { storyPlayCommand, type OPENING_POLICIES } from '../db/tables.js';
 
 /** Advisory-lock class of the command-key serialization point (two-int form). */
 export const STORY_COMMAND_LOCK_CLASS = 0x53504331;
@@ -39,8 +28,6 @@ export async function lockContentScopeShared(
     sql`select pg_advisory_xact_lock_shared(${CONTENT_SCOPE_LOCK_CLASS}::int4, hashtext(${storyId}::text))`,
   );
 }
-
-export type CommandKind = 'launch' | 'retry';
 
 export interface CommandReceipt {
   readonly kind: string;
@@ -114,168 +101,70 @@ export async function insertCommand(
   });
 }
 
-export interface AdmissionShape {
-  readonly purpose: AdmissionPurpose;
-  readonly baseSequence: number;
-  readonly baseKind: 'foundation' | 'passage' | null;
-  readonly openingPolicy: 'continue' | 'hold' | null;
-  readonly openingBlock: 'funding_unavailable' | 'consent_expired' | null;
-  readonly chosenOptionOrdinal: number | null;
+/** What a new admission is for, with only the facts that purpose has. */
+export type NewAdmission =
+  | {
+      readonly purpose: 'initialization';
+      readonly openingPolicy: (typeof OPENING_POLICIES)[number];
+    }
+  | { readonly purpose: 'prepared-opening' }
+  | GeneratedAdmission;
+
+/** An admission based on a published head; build it with the functions below. */
+export type GeneratedAdmission =
+  | { readonly purpose: 'opening'; readonly baseSequence: number }
+  | {
+      readonly purpose: 'continuation';
+      readonly baseSequence: number;
+      readonly chosenOptionOrdinal: number;
+    };
+
+/*
+ * Eligibility has already refused anything a player can cause, so a head or option that
+ * fails these checks is a defect.
+ */
+
+function headSequence(head: Head, kind: 'foundation' | 'passage'): number {
+  if (
+    head.kind !== kind ||
+    !Number.isSafeInteger(head.sequence) ||
+    head.sequence <= 0
+  )
+    throw new Error(
+      `expected a ${kind} head, found ${head.kind} at ${head.sequence}`,
+    );
+  return head.sequence;
 }
 
-export type ShapeResult =
-  | { readonly ok: true; readonly shape: AdmissionShape }
-  | { readonly ok: false; readonly issues: readonly string[] };
+/** The opening that follows a foundation head. */
+export const openingAfter = (head: Head): GeneratedAdmission => ({
+  purpose: 'opening',
+  baseSequence: headSequence(head, 'foundation'),
+});
 
-const isInt = (n: unknown): n is number =>
-  typeof n === 'number' && Number.isSafeInteger(n);
-
-/**
- * Mirrors the `story_play_admission` purpose CHECKs as typed refusals, so a
- * malformed combination never reaches the database constraint:
- * base 0 exactly for initialization and prepared-opening; `base_kind` foundation
- * exactly for opening and passage exactly for continuation; `opening_policy`
- * exactly for initialization; `opening_block` initialization only;
- * `chosen_option_ordinal` exactly for continuation and not negative.
- */
-export function admissionShape(input: {
-  readonly purpose: string;
-  readonly baseSequence: number;
-  readonly baseKind?: string | null;
-  readonly openingPolicy?: string | null;
-  readonly openingBlock?: string | null;
-  readonly chosenOptionOrdinal?: number | null;
-}): ShapeResult {
-  const issues: string[] = [];
-  const purpose = ADMISSION_PURPOSES.find((p) => p === input.purpose);
-  if (!purpose) return { ok: false, issues: ['purpose: unknown purpose'] };
-  const baseKind = input.baseKind ?? null;
-  const openingPolicy = input.openingPolicy ?? null;
-  const openingBlock = input.openingBlock ?? null;
-  const chosen = input.chosenOptionOrdinal ?? null;
-
-  if (!isInt(input.baseSequence) || input.baseSequence < 0)
-    issues.push('baseSequence: must be a non-negative integer');
-  else if (
-    (purpose === 'initialization' || purpose === 'prepared-opening') !==
-    (input.baseSequence === 0)
-  )
-    issues.push(
-      'baseSequence: 0 exactly for initialization and prepared-opening',
-    );
-
-  const expectedBaseKind =
-    purpose === 'opening'
-      ? 'foundation'
-      : purpose === 'continuation'
-        ? 'passage'
-        : null;
-  if (baseKind !== expectedBaseKind)
-    issues.push(
-      `baseKind: must be ${expectedBaseKind ?? 'absent'} for ${purpose}`,
-    );
-
-  if ((purpose === 'initialization') !== (openingPolicy !== null))
-    issues.push('openingPolicy: present exactly for initialization');
-  else if (
-    openingPolicy !== null &&
-    !OPENING_POLICIES.some((p) => p === openingPolicy)
-  )
-    issues.push('openingPolicy: must be continue or hold');
-
-  if (openingBlock !== null) {
-    if (purpose !== 'initialization')
-      issues.push('openingBlock: initialization only');
-    else if (!OPENING_BLOCKS.some((b) => b === openingBlock))
-      issues.push(
-        'openingBlock: must be funding_unavailable or consent_expired',
-      );
-  }
-
-  if ((purpose === 'continuation') !== (chosen !== null))
-    issues.push('chosenOptionOrdinal: present exactly for continuation');
-  else if (chosen !== null && (!isInt(chosen) || chosen < 0))
-    issues.push('chosenOptionOrdinal: must be a non-negative integer');
-
-  if (issues.length > 0) return { ok: false, issues };
+/** The continuation that follows a passage head and the chosen option. */
+export function continuationAfter(
+  head: Head,
+  chosenOptionOrdinal: number,
+): GeneratedAdmission {
+  if (!Number.isSafeInteger(chosenOptionOrdinal) || chosenOptionOrdinal < 0)
+    throw new Error(`invalid option ordinal: ${chosenOptionOrdinal}`);
   return {
-    ok: true,
-    shape: {
-      purpose,
-      baseSequence: input.baseSequence,
-      baseKind: expectedBaseKind,
-      openingPolicy: openingPolicy as AdmissionShape['openingPolicy'],
-      openingBlock: openingBlock as AdmissionShape['openingBlock'],
-      chosenOptionOrdinal: chosen,
-    },
+    purpose: 'continuation',
+    baseSequence: headSequence(head, 'passage'),
+    chosenOptionOrdinal,
   };
 }
 
-const jsonValue: z.ZodType = z.lazy(() =>
-  z.union([
-    z.null(),
-    z.boolean(),
-    z.number(),
-    z.string(),
-    z.array(jsonValue),
-    z.record(z.string(), jsonValue),
-  ]),
-);
-
-const actorSchema = z.strictObject({
-  userId: z.string().min(1).max(256),
-});
-const commandKeySchema = z.string().min(1).max(128);
-
-/**
- * `terms` is the rest of the command intent (selection, profile pin, reference
- * editions, creative settings, inspection request, quote token digest, phase
- * caps, consent), supplied by the API layer as plain JSON.
- */
-export const launchSchema = z.strictObject({
-  kind: z.literal('launch'),
-  actor: actorSchema,
-  commandKey: commandKeySchema,
-  purpose: z.enum(['initialization', 'prepared-opening']),
-  openingPolicy: z.enum(OPENING_POLICIES).optional(),
-  /** The Stories creation input without its operation id (the command key is it). */
-  story: z.looseObject({ direction: z.string() }),
-  /** Free-text intent fields besides `direction` (for example `premise`); stored as content. */
-  texts: z.record(z.string(), z.string()).default({}),
-  terms: jsonValue,
-});
-
-export const retrySchema = z.strictObject({
-  kind: z.literal('retry'),
-  actor: actorSchema,
-  commandKey: commandKeySchema,
-  storyId: z.uuid(),
-  admissionId: z.uuid(),
-  terms: jsonValue,
-});
-
-export type LaunchCommand = z.input<typeof launchSchema>;
-export type RetryCommand = z.input<typeof retrySchema>;
-export type AdmitCommand =
-  LaunchCommand | RetryCommand | OpeningStartCommand | DecisionCommand;
-
+/** A launch replay, or a Story creation outcome that does not continue the launch. */
 export type AdmitResult =
-  | {
-      readonly kind: 'admitted';
-      readonly storyId: string;
-      readonly admissionId: string;
-      /** Null exactly for a prepared-opening admission. */
-      readonly attemptId: string | null;
-      readonly configurationRevision: number;
-    }
   | {
       readonly kind: 'replayed';
       readonly storyId: string;
       readonly admissionId: string;
+      /** Null exactly for a prepared-opening admission. */
       readonly attemptId: string | null;
     }
   | { readonly kind: 'not-available' }
   | { readonly kind: 'operation-conflict' }
-  | { readonly kind: 'not-retryable' }
-  | { readonly kind: 'invalid-input'; readonly issues: readonly string[] }
-  | PlayRefusal;
+  | { readonly kind: 'invalid-input'; readonly issues: readonly string[] };

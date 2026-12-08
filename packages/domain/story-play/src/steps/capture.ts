@@ -2,6 +2,7 @@ import { CorruptContentError } from '@offscreen/text-versioning';
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
+import { createFence, type FenceIdentity } from '../attempts/fence.js';
 import {
   ContentErasedError,
   prepareContent,
@@ -20,42 +21,61 @@ export interface CapturedBody {
   readonly erased: boolean;
 }
 
-/**
- * Stores step bodies as `optional` content (DUR §7.1 steps 0 and 4): encoded outside any
- * transaction, then inserted in one short transaction under the shared content scope lock,
- * without the finance lock, in ascending digest order. An erased digest never aborts the
- * others: the caller's liveness check or settlement records it. Results keep input order.
- */
-export async function captureBodies(
-  db: Db,
-  storyId: string,
-  bodies: readonly StepBody[],
-): Promise<CapturedBody[]> {
-  const prepared = await Promise.all(
+/** Encodes bodies for `insertBodies`; done outside any transaction. */
+export function prepareBodies(bodies: readonly StepBody[]) {
+  return Promise.all(
     bodies.map(async (body) => ({
       content: await prepareContent({ text: body.text }),
       mediaType: body.mediaType,
     })),
   );
+}
+
+/**
+ * Inserts step bodies as `optional` content, in ascending digest order. The caller holds
+ * the shared content scope lock. An erased digest never aborts the others: the caller's
+ * liveness check or settlement records it. Results keep input order.
+ */
+export async function insertBodies(
+  tx: Tx,
+  storyId: string,
+  prepared: Awaited<ReturnType<typeof prepareBodies>>,
+): Promise<CapturedBody[]> {
   const erased = new Set<string>();
-  await db.transaction(async (tx) => {
-    await lockContentScopeShared(tx, storyId);
-    const unique = new Map(prepared.map((p) => [p.content.digest, p]));
-    for (const digest of [...unique.keys()].sort()) {
-      const { content, mediaType } = unique.get(digest)!;
-      try {
-        await putContent(tx, storyId, content, mediaType, 'optional');
-      } catch (error) {
-        // Thrown before any write, so the transaction stays usable.
-        if (!(error instanceof ContentErasedError)) throw error;
-        erased.add(digest);
-      }
+  const unique = new Map(prepared.map((p) => [p.content.digest, p]));
+  for (const digest of [...unique.keys()].sort()) {
+    const { content, mediaType } = unique.get(digest)!;
+    try {
+      await putContent(tx, storyId, content, mediaType, 'optional');
+    } catch (error) {
+      // Thrown before any write, so the transaction stays usable.
+      if (!(error instanceof ContentErasedError)) throw error;
+      erased.add(digest);
     }
-  });
+  }
   return prepared.map(({ content }) => ({
     digest: content.digest,
     erased: erased.has(content.digest),
   }));
+}
+
+/**
+ * Stores the inputs of a new step (DUR §7.1 step 0) in one short transaction, without the
+ * finance lock: shared content scope lock, then the write fence, so nothing composed from
+ * erased content is stored once an erasure is pending. Results are stored by
+ * `storeResult`, which must work without the fence.
+ */
+export async function captureBodies(
+  db: Db,
+  identity: FenceIdentity,
+  bodies: readonly StepBody[],
+): Promise<CapturedBody[]> {
+  const prepared = await prepareBodies(bodies);
+  return db.transaction(async (tx) => {
+    await lockContentScopeShared(tx, identity.storyId);
+    await createFence(identity)(tx);
+    return insertBodies(tx, identity.storyId, prepared);
+  });
 }
 
 /**

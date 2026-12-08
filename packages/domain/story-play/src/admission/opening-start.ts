@@ -3,14 +3,15 @@ import type { Actor } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
 import { openingStartRequestSchema } from '../schemas/commands.js';
 import { openingStartEligibility } from './admit.js';
+import { openingAfter } from './command.js';
 import {
   admitGenerated,
   commandFields,
-  refuse,
   runStoryCommand,
   type CommandDeps,
   type CommandResult,
 } from './decision.js';
+import { refuse } from './refusals.js';
 
 export const openingStartInputSchema = z.strictObject({
   ...commandFields,
@@ -51,7 +52,7 @@ export async function admitOpeningStart(
         return admitGenerated(
           deps,
           { ...context, actorId: actor.userId },
-          { storyId, purpose: 'opening', head, chosenOptionOrdinal: null },
+          { storyId, admission: openingAfter(head) },
         );
       },
     }),

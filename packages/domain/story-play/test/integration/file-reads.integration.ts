@@ -5,10 +5,9 @@ import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
-  admitted,
   alice,
   key,
-  launchCommand,
+  seedStory,
   newBaseCollection,
   replaceExecutor,
   type WorkingHarness,
@@ -38,11 +37,8 @@ async function writer() {
     'lore/rivers.md': 'The river Alder runs north.\n',
   });
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const launched = await admitted(
-    fx.runtime,
-    launchCommand(alice, pin, { openingPolicy: 'hold' }),
-  );
-  const started = await startAttempt(fx, launched);
+  const story = await seedStory(fx, { pin, openingPolicy: 'hold' });
+  const started = await startAttempt(fx, story);
   const mission = await composeFor(fx.runtime, started, {
     references: [
       {

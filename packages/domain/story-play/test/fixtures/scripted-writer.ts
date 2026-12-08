@@ -34,28 +34,26 @@ import { createFence } from '../../src/attempts/fence.js';
 import { createReadFence } from '../../src/effects/read-fence.js';
 import { workingFilesystem } from '../../src/working/filesystem.js';
 import type { StoryPlayFixture } from './postgres.js';
-import { withMigrator, type LaunchedStory } from './rows.js';
+import { withMigrator, type SeededStory } from './rows.js';
 
 import { submitProposalOperation } from '../../src/writer/submit-tool.js';
 import {
   preparePublication,
   type PreparedPublication,
 } from '../../src/publication/prepare.js';
-import { publishGenerated } from '../../src/publication/generated.js';
+import { publishGenerated } from '../../src/attempts/publish.js';
 import { commitPreparedOpening } from '../../src/publication/prepared-opening.js';
 import {
-  readArchive,
   readArchiveDocument,
-  readArchiveEntry,
+  readArchiveDocuments,
   readDocumentHistory,
 } from '../../src/archive/read.js';
 
 export {
   preparePublication,
   commitPreparedOpening,
-  readArchive,
   readArchiveDocument,
-  readArchiveEntry,
+  readArchiveDocuments,
   readDocumentHistory,
 };
 export { runWriterTurn };
@@ -257,6 +255,8 @@ const sealFor = (
       attemptId: started.attemptId,
       executorRef: started.executorRef,
     }),
+    // Far enough ahead that the suites never reach it.
+    deadline: new Date(Date.now() + 60 * 60_000),
   });
 
 export async function composeFor(
@@ -357,7 +357,7 @@ export async function publishSealed(
   );
 }
 
-export type { LaunchedStory };
+export type { SeededStory };
 
 // ---- concurrent-write injection ----------------------------------------------------------
 /**

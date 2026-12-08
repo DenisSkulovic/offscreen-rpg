@@ -1,4 +1,5 @@
 import type { createWorkspaceTools } from '@mastra/core/workspace';
+import { z } from 'zod';
 
 /** Mastra does not export the tracker types; derive them from the supported extension point. */
 type FileReadTracker = NonNullable<
@@ -31,8 +32,6 @@ export type ResolveDocument = (
 
 export interface ReadObservationTrackerOptions {
   readonly resolve: ResolveDocument;
-  /** Observations carried in the turn's durable step results. */
-  readonly seed?: readonly ReadObservation[];
   /**
    * The scope Mastra derives for the filesystem (`deriveReadScope`: provider and base path);
    * returned on records so the wrapper's scope check passes. Not the observation scope.
@@ -42,6 +41,26 @@ export interface ReadObservationTrackerOptions {
 
 const keyOf = (scope: string, documentId: string) =>
   `${scope}\u0000${documentId}`;
+
+/** One tool call reads at most one new document, and a turn has at most this many calls. */
+export const MAX_READ_OBSERVATIONS = 120;
+
+/** What may travel between tool Activities: working documents only, each listed once. */
+const snapshotSchema = z
+  .array(
+    z.strictObject({
+      scope: z.enum(['working:candidate', 'working:scratch']),
+      document_id: z.guid(),
+      revision: z.int().nonnegative(),
+    }),
+  )
+  .max(MAX_READ_OBSERVATIONS)
+  .refine(
+    (list) =>
+      new Set(list.map((o) => keyOf(o.scope, o.document_id))).size ===
+      list.length,
+    'duplicate read observation',
+  );
 
 /**
  * Mastra `FileReadTracker` over exact served-revision observations (FND-E2-D4). It holds no
@@ -55,8 +74,21 @@ export class ReadObservationTracker implements FileReadTracker {
 
   constructor(private readonly options: ReadObservationTrackerOptions) {
     this.filesystemScope = options.filesystemScope ?? 'story-play';
-    for (const o of options.seed ?? [])
-      this.records.set(keyOf(o.scope, o.document_id), { ...o });
+  }
+
+  /**
+   * Replaces every record with the snapshot of the last acknowledged tool call. A missing,
+   * malformed or oversized snapshot throws; it is never truncated or read as empty.
+   */
+  restore(snapshot: unknown): void {
+    const observations = snapshotSchema.parse(snapshot);
+    this.clear();
+    for (const observation of observations) this.record(observation);
+  }
+
+  /** The records to hand to the next tool call, held to the same rules as `restore`. */
+  snapshot(): ReadObservation[] {
+    return snapshotSchema.parse(this.observations());
   }
 
   /** Adopts the revision of one document that a file read disclosed. */
@@ -129,7 +161,7 @@ export class ReadObservationTracker implements FileReadTracker {
     this.records.clear();
   }
 
-  /** The observations to carry in the step result and feed the effect rows; no paths, no bodies. */
+  /** A copy of the records; no paths, no bodies. */
   observations(): ReadObservation[] {
     return [...this.records.values()].map((o) => ({ ...o }));
   }

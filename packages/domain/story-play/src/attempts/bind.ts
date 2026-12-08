@@ -45,7 +45,7 @@ const refused = (reason: string): BoundAttempt => ({ kind: 'refused', reason });
  * Binds the exact Run (DUR §6) in Usage and in `executor_ref` in one finance transaction,
  * after the composition of the admitted configuration revision was recomputed and found
  * unchanged. The same Run again
- * replays; an unknown commit is rerun once.
+ * replays, unless an erasure is pending: then it is refused. An unknown commit is rerun once.
  */
 export async function bindAttempt(
   db: Db,
@@ -67,10 +67,12 @@ export async function bindAttempt(
         admission_id: string;
         configuration_revision: number;
         opening_policy: 'continue' | 'hold' | null;
+        erasure_pending: boolean;
       }>(sql`
         select m.story_id, m.purpose, m.composition_digest, a.status, a.executor_ref,
                a.usage_operation_id, a.admission_id, m.opening_policy,
-               m.configuration_revision
+               m.configuration_revision,
+               a.erasure_pending_at is not null as erasure_pending
         from story_play_attempt a
         join story_play_admission m on m.id = a.admission_id
         where a.id = ${input.attemptId}
@@ -80,6 +82,8 @@ export async function bindAttempt(
       if (attempt.executor_ref !== null && attempt.executor_ref !== executorRef)
         return refused('run_conflict');
       if (attempt.status !== 'running') return refused('attempt_not_running');
+      // No mission is handed out after an erasure; the caller abandons the attempt.
+      if (attempt.erasure_pending) return refused('content-erased');
 
       const purpose = WRITER_PURPOSES.find((p) => p === attempt.purpose);
       if (

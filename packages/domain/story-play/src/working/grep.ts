@@ -178,7 +178,7 @@ export function mergeHits(
   return { matches, docs: [...docs], truncated: false };
 }
 
-/** Lock-free member and attempt checks inside a snapshot (the effect transaction re-checks with locks). */
+/** Lock-free member and attempt checks inside a snapshot (the effect transaction re-checks with locks). An attempt with an erasure pending reads nothing new. */
 export async function snapshotChecks(tx: Tx, o: FenceIdentity): Promise<void> {
   await readCurrentParticipant(tx, {
     storyId: o.storyId,
@@ -189,6 +189,7 @@ export async function snapshotChecks(tx: Tx, o: FenceIdentity): Promise<void> {
     .select({
       status: storyPlayAttempt.status,
       executorRef: storyPlayAttempt.executorRef,
+      erasurePendingAt: storyPlayAttempt.erasurePendingAt,
     })
     .from(storyPlayAttempt)
     .innerJoin(
@@ -204,7 +205,8 @@ export async function snapshotChecks(tx: Tx, o: FenceIdentity): Promise<void> {
   if (
     attempt === undefined ||
     attempt.status !== 'running' ||
-    attempt.executorRef !== o.executorRef
+    attempt.executorRef !== o.executorRef ||
+    attempt.erasurePendingAt !== null
   )
     throw new AuthorityDenied();
 }
@@ -585,23 +587,6 @@ export function workingGrepMount(options: {
       );
     },
   };
-}
-
-export interface OverlayGrepOptions extends GrepHost {
-  readonly setId: string;
-  readonly area: WorkingArea;
-}
-
-/** Grep of one working area alone, with mount-relative result paths. */
-export function overlayGrep(
-  options: OverlayGrepOptions,
-  request: GrepRequest,
-): Promise<GrepOutput> {
-  return grepSnapshot(
-    options,
-    [workingGrepMount({ ...options, prefix: '' })],
-    request,
-  );
 }
 
 /** Mount-relative search root of a model path ('' for none), or undefined for a path no document can have. */

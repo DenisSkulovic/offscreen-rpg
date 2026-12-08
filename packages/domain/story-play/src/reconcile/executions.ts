@@ -2,12 +2,15 @@ import { isGrpcServiceError, type Client } from '@temporalio/client';
 import { WorkflowNotFoundError } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
+import { CONTENT_SCOPE_LOCK_CLASS } from '../admission/command.js';
+import { closeUnboundAttempt } from '../attempts/close.js';
 import { attemptWorkflowId } from '../execution/start.js';
 
 /*
  * Temporal history of erased content (shared contracts §3.3, DUR §9). `erasure_pending_at`
- * is the durable intent; it is cleared once no execution of the attempt is left. An open
- * attempt is cancelled, never terminated.
+ * is the durable intent and also forbids new work for the attempt, so it is cleared only
+ * once the attempt is no longer `running` and no execution of it is left. An open attempt
+ * is cancelled, never terminated.
  */
 
 const GRPC_NOT_FOUND = 5;
@@ -15,6 +18,8 @@ const GRPC_NOT_FOUND = 5;
 export interface ErasurePending {
   readonly id: string;
   readonly status: string;
+  /** No Run ever bound the attempt (`executor_ref` is null). */
+  readonly unbound: boolean;
   /** The marker as read, so that a later erasure is not cleared with it. */
   readonly marked: string;
 }
@@ -49,7 +54,13 @@ export async function recordedExecutionState(
   }
 }
 
-export type ExecutionStep = 'deleted' | 'cancel_requested' | 'waiting';
+export type ExecutionStep =
+  /** The history is gone and the marker is cleared. */
+  | 'deleted'
+  | 'cancel_requested'
+  /** An unbound attempt was ended; a later step deletes its history. */
+  | 'attempt_closed'
+  | 'waiting';
 
 async function executionState(
   client: Client,
@@ -57,7 +68,7 @@ async function executionState(
 ): Promise<'open' | 'closed' | 'absent'> {
   try {
     const { status } = await client.workflow.getHandle(workflowId).describe();
-    return status.name === 'RUNNING' ? 'open' : 'closed';
+    return CLOSED_STATUSES.has(status.name) ? 'closed' : 'open';
   } catch (error) {
     if (error instanceof WorkflowNotFoundError) return 'absent';
     throw error;
@@ -79,18 +90,21 @@ async function deleteExecution(
   }
 }
 
+export interface AdvanceErasureDeps {
+  /** Replaced only by unit tests. */
+  readonly closeUnboundAttempt?: typeof closeUnboundAttempt | undefined;
+}
+
 /** One step for one marked attempt. Repeating it is safe. */
 export async function advanceErasure(
   client: Client,
   db: Db,
   attempt: ErasurePending,
+  deps: AdvanceErasureDeps = {},
 ): Promise<ExecutionStep> {
   const workflowId = attemptWorkflowId(attempt.id);
-  // A held attempt's Workflow is over; whatever its money still owes is in Usage.
-  const state =
-    attempt.status === 'held'
-      ? 'closed'
-      : await executionState(client, workflowId);
+  // Asked even for a `held` attempt: only the server knows its Workflow is over.
+  const state = await executionState(client, workflowId);
   if (state === 'open') {
     // A sealed or terminal attempt is finishing; cancelling could lose its publication.
     if (attempt.status !== 'running') return 'waiting';
@@ -101,39 +115,72 @@ export async function advanceErasure(
     }
     return 'cancel_requested';
   }
+  if (attempt.status === 'running') {
+    // A bound attempt is closed by the reconciler's ended-Run class, which needs the
+    // history. A missing unbound one is still started, and its bind is refused.
+    if (!attempt.unbound || state !== 'closed') return 'waiting';
+    const result = await (deps.closeUnboundAttempt ?? closeUnboundAttempt)(db, {
+      attemptId: attempt.id,
+      outcome: { failureCode: 'content-erased' },
+    });
+    return result.status === 'committed' &&
+      (result.value.kind === 'failed_known' || result.value.kind === 'held')
+      ? 'attempt_closed'
+      : 'waiting';
+  }
   if (state === 'closed') await deleteExecution(client, workflowId);
   await db.execute(sql`
     update story_play_attempt set erasure_pending_at = null
-    where id = ${attempt.id} and erasure_pending_at = ${attempt.marked}::timestamptz`);
+    where id = ${attempt.id} and erasure_pending_at = ${attempt.marked}::timestamptz
+      and status <> 'running'`);
   return 'deleted';
 }
 
 export interface DeletedExecutions {
   readonly deleted: number;
-  /** Still marked: open, or a failed call. The reconciler finishes them. */
+  /** Still marked: open, still running, or a failed call. The reconciler finishes them. */
   readonly pending: number;
 }
 
 /**
+ * Marks every funded attempt of the story, under the same exclusive content scope lock and
+ * attempt row order as `eraseContent`, so that no result is read back or stored meanwhile.
+ */
+async function markStoryAttempts(db: Db, storyId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(${CONTENT_SCOPE_LOCK_CLASS}::int4, hashtext(${storyId}::text))`,
+    );
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      select a.id from story_play_attempt a
+      join story_play_admission m on m.id = a.admission_id
+      where m.story_id = ${storyId} and a.usage_operation_id is not null
+      order by a.id for no key update of a`);
+    if (rows.length === 0) return;
+    await tx.execute(sql`
+      update story_play_attempt set erasure_pending_at = now()
+      where id = any(${sql.param(rows.map((row) => row.id))}::uuid[])`);
+  });
+}
+
+/**
  * Story erasure: marks every funded attempt of the story, then deletes the executions that
- * are already closed and asks the running ones to cancel.
+ * are already over and asks the running ones to cancel.
  */
 export async function deleteStoryExecutions(
   client: Client,
   db: Db,
   storyId: string,
 ): Promise<DeletedExecutions> {
-  await db.execute(sql`
-    update story_play_attempt a set erasure_pending_at = now()
-    from story_play_admission m
-    where m.id = a.admission_id and m.story_id = ${storyId}
-      and a.usage_operation_id is not null`);
+  await markStoryAttempts(db, storyId);
   const { rows } = await db.execute<{
     id: string;
     status: string;
+    unbound: boolean;
     marked: string;
   }>(sql`
-    select a.id, a.status, a.erasure_pending_at::text as marked
+    select a.id, a.status, a.executor_ref is null as unbound,
+           a.erasure_pending_at::text as marked
     from story_play_attempt a
     join story_play_admission m on m.id = a.admission_id
     where m.story_id = ${storyId} and a.erasure_pending_at is not null

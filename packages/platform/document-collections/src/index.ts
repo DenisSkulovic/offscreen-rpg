@@ -18,6 +18,9 @@ export type {
 export { revokeGrant, setGrantRole } from './collections/grants.js';
 export { applyBatch, editDocument } from './documents/edit.js';
 export type { EditResult } from './documents/edit.js';
+// Pure edition rules, for a consumer that checks a batch before it commits one.
+export { MAX_BATCH_BYTES, MAX_BATCH_CHANGES } from './documents/changes.js';
+export { pathSetCollision } from './documents/path.js';
 export {
   getCurrentEdition,
   listDocumentHistory,

@@ -35,7 +35,8 @@ export type RecoveredStep =
  * Read only (DUR §7.2): classifies the newest try of a step and returns its stored result.
  * It makes no provider call and writes nothing. The attempt need not be `running`, but it
  * must carry the caller's executor. A result body is read under the shared content scope
- * lock, so an erased one reads as `content-erased`.
+ * lock, so an erased one reads as `content-erased`; so does any body of an attempt with an
+ * erasure pending.
  */
 export async function recoverStep(
   db: Db,
@@ -43,8 +44,12 @@ export async function recoverStep(
 ): Promise<RecoveredStep> {
   return db.transaction(async (tx): Promise<RecoveredStep> => {
     await lockContentScopeShared(tx, input.storyId);
-    const attempt = await tx.execute<{ executor_ref: string | null }>(sql`
-      select a.executor_ref from story_play_attempt a
+    const attempt = await tx.execute<{
+      executor_ref: string | null;
+      erasure_pending: boolean;
+    }>(sql`
+      select a.executor_ref, a.erasure_pending_at is not null as erasure_pending
+      from story_play_attempt a
       join story_play_admission m on m.id = a.admission_id
       where a.id = ${input.attemptId} and m.story_id = ${input.storyId}`);
     if (attempt.rows[0]?.executor_ref !== input.executorRef)
@@ -78,6 +83,9 @@ export async function recoverStep(
       usageSummary: step.usage_summary,
     } as const;
     if (step.result_digest === null) return terminal;
+    // No stored body goes back to the writer once an erasure is pending.
+    if (attempt.rows[0].erasure_pending)
+      return { kind: 'content-erased', try: tryNumber };
     try {
       const texts = await readContentTexts(tx, input.storyId, [
         step.result_digest,

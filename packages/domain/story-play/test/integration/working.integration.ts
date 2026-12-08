@@ -24,12 +24,11 @@ import { CaptureRefusal, captureSelected } from '../../src/working/capture.js';
 import { DiscardRefusal } from '../../src/working/discard.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
-  admitted,
   bounded,
-  launchStory,
+  seedStory,
   openWorking,
   recordExecutor,
-  retryCommand,
+  insertAttempt,
   alice,
   setAttemptStatus,
   sha256,
@@ -208,8 +207,8 @@ test('CAS between read and write: a token read earlier is stale after another wr
 });
 
 test('the fence follows the attempt: a replaced executor, a failed attempt and its retry are each refused or admitted exactly', async () => {
-  const l = await launchStory(fx);
-  const h = await openWorking(fx, { launched: l });
+  const l = await seedStory(fx);
+  const h = await openWorking(fx, { story: l });
   await h.mount().fs.writeFile('f.md', 'one');
 
   // The executor is replaced: the old executor reads and writes nothing.
@@ -224,12 +223,11 @@ test('the fence follows the attempt: a replaced executor, a failed attempt and i
   await setAttemptStatus(fx, h.attemptId, 'failed_known');
   await assert.rejects(h.mount().fs.writeFile('g.md', 'x'), AuthorityDenied);
   await assert.rejects(h.mount().fs.readFile('f.md'), AuthorityDenied);
-  const retry = await admitted(fx.runtime, retryCommand(alice, l));
-  assert.notEqual(retry.attemptId, h.attemptId);
-  const next = await openWorking(fx, {
-    launched: l,
-    attemptId: retry.attemptId!,
-  });
+  const retryId = await withMigrator(fx, (c) =>
+    insertAttempt(c, l.admissionId, 2),
+  );
+  assert.notEqual(retryId, h.attemptId);
+  const next = await openWorking(fx, { story: l, attemptId: retryId });
   await next.mount().fs.writeFile('g.md', 'two');
   // The old executor identity cannot act on the new attempt, nor the old attempt on the new set.
   await assert.rejects(
@@ -237,7 +235,7 @@ test('the fence follows the attempt: a replaced executor, a failed attempt and i
     AuthorityDenied,
   );
   await assert.rejects(
-    h.mountWith({ attemptId: retry.attemptId! }).fs.writeFile('h.md', 'no'),
+    h.mountWith({ attemptId: retryId }).fs.writeFile('h.md', 'no'),
     AuthorityDenied,
   );
   // A member who may not play is refused too.

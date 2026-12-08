@@ -1,150 +1,145 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Tx } from '@offscreen/db';
-import { admitInTransaction } from '../../src/admission/admit.js';
+import type { Db, Tx } from '@offscreen/db';
+import { persistAdmission } from '../../src/admission/admit.js';
 import {
-  admissionShape,
-  type AdmitCommand,
+  continuationAfter,
+  openingAfter,
+  type NewAdmission,
 } from '../../src/admission/command.js';
+import {
+  admitDecision,
+  type CommandDeps,
+} from '../../src/admission/decision.js';
 import { checkDecision, checkOpeningStart } from '../../src/admission/head.js';
+import { launchStory, type LaunchDeps } from '../../src/admission/launch.js';
+import { admitOpeningStart } from '../../src/admission/opening-start.js';
+import { admitRetry } from '../../src/admission/retry.js';
 import { createFence } from '../../src/attempts/fence.js';
 
-// No database: every case below returns or throws before the first statement.
-const noTx = undefined as unknown as Tx;
-
-const issues = (r: ReturnType<typeof admissionShape>) => (r.ok ? [] : r.issues);
-
-test('initialization is base 0 with an opening policy', () => {
-  const r = admissionShape({
-    purpose: 'initialization',
-    baseSequence: 0,
-    openingPolicy: 'hold',
+/** The values `persistAdmission` inserts for one admission, without its generated id. */
+async function inserted(admission: NewAdmission) {
+  let values: Record<string, unknown> = {};
+  const tx = {
+    insert: () => ({
+      values: async (row: Record<string, unknown>) => {
+        values = row;
+      },
+    }),
+  } as unknown as Tx;
+  const id = await persistAdmission(tx, {
+    storyId: 's',
+    admission,
+    memberId: 'm',
+    configurationRevision: 1,
+    intent: 'i',
   });
-  assert.deepEqual(r.ok && r.shape, {
-    purpose: 'initialization',
-    baseSequence: 0,
-    baseKind: null,
-    openingPolicy: 'hold',
-    openingBlock: null,
-    chosenOptionOrdinal: null,
-  });
-  assert.equal(
-    admissionShape({ purpose: 'initialization', baseSequence: 0 }).ok,
-    false,
-  );
-  assert.equal(
-    admissionShape({
-      purpose: 'initialization',
-      baseSequence: 0,
-      openingPolicy: 'hold',
-      openingBlock: 'consent_expired',
-    }).ok,
-    true,
-  );
-});
+  const { id: insertedId, ...row } = values;
+  assert.equal(insertedId, id);
+  return row;
+}
 
-test('prepared-opening is base 0 and carries no policy, block or choice', () => {
-  assert.equal(
-    admissionShape({ purpose: 'prepared-opening', baseSequence: 0 }).ok,
-    true,
-  );
-  for (const extra of [
-    { openingPolicy: 'continue' },
-    { openingBlock: 'funding_unavailable' },
-    { chosenOptionOrdinal: 0 },
-    { baseKind: 'foundation' },
-  ])
-    assert.equal(
-      admissionShape({
-        purpose: 'prepared-opening',
-        baseSequence: 0,
-        ...extra,
-      }).ok,
-      false,
-    );
-});
+const common = {
+  storyId: 's',
+  openingBlock: null,
+  memberId: 'm',
+  configurationRevision: 1,
+  compositionDigest: null,
+  intent: 'i',
+};
+const absent = {
+  baseSequence: 0,
+  baseKind: null,
+  openingPolicy: null,
+  chosenOptionOrdinal: null,
+};
 
-test('opening and continuation need a base and the matching base kind', () => {
-  assert.equal(
-    admissionShape({
-      purpose: 'opening',
-      baseSequence: 1,
-      baseKind: 'foundation',
-    }).ok,
-    true,
-  );
-  assert.deepEqual(
-    issues(admissionShape({ purpose: 'opening', baseSequence: 0 })),
+const foundationHead = {
+  id: 'f',
+  sequence: 1,
+  kind: 'foundation',
+  offeredIntentions: null,
+};
+const passageHead = {
+  id: 'p',
+  sequence: 2,
+  kind: 'passage',
+  offeredIntentions: [],
+};
+
+test('each admission purpose is stored with only the columns that purpose has', async () => {
+  const cases: [NewAdmission, Record<string, unknown>][] = [
     [
-      'baseSequence: 0 exactly for initialization and prepared-opening',
-      'baseKind: must be foundation for opening',
+      { purpose: 'initialization', openingPolicy: 'hold' },
+      { ...absent, purpose: 'initialization', openingPolicy: 'hold' },
     ],
+    [
+      { purpose: 'prepared-opening' },
+      { ...absent, purpose: 'prepared-opening' },
+    ],
+    [
+      openingAfter(foundationHead),
+      {
+        ...absent,
+        purpose: 'opening',
+        baseSequence: 1,
+        baseKind: 'foundation',
+      },
+    ],
+    [
+      continuationAfter(passageHead, 0),
+      {
+        ...absent,
+        purpose: 'continuation',
+        baseSequence: 2,
+        baseKind: 'passage',
+        chosenOptionOrdinal: 0,
+      },
+    ],
+  ];
+  for (const [admission, columns] of cases)
+    assert.deepEqual(await inserted(admission), { ...common, ...columns });
+});
+
+test('an opening or continuation needs a published head of the matching kind and a valid option', () => {
+  assert.throws(() => openingAfter(passageHead), /expected a foundation head/);
+  assert.throws(
+    () => openingAfter({ ...foundationHead, sequence: 0 }),
+    /expected a foundation head/,
   );
-  assert.equal(
-    admissionShape({
-      purpose: 'continuation',
-      baseSequence: 2,
-      baseKind: 'passage',
-      chosenOptionOrdinal: 0,
-    }).ok,
-    true,
+  assert.throws(
+    () => continuationAfter(foundationHead, 0),
+    /expected a passage head/,
   );
-  assert.equal(
-    admissionShape({
-      purpose: 'continuation',
-      baseSequence: 2,
-      baseKind: 'passage',
-    }).ok,
-    false,
-  );
-  assert.equal(
-    admissionShape({
-      purpose: 'continuation',
-      baseSequence: 2,
-      baseKind: 'passage',
-      chosenOptionOrdinal: -1,
-    }).ok,
-    false,
+  assert.throws(
+    () => continuationAfter(passageHead, -1),
+    /invalid option ordinal/,
   );
 });
 
-test('an unknown purpose and a non-zero base for base-0 purposes are refused', () => {
-  assert.equal(
-    admissionShape({ purpose: 'epilogue', baseSequence: 0 }).ok,
-    false,
-  );
-  assert.equal(
-    admissionShape({
-      purpose: 'initialization',
-      baseSequence: 1,
-      openingPolicy: 'continue',
-    }).ok,
-    false,
-  );
-  assert.equal(
-    admissionShape({ purpose: 'prepared-opening', baseSequence: 1.5 }).ok,
-    false,
-  );
-});
+// No database: every command below is refused before a transaction is opened.
+const noDb = undefined as unknown as Db;
+const actor = { userId: 'u1' };
+const STORY = '00000000-0000-4000-8000-000000000001';
+const OTHER = '00000000-0000-4000-8000-000000000002';
 
-test('a malformed opening-start or decision is invalid-input before any statement', async () => {
-  for (const kind of ['opening-start', 'decision'] as const) {
-    // Deliberately malformed: only the kind is present.
-    const r = await admitInTransaction(noTx, {
-      kind,
-    } as unknown as AdmitCommand);
-    assert.equal(r.kind, 'invalid-input');
-  }
-  const negative = await admitInTransaction(noTx, {
-    kind: 'decision',
-    actor: { userId: 'u1' },
-    commandKey: 'k',
-    storyId: '00000000-0000-4000-8000-000000000001',
-    expectedPublicationId: '00000000-0000-4000-8000-000000000002',
-    optionOrdinal: -1,
-    terms: {},
-  } as never);
-  assert.equal(negative.kind, 'invalid-input');
+test('a malformed opening-start, decision or retry is refused before any statement', async () => {
+  const deps = {} as CommandDeps;
+  const invalid = { status: 'refused', code: 'invalid_input' };
+  const command = { storyId: STORY, operationId: 'k', quoteToken: 't' };
+  for (const [admit, request] of [
+    [admitOpeningStart, {}],
+    [admitDecision, {}],
+    [
+      admitDecision,
+      { ...command, expectedPublicationId: OTHER, optionOrdinal: -1 },
+    ],
+    [
+      admitRetry,
+      { ...command, storyId: 'not-a-uuid', expectedAttemptId: 'not-a-uuid' },
+    ],
+  ] as const)
+    assert.deepEqual(await admit(noDb, deps, actor, request), invalid);
 });
 
 test('opening-start: foundation head, hold or block, free slot', () => {
@@ -236,58 +231,61 @@ test('decision: playable head, offered option, free slot', () => {
   );
 });
 
-test('a malformed launch is refused before any statement', async () => {
-  const base = {
-    kind: 'launch' as const,
-    actor: { userId: 'u1' },
-    commandKey: 'k1',
-    story: { direction: 'd' },
-    terms: {},
-  };
-  const r = await admitInTransaction(noTx, {
-    ...base,
-    purpose: 'prepared-opening',
-    openingPolicy: 'hold',
-  });
-  assert.equal(r.kind, 'invalid-input');
-  const missingPolicy = await admitInTransaction(noTx, {
-    ...base,
-    purpose: 'initialization',
-  });
-  assert.equal(missingPolicy.kind, 'invalid-input');
-  const reserved = await admitInTransaction(noTx, {
-    ...base,
-    purpose: 'initialization',
-    openingPolicy: 'continue',
-    texts: { direction: 'x' },
-  });
-  assert.equal(reserved.kind, 'invalid-input');
-  const lone = await admitInTransaction(noTx, {
-    ...base,
-    purpose: 'initialization',
-    openingPolicy: 'continue',
-    texts: { premise: '\ud800' },
-  });
-  assert.equal(lone.kind, 'invalid-input');
-  const noKey = await admitInTransaction(noTx, {
-    ...base,
-    commandKey: '',
-    purpose: 'initialization',
-    openingPolicy: 'continue',
-  });
-  assert.equal(noKey.kind, 'invalid-input');
-});
+const everywhere = {
+  characters: 'broad',
+  places: 'broad',
+  groups: 'broad',
+  worldElements: 'broad',
+  history: 'broad',
+} as const;
 
-test('a malformed retry is refused before any statement', async () => {
-  const r = await admitInTransaction(noTx, {
-    kind: 'retry',
-    actor: { userId: 'u1' },
-    commandKey: 'k',
-    storyId: 'not-a-uuid',
-    admissionId: 'not-a-uuid',
-    terms: {},
-  });
-  assert.equal(r.kind, 'invalid-input');
+test('a malformed launch is refused before any statement', async () => {
+  const selection = {
+    kind: 'custom',
+    premise: 'A premise.',
+    profilePin: { profileId: STORY, revisionId: OTHER },
+    references: [],
+    creativeSettings: {
+      overrides: {},
+      invention: everywhere,
+      inventionPreset: 'open-world',
+      inventionCeiling: everywhere,
+    },
+    inspect: false,
+  };
+  const prepared = {
+    kind: 'prepared',
+    experiencePin: { key: 'bell', version: 1, digest: 'a'.repeat(64) },
+    supportedCustomization: {
+      profilePin: selection.profilePin,
+      references: [],
+      creativeSettings: {
+        overrides: {},
+        invention: everywhere,
+        inventionPreset: 'open-world',
+      },
+    },
+    inspect: false,
+  };
+  const base = { launchId: STORY, selection, quoteToken: 't' };
+  const launch = (request: unknown) =>
+    launchStory(noDb, {} as LaunchDeps, actor, request);
+  // Control: both selections are well formed, so only the token is refused.
+  for (const request of [base, { ...base, selection: prepared }])
+    assert.deepEqual(await launch(request), {
+      status: 'refused',
+      code: 'quote_invalid',
+    });
+  for (const request of [
+    { ...base, selection: prepared, openingPolicy: 'hold' },
+    { ...base, texts: { direction: 'x' } },
+    { ...base, selection: { ...selection, premise: '\ud800' } },
+    { ...base, launchId: '' },
+  ])
+    assert.deepEqual(await launch(request), {
+      status: 'refused',
+      code: 'invalid_selection',
+    });
 });
 
 test('a fence needs an executor reference', () => {

@@ -23,10 +23,11 @@ export type Fence = (tx: Tx) => Promise<FenceGrant>;
 /**
  * The write fence of one attempt (CHANGE "Fence"). Inside the writer's transaction
  * it takes the member row `FOR SHARE` (`can_play`), then the attempt row
- * `FOR NO KEY UPDATE`, which must be `running`, belong to the story and carry the
- * exact `executor_ref`; otherwise it throws `AuthorityDenied`, with no distinction
- * between an absent member, a missing capability, a sealed attempt and a foreign
- * executor. `FOR NO KEY UPDATE` does not conflict with the `FOR KEY SHARE` that
+ * `FOR NO KEY UPDATE`, which must be `running`, belong to the story, carry the exact
+ * `executor_ref` and have no erasure pending (`erasure_pending_at` null: once content is
+ * erased the attempt does no new work); otherwise it throws `AuthorityDenied`, with no
+ * distinction between an absent member, a missing capability, a sealed attempt, a pending
+ * erasure and a foreign executor. `FOR NO KEY UPDATE` does not conflict with the `FOR KEY SHARE` that
  * foreign-key inserts referencing the attempt take. The locks last until the
  * caller's transaction ends.
  */
@@ -46,6 +47,7 @@ export function createFence(identity: FenceIdentity): Fence {
         ordinal: storyPlayAttempt.ordinal,
         status: storyPlayAttempt.status,
         executorRef: storyPlayAttempt.executorRef,
+        erasurePendingAt: storyPlayAttempt.erasurePendingAt,
       })
       .from(storyPlayAttempt)
       .innerJoin(
@@ -62,7 +64,8 @@ export function createFence(identity: FenceIdentity): Fence {
     if (
       !attempt ||
       attempt.status !== 'running' ||
-      attempt.executorRef !== identity.executorRef
+      attempt.executorRef !== identity.executorRef ||
+      attempt.erasurePendingAt
     )
       throw new AuthorityDenied();
     return {

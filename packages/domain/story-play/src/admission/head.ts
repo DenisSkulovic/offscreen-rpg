@@ -1,48 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { storyPlayAdmission, storyPublication } from '../db/tables.js';
-
-const commandKeySchema = z.string().min(1).max(128);
-const actorSchema = z.strictObject({ userId: z.string().min(1).max(256) });
-const jsonValue: z.ZodType = z.lazy(() =>
-  z.union([
-    z.null(),
-    z.boolean(),
-    z.number(),
-    z.string(),
-    z.array(jsonValue),
-    z.record(z.string(), jsonValue),
-  ]),
-);
-
-/** Start the opening of a story held at its foundation (shared contracts section 2.3). */
-export const openingStartSchema = z.strictObject({
-  kind: z.literal('opening-start'),
-  actor: actorSchema,
-  commandKey: commandKeySchema,
-  storyId: z.uuid(),
-  /** The rest of the intent (selection, quote digest, phase caps, consent), plain JSON from the API layer. */
-  terms: jsonValue,
-  /** Free-text intent fields; stored as content, the intent carries only their digests. */
-  texts: z.record(z.string(), z.string()).default({}),
-});
-
-/** Choose one offered intention of the playable head. */
-export const decisionSchema = z.strictObject({
-  kind: z.literal('decision'),
-  actor: actorSchema,
-  commandKey: commandKeySchema,
-  storyId: z.uuid(),
-  expectedPublicationId: z.uuid(),
-  /** Index into the head's `offered_intentions`. */
-  optionOrdinal: z.number().int().nonnegative(),
-  terms: jsonValue,
-  texts: z.record(z.string(), z.string()).default({}),
-});
-
-export type OpeningStartCommand = z.input<typeof openingStartSchema>;
-export type DecisionCommand = z.input<typeof decisionSchema>;
 
 export type PlayRefusalReason =
   /** `expectedPublicationId` is not the current head. */

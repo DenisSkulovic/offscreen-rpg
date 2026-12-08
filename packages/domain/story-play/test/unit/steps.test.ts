@@ -54,14 +54,42 @@ const tombstone = (digest: string) => ({
   erased_at: '2026-01-01',
 });
 const body = (text: string) => ({ text, mediaType: 'text/plain' });
+const owner = { storyId: 's', attemptId: 'a', executorRef: 'run-1' };
+/** The write fence validates its identity, so capture needs real UUIDs. */
+const capturer = {
+  ...owner,
+  storyId: '00000000-0000-4000-8000-00000000000a',
+  attemptId: '00000000-0000-4000-8000-00000000000b',
+  userId: '00000000-0000-4000-8000-00000000000c',
+};
+/** The attempt row as `storeResult` locks it. */
+const lockedRow = (marked = false) => ({
+  executor_ref: 'run-1',
+  status: 'running',
+  erasure_pending: marked,
+});
+
+/** `fakeDb` that also answers the write fence's member and attempt reads. */
+function fencedFake(
+  answer: Parameters<typeof fakeDb>[0],
+  erasurePendingAt: string | null = null,
+) {
+  const fake = fakeDb(answer);
+  const reads = [
+    [{ id: 'm', canRead: true, canPlay: true }],
+    [{ id: 'a', status: 'running', executorRef: 'run-1', erasurePendingAt }],
+  ];
+  Object.assign(fake.tx, { select: () => chain(reads.shift()!) });
+  return fake;
+}
 const writes = (statements: string[]) =>
   statements.filter((s) =>
     /\b(insert|update|delete)\b/.test(s.replace(/for (no key )?update/g, '')),
   );
 
 test('captureBodies locks the scope first and inserts optional rows once, in digest order', async () => {
-  const fake = fakeDb(() => []);
-  const captured = await captureBodies(fake.db, 's', [
+  const fake = fencedFake(() => []);
+  const captured = await captureBodies(fake.db, capturer, [
     body('b'),
     body('a'),
     body('b'),
@@ -80,23 +108,28 @@ test('captureBodies locks the scope first and inserts optional rows once, in dig
 
 test('an erased tombstone writes nothing for that digest and does not abort the rest', async () => {
   const erased = digestOf('gone');
-  const fake = fakeDb((_text, params) =>
-    JSON.stringify(params).includes(erased) ? [tombstone(erased)] : [],
-  );
-  const captured = await captureBodies(fake.db, 's', [body('gone')]);
+  const answer = (text: string, params: unknown[]) => {
+    if (text.includes('executor_ref')) return [lockedRow()];
+    return JSON.stringify(params).includes(erased) ? [tombstone(erased)] : [];
+  };
+  const fake = fencedFake(answer);
+  const captured = await captureBodies(fake.db, capturer, [body('gone')]);
   assert.deepEqual(captured, [{ digest: erased, erased: true }]);
   assert.deepEqual(fake.inserted, []);
-  assert.deepEqual(await storeResult(fake.db, 's', body('gone')), {
+  assert.deepEqual(await storeResult(fake.db, owner, body('gone')), {
     digest: erased,
     erased: true,
   });
 
-  const mixed = fakeDb((_text, params) =>
+  const mixed = fencedFake((_text, params) =>
     params.some((p) => Array.isArray(p) && p.includes(erased))
       ? [tombstone(erased)]
       : [],
   );
-  const both = await captureBodies(mixed.db, 's', [body('gone'), body('kept')]);
+  const both = await captureBodies(mixed.db, capturer, [
+    body('gone'),
+    body('kept'),
+  ]);
   assert.deepEqual(
     both.map((c) => c.erased),
     [true, false],
@@ -105,6 +138,38 @@ test('an erased tombstone writes nothing for that digest and does not abort the 
     mixed.inserted.map((r) => r.digest),
     [digestOf('kept')],
   );
+});
+
+test('a pending erasure stores no new input and no result', async () => {
+  const input = fencedFake(() => [], '2026-01-01');
+  await assert.rejects(
+    captureBodies(input.db, capturer, [body('late')]),
+    AuthorityDenied,
+  );
+  assert.deepEqual(input.inserted, []);
+
+  const marked = fakeDb((text) =>
+    text.includes('executor_ref') ? [lockedRow(true)] : [],
+  );
+  assert.equal(await storeResult(marked.db, owner, body('late')), null);
+  assert.match(marked.statements[0]!, /pg_advisory_xact_lock_shared/);
+  assert.deepEqual(marked.inserted, []);
+  assert.deepEqual(writes(marked.statements), []);
+
+  // An authorized result needs the executor only: neither `running` nor play authority.
+  const ended = fakeDb((text) =>
+    text.includes('executor_ref') ? [{ ...lockedRow(), status: 'held' }] : [],
+  );
+  assert.equal(
+    (await storeResult(ended.db, owner, body('late')))?.erased,
+    false,
+  );
+  assert.equal(ended.inserted.length, 1);
+  await assert.rejects(
+    storeResult(ended.db, { ...owner, executorRef: 'run-2' }, body('other')),
+    AuthorityDenied,
+  );
+  assert.equal(ended.inserted.length, 1);
 });
 
 test('inputsLive: all live, one erased, one missing', async () => {
@@ -156,9 +221,11 @@ async function recover(
   step: Record<string, unknown> | undefined,
   content: Rows = [],
   executor = 'run-1',
+  marked = false,
 ) {
   const fake = fakeDb((text) => {
-    if (text.includes('executor_ref')) return [{ executor_ref: executor }];
+    if (text.includes('executor_ref'))
+      return [{ executor_ref: executor, erasure_pending: marked }];
     if (text.includes('from story_play_step'))
       return step === undefined
         ? []
@@ -219,6 +286,30 @@ test('recoverStep returns a live result body and reads an erased one as content-
     await recover(answer, [{ ...row, payload: null, erased_at: 'x' }]),
     { kind: 'content-erased', try: 2 },
   );
+});
+
+test('recoverStep returns no body of a marked attempt and keeps the rest', async () => {
+  const marked = (step: Record<string, unknown>) =>
+    recover(step, [], 'run-1', true);
+  assert.deepEqual(
+    await marked({ status: 'answer', result_digest: digestOf('still live') }),
+    { kind: 'content-erased', try: 2 },
+  );
+  assert.deepEqual(await marked({ status: 'refused', reason: 'policy' }), {
+    kind: 'terminal',
+    try: 2,
+    status: 'refused',
+    reason: 'policy',
+    usageSummary: null,
+  });
+  assert.deepEqual(await marked({ status: 'reserved' }), {
+    kind: 'unsent',
+    try: 2,
+  });
+  assert.deepEqual(await marked({ status: 'dispatched' }), {
+    kind: 'unknown',
+    try: 2,
+  });
 });
 
 test('recoverStep refuses a foreign executor', async () => {
@@ -382,7 +473,14 @@ test('identical wire bytes pass without touching the database', async () => {
 test('differing wire bytes record the try wire-unstable and reserve nothing', async () => {
   const fake = fakeDb(() => []);
   const members = [{ id: 'm', canRead: true, canPlay: true }];
-  const attempts = [{ id: 'a', status: 'running', executorRef: 'run-1' }];
+  const attempts = [
+    {
+      id: 'a',
+      status: 'running',
+      executorRef: 'run-1',
+      erasurePendingAt: null,
+    },
+  ];
   const reads = [members, attempts];
   Object.assign(fake.tx, { select: () => chain(reads.shift()!) });
   assert.deepEqual(
@@ -407,6 +505,8 @@ interface Money {
   tries?: Rows;
   step?: Record<string, unknown>;
   erased?: boolean;
+  /** An erasure is pending for the attempt. */
+  marked?: boolean;
   member?: boolean;
   moved?: boolean;
   loseCommits?: number;
@@ -422,6 +522,7 @@ function moneyFake(world: Money = {}) {
           status: 'running',
           usage_operation_id: operationId,
           purpose: 'initialization',
+          erasure_pending: world.marked ?? false,
         },
       ];
     if (text.includes('select logical_attempt_id, status, reason'))
@@ -442,7 +543,14 @@ function moneyFake(world: Money = {}) {
     // T1 reads: fence member, fence attempt, Usage operation.
     const reads: unknown[] = [
       [{ id: 'm', canRead: true, canPlay: world.member ?? true }],
-      [{ id: 'a', status: 'running', executorRef: 'run-1' }],
+      [
+        {
+          id: 'a',
+          status: 'running',
+          executorRef: 'run-1',
+          erasurePendingAt: world.marked ? '2026-01-01' : null,
+        },
+      ],
       [
         {
           executionBinding: { executionInvocationId: operationId },
@@ -583,6 +691,13 @@ test('T1 reruns an unknown commit once and replays the stored try without insert
   assert.deepEqual(writes(fake.statements), []);
 });
 
+test('T1 denies a marked attempt before anything is reserved or written', async () => {
+  const fake = moneyFake({ marked: true });
+  await assert.rejects(t1(fake, reservedByUsage), AuthorityDenied);
+  assert.deepEqual(fake.log, ['payer']);
+  assert.deepEqual(writes(fake.statements), []);
+});
+
 const reservedRow = {
   status: 'reserved',
   usage_attempt_id: usageAttemptId,
@@ -627,6 +742,14 @@ test('T2 releases without a permit on an erased input or any Usage refusal', asy
     reason: 'content-erased',
   });
   assert.deepEqual(erased.log, ['payer', 'release', 'commit']);
+
+  // Marked with every input still live: the same release, and no new dispatch.
+  const marked = moneyFake({ step: reservedRow, marked: true });
+  assert.deepEqual(await t2(marked, committed), {
+    kind: 'refused',
+    reason: 'content-erased',
+  });
+  assert.deepEqual(marked.log, ['payer', 'release', 'commit']);
 
   // A revoked participant still reaches Usage, which refuses; nothing stays reserved.
   const revoked = moneyFake({ step: reservedRow, member: false });
@@ -691,6 +814,23 @@ test('B settles, promotes the result and records the step; an erased result stil
   );
   assert.ok(erased.log.includes('observe'));
   assert.equal(erased.find(/set class = 'authoritative'/).length, 0);
+});
+
+test('B on a marked attempt books the charge and promotes nothing', async () => {
+  const marked = moneyFake({ step: dispatchedRow, marked: true });
+  assert.deepEqual(
+    await b(marked, applied),
+    stored('failed', 'content-erased'),
+  );
+  assert.ok(marked.log.includes('observe'));
+  assert.equal(marked.find(/set class = 'authoritative'/).length, 0);
+
+  const done = moneyFake({
+    step: { ...dispatchedRow, status: 'answer' },
+    marked: true,
+  });
+  assert.deepEqual(await b(done, applied), stored('answer', null));
+  assert.deepEqual(writes(done.statements), []);
 });
 
 test('B leaves a terminal step, writes nothing on refusal and reruns an unknown commit', async () => {

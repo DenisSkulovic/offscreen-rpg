@@ -7,8 +7,8 @@ import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
 import { canonicalIntentJson, type JsonValue } from '../admission/intent.js';
 import {
+  ContentErasedError,
   contentFailureClass,
-  prepareContent,
   putContent,
   type PreparedContent,
 } from '../content/content.js';
@@ -24,6 +24,13 @@ import {
   requireOwnEffectKey,
   type Invocation,
 } from '../effects/effects.js';
+import {
+  preflightSelection,
+  sealedPassageOf,
+  selectionFingerprint,
+  type Preflight,
+  type SelectionIdentity,
+} from '../publication/submit-preflight.js';
 import {
   captureSelected,
   CaptureRefusal,
@@ -43,6 +50,10 @@ import type { WriterPurpose } from './policy.js';
 import type { Proposal } from './proposal.js';
 
 const MEDIA_TYPE = 'text/plain; charset=utf-8';
+/** Longest any one statement or lock wait of the seal transaction may take. */
+const SEAL_WAIT_LIMIT_MS = 10_000;
+/** Kept even past the deadline, so that an earlier receipt can still be read. */
+const SEAL_WAIT_FLOOR_MS = 1_000;
 
 export type SealRefusalCode =
   | 'passage-not-allowed'
@@ -62,7 +73,11 @@ export type SealRefusalCode =
   | 'purpose-mismatch'
   | 'base-edition-mismatch'
   | 'draft-count'
-  | 'draft-bytes';
+  | 'draft-bytes'
+  | 'batch-too-large'
+  | 'invalid-edition'
+  | 'path-collision'
+  | 'selection-changed';
 
 /** A recoverable, known-no-effect refusal of the proposal: nothing is stored. */
 export class SealRefusal extends Error {
@@ -250,45 +265,69 @@ export interface SealContext {
   readonly purpose: WriterPurpose;
   readonly baseEdition: number;
   readonly fence: Fence;
+  /** The attempt's persisted deadline; nothing new is sealed after it. */
+  readonly deadline: Date;
+  /** Time allowed for the checks before the transaction. Default 60 s; tests shorten it. */
+  readonly preparationBudgetMs?: number;
 }
 
 /**
- * `sealProposal` (CHANGE item 2, R1-12): one transaction. Shared content scope lock, fence,
+ * `sealProposal`: first a read-only check that the selection would publish
+ * (`preflightSelection`), then one transaction: shared content scope lock, fence,
  * `working_set FOR UPDATE`, receipt lookup, capture, validation, content, attempt `sealed`,
- * effect row and receipt. A refusal is known-no-effect and recoverable. A lost
- * acknowledgement is resolved by `resolveWorkingEffect` from the seal receipt.
+ * effect row and receipt.
+ *
+ * What a failure means:
+ * - a refusal of the proposal applied nothing, and the writer may correct it;
+ * - abort or lack of time before COMMIT applied nothing, records nothing, and is `busy`;
+ * - anything else reports no fact, so the invocation is `unknown` and
+ *   `resolveWorkingEffect` finds out from the seal receipt.
+ *
+ * `signal` is never turned into a backend cancel of the writing transaction: it is checked
+ * between statements, and each statement and lock wait has its own timeout.
  */
 export async function sealProposal(
   ctx: SealContext,
   proposal: Proposal,
   invocation: Invocation,
+  signal: AbortSignal,
 ): Promise<{ readonly sealed: string }> {
   let sealedDigest: string;
+  // `newEffect`: the receipt check showed that this call has applied nothing before.
+  // `committing`: COMMIT may have been sent, so a failure no longer proves a rollback.
+  const progress = { newEffect: false, committing: false };
   try {
     validateShape(ctx.purpose, proposal);
     const { selections, passageSelected } = proposalSelections(proposal);
     const passageIn = (proposal as { passage?: Passage }).passage;
-    let direct: PreparedContent | undefined;
-    if (passageIn?.kind === 'direct') {
-      try {
-        direct = await prepareContent({ text: passageIn.text });
-      } catch (error) {
-        if (error instanceof RangeError)
-          throw new SealRefusal('invalid-passage');
-        throw error;
-      }
-    }
+    const preflight = await preflightSelection({
+      db: ctx.db,
+      storyId: ctx.storyId,
+      attemptId: ctx.attemptId,
+      setId: ctx.setId,
+      effectKey: invocation.effectKey,
+      directText: passageIn?.kind === 'direct' ? passageIn.text : undefined,
+      selections,
+      passageSelected,
+      deadline: ctx.deadline,
+      budgetMs: ctx.preparationBudgetMs,
+      signal,
+    });
     sealedDigest = await ctx.db.transaction(async (tx) => {
+      await limitSqlWaits(tx, ctx.deadline);
       await lockContentScopeShared(tx, ctx.storyId);
       const grant = await ctx.fence(tx);
       const { rows } = await tx.execute<{
         attempt_id: string;
         status: string;
         revision_seq: string | number;
+        collection_id: string;
         base_edition: number;
         purpose: string;
+        publication_sequence: number;
       }>(sql`
-        select ws.attempt_id, ws.status, ws.revision_seq, ws.base_edition, ad.purpose
+        select ws.attempt_id, ws.status, ws.revision_seq, ws.collection_id, ws.base_edition,
+               ad.purpose, ad.publication_sequence
         from working_set ws
         join story_play_attempt at on at.id = ws.attempt_id
         join story_play_admission ad on ad.id = at.admission_id
@@ -310,6 +349,9 @@ export async function sealProposal(
         throw new EffectHeldError(invocation.effectKey);
       if (replay.kind === 'same') return replay.result.digest ?? '';
       await requireOwnEffectKey(tx, grant.attemptId, invocation);
+      progress.newEffect = true;
+      if (preflight.kind === 'out-of-time') throw new SealStopped();
+      await stopIfOutOfTime(tx, ctx.deadline, signal);
       validateSealContext(ctx, {
         purpose: set.purpose,
         baseEdition: Number(set.base_edition),
@@ -346,32 +388,23 @@ export async function sealProposal(
         retained.map((r) => r.byteLength),
       );
 
-      let passage: SealedPassage | null = null;
-      if (direct !== undefined) {
+      const direct = requirePublishable(preflight, {
+        collectionId: set.collection_id,
+        baseEdition: Number(set.base_edition),
+        publicationSequence: Number(set.publication_sequence),
+        captured,
+      });
+      await requireUnerased(tx, ctx.storyId, captured);
+      // The lock waits are over: last check before the first write.
+      await stopIfOutOfTime(tx, ctx.deadline, signal);
+
+      if (direct !== undefined)
         await putContent(tx, ctx.storyId, direct, MEDIA_TYPE, 'authoritative');
-        passage = {
-          kind: 'direct',
-          digest: direct.digest,
-          documentId: null,
-          baseVersionId: null,
-          path: null,
-          revision: null,
-        };
-      } else if (passageChange !== undefined) {
-        passage = {
-          kind: 'selected-file',
-          digest: passageChange.bodySha256 ?? '',
-          documentId: passageChange.documentId,
-          baseVersionId: passageChange.baseVersionId,
-          path: passageChange.path,
-          revision: passageChange.revision,
-        };
-      }
       const sealed: SealedProposal = {
         purpose: ctx.purpose,
         baseEdition: ctx.baseEdition,
         changes,
-        passage,
+        passage: sealedPassageOf(direct, passageChange),
         offeredIntentions:
           (proposal as { offeredIntentions?: JsonValue }).offeredIntentions ??
           null,
@@ -406,13 +439,95 @@ export async function sealProposal(
           digest,
         },
       );
+      await stopIfOutOfTime(tx, ctx.deadline, signal);
+      progress.committing = true;
       return digest;
     });
   } catch (error) {
-    throw await refuse(ctx, invocation, error);
+    const stopped =
+      error instanceof SealStopped ||
+      (progress.newEffect && !progress.committing && isSqlTimeout(error));
+    if (!stopped) throw await refuse(ctx, invocation, error);
+    // Rolled back. Nothing is recorded: the call was stopped, the proposal was not refused.
+    invocation.observe({ kind: 'known-no-effect', reason: 'busy' });
+    throw new LocalToolRefusal('recoverable', 'busy');
   }
   invocation.observe({ kind: 'known-applied' });
   return { sealed: sealedDigest };
+}
+
+/** Thrown inside the seal transaction to roll it back: aborted or out of time. */
+class SealStopped extends Error {}
+
+async function limitSqlWaits(tx: Tx, deadline: Date): Promise<void> {
+  const left = deadline.getTime() - Date.now() || 0;
+  const limit = String(
+    Math.min(SEAL_WAIT_LIMIT_MS, Math.max(SEAL_WAIT_FLOOR_MS, left)),
+  );
+  await tx.execute(sql`
+    select set_config('statement_timeout', ${limit}, true),
+           set_config('lock_timeout', ${limit}, true)`);
+}
+
+/** The deadline is compared with the database clock. An invalid deadline counts as passed. */
+async function stopIfOutOfTime(
+  tx: Tx,
+  deadline: Date,
+  signal: AbortSignal,
+): Promise<void> {
+  if (signal.aborted || Number.isNaN(deadline.getTime()))
+    throw new SealStopped();
+  const { rows } = await tx.execute<{ late: boolean }>(
+    sql`select clock_timestamp() >= ${deadline.toISOString()}::timestamptz as late`,
+  );
+  if (rows[0]?.late !== false || signal.aborted) throw new SealStopped();
+}
+
+/** `statement_timeout` (57014) or `lock_timeout` (55P03), at any cause depth. */
+function isSqlTimeout(error: unknown): boolean {
+  for (
+    let e = error as { code?: unknown; cause?: unknown } | undefined;
+    e;
+    e = e.cause as typeof e
+  )
+    if (e.code === '57014' || e.code === '55P03') return true;
+  return false;
+}
+
+/**
+ * The preflight verdict, applied only to a call that has no receipt. Returns the direct
+ * passage to store.
+ */
+function requirePublishable(
+  preflight: Preflight,
+  current: SelectionIdentity,
+): PreparedContent | undefined {
+  if (preflight.kind === 'refused') throw new SealRefusal(preflight.code);
+  if (preflight.kind === 'failed') throw preflight.error;
+  if (
+    preflight.kind !== 'publishable' ||
+    preflight.fingerprint !== selectionFingerprint(current)
+  )
+    throw new SealRefusal('selection-changed');
+  return preflight.direct;
+}
+
+/** Under the shared content lock no erasure can commit before this transaction ends. */
+async function requireUnerased(
+  tx: Tx,
+  storyId: string,
+  captured: readonly CapturedChange[],
+): Promise<void> {
+  const digests = captured.flatMap((c) =>
+    c.bodySha256 === null ? [] : [c.bodySha256],
+  );
+  if (digests.length === 0) return;
+  const { rows } = await tx.execute<{ digest: string }>(sql`
+    select digest from story_play_content
+    where story_id = ${storyId} and digest = any(${sql.param(digests)}::text[])
+      and erased_at is not null
+    limit 1`);
+  if (rows[0] !== undefined) throw new ContentErasedError(rows[0].digest);
 }
 
 async function resolveRetained(

@@ -19,7 +19,9 @@ import {
   validateDraftPaths,
   validateSealContext,
   validateShape,
+  type SealContext,
 } from '../../src/writer/seal.js';
+import { selectionFingerprint } from '../../src/publication/submit-preflight.js';
 import { CaptureRefusal, selectChanges } from '../../src/working/capture.js';
 import type { Change } from '../../src/working/changes.js';
 import { isRolledBackConflict } from '../../src/working/receipts.js';
@@ -293,6 +295,96 @@ test('deadlock and serialization failures are known rolled-back conflicts', () =
   assert.equal(isRolledBackConflict(new Error('x')), false);
 });
 
+const directOpening = {
+  ...base,
+  passage: { kind: 'direct', text: 'x' },
+  offeredIntentions: intentions,
+} as unknown as Proposal;
+
+function probe() {
+  const observed: unknown[] = [];
+  return {
+    observed,
+    invocation: {
+      effectKey: 'k',
+      intentSha256: 'i',
+      toolName: 'submit_proposal',
+      toolVersion: 'v',
+      observe: (o: unknown) => observed.push(o),
+    },
+  };
+}
+
+const sealCtx = (db: Db, over: Partial<SealContext> = {}): SealContext => ({
+  db,
+  storyId: 's',
+  attemptId: 'a',
+  setId: 'w',
+  purpose: 'opening',
+  baseEdition: 0,
+  fence: (() => Promise.resolve({ attemptId: 'a' })) as never,
+  deadline: new Date(Date.now() + 60_000),
+  ...over,
+});
+
+const live = () => new AbortController().signal;
+const aborted = () => AbortSignal.abort();
+
+/**
+ * A database for the seal transaction only: an open working set, and whatever receipt and
+ * database-clock answer the case needs. The preflight transaction, when one is opened,
+ * answers `not-needed` without running.
+ */
+function sealDb(
+  options: {
+    late?: boolean;
+    receipt?: { intent_sha256: string; result: { digest: string } };
+    failOn?: { statement: string; error: unknown };
+  } = {},
+) {
+  const statements: string[] = [];
+  const opened: string[] = [];
+  const tx = {
+    execute: async (query: unknown) => {
+      const text = JSON.stringify(query);
+      statements.push(text);
+      if (options.failOn && text.includes(options.failOn.statement))
+        throw options.failOn.error;
+      if (text.includes('for update of ws'))
+        return {
+          rows: [{ attempt_id: 'a', status: 'open', purpose: 'opening' }],
+        };
+      if (text.includes('from working_receipt'))
+        return { rows: options.receipt ? [options.receipt] : [] };
+      if (text.includes('clock_timestamp'))
+        return { rows: [{ late: options.late ?? false }] };
+      return { rows: [] };
+    },
+  };
+  const db = {
+    transaction: async (
+      run: (t: unknown) => Promise<unknown>,
+      config?: { accessMode?: string },
+    ) => {
+      if (config?.accessMode === 'read only') {
+        opened.push('preflight');
+        return { kind: 'not-needed' };
+      }
+      opened.push('write');
+      return run(tx);
+    },
+  } as unknown as Db;
+  const effectInserts = () =>
+    statements.filter((q) => q.includes('insert into story_play_tool_effect'))
+      .length;
+  return { db, opened, effectInserts };
+}
+
+const isRefusal = (refusal: string, code: string) => (error: unknown) =>
+  error instanceof LocalToolRefusal &&
+  error.refusal === refusal &&
+  error.code === code;
+
 test('a saturated seal is recoverable busy and known-no-effect; corruption stays distinct', async () => {
   const cases = [
     [new CodecBusyError(), 'recoverable', 'busy'],
@@ -307,42 +399,18 @@ test('a saturated seal is recoverable busy and known-no-effect; corruption stays
         return Promise.resolve({ rows: [] });
       },
     };
-    // The seal transaction fails; the second one records the refusal.
+    // First the preflight, then the seal transaction fails, then the refusal is recorded.
     const db = {
       transaction: (run: (t: unknown) => Promise<unknown>) => {
         transactions += 1;
-        return transactions === 1 ? Promise.reject(failure) : run(tx);
+        if (transactions === 1) return Promise.resolve({ kind: 'not-needed' });
+        return transactions === 2 ? Promise.reject(failure) : run(tx);
       },
     } as unknown as Db;
-    const observed: unknown[] = [];
+    const { invocation, observed } = probe();
     await assert.rejects(
-      sealProposal(
-        {
-          db,
-          storyId: 's',
-          attemptId: 'a',
-          setId: 'w',
-          purpose: 'opening',
-          baseEdition: 0,
-          fence: (() => Promise.resolve({ attemptId: 'a' })) as never,
-        },
-        {
-          ...base,
-          passage: { kind: 'direct', text: 'x' },
-          offeredIntentions: intentions,
-        } as unknown as Proposal,
-        {
-          effectKey: 'k',
-          intentSha256: 'i',
-          toolName: 'submit_proposal',
-          toolVersion: 'v',
-          observe: (o) => observed.push(o),
-        },
-      ),
-      (error) =>
-        error instanceof LocalToolRefusal &&
-        error.refusal === refusal &&
-        error.code === code,
+      sealProposal(sealCtx(db), directOpening, invocation, live()),
+      isRefusal(refusal, code),
     );
     assert.deepEqual(observed, [{ kind: 'known-no-effect', reason: code }]);
     assert.equal(
@@ -352,4 +420,145 @@ test('a saturated seal is recoverable busy and known-no-effect; corruption stays
     );
     assert.ok(statements.some((q) => q.includes(refusal)));
   }
+});
+
+test('an aborted or out-of-time seal is busy, known-no-effect, and records nothing', async () => {
+  const cases = [
+    { name: 'aborted', signal: aborted(), over: {}, late: false },
+    {
+      name: 'deadline passed',
+      signal: live(),
+      over: { deadline: new Date(Date.now() - 1) },
+      late: true,
+    },
+    {
+      name: 'invalid deadline',
+      signal: live(),
+      over: { deadline: new Date(Number.NaN) },
+      late: false,
+    },
+    {
+      name: 'no preparation budget',
+      signal: live(),
+      over: { preparationBudgetMs: 0 },
+      late: false,
+    },
+  ];
+  for (const { name, signal, over, late } of cases) {
+    const fake = sealDb({ late });
+    const { invocation, observed } = probe();
+    await assert.rejects(
+      sealProposal(sealCtx(fake.db, over), directOpening, invocation, signal),
+      isRefusal('recoverable', 'busy'),
+      name,
+    );
+    assert.deepEqual(
+      observed,
+      [{ kind: 'known-no-effect', reason: 'busy' }],
+      name,
+    );
+    // No preflight read is started, and no second transaction records a refusal.
+    assert.deepEqual(fake.opened, ['write'], name);
+    assert.equal(fake.effectInserts(), 0, name);
+  }
+});
+
+test('the database clock past the deadline stops a seal that has time left locally', async () => {
+  const fake = sealDb({ late: true });
+  const { invocation, observed } = probe();
+  await assert.rejects(
+    sealProposal(sealCtx(fake.db), directOpening, invocation, live()),
+    isRefusal('recoverable', 'busy'),
+  );
+  assert.deepEqual(observed, [{ kind: 'known-no-effect', reason: 'busy' }]);
+  assert.equal(fake.effectInserts(), 0);
+});
+
+test('an existing receipt wins over abort and a passed deadline', async () => {
+  const fake = sealDb({
+    late: true,
+    receipt: { intent_sha256: 'i', result: { digest: 'earlier' } },
+  });
+  const { invocation, observed } = probe();
+  const result = await sealProposal(
+    sealCtx(fake.db, { deadline: new Date(Date.now() - 1) }),
+    directOpening,
+    invocation,
+    aborted(),
+  );
+  assert.deepEqual(result, { sealed: 'earlier' });
+  assert.deepEqual(observed, [{ kind: 'known-applied' }]);
+  assert.equal(fake.effectInserts(), 0);
+});
+
+test('a receipt of another intent is never returned as this seal', async () => {
+  const fake = sealDb({
+    receipt: { intent_sha256: 'other', result: { digest: 'earlier' } },
+  });
+  const { invocation, observed } = probe();
+  await assert.rejects(
+    sealProposal(sealCtx(fake.db), directOpening, invocation, live()),
+    (error) => error instanceof LocalToolRefusal,
+  );
+  assert.deepEqual(
+    observed.map((o) => (o as { kind: string }).kind),
+    ['known-no-effect'],
+  );
+  assert.equal(fake.effectInserts(), 0);
+});
+
+test('a SQL timeout is busy only once the receipt check showed nothing was applied', async () => {
+  for (const sqlState of ['57014', '55P03']) {
+    const timeout = Object.assign(new Error('timeout'), { code: sqlState });
+    // After the receipt check.
+    const after = sealDb({
+      failOn: { statement: 'clock_timestamp', error: timeout },
+    });
+    const known = probe();
+    await assert.rejects(
+      sealProposal(sealCtx(after.db), directOpening, known.invocation, live()),
+      isRefusal('recoverable', 'busy'),
+    );
+    assert.deepEqual(known.observed, [
+      { kind: 'known-no-effect', reason: 'busy' },
+    ]);
+    assert.equal(after.effectInserts(), 0);
+    // Before it: an earlier seal may exist, so no fact is reported.
+    const before = sealDb({
+      failOn: { statement: 'from working_receipt', error: timeout },
+    });
+    const unknown = probe();
+    await assert.rejects(
+      sealProposal(
+        sealCtx(before.db),
+        directOpening,
+        unknown.invocation,
+        live(),
+      ),
+      (error) => error === timeout,
+    );
+    assert.deepEqual(unknown.observed, []);
+  }
+});
+
+test('the selection fingerprint changes with any captured revision or pinned base', () => {
+  const [captured] = selectChanges(
+    [change({ documentId: 'd1' })],
+    [{ path: 'a.md' }],
+  );
+  const selection = {
+    collectionId: 'c',
+    baseEdition: 1,
+    publicationSequence: 2,
+    captured: [captured!],
+  };
+  const fingerprint = selectionFingerprint(selection);
+  assert.equal(selectionFingerprint({ ...selection }), fingerprint);
+  for (const other of [
+    { ...selection, baseEdition: 2 },
+    { ...selection, publicationSequence: 3 },
+    { ...selection, captured: [{ ...captured!, revision: 2 }] },
+    { ...selection, captured: [] },
+  ])
+    assert.notEqual(selectionFingerprint(other), fingerprint);
 });

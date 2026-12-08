@@ -4,13 +4,13 @@ import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { prepareIntent, sha256Hex } from '../../src/admission/intent.js';
 import {
-  currentTerms,
   fundingRefusalCode,
   launchStory,
   readConsent,
   type LaunchDeps,
 } from '../../src/admission/launch.js';
 import {
+  currentTerms,
   effectiveSelectionSchema,
   selectionContent,
   selectionDigest,

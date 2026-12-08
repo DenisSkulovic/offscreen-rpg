@@ -144,6 +144,7 @@ export async function authorizeStep(
       };
 
       if (
+        attempt.erasurePending ||
         !(await inputsLive(tx, input.storyId, step.input_manifest.inputDigests))
       )
         return release('content-erased');

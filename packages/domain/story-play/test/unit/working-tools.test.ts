@@ -18,9 +18,10 @@ import { classifyChange, type Change } from '../../src/working/changes.js';
 import { occupiesBasePath } from '../../src/working/discard.js';
 import {
   GrepRefusal,
+  grepSnapshot,
   mergeHits,
-  overlayGrep,
   statementCanceller,
+  workingGrepMount,
 } from '../../src/working/grep.js';
 import { splitMountPath } from '../../src/working/move.js';
 import {
@@ -232,7 +233,7 @@ test('mergeHits orders by path before the limit and reports truncation', () => {
   assert.equal(mergeHits([hit('a.md', 3)], 5, 40).truncated, true);
 });
 
-test('overlayGrep refuses an invalid or over-long pattern before any permit or query, recording a recoverable row', async () => {
+test('grepSnapshot refuses an invalid or over-long pattern before any permit or query, recording a recoverable row', async () => {
   const statements: string[] = [];
   const tx = {
     execute: (query: unknown) => {
@@ -253,8 +254,6 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
     userId: 'u',
     attemptId: 'a',
     executorRef: 'e',
-    setId: 'w',
-    area: 'candidate' as const,
     fence: (() => {
       fences += 1;
       return Promise.resolve({ attemptId: 'a' });
@@ -268,6 +267,13 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
     },
     signal: new AbortController().signal,
   };
+  const mount = workingGrepMount({
+    prefix: '',
+    storyId: 's',
+    attemptId: 'a',
+    setId: 'w',
+    area: 'candidate',
+  });
   const request = {
     path: '',
     caseSensitive: true,
@@ -276,7 +282,7 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
   };
   for (const pattern of ['(', 'a'.repeat(1001)]) {
     await assert.rejects(
-      overlayGrep(base, { ...request, pattern }),
+      grepSnapshot(base, [mount], { ...request, pattern }),
       GrepRefusal,
     );
   }

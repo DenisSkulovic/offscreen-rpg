@@ -31,28 +31,15 @@ import {
 import {
   recordEffect,
   recordRefusedMutation,
-  requireOwnEffectKey,
   type Disclosure,
   type Invocation,
 } from '../effects/effects.js';
 import type { ReadFence } from '../effects/read-fence.js';
-import {
-  EffectHeldError,
-  insertReceipt,
-  isRolledBackConflict,
-  lookupReceipt,
-  type WorkingResult,
-} from './receipts.js';
+import { applyWorkingEdit } from './edit-files.js';
+import { EffectHeldError, isRolledBackConflict } from './receipts.js';
 import { refuseIfPublishedPassage } from './move.js';
 import { checkWriteQuota, type QuotaViolation } from './quotas.js';
-import {
-  allocateRevision,
-  appendRevision,
-  commitRevision,
-  fileRow,
-  insertFile,
-  pointFile,
-} from './revisions.js';
+import { appendRevision, fileRow, insertFile, pointFile } from './revisions.js';
 import {
   effectiveDocuments,
   listDirectory,
@@ -282,51 +269,15 @@ export function workingFilesystem(
   };
 
   /**
-   * One write: tx, shared content scope lock, fence, set lock, receipt, then `apply`
-   * (CAS, content, revision, file pointer), effect row, receipt. A refusal rolls back and is
-   * recorded as a receipt-less effect in its own short transaction.
+   * One write through {@link applyWorkingEdit}. A refusal rolls back and is recorded as a
+   * receipt-less effect in its own short transaction.
    */
   const mutate = async (
     path: string,
-    apply: (tx: Tx, ctx: { revisionSeq: number }) => Promise<WorkingResult>,
+    apply: Parameters<typeof applyWorkingEdit>[1],
   ): Promise<void> => {
     try {
-      await db.transaction(async (tx) => {
-        await lockContentScopeShared(tx, storyId);
-        const grant = await fence(tx);
-        const { revisionSeq } = await allocateRevision(
-          tx,
-          setId,
-          grant.attemptId,
-          storyId,
-        );
-        const replay = await lookupReceipt(
-          tx,
-          setId,
-          invocation.effectKey,
-          invocation.intentSha256,
-        );
-        if (replay.kind === 'different')
-          throw new EffectHeldError(invocation.effectKey);
-        if (replay.kind === 'same') return;
-        await requireOwnEffectKey(tx, grant.attemptId, invocation);
-        const result = await apply(tx, { revisionSeq });
-        await commitRevision(tx, setId, revisionSeq);
-        await recordEffect(tx, {
-          attemptId: grant.attemptId,
-          invocation,
-          status: 'ok',
-          receiptRef: invocation.effectKey,
-          ...(result.digest === null ? {} : { resultDigest: result.digest }),
-        });
-        await insertReceipt(
-          tx,
-          setId,
-          invocation.effectKey,
-          invocation.intentSha256,
-          result,
-        );
-      });
+      await applyWorkingEdit({ db, storyId, setId, fence, invocation }, apply);
     } catch (error) {
       const refusal = refusalFor(error, path);
       if (refusal === undefined) throw error;

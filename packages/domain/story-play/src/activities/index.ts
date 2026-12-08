@@ -29,7 +29,11 @@ import { baseReader, loadWriterContext } from '../writer/context.js';
 import type { WriterPurpose } from '../writer/policy.js';
 import { submitProposalOperation } from '../writer/submit-tool.js';
 import { generateStep, type StepCustody } from './generate-step.js';
-import type { StoryPlayActivities, ToolActivityInput } from './types.js';
+import type {
+  StoryPlayActivities,
+  ToolActivityInput,
+  ToolActivityResult,
+} from './types.js';
 
 export interface StoryPlayActivityDeps extends ReconcileDeps {
   readonly invoker: StepInvoker;
@@ -46,6 +50,11 @@ export interface StoryPlayActivityDeps extends ReconcileDeps {
 export interface ActivityRuntime {
   readonly run: RunRef;
   readonly signal: AbortSignal;
+  /** The Activity's own timeouts, as Temporal's `Info` reports them. */
+  readonly startToCloseTimeoutMs: number;
+  readonly scheduledTimestampMs: number;
+  /** Zero or not finite when the Activity has none. */
+  readonly scheduleToCloseTimeoutMs: number;
   heartbeat(): void;
 }
 
@@ -65,12 +74,21 @@ const OPERATIONS = {
 };
 
 const HEARTBEAT_MS = 5_000;
-/** Composed writers kept in this process; the read tracker lives with one. */
+/** A seal stops itself this long after it starts, at the latest. */
+const SEAL_CUTOFF_MS = 90_000;
+/** Time left between a seal's cutoff and the Activity timeout, to acknowledge and clean up. */
+const SEAL_CLEANUP_MS = 30_000;
+/** Composed writers kept in this process. Only a cache: each tool call brings its read state. */
 const MAX_MISSIONS = 64;
 
 function currentRuntime(): ActivityRuntime {
   const context = Context.current();
   const { namespace, workflowExecution } = context.info;
+  const {
+    startToCloseTimeoutMs,
+    scheduledTimestampMs,
+    scheduleToCloseTimeoutMs,
+  } = context.info;
   if (!namespace || !workflowExecution)
     throw new Error('activity has no workflow execution');
   return {
@@ -80,6 +98,9 @@ function currentRuntime(): ActivityRuntime {
       runId: workflowExecution.runId,
     },
     signal: context.cancellationSignal,
+    startToCloseTimeoutMs,
+    scheduledTimestampMs,
+    scheduleToCloseTimeoutMs,
     heartbeat: () => context.heartbeat(),
   };
 }
@@ -101,6 +122,40 @@ const committed = <T>(result: FinanceResult<T>): T => {
   if (result.status !== 'committed') throw new Error('not committed');
   return result.value;
 };
+
+/** The epoch time at which a seal that started at `startedAt` must stop. */
+function sealCutoffAt(
+  activity: ActivityRuntime,
+  startedAt: number,
+  attemptDeadline: Date,
+): number {
+  const { scheduledTimestampMs, scheduleToCloseTimeoutMs } = activity;
+  const budget = Math.min(
+    SEAL_CUTOFF_MS,
+    activity.startToCloseTimeoutMs - SEAL_CLEANUP_MS,
+  );
+  const limits = [startedAt + budget, attemptDeadline.getTime()];
+  if (scheduleToCloseTimeoutMs > 0 && Number.isFinite(scheduleToCloseTimeoutMs))
+    limits.push(scheduledTimestampMs + scheduleToCloseTimeoutMs);
+  return Math.min(...limits);
+}
+
+/** Runs `body` with a signal that aborts on `signal` or at `cutoffAt`, whichever is first. */
+async function abortingAt<T>(
+  cutoffAt: number,
+  signal: AbortSignal,
+  body: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const cutoff = new AbortController();
+  const remaining = cutoffAt - Date.now();
+  if (remaining <= 0) cutoff.abort();
+  const timer = setTimeout(() => cutoff.abort(), Math.max(remaining, 0));
+  try {
+    return await body(AbortSignal.any([signal, cutoff.signal]));
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function createActivities(
   deps: StoryPlayActivityDeps,
@@ -130,8 +185,11 @@ export function createActivities(
       set_id: string | null;
       base_edition: number | null;
       collection_id: string | null;
+      erasure_pending_at: string | null;
+      deadline: string | null;
     }>(sql`
       select m.story_id, m.purpose, a.executor_ref, a.usage_operation_id,
+             a.erasure_pending_at, a.deadline,
              w.id as set_id, w.base_edition, w.collection_id
       from story_play_attempt a
       join story_play_admission m on m.id = a.admission_id
@@ -162,7 +220,21 @@ export function createActivities(
 
   type Owned = Awaited<ReturnType<typeof owned>>;
 
-  function mission(attemptId: string, attempt: Owned) {
+  /**
+   * The check before new writer work (compose, model call, tool call): no erasure pending and a
+   * readable deadline. An early refusal only; the locked fences decide. Closing, settlement
+   * and publication use `owned`, so an erasure never blocks them.
+   */
+  function forNewWork(attempt: Owned) {
+    if (attempt.erasure_pending_at !== null) throw new AuthorityDenied();
+    const deadline = new Date(attempt.deadline ?? Number.NaN);
+    if (Number.isNaN(deadline.getTime())) throw new AuthorityDenied();
+    return { ...attempt, deadline };
+  }
+
+  type Working = ReturnType<typeof forNewWork>;
+
+  function mission(attemptId: string, attempt: Working) {
     const { set_id: setId, base_edition: baseEdition } = attempt;
     const collectionId = attempt.collection_id;
     if (setId === null || baseEdition === null || collectionId === null)
@@ -184,6 +256,7 @@ export function createActivities(
             setId,
             purpose: attempt.purpose,
             baseEdition,
+            deadline: attempt.deadline,
             fence: createFence({
               storyId: attempt.storyId,
               userId: attempt.userId,
@@ -215,16 +288,21 @@ export function createActivities(
     }
   }
 
-  const invoke = ({ attemptId, call }: ToolActivityInput) =>
-    alive(async (signal) => {
-      const attempt = await owned(attemptId);
-      const writer = await mission(attemptId, attempt);
-      const result = await writer.bindings.invoke(call.toolName, call.input, {
-        effectKey: call.effectKey,
-        signal,
-      });
-      return { storyId: attempt.storyId, outcome: result.outcome };
-    });
+  /** One tool call, starting from exactly what the Workflow says the writer has read. */
+  async function callTool(
+    attempt: Working,
+    { attemptId, call, observations }: ToolActivityInput,
+    signal: AbortSignal,
+  ): Promise<ToolActivityResult> {
+    const writer = await mission(attemptId, attempt);
+    writer.tracker.restore(observations);
+    const { outcome } = await writer.bindings.invoke(
+      call.toolName,
+      call.input,
+      { effectKey: call.effectKey, signal },
+    );
+    return { outcome, observations: writer.tracker.snapshot() };
+  }
 
   const activities: StoryPlayActivities = {
     async bind({ attemptId }) {
@@ -237,7 +315,10 @@ export function createActivities(
       // Without a working set there is no mission, and retrying cannot make one.
       if (attempt.set_id === null)
         return { kind: 'refused', reason: 'working_set_missing' };
-      const writer = await mission(attemptId, attempt);
+      // Erasure may have been marked since the attempt was bound.
+      if (attempt.erasure_pending_at !== null)
+        return { kind: 'refused', reason: 'content-erased' };
+      const writer = await mission(attemptId, forNewWork(attempt));
       return {
         kind: 'bound',
         storyId: bound.storyId,
@@ -270,7 +351,7 @@ export function createActivities(
 
     generateStep: ({ attemptId, request, try: tryNumber }) =>
       alive(async (signal) => {
-        const attempt = await owned(attemptId);
+        const attempt = forNewWork(await owned(attemptId));
         const writer = await mission(attemptId, attempt);
         return generateStep(
           {
@@ -296,12 +377,26 @@ export function createActivities(
         );
       }),
 
-    invokeTool: async (input) => (await invoke(input)).outcome,
+    invokeTool: (input) =>
+      alive(async (signal) => {
+        const attempt = forNewWork(await owned(input.attemptId));
+        return callTool(attempt, input, signal);
+      }),
 
     async seal(input) {
-      const { storyId, outcome } = await invoke(input);
-      if (outcome.kind === 'ok') await hint(storyId);
-      return outcome;
+      const activity = runtime();
+      const startedAt = Date.now();
+      const { storyId, result } = await alive(async (signal) => {
+        const attempt = forNewWork(await owned(input.attemptId));
+        const result = await abortingAt(
+          sealCutoffAt(activity, startedAt, attempt.deadline),
+          signal,
+          (bounded) => callTool(attempt, input, bounded),
+        );
+        return { storyId: attempt.storyId, result };
+      });
+      if (result.outcome.kind === 'ok') await hint(storyId);
+      return result;
     },
 
     async recoverStep({ storyId, attemptId, stepId }) {

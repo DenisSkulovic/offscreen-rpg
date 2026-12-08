@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt, lte } from 'drizzle-orm';
 import {
   decodePathCursor,
   documentHistory,
@@ -14,7 +14,7 @@ import { requireCurrentParticipant } from '@offscreen/stories';
 import { story } from '@offscreen/stories/db';
 import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
-import { storyPublication, storyPublicationDocument } from '../db/tables.js';
+import { storyPublication } from '../db/tables.js';
 
 /**
  * Archive reads (WVW-08 CHANGE item 5). Every read runs `requireCurrentParticipant(read)`
@@ -32,16 +32,6 @@ const NOT_AVAILABLE: NotAvailable = { kind: 'not-available' };
 
 const uuid = z.uuid();
 const page = z.number().int().min(1).max(ARCHIVE_PAGE).optional();
-const readArchiveInput = z.strictObject({
-  storyId: uuid,
-  publicationId: uuid.optional(),
-  afterSequence: z.number().int().min(0).optional(),
-  limit: page,
-});
-const entryInput = z.strictObject({
-  storyId: uuid,
-  sequence: z.number().int().min(1),
-});
 const documentsInput = z.strictObject({
   storyId: uuid,
   publicationId: uuid.optional(),
@@ -68,44 +58,6 @@ const historyInput = z.strictObject({
   limit: page,
 });
 
-export interface ArchivePassage {
-  readonly documentId: string;
-  readonly versionId: string;
-  /** `null` when the body is erased or unreadable (not available). */
-  readonly text: string | null;
-}
-
-export interface ArchiveEntry {
-  readonly publicationId: string;
-  readonly sequence: number;
-  readonly kind: 'foundation' | 'passage';
-  readonly provenance: 'generated' | 'authored';
-  /** `null` exactly for the foundation. */
-  readonly passageOrdinal: number | null;
-  readonly collectionEdition: number;
-  readonly passage: ArchivePassage | null;
-  readonly offeredIntentions: unknown;
-}
-
-type Row = typeof storyPublication.$inferSelect;
-
-/** Pure shaping of a publication row; the foundation carries no passage or intentions. */
-export function entryOf(
-  row: Row,
-  passage: ArchivePassage | null,
-): ArchiveEntry {
-  return {
-    publicationId: row.id,
-    sequence: row.sequence,
-    kind: row.kind as ArchiveEntry['kind'],
-    provenance: row.provenance as ArchiveEntry['provenance'],
-    passageOrdinal: row.passageOrdinal,
-    collectionEdition: row.collectionEdition,
-    passage,
-    offeredIntentions: row.offeredIntentions,
-  };
-}
-
 async function managedCollectionOf(
   tx: Tx,
   storyId: string,
@@ -130,157 +82,6 @@ async function publicationById(tx: Tx, storyId: string, id: string) {
       and(eq(storyPublication.storyId, storyId), eq(storyPublication.id, id)),
     );
   return row;
-}
-
-async function passageOf(
-  tx: Tx,
-  collectionId: string,
-  userId: string,
-  storyId: string,
-  row: Row,
-): Promise<ArchivePassage | null> {
-  if (row.passageDocumentId === null || row.passageVersionId === null)
-    return null;
-  const read = await readDocumentAt(tx, {
-    ref: { collectionId, edition: row.collectionEdition },
-    documentId: row.passageDocumentId,
-    versionId: row.passageVersionId,
-    authorize: (t) => authorizeRead(t, storyId, userId),
-  });
-  return {
-    documentId: row.passageDocumentId,
-    versionId: row.passageVersionId,
-    text: read.kind === 'ok' ? read.text : null,
-  };
-}
-
-/**
- * Publications in sequence order up to `publicationId` (default: all), with the foundation
- * labelled by `kind`, passages with ordinal, provenance and body, and offered intentions.
- * Keyset on the immutable `sequence`.
- */
-export async function readArchive(
-  db: Db,
-  actor: Actor,
-  input: {
-    storyId: string;
-    publicationId?: string;
-    afterSequence?: number;
-    limit?: number;
-  },
-): Promise<
-  | {
-      readonly kind: 'ok';
-      readonly publications: readonly ArchiveEntry[];
-      readonly nextAfterSequence?: number;
-    }
-  | NotAvailable
-> {
-  const { storyId, publicationId, afterSequence, limit } =
-    readArchiveInput.parse(input);
-  const size = limit ?? ARCHIVE_PAGE;
-  return db.transaction(async (tx) => {
-    await authorizeRead(tx, storyId, actor.userId);
-    const collectionId = await managedCollectionOf(tx, storyId);
-    if (collectionId === undefined) return NOT_AVAILABLE;
-    let ceiling: number | undefined;
-    if (publicationId !== undefined) {
-      const bound = await publicationById(tx, storyId, publicationId);
-      if (bound === undefined) return NOT_AVAILABLE;
-      ceiling = bound.sequence;
-    }
-    const rows = await tx
-      .select()
-      .from(storyPublication)
-      .where(
-        and(
-          eq(storyPublication.storyId, storyId),
-          afterSequence === undefined
-            ? undefined
-            : gt(storyPublication.sequence, afterSequence),
-          ceiling === undefined
-            ? undefined
-            : lte(storyPublication.sequence, ceiling),
-        ),
-      )
-      .orderBy(asc(storyPublication.sequence))
-      .limit(size + 1);
-    const pageRows = rows.slice(0, size);
-    const publications: ArchiveEntry[] = [];
-    for (const row of pageRows)
-      publications.push(
-        entryOf(
-          row,
-          await passageOf(tx, collectionId, actor.userId, storyId, row),
-        ),
-      );
-    const last = pageRows[pageRows.length - 1];
-    return rows.length > size && last !== undefined
-      ? { kind: 'ok', publications, nextAfterSequence: last.sequence }
-      : { kind: 'ok', publications };
-  });
-}
-
-/**
- * One publication by sequence: its entry and the exact documents it kept at its edition
- * (path-ordered summaries). The edition is the publication's, never the latest.
- */
-export async function readArchiveEntry(
-  db: Db,
-  actor: Actor,
-  input: { storyId: string; sequence: number },
-): Promise<
-  | {
-      readonly kind: 'ok';
-      readonly publication: ArchiveEntry;
-      readonly documents: readonly DocumentSummary[];
-    }
-  | NotAvailable
-> {
-  const { storyId, sequence } = entryInput.parse(input);
-  return db.transaction(async (tx) => {
-    await authorizeRead(tx, storyId, actor.userId);
-    const collectionId = await managedCollectionOf(tx, storyId);
-    if (collectionId === undefined) return NOT_AVAILABLE;
-    const [row] = await tx
-      .select()
-      .from(storyPublication)
-      .where(
-        and(
-          eq(storyPublication.storyId, storyId),
-          eq(storyPublication.sequence, sequence),
-        ),
-      );
-    if (row === undefined) return NOT_AVAILABLE;
-    const kept = await tx
-      .select({ documentId: storyPublicationDocument.documentId })
-      .from(storyPublicationDocument)
-      .where(eq(storyPublicationDocument.publicationId, row.id));
-    const keptIds = new Set(kept.map((k) => k.documentId));
-    const documents: DocumentSummary[] = [];
-    let afterPath: string | undefined;
-    for (;;) {
-      const listed = await listDocumentsAt(tx, {
-        ref: { collectionId, edition: row.collectionEdition },
-        ...(afterPath === undefined ? {} : { afterPath }),
-        authorize: (t) => authorizeRead(t, storyId, actor.userId),
-      });
-      if (listed.kind !== 'ok') return NOT_AVAILABLE;
-      documents.push(
-        ...listed.documents.filter((d) => keptIds.has(d.documentId)),
-      );
-      if (listed.nextAfterPath === undefined) break;
-      afterPath = listed.nextAfterPath;
-    }
-    return {
-      kind: 'ok',
-      publication: entryOf(
-        row,
-        await passageOf(tx, collectionId, actor.userId, storyId, row),
-      ),
-      documents,
-    };
-  });
 }
 
 /**

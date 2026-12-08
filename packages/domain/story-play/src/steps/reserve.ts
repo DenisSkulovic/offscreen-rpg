@@ -118,11 +118,14 @@ export interface LockedAttempt {
   readonly status: string;
   readonly usageOperationId: string | null;
   readonly purpose: string;
+  /** Content of the story was erased: no new work, but settlement and release go on. */
+  readonly erasurePending: boolean;
 }
 
 /**
  * The attempt row of the caller's executor, locked `FOR NO KEY UPDATE`. Unlike the fence
- * it asks for no play authority and no `running` status; callers decide.
+ * it asks for no play authority, no `running` status and no unmarked attempt; callers
+ * decide.
  */
 export async function lockStepAttempt(
   tx: Tx,
@@ -133,8 +136,10 @@ export async function lockStepAttempt(
     status: string;
     usage_operation_id: string | null;
     purpose: string;
+    erasure_pending: boolean;
   }>(sql`
-    select a.executor_ref, a.status, a.usage_operation_id, m.purpose
+    select a.executor_ref, a.status, a.usage_operation_id, m.purpose,
+           a.erasure_pending_at is not null as erasure_pending
     from story_play_attempt a
     join story_play_admission m on m.id = a.admission_id
     where a.id = ${identity.attemptId} and m.story_id = ${identity.storyId}
@@ -146,6 +151,7 @@ export async function lockStepAttempt(
     status: row.status,
     usageOperationId: row.usage_operation_id,
     purpose: row.purpose,
+    erasurePending: row.erasure_pending,
   };
 }
 

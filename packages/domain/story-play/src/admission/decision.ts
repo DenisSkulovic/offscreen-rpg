@@ -25,26 +25,26 @@ import {
   requireReadCommitted,
 } from './admit.js';
 import {
-  admissionShape,
+  continuationAfter,
   findCommand,
   insertCommand,
   lockCommandKey,
   lockContentScopeShared,
   sameCommandIntent,
+  type GeneratedAdmission,
 } from './command.js';
 import { prepareIntent, type JsonValue } from './intent.js';
 import {
   admissionCompositionDigest,
-  AdmissionRefused,
-  currentTerms,
   openAttemptOperation,
-  quotedTerms,
+  readUnverifiedQuoteTerms,
   requireLiveQuote,
   runFundedAdmission,
   type Refused,
   type Unknown,
 } from './launch.js';
-import { commandSelectionDigest } from './quote.js';
+import { commandSelectionDigest, currentTerms } from './quote.js';
+import { refuse } from './refusals.js';
 
 /*
  * The finance-first commands on an existing story (shared contracts section 2.3), and the
@@ -76,10 +76,6 @@ export const commandFields = {
   storyId: z.uuid(),
   operationId: z.string().min(1).max(128),
   quoteToken: quoteTokenSchema,
-};
-
-export const refuse = (code: string): never => {
-  throw new AdmissionRefused(code);
 };
 
 /** What the story root lock holder knows once the command is new and authorized. */
@@ -123,7 +119,7 @@ export async function runStoryCommand(
 ): Promise<CommandResult> {
   const { purpose, actor, storyId, operationId, quoteToken } = command;
   const userId = actor.userId;
-  const terms = quotedTerms(quoteToken);
+  const terms = readUnverifiedQuoteTerms(quoteToken);
   if (!terms) return { status: 'refused', code: 'quote_invalid' };
   // Only what was submitted, so that a replay compares after any change of state.
   const intent = await prepareIntent({
@@ -212,20 +208,12 @@ export async function admitGenerated(
   context: CommandContext & { readonly actorId: string },
   input: {
     readonly storyId: string;
-    readonly purpose: 'opening' | 'continuation';
-    readonly head: { readonly sequence: number; readonly kind: string };
-    readonly chosenOptionOrdinal: number | null;
+    readonly admission: GeneratedAdmission;
   },
 ): Promise<{ admissionId: string; attemptId: string }> {
   const { tx, fin } = context;
-  const { storyId, purpose, head } = input;
-  const shape = admissionShape({
-    purpose,
-    baseSequence: head.sequence,
-    baseKind: head.kind,
-    chosenOptionOrdinal: input.chosenOptionOrdinal,
-  });
-  if (!shape.ok) throw new Error(shape.issues.join('; '));
+  const { storyId, admission } = input;
+  const { purpose } = admission;
   const attemptId = randomUUID();
   const usageOperationId = await openAttemptOperation(tx, fin, deps, {
     purpose,
@@ -238,7 +226,7 @@ export async function admitGenerated(
   const capture = await readCaptureForAdmission(tx, storyId);
   const admissionId = await persistAdmission(tx, {
     storyId,
-    shape: shape.shape,
+    admission,
     memberId: context.memberId,
     configurationRevision: capture.configurationRevision,
     intent: context.intent,
@@ -296,9 +284,7 @@ export async function admitDecision(
           { ...context, actorId: actor.userId },
           {
             storyId,
-            purpose: 'continuation',
-            head,
-            chosenOptionOrdinal: tuple.optionOrdinal,
+            admission: continuationAfter(head, tuple.optionOrdinal),
           },
         );
       },

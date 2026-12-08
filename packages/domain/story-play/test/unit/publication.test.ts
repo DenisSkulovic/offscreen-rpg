@@ -15,8 +15,10 @@ import {
   prepareAuthored,
   PublicationRefusal,
   titleOf,
+  type PreparedPublication,
   type PreparedRelease,
 } from '../../src/publication/prepare.js';
+import { publishGenerated } from '../../src/attempts/publish.js';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -221,14 +223,29 @@ test('no export path and no clearance input', () => {
     "export { publishPreparedOpening } from './publication/prepared-opening.js';";
   assert.ok(index.includes(authorized));
   assert.doesNotMatch(index.replace(authorized, ''), /publication|publish/i);
-  for (const f of ['commit', 'generated', 'prepared-opening', 'prepare'])
-    assert.doesNotMatch(
-      readFileSync(`src/publication/${f}.ts`, 'utf8').replace(
-        /\/\*[\s\S]*?\*\/|\/\/.*/g,
-        '',
-      ),
-      /clearance/i,
-    );
+  const code = (path: string) =>
+    readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+  for (const f of ['commit', 'prepared-opening', 'prepare', 'submit-preflight'])
+    assert.doesNotMatch(code(`src/publication/${f}.ts`), /clearance/i);
+  // `publishGenerated` shares a file with its financial caller but takes no clearance.
+  const generated = /export async function publishGenerated\([\s\S]*?\n}/.exec(
+    code('src/attempts/publish.ts'),
+  );
+  assert.ok(generated);
+  assert.doesNotMatch(generated[0], /clearance/i);
+});
+
+test('a prepared publication of another attempt is refused before any statement', async () => {
+  // Any use of the transaction would throw a TypeError instead of the refusal.
+  await assert.rejects(
+    publishGenerated(null as never, {
+      attemptId: id(1),
+      executorRef: 'e',
+      prepared: { attemptId: id(2) } as PreparedPublication,
+    }),
+    (error) =>
+      error instanceof PublicationRefusal && error.code === 'foreign-admission',
+  );
 });
 
 test('./admission exposes composers and no publication body', async () => {

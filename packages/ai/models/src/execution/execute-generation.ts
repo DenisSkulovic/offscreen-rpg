@@ -928,6 +928,19 @@ export interface ProposalLanePorts<Msg, Tools, Spec, Obj>
   ): Promise<LaneNativeResult<Msg, Obj>>;
 }
 
+/** The ports one step uses; opening and closing the task belong to the owner. */
+export type StepOperationPorts<Msg, Tools, Spec, Obj> = Pick<
+  ProposalLanePorts<Msg, Tools, Spec, Obj>,
+  | 'clock'
+  | 'selectTools'
+  | 'outputSpec'
+  | 'bindStep'
+  | 'reserveAttempt'
+  | 'authorizeDispatch'
+  | 'invokeNative'
+  | 'settleAttempt'
+>;
+
 export type ProposalLaneOpen<Msg, Obj> =
   | {
       readonly kind: 'owner';
@@ -1205,18 +1218,16 @@ function classifyNative<Msg, Obj>(
 /**
  * Durable entry. Each call is one logical step: local validation, one atomic `bindStep`, then
  * reserve, authorize, exactly one `invokeNative`, `settleAttempt` and classification. A step never
- * resends and never regenerates. The recorded policy and deadline are authoritative; the policy
- * passed here is ignored, and `request.remaining.deadlineAt` can only shorten the deadline.
+ * resends and never regenerates. The policy and deadline recorded by `bindStep` are authoritative;
+ * `request.remaining.deadlineAt` can only shorten the deadline.
  */
 export async function stepOperation<Msg, Tools, Spec, Obj>(
   operationId: string,
   executor: LaneExecutor,
   request: LaneStepRequest<Msg>,
-  policy: GenerationPolicy,
-  ports: ProposalLanePorts<Msg, Tools, Spec, Obj>,
+  ports: StepOperationPorts<Msg, Tools, Spec, Obj>,
   signal: AbortSignal,
 ): Promise<LaneStepObservation<Msg, Obj>> {
-  void policy;
   type Obs = LaneStepObservation<Msg, Obj>;
   const obs = (kind: 'refused' | 'failed' | 'unknown' | 'cancelled', code: string): Obs => ({
     kind,
@@ -1606,7 +1617,6 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
           ...request,
           logicalAttemptId: request.logicalAttemptId ?? `${operationId}#${counter}`,
         },
-        policy,
         ports,
         signal,
       );

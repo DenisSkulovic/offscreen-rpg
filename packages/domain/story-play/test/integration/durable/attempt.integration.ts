@@ -18,6 +18,7 @@ import {
   startAdmitted,
 } from '../../../src/execution/start.js';
 import { createActivities } from '../../../src/worker.js';
+import { WRITER_EXECUTION } from '../../../src/writer/run.js';
 import {
   createHarness,
   KEYS,
@@ -211,6 +212,11 @@ test('funded launch runs to a published opening on Temporal', async () => {
           event.activityTaskTimedOutEventAttributes,
       );
       assert.equal(failed.length, 0, `${attempt.purpose} has failed events`);
+      // The stored, encrypted size, kept as evidence beside the Workflow's own budget.
+      const { raw } = await client.workflow.getHandle(workflowId).describe();
+      const bytes = Number(raw.workflowExecutionInfo?.historySizeBytes);
+      console.log(`history ${attempt.purpose} bytes=${bytes}`);
+      assert.ok(bytes > 0 && bytes < WRITER_EXECUTION.maxHistoryBytes);
       await Worker.runReplayHistory(
         {
           workflowsPath: require.resolve('@offscreen/story-play/workflows'),

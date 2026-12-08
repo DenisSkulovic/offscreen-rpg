@@ -107,6 +107,37 @@ export function selectionDigest(selection: EffectiveSelection): string {
   );
 }
 
+/** What the player agrees to by sending a quote. */
+export type QuotedConsent = Pick<
+  QuotePayload,
+  'phaseCaps' | 'priceDigest' | 'route'
+>;
+
+/**
+ * The terms a quote of these phases states now; quoting and admission both read them here.
+ * Price and route are one per policy; every purpose carries the same values.
+ */
+export function currentTerms(
+  policy: WriterAdmissionPolicy,
+  phases: readonly WriterPurpose[],
+): QuotedConsent {
+  const { priceDigest, routeId, routeVersion } = policy.opening;
+  return {
+    phaseCaps: Object.fromEntries(
+      phases.map((phase) => [phase, policy[phase].capMicrousd]),
+    ),
+    priceDigest,
+    route: { routeId, routeVersion },
+  };
+}
+
+/** A prepared launch has no provider expense. */
+export const FREE_LAUNCH_TERMS: QuotedConsent = {
+  phaseCaps: { initialization: '0', opening: '0' },
+  priceDigest: null,
+  route: null,
+};
+
 export interface QuoteDeps {
   readonly policy: WriterAdmissionPolicy;
   readonly keys: QuoteKeyRing;
@@ -256,14 +287,6 @@ const totalOf = (caps: QuotePayload['phaseCaps']): string =>
     .reduce((sum, cap) => sum + BigInt(cap ?? 0), 0n)
     .toString();
 
-/** Price and route are one per policy; every purpose carries the same values. */
-function priced(
-  policy: WriterAdmissionPolicy,
-): Pick<QuotePayload, 'priceDigest' | 'route'> {
-  const { priceDigest, routeId, routeVersion } = policy.opening;
-  return { priceDigest, route: { routeId, routeVersion } };
-}
-
 function signed(keys: QuoteKeyRing, payload: Omit<QuotePayload, 'v'>): Quote {
   return {
     status: 'quoted',
@@ -288,21 +311,10 @@ export async function quoteLaunch(
   const resolved = await resolveSelection(db, deps.release, actor, parsed.data);
   if (!resolved.ok) return { status: 'refused', code: resolved.code };
   const effectiveSelection = resolved.selection;
-  // A prepared launch has no provider expense.
-  const money =
+  const terms =
     effectiveSelection.kind === 'prepared'
-      ? {
-          phaseCaps: { initialization: '0', opening: '0' },
-          priceDigest: null,
-          route: null,
-        }
-      : {
-          phaseCaps: {
-            initialization: deps.policy.initialization.capMicrousd,
-            opening: deps.policy.opening.capMicrousd,
-          },
-          ...priced(deps.policy),
-        };
+      ? FREE_LAUNCH_TERMS
+      : currentTerms(deps.policy, ['initialization', 'opening']);
   const launchId = randomUUID();
   return {
     ...signed(deps.keys, {
@@ -310,7 +322,7 @@ export async function quoteLaunch(
       commandKey: launchId,
       purpose: 'launch',
       selectionDigest: selectionDigest(effectiveSelection),
-      ...money,
+      ...terms,
       expiresAt: await expiryFrom(db, ttl),
     }),
     launchId,
@@ -406,8 +418,7 @@ export async function quoteCommand(
         commandKey: command.commandKey,
         purpose: command.purpose,
         selectionDigest: commandSelectionDigest(storyId, command),
-        phaseCaps: { [phase]: deps.policy[phase].capMicrousd },
-        ...priced(deps.policy),
+        ...currentTerms(deps.policy, [phase]),
         expiresAt: await expiryFrom(tx, ttl),
       }),
       commandKey: command.commandKey,

@@ -6,8 +6,11 @@ import {
   type ClearanceBlock,
 } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
-import type { Db } from '@offscreen/db';
-import { publishGenerated } from '../publication/generated.js';
+import type { Db, Tx } from '@offscreen/db';
+import {
+  commitPublication,
+  type PublicationResult,
+} from '../publication/commit.js';
 import {
   preparePublication,
   PublicationRefusal,
@@ -15,8 +18,31 @@ import {
   type PublicationRefusalCode,
 } from '../publication/prepare.js';
 
+/**
+ * The publication of a generated attempt, inside the caller's transaction: the prepared
+ * value must be this attempt's, then `commitPublication` requires it sealed, with the exact
+ * executor and sealed digest. It checks no financial clearance: that is `publishAttempt`'s
+ * job, so this is not exported from the package.
+ */
+export async function publishGenerated(
+  tx: Tx,
+  input: {
+    readonly attemptId: string;
+    readonly executorRef: string;
+    readonly prepared: PreparedPublication;
+  },
+): Promise<PublicationResult> {
+  if (input.prepared.attemptId !== input.attemptId)
+    throw new PublicationRefusal('foreign-admission');
+  return commitPublication(tx, {
+    prepared: input.prepared,
+    provenance: 'generated',
+    executorRef: input.executorRef,
+  });
+}
+
 export interface PublishAttemptDeps {
-  /** The WVW-08 halves; replaced only by unit tests. Clearance has no replacement. */
+  /** The two halves of publication; replaced only by unit tests. Clearance has no replacement. */
   readonly prepare?: typeof preparePublication;
   readonly publish?: typeof publishGenerated;
 }

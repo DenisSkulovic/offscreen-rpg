@@ -10,6 +10,7 @@ import {
   financeTransaction,
   type RunRef,
 } from '@offscreen/usage/composition';
+import { AuthorityDenied } from '@offscreen/stories';
 import { eraseContent } from '../../src/content/content.js';
 import { authorizeStep } from '../../src/steps/authorize.js';
 import { captureBodies } from '../../src/steps/capture.js';
@@ -108,9 +109,11 @@ async function ready(deadlineMs = 10 * 60_000): Promise<Ready> {
   assert.deepEqual(bound, { status: 'committed', value: { status: 'bound' } });
   const executorRef = `exec-${randomUUID()}`;
   await recordExecutor(h.fx, attemptId, executorRef);
-  const [captured] = await captureBodies(h.db, storyId, [
-    { text: `instructions ${attemptId}`, mediaType: 'text/plain' },
-  ]);
+  const [captured] = await captureBodies(
+    h.db,
+    { storyId, attemptId, userId: player.actor.userId, executorRef },
+    [{ text: `instructions ${attemptId}`, mediaType: 'text/plain' }],
+  );
   const bytes = wireBytes(attemptId);
   return {
     player,
@@ -226,8 +229,40 @@ const settleInput = (
   usageSummary: { outputTokens: 200 },
 });
 
-const result = (r: Ready, text = `answer ${r.attemptId}`) =>
-  storeResult(h.db, r.storyId, { text, mediaType: 'text/plain' });
+const store = (r: Ready, text = `answer ${r.attemptId}`) =>
+  storeResult(h.db, r.input, { text, mediaType: 'text/plain' });
+
+async function result(r: Ready, text?: string) {
+  const stored = await store(r, text);
+  assert.ok(stored, 'an erasure is pending: nothing was stored');
+  return stored;
+}
+
+/**
+ * Erases a body that no step of the attempt uses. It marks every funded attempt of the
+ * story while the attempt's own inputs and results stay live.
+ */
+async function markByErasure(r: Ready): Promise<void> {
+  const text = `elsewhere ${randomUUID()}`;
+  const [other] = await captureBodies(h.db, r.input, [
+    { text, mediaType: 'text/plain' },
+  ]);
+  await eraseContent(h.fx.runtime, r.storyId, other!.digest);
+  const [row] = await h.rows<{ marked: boolean }>(
+    `select erasure_pending_at is not null as marked
+       from story_play_attempt where id = $1`,
+    [r.attemptId],
+  );
+  assert.equal(row!.marked, true);
+}
+
+const contentClass = async (r: Ready, digest: string) =>
+  (
+    await h.rows<{ class: string }>(
+      `select class from story_play_content where story_id = $1 and digest = $2`,
+      [r.storyId, digest],
+    )
+  ).map((row) => row.class);
 
 /**
  * Usage refuses every further admission on a lane while one of its attempts is committed
@@ -611,7 +646,7 @@ test('T1, T2 and settle against concurrent launches of the same payer do not dea
       reserve(r),
       h.launch(r.player, quoted),
       recover(r),
-      captureBodies(h.db, r.storyId, [
+      captureBodies(h.db, r.input, [
         { text: `more ${i}`, mediaType: 'text/plain' },
       ]),
     ]);
@@ -638,6 +673,18 @@ test('T1, T2 and settle against concurrent launches of the same payer do not dea
 test('erased inputs: nothing is reserved, or the reservation is released at T2', async () => {
   const early = await ready();
   await eraseContent(h.fx.runtime, early.storyId, early.input.inputDigests[0]!);
+  // The erasure marked the attempt: T1 is denied and writes nothing.
+  await assert.rejects(
+    reserveStep(h.db, h.deps(), early.input),
+    AuthorityDenied,
+  );
+  assert.deepEqual(await money(early), []);
+  assert.deepEqual(await steps(early), []);
+  // An unmarked attempt that still names the erased body, as one admitted afterwards can.
+  await h.rows(
+    'update story_play_attempt set erasure_pending_at = null where id = $1',
+    [early.attemptId],
+  );
   const refused = await reserveStep(h.db, h.deps(), early.input);
   assert.deepEqual(
     refused,
@@ -682,6 +729,110 @@ test('an erased result still books the charge and reads as content-erased', asyn
   assert.equal((await money(r))[0]!.state, 'settled');
   assert.equal((await steps(r))[0]!.result, null);
   assert.deepEqual(await recover(r), { kind: 'content-erased', try: 1 });
+});
+
+test('a marked attempt starts nothing new: no capture, no T1, an unsent try is released', async () => {
+  const r = await ready();
+  const reserved = await reserve(r);
+  await markByErasure(r);
+  await assert.rejects(
+    captureBodies(h.db, r.input, [{ text: 'late', mediaType: 'text/plain' }]),
+    AuthorityDenied,
+  );
+  await assert.rejects(
+    reserveStep(h.db, h.deps(), { ...r.input, stepId: 'step-2' }),
+    AuthorityDenied,
+  );
+  // Every input is still live: the marker alone refuses the dispatch.
+  assert.deepEqual(
+    await authorize(r, reserved),
+    { kind: 'refused', reason: 'content-erased' },
+    h.errors.join(),
+  );
+  assert.deepEqual(
+    (await money(r)).map((m) => m.state),
+    ['released'],
+  );
+  assert.deepEqual(
+    (await observations(r)).map((o) => o.kind),
+    ['release_reserved'],
+  );
+  assert.deepEqual(await authorize(r, reserved), { kind: 'not_reserved' });
+  assert.equal((await steps(r)).length, 1);
+});
+
+test('marked after dispatch: the answer is not stored, the charge or the unknown stays', async () => {
+  const r = await ready();
+  const reserved = await reserve(r);
+  assert.equal((await authorize(r, reserved)).kind, 'authorized');
+  await markByErasure(r);
+  assert.equal(await store(r), null);
+  assert.deepEqual(await release(r), {
+    status: 'committed',
+    value: { kind: 'dispatched' },
+  });
+  const failed = {
+    status: 'committed',
+    value: {
+      kind: 'settled',
+      incident: false,
+      status: 'failed',
+      reason: 'content-erased',
+    },
+  };
+  const input = (amount: string | null): SettleStepInput => ({
+    ...settleInput(r, reserved, '', amount),
+    outcome: { status: 'failed', reason: 'content-erased' },
+  });
+  assert.deepEqual(await settleStep(h.db, input(null)), failed);
+  assert.deepEqual(
+    (await money(r)).map((m) => [m.state, m.actual]),
+    [['uncertain', null]],
+  );
+  assert.deepEqual(await settleStep(h.db, input('0.000003')), failed);
+  const booked = (await money(r))[0]!;
+  assert.deepEqual(
+    [booked.state, Number(booked.actual)],
+    ['settled', 0.000003],
+  );
+  assert.equal((await money(r)).length, 1, 'no second send');
+  assert.equal((await steps(r))[0]!.result, null);
+});
+
+test('marked between storage and settlement: nothing is promoted', async () => {
+  const r = await ready();
+  const reserved = await reserve(r);
+  assert.equal((await authorize(r, reserved)).kind, 'authorized');
+  const stored = await result(r);
+  await markByErasure(r);
+  assert.deepEqual(
+    await settleStep(h.db, settleInput(r, reserved, stored.digest, '0.000003')),
+    {
+      status: 'committed',
+      value: {
+        kind: 'settled',
+        incident: false,
+        status: 'failed',
+        reason: 'content-erased',
+      },
+    },
+    h.errors.join(),
+  );
+  assert.equal((await money(r))[0]!.state, 'settled');
+  assert.equal((await steps(r))[0]!.result, null);
+  assert.deepEqual(await contentClass(r, stored.digest), ['optional']);
+  assert.deepEqual(await recover(r), { kind: 'content-erased', try: 1 });
+});
+
+test('marked after settlement: the row is kept, the body is not read back', async () => {
+  const r = await ready();
+  const reserved = await reserve(r);
+  assert.equal((await authorize(r, reserved)).kind, 'authorized');
+  await finish(r, reserved);
+  const before = await steps(r);
+  await markByErasure(r);
+  assert.deepEqual(await recover(r), { kind: 'content-erased', try: 1 });
+  assert.deepEqual(await steps(r), before);
 });
 
 test('one committed attempt on the lane: a second reserved step is refused and released at T2', async () => {

@@ -12,7 +12,7 @@ const TOOL_VERSION = '1';
  * identity it already holds (the composition's `WriterDeps` carries no attempt).
  */
 export function submitProposalOperation(ctx: SealContext): SealOperation {
-  return (proposal, _signal, observe: ObserveEffect, effectKey) => {
+  return (proposal, signal, observe: ObserveEffect, effectKey) => {
     if (effectKey.length === 0)
       throw new RangeError('effectKey must not be empty');
     const invocation: Invocation = {
@@ -29,6 +29,6 @@ export function submitProposalOperation(ctx: SealContext): SealOperation {
           observe({ kind: 'known-no-effect' });
       },
     };
-    return sealProposal(ctx, proposal, invocation);
+    return sealProposal(ctx, proposal, invocation, signal);
   };
 }

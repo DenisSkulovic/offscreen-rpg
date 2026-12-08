@@ -8,11 +8,15 @@ import { AuthorityDenied } from '@offscreen/stories';
 import { createFence } from '../../src/attempts/fence.js';
 import { eraseContent } from '../../src/content/content.js';
 import { ContentErasedRefusal } from '../../src/working/filesystem.js';
-import { GrepRefusal, overlayGrep } from '../../src/working/grep.js';
+import {
+  GrepRefusal,
+  grepSnapshot,
+  workingGrepMount,
+} from '../../src/working/grep.js';
 import { allocateRevision } from '../../src/working/revisions.js';
 import { refusalOf } from '../../src/working/tools.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { launchStory, openWorking, sha256 } from '../fixtures/rows.js';
+import { seedStory, openWorking, sha256 } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
 let admin: Client;
@@ -125,20 +129,27 @@ test('every invoked operation records exactly one effect row', async () => {
   ): Promise<{ incomplete: unknown; status: string }> => {
     const m = h.mount();
     const before = (await effectsOf(h.attemptId)).length;
-    const outcome = await overlayGrep(
+    const outcome = await grepSnapshot(
       {
         db: fx.runtime,
         storyId: h.storyId,
         userId: h.owner.userId,
         attemptId: h.attemptId,
         executorRef: h.executorRef,
-        setId: h.setId,
-        area: 'candidate',
         fence,
         invocation: m.invocation,
         signal: new AbortController().signal,
         deadlineMs,
       },
+      [
+        workingGrepMount({
+          prefix: '',
+          storyId: h.storyId,
+          attemptId: h.attemptId,
+          setId: h.setId,
+          area: 'candidate',
+        }),
+      ],
       {
         path: '',
         pattern,
@@ -172,7 +183,7 @@ test('every invoked operation records exactly one effect row', async () => {
 
 test('a revision write with a mismatched story id is refused AuthorityDenied (L7)', async () => {
   const h = await openWorking(fx);
-  const other = await launchStory(fx);
+  const other = await seedStory(fx);
   assert.notEqual(other.storyId, h.storyId);
   await assert.rejects(
     fx.runtime.transaction((tx) =>

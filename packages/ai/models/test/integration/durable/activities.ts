@@ -33,7 +33,7 @@ import type {
 import { stepOperation } from '../../../dist/execution/execute-generation.js';
 import { createStepInvoker, createTransport } from '../../../dist/execution/index.js';
 import { streamedCompletion } from '../completion-sse.ts';
-import { callFixtureTool, createUsagePorts, defaultPolicy, MODEL } from './fixture-server.ts';
+import { callFixtureTool, createUsagePorts, MODEL } from './fixture-server.ts';
 
 // ---- executor identity (the exact-Run owner) -----------------------------------------------------------------
 export type RunExecutor = Required<LaneExecutor>;
@@ -371,7 +371,7 @@ export function createActivities(config: ActivityConfig) {
           },
           invokeNative: (request) => invoker.invokeNative(request, { consume: () => true, onEffectId: () => undefined }),
         };
-        const observed = await stepOperation(input.operationId, executor, input.request, defaultPolicy(), ports, signal);
+        const observed = await stepOperation(input.operationId, executor, input.request, ports, signal);
         return observed as unknown as StepObservation;
       });
     },

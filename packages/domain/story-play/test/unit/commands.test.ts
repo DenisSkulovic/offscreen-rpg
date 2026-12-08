@@ -12,10 +12,13 @@ import {
   type CommandDeps,
 } from '../../src/admission/decision.js';
 import { prepareIntent } from '../../src/admission/intent.js';
-import { currentTerms, quotedTerms } from '../../src/admission/launch.js';
+import { readUnverifiedQuoteTerms } from '../../src/admission/launch.js';
 import { admitOpeningStart } from '../../src/admission/opening-start.js';
 import { admitOpeningInTransaction } from '../../src/admission/opening.js';
-import { commandSelectionDigest } from '../../src/admission/quote.js';
+import {
+  commandSelectionDigest,
+  currentTerms,
+} from '../../src/admission/quote.js';
 import { admitRetry, isClearedForRetry } from '../../src/admission/retry.js';
 import {
   signQuote,
@@ -257,7 +260,7 @@ test('each command keeps its refusal codes and calls no Usage operation', async 
 test('a replay precedes quote expiry, payer state and eligibility', async () => {
   const { tuple } = COMMANDS.decision;
   const quoteToken = token('decision', tuple);
-  const terms = quotedTerms(quoteToken);
+  const terms = readUnverifiedQuoteTerms(quoteToken);
   assert.ok(terms);
   const { intent, intentDigest } = await prepareIntent({
     envelope: {

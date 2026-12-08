@@ -26,3 +26,17 @@ export type AdmissionRefusalCode =
   | 'hold_not_permitted'
   | 'inspection_not_permitted'
   | 'copy_first';
+
+/** Thrown inside a transaction body so that every write rolls back. Has no `code` member:
+ * `financeTransaction` would take that for a database failure. */
+export class AdmissionRefused extends Error {
+  constructor(readonly refusal: string) {
+    super(`admission refused: ${refusal}`);
+    this.name = 'AdmissionRefused';
+  }
+}
+
+/** Refuses the command in progress; the transaction rolls back. */
+export const refuse = (code: string): never => {
+  throw new AdmissionRefused(code);
+};

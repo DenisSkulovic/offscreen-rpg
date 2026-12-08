@@ -13,16 +13,13 @@ import {
 } from '../db/tables.js';
 import type { StoryPlayAuthorityDeps } from '../execution/usage-binding.js';
 import { currentPlayer, requireReadCommitted } from './admit.js';
-import { lockContentScopeShared } from './command.js';
+import { lockContentScopeShared, openingAfter } from './command.js';
 import { admitGenerated } from './decision.js';
 import { readHead, readOpeningHold, slotTaken } from './head.js';
 import { canonicalIntentJson, type JsonValue } from './intent.js';
-import {
-  AdmissionRefused,
-  currentTerms,
-  readConsent,
-  type QuotedConsent,
-} from './launch.js';
+import { readConsent } from './launch.js';
+import { currentTerms, type QuotedConsent } from './quote.js';
+import { AdmissionRefused } from './refusals.js';
 
 /** The Begin consent lasts as long as the initialization attempt's deadline. */
 const CONSENT_HOURS = 24;
@@ -200,7 +197,7 @@ export async function admitOpeningInTransaction(
           consent: consent as JsonValue,
         }),
       },
-      { storyId, purpose: 'opening', head, chosenOptionOrdinal: null },
+      { storyId, admission: openingAfter(head) },
     );
     return { status: 'admitted', storyId, ...admitted };
   } catch (error) {

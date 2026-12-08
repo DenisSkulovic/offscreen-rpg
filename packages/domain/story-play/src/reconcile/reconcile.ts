@@ -4,7 +4,7 @@ import {
   admitOpeningInTransaction,
   type OpeningAdvanceResult,
 } from '../admission/opening.js';
-import { closeAttempt } from '../attempts/close.js';
+import { closeAttempt, type closeUnboundAttempt } from '../attempts/close.js';
 import { publishAttempt } from '../attempts/publish.js';
 import {
   startAttempt,
@@ -20,7 +20,8 @@ import {
 
 /*
  * One bounded reconciliation pass (DUR §6, §7.2). Competing passes are safe: every action
- * is idempotent under its own owner's locks. It never terminalizes an unbound attempt.
+ * is idempotent under its own owner's locks. The only unbound attempt it ends is one with
+ * an erasure pending whose Workflow is already over.
  * Rows are taken at random, because rows that can stay stuck (a refused bind, an
  * unresolvable hold) would otherwise fill an oldest-first batch for good.
  */
@@ -72,8 +73,11 @@ export const unclosedAttemptsQuery = (): SQL => sql`
   order by random() limit ${RECONCILE_BATCH}`;
 
 export const erasurePendingQuery = (): SQL => sql`
-  select id, status, erasure_pending_at::text as marked from story_play_attempt
-  where erasure_pending_at is not null
+  select a.id, a.status, a.executor_ref is null as unbound, m.story_id,
+         a.erasure_pending_at::text as marked
+  from story_play_attempt a
+  join story_play_admission m on m.id = a.admission_id
+  where a.erasure_pending_at is not null
   order by random() limit ${RECONCILE_BATCH}`;
 
 export interface ReconcileDeps
@@ -85,6 +89,7 @@ export interface ReconcileDeps
   readonly financeTransaction?: typeof financeTransaction;
   readonly admitOpening?: typeof admitOpeningInTransaction;
   readonly closeAttempt?: typeof closeAttempt;
+  readonly closeUnboundAttempt?: typeof closeUnboundAttempt;
   readonly publishAttempt?: typeof publishAttempt;
 }
 
@@ -92,7 +97,7 @@ export interface ReconcileReport {
   readonly started: number;
   readonly openingsAdmitted: number;
   readonly holdsResolved: number;
-  /** Attempts of ended Runs classified `held` or `failed_known`. */
+  /** Attempts whose Workflow is over, classified `held` or `failed_known`. */
   readonly attemptsClosed: number;
   /** Seals of ended Runs published by this pass. */
   readonly sealsPublished: number;
@@ -207,11 +212,14 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
     await hint(row.story_id);
   });
 
-  await each<ErasurePending & Record<string, unknown>>(
+  await each<ErasurePending & Record<string, unknown> & { story_id: string }>(
     erasurePendingQuery(),
     async (row) => {
-      if ((await advanceErasure(deps.client, deps.db, row)) === 'deleted')
-        report.executionsDeleted += 1;
+      const step = await advanceErasure(deps.client, deps.db, row, deps);
+      if (step === 'deleted') report.executionsDeleted += 1;
+      if (step !== 'attempt_closed') return;
+      report.attemptsClosed += 1;
+      await hint(row.story_id);
     },
   );
 

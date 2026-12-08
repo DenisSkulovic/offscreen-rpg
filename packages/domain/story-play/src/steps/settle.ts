@@ -17,21 +17,34 @@ import {
   scriptedEvidenceSource,
   type StepEvidence,
 } from './binding.js';
-import { captureBodies, type CapturedBody, type StepBody } from './capture.js';
+import {
+  insertBodies,
+  prepareBodies,
+  type CapturedBody,
+  type StepBody,
+} from './capture.js';
 import { lockStepAttempt, type StoredStep } from './reserve.js';
 
 /**
  * Result bytes first (DUR §7.1 step 4): the body is stored as `optional` content before
- * settlement and has no financial meaning on its own. An erased digest writes nothing and
- * must not stop settlement.
+ * settlement and has no financial meaning on its own. The request was already authorized,
+ * so this needs the caller's executor only, not a `running` attempt or play authority. An
+ * erased digest writes nothing and must not stop settlement. Null: an erasure is pending
+ * for the attempt, nothing was stored and the result must not be used.
  */
 export async function storeResult(
   db: Db,
-  storyId: string,
+  identity: Pick<FenceIdentity, 'storyId' | 'attemptId' | 'executorRef'>,
   result: StepBody,
-): Promise<CapturedBody> {
-  const [stored] = await captureBodies(db, storyId, [result]);
-  return stored!;
+): Promise<CapturedBody | null> {
+  const prepared = await prepareBodies([result]);
+  return db.transaction(async (tx) => {
+    await lockContentScopeShared(tx, identity.storyId);
+    const attempt = await lockStepAttempt(tx, identity);
+    if (attempt.erasurePending) return null;
+    const [stored] = await insertBodies(tx, identity.storyId, prepared);
+    return stored!;
+  });
 }
 
 interface ObservedStep extends Pick<
@@ -99,12 +112,14 @@ function observeStep(
   record: (
     tx: Parameters<typeof observeAttempt>[0],
     step: StoredStep,
+    /** Read under the attempt row lock. */
+    erasurePending: boolean,
   ) => Promise<StoredStep>,
 ): Promise<FinanceResult<Observed>> {
   const observe = deps.observeAttempt ?? observeAttempt;
   return financeTransaction(db, async (tx, fin): Promise<Observed> => {
     await lockContentScopeShared(tx, input.storyId);
-    await lockStepAttempt(tx, input);
+    const attempt = await lockStepAttempt(tx, input);
     const { rows } = await tx.execute<{
       status: (typeof STEP_STATUSES)[number];
       reason: string | null;
@@ -141,7 +156,11 @@ function observeStep(
     return {
       kind: 'applied',
       incident: result.status === 'conflict',
-      step: await record(tx, { status: row.status, reason: row.reason }),
+      step: await record(
+        tx,
+        { status: row.status, reason: row.reason },
+        attempt.erasurePending,
+      ),
     };
   });
 }
@@ -162,8 +181,9 @@ const settled = (
 
 /**
  * Transaction B (DUR §7.1 step 5): the charge, the result's promotion and the step's
- * terminal state commit together. An erased result still settles and is recorded
- * `failed`/`content-erased` without a digest. A terminal step is returned unchanged. An
+ * terminal state commit together. An erased result, or any result of an attempt with an
+ * erasure pending, still settles and is recorded `failed`/`content-erased` without a
+ * digest. A terminal step is returned unchanged. An
  * unknown commit is rerun once with identical facts.
  */
 export async function settleStep(
@@ -179,20 +199,24 @@ export async function settleStep(
       input,
       input.evidence.amountLexeme === null ? 'uncertain' : 'final_charge',
       input.evidence,
-      async (tx, step) => {
+      async (tx, step, erasurePending) => {
         if (step.status !== 'dispatched') return step;
         let status: StoredStep['status'] = outcome.status;
         let reason = 'reason' in outcome ? outcome.reason : null;
         let digest = 'resultDigest' in outcome ? outcome.resultDigest : null;
-        if (digest !== null) {
+        const dropResult = () => {
+          status = 'failed';
+          reason = 'content-erased';
+          digest = null;
+        };
+        if (digest !== null && erasurePending) dropResult();
+        else if (digest !== null) {
           try {
             await referenceContent(tx, input.storyId, digest);
           } catch (error) {
             // Thrown before any write, so the transaction stays usable.
             if (!(error instanceof ContentErasedError)) throw error;
-            status = 'failed';
-            reason = 'content-erased';
-            digest = null;
+            dropResult();
           }
         }
         const summary = input.usageSummary

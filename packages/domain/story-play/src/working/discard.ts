@@ -1,21 +1,11 @@
 import { FilesystemError } from '@mastra/core/workspace';
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
-import {
-  recordEffect,
-  recordRefusedMutation,
-  requireOwnEffectKey,
-  type Invocation,
-} from '../effects/effects.js';
-import { EffectHeldError, insertReceipt, lookupReceipt } from './receipts.js';
-import {
-  allocateRevision,
-  appendRevision,
-  commitRevision,
-  pointFile,
-} from './revisions.js';
+import { recordRefusedMutation, type Invocation } from '../effects/effects.js';
+import { applyWorkingEdit } from './edit-files.js';
+import { EffectHeldError } from './receipts.js';
+import { appendRevision, pointFile } from './revisions.js';
 import type { Selection } from './capture.js';
 import { toWorkingPath, type WorkingArea } from './views.js';
 
@@ -67,8 +57,8 @@ export function occupiesBasePath(
  * new document disappears and its path is freed; a changed, moved or removed base document
  * shows its base again at its base path, unless another live document occupies it
  * (`path_occupied`, nothing changes). Selection is `{path}` for a live document or
- * `{removed: basePath}` for a tombstone. Shape of every other writer: tx, shared content
- * scope lock, fence, set lock and `revision_seq + 1`, receipt, apply, effect row, receipt.
+ * `{removed: basePath}` for a tombstone. Same transaction as every other working edit
+ * ({@link applyWorkingEdit}).
  */
 export async function discardChange(
   options: DiscardOptions,
@@ -98,25 +88,7 @@ export async function discardChange(
   if (logical === undefined || logical === '')
     return refuse(new DiscardRefusal('invalid-path', shown));
   try {
-    await db.transaction(async (tx) => {
-      await lockContentScopeShared(tx, storyId);
-      const grant = await fence(tx);
-      const { revisionSeq } = await allocateRevision(
-        tx,
-        setId,
-        grant.attemptId,
-        storyId,
-      );
-      const replay = await lookupReceipt(
-        tx,
-        setId,
-        invocation.effectKey,
-        invocation.intentSha256,
-      );
-      if (replay.kind === 'different')
-        throw new EffectHeldError(invocation.effectKey);
-      if (replay.kind === 'same') return;
-      await requireOwnEffectKey(tx, grant.attemptId, invocation);
+    await applyWorkingEdit(options, async (tx, { revisionSeq }) => {
       const target = await findTarget(tx, setId, area, selection, logical);
       if (target === undefined) throw new DiscardRefusal('no-change', shown);
       if (target.base_path !== null && area === 'candidate') {
@@ -139,25 +111,12 @@ export async function discardChange(
         state: 'discarded',
         path: target.path,
       });
-      await commitRevision(tx, setId, revisionSeq);
-      await recordEffect(tx, {
-        attemptId: grant.attemptId,
-        invocation,
-        status: 'ok',
-        receiptRef: invocation.effectKey,
-      });
-      await insertReceipt(
-        tx,
-        setId,
-        invocation.effectKey,
-        invocation.intentSha256,
-        {
-          kind: 'delete',
-          path: target.base_path ?? logical,
-          revision: revisionSeq,
-          digest: null,
-        },
-      );
+      return {
+        kind: 'delete',
+        path: target.base_path ?? logical,
+        revision: revisionSeq,
+        digest: null,
+      };
     });
   } catch (error) {
     return refuse(error);

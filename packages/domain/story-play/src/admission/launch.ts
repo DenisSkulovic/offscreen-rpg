@@ -48,11 +48,9 @@ import {
   requireReadCommitted,
 } from './admit.js';
 import {
-  admissionShape,
   insertCommand,
   lockCommandKey,
   lockContentScopeShared,
-  type AdmissionShape,
   type AdmitResult,
 } from './command.js';
 import {
@@ -64,11 +62,15 @@ import {
   type PreparedIntent,
 } from './intent.js';
 import {
+  currentTerms,
   effectiveSelectionSchema,
+  FREE_LAUNCH_TERMS,
   selectionContent,
   selectionDigest,
   type EffectiveSelection,
+  type QuotedConsent,
 } from './quote.js';
+import { AdmissionRefused, refuse } from './refusals.js';
 
 /*
  * The launch transaction T0 (shared contracts section 2.2). A generated launch runs in
@@ -137,19 +139,7 @@ export type LaunchResult =
   | Refused
   | Unknown;
 
-/** Thrown inside a transaction body so that every write rolls back. Has no `code` member:
- * `financeTransaction` would take that for a database failure. */
-export class AdmissionRefused extends Error {
-  constructor(readonly refusal: string) {
-    super(`admission refused: ${refusal}`);
-    this.name = 'AdmissionRefused';
-  }
-}
-
 const refused = (code: string): Refused => ({ status: 'refused', code });
-const refuse = (code: string): never => {
-  throw new AdmissionRefused(code);
-};
 
 /** The thrown refusals of an admission body; anything else is a defect and propagates. */
 function thrownRefusal(error: unknown): Refused {
@@ -211,18 +201,12 @@ const consentSchema = z.strictObject({
   priceDigest: quotePayloadSchema.shape.priceDigest,
   route: quotePayloadSchema.shape.route,
 });
-/** What the player agreed to by sending a quote. */
-export type QuotedConsent = Pick<
-  QuotePayload,
-  'phaseCaps' | 'priceDigest' | 'route'
->;
-
 /**
  * The quote's part of a command intent: the digest of the exact token and the terms it
  * states. Not a verification, so that a replay compares after expiry or key rotation;
  * `requireLiveQuote` verifies before anything is admitted.
  */
-export function quotedTerms(
+export function readUnverifiedQuoteTerms(
   token: string,
 ): { quoteTokenDigest: string; consent: QuotedConsent } | undefined {
   let value: unknown;
@@ -247,28 +231,6 @@ export function readConsent(intent: string): QuotedConsent {
   const { consent } = JSON.parse(intent) as { consent?: unknown };
   return consentSchema.parse(consent);
 }
-
-/** The terms a quote of these phases states now. */
-export function currentTerms(
-  policy: WriterAdmissionPolicy,
-  phases: readonly WriterPurpose[],
-): QuotedConsent {
-  const { priceDigest, routeId, routeVersion } = policy.opening;
-  return {
-    phaseCaps: Object.fromEntries(
-      phases.map((phase) => [phase, policy[phase].capMicrousd]),
-    ),
-    priceDigest,
-    route: { routeId, routeVersion },
-  };
-}
-
-/** A prepared launch has no provider expense. */
-const FREE_LAUNCH: QuotedConsent = {
-  phaseCaps: { initialization: '0', opening: '0' },
-  priceDigest: null,
-  route: null,
-};
 
 /**
  * Step 4, called under the command-key lock: the token is this actor's, command's and
@@ -431,8 +393,6 @@ function settled(launchId: string, result: AdmitResult): Admitted {
       return refuse('operation_conflict');
     case 'invalid-input':
       return refuse('invalid_selection');
-    default:
-      throw new Error(`unexpected launch outcome: ${result.kind}`);
   }
 }
 
@@ -500,15 +460,6 @@ async function captureNewStory(
   };
 }
 
-function launchShape(
-  purpose: 'initialization' | 'prepared-opening',
-  openingPolicy: string | null,
-): AdmissionShape {
-  const result = admissionShape({ purpose, baseSequence: 0, openingPolicy });
-  if (!result.ok) throw new Error(result.issues.join('; '));
-  return result.shape;
-}
-
 async function generatedLaunch(
   tx: Tx,
   fin: FinanceLock,
@@ -566,7 +517,10 @@ async function generatedLaunch(
 
   const admissionId = await persistAdmission(tx, {
     storyId,
-    shape: launchShape('initialization', input.openingPolicy),
+    admission: {
+      purpose: 'initialization',
+      openingPolicy: input.openingPolicy,
+    },
     memberId,
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
@@ -609,7 +563,7 @@ async function preparedLaunch(
     tx,
     deps.keys,
     input.quoteToken,
-    quoteOf(launch, FREE_LAUNCH),
+    quoteOf(launch, FREE_LAUNCH_TERMS),
   );
   const pin = selection.experiencePin;
   const verified = verifyPreparedRelease(deps.release, pin);
@@ -647,7 +601,7 @@ async function preparedLaunch(
   const { memberId, capture } = await captureNewStory(tx, launch, storyId);
   const admissionId = await persistAdmission(tx, {
     storyId,
-    shape: launchShape('prepared-opening', null),
+    admission: { purpose: 'prepared-opening' },
     memberId,
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
@@ -691,7 +645,7 @@ export async function launchStory(
   const parsed = launchInputSchema.safeParse(request);
   if (!parsed.success) return refused('invalid_selection');
   const input = parsed.data;
-  const terms = quotedTerms(input.quoteToken);
+  const terms = readUnverifiedQuoteTerms(input.quoteToken);
   if (!terms) return refused('quote_invalid');
 
   const { envelope, texts } = selectionContent(input.selection);

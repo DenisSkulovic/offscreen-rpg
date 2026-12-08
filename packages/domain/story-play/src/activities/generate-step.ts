@@ -8,8 +8,8 @@ import {
   stepOperation,
   type LaneNativeRequest,
   type LaneNativeResult,
-  type ProposalLanePorts,
   type StepInvoker,
+  type StepOperationPorts,
 } from '@offscreen/models/execution';
 import {
   consumePermit,
@@ -152,16 +152,15 @@ export async function generateStep(
       mediaType: 'application/json',
     },
   ];
-  const inputDigests = (await custody.captureBodies(db, storyId, bodies)).map(
-    (body) => body.digest,
-  );
-
   const identity = {
     storyId,
     attemptId,
     userId: input.userId,
     executorRef: input.executorRef,
   };
+  const inputDigests = (await custody.captureBodies(db, identity, bodies)).map(
+    (body) => body.digest,
+  );
   const step = {
     ...identity,
     stepId: request.stepId,
@@ -227,7 +226,7 @@ export async function generateStep(
     observedAt: new Date().toISOString(),
   });
 
-  const ports: ProposalLanePorts<Messages, Tools, never, unknown> = {
+  const ports: StepOperationPorts<Messages, Tools, never, unknown> = {
     clock: {
       wallNow: () => Date.now(),
       monoNow: () => performance.now(),
@@ -245,9 +244,6 @@ export async function generateStep(
           stop.addEventListener('abort', onAbort, { once: true });
         }),
     },
-    // The operation was opened at admission and is closed by `closeAttempt`.
-    openTask: () => Promise.reject(new Error('not used')),
-    closeTask: () => Promise.reject(new Error('not used')),
     selectTools: () => tools,
     bindStep: async () => ({
       kind: 'bound',
@@ -387,10 +383,13 @@ export async function generateStep(
             : undefined;
         const stored =
           result &&
-          (await custody.storeResult(db, storyId, {
+          (await custody.storeResult(db, identity, {
             text: JSON.stringify(result),
             mediaType: 'application/json',
           }));
+        // Null: an erasure is pending, so the answer was not stored and is not returned.
+        const erased = stored === null;
+        if (erased) override = { kind: 'failed', code: 'content-erased' };
         const amount = seen.cost.state === 'known' ? seen.cost.value : null;
         const settled = await custody.settleStep(db, {
           ...observed(),
@@ -399,8 +398,9 @@ export async function generateStep(
             amountLexeme: amount,
             measurements: measured(native),
           },
-          outcome:
-            result && stored
+          outcome: erased
+            ? { status: 'failed', reason: 'content-erased' }
+            : result && stored
               ? {
                   status: result.kind as 'answer' | 'proposals',
                   resultDigest: stored.digest,
@@ -438,8 +438,6 @@ export async function generateStep(
       finalOnly,
       logicalAttemptId: `${request.stepId}:${input.try}`,
     },
-    // Ignored by the lane in favour of the bound policy.
-    undefined as never,
     ports,
     signal,
   );

@@ -353,10 +353,8 @@ test('package root exports the archive reads, the verified prepared opening and 
   assert.deepEqual(Object.keys(pkg).sort(), [
     'offscreenDeploymentSchema',
     'publishPreparedOpening',
-    'readArchive',
     'readArchiveDocument',
     'readArchiveDocuments',
-    'readArchiveEntry',
     'readDocumentHistory',
     'verifyPreparedRelease',
   ]);

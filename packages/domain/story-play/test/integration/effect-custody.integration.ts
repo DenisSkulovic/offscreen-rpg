@@ -14,10 +14,9 @@ import { splitMountPath } from '../../src/working/move.js';
 import { composeWriter } from '../../src/writer/compose.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
-  admitted,
   alice,
   key,
-  launchCommand,
+  seedStory,
   replaceExecutor,
   type WorkingHarness,
 } from '../fixtures/rows.js';
@@ -53,11 +52,8 @@ interface Faults {
 /** The composed writer over the real working provider, with faults at its write. */
 async function writer() {
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const launched = await admitted(
-    fx.runtime,
-    launchCommand(alice, pin, { openingPolicy: 'hold' }),
-  );
-  const started = await startAttempt(fx, launched);
+  const story = await seedStory(fx, { pin, openingPolicy: 'hold' });
+  const started = await startAttempt(fx, story);
   const identity = {
     storyId: started.storyId,
     userId: started.userId,
