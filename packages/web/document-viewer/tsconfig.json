@@ -1,11 +1,6 @@
 {
-  "extends": "@offscreen/config/typescript/base",
+  "extends": "@offscreen/config/typescript/web",
   "compilerOptions": {
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "noEmit": true,
-    "isolatedModules": true,
     "jsx": "react-jsx"
   },
   "include": ["src", "test"]
