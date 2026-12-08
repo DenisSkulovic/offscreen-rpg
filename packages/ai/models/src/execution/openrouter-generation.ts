@@ -8,6 +8,24 @@ export const OPENROUTER_GENERATION_ENDPOINT =
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const LOOKUP_TIMEOUT_MS = 5_000;
 
+/**
+ * OpenRouter route `providerId` slugs versus generation metadata `provider_name` values
+ * verified on this account (no fuzzy or alias matching).
+ */
+const VERIFIED_OPENROUTER_PROVIDER_NAMES: Readonly<Record<string, string>> = {
+  openai: 'OpenAI',
+};
+
+/** Whether supplier metadata names the provider selected on the pinned route. */
+export function openRouterMetadataProviderMatchesRoute(
+  selectedProviderId: string,
+  metadataProviderName: string,
+): boolean {
+  const verified = VERIFIED_OPENROUTER_PROVIDER_NAMES[selectedProviderId];
+  if (verified !== undefined) return metadataProviderName === verified;
+  return metadataProviderName === selectedProviderId;
+}
+
 export type OpenRouterGenerationLookupConfig = {
   readonly apiKey: string;
   /** Injectable for provider-free tests; production uses global `fetch`. */
@@ -192,7 +210,7 @@ export async function lookupOpenRouterGeneration(
   const providerName = row['provider_name'];
   if (
     typeof providerName !== 'string' ||
-    providerName !== input.providerId
+    !openRouterMetadataProviderMatchesRoute(input.providerId, providerName)
   ) {
     return unresolved('provider-mismatch', {
       expectedProvider: input.providerId,

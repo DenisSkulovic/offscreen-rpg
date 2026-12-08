@@ -46,6 +46,7 @@ export type {
 export { createStepInvoker, invokeStepOnModel, nativeFailure } from './step-invoker.js';
 export {
   lookupOpenRouterGeneration,
+  openRouterMetadataProviderMatchesRoute,
   OPENROUTER_GENERATION_ENDPOINT,
   parseOpenRouterGenerationBody,
 } from './openrouter-generation.js';
