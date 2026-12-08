@@ -10,8 +10,8 @@ import {
 import {
   ContentErasedError,
   contentFailureClass,
-  prepareContent,
-} from '../../src/content/content.js';
+} from '../../src/content/errors.js';
+import { prepareContent } from '../../src/content/write.js';
 import {
   classRuleAllows,
   deltaKept,

@@ -7,15 +7,17 @@ import {
   quoteLaunch,
   readLaunchStatus,
   readOperationStatus,
-  type InspectionConfig,
-  type QuoteKeyRing,
-  type StartAdmittedDeps,
-  type StoryPlayAuthorityDeps,
-} from '@offscreen/story-play/admission';
+} from '@offscreen/story-play/commands';
+import type {
+  QuoteKeyRing,
+  StartAdmittedDeps,
+  StoryPlayAuthorityDeps,
+} from '@offscreen/story-play/execution';
 import type {
   createStreamLimits,
   PlayerStreamDeps,
 } from '@offscreen/story-play/progress';
+import type { InspectionConfig } from '@offscreen/story-play/inspection';
 import {
   listPublications,
   listStories,

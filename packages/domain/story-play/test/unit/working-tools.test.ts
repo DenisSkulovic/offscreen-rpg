@@ -6,28 +6,28 @@ import { z } from 'zod';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
-import { refuseRead, settleRead } from '../../src/effects/settle-read.js';
+import { refuseRead, settleRead } from '../../src/writing/tool-effects/settle-read.js';
 import { settlementDouble } from '../fixtures/settlement.js';
-import { bindResearchTools } from '../../src/writer/research-tools.js';
-import { createSettledSearch } from '../../src/writer/search-overlay.js';
+import { bindResearchTools } from '../../src/writing/tools/research.js';
+import { createSettledSearch } from '../../src/writing/retrieval/search.js';
 import {
   selectChanges,
   type CaptureRefusal,
-} from '../../src/working/capture.js';
-import { classifyChange, type Change } from '../../src/working/changes.js';
-import { occupiesBasePath } from '../../src/working/discard.js';
+} from '../../src/workspace/capture.js';
+import { classifyChange, type Change } from '../../src/workspace/changes.js';
+import { occupiesBasePath } from '../../src/workspace/discard.js';
 import {
   GrepRefusal,
   grepSnapshot,
   mergeHits,
   statementCanceller,
   workingGrepMount,
-} from '../../src/working/grep.js';
-import { splitMountPath } from '../../src/working/move.js';
+} from '../../src/writing/retrieval/grep.js';
+import { splitMountPath } from '../../src/workspace/move.js';
 import {
   bindWorkingTools,
   type WorkingToolHost,
-} from '../../src/working/tools.js';
+} from '../../src/writing/tools/workspace.js';
 
 const context = () => ({
   effectKey: 'k1',

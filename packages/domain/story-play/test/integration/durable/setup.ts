@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { writerAdmissionPolicy } from '../../../src/execution/writer-policy.js';
+import { writerAdmissionPolicy } from '../../../src/writing/route-policy.js';
 import { REPO_ROOT } from '../../fixtures/starter.js';
 import { ROUTE } from '../launch-admission.harness.js';
 

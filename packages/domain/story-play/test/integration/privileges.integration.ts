@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { insertCommand } from '../../src/admission/command.js';
+import { insertCommand } from '../../src/commands/receipts.js';
 import { seedStory } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;

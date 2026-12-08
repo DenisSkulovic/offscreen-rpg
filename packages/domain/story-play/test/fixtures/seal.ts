@@ -3,12 +3,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { TurnPorts } from '@offscreen/agents/turn';
 import { readDocument } from '@offscreen/document-collections';
-import type { Invocation, Observation } from '../../src/effects/effects.js';
-import { createFence } from '../../src/attempts/fence.js';
-import type { Proposal } from '../../src/writer/proposal.js';
-import type { WriterPurpose } from '../../src/writer/policy.js';
-import type { SealContext } from '../../src/writer/seal.js';
-import type { WriterMission } from '../../src/writer/compose.js';
+import type { Invocation, Observation } from '../../src/writing/tool-effects/records.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import type { Proposal } from '../../src/publication/proposal.js';
+import type { WriterPurpose } from '../../src/writing/policy.js';
+import type { SealContext } from '../../src/publication/submit-proposal.js';
+import type { WriterMission } from '../../src/writing/compose.js';
 import { insertPublication, seedFoundation } from './publication.js';
 import type { Client } from 'pg';
 import type { Tx } from '@offscreen/db';

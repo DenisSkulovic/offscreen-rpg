@@ -10,25 +10,22 @@ import { LocalToolRefusal } from '@offscreen/agents/composition';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Db } from '@offscreen/db';
 import { MAX_BATCH_BYTES } from '@offscreen/document-collections';
-import { lockContentScopeShared } from '../../src/admission/command.js';
-import {
-  eraseContent,
-  prepareContent,
-  putContent,
-  readContentTexts,
-} from '../../src/content/content.js';
+import { lockContentScopeShared } from '../../src/content/locks.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { prepareContent, putContent } from '../../src/content/write.js';
+import { readContentTexts } from '../../src/content/read.js';
 import { passagePathFor } from '../../src/publication/prepare.js';
-import { ContentCorruptRefusal } from '../../src/working/filesystem.js';
-import { MoveRefusal } from '../../src/working/move.js';
-import { resolveWorkingEffect } from '../../src/working/resolve.js';
-import { composeWriterMission } from '../../src/writer/compose.js';
-import { runWriterTurn } from '../../src/writer/run.js';
+import { ContentCorruptRefusal } from '../../src/workspace/file-errors.js';
+import { MoveRefusal } from '../../src/workspace/move.js';
+import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
+import { composeWriterMission } from '../../src/writing/compose-mission.js';
+import { runWriterTurn } from '../../src/writing/run.js';
 import {
   sealedDigestOf,
   sealProposal,
   type SealedProposal,
-} from '../../src/writer/seal.js';
-import { submitProposalOperation } from '../../src/writer/submit-tool.js';
+} from '../../src/publication/submit-proposal.js';
+import { submitProposalOperation } from '../../src/writing/tools/submit.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   attemptRow,

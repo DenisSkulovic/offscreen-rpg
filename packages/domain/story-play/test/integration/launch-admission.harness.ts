@@ -20,30 +20,28 @@ import {
   financeTransaction,
   type FinanceLock,
 } from '@offscreen/usage/composition';
-import {
-  admitDecision,
-  type CommandDeps,
-} from '../../src/admission/decision.js';
-import { admitOpeningStart } from '../../src/admission/opening-start.js';
-import { admitRetry } from '../../src/admission/retry.js';
-import { readOperationStatus } from '../../src/admission/status.js';
+import { admitDecision } from '../../src/commands/decision.js';
+import type { CommandDeps } from '../../src/commands/run-command.js';
+import { admitOpeningStart } from '../../src/commands/start-opening.js';
+import { admitRetry } from '../../src/commands/retry.js';
+import { readOperationStatus } from '../../src/commands/status.js';
 import {
   launchStory,
   type LaunchDeps,
   type LaunchResult,
-} from '../../src/admission/launch.js';
+} from '../../src/commands/launch.js';
 import {
   quoteCommand,
   quoteLaunch,
   type CommandQuoteRequest,
   type EffectiveSelection,
   type LaunchSelection,
-} from '../../src/admission/quote.js';
-import type { QuoteKeyRing } from '../../src/execution/quote-token.js';
+} from '../../src/commands/quotes.js';
+import type { QuoteKeyRing } from '../../src/commands/quote-token.js';
 import {
   writerAdmissionPolicy,
   type WriterRouteConfiguration,
-} from '../../src/execution/writer-policy.js';
+} from '../../src/writing/route-policy.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { bounded, newProfile, type Pin } from '../fixtures/rows.js';
 import { bell, REPO_ROOT } from '../fixtures/starter.js';

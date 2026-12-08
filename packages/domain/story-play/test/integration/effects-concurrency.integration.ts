@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { StaleFileError } from '@mastra/core/workspace';
 import { createDatabase, readDatabaseConfig, type Database } from '@offscreen/db';
-import { createFence } from '../../src/attempts/fence.js';
-import { recordEffect } from '../../src/effects/effects.js';
-import { ReadObservationTracker } from '../../src/working/read-observations.js';
-import { effectiveDocuments } from '../../src/working/views.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { recordEffect } from '../../src/writing/tool-effects/records.js';
+import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
+import { effectiveDocuments } from '../../src/workspace/views.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   bounded,

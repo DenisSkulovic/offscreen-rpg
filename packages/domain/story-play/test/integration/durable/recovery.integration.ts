@@ -11,18 +11,18 @@ import {
 } from '@offscreen/models/execution';
 import { Context } from '@temporalio/activity';
 import { Client } from '@temporalio/client';
-import { launchStory } from '../../../src/admission/launch.js';
-import { quoteLaunch } from '../../../src/admission/quote.js';
+import { launchStory } from '../../../src/commands/launch.js';
+import { quoteLaunch } from '../../../src/commands/quotes.js';
 import {
   attemptWorkflowId,
   startAdmitted,
 } from '../../../src/execution/start.js';
-import { reconcile } from '../../../src/reconcile/reconcile.js';
-import { deleteStoryExecutions } from '../../../src/reconcile/executions.js';
-import { STEP_CUSTODY } from '../../../src/activities/generate-step.js';
-import { createActivities } from '../../../src/worker.js';
+import { reconcile } from '../../../src/execution/recovery/reconcile.js';
+import { deleteStoryExecutions } from '../../../src/execution/recovery/erasure.js';
+import { STEP_CUSTODY } from '../../../src/writing/steps/generate-step.js';
+import { createActivities } from '../../../src/activities/index.js';
 import type { StoryPlayActivities } from '../../../src/activities/types.js';
-import { eraseContent } from '../../../src/content/content.js';
+import { eraseContent } from '../../../src/content/erase.js';
 import { createHarness, KEYS, ROUTE } from '../launch-admission.harness.js';
 import {
   completion,

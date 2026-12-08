@@ -7,18 +7,16 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { SearchItem } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { workingFile } from '../../src/db/tables.js';
-import { createFence } from '../../src/attempts/fence.js';
-import {
-  ContentErasedError,
-  eraseContent,
-  readContentTexts,
-} from '../../src/content/content.js';
+import { workingFile } from '../../src/db/tables/index.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { ContentErasedError } from '../../src/content/errors.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { readContentTexts } from '../../src/content/read.js';
 import {
   createOverlaySearch,
   createSettledSearch,
   type OverlaySearchHostOptions,
-} from '../../src/writer/search-overlay.js';
+} from '../../src/writing/retrieval/search.js';
 import {
   bounded,
   effectsFor,

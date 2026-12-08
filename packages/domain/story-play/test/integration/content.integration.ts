@@ -13,20 +13,22 @@ import {
   digestOf,
   encodeFull,
 } from '@offscreen/text-versioning';
-import { lockContentScopeShared } from '../../src/admission/command.js';
+import { lockContentScopeShared } from '../../src/content/locks.js';
 import {
   ContentErasedError,
   contentFailureClass,
-  eraseContent,
+} from '../../src/content/errors.js';
+import { eraseContent } from '../../src/content/erase.js';
+import {
   prepareContent,
   putContent,
-  readContentTexts,
   referenceContent,
-} from '../../src/content/content.js';
+} from '../../src/content/write.js';
+import { readContentTexts } from '../../src/content/read.js';
 import {
   ContentCorruptRefusal,
   ContentErasedRefusal,
-} from '../../src/working/filesystem.js';
+} from '../../src/workspace/file-errors.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   seedStory,

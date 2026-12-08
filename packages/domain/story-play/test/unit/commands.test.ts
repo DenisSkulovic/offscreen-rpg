@@ -7,24 +7,22 @@ import {
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
+import { admitDecision } from '../../src/commands/decision.js';
+import type { CommandDeps } from '../../src/commands/run-command.js';
+import { prepareIntent } from '../../src/commands/intent.js';
 import {
-  admitDecision,
-  type CommandDeps,
-} from '../../src/admission/decision.js';
-import { prepareIntent } from '../../src/admission/intent.js';
-import { readUnverifiedQuoteTerms } from '../../src/admission/launch.js';
-import { admitOpeningStart } from '../../src/admission/opening-start.js';
-import { admitOpeningInTransaction } from '../../src/admission/opening.js';
-import {
-  commandSelectionDigest,
   currentTerms,
-} from '../../src/admission/quote.js';
-import { admitRetry, isClearedForRetry } from '../../src/admission/retry.js';
+  readUnverifiedQuoteTerms,
+} from '../../src/commands/consent.js';
+import { admitOpeningStart } from '../../src/commands/start-opening.js';
+import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
+import { commandSelectionDigest } from '../../src/commands/quotes.js';
+import { admitRetry, isClearedForRetry } from '../../src/commands/retry.js';
 import {
   signQuote,
   type QuoteKeyRing,
-} from '../../src/execution/quote-token.js';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
+} from '../../src/commands/quote-token.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 
 const ACTOR = { userId: 'user-1' };
 const STORY = '22222222-2222-4222-8222-222222222222';

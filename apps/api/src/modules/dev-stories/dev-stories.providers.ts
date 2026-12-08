@@ -1,13 +1,11 @@
+import type { PlayerStreamDeps } from '@offscreen/story-play/progress';
 import {
   listAttemptEvents,
   readDevEvents,
   readWorkbench,
   type InspectionConfig,
-} from '@offscreen/story-play/inspection';
-import {
   openDevStream,
-  type PlayerStreamDeps,
-} from '@offscreen/story-play/progress';
+} from '@offscreen/story-play/inspection';
 
 export const DEV_STORY_DEPENDENCIES = Symbol('DEV_STORY_DEPENDENCIES');
 export const DEV_OPERATIONS = Symbol('DEV_OPERATIONS');

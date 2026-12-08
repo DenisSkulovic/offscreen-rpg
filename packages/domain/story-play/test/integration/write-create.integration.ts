@@ -11,17 +11,17 @@ import {
 } from '@offscreen/agents/composition';
 import { readDocument } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
-import { createFence } from '../../src/attempts/fence.js';
-import type { Invocation } from '../../src/effects/effects.js';
-import { createReadFence } from '../../src/effects/read-fence.js';
-import { ReadObservationTracker } from '../../src/working/read-observations.js';
-import { workingFilesystem } from '../../src/working/filesystem.js';
-import { splitMountPath } from '../../src/working/move.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import type { Invocation } from '../../src/writing/tool-effects/records.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
+import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
+import { splitMountPath } from '../../src/workspace/move.js';
 import {
   effectiveDocuments,
   toWorkingPath,
   type WorkingArea,
-} from '../../src/working/views.js';
+} from '../../src/workspace/views.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   identityOf,

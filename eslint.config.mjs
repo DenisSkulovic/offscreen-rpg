@@ -244,7 +244,7 @@ export default ts.config(
   },
   {
     files: ['packages/domain/story-play/src/**/*.ts'],
-    ignores: ['packages/domain/story-play/src/steps/settle.ts'],
+    ignores: ['packages/domain/story-play/src/writing/steps/settle.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -254,7 +254,7 @@ export default ts.config(
               name: '@offscreen/usage/composition',
               importNames: ['observeAttempt'],
               message:
-                'Only steps/settle.ts (transaction B) may import observeAttempt.',
+                'Only writing/steps/settle.ts (transaction B) may import observeAttempt.',
             },
           ],
         },

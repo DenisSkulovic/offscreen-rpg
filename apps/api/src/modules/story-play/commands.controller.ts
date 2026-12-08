@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
-import type { CommandResult } from '@offscreen/story-play/admission';
+import type { CommandResult } from '@offscreen/story-play/commands';
 import {
   decisionRequestSchema,
   launchRequestSchema,

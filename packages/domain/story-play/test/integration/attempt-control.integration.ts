@@ -6,21 +6,21 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { financeTransaction, type RunRef } from '@offscreen/usage/composition';
 import { AuthorityDenied } from '@offscreen/stories';
-import { admitOpeningInTransaction } from '../../src/admission/opening.js';
-import { bindAttempt } from '../../src/attempts/bind.js';
-import { closeAttempt, closeUnboundAttempt } from '../../src/attempts/close.js';
-import { createFence } from '../../src/attempts/fence.js';
-import { publishAttempt } from '../../src/attempts/publish.js';
-import { eraseContent } from '../../src/content/content.js';
-import { captureBodies } from '../../src/steps/capture.js';
+import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
+import { bindAttempt } from '../../src/writing/attempts/bind.js';
+import { closeAttempt, closeUnboundAttempt } from '../../src/writing/attempts/close.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { publishAttempt } from '../../src/publication/publish-attempt.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { captureBodies } from '../../src/writing/steps/capture.js';
 import {
   dueOpeningsQuery,
   erasurePendingQuery,
   heldAttemptsQuery,
   pendingStartsQuery,
-} from '../../src/reconcile/reconcile.js';
-import { loadWriterContext } from '../../src/writer/context.js';
-import { sealProposal } from '../../src/writer/seal.js';
+} from '../../src/execution/recovery/queries.js';
+import { loadWriterContext } from '../../src/writing/context.js';
+import { sealProposal } from '../../src/publication/submit-proposal.js';
 import {
   initProposal,
   openingProposal,

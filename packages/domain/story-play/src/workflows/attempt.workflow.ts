@@ -9,8 +9,8 @@ import {
 } from '@temporalio/workflow';
 import type { StepObservation, TurnPorts } from '@offscreen/agents/turn';
 import type { SkippedCall, StoryPlayActivities } from '../activities/types.js';
-import type { ReadObservation } from '../working/read-observations.js';
-import { runWriterTurn, WRITER_EXECUTION } from '../writer/run.js';
+import type { ReadObservation } from '../writing/tools/read-observations.js';
+import { runWriterTurn, WRITER_EXECUTION } from '../writing/run.js';
 
 const control = proxyActivities<StoryPlayActivities>({
   startToCloseTimeout: '5 minutes',

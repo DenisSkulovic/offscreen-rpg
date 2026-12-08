@@ -6,8 +6,8 @@ import {
   CorruptContentError,
 } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
-import { checkDraftCapacity } from '../../src/drafts/capacity.js';
-import { proposalSchemaFor, type Proposal } from '../../src/writer/proposal.js';
+import { checkDraftCapacity } from '../../src/workspace/drafts/capacity.js';
+import { proposalSchemaFor, type Proposal } from '../../src/publication/proposal.js';
 import {
   proposalSelections,
   refusePublishedPassages,
@@ -20,15 +20,15 @@ import {
   validateSealContext,
   validateShape,
   type SealContext,
-} from '../../src/writer/seal.js';
+} from '../../src/publication/submit-proposal.js';
 import { selectionFingerprint } from '../../src/publication/submit-preflight.js';
-import { CaptureRefusal, selectChanges } from '../../src/working/capture.js';
-import type { Change } from '../../src/working/changes.js';
-import { isRolledBackConflict } from '../../src/working/receipts.js';
+import { CaptureRefusal, selectChanges } from '../../src/workspace/capture.js';
+import type { Change } from '../../src/workspace/changes.js';
+import { isRolledBackConflict } from '../../src/workspace/receipts.js';
 import {
   MoveRefusal,
   refuseIfPublishedPassage,
-} from '../../src/working/move.js';
+} from '../../src/workspace/move.js';
 
 const change = (over: Partial<Change> & { documentId: string }): Change => ({
   kind: 'added',

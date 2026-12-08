@@ -10,17 +10,15 @@ import {
   generateStep,
   StepUnacknowledged,
   type StepCustody,
-} from '../../src/activities/generate-step.js';
+} from '../../src/writing/steps/generate-step.js';
 import {
   createActivities,
   type StoryPlayActivityDeps,
-} from '../../src/activities/index.js';
-import { recordNotInvoked } from '../../src/attempts/tools.js';
-import {
-  installPreviewPublisher,
-  type PreviewPublisher,
-} from '../../src/progress/preview-publisher.js';
-import { ReadObservationTracker } from '../../src/working/read-observations.js';
+} from '../../src/activities/create-activities.js';
+import { recordNotInvoked } from '../../src/writing/tool-effects/not-invoked.js';
+import { installPreviewPublisher } from '../../src/inspection/live/preview.js';
+import type { PreviewPublisher } from '../../src/writing/preview.js';
+import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
 
 const calls = [{ toolCallId: 'c1', toolName: 'write_file', input: { a: 1 } }];
 const native = (cost: object) => ({

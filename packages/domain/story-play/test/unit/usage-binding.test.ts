@@ -12,11 +12,11 @@ import {
   storyPlayTrustedContext,
   type CurrentFunding,
   type StoryPlayAuthorityDeps,
-} from '../../src/execution/usage-binding.js';
+} from '../../src/writing/usage.js';
 import {
   writerAdmissionPolicy,
   type WriterRouteConfiguration,
-} from '../../src/execution/writer-policy.js';
+} from '../../src/writing/route-policy.js';
 import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
 
 // Usage exports no schema subpath; load its built module beside the composition entry.

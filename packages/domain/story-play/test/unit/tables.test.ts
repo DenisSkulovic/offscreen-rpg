@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
-import * as tables from '../../src/db/tables.js';
+import * as tables from '../../src/db/tables/index.js';
 import * as pkg from '../../src/index.js';
 
 const cfg = (table: PgTable) => getTableConfig(table);

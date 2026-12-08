@@ -9,12 +9,12 @@ import type {
   TurnDefinition,
   TurnPorts,
 } from '@offscreen/agents/turn';
-import type { OpeningAdvanceResult } from '../admission/opening.js';
-import type { ClosedAttempt } from '../attempts/close.js';
-import type { PublishedAttempt } from '../attempts/publish.js';
-import type { RecoveredStep } from '../steps/recover.js';
-import type { ReleasedStep } from '../steps/release.js';
-import type { ReadObservation } from '../working/read-observations.js';
+import type { OpeningAdvanceResult } from '../commands/continue-opening.js';
+import type { ClosedAttempt } from '../writing/attempts/close.js';
+import type { PublishedAttempt } from '../publication/publish-attempt.js';
+import type { RecoveredStep } from '../writing/steps/recover.js';
+import type { ReleasedStep } from '../writing/steps/release.js';
+import type { ReadObservation } from '../writing/tools/read-observations.js';
 
 interface PortActivityInput {
   readonly storyId: string;

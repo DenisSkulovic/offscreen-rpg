@@ -8,18 +8,14 @@ import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { CHAIN_POLICY, digestOf } from '@offscreen/text-versioning';
 import { setCapabilities } from '@offscreen/stories';
-import { lockContentScopeShared } from '../../src/admission/command.js';
-import {
-  ContentErasedError,
-  eraseContent,
-  prepareContent,
-  putContent,
-  readContentTexts,
-} from '../../src/content/content.js';
+import { lockContentScopeShared } from '../../src/content/locks.js';
+import { ContentErasedError } from '../../src/content/errors.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { prepareContent, putContent } from '../../src/content/write.js';
+import { readContentTexts } from '../../src/content/read.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   alice,
-  bob,
   bounded,
   i1Violations,
   seedStory,

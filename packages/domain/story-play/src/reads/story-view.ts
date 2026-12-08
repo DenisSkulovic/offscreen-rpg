@@ -12,21 +12,22 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   decisionEligibility,
   openingStartEligibility,
-} from '../admission/admit.js';
-import { readHead, type Head } from '../admission/head.js';
+  readHead,
+  type Head,
+} from '../commands/eligibility.js';
 import {
   clearedRetry,
   operationState,
   retryCandidate,
-} from '../admission/status.js';
-import { storyPlayCommand, storyPublication } from '../db/tables.js';
+} from '../commands/status.js';
+import { storyPlayCommand, storyPublication } from '../db/tables/index.js';
 import {
   playerPhaseOf,
   readStoryStates,
   type StoryState,
 } from '../progress/player-phase.js';
 import type { StoryView } from '../schemas/stories.js';
-import { offeredIntentionsSchema } from '../writer/proposal.js';
+import { offeredIntentionsSchema } from '../publication/proposal.js';
 import { openStory } from './publications.js';
 
 /** The actor's own command that admitted the unpublished latest attempt, if any. */

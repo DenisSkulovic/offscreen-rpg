@@ -13,12 +13,10 @@ import { S3ObjectStorage } from '@offscreen/object-storage';
 import {
   ensureReconcileSchedule,
   writerAdmissionPolicy,
-} from '@offscreen/story-play/admission';
-import {
-  createHintPublisher,
-  installPreviewPublisher,
-} from '@offscreen/story-play/progress';
-import { createActivities } from '@offscreen/story-play/worker';
+} from '@offscreen/story-play/execution';
+import { createActivities } from '@offscreen/story-play/activities';
+import { createHintPublisher } from '@offscreen/story-play/progress';
+import { installPreviewPublisher } from '@offscreen/story-play/inspection';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { ConfigurationError, type WorkerConfig } from '../config/env.schema.js';

@@ -11,21 +11,18 @@ import {
   pathSetCollision,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import { canonicalIntentJson, type JsonValue } from '../admission/intent.js';
-import {
-  contentFailureClass,
-  prepareContent,
-  readContentTexts,
-  type PreparedContent,
-} from '../content/content.js';
+import { canonicalIntentJson, type JsonValue } from '../commands/intent.js';
+import { contentFailureClass } from '../content/errors.js';
+import { prepareContent, type PreparedContent } from '../content/write.js';
+import { readContentTexts } from '../content/read.js';
 import {
   captureSelected,
   CaptureRefusal,
   type CapturedChange,
   type Selection,
-} from '../working/capture.js';
-import { statementCanceller } from '../working/grep.js';
-import type { SealedPassage } from '../writer/seal.js';
+} from '../workspace/capture.js';
+import { statementCanceller } from '../writing/retrieval/grep.js';
+import type { SealedPassage } from './submit-proposal.js';
 import {
   editionChanges,
   passagePathFor,

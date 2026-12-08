@@ -5,16 +5,16 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { AuthorityDenied } from '@offscreen/stories';
-import { createFence } from '../../src/attempts/fence.js';
-import { eraseContent } from '../../src/content/content.js';
-import { ContentErasedRefusal } from '../../src/working/filesystem.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { ContentErasedRefusal } from '../../src/workspace/file-errors.js';
 import {
   GrepRefusal,
   grepSnapshot,
   workingGrepMount,
-} from '../../src/working/grep.js';
-import { allocateRevision } from '../../src/working/revisions.js';
-import { refusalOf } from '../../src/working/tools.js';
+} from '../../src/writing/retrieval/grep.js';
+import { allocateRevision } from '../../src/workspace/revisions.js';
+import { refusalOf } from '../../src/writing/tools/workspace.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { seedStory, openWorking, sha256 } from '../fixtures/rows.js';
 

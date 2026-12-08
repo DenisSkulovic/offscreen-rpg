@@ -52,7 +52,7 @@ The first three groups account for ~69% of source. The main readability problem 
 
 ## 2. Table ownership
 
-All sixteen declarations are currently in [`db/tables.ts`](../../../../packages/domain/story-play/src/db/tables.ts) (962 physical lines). Proposed allocation:
+All sixteen declarations are in [`db/tables.ts`](https://github.com/DenisSkulovic/offscreen-rpg/blob/0822bd20fe1022a635a397c7f6e84bd9a0838d1f/packages/domain/story-play/src/db/tables.ts) at the measured baseline (962 physical lines). Proposed allocation:
 
 | Declaration | SQL table | Owner | Why |
 | --- | --- | --- | --- |

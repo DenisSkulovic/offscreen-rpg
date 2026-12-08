@@ -17,19 +17,17 @@ import {
   type Quote,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
-import {
-  admitDecision,
-  type CommandDeps,
-} from '../../src/admission/decision.js';
-import { openAttemptOperation } from '../../src/admission/launch.js';
-import { admitOpeningInTransaction } from '../../src/admission/opening.js';
+import { admitDecision } from '../../src/commands/decision.js';
+import type { CommandDeps } from '../../src/commands/run-command.js';
+import { openAttemptOperation } from '../../src/commands/funding.js';
+import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
 import {
   readLaunchStatus,
   readOperationStatus,
-} from '../../src/admission/status.js';
-import { storyPlayTrustedContext } from '../../src/execution/usage-binding.js';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
-import { publishGenerated } from '../../src/attempts/publish.js';
+} from '../../src/commands/status.js';
+import { storyPlayTrustedContext } from '../../src/writing/usage.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
+import { publishGenerated } from '../../src/publication/publish-attempt.js';
 import {
   openManaged,
   prepareOf,

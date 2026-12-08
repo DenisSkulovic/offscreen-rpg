@@ -1,21 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Db, Tx } from '@offscreen/db';
-import { persistAdmission } from '../../src/admission/admit.js';
 import {
   continuationAfter,
   openingAfter,
+  persistAdmission,
   type NewAdmission,
-} from '../../src/admission/command.js';
+} from '../../src/commands/records.js';
+import { admitDecision } from '../../src/commands/decision.js';
+import type { CommandDeps } from '../../src/commands/run-command.js';
 import {
-  admitDecision,
-  type CommandDeps,
-} from '../../src/admission/decision.js';
-import { checkDecision, checkOpeningStart } from '../../src/admission/head.js';
-import { launchStory, type LaunchDeps } from '../../src/admission/launch.js';
-import { admitOpeningStart } from '../../src/admission/opening-start.js';
-import { admitRetry } from '../../src/admission/retry.js';
-import { createFence } from '../../src/attempts/fence.js';
+  checkDecision,
+  checkOpeningStart,
+} from '../../src/commands/eligibility.js';
+import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
+import { admitOpeningStart } from '../../src/commands/start-opening.js';
+import { admitRetry } from '../../src/commands/retry.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
 
 /** The values `persistAdmission` inserts for one admission, without its generated id. */
 async function inserted(admission: NewAdmission) {

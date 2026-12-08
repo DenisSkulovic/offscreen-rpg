@@ -11,14 +11,14 @@ import {
   createTransport,
 } from '@offscreen/models/execution';
 import { Client } from '@temporalio/client';
-import { launchStory } from '../../../src/admission/launch.js';
-import { quoteLaunch } from '../../../src/admission/quote.js';
+import { launchStory } from '../../../src/commands/launch.js';
+import { quoteLaunch } from '../../../src/commands/quotes.js';
 import {
   attemptWorkflowId,
   startAdmitted,
 } from '../../../src/execution/start.js';
-import { createActivities } from '../../../src/worker.js';
-import { WRITER_EXECUTION } from '../../../src/writer/run.js';
+import { createActivities } from '../../../src/activities/index.js';
+import { WRITER_EXECUTION } from '../../../src/writing/run.js';
 import {
   createHarness,
   KEYS,

@@ -11,10 +11,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
-import {
-  createStreamLimits,
-  type DevStream,
-} from '@offscreen/story-play/progress';
+import { createStreamLimits } from '@offscreen/story-play/progress';
+import type { DevStream } from '@offscreen/story-play/inspection';
 import { devCursorPattern } from '@offscreen/story-play/schemas';
 import type { Response } from 'express';
 import { Observable } from 'rxjs';

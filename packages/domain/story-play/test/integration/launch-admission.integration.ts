@@ -9,17 +9,17 @@ import type { StarterRelease } from '@offscreen/content-packages';
 import { decodeChain, digestOf, type Frame } from '@offscreen/text-versioning';
 import { financeTransaction } from '@offscreen/usage/composition';
 import type { Db, Tx } from '@offscreen/db';
-import { STORY_COMMAND_LOCK_CLASS } from '../../src/admission/command.js';
-import { launchStory, type LaunchDeps } from '../../src/admission/launch.js';
-import { quoteLaunch } from '../../src/admission/quote.js';
-import { readLaunchStatus } from '../../src/admission/status.js';
-import { eraseContent } from '../../src/content/content.js';
+import { STORY_COMMAND_LOCK_CLASS } from '../../src/commands/receipts.js';
+import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
+import { quoteLaunch } from '../../src/commands/quotes.js';
+import { readLaunchStatus } from '../../src/commands/status.js';
+import { eraseContent } from '../../src/content/erase.js';
 import {
   signQuote,
   type QuotePayload,
-} from '../../src/execution/quote-token.js';
+} from '../../src/commands/quote-token.js';
 import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 import { bounded } from '../fixtures/rows.js';
 import { altered, bellText, delistedRelease } from '../fixtures/starter.js';

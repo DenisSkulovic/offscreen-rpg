@@ -5,18 +5,18 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
-import { prepareContent } from '../../src/content/content.js';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
-import { authorizeStep } from '../../src/steps/authorize.js';
-import { captureBodies, inputsLive } from '../../src/steps/capture.js';
-import { recoverStep } from '../../src/steps/recover.js';
-import { releaseUnsentStep } from '../../src/steps/release.js';
+import { prepareContent } from '../../src/content/write.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
+import { authorizeStep } from '../../src/writing/steps/authorize.js';
+import { captureBodies, inputsLive } from '../../src/writing/steps/capture.js';
+import { recoverStep } from '../../src/writing/steps/recover.js';
+import { releaseUnsentStep } from '../../src/writing/steps/release.js';
 import {
   prepareStableWire,
   recordUnreservedStep,
   reserveStep,
-} from '../../src/steps/reserve.js';
-import { settleStep, storeResult } from '../../src/steps/settle.js';
+} from '../../src/writing/steps/reserve.js';
+import { settleStep, storeResult } from '../../src/writing/steps/settle.js';
 
 type Rows = Record<string, unknown>[];
 

@@ -12,8 +12,8 @@ import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { Client } from 'pg';
 import { AuthorityDenied } from '@offscreen/stories';
 import { publishSkill, skillSourceFor } from '@offscreen/storyteller';
-import { eraseContent } from '../../src/content/content.js';
-import { resolveWorkingEffect } from '../../src/working/resolve.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { preparedRelease, THREE_INTENTIONS } from '../fixtures/prepared-release.js';
 import {
@@ -790,19 +790,21 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
 
 test('Export safety: exports cannot reach the publication or admission bodies; no non-test importer; commitManagedEdition stays in publication/', async () => {
   const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../../package.json'), 'utf8')) as { exports: Record<string, unknown> };
-  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './admission', './db', './progress', './reads', './schemas']);
-  // `./admission` publishes composers and status reads, never the admission or publication bodies.
-  const admission = Object.keys(await import('../../src/admission/index.js'));
+  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './activities', './commands', './db', './execution', './inspection', './progress', './reads', './schemas', './workflows']);
+  // `./commands` publishes composers and status reads, never the admission or publication bodies.
+  const commands = Object.keys(await import('../../src/commands/index.js'));
   for (const name of ['commitPublication', 'publishGenerated', 'persistAdmission', 'insertFundedAttempt'])
-    assert.ok(!admission.includes(name), `${name} exported by ./admission`);
+    assert.ok(!commands.includes(name), `${name} exported by ./commands`);
   const root = resolve(__dirname, '../../../../../..');
   const indexText = readFileSync(resolve(root, 'packages/domain/story-play/src/index.ts'), 'utf8');
   for (const name of ['commitPublication', 'publishGenerated', 'commitPreparedOpening', 'prepareAuthored'])
     assert.ok(!new RegExp(`\\b${name}\\b`).test(indexText.replace(/\/\/.*$/gm, '')), `${name} exported`);
-  // The public values are the archive reads and the two verified prepared-release entries.
+  // The public values are the archive reads, the two verified prepared-release entries and the deployment schema.
   assert.deepEqual(Object.keys(await import('../../src/index.js')).filter((name) => name !== '__esModule' && name !== 'default' && name !== 'module.exports').sort(), [
+    'offscreenDeploymentSchema',
     'publishPreparedOpening',
     'readArchiveDocument',
+    'readArchiveDocuments',
     'readDocumentHistory',
     'verifyPreparedRelease',
   ]);
@@ -823,7 +825,7 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
     const text = readFileSync(f, 'utf8');
     // Only the HTTP host and the Worker may compose admissions.
     const hosts = [resolve(root, 'apps/api/src'), resolve(root, 'apps/worker/src')];
-    return /story-play\/(src|dist)\/(publication|admission)\//.test(text) || (!f.startsWith(own) && /@offscreen\/story-play\/publication/.test(text)) || (!f.startsWith(own) && !hosts.some((host) => f.startsWith(host)) && /@offscreen\/story-play\/admission/.test(text));
+    return /story-play\/(src|dist)\/(publication|commands)\//.test(text) || (!f.startsWith(own) && /@offscreen\/story-play\/publication/.test(text)) || (!f.startsWith(own) && !hosts.some((host) => f.startsWith(host)) && /@offscreen\/story-play\/(commands|execution|activities)/.test(text));
   });
   assert.deepEqual(importers, []);
   const callers = sources.filter((f) => !f.startsWith(resolve(root, 'packages/platform/document-collections/src')) && !f.startsWith(resolve(own, 'publication')) && /\bcommitManagedEdition\s*\(/.test(readFileSync(f, 'utf8')));

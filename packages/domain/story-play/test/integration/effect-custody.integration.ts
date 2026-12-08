@@ -6,12 +6,12 @@ import { after, before, test } from 'node:test';
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
-import { createFence } from '../../src/attempts/fence.js';
-import { createReadFence } from '../../src/effects/read-fence.js';
-import { workingFilesystem } from '../../src/working/filesystem.js';
-import { effectiveDocuments, toWorkingPath } from '../../src/working/views.js';
-import { splitMountPath } from '../../src/working/move.js';
-import { composeWriter } from '../../src/writer/compose.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
+import { effectiveDocuments, toWorkingPath } from '../../src/workspace/views.js';
+import { splitMountPath } from '../../src/workspace/move.js';
+import { composeWriter } from '../../src/writing/compose.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   alice,

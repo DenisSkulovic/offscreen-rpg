@@ -11,23 +11,23 @@ import {
   type RunRef,
 } from '@offscreen/usage/composition';
 import { AuthorityDenied } from '@offscreen/stories';
-import { eraseContent } from '../../src/content/content.js';
-import { authorizeStep } from '../../src/steps/authorize.js';
-import { captureBodies } from '../../src/steps/capture.js';
-import { recoverStep } from '../../src/steps/recover.js';
-import { releaseUnsentStep } from '../../src/steps/release.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { authorizeStep } from '../../src/writing/steps/authorize.js';
+import { captureBodies } from '../../src/writing/steps/capture.js';
+import { recoverStep } from '../../src/writing/steps/recover.js';
+import { releaseUnsentStep } from '../../src/writing/steps/release.js';
 import {
   prepareStableWire,
   reserveStep,
   type ReservedStep,
   type ReserveStepInput,
-} from '../../src/steps/reserve.js';
+} from '../../src/writing/steps/reserve.js';
 import {
   recordEffectId,
   settleStep,
   storeResult,
   type SettleStepInput,
-} from '../../src/steps/settle.js';
+} from '../../src/writing/steps/settle.js';
 import { recordExecutor } from '../fixtures/rows.js';
 import {
   createHarness,

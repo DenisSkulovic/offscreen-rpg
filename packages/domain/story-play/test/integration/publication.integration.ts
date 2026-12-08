@@ -10,18 +10,18 @@ import {
   readArchiveDocument,
   readArchiveDocuments,
   readDocumentHistory,
-} from '../../src/archive/read.js';
+} from '../../src/reads/archive.js';
 import { listPublications } from '../../src/reads/publications.js';
-import { eraseContent } from '../../src/content/content.js';
+import { eraseContent } from '../../src/content/erase.js';
 import {
   preparePublication,
   PublicationRefusal,
 } from '../../src/publication/prepare.js';
-import { publishGenerated } from '../../src/attempts/publish.js';
+import { publishGenerated } from '../../src/publication/publish-attempt.js';
 import { commitPreparedOpening } from '../../src/publication/prepared-opening.js';
 import { attemptRow } from '../fixtures/seal.js';
 import { codecBusyAt } from '../fixtures/codec.js';
-import { storyPublicationDocument } from '../../src/db/tables.js';
+import { storyPublicationDocument } from '../../src/db/tables/index.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { insertAttempt } from '../fixtures/publication.js';
 import {
@@ -86,13 +86,6 @@ const settle = <T>(p: Promise<T>) =>
     (value) => ({ ok: true as const, value }),
     (error: unknown) => ({ ok: false as const, error }),
   );
-
-const isPgConstraint = (error: unknown): boolean =>
-  typeof error === 'object' &&
-  error !== null &&
-  'code' in error &&
-  typeof (error as { code: string }).code === 'string' &&
-  (error as { code: string }).code.startsWith('23');
 
 
 const passageText = (storyId: string, publicationId: string) =>

@@ -9,10 +9,10 @@ import { StaleFileError } from '@mastra/core/workspace';
 import { Client } from 'pg';
 import { applyBatch, rankWorkingBodies } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
-import { createFence } from '../../src/attempts/fence.js';
-import { CaptureRefusal, captureSelected } from '../../src/working/capture.js';
-import { listChanges } from '../../src/working/changes.js';
-import { resolveWorkingEffect } from '../../src/working/resolve.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { CaptureRefusal, captureSelected } from '../../src/workspace/capture.js';
+import { listChanges } from '../../src/workspace/changes.js';
+import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   addMember,

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import {
   readArchiveDocument,
   readDocumentHistory,
-} from '../../src/archive/read.js';
+} from '../../src/reads/archive.js';
 import type { Db } from '@offscreen/db';
 
 const id = (n: number) =>
@@ -48,7 +48,7 @@ test('no latest fallback and no spoiler parameter: a version is required and unk
 });
 
 test('source: every read authorizes read capability before any row read; no working state is touched', () => {
-  const src = readFileSync('src/archive/read.ts', 'utf8');
+  const src = readFileSync('src/reads/archive.ts', 'utf8');
   const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
   assert.match(code, /capability: 'read'/);
   assert.doesNotMatch(code, /capability: 'play'/);
@@ -60,7 +60,7 @@ test('source: every read authorizes read capability before any row read; no work
   // Published relations only; never the working, scratch, draft or receipt tables.
   assert.doesNotMatch(
     code,
-    /storyPlayContent|storyRetainedDraft|storyPlayWorking|working\/|drafts\/|listDocumentHistory|readDocument\(|listDocuments\(/,
+    /storyPlayContent|storyRetainedDraft|storyPlayWorking|workspace\/|drafts\/|listDocumentHistory|readDocument\(|listDocuments\(/,
   );
   assert.match(code, /documentHistory\(db, scope/);
 });
@@ -69,6 +69,8 @@ test('exports: archive reads and the verified opening, none of the publication i
   const index = readFileSync('src/index.ts', 'utf8')
     .replace(/\/\/.*/g, '')
     .replace("export { publishPreparedOpening } from './publication/prepared-opening.js';", '');
-  assert.doesNotMatch(index, /publication|publish|commit|admit/i);
+  // Only exported names are judged: a module path may say `publication`. `export *` would hide names.
+  assert.doesNotMatch(index, /export \*/);
+  assert.doesNotMatch(index.replace(/from '[^']+'/g, ''), /publication|publish|commit|admit/i);
   assert.match(index, /readArchiveDocument\b/);
 });

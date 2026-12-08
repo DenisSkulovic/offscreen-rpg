@@ -10,16 +10,16 @@ import { Client } from 'pg';
 import {
   IsolationLevelRefused,
   requireReadCommitted,
-} from '../../src/admission/admit.js';
-import { STORY_COMMAND_LOCK_CLASS } from '../../src/admission/command.js';
-import { launchStory } from '../../src/admission/launch.js';
+} from '../../src/commands/transaction.js';
+import { STORY_COMMAND_LOCK_CLASS } from '../../src/commands/receipts.js';
+import { launchStory } from '../../src/commands/launch.js';
 import {
   signQuote,
   type QuotePayload,
-} from '../../src/execution/quote-token.js';
-import { selectionDigest } from '../../src/admission/quote.js';
-import { admitRetry } from '../../src/admission/retry.js';
-import { createFence } from '../../src/attempts/fence.js';
+} from '../../src/commands/quote-token.js';
+import { selectionDigest } from '../../src/commands/quotes.js';
+import { admitRetry } from '../../src/commands/retry.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
 import {
   addMember,
   bob,

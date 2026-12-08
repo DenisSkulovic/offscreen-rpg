@@ -16,12 +16,12 @@ import { AuthorityDenied } from '@offscreen/stories';
 import {
   InvalidWorkingPathError,
   WorkingQuotaError,
-} from '../../src/working/filesystem.js';
-import { EffectHeldError } from '../../src/working/receipts.js';
-import { resolveWorkingEffect } from '../../src/working/resolve.js';
-import { listChanges } from '../../src/working/changes.js';
-import { CaptureRefusal, captureSelected } from '../../src/working/capture.js';
-import { DiscardRefusal } from '../../src/working/discard.js';
+} from '../../src/workspace/file-errors.js';
+import { EffectHeldError } from '../../src/workspace/receipts.js';
+import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
+import { listChanges } from '../../src/workspace/changes.js';
+import { CaptureRefusal, captureSelected } from '../../src/workspace/capture.js';
+import { DiscardRefusal } from '../../src/workspace/discard.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   bounded,
@@ -29,7 +29,6 @@ import {
   openWorking,
   recordExecutor,
   insertAttempt,
-  alice,
   setAttemptStatus,
   sha256,
   waitForBlocked,

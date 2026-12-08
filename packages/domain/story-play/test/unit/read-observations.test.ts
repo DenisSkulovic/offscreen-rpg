@@ -5,8 +5,8 @@ import {
   MAX_READ_OBSERVATIONS,
   ReadObservationTracker,
   type ResolveDocument,
-} from '../../src/working/read-observations.js';
-import { tokenMatches } from '../../src/working/views.js';
+} from '../../src/writing/tools/read-observations.js';
+import { tokenMatches } from '../../src/workspace/views.js';
 
 const DOC_1 = '11111111-1111-4111-8111-111111111111';
 const DOC_2 = '22222222-2222-4222-8222-222222222222';

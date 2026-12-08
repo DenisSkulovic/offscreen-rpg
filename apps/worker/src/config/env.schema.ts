@@ -1,12 +1,12 @@
 import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import {
-  inspectionConfigSchema,
   readSyntheticFunding,
   writerRouteConfigurationSchema,
   type FundingPolicyProvider,
-} from '@offscreen/story-play/admission';
-import { WRITER_EXECUTION } from '@offscreen/story-play/worker';
+  WRITER_EXECUTION,
+} from '@offscreen/story-play/execution';
+import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
 import { z } from 'zod';
 
 const integer = (fallback: number, minimum: number, maximum: number) =>

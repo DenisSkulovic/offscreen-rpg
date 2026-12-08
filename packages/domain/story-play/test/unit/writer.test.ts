@@ -7,26 +7,25 @@ import {
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { CONTEXT_CAPS, type TurnPorts } from '@offscreen/agents/turn';
-import type { Disclosure, Invocation } from '../../src/effects/effects.js';
-import { draftsFilesystem } from '../../src/drafts/provider.js';
+import type { Disclosure, Invocation } from '../../src/writing/tool-effects/records.js';
+import { draftsFilesystem } from '../../src/workspace/drafts/filesystem.js';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { settlementDouble } from '../fixtures/settlement.js';
 import { AuthorityDenied } from '@offscreen/stories';
-import { settledFileRead } from '../../src/writer/file-reads.js';
+import { settledFileRead } from '../../src/writing/tools/file-reads.js';
 import type { LocalToolBinding } from '@offscreen/agents/composition';
 import {
   composeWriter,
   type WriterMission,
   type WriterParts,
-} from '../../src/writer/compose.js';
-import { runWriterTurn } from '../../src/writer/run.js';
-import type { GrepMount } from '../../src/working/grep.js';
+} from '../../src/writing/compose.js';
+import { runWriterTurn } from '../../src/writing/run.js';
 import {
   admitWriterContext,
   WRITER_PURPOSES,
   type WriterPurpose,
-} from '../../src/writer/policy.js';
-import { proposalSchemaFor } from '../../src/writer/proposal.js';
+} from '../../src/writing/policy.js';
+import { proposalSchemaFor } from '../../src/publication/proposal.js';
 
 const encoder = new TextEncoder();
 

@@ -1,4 +1,4 @@
-import type { Disclosure } from '../../src/effects/effects.js';
+import type { Disclosure } from '../../src/writing/tool-effects/records.js';
 // Reusable row helpers for the Story Play native suites. Stories are created through the real
 // Stories operation; the Story Play rows are then seeded directly (`seed*`): no quote, money,
 // command receipt or eligibility check. A test of a command itself uses the funded operations
@@ -18,20 +18,20 @@ import {
   requireCurrentParticipant,
 } from '@offscreen/stories';
 import { createProfile } from '@offscreen/storyteller';
-import { persistAdmission } from '../../src/admission/admit.js';
 import {
   continuationAfter,
   openingAfter,
-} from '../../src/admission/command.js';
-import { readHead } from '../../src/admission/head.js';
-import { canonicalIntentJson } from '../../src/admission/intent.js';
-import { createFence, type FenceIdentity } from '../../src/attempts/fence.js';
-import type { Invocation, Observation } from '../../src/effects/effects.js';
-import { createReadFence } from '../../src/effects/read-fence.js';
-import type { Selection } from '../../src/working/capture.js';
-import { discardChange } from '../../src/working/discard.js';
-import { workingFilesystem } from '../../src/working/filesystem.js';
-import type { WorkingArea } from '../../src/working/views.js';
+  persistAdmission,
+} from '../../src/commands/records.js';
+import { readHead } from '../../src/commands/eligibility.js';
+import { canonicalIntentJson } from '../../src/commands/intent.js';
+import { createFence, type FenceIdentity } from '../../src/writing/attempts/fence.js';
+import type { Invocation, Observation } from '../../src/writing/tool-effects/records.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
+import type { Selection } from '../../src/workspace/capture.js';
+import { discardChange } from '../../src/workspace/discard.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
+import type { WorkingArea } from '../../src/workspace/views.js';
 import type { StoryPlayFixture } from './postgres.js';
 
 let n = 0;
@@ -693,7 +693,7 @@ import {
   grepSnapshot,
   workingGrepMount,
   type GrepOutput,
-} from '../../src/working/grep.js';
+} from '../../src/writing/retrieval/grep.js';
 import type { Database, Db, Tx } from '@offscreen/db';
 
 export function identityOf(h: WorkingHarness): FenceIdentity {
@@ -902,7 +902,7 @@ export async function effectRows(
 // ---------------------------------------------------------------------------------------
 // WVW-R02 read settlement helpers.
 // ---------------------------------------------------------------------------------------
-import type { GrepHost } from '../../src/working/grep.js';
+import type { GrepHost } from '../../src/writing/retrieval/grep.js';
 
 /** The aggregate grep's host for the harness attempt, as one invocation. */
 export function grepHost(

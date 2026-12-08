@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import type { Db } from '@offscreen/db';
-import * as tables from '../../src/db/tables.js';
+import * as tables from '../../src/db/tables/index.js';
 import { AuditUnavailable } from '../../src/inspection/audit.js';
 import { inspectionConfigSchema } from '../../src/inspection/config.js';
 import { listAttemptEvents } from '../../src/inspection/events.js';
 import {
   decodeEventCursor,
   encodeEventCursor,
-  readWorkbench,
-} from '../../src/inspection/manifest.js';
+} from '../../src/inspection/event-cursor.js';
+import { readWorkbench } from '../../src/inspection/workbench.js';
 import * as schemas from '../../src/schemas/index.js';
 
 const id = (n: number) =>

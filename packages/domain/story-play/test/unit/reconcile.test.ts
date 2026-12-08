@@ -13,20 +13,22 @@ import { startAdmitted, startAttempt } from '../../src/execution/start.js';
 import {
   advanceErasure,
   deleteStoryExecutions,
-} from '../../src/reconcile/executions.js';
+} from '../../src/execution/recovery/erasure.js';
 import {
   dueOpeningsQuery,
   erasurePendingQuery,
   heldAttemptsQuery,
   pendingStartsQuery,
-  reconcile,
   unclosedAttemptsQuery,
+} from '../../src/execution/recovery/queries.js';
+import {
+  reconcile,
   type ReconcileDeps,
-} from '../../src/reconcile/reconcile.js';
+} from '../../src/execution/recovery/reconcile.js';
 import {
   ensureReconcileSchedule,
   isCurrentSchedule,
-} from '../../src/reconcile/schedule.js';
+} from '../../src/execution/recovery/schedule.js';
 
 type Rows = Record<string, unknown>[];
 const text = (query: SQL) => new PgDialect().sqlToQuery(query).sql;
