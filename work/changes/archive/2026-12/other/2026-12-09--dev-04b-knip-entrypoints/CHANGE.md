@@ -1,6 +1,6 @@
 # DEV-04B | Configure Knip nonstandard entrypoints
 
-Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `165e0b9c74a5d822d8ceecdca85f096f063e4ab0` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `JOIN_SHA` (candidate 165e0b9c).
+Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `165e0b9c74a5d822d8ceecdca85f096f063e4ab0` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `7f6f6c2a5` (candidate 165e0b9c).
 
 ## Outcome
 
