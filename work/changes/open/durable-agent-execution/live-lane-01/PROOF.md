@@ -1,6 +1,6 @@
 # LIVE-LANE-01 | Proof
 
-Recorded 2026-12-08 (Europe/Vilnius). Candidate on `change/live-lane-01` at commit published for review (see CHANGE.md).
+Recorded 2026-12-08 (Europe/Vilnius). Published candidate SHA `39265cb99698db96fcaf5e55178f9b54eb7e8680` on `origin/change/live-lane-01`.
 
 ## Migration
 

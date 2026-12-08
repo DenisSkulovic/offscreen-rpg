@@ -12,6 +12,7 @@
 | Branch | `change/live-lane-01` |
 | Worktree | `/home/dskul/projects/offscreen-rpg-live-lane-01` |
 | Integration target | `main` (join withheld until review and owner acceptance). |
+| Published candidate | `39265cb99698db96fcaf5e55178f9b54eb7e8680` on `origin/change/live-lane-01`. |
 
 ## Outcome
 
