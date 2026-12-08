@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [DEV-02B](other/2026-12-08--dev-02b-eslint-web-globs/CHANGE.md) — Done at source scope (2026-12-08); wildcard `packages/web/*` ESLint globs; candidate ACCEPT `ba140774`; `pnpm lint:web` PASS.
 - [DEV-02A](other/2026-12-08--dev-02a-eslint-retirement/CHANGE.md) — Done at source scope (2026-12-08); retired package identities removed from `eslint.config.mjs`; candidate ACCEPT `bbcff4158`; `pnpm lint:web` PASS.
 - [DEV-01](other/2026-12-08--dev-01-align-node-types/CHANGE.md) — Done at source scope (2026-12-08); catalog `@types/node` aligned to Node 24 (`24.19.4`); frozen install and focused typecheck PASS.
 - [DEV-WATCH-01](other/2026-12-08--dev-watch-01-watch-loop/CHANGE.md) — Done at source scope (2026-12-08); `pnpm dev` watch loop with incremental builds; live mode and image build NOT RUN.

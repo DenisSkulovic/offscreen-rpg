@@ -285,13 +285,7 @@ export default ts.config(
   {
     files: [
       'apps/web/**/*.{ts,tsx}',
-      'packages/web/admin/**/*.{ts,tsx}',
-      'packages/web/authn/**/*.{ts,tsx}',
-      'packages/web/design-system/**/*.{ts,tsx}',
-      'packages/web/stories/**/*.{ts,tsx}',
-      'packages/web/story-play/**/*.{ts,tsx}',
-      'packages/web/library/**/*.{ts,tsx}',
-      'packages/web/story-workbench/**/*.{ts,tsx}',
+      'packages/web/*/**/*.{ts,tsx}',
     ],
     plugins: {
       'react-hooks': reactHooks,
@@ -342,12 +336,7 @@ export default ts.config(
       'apps/web/src/lib/**/*.{ts,tsx}',
       'apps/web/src/test/**/*.{ts,tsx}',
       'apps/web/src/stories/**/*.{ts,tsx}',
-      'packages/web/admin/src/**/*.{ts,tsx}',
-      'packages/web/authn/src/**/*.{ts,tsx}',
-      'packages/web/stories/src/**/*.{ts,tsx}',
-      'packages/web/story-play/src/**/*.{ts,tsx}',
-      'packages/web/library/src/**/*.{ts,tsx}',
-      'packages/web/story-workbench/src/**/*.{ts,tsx}',
+      'packages/web/*/src/**/*.{ts,tsx}',
     ],
     // Server loaders are the one part of a web package outside the browser graph.
     ignores: ['packages/web/*/src/server/**'],
