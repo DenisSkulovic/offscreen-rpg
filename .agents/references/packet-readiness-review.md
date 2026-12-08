@@ -22,7 +22,7 @@ Never promote a packet because a previous chat called it ready. A review attempt
 
 ## Audit sequence
 
-G0–G7 are the engineering dimensions of one review. They are not eight independent procedures, and a nonmaterial imperfection is not a gate failure. Classify every substantive finding. Only Critical and High findings block the affected scope.
+Answer the plan column of [what every review checks](../rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08) within these dimensions. G0–G7 are the engineering dimensions of one review. They are not eight independent procedures, and a nonmaterial imperfection is not a gate failure. Classify every substantive finding. Only Critical and High findings block the affected scope.
 
 Stop early only when missing access, fundamentally incoherent instructions, or another decisive prerequisite makes the rest of the review impossible or unreliable. Do not stop merely because one correctable deficiency already justifies a negative verdict. Record gates that could not be reviewed as NOT REVIEWED. Do not mark them PASS.
 

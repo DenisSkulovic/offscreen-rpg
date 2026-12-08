@@ -14,6 +14,10 @@ Anchors are matched against the current file. Each `old` must occur exactly once
 
 Focused tests: `python3 scripts/repo-tools/parallel-workspace-test.py` uses temporary Git repositories only. No cluster or provider. These tests complement existing maintenance/retirement/selection checks; the catalog and ledger formats are unchanged.
 
+## Change footprint
+
+`pnpm repo:footprint --base <ref>` prints lines added, removed and net since the current branch left `<ref>`, split into code and config, tests, docs, work records and generated files. It includes uncommitted and new files. [Review policy](../../.agents/rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08) says how reviewers read the numbers.
+
 ## Known limitations
 
 **Wiki retrieval (E5, measured 2026-11-30 at `17059aa533e6f74eaa6e52c9935bb017bffd6da4`):** direct owner navigation is complete, but static v2 complete top-five retrieval is 33.33% for 30 original questions and 20% for ten derived paraphrases; primary-owner top-five recall is 66.67% and 30% respectively. Compound status retrieval is incomplete (0% complete top-five). The three E2 questions about item ownership, consequence admission and implemented standing returned misleading or incomplete primary destinations; historical distractors can rank highly. A search score or heading classification is not authority. Follow the permanent owner and its evidence/limits using [documentation navigation](../../docs/README.md). The migrated owner dataset is `wiki-static-v1-e5-owner-migration`; the v2 and paraphrase reports still carry the old version label, and those paraphrases are not an independent held-out evaluation. Preserve these limitations (E5 joint review M01/M04/M05); revisit ranking, authority classification, compound answer coverage and version propagation only through an explicitly selected bounded tooling improvement with independent questions and negative historical cases. Do not tune against the frozen gold alone.

@@ -4,9 +4,50 @@
 
 **Where code may live, what apps may contain and how packages are shaped is owned by [architecture boundaries](architecture-boundaries.md); load it first.** This file covers how code is written once placement is lawful.
 
-> **Standard:** A competent teammate should be able to locate an operation, follow its state transitions, understand its invariants, find the failure/authorization path, and change it without reconstructing the model's private reasoning.
-
 **Stack conventions** (load the one matching the code you touch, not all): [web](stack-web.md) for Next.js, React, UI packages, styling, client state and forms; [data](stack-data.md) for PostgreSQL, Drizzle, migrations and Redis; [server](stack-server.md) for Nest, HTTP, authorization, async, SDKs, Temporal, configuration and observability.
+
+## The tired-engineer test (owner direction 2026-12-08)
+
+> Can a tired mid-level or even junior engineer who does not know this codebase understand what the code is doing and what the names mean? Or do they have to squint, mumble a few swear words and ask their AI agent to explain it in simple words?
+
+**(B) Everything you write or materially change passes this test before you hand it off:** names, functions, files, folders, types, tests, comments, error and log messages, READMEs, and the prose of designs and Change packets. The reader knows the language and can look up a framework. They have not read our designs, rules, work packets or chat history.
+
+**How to apply it.** Reread your own diff as that reader, top to bottom:
+
+1. **Names alone:** reading only the folder, file and function names, can they guess what each one does and where to look next? A guess that is wrong is worse than no guess.
+2. **One pass:** can they follow the normal path and the failure path without opening a design document or holding five files in their head?
+3. **Say it aloud:** explain the code to them in one or two plain sentences. If those words are clearer than the names in the code, put those words in the code.
+4. **Safe change:** could they fix a small bug here without silently breaking a rule they could not see?
+
+Any "no" means the work is not finished. Fix it with, in order: a better name, a more direct shape (fewer layers, hops and invented concepts), then a short comment that says why. A comment, README or glossary does not rescue a confusing name or structure that you can still change.
+
+**Examples.** Each row is a pattern to recognize, not a banned-word list.
+
+| Makes the reader squint                                                               | Reads at once                                                        | Why                                  |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------ |
+| `processData(payload)`, `handle(ctx)`                                                 | `chargeForScene(sceneUsage)`                                         | Says what happens to what.           |
+| `resolveCurrentDisposition(op)`                                                       | `getRefundStatus(payment)`                                           | Everyday words for an everyday idea. |
+| `authority`, `fence`, `projection` used alone                                         | `canEditStory`, `expectedRevision`, `storyListRow`                   | Name the actual thing.               |
+| `flag`, `ok`, `status2`                                                               | `isPublished`, `hasEnoughBalance`                                    | A boolean reads as a question.       |
+| `timeout`, `amount`, `hash`                                                           | `timeoutMs`, `amountCents`, `draftContentHash`                       | Unit, and which one.                 |
+| `story-play-orchestration-facade.ts`                                                  | `start-scene.ts`                                                     | A file is named for what is inside.  |
+| A function whose only job is `return false` to record that one concept is not another | One comment at the place that makes the decision, or a negative test | A rule is not a fake operation.      |
+| `a ? b ? c : d : e`                                                                   | Guard clauses with early returns                                     | Read top to bottom.                  |
+| Handler → coordinator → manager → executor, each forwarding                           | Handler calls the operation                                          | Every hop is a file to open.         |
+
+```ts
+// Squint: what is checked, what do the booleans mean, what does null mean?
+const r = await check(u, s, true, false);
+if (!r) return null;
+
+// Reads at once.
+const story = await findStoryForOwner(userId, storyId);
+if (!story) return { kind: 'not-found' };
+```
+
+**Not what the test asks for.** It is not "dumb it down" and not "short files". Established framework, SQL, security and money terms (`transaction`, `idempotency key`, `optimistic lock`) are expected: the junior can look them up, which they cannot do for a word we invented. Some problems are hard; then the test asks that the difficulty be visible and explained where it happens, not buried. Long descriptive names are fine. Never remove a guarantee, check or required behavior to make code read easier.
+
+**Existing code.** Apply the test to what you write and to the functions and names you materially change; no unrelated rewrite or repo-wide rename. If nearby code in your scope fails it, fix it when the fix is local and safe, otherwise name it in your handoff. Renaming a persisted or published name (table, column, API field, workflow or activity type, event, environment variable, package export) is a contract change: raise it, do not slip it in.
 
 ## Convention tiers
 
@@ -41,7 +82,7 @@ Unmarked guidance is advisory. A ratified Design's specific contract wins over a
 
 ## Design and human readability
 
-Prefer ordinary idiomatic code recognizable to an experienced engineer using the selected language, framework and libraries. Readability is not a count of functions, classes or files; minimize incidental concepts and navigation. Use native types, calls, configuration, lifecycle and errors directly where they fit. Thin adapters may enforce real application invariants or compose native mechanisms; do not hide SDKs behind generic wrappers solely for symmetry, future flexibility or mocking. If source inspection shows a material architectural shortfall, return it to the planner under the [architecture laws](architecture-boundaries.md); do not silently implement a custom framework or weaken a guarantee to avoid one.
+The [tired-engineer test](#the-tired-engineer-test-owner-direction-2026-12-08) is the bar; these are the habits that meet it. Prefer ordinary idiomatic code that anyone who knows the selected language, framework and libraries recognizes. Readability is not a count of functions, classes or files; minimize incidental concepts and navigation. Use native types, calls, configuration, lifecycle and errors directly where they fit. Thin adapters may enforce real application invariants or compose native mechanisms; do not hide SDKs behind generic wrappers solely for symmetry, future flexibility or mocking. If source inspection shows a material architectural shortfall, return it to the planner under the [architecture laws](architecture-boundaries.md); do not silently implement a custom framework or weaken a guarantee to avoid one.
 
 1. **One responsibility at a useful granularity.** Keep **orchestration** (I/O ordering, authorization, transaction boundaries, retries) separate from **computation** (pure validation, mapping, sizing, AST metrics) when their invariants differ. Keep persistence/transactions, model/provider wiring and policy checks in their existing owners. Avoid both thousand-line mixed-responsibility loops **and** gratuitous one-line helper/file proliferation. Reuse existing package ownership. Don't split a transaction, lock/fence or error mapping solely to shorten a function.
 2. **Names communicate domain meaning in plain language.** (D) In reasoning, designs, documentation, comments and identifiers, use the simplest accurate words. Explain actors, actions, data and outcomes before introducing architecture terminology. Prefer recognizable product, language and framework vocabulary; introduce a new term only for a distinction that existing words cannot express clearly. Name a function after what it does, a file after what it contains and a package after what it owns. Prefer `expectedRevision`, `selectedRootHash`, `authorizedTools`, `reserveWriterStep` over `data`, `state`, `tmp`, `doThing`. Short local names are fine when their scope and meaning are obvious. A field called `hash` must say _which_ hash when several exist. Preserve precise security, database, financial and distributed-execution terminology where it carries a necessary guarantee. A conceptual distinction alone does not justify a new abstraction, interface, module or package: choose the smallest structure that improves comprehension and change, under the [architecture laws](architecture-boundaries.md#the-prime-laws). Review unnecessary vocabulary alongside unnecessary code and abstractions. No mechanical word bans or naming bureaucracy.
@@ -141,7 +182,7 @@ pnpm exec eslint --config eslint.quality.config.mjs <changed.ts> [other-changed-
 
 Run the affected package's typecheck and focused normal and negative tests at the proof boundary that owns them. Existing code debt in untouched files is not a license to introduce new violations, nor a mandate to retrofit an unrelated subsystem. The repo-wide `pnpm lint:quality` is an **audit**, not currently an all-green merge gate; only claim PASS for a command actually executed and passing. Before an approved high-risk join to an exposed or release boundary, include source and diff review of permission, money, root and fence, publication and crash/retry behavior.
 
-**Parent code-craft review (short, explicit):** (a) can a human follow the phase/state graph? (b) are domain interfaces and runtime trust boundaries explicit? (c) is each responsibility in its existing owner? (d) do meaningful comments preserve _why_? (e) do important negative cases and failure states have an owner at the assigned proof boundary? (f) did lint, format or typecheck actually run? If not, report `NOT RUN`, and distinguish new debt from pre-existing debt. When closing a Change with `--base`, name any **reviewed new hotspots** from `diagnosticsScope.changedFindings` (or the human "Changed/new diagnostics" section) and state whether each warrants extraction, intentional colocation, or follow-up—without threshold gaming or a mandatory helper count.
+**Parent code-craft review (short, explicit):** (a) does the diff pass the [tired-engineer test](#the-tired-engineer-test-owner-direction-2026-12-08), including its phase/state graph? (b) are domain interfaces and runtime trust boundaries explicit? (c) is each responsibility in its existing owner? (d) do meaningful comments preserve _why_? (e) do important negative cases and failure states have an owner at the assigned proof boundary? (f) did lint, format or typecheck actually run? If not, report `NOT RUN`, and distinguish new debt from pre-existing debt. When closing a Change with `--base`, name any **reviewed new hotspots** from `diagnosticsScope.changedFindings` (or the human "Changed/new diagnostics" section) and state whether each warrants extraction, intentional colocation, or follow-up—without threshold gaming or a mandatory helper count.
 
 **Escalation:** If implementing a planner's prescribed algorithm produces a very large, deeply nested mixed-responsibility module, do not cosmetically split it blind or declare it healthy because it compiles. Stop at the next checkpoint with file/function, approximate size, involved responsibilities and a specific proposed semantic seam. The planner decides whether to improve the remaining Change packet or commission a separate bounded refactor. Security/correctness defects are addressed before acceptance; low-risk readability debt can be recorded for targeted follow-up without blocking unrelated work indefinitely.
 

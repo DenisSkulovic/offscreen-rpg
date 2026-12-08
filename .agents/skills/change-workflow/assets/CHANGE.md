@@ -51,6 +51,18 @@ One coherent, independently reviewable outcome. For `documentation`, specify *wh
 - **Preserve:** [non-negotiable product, technical, accessibility, privacy, time, spending and provenance constraints].
 - **Exclude:** [all unratified decisions, unrelated rewrites/refactors, provider/DB/deployment side effects].
 
+## Replaced code and footprint
+
+- **Existing code:** replaces and deletes [paths] / builds beside [paths; why, who removes it, when] / replaces nothing.
+
+| Lines | Expected added | Expected removed | Actual added | Actual removed |
+| --- | --- | --- | --- | --- |
+| Product code and config | | | | |
+| Tests | | | | |
+| Documentation | | | | |
+
+Estimate before building. At close fill the actuals from `pnpm repo:footprint --base <ref>` and explain the [signals](../../../rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08).
+
 ## Acceptance and assigned proof
 
 - **Normal:** [the source postcondition, or a fresh reader or safe test that correctly infers the revised behavior].
