@@ -1,6 +1,6 @@
 # LIVE-LANE-01 | Proof
 
-Recorded 2026-12-08 (Europe/Vilnius). **Focused built-source review corrections** applied; corrected candidate published on `origin/change/live-lane-01` (see CHANGE.md published SHA).
+Recorded 2026-12-08 (Europe/Vilnius). **Focused built-source review corrections** applied. Corrected candidate SHA `2d3024e956dc03d28045dea69ef4f7a1918dd812` on `origin/change/live-lane-01`.
 
 ## Migration
 
