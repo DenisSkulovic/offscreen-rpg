@@ -13,8 +13,18 @@ import {
   workflowInfo,
 } from '@temporalio/workflow';
 import { fixtureTurnLimits, runTurn } from '@offscreen/agents/turn';
-import type { AgentManifest, StepObservation, ToolOutcome, TurnOutcome, TurnPorts } from '@offscreen/agents/turn';
-import type { AgentActivities, AgentSpec, ReadbackResult } from './activities.ts';
+import type {
+  AgentManifest,
+  StepObservation,
+  ToolOutcome,
+  TurnOutcome,
+  TurnPorts,
+} from '@offscreen/agents/turn';
+import type {
+  AgentActivities,
+  AgentSpec,
+  ReadbackResult,
+} from './activities.ts';
 
 export interface AgentTurnInput {
   readonly agent: AgentSpec;
@@ -35,7 +45,11 @@ export interface AgentTurnInput {
   readonly heartbeatTimeoutMs?: number;
   readonly activityTimeoutMs?: number;
   /** TEST ONLY (D7e): forwarded into Activity input; the Activity ignores it and refuses a mismatch. */
-  readonly plantedExecutor?: { readonly namespace?: string; readonly workflowId?: string; readonly runId?: string };
+  readonly plantedExecutor?: {
+    readonly namespace?: string;
+    readonly workflowId?: string;
+    readonly runId?: string;
+  };
   /** TEST ONLY: restrict the planted identity to the step or the tool Activity (default: both). */
   readonly plantedOn?: 'step' | 'tool';
 }
@@ -56,15 +70,24 @@ export interface AgentTurnIdentity {
 
 export const identityQuery = defineQuery<AgentTurnIdentity>('identity');
 
-type Control = Pick<AgentActivities, 'openAgentTask' | 'readbackAgentTool' | 'closeAgentOperation'>;
+type Control = Pick<
+  AgentActivities,
+  'openAgentTask' | 'readbackAgentTool' | 'closeAgentOperation'
+>;
 /** Test-only seam used by `reordered.workflow.ts` (D4 negative). */
 export interface TurnVariant {
-  readonly beforeGeneration?: (control: Control, input: AgentTurnInput) => Promise<void>;
+  readonly beforeGeneration?: (
+    control: Control,
+    input: AgentTurnInput,
+  ) => Promise<void>;
 }
 
 const BUDGET_DEFAULT = 1_048_576;
 
-export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVariant = {}): Promise<AgentTurnResult> {
+export async function executeAgentTurn(
+  input: AgentTurnInput,
+  variant: TurnVariant = {},
+): Promise<AgentTurnResult> {
   const operationRef = `${input.taskId}:${input.runId}:${input.turnId}`;
   setHandler(identityQuery, () => ({
     operationRef,
@@ -75,7 +98,10 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
   const startToClose = input.activityTimeoutMs ?? 60_000;
   const heartbeatTimeout = input.heartbeatTimeoutMs ?? 5_000;
   const once = { maximumAttempts: 1 } as const;
-  const control = proxyActivities<AgentActivities>({ startToCloseTimeout: startToClose, retry: once });
+  const control = proxyActivities<AgentActivities>({
+    startToCloseTimeout: startToClose,
+    retry: once,
+  });
   const generation = proxyActivities<AgentActivities>({
     startToCloseTimeout: startToClose,
     heartbeatTimeout,
@@ -96,15 +122,24 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
   });
 
   const opened = await control.openAgentTask({ taskId: input.taskId });
-  if ((opened.kind !== 'opened' && opened.kind !== 'existing') || opened.operationId === undefined) {
-    return { operationRef, open: opened.kind, historySize: workflowInfo().historySize };
+  if (
+    (opened.kind !== 'opened' && opened.kind !== 'existing') ||
+    opened.operationId === undefined
+  ) {
+    return {
+      operationRef,
+      open: opened.kind,
+      historySize: workflowInfo().historySize,
+    };
   }
   const operationId = opened.operationId;
   const plantedFor = (on: 'step' | 'tool') =>
-    input.plantedExecutor === undefined || (input.plantedOn !== undefined && input.plantedOn !== on)
+    input.plantedExecutor === undefined ||
+    (input.plantedOn !== undefined && input.plantedOn !== on)
       ? {}
       : { executor: input.plantedExecutor };
-  const toolKind = (name: string): 'read' | 'write' | undefined => input.manifest.tools.find((t) => t.name === name)?.kind;
+  const toolKind = (name: string): 'read' | 'write' | undefined =>
+    input.manifest.tools.find((t) => t.name === name)?.kind;
 
   /** Non-cancellable readback of a mutating tool's effect, mapped to the settled ToolOutcome. */
   const resolveByReadback = async (
@@ -114,7 +149,11 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
     let readback: ReadbackResult;
     try {
       readback = await CancellationScope.nonCancellable(() =>
-        control.readbackAgentTool({ taskId: input.taskId, toolName: call.toolName, input: call.input }),
+        control.readbackAgentTool({
+          taskId: input.taskId,
+          toolName: call.toolName,
+          input: call.input,
+        }),
       );
     } catch {
       // A failed or timed-out readback proves nothing: hold as unknown (never retried, never assumed absent).
@@ -123,7 +162,14 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
     if (readback.state === 'applied') {
       return wasCancelled
         ? { kind: 'cancelled', effect: 'applied' }
-        : { kind: 'ok', output: { recordId: readback.recordId, revision: readback.revision, label: readback.label } };
+        : {
+            kind: 'ok',
+            output: {
+              recordId: readback.recordId,
+              revision: readback.revision,
+              label: readback.label,
+            },
+          };
     }
     if (readback.state === 'absent') {
       return wasCancelled
@@ -136,7 +182,8 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
   const ports: TurnPorts = {
     async generateStep(request): Promise<StepObservation> {
       const info = workflowInfo();
-      if (info.continueAsNewSuggested || info.historySize > budget) return { kind: 'refused', code: 'context-limit' };
+      if (info.continueAsNewSuggested || info.historySize > budget)
+        return { kind: 'refused', code: 'context-limit' };
       if (cancelled) return { kind: 'cancelled', code: 'workflow-cancelled' };
       try {
         await variant.beforeGeneration?.(control, input);
@@ -148,7 +195,8 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
           ...plantedFor('step'),
         });
       } catch (error) {
-        if (isCancellation(error) || cancelled) return { kind: 'cancelled', code: 'workflow-cancelled' };
+        if (isCancellation(error) || cancelled)
+          return { kind: 'cancelled', code: 'workflow-cancelled' };
         return { kind: 'unknown', code: 'generation-activity-failed' };
       }
     },
@@ -164,11 +212,15 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
         });
       } catch (error) {
         const wasCancelled = isCancellation(error) || cancelled;
-        if (toolKind(call.toolName) === 'write') return resolveByReadback(call, wasCancelled);
-        return wasCancelled ? { kind: 'cancelled', effect: 'none' } : { kind: 'failed', code: 'tool-activity-failed', effect: 'none' };
+        if (toolKind(call.toolName) === 'write')
+          return resolveByReadback(call, wasCancelled);
+        return wasCancelled
+          ? { kind: 'cancelled', effect: 'none' }
+          : { kind: 'failed', code: 'tool-activity-failed', effect: 'none' };
       }
       // A mutating tool whose effect is unproven is resolved by readback, never assumed.
-      if (outcome.kind === 'unknown' && toolKind(call.toolName) === 'write') return resolveByReadback(call, cancelled);
+      if (outcome.kind === 'unknown' && toolKind(call.toolName) === 'write')
+        return resolveByReadback(call, cancelled);
       return outcome;
     },
     now: () => Date.now(),
@@ -193,7 +245,10 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
   const closed =
     opened.kind === 'opened'
       ? await CancellationScope.nonCancellable(() =>
-          control.closeAgentOperation({ taskId: input.taskId, reason: `turn:${outcome.code}` }),
+          control.closeAgentOperation({
+            taskId: input.taskId,
+            reason: `turn:${outcome.code}`,
+          }),
         )
       : undefined;
   return {
@@ -206,6 +261,8 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
   };
 }
 
-export async function agentTurnWorkflow(input: AgentTurnInput): Promise<AgentTurnResult> {
+export async function agentTurnWorkflow(
+  input: AgentTurnInput,
+): Promise<AgentTurnResult> {
   return executeAgentTurn(input);
 }

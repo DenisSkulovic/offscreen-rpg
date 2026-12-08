@@ -25,8 +25,14 @@ import {
 } from '../../src/commands/records.js';
 import { readHead } from '../../src/commands/eligibility.js';
 import { canonicalIntentJson } from '../../src/commands/intent.js';
-import { createFence, type FenceIdentity } from '../../src/writing/attempts/fence.js';
-import type { Invocation, Observation } from '../../src/writing/tool-effects/records.js';
+import {
+  createFence,
+  type FenceIdentity,
+} from '../../src/writing/attempts/fence.js';
+import type {
+  Invocation,
+  Observation,
+} from '../../src/writing/tool-effects/records.js';
 import { createReadFence } from '../../src/writing/attempts/read-fence.js';
 import type { Selection } from '../../src/workspace/capture.js';
 import { discardChange } from '../../src/workspace/discard.js';
@@ -201,7 +207,6 @@ export async function seedStory(
     }),
   };
 }
-
 
 /**
  * The admission after the story's head, with its attempt: an opening, or with `optionOrdinal`
@@ -869,15 +874,17 @@ export async function runtimeBackends(
     query: string;
   }[]
 > {
-  return withSuperuser(fx, async (c) =>
-    (
-      await c.query(
-        `select pid, state, wait_event_type, backend_xmin is not null as has_xmin, query,
+  return withSuperuser(
+    fx,
+    async (c) =>
+      (
+        await c.query(
+          `select pid, state, wait_event_type, backend_xmin is not null as has_xmin, query,
                 (extract(epoch from (clock_timestamp() - state_change)) * 1000)::int as idle_ms
          from pg_stat_activity
          where datname = current_database() and usename = 'game_runtime' and pid <> pg_backend_pid() and ${where}`,
-      )
-    ).rows,
+        )
+      ).rows,
   );
 }
 

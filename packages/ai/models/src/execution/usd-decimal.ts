@@ -33,7 +33,7 @@ export function validateUsdDecimalLexeme(lexeme: string): string {
   if (whole.length + fraction.length > MAX_MANTISSA_DIGITS) {
     throw new DecimalLexemeError('mantissa');
   }
-  let coefficient = BigInt(whole + fraction);
+  const coefficient = BigInt(whole + fraction);
   if (coefficient < 0n) throw new DecimalLexemeError('negative');
   return lexeme;
 }

@@ -117,7 +117,9 @@ export function laneContent(
     ...(part.type === 'tool-call'
       ? {
           toolCallId: part.toolCallId,
-          ...(part.providerMetadata === undefined ? {} : { providerMetadata: part.providerMetadata }),
+          ...(part.providerMetadata === undefined
+            ? {}
+            : { providerMetadata: part.providerMetadata }),
         }
       : {}),
   }));

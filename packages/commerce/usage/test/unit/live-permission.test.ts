@@ -28,7 +28,8 @@ const BASE_ADMISSION = {
   routeVersion: 'v1',
   providerId: 'provider-a',
   modelId: 'model-a',
-  priceDigest: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  priceDigest:
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   scopeRevisions: [],
   executionInvocationId: '00000000-0000-4000-8000-000000000003',
   capMicrousd: '1000',
@@ -43,14 +44,8 @@ const PERMISSION_DIGEST =
 describe('live permission admission digest', () => {
   it('preserves scripted digest when association is absent', () => {
     const parsed = admissionSchema.parse(BASE_ADMISSION);
-  assert.equal(
-      admissionDigest(parsed),
-      canonicalDigest(BASE_ADMISSION),
-    );
-    assert.equal(
-      admissionDigestPayload(parsed).livePermissionId,
-      undefined,
-    );
+    assert.equal(admissionDigest(parsed), canonicalDigest(BASE_ADMISSION));
+    assert.equal(admissionDigestPayload(parsed).livePermissionId, undefined);
   });
 
   it('rejects partial live permission association at parse', () => {
@@ -86,14 +81,11 @@ describe('live permission consumption rules', () => {
       'live_permission_association_required',
     );
     assert.equal(
-      transportAssociationRefusal(
-        'scripted',
-        {
-          livePermissionId: PERMISSION_ID,
-          livePermissionDigest: PERMISSION_DIGEST,
-          liveMissionKey: 'k',
-        },
-      ),
+      transportAssociationRefusal('scripted', {
+        livePermissionId: PERMISSION_ID,
+        livePermissionDigest: PERMISSION_DIGEST,
+        liveMissionKey: 'k',
+      }),
       'live_permission_association_forbidden',
     );
     assert.equal(transportAssociationRefusal('scripted', undefined), undefined);
@@ -139,7 +131,8 @@ describe('live permission consumption rules', () => {
       providerId: admission.providerId,
       modelId: admission.modelId,
       priceDigest: admission.priceDigest,
-      admissionDigest: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      admissionDigest:
+        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
       scopeRevisions: [],
       executionBinding: {},
       capMicrousd: 1n,
@@ -148,7 +141,8 @@ describe('live permission consumption rules', () => {
       createdAt: admission.expiresAt,
       closedToNewAt: admission.expiresAt,
       closeReason: 'done',
-      closeDigest: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+      closeDigest:
+        'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
       runBindingVersion: null,
       runNamespace: null,
       runWorkflowId: null,

@@ -1,5 +1,6 @@
 import { builtinModules } from 'node:module';
 import js from '@eslint/js';
+import globals from 'globals';
 import ts from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import nextPlugin from '@next/eslint-plugin-next';
@@ -173,6 +174,31 @@ export default ts.config(
     ],
   },
   js.configs.recommended,
+  {
+    files: ['**/*.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.nodeBuiltin,
+      },
+    },
+  },
+  {
+    files: ['packages/web/design-system/test/browser/qualify.mjs'],
+    languageOptions: {
+      globals: {
+        document: globals.browser.document,
+        getComputedStyle: globals.browser.getComputedStyle,
+      },
+    },
+  },
+  {
+    files: ['**/*.cjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
   ...ts.configs.recommended,
   {
     files: ['**/*.ts', '**/*.tsx'],

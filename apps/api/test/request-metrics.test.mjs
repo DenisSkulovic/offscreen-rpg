@@ -1,4 +1,3 @@
-/* global fetch, setImmediate, setTimeout */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';

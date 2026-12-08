@@ -5,7 +5,13 @@ import { createPreviewHandoff } from '../../dist/execution/preview-handoff.js';
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const make = (publish, extra = {}) =>
-  createPreviewHandoff({ maxChunks: 3, maxBytes: 100, drainMs: 20, publish, ...extra });
+  createPreviewHandoff({
+    maxChunks: 3,
+    maxBytes: 100,
+    drainMs: 20,
+    publish,
+    ...extra,
+  });
 
 test('offer is synchronous, returns void and delivers in order', async () => {
   const seen = [];
@@ -62,6 +68,12 @@ test('drain is bounded by drainMs and never rejects', async () => {
 });
 
 test('invalid options are refused', () => {
-  assert.throws(() => make(async () => undefined, { maxChunks: 0 }), RangeError);
-  assert.throws(() => make(async () => undefined, { drainMs: Number.NaN }), RangeError);
+  assert.throws(
+    () => make(async () => undefined, { maxChunks: 0 }),
+    RangeError,
+  );
+  assert.throws(
+    () => make(async () => undefined, { drainMs: Number.NaN }),
+    RangeError,
+  );
 });

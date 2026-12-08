@@ -126,23 +126,11 @@ describe('DocumentViewer', () => {
 
   it('announces non-ready states accessibly', () => {
     const { rerender } = render(
-      <DocumentViewer
-        body=""
-        label="Doc"
-        mode="text"
-        state="loading"
-      />,
+      <DocumentViewer body="" label="Doc" mode="text" state="loading" />,
     );
     expect(screen.getByRole('status')).toHaveTextContent(/loading/i);
 
-    rerender(
-      <DocumentViewer
-        body=""
-        label="Doc"
-        mode="text"
-        state="error"
-      />,
-    );
+    rerender(<DocumentViewer body="" label="Doc" mode="text" state="error" />);
     expect(screen.getByRole('alert')).toBeInTheDocument();
 
     rerender(

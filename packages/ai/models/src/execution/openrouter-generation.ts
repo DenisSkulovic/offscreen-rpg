@@ -105,11 +105,12 @@ export type OpenRouterGenerationReceipt =
       readonly diagnostic?: Readonly<Record<string, string>>;
     };
 
-export type OpenRouterGenerationLookupInput = OpenRouterGenerationExpectation & {
-  /** Absolute wall-clock deadline in milliseconds. */
-  readonly deadlineAtMs: number;
-  readonly signal?: AbortSignal;
-};
+export type OpenRouterGenerationLookupInput =
+  OpenRouterGenerationExpectation & {
+    /** Absolute wall-clock deadline in milliseconds. */
+    readonly deadlineAtMs: number;
+    readonly signal?: AbortSignal;
+  };
 
 function generationUrl(generationId: string): string {
   const url = new URL(OPENROUTER_GENERATION_ENDPOINT);
@@ -118,33 +119,36 @@ function generationUrl(generationId: string): string {
 }
 
 function safeNonnegativeInt(value: unknown): number | undefined {
-  return typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= 0
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
     ? value
     : undefined;
 }
 
 /** Preserves the original JSON text of `total_cost` via the Node reviver context. */
 export function parseOpenRouterGenerationBody(text: string): unknown {
-  return JSON.parse(text, function jsonReviver(
-    this: unknown,
-    key: string,
-    value: unknown,
-    context?: { source?: unknown },
-  ) {
-    if (
-      key === 'total_cost' &&
-      context !== undefined &&
-      typeof context.source === 'string'
+  return JSON.parse(
+    text,
+    function jsonReviver(
+      this: unknown,
+      key: string,
+      value: unknown,
+      context?: { source?: unknown },
     ) {
-      return { lexeme: context.source };
-    }
-    return value;
-  });
+      if (
+        key === 'total_cost' &&
+        context !== undefined &&
+        typeof context.source === 'string'
+      ) {
+        return { lexeme: context.source };
+      }
+      return value;
+    },
+  );
 }
 
-function extractTotalCostLexeme(data: Record<string, unknown>): string | 'missing' {
+function extractTotalCostLexeme(
+  data: Record<string, unknown>,
+): string | 'missing' {
   const wrapped = data['total_cost'];
   if (wrapped === undefined || wrapped === null) return 'missing';
   if (
@@ -204,7 +208,11 @@ function withLookupTrace(
   if (receipt.kind === 'ok') {
     return {
       ...receipt,
-      diagnostic: { ...receipt.diagnostic, ...trace, boundedReason: 'qualified' },
+      diagnostic: {
+        ...receipt.diagnostic,
+        ...trace,
+        boundedReason: 'qualified',
+      },
     };
   }
   return {

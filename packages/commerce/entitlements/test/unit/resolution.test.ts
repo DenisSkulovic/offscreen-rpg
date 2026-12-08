@@ -55,10 +55,7 @@ const restrictionLimits = {
   maxBackgroundJobsPerWindow: 10,
 };
 
-function rollingWindow(
-  id: string,
-  scope: 'platform' | 'account' | 'story',
-) {
+function rollingWindow(id: string, scope: 'platform' | 'account' | 'story') {
   return {
     id,
     version: 1,
@@ -123,7 +120,9 @@ test('allowed result uses the minimum of each limit including bigint microusd', 
     const expected =
       key === 'maxMicrousdPerOperation'
         ? values.reduce((minimum, current) =>
-            BigInt(String(current)) < BigInt(String(minimum)) ? current : minimum,
+            BigInt(String(current)) < BigInt(String(minimum))
+              ? current
+              : minimum,
           )
         : Math.min(...values.map((value) => Number(value)));
     assert.equal(result.policy.limits[key], expected, key);
@@ -239,21 +238,18 @@ test('generated-token ceiling lowers reasoning and records limitSources', () => 
 
   assert.equal(result.policy.limits.maxGeneratedTokensPerRequest, 100);
   assert.equal(result.policy.limits.maxReasoningTokensPerRequest, 100);
-  assert.deepEqual(
-    result.policy.limitSources.maxReasoningTokensPerRequest,
-    [
-      {
-        source: 'platform:test-platform.v1',
-        value: 800,
-      },
-      {
-        source: 'entitlement:test-entitlement.v1',
-        value: 400,
-      },
-      {
-        source: 'generated-token-ceiling',
-        value: 100,
-      },
-    ],
-  );
+  assert.deepEqual(result.policy.limitSources.maxReasoningTokensPerRequest, [
+    {
+      source: 'platform:test-platform.v1',
+      value: 800,
+    },
+    {
+      source: 'entitlement:test-entitlement.v1',
+      value: 400,
+    },
+    {
+      source: 'generated-token-ceiling',
+      value: 100,
+    },
+  ]);
 });

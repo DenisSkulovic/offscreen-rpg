@@ -2,7 +2,10 @@ import { FilesystemError } from '@mastra/core/workspace';
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import type { Fence } from '../writing/attempts/fence.js';
-import { recordRefusedMutation, type Invocation } from '../writing/tool-effects/records.js';
+import {
+  recordRefusedMutation,
+  type Invocation,
+} from '../writing/tool-effects/records.js';
 import { applyWorkingEdit } from './edit-files.js';
 import { EffectHeldError } from './receipts.js';
 import { appendRevision, pointFile } from './revisions.js';

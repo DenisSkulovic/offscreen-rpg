@@ -77,9 +77,12 @@ export interface BuildAdmissionInput {
 export function buildAdmission(input: BuildAdmissionInput): Admission {
   const policy = input.policy[input.purpose];
   if (
-    (input.livePermission === undefined) !== (input.liveAuthority === undefined)
+    (input.livePermission === undefined) !==
+    (input.liveAuthority === undefined)
   ) {
-    throw new Error('live admission requires permission and authority together');
+    throw new Error(
+      'live admission requires permission and authority together',
+    );
   }
   const resolved =
     input.livePermission === undefined
@@ -87,11 +90,7 @@ export function buildAdmission(input: BuildAdmissionInput): Admission {
           capMicrousd: policy.capMicrousd,
           maxPhysicalDispatches: policy.maxPhysicalDispatches,
         }
-      : effectiveLiveCaps(
-          input.liveAuthority!,
-          input.policy,
-          input.purpose,
-        );
+      : effectiveLiveCaps(input.liveAuthority!, input.policy, input.purpose);
   const admission: Admission = {
     version: 1,
     taskNamespace: TASK_NAMESPACE,
@@ -304,7 +303,8 @@ export function storyPlayTrustedContext(
 
       const validUntil =
         transport === 'live' && permission !== undefined
-          ? Date.parse(permission.expiresAt) < Date.parse(sponsorship!.expiresAt)
+          ? Date.parse(permission.expiresAt) <
+            Date.parse(sponsorship!.expiresAt)
             ? permission.expiresAt
             : sponsorship!.expiresAt
           : funding.validUntil;

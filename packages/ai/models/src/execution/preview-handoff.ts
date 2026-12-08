@@ -37,12 +37,17 @@ const timerSleep = (ms: number, signal: AbortSignal): Promise<boolean> =>
     );
   });
 
-export function createPreviewHandoff<C>(options: PreviewHandoffOptions<C>): PreviewHandoff<C> {
+export function createPreviewHandoff<C>(
+  options: PreviewHandoffOptions<C>,
+): PreviewHandoff<C> {
   const { maxChunks, maxBytes, publish, drainMs } = options;
   if (
-    !Number.isSafeInteger(maxChunks) || maxChunks <= 0 ||
-    !Number.isSafeInteger(maxBytes) || maxBytes <= 0 ||
-    !Number.isFinite(drainMs) || drainMs <= 0
+    !Number.isSafeInteger(maxChunks) ||
+    maxChunks <= 0 ||
+    !Number.isSafeInteger(maxBytes) ||
+    maxBytes <= 0 ||
+    !Number.isFinite(drainMs) ||
+    drainMs <= 0
   )
     throw new RangeError('invalid preview handoff options');
   const sleep = options.sleep ?? timerSleep;
@@ -92,8 +97,14 @@ export function createPreviewHandoff<C>(options: PreviewHandoffOptions<C>): Prev
       if (active !== undefined) {
         const timer = new AbortController();
         await Promise.race([
-          active.then(() => undefined, () => undefined),
-          sleep(drainMs, timer.signal).then(() => undefined, () => undefined),
+          active.then(
+            () => undefined,
+            () => undefined,
+          ),
+          sleep(drainMs, timer.signal).then(
+            () => undefined,
+            () => undefined,
+          ),
         ]);
         timer.abort();
       }

@@ -16,5 +16,8 @@ export async function parkWithHeartbeat(canary: string): Promise<void> {
 }
 
 export async function failWith(canary: string): Promise<void> {
-  throw ApplicationFailure.nonRetryable(`failure carries ${canary}`, 'CanaryFailure');
+  throw ApplicationFailure.nonRetryable(
+    `failure carries ${canary}`,
+    'CanaryFailure',
+  );
 }

@@ -6,9 +6,19 @@ import { bindLocalTool } from '../../../dist/tools/local-tool.js';
 const input = z.strictObject({ key: z.string().min(1).max(32) });
 const output = z.strictObject({ tool: z.string(), key: z.string() });
 
-export function readTool(name, description = `Synthetic read ${name}.`, counters) {
+export function readTool(
+  name,
+  description = `Synthetic read ${name}.`,
+  counters,
+) {
   return bindLocalTool(
-    { name, description, kind: 'read', inputSchema: input, outputSchema: output },
+    {
+      name,
+      description,
+      kind: 'read',
+      inputSchema: input,
+      outputSchema: output,
+    },
     async ({ key }) => {
       if (counters) counters[name] = (counters[name] ?? 0) + 1;
       return { tool: name, key };
@@ -26,16 +36,33 @@ export const ENV_REF = { id: 'catalog-env', version: '1.0.0' };
 export function createCatalogContributions(counters) {
   const base = {
     ref: BASE_REF,
-    tools: [{ binding: readTool('catalog_ping_v1', 'Synthetic base ping.', counters), version: '1.0.0' }],
+    tools: [
+      {
+        binding: readTool('catalog_ping_v1', 'Synthetic base ping.', counters),
+        version: '1.0.0',
+      },
+    ],
   };
   const tools = [];
   for (let g = 1; g <= 10; g += 1) {
     for (let t = 1; t <= 10; t += 1) {
       const name = groupToolName(g, t);
-      tools.push({ binding: readTool(name, `Synthetic read ${g}/${t}.`, counters), version: '1.0.0' });
+      tools.push({
+        binding: readTool(name, `Synthetic read ${g}/${t}.`, counters),
+        version: '1.0.0',
+      });
     }
   }
-  return [base, { ref: ENV_REF, tools, skills: [{ id: 'catalog-skill', version: '1.0.0', digest: 'a'.repeat(64) }] }];
+  return [
+    base,
+    {
+      ref: ENV_REF,
+      tools,
+      skills: [
+        { id: 'catalog-skill', version: '1.0.0', digest: 'a'.repeat(64) },
+      ],
+    },
+  ];
 }
 
 export function createCatalogDefinition(overrides = {}) {
@@ -49,11 +76,16 @@ export function createCatalogDefinition(overrides = {}) {
   };
 }
 
-export const createCatalogInput = (counters, definitionOverrides, task = { taskId: 'task-1' }) => ({
+export const createCatalogInput = (
+  counters,
+  definitionOverrides,
+  task = { taskId: 'task-1' },
+) => ({
   definition: createCatalogDefinition(definitionOverrides),
   admittedTask: task,
   contributions: createCatalogContributions(counters),
 });
 
 /** Ten tools of a group that is never contributed: negatives for allowlist narrowing. */
-export const unadmittedToolNames = () => Array.from({ length: 10 }, (_, t) => groupToolName(11, t + 1));
+export const unadmittedToolNames = () =>
+  Array.from({ length: 10 }, (_, t) => groupToolName(11, t + 1));

@@ -460,13 +460,10 @@ export async function defaultProfile(db: Db): Promise<DefaultProfileResult> {
     })
     .from(p)
     .innerJoin(r, headRevisionJoin(p))
-    .where(
-      and(eq(p.id, profileId), eq(p.builtinKey, DEFAULT_BUILTIN_KEY)),
-    )
+    .where(and(eq(p.id, profileId), eq(p.builtinKey, DEFAULT_BUILTIN_KEY)))
     .limit(1);
   if (!row || row.isArchived) return { status: 'unavailable' };
-  if (bodySha256(row.body) !== row.bodySha256)
-    return { status: 'unavailable' };
+  if (bodySha256(row.body) !== row.bodySha256) return { status: 'unavailable' };
   let creativeDefaults: WriterFacingSettingsV1 | null;
   try {
     creativeDefaults = creativeDefaultsOf(row.creativeDefaults);

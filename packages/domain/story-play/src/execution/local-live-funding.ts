@@ -72,7 +72,9 @@ export const storyLiveAuthorizationSchema = z.strictObject({
   sponsorship: sponsorshipSchema,
   spendingPermission: spendingPermissionSchema.optional(),
 });
-export type StoryLiveAuthorization = z.infer<typeof storyLiveAuthorizationSchema>;
+export type StoryLiveAuthorization = z.infer<
+  typeof storyLiveAuthorizationSchema
+>;
 export type LiveMissionKind = z.infer<typeof missionKind>;
 export type LiveSpendingPermission = NonNullable<
   StoryLiveAuthorization['spendingPermission']
@@ -164,7 +166,11 @@ function buildAuthority(
   ) {
     throw new Error('Invalid live authorization: sponsorship route');
   }
-  for (const purpose of ['initialization', 'opening', 'continuation'] as const) {
+  for (const purpose of [
+    'initialization',
+    'opening',
+    'continuation',
+  ] as const) {
     const phase = policy[purpose];
     if (
       phase.routeId !== sponsorship.routeId ||
@@ -190,7 +196,9 @@ function buildAuthority(
     permissionDigest,
     association(missionKey) {
       if (spendingPermission === undefined || permissionDigest === undefined) {
-        throw new Error('Invalid live authorization: spending permission unset');
+        throw new Error(
+          'Invalid live authorization: spending permission unset',
+        );
       }
       return {
         livePermissionId: spendingPermission.permissionId,
@@ -243,11 +251,12 @@ function sponsorshipFunding(
 export function readLocalLiveAuthority(
   env: Record<string, string | undefined>,
   policy: WriterAdmissionPolicy,
-): { funding: FundingPolicyProvider; authority: LocalLiveAuthority } | undefined {
+):
+  | { funding: FundingPolicyProvider; authority: LocalLiveAuthority }
+  | undefined {
   const parsed = envSchema.safeParse({
     ...env,
-    WRITER_ROUTE:
-      env.WRITER_ROUTE === undefined ? undefined : env.WRITER_ROUTE,
+    WRITER_ROUTE: env.WRITER_ROUTE === undefined ? undefined : env.WRITER_ROUTE,
   });
   if (!parsed.success) {
     const names = new Set(parsed.error.issues.map((issue) => issue.path[0]));
@@ -266,11 +275,7 @@ export function readLocalLiveAuthority(
   if (WRITER_ROUTE === undefined || WRITER_ROUTE.transport !== 'live') {
     throw new Error('Invalid live authorization: WRITER_ROUTE');
   }
-  const authority = buildAuthority(
-    authorization.data,
-    WRITER_ROUTE,
-    policy,
-  );
+  const authority = buildAuthority(authorization.data, WRITER_ROUTE, policy);
   return {
     funding: sponsorshipFunding(authorization.data.sponsorship),
     authority,
