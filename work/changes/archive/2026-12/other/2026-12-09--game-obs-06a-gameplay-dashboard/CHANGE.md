@@ -1,6 +1,6 @@
 # GAME-OBS-06A | HTTP and gameplay Grafana views
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main`. Independent review ACCEPT of `7248589ca2de2cc72236b05621c72f4158d5fa09`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main` at `724ec4319`. Independent review ACCEPT of `7248589ca2de2cc72236b05621c72f4158d5fa09`.
 
 ## Authority
 
