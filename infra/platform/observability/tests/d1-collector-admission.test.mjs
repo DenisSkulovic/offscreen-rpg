@@ -192,11 +192,38 @@ test('logs and metrics admit the three services; web logs stay dropped', () => {
       'resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"',
     ),
   );
-  assert.equal(
-    admission.metric_conditions.filter((line) => line.includes('service.name'))
-      .length,
-    1,
-    'metric rules do not differ between services',
+  const byService = admission.metric_conditions.filter((line) =>
+    line.includes('service.name'),
+  );
+  assert.equal(byService.length, 2);
+  assert.match(
+    byService[1],
+    /^scope\.name == "offscreen\.http" and \(resource\.attributes\["service\.name"\] != "game-api"/,
+    'only the request duration differs between services',
+  );
+});
+
+test('request duration values are bounded to what the API records', () => {
+  const source = read('apps/api/src/bootstrap/request-outcome.ts');
+  const methods = quoted(
+    only(source, /const METHODS = new Set\(\[([\s\S]*?)\]\)/),
+  );
+  const pattern = (key) =>
+    patterns(
+      entry(
+        admission.metric_conditions,
+        `scope.name == "offscreen.http" and (not IsString(datapoint.attributes["${key}"])`,
+      ),
+    )[0];
+  admitsExactly(
+    pattern('http.request.method'),
+    [...methods, '_OTHER'],
+    ['OTHER', 'PROPFIND', 'get'],
+  );
+  admitsExactly(
+    pattern('offscreen.http.outcome'),
+    ['completed', 'aborted'],
+    ['failed', ''],
   );
 });
 
