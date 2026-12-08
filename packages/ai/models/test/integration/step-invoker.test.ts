@@ -716,6 +716,39 @@ test('no unexpected network attempt happened', () => {
   assert.equal(unexpectedNetworkAttempts, 0);
 });
 
+test('live max_price routing is serialized on the prepared and sent wire', async () => {
+  const routing = {
+    ...ROUTING,
+    max_price: { prompt: 0.15, completion: 0.6, request: 0 },
+  };
+  const wires: Uint8Array[] = [];
+  const transport = await createTransport({
+    kind: 'scripted',
+    ...bounds,
+    script: async (wire) => {
+      wires.push(wire);
+      return streamedCompletion(completion('hi'));
+    },
+  });
+  const invoker = createStepInvoker({
+    transport,
+    model: MODEL,
+    routing,
+    caps: CAPS,
+    cleanupMs: 500,
+  });
+  const req = request();
+  const prepared = await invoker.prepareWire(req);
+  const body = JSON.parse(Buffer.from(prepared.bytes).toString('utf8'));
+  assert.deepEqual(body.provider, routing);
+  assert.equal(prepared.sha256, sha(prepared.bytes));
+  await invoker.invokeNative(req, ctx());
+  assert.equal(wires.length, 1);
+  const sent = JSON.parse(Buffer.from(wires[0]!).toString('utf8'));
+  assert.deepEqual(sent.provider, routing);
+  assert.deepEqual(Buffer.from(wires[0]!), Buffer.from(prepared.bytes));
+});
+
 test('createStepInvoker refuses routing that could fall back or retain data', async () => {
   const transport = await createTransport({
     kind: 'scripted',
@@ -729,6 +762,7 @@ test('createStepInvoker refuses routing that could fall back or retain data', as
     { ...ROUTING, only: [] },
     { ...ROUTING, require_parameters: false },
     { ...ROUTING, require_parameters: undefined },
+    { ...ROUTING, data_collection: 'allow' },
     { allow_fallbacks: false, zdr: true },
   ]) {
     assert.throws(

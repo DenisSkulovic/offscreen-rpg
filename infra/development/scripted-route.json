@@ -1,4 +1,5 @@
 {
+  "transport": "scripted",
   "routeId": "e2e-route",
   "routeVersion": "1",
   "providerId": "e2e-provider",

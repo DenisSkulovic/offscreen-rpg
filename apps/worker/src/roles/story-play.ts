@@ -12,6 +12,7 @@ import {
 import { S3ObjectStorage } from '@offscreen/object-storage';
 import {
   ensureReconcileSchedule,
+  openRouterProviderRouting,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
 import { createActivities } from '@offscreen/story-play/activities';
@@ -82,16 +83,20 @@ export async function createStoryPlayRole(
   const databaseConfig = databaseSettings();
   const transport = await transportFor(config);
   const route = config.WRITER_ROUTE;
+  const routing =
+    route.transport === 'live'
+      ? openRouterProviderRouting(route)
+      : {
+          only: [route.providerId],
+          allow_fallbacks: false,
+          require_parameters: true,
+          data_collection: 'deny',
+          zdr: true,
+        };
   const invoker = createStepInvoker({
     transport,
     model: route.modelId,
-    routing: {
-      only: [route.providerId],
-      allow_fallbacks: false,
-      require_parameters: true,
-      data_collection: 'deny',
-      zdr: true,
-    },
+    routing,
     caps: STREAM_CAPS,
   });
 

@@ -13,10 +13,17 @@ import {
   type CurrentFunding,
   type StoryPlayAuthorityDeps,
 } from '../../src/writing/usage.js';
+import { canonicalIntentJson, sha256Hex } from '../../src/commands/intent.js';
 import {
+  LIVE_OPENROUTER_CHAT_ENDPOINT,
+  microusdPerMillionTokensToUsd,
+  openRouterProviderRouting,
   writerAdmissionPolicy,
+  type LiveWriterRouteConfiguration,
+  type ScriptedWriterRouteConfiguration,
   type WriterRouteConfiguration,
 } from '../../src/writing/route-policy.js';
+import { buildStepQuote } from '../../src/writing/steps/binding.js';
 import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
 
 // Usage exports no schema subpath; load its built module beside the composition entry.
@@ -33,6 +40,7 @@ const usageSchemas = load(
 };
 
 const ROUTE: WriterRouteConfiguration = {
+  transport: 'scripted',
   routeId: 'route-a',
   routeVersion: 'v1',
   providerId: 'provider-a',
@@ -50,6 +58,31 @@ const ROUTE: WriterRouteConfiguration = {
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 };
 const POLICY = writerAdmissionPolicy(ROUTE);
+
+const LIVE_ROUTE: WriterRouteConfiguration = {
+  transport: 'live',
+  routeId: 'live-fixture',
+  routeVersion: '1',
+  providerId: 'openai',
+  modelId: 'openai/gpt-4o-mini',
+  issuer: 'openrouter',
+  billingNamespace: 'openrouter-live',
+  endpoint: LIVE_OPENROUTER_CHAT_ENDPOINT,
+  priceVersion: '2026-12-08',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '150000',
+    outputMicrousdPerMillionTokens: '600000',
+  },
+  maxInputTokensPerStep: 128_000,
+  maxOutputTokensPerStep: 8192,
+  maxPhysicalDispatches: 16,
+  capMicrousd: {
+    initialization: '300000',
+    opening: '250000',
+    continuation: '200000',
+  },
+};
+const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
 
 const STORY = '11111111-1111-4111-8111-111111111111';
 const ACCOUNT = '22222222-2222-4222-8222-222222222222';
@@ -193,7 +226,7 @@ async function check(
 }
 
 test('the price digest covers every price field and nothing else', () => {
-  const digest = (over: Partial<WriterRouteConfiguration>) =>
+  const digest = (over: Partial<ScriptedWriterRouteConfiguration>) =>
     writerAdmissionPolicy({ ...ROUTE, ...over }).opening.priceDigest;
   const base = digest({});
   for (const over of [
@@ -217,6 +250,117 @@ test('the price digest covers every price field and nothing else', () => {
   ])
     assert.notEqual(digest(over), base, JSON.stringify(over));
   assert.equal(digest({ issuer: 'other', maxPhysicalDispatches: 5 }), base);
+});
+
+test('explicit scripted transport keeps the historical price digest', () => {
+  const historical = sha256Hex(
+    canonicalIntentJson({
+      routeId: ROUTE.routeId,
+      routeVersion: ROUTE.routeVersion,
+      providerId: ROUTE.providerId,
+      modelId: ROUTE.modelId,
+      priceVersion: ROUTE.priceVersion,
+      unitPrices: ROUTE.unitPrices,
+    }),
+  );
+  assert.equal(POLICY.opening.priceDigest, historical);
+});
+
+test('live price digest covers material route fields', () => {
+  const digest = (
+    over: Partial<Omit<LiveWriterRouteConfiguration, 'transport'>>,
+  ) => writerAdmissionPolicy({ ...LIVE_ROUTE, ...over }).opening.priceDigest;
+  const base = digest({});
+  for (const over of [
+    { routeId: 'other-live' },
+    { priceVersion: 'next' },
+    { maxInputTokensPerStep: 127_999 },
+    { maxOutputTokensPerStep: 8191 },
+    {
+      unitPrices: {
+        ...LIVE_ROUTE.unitPrices,
+        outputMicrousdPerMillionTokens: '600001',
+      },
+    },
+    { capMicrousd: { ...LIVE_ROUTE.capMicrousd, opening: '250001' } },
+  ]) {
+    assert.notEqual(digest(over), base, JSON.stringify(over));
+  }
+});
+
+test('live routes refuse missing or invalid input token bounds', () => {
+  assert.throws(() =>
+    writerAdmissionPolicy({
+      ...LIVE_ROUTE,
+      maxInputTokensPerStep: 0,
+    } as WriterRouteConfiguration),
+  );
+  assert.throws(() =>
+    writerAdmissionPolicy({
+      ...LIVE_ROUTE,
+      maxInputTokensPerStep: 1.5,
+    } as unknown as WriterRouteConfiguration),
+  );
+  const { maxInputTokensPerStep: _omit, ...withoutInputCeiling } = LIVE_ROUTE;
+  assert.throws(() =>
+    writerAdmissionPolicy(
+      withoutInputCeiling as unknown as WriterRouteConfiguration,
+    ),
+  );
+  assert.throws(() =>
+    writerAdmissionPolicy({
+      ...LIVE_ROUTE,
+      endpoint: 'https://provider.invalid/v1/chat/completions',
+    }),
+  );
+});
+
+test('live quote uses native input ceiling and reduces for lower output caps', () => {
+  const quoteAtMax = buildStepQuote({
+    wire: { sha256: 'a'.repeat(64), size: 50 },
+    maxOutputTokens: LIVE_ROUTE.maxOutputTokensPerStep,
+    policy: LIVE_POLICY.opening,
+    executionInvocationId: ACTOR,
+    expiresAt: VALID_UNTIL,
+  });
+  assert.equal(quoteAtMax.boundMicrousd, '24116');
+  const smallerOutput = buildStepQuote({
+    wire: { sha256: 'a'.repeat(64), size: 50 },
+    maxOutputTokens: 100,
+    policy: LIVE_POLICY.opening,
+    executionInvocationId: ACTOR,
+    expiresAt: VALID_UNTIL,
+  });
+  assert.ok(BigInt(smallerOutput.boundMicrousd) < BigInt(quoteAtMax.boundMicrousd));
+  const inputMax = quoteAtMax.nativeUnitMaxima.find(
+    (unit) => unit.unit === 'input_tokens',
+  );
+  assert.equal(
+    inputMax?.state === 'known' && inputMax.maximum,
+    String(LIVE_ROUTE.maxInputTokensPerStep),
+  );
+});
+
+test('openRouter routing carries exact serialized native prices', () => {
+  const routing = openRouterProviderRouting(LIVE_ROUTE);
+  assert.deepEqual(routing.max_price, {
+    prompt: 0.15,
+    completion: 0.6,
+    request: 0,
+  });
+  assert.equal(
+    microusdPerMillionTokensToUsd(
+      LIVE_ROUTE.unitPrices.inputMicrousdPerMillionTokens,
+    ),
+    0.15,
+  );
+});
+
+test('unsafe microusd conversion refuses before dispatch', () => {
+  assert.throws(
+    () => microusdPerMillionTokensToUsd(String(Number.MAX_SAFE_INTEGER + 1)),
+    RangeError,
+  );
 });
 
 test('the route configuration is strict and has no default', () => {

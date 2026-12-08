@@ -273,13 +273,14 @@ function assertStrictRouting(routing: Readonly<Record<string, unknown>>): void {
   const strict =
     routing['allow_fallbacks'] === false &&
     routing['require_parameters'] === true &&
+    routing['data_collection'] === 'deny' &&
     routing['zdr'] === true &&
     Array.isArray(only) &&
     only.length > 0 &&
     only.every((item) => typeof item === 'string' && item.length > 0);
   if (!strict) {
     throw new TypeError(
-      'step invoker routing must set allow_fallbacks: false, require_parameters: true, zdr: true and a non-empty only list',
+      'step invoker routing must set allow_fallbacks: false, require_parameters: true, data_collection: deny, zdr: true and a non-empty only list',
     );
   }
 }

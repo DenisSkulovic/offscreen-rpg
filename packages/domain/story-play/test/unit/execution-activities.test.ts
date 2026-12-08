@@ -19,6 +19,10 @@ import { recordNotInvoked } from '../../src/writing/tool-effects/not-invoked.js'
 import { installPreviewPublisher } from '../../src/inspection/live/preview.js';
 import type { PreviewPublisher } from '../../src/writing/preview.js';
 import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
+import {
+  LIVE_OPENROUTER_CHAT_ENDPOINT,
+  writerAdmissionPolicy,
+} from '../../src/writing/route-policy.js';
 
 const calls = [{ toolCallId: 'c1', toolName: 'write_file', input: { a: 1 } }];
 const native = (cost: object) => ({
@@ -174,6 +178,30 @@ test('a step captures, reserves, authorizes, sends once and settles in order', a
     amountLexeme: '0.01',
     measurements: [],
   });
+});
+
+test('live writer policy carries the native input ceiling used when reserving a step', () => {
+  const live = writerAdmissionPolicy({
+    transport: 'live',
+    routeId: 'live',
+    routeVersion: '1',
+    providerId: 'openai',
+    modelId: 'openai/gpt-4o-mini',
+    issuer: 'issuer',
+    billingNamespace: 'billing',
+    endpoint: LIVE_OPENROUTER_CHAT_ENDPOINT,
+    priceVersion: 'p1',
+    unitPrices: {
+      inputMicrousdPerMillionTokens: '150000',
+      outputMicrousdPerMillionTokens: '600000',
+    },
+    maxInputTokensPerStep: 128_000,
+    maxOutputTokensPerStep: 8192,
+    maxPhysicalDispatches: 16,
+    capMicrousd: { initialization: '1', opening: '2', continuation: '3' },
+  });
+  assert.equal(live.opening.transport, 'live');
+  assert.equal(live.opening.maxInputTokensPerStep, 128_000);
 });
 
 test('only a development deployment with a preview transport publishes anything', async () => {

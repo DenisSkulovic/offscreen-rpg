@@ -99,6 +99,7 @@ const USAGE_TABLES = [
 ];
 
 export const ROUTE: WriterRouteConfiguration = {
+  transport: 'scripted',
   routeId: 'route-a',
   routeVersion: 'v1',
   providerId: 'provider-a',

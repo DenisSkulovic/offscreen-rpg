@@ -354,6 +354,7 @@ function releaseFake(
       id: operationId,
       actorId: usageAttemptId,
       laneId: 'lane',
+      transport: 'scripted',
       routeId: 'route',
       executionBinding: { executionInvocationId: operationId },
       runNamespace: run.namespace,
@@ -591,6 +592,7 @@ function moneyFake(world: Money = {}) {
 }
 
 const policy = writerAdmissionPolicy({
+  transport: 'scripted',
   routeId: 'route',
   routeVersion: 'v1',
   providerId: 'provider',

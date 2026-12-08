@@ -314,7 +314,9 @@ test('story settings are all absent or all valid', () => {
     PAYLOAD_CODEC_KEYS: JSON.stringify({
       current: { id: 'k', key: Buffer.alloc(32).toString('base64url') },
     }),
+    MODELS_TRANSPORT: 'scripted',
     WRITER_ROUTE: JSON.stringify({
+      transport: 'scripted',
       routeId: 'r',
       routeVersion: '1',
       providerId: 'p',
@@ -342,6 +344,46 @@ test('story settings are all absent or all valid', () => {
     );
     assert.throws(() => readStoryConfig({ [name]: full[name] }), /Invalid API/);
   }
+});
+
+test('story route transport must match MODELS_TRANSPORT', () => {
+  const ring = (name) => ({
+    current: { [name]: 'k', key: Buffer.alloc(32).toString('base64url') },
+    previous: [],
+  });
+  const base = {
+    STORY_QUOTE_KEYS: JSON.stringify(ring('kid')),
+    REDIS_URL: 'redis://127.0.0.1:6379',
+    STARTER_CONTENT_DIR: '/content',
+    TEMPORAL_ADDRESS: '127.0.0.1:7233',
+    TEMPORAL_NAMESPACE: 'default',
+    TEMPORAL_TASK_QUEUE: 'story-play',
+    PAYLOAD_CODEC_KEYS: JSON.stringify({
+      current: { id: 'k', key: Buffer.alloc(32).toString('base64url') },
+    }),
+    MODELS_TRANSPORT: 'live',
+    WRITER_ROUTE: JSON.stringify({
+      transport: 'scripted',
+      routeId: 'r',
+      routeVersion: '1',
+      providerId: 'p',
+      modelId: 'm',
+      issuer: 'i',
+      billingNamespace: 'b',
+      endpoint: 'https://provider.invalid/v1/chat/completions',
+      priceVersion: '1',
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '1',
+        outputMicrousdPerMillionTokens: '1',
+      },
+      maxPhysicalDispatches: 1,
+      maxOutputTokensPerStep: 65536,
+      capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+    }),
+    OBJECT_STORAGE_BUCKET: 'bucket',
+    OBJECT_STORAGE_REGION: 'region',
+  };
+  assert.throws(() => readStoryConfig(base), /MODELS_TRANSPORT/);
 });
 
 test('the stream session check fails once the opening session is gone', async () => {

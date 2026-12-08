@@ -31,6 +31,7 @@ const KEYS: QuoteKeyRing = {
   previous: [],
 };
 const POLICY = writerAdmissionPolicy({
+  transport: 'scripted',
   routeId: 'route-a',
   routeVersion: 'v1',
   providerId: 'provider-a',

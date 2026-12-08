@@ -16,6 +16,24 @@ const WRITER_POLICY_VERSION = '1.0.0';
 /** The version the writer composition binds its tools at. */
 const TOOL_BINDING_VERSION = '1.0.0';
 const MAX_MICROUSD = 9_223_372_036_854_775_807n;
+const MILLION_MICROUSD = 1_000_000n;
+
+/** Supported live OpenRouter chat completions entrypoint for the initial route. */
+export const LIVE_OPENROUTER_CHAT_ENDPOINT =
+  'https://openrouter.ai/api/v1/chat/completions';
+
+/** Fixed OpenRouter routing and billing restrictions for live transport (not configurable). */
+export const LIVE_PROVIDER_ROUTING_RESTRICTIONS = Object.freeze({
+  allow_fallbacks: false,
+  require_parameters: true,
+  data_collection: 'deny' as const,
+  zdr: true,
+  text_prompt_completion_billing_only: true,
+  no_request_priced_features: true,
+  no_paid_plugins: true,
+  no_server_tools: true,
+  no_byok: true,
+});
 
 const text = z.string().refine((value) => {
   const bytes = Buffer.byteLength(value, 'utf8');
@@ -26,8 +44,13 @@ const amount = z
   .regex(/^(0|[1-9][0-9]{0,18})$/)
   .refine((value) => BigInt(value) <= MAX_MICROUSD, 'out of bigint range');
 const cap = amount.refine((value) => value !== '0', 'a cap is positive');
+const safePositiveInt = z
+  .int()
+  .positive()
+  .max(Number.MAX_SAFE_INTEGER)
+  .describe('a positive safe integer');
 
-export const writerRouteConfigurationSchema = z.strictObject({
+const routeBase = z.strictObject({
   routeId: text,
   routeVersion: text,
   providerId: text,
@@ -48,14 +71,42 @@ export const writerRouteConfigurationSchema = z.strictObject({
     continuation: cap,
   }),
 });
+
+const scriptedWriterRouteSchema = routeBase.extend({
+  transport: z.literal('scripted'),
+});
+
+const liveWriterRouteSchema = routeBase
+  .extend({
+    transport: z.literal('live'),
+    maxInputTokensPerStep: safePositiveInt,
+  })
+  .superRefine((route, context) => {
+    if (route.endpoint !== LIVE_OPENROUTER_CHAT_ENDPOINT) {
+      context.addIssue({
+        code: 'custom',
+        path: ['endpoint'],
+        message: 'live route endpoint must be the OpenRouter chat completions URL',
+      });
+    }
+    if (route.providerId.length === 0) {
+      context.addIssue({ code: 'custom', path: ['providerId'] });
+    }
+  });
+
+export const writerRouteConfigurationSchema = z.discriminatedUnion('transport', [
+  scriptedWriterRouteSchema,
+  liveWriterRouteSchema,
+]);
 export type WriterRouteConfiguration = z.infer<
   typeof writerRouteConfigurationSchema
 >;
+export type ScriptedWriterRouteConfiguration = z.infer<
+  typeof scriptedWriterRouteSchema
+>;
+export type LiveWriterRouteConfiguration = z.infer<typeof liveWriterRouteSchema>;
 
-export interface WriterPurposePolicy extends Omit<
-  WriterRouteConfiguration,
-  'capMicrousd'
-> {
+type WriterPurposePolicyCommon = {
   readonly writerPolicyVersion: string;
   readonly toolBindingVersion: string;
   readonly maxSteps: number;
@@ -63,19 +114,71 @@ export interface WriterPurposePolicy extends Omit<
   readonly capMicrousd: string;
   /** Usage stores and compares this digest; it holds no price. */
   readonly priceDigest: string;
-}
+};
+
+export type ScriptedWriterPurposePolicy = Omit<
+  ScriptedWriterRouteConfiguration,
+  'capMicrousd'
+> &
+  WriterPurposePolicyCommon;
+
+export type LiveWriterPurposePolicy = Omit<
+  LiveWriterRouteConfiguration,
+  'capMicrousd'
+> &
+  WriterPurposePolicyCommon;
+
+export type WriterPurposePolicy =
+  | ScriptedWriterPurposePolicy
+  | LiveWriterPurposePolicy;
 
 export type WriterAdmissionPolicy = Readonly<
   Record<WriterPurpose, WriterPurposePolicy>
 >;
 
-/** Throws on an invalid route configuration. */
-export function writerAdmissionPolicy(
-  route: WriterRouteConfiguration,
-): WriterAdmissionPolicy {
-  const { capMicrousd, ...selected } =
-    writerRouteConfigurationSchema.parse(route);
-  const priceDigest = sha256Hex(
+/** Converts integer microusd-per-million-tokens to USD-per-million-tokens for OpenRouter `max_price`. */
+export function microusdPerMillionTokensToUsd(microusdPerMillion: string): number {
+  if (!/^(0|[1-9][0-9]{0,18})$/.test(microusdPerMillion)) {
+    throw new RangeError('microusd per million tokens must be a non-negative integer string');
+  }
+  const microusd = BigInt(microusdPerMillion);
+  if (microusd > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError('microusd per million tokens exceeds safe JSON integer range');
+  }
+  const asNumber = Number(microusd);
+  const usdPerMillion = asNumber / Number(MILLION_MICROUSD);
+  if (Math.round(usdPerMillion * Number(MILLION_MICROUSD)) !== asNumber) {
+    throw new RangeError(
+      'microusd per million tokens has no exact JSON decimal USD-per-million representation',
+    );
+  }
+  return usdPerMillion;
+}
+
+/** OpenRouter provider routing for a validated live route, including derived `max_price`. */
+export function openRouterProviderRouting(
+  route: LiveWriterRouteConfiguration,
+): Readonly<Record<string, unknown>> {
+  return Object.freeze({
+    only: Object.freeze([route.providerId]),
+    ...LIVE_PROVIDER_ROUTING_RESTRICTIONS,
+    max_price: Object.freeze({
+      prompt: microusdPerMillionTokensToUsd(
+        route.unitPrices.inputMicrousdPerMillionTokens,
+      ),
+      completion: microusdPerMillionTokensToUsd(
+        route.unitPrices.outputMicrousdPerMillionTokens,
+      ),
+      request: 0,
+    }),
+  });
+}
+
+function scriptedPriceDigest(
+  route: ScriptedWriterRouteConfiguration,
+): string {
+  const { capMicrousd: _caps, transport: _transport, ...selected } = route;
+  return sha256Hex(
     canonicalIntentJson({
       routeId: selected.routeId,
       routeVersion: selected.routeVersion,
@@ -85,6 +188,57 @@ export function writerAdmissionPolicy(
       unitPrices: selected.unitPrices,
     }),
   );
+}
+
+function livePriceDigest(route: LiveWriterRouteConfiguration): string {
+  return sha256Hex(
+    canonicalIntentJson({
+      transport: route.transport,
+      routeId: route.routeId,
+      routeVersion: route.routeVersion,
+      providerId: route.providerId,
+      modelId: route.modelId,
+      issuer: route.issuer,
+      billingNamespace: route.billingNamespace,
+      endpoint: route.endpoint,
+      priceVersion: route.priceVersion,
+      unitPrices: route.unitPrices,
+      maxInputTokensPerStep: route.maxInputTokensPerStep,
+      maxOutputTokensPerStep: route.maxOutputTokensPerStep,
+      maxPhysicalDispatches: route.maxPhysicalDispatches,
+      capMicrousd: route.capMicrousd,
+      routingRestrictions: LIVE_PROVIDER_ROUTING_RESTRICTIONS,
+    }),
+  );
+}
+
+/** Upper bound of input tokens reserved for a step quote under the validated route. */
+export function quoteInputTokenCeiling(
+  policy: WriterPurposePolicy,
+  wireBytes: number,
+): bigint {
+  if (policy.transport === 'live') {
+    return BigInt(policy.maxInputTokensPerStep);
+  }
+  return BigInt(wireBytes);
+}
+
+function priceDigestOf(route: WriterRouteConfiguration): string {
+  return route.transport === 'scripted'
+    ? scriptedPriceDigest(route)
+    : livePriceDigest(route);
+}
+
+/** Throws on an invalid route configuration. */
+export function writerAdmissionPolicy(
+  route: WriterRouteConfiguration,
+): WriterAdmissionPolicy {
+  const parsed = writerRouteConfigurationSchema.parse(route);
+  const { capMicrousd, ...selected } = parsed;
+  if (parsed.transport === 'live') {
+    openRouterProviderRouting(parsed);
+  }
+  const priceDigest = priceDigestOf(parsed);
   Object.freeze(selected.unitPrices);
   return Object.freeze(
     Object.fromEntries(
@@ -99,6 +253,6 @@ export function writerAdmissionPolicy(
           priceDigest,
         }),
       ]),
-    ) as Record<WriterPurpose, WriterPurposePolicy>,
+    ) as WriterAdmissionPolicy,
   );
 }
