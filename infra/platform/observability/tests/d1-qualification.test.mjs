@@ -2591,6 +2591,9 @@ test('the capture contract rejects any record outside the source schema', () => 
     [record({ body: { stringValue: 'raw GET /x' } }), 'capture-log-body'],
     [record({ severityText: 'warn' }), 'capture-log-severity'],
     [record({ traceId: 'ab' }), 'capture-log-record'],
+    [record({ traceId: 'a'.repeat(32) }), 'capture-log-record'],
+    [record({ spanId: 'b'.repeat(16) }), 'capture-log-record'],
+    [record({ flags: 1 }), 'capture-log-record'],
     [field('context', { stringValue: 'x' }), 'capture-log-field'],
     [field('err.name', { stringValue: 'x' }), 'capture-log-field'],
     [field('route', { stringValue: '/api/me' }), 'capture-log-field'],
@@ -2655,6 +2658,7 @@ test('the capture contract rejects any record outside the source schema', () => 
   }
 
   check(field('route', { stringValue: '/healthz/live' }));
+  check(record({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), flags: 1 }));
   for (const route of [undefined, '/healthz/ready']) {
     check({ http: [requestDuration(route)] });
   }
