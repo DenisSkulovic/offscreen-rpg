@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.0.0",
   "exports": {
-    "./typescript/base": "./typescript/base.json"
+    "./typescript/base": "./typescript/base.json",
+    "./typescript/node": "./typescript/node.json",
+    "./typescript/web": "./typescript/web.json"
   }
 }

@@ -78,13 +78,13 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 
 | Where                       | What to check                                                                                                   |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `Offscreen \| Overview`     | Last runtime sample age and backend scrape success (1 succeeded, 0 failed).                                     |
+| `Offscreen \| Overview`     | Last runtime sample age, backend scrape success (1 succeeded, 0 failed), and the [HTTP and gameplay panels](#http-and-gameplay-panels). |
 | `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU) and observed fresh heap (not RSS). Filter by `job` and `instance`. |
 | `Offscreen \| Telemetry`    | Metric points and log records per second at each pipeline stage. No exact loss figure.                          |
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
 | Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
 
-The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo is provisioned but empty: there are no application traces, HTTP metrics or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
 Two API warnings concern story play (`{service_name="game-api"} | severity_text="warn"`; neither carries a story, request or error field):
 
@@ -93,7 +93,24 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 | `story play attempt start failed; left to the reconciler` | The command was admitted, but the request could not start its Workflow. The Worker's reconciler retries; look for the Worker's `activity` records, and for `story play reconciliation of a row failed`. |
 | `redis connection error` | An API Redis connection failed. It repeats on every reconnect attempt, so count it as an outage in progress, not as separate faults. Live progress hints and previews may stop; reload to read the current state. |
 
-Held settlements and reconciliation, in Explore with Loki. **Not verified:** neither these queries against a running Loki nor delivery of the outcome, reason and count fields from a running Worker.
+### HTTP and gameplay panels
+
+The Overview dashboard counts and summarizes the log records in Loki. These are estimates: export is best-effort and Loki keeps 72 hours. They describe events that were observed, not what a story or settlement is now. **No data is unknown, not zero**, including on the 5xx and failure panels. Time buckets are at least one minute.
+
+| Panel | What it shows |
+| ----- | ------------- |
+| API request completions per interval | `request completed` and `request failed` records, one per request. `request exception` is not counted. |
+| API 5xx completions per interval | The same records with status 500 or higher. |
+| Observed request log latency p50 / p95 | Their `responseTime` in milliseconds. Long-lived connections such as streams are included. |
+| Worker activity duration p95 by activity | `durationMs` of `activity completed`; failed and cancelled executions are not included. |
+| Worker technical failures by activity | `activity failed`, counting each retry. |
+| Business outcomes reported per interval | `outcome` by activity, including `held` and `blocked`. |
+| Reconcile failed-row observations per interval | The sum of `failed` over reconcile passes, not a number of distinct rows. |
+| Recent held, refused, blocked and failed reconciliation records | The newest such records, at most 100 of each of the four kinds. |
+
+**Seen:** these queries against a throwaway pinned Loki holding synthetic records (2026-12-09). **Not verified:** the panels in a running Grafana, and the same queries over records from the running applications.
+
+Further queries for held settlements and reconciliation, in Explore with Loki. **Not verified:** neither these queries against a running Loki nor delivery of the outcome, reason and count fields from a running Worker.
 
 ```logql
 {service_name="game-worker"} |= "activity completed" | activity="closeFinance" | outcome="held"
