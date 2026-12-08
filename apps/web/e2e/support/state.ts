@@ -7,6 +7,8 @@ const VARIABLE = 'OFFSCREEN_E2E_STATE';
 
 export type StackState = Pick<
   Stack,
+  | 'profile'
+  | 'inspectors'
   | 'origin'
   | 'apiOrigin'
   | 'fixtureDatabaseUrl'
@@ -19,6 +21,8 @@ export type StackState = Pick<
 
 export function publishState(stack: Stack): void {
   const state: StackState = {
+    profile: stack.profile,
+    inspectors: stack.inspectors,
     origin: stack.origin,
     apiOrigin: stack.apiOrigin,
     fixtureDatabaseUrl: stack.fixtureDatabaseUrl,
