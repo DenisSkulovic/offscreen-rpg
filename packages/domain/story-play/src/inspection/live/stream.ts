@@ -70,6 +70,14 @@ export interface DevStream extends AsyncIterableIterator<DevEvent> {
 
 type Preview = Extract<DevEvent, { type: 'preview' }>;
 
+/** A read and audited page, held aside until its transaction commits. */
+interface PreparedPage {
+  readonly frames: readonly DevEvent[];
+  readonly cursor: DevCursor | null;
+  readonly attemptId: string | null;
+  readonly more: boolean;
+}
+
 function parseCursor(value: string | undefined): DevCursor | null {
   const match = value === undefined ? null : devCursorPattern.exec(value);
   return match
@@ -84,9 +92,10 @@ function parseCursor(value: string | undefined): DevCursor | null {
 /**
  * Subscribe, read an authorized snapshot and replay, then drain what arrived meanwhile. A refusal
  * here rejects (nothing has been sent); after that any refusal or read failure ends the stream
- * silently. Durable rows are read only when the consumer asks, and the session is verified before
- * each replay batch. A preview batch is authorized and
- * audited at the moment it is handed out, never when it is queued.
+ * silently. Durable rows are read only when the consumer asks. Each replay page is authorized and
+ * audited in one transaction and queued only after it commits; the session and designation are
+ * checked again before each queued snapshot or timeline frame is handed out. A preview batch is
+ * authorized and audited at the moment it is handed out, never when it is queued.
  */
 export async function openDevStream(
   deps: DevStreamDeps,
@@ -128,28 +137,34 @@ export async function openDevStream(
   const authorize = (tx: Tx) =>
     requireInspector(tx, deps.inspection, actor, storyId);
 
-  const replay = async (tx: Tx): Promise<void> => {
-    let page = await deps.readEvents(tx, storyId, cursor);
-    if (cursor && (!page || page.attemptId !== cursor.attemptId)) {
-      cursor = null;
-      reset = true;
+  /** Reads the next page and writes its audit row. Changes nothing the consumer can see. */
+  const preparePage = async (
+    tx: Tx,
+    purpose: string,
+  ): Promise<PreparedPage> => {
+    let from = cursor;
+    let restart = reset;
+    let page = await deps.readEvents(tx, storyId, from);
+    if (from && (!page || page.attemptId !== from.attemptId)) {
+      from = null;
+      restart = true;
       page = await deps.readEvents(tx, storyId, null);
     }
     if (!page) throw new Error('replay unavailable');
-    if (reset || page.attemptId !== shown) {
-      backlog.push({ type: 'snapshot', attemptId: page.attemptId });
-      shown = page.attemptId;
-      reset = false;
-    }
     const { attemptId } = page;
+    const frames: DevEvent[] = [];
+    if (restart || attemptId !== shown)
+      frames.push({ type: 'snapshot', attemptId });
+    let next = from;
+    let step = from?.step ?? 0;
+    let effect = from?.effect ?? 0;
+    const range = `${step}.${effect}`;
     if (attemptId !== null) {
-      let step = cursor?.step ?? 0;
-      let effect = cursor?.effect ?? 0;
       const add = (kind: 'step' | 'effect', data: DevRow): void => {
         if (kind === 'step') step = data.ordinal;
         else effect = data.ordinal;
-        cursor = { attemptId, step, effect };
-        backlog.push({
+        next = { attemptId, step, effect };
+        frames.push({
           type: 'timeline',
           id: `${attemptId}:${step}.${effect}`,
           kind,
@@ -159,6 +174,26 @@ export async function openDevStream(
       for (const row of page.steps) add('step', row);
       for (const row of page.effects) add('effect', row);
     }
+    await recordAccess(tx, {
+      actorUserId: actor.userId,
+      storyId,
+      ...(attemptId !== null && { attemptId }),
+      object: `${range}-${step}.${effect}`,
+      action: 'dev-stream-page',
+      purpose,
+      outcome: 'disclosed',
+      requestCorrelation: request.requestCorrelation,
+    });
+    return { frames, cursor: next, attemptId, more: page.more };
+  };
+
+  /** Only after the page's transaction has committed. */
+  const queuePage = (page: PreparedPage): void => {
+    if (closed) return;
+    backlog.push(...page.frames);
+    cursor = page.cursor;
+    shown = page.attemptId;
+    reset = false;
     if (page.more) dirty = true;
   };
 
@@ -215,20 +250,27 @@ export async function openDevStream(
     wake?.();
   };
 
+  /** A fresh session and designation check. A refusal or failure closes the stream. */
+  const stillAllowed = async (): Promise<boolean> => {
+    try {
+      if (await deps.verifySession()) await deps.db.transaction(authorize);
+      else close();
+    } catch {
+      close();
+    }
+    // `close` may have run while the check was awaited.
+    return !closed;
+  };
+
   /** The idle re-authorization, independent of whether the consumer is reading. */
   const heartbeat = async (): Promise<void> => {
     if (checking) return;
     checking = true;
-    try {
-      if (!(await deps.verifySession())) return close();
-      await deps.db.transaction(authorize);
+    if (await stillAllowed()) {
       beat = dirty = true;
       wake?.();
-    } catch {
-      close();
-    } finally {
-      checking = false;
     }
+    checking = false;
   };
 
   /** Audit commits before disclosure. `undefined` withholds the batch. */
@@ -276,7 +318,12 @@ export async function openDevStream(
   const pull = async (): Promise<DevEvent | undefined> => {
     while (!closed) {
       const queued = backlog.shift();
-      if (queued) return queued;
+      if (queued) {
+        const isPrivate =
+          queued.type === 'snapshot' || queued.type === 'timeline';
+        if (isPrivate && !(await stillAllowed())) continue;
+        return queued;
+      }
       if (beat) {
         beat = false;
         return { type: 'heartbeat' };
@@ -293,10 +340,11 @@ export async function openDevStream(
             close();
             continue;
           }
-          await deps.db.transaction(async (tx) => {
-            await authorize(tx);
-            await replay(tx);
+          const page = await deps.db.transaction(async (tx) => {
+            const { purpose } = await authorize(tx);
+            return preparePage(tx, purpose);
           });
+          queuePage(page);
         } catch {
           close();
         }
@@ -338,9 +386,9 @@ export async function openDevStream(
     });
     if (!preview) backlog.push({ type: 'preview-unavailable' });
     if (!(await deps.verifySession())) throw new AuthorityDenied();
-    await deps.db.transaction(async (tx) => {
+    const firstPage = await deps.db.transaction(async (tx) => {
       const { purpose } = await authorize(tx);
-      await replay(tx);
+      const page = await preparePage(tx, purpose);
       await recordAccess(tx, {
         actorUserId: actor.userId,
         storyId,
@@ -349,7 +397,9 @@ export async function openDevStream(
         outcome: 'disclosed',
         requestCorrelation: request.requestCorrelation,
       });
+      return page;
     });
+    queuePage(firstPage);
   } catch (error) {
     close();
     // Recorded in its own transaction, which the refusal does not roll back.

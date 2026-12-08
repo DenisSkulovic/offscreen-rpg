@@ -167,7 +167,7 @@ test('ready, snapshot, then rows; a reconnect replays only after its cursor', as
   ]);
   assert.deepEqual(
     h.state.audits.map((row) => row.action),
-    ['dev-stream-open'],
+    ['dev-stream-page', 'dev-stream-open'],
   );
   first.close();
   assert.equal(h.state.channels.size, 0);
@@ -273,8 +273,62 @@ test('revocation while a preview is queued closes without disclosing it', async 
   h.preview(0);
   h.state.designated = false;
   assert.equal((await stream.next()).done, true);
-  assert.equal(h.state.audits.length, 1);
+  assert.ok(!h.state.audits.some((row) => row.action === 'preview-batch'));
   assert.equal(h.state.channels.size, 0);
+});
+
+test('each later replay page is audited with its cursor range', async () => {
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 5);
+  h.state.steps.push(3);
+  h.send(hintChannel(STORY), '1');
+  await take(stream, 2);
+  assert.deepEqual(h.state.audits.at(-1), {
+    actorUserId: USER,
+    storyId: STORY,
+    attemptId: ATTEMPT,
+    object: '2.1-3.1',
+    action: 'dev-stream-page',
+    purpose: 'development-inspection',
+    outcome: 'disclosed',
+    requestCorrelation: 'req-1',
+  });
+});
+
+test('a later replay page that cannot be audited discloses nothing', async () => {
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 5);
+  h.state.auditDown = true;
+  h.state.steps.push(3);
+  h.send(hintChannel(STORY), '1');
+  assert.equal((await stream.next()).done, true);
+  assert.equal(h.state.channels.size, 0);
+});
+
+test('lost authority between queue and delivery discloses nothing and closes', async () => {
+  // After 1 frame a snapshot is queued next; after 3, timeline rows are.
+  for (const delivered of [1, 3]) {
+    for (const lost of ['designated', 'session'] as const) {
+      const h = harness();
+      const stream = await open(h);
+      await take(stream, delivered);
+      h.state[lost] = false;
+      assert.equal((await stream.next()).done, true, `${lost} ${delivered}`);
+      assert.equal((await stream.next()).done, true);
+      assert.equal(h.state.channels.size, 0);
+    }
+  }
+});
+
+test('a close while a queued frame is being authorized withholds it', async () => {
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 1);
+  const waiting = stream.next();
+  stream.close();
+  assert.equal((await waiting).done, true);
 });
 
 test('the idle heartbeat re-authorizes and ends a revoked stream', async (t) => {
