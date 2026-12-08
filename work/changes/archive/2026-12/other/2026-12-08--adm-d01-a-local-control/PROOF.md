@@ -36,7 +36,21 @@ Use existing package scripts; for new server package T01 mirrors AuthN/Usage bui
 
 On 2026-12-08 the owner wrote: "ADM-D01 A corrected source at 5749983a9291d471b81201caa048a60e29c61b33 is accepted for a non-final main source checkpoint." The accepted source was merged into main `680a87cf9` (after LIVE-ACTIVATE-01) as `03d12e8f9`. One conflict, the usage line in `scripts/dev-actions.sh`; both commands kept. No migration collision: the audit migration stays `0016`.
 
-The owner twice asked for the focused corrective confirmation receipt of `5749983a9` to be persisted. No file reached the agent either time, so none is recorded here and this packet claims no independent verdict.
+## Final acceptance
+
+On 2026-12-08 the owner wrote: "I accept ADM-D01 A for final closure within its ratified local-development scope." The owner authorized merging the qualification into main, pushing and archiving; no new production authorization or provider-spending permission.
+
+The original confirmation attachment for `5749983a9` never reached the agent. The owner reissued the reviewer receipt in chat. It is an independently authored compact reissue, not the byte-identical missing attachment, and reads:
+
+> The ChatGPT reviewer inspected d366255a5 and returned REVISE, retain implementation, with ADM-BR-H01 as the sole High finding. Focused corrective confirmation of 5749983a9291d471b81201caa048a60e29c61b33 subsequently returned ACCEPT for a non-final source checkpoint. H01 was resolved through actual runtime principal and privilege checks; M01, M02, M03 and M06 were corrected or improved. M04 remained qualification work and M05 documented technical debt.
+>
+> Final qualification acceptance now refers to tested revision 08c1ce8780f1daacbef4b23fdadf256bee04da79 and qualification record 3c8c54068998bc15478beedafbe9d7ff4ca1c620. ChatGPT verified the published revision boundaries, qualification test source, recorded results and newer Models changes on main. No Critical or High finding remains in the selected Admin scope. Test execution is coordinator evidence, not independently rerun by ChatGPT.
+>
+> This is an independently authored, compact reissue of the earlier confirmation and the final acceptance recommendation. It is not the byte-identical missing attachment. Preserve the actual design and plan review exceptions.
+
+The exceptions stand: the focused design re-review and the packet-readiness review were waived by the owner and never passed ([CHANGE](CHANGE.md)).
+
+The closing merge adds main `fbba2ada6` (Models and Story Play) to the tested source. On that merged tree, build and typecheck of API and Web with their dependencies passed (47 of 47 tasks), as did the unit tests of Models 143, Story Play 353, Usage 97, Admin 31, admin-web 37 and API 80. The end-to-end and native suites were not rerun.
 
 ## Owner-reported operational smoke
 
@@ -88,7 +102,7 @@ The platform rule and the lane hold facts scan all history sequentially; account
 
 ## Open findings
 
-No Critical or High. None was corrected; each needs the owner or the named lane.
+No Critical or High. None was corrected. Their current statement is kept in the [Usage](../../../../../../packages/commerce/usage/README.md#local-account-administration) and [Admin](../../../../../../packages/domain/admin/README.md#limits) READMEs; the read evidence is also with [USG-D01 E2](../../../../../designs/open/usage/E2-INVESTIGATION.md).
 
 | Severity | Finding | Owner |
 | --- | --- | --- |
