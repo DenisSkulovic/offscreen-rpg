@@ -2,11 +2,13 @@ import { STATUS_CODES } from 'node:http';
 import {
   Catch,
   HttpException,
-  Logger,
+  Logger as NestCommonLogger,
   type ArgumentsHost,
+  type HttpServer,
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Logger } from '@offscreen/observability';
 import { AuditUnavailable } from '@offscreen/story-play/inspection';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { PlayerStreamLimitError } from '@offscreen/story-play/progress';
@@ -20,6 +22,10 @@ import {
 } from './refusal-codes.js';
 
 type Problem = Readonly<{ status: number; code: RefusalCode }>;
+
+/** The form of the id `requestLogging` generates; any other value is not logged. */
+const REQUEST_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const BY_STATUS: Partial<Record<number, RefusalCode>> = {
   401: 'unauthenticated',
@@ -89,18 +95,24 @@ function classify(exception: unknown): Problem {
  */
 @Catch()
 export class ProblemDetailsFilter extends BaseExceptionFilter {
-  private readonly logger = new Logger('ProblemDetails');
+  private readonly fallbackLogger = new NestCommonLogger('ProblemDetails');
+
+  constructor(
+    applicationRef: HttpServer,
+    private readonly logger?: Logger,
+  ) {
+    super(applicationRef);
+  }
 
   override catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
-    if (!http.getRequest<Request>().originalUrl.startsWith('/api/')) {
+    const request = http.getRequest<Request>();
+    if (!request.originalUrl.startsWith('/api/')) {
       super.catch(exception, host);
       return;
     }
     const problem = classify(exception);
-    if (problem.code === 'internal_error') {
-      this.logger.error('unhandled request error');
-    }
+    this.logServerFailure(problem, request.id);
     const response = http.getResponse<Response>();
     // A stream already under way closes with no diagnostic payload.
     if (response.headersSent) {
@@ -126,5 +138,28 @@ export class ProblemDetailsFilter extends BaseExceptionFilter {
             }),
         }),
       );
+  }
+
+  /** Records a 5xx by its classification only; nothing from the error or the request. */
+  private logServerFailure(
+    { code, status }: Problem,
+    requestId: unknown,
+  ): void {
+    if (!this.logger) {
+      if (code === 'internal_error') {
+        this.fallbackLogger.error('unhandled request error');
+      }
+      return;
+    }
+    if (status < 500) return;
+    this.logger.error(
+      {
+        code,
+        status,
+        ...(typeof requestId === 'string' &&
+          REQUEST_ID.test(requestId) && { requestId }),
+      },
+      'request exception',
+    );
   }
 }

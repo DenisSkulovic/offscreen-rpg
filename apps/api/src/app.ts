@@ -72,6 +72,7 @@ export async function createApp(
     configureHttp(app, {
       origin,
       auth,
+      logger: options.logger,
     });
     return app;
   } catch (error) {
