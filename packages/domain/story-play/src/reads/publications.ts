@@ -5,7 +5,7 @@ import { story } from '@offscreen/stories/db';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
-import { storyPublication } from '../db/tables.js';
+import { storyPublication } from '../db/tables/index.js';
 import {
   PUBLICATIONS_PAGE_MAX,
   publicationSequenceSchema,
@@ -13,7 +13,7 @@ import {
   type Publication,
   type PublicationPage,
 } from '../schemas/publications.js';
-import { offeredIntentionsSchema } from '../writer/proposal.js';
+import { offeredIntentionsSchema } from '../publication/proposal.js';
 
 /*
  * The Journal reads (FSX §4): committed passages only, never the foundation, and nothing of a

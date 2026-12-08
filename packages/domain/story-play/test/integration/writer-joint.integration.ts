@@ -1,8 +1,8 @@
 // WVW-09 T01 joint provider-free qualification (Scenarios A and B and the CHANGE assertions).
 // One disposable PostgreSQL cluster (DB_TEST_ADMIN_URL), serial, no egress: a fetch guard fails any
 // test in which a step reached a provider or the network. The scripted model acts only through
-// `runWriterTurn` and the real bindings; admissions go through `admitInTransaction` and publications
-// through the internal bodies by relative import (PD-2). Nothing is activated.
+// `runWriterTurn` and the real bindings; admissions are seeded (the funded commands have their own
+// suites) and publications go through the internal bodies by relative import (PD-2). Nothing is activated.
 // Tests share the Scenario A story and run in file order.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -12,8 +12,8 @@ import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { Client } from 'pg';
 import { AuthorityDenied } from '@offscreen/stories';
 import { publishSkill, skillSourceFor } from '@offscreen/storyteller';
-import { eraseContent } from '../../src/content/content.js';
-import { resolveWorkingEffect } from '../../src/working/resolve.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { preparedRelease, THREE_INTENTIONS } from '../fixtures/prepared-release.js';
 import {
@@ -29,10 +29,9 @@ import {
   proposals,
   commitPreparedOpening,
   publishSealed,
-  readArchive,
   readArchiveDocument,
+  readArchiveDocuments,
   readDocumentHistory,
-  readArchiveEntry,
   storyCollectionId,
   removeFetchGuard,
   runScripted,
@@ -42,20 +41,17 @@ import {
 } from '../fixtures/scripted-writer.js';
 import {
   addMember,
-  admit,
-  admitted,
   alice,
   bob,
   carol,
   key,
-  launchCommand,
   newBaseCollection,
-  retryCommand,
-  setAttemptStatus,
-  storyInput,
+  seedNextAdmission,
+  seedStory,
   withMigrator,
 } from '../fixtures/rows.js';
-import { insertAdmission, seedFoundation } from '../fixtures/publication.js';
+import { listPublications } from '../../src/reads/publications.js';
+import { insertAdmission } from '../fixtures/publication.js';
 
 let fx: StoryPlayFixture;
 let admin: Client;
@@ -238,16 +234,11 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   assert.equal(skill.status, 'published');
   if (skill.status !== 'published') return;
   const pin = await profileWithSkills(fx.runtime, alice.userId, [skill.skillVersionId], key());
-  const launched = await admitted(
-    fx.runtime,
-    launchCommand(alice, pin, {
-      openingPolicy: 'hold',
-      story: {
-        ...storyInput(pin),
-        references: [{ collectionId: lore.collectionId, edition: lore.edition }],
-      },
-    }),
-  );
+  const launched = await seedStory(fx, {
+    pin,
+    openingPolicy: 'hold',
+    references: [{ collectionId: lore.collectionId, edition: lore.edition }],
+  });
   A.storyId = launched.storyId;
   A.admissionId = launched.admissionId;
   const admission = (
@@ -340,15 +331,8 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   assert.notEqual(late.outcome.kind, 'ok');
 });
 
-test('Scenario A / opening-start admits the opening; passage ordinal 1 publishes at sequence 2', async () => {
-  const opened = await admitted(fx.runtime, {
-    kind: 'opening-start',
-    actor: alice,
-    commandKey: key(),
-    storyId: A.storyId,
-    terms: {},
-  });
-  assert.ok(opened.attemptId);
+test('Scenario A / opening: passage ordinal 1 publishes at sequence 2', async () => {
+  const opened = await seedNextAdmission(fx, A.storyId);
   const row = (await q('select purpose, base_sequence, base_kind from story_play_admission where id = $1', [opened.admissionId]))[0];
   assert.deepEqual([row.purpose, row.base_sequence, row.base_kind], ['opening', 1, 'foundation']);
   const started = await startAttempt(fx, opened);
@@ -388,15 +372,7 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
   const before = beforeRows[0].document_id;
   assert.equal(typeof before, 'string');
   assert.ok(before.length > 0);
-  const chosen = await admitted(fx.runtime, {
-    kind: 'decision',
-    actor: alice,
-    commandKey: key(),
-    storyId: A.storyId,
-    expectedPublicationId: A.passageIds[0]!,
-    optionOrdinal: 1,
-    terms: {},
-  });
+  const chosen = await seedNextAdmission(fx, A.storyId, 1);
   const adm = (await q('select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1', [chosen.admissionId]))[0];
   assert.deepEqual([adm.purpose, adm.base_sequence, adm.base_kind, adm.chosen_option_ordinal], ['continuation', 2, 'passage', 1]);
   const started = await startAttempt(fx, chosen);
@@ -468,15 +444,7 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
 });
 
 test('Scenario A / continuation 2: draft read, published-passage refusal, recoverable refusals, mixed batch executes nothing; sequence 4', async () => {
-  const chosen = await admitted(fx.runtime, {
-    kind: 'decision',
-    actor: alice,
-    commandKey: key(),
-    storyId: A.storyId,
-    expectedPublicationId: A.passageIds[1]!,
-    optionOrdinal: 0,
-    terms: {},
-  });
+  const chosen = await seedNextAdmission(fx, A.storyId, 0);
   const started = await startAttempt(fx, chosen);
   A.attempts.push(started);
   const mission = await composeFor(fx.runtime, started);
@@ -530,15 +498,7 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
 });
 
 test('Scenario A / continuation 3: remove and recreate a path, discard, lost seal acknowledgement, publication replay; sequence 5', async () => {
-  const chosen = await admitted(fx.runtime, {
-    kind: 'decision',
-    actor: alice,
-    commandKey: key(),
-    storyId: A.storyId,
-    expectedPublicationId: A.passageIds[2]!,
-    optionOrdinal: 2,
-    terms: {},
-  });
+  const chosen = await seedNextAdmission(fx, A.storyId, 2);
   const started = await startAttempt(fx, chosen);
   A.attempts.push(started);
   const mission = await composeFor(fx.runtime, started);
@@ -599,25 +559,9 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   assert.notEqual(recreated.document_id, originalId);
 });
 
-test('Failure identity: failed_known then retry gives a new attempt on the same admission; a held attempt blocks the retry', async () => {
+test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, then a continuation sits at base 1', async () => {
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const l = await admitted(fx.runtime, launchCommand(alice, pin, {}));
-  await setAttemptStatus(fx, l.attemptId!, 'failed_known');
-  const retried = await admitted(fx.runtime, retryCommand(alice, l));
-  assert.equal(retried.admissionId, l.admissionId);
-  assert.notEqual(retried.attemptId, l.attemptId);
-  assert.equal((await q('select ordinal from story_play_attempt where id = $1', [retried.attemptId]))[0].ordinal, 2);
-  await setAttemptStatus(fx, retried.attemptId!, 'held');
-  const blocked = await admit(fx.runtime, retryCommand(alice, l));
-  assert.equal(blocked.kind, 'not-retryable');
-});
-
-test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, then a decision admits a continuation at base 1', async () => {
-  const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const launched = await admitted(
-    fx.runtime,
-    launchCommand(alice, pin, { purpose: 'prepared-opening', openingPolicy: undefined }),
-  );
+  const launched = await seedStory(fx, { pin, purpose: 'prepared-opening' });
   assert.equal(launched.attemptId, null);
   const release = preparedRelease();
   const collectionId = await storyCollectionId(fx, launched.storyId);
@@ -640,18 +584,15 @@ test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, t
   const rel = (await q('select prepared_release_key, prepared_release_version, prepared_release_digest from story_publication where id = $1', [p.id]))[0];
   assert.deepEqual([rel.prepared_release_key, rel.prepared_release_version, rel.prepared_release_digest], [release.key, release.version, release.digest]);
 
-  const next = await admitted(fx.runtime, {
-    kind: 'decision', actor: alice, commandKey: key(), storyId: launched.storyId,
-    expectedPublicationId: p.id, optionOrdinal: 1, terms: {},
-  });
+  const next = await seedNextAdmission(fx, launched.storyId, 1);
   const adm = (await q('select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1', [next.admissionId]))[0];
   assert.deepEqual([adm.purpose, adm.base_sequence, adm.base_kind, adm.chosen_option_ordinal], ['continuation', 1, 'passage', 1]);
 });
 
-test('Lifecycle refusals: shapes, intentions, opening slot, opening policy, composite FKs', async () => {
+test('Lifecycle refusals: shapes, intentions, composite FKs', async () => {
   // an initialization admission with a non-NULL base_kind is refused by the schema
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const l = await admitted(fx.runtime, launchCommand(alice, pin, { openingPolicy: 'hold' }));
+  const l = await seedStory(fx, { pin, openingPolicy: 'hold' });
   await assert.rejects(
     withMigrator(fx, (c) => insertAdmission(c, l.admissionId, { purpose: 'initialization', baseSequence: 0, baseKind: 'foundation' })),
   );
@@ -666,7 +607,7 @@ test('Lifecycle refusals: shapes, intentions, opening slot, opening policy, comp
   assert.equal(withPassage.outcome.kind, 'recoverable');
   assert.equal(await statusOf(started.attemptId), 'running');
   // an authored release without intentions is refused before anything is written
-  const pre = await admitted(fx.runtime, launchCommand(alice, pin, { purpose: 'prepared-opening', openingPolicy: undefined }));
+  const pre = await seedStory(fx, { pin, purpose: 'prepared-opening' });
   const preCollectionId = await storyCollectionId(fx, pre.storyId);
   await assert.rejects(
     fx.runtime.transaction((tx) =>
@@ -680,17 +621,6 @@ test('Lifecycle refusals: shapes, intentions, opening slot, opening policy, comp
     ),
   );
   assert.equal((await pubs(pre.storyId)).length, 0);
-  // an opening-start under `continue` with no opening_block is refused
-  const c = await seedFoundation(fx, admin, { openingPolicy: 'continue' });
-  const refused = await admit(fx.runtime, { kind: 'opening-start', actor: alice, commandKey: key(), storyId: c.storyId, terms: {} });
-  assert.deepEqual(refused, { kind: 'refused', reason: 'opening-not-held' });
-  // the opening slot is unique: of two concurrent opening commands exactly one admits
-  const h = await seedFoundation(fx, admin, { openingPolicy: 'hold' });
-  const both = await Promise.all(
-    [0, 1].map(() => admit(fx.runtime, { kind: 'opening-start', actor: alice, commandKey: key(), storyId: h.storyId, terms: {} })),
-  );
-  assert.deepEqual(both.map((r) => r.kind).sort(), ['admitted', 'refused']);
-  assert.equal((await q(`select count(*)::int as n from story_play_admission where story_id = $1 and purpose = 'opening'`, [h.storyId]))[0].n, 1);
   // composite FKs hold on every publication row
   const bad = await q(
     `select p.id from story_publication p
@@ -703,29 +633,20 @@ test('Lifecycle refusals: shapes, intentions, opening slot, opening policy, comp
   assert.deepEqual(invalid, []);
 });
 
-test('Commands: an identical launch replays one story; a different intent under the same key conflicts', async () => {
-  const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const cmd = launchCommand(alice, pin, { openingPolicy: 'hold' });
-  const first = await admit(fx.runtime, cmd);
-  const second = await admit(fx.runtime, cmd);
-  assert.equal(first.kind, 'admitted');
-  assert.equal(second.kind, 'replayed');
-  assert.equal((first as { storyId: string }).storyId, (second as { storyId: string }).storyId);
-  assert.equal((await q('select count(*)::int as n from story_play_admission where story_id = $1', [(first as { storyId: string }).storyId]))[0].n, 1);
-  const other = await admit(fx.runtime, { ...cmd, story: { ...cmd.story, direction: 'Begin at dusk.' } } as never);
-  assert.equal(other.kind, 'operation-conflict');
-});
-
 test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play reads; non-member and removed member are refused', async () => {
   await addMember(fx, A.storyId, bob.userId, [false, true, false]);
   await addMember(fx, A.storyId, 'dave', [false, true, true]);
   await withMigrator(fx, (c) => c.query(`delete from story_member where story_id = $1 and user_id = 'dave'`, [A.storyId]));
-  const archive = await readArchive(fx.runtime, bob, { storyId: A.storyId });
-  assert.ok(archive, 'a reader without can_play is allowed (R1-5)');
+  const archive = await listPublications(fx.runtime, bob, { storyId: A.storyId });
+  assert.equal(archive.kind, 'ok', 'a reader without can_play is allowed (R1-5)');
   const all = await pubs(A.storyId);
-  const foundation = await readArchiveEntry(fx.runtime, bob, { storyId: A.storyId, sequence: 1 });
-  assert.match(JSON.stringify(foundation), /foundation/);
-  assert.match(JSON.stringify(foundation), /generated/);
+  assert.deepEqual([all[0].kind, all[0].provenance], ['foundation', 'generated']);
+  const foundation = await readArchiveDocuments(fx.runtime, bob, {
+    storyId: A.storyId,
+    publicationId: all[0].id,
+  });
+  assert.ok(foundation.kind === 'ok');
+  assert.equal(foundation.edition, all[0].collection_edition);
   // history keeps each version of the edited document
   const docA = (await q(`select d.document_id, d.version_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%characters/a.md'`, [all[2].id]))[0];
   const exact = await readArchiveDocument(fx.runtime, bob, {
@@ -742,12 +663,17 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
   });
   assert.ok(JSON.stringify(history).length > 0);
   for (const actor of [carol, { userId: 'dave' }]) {
-    await assert.rejects(readArchive(fx.runtime, actor, { storyId: A.storyId }), AuthorityDenied);
-    await assert.rejects(readArchiveEntry(fx.runtime, actor, { storyId: A.storyId, sequence: 1 }), AuthorityDenied);
+    await assert.rejects(listPublications(fx.runtime, actor, { storyId: A.storyId }), AuthorityDenied);
+    await assert.rejects(readArchiveDocuments(fx.runtime, actor, { storyId: A.storyId, publicationId: all[0].id }), AuthorityDenied);
   }
-  // no working, scratch, draft, receipt or adopted-source content is reachable: the archive text never contains them
-  const everything = JSON.stringify(archive);
-  assert.doesNotMatch(everything, /Maybe the flood comes early|late/);
+  // no working, scratch, draft, receipt or adopted-source content is reachable: not in the player's
+  // passages, and not as a document of any publication
+  assert.doesNotMatch(JSON.stringify(archive), /Maybe the flood comes early|late/);
+  for (const publication of all) {
+    const listed = await readArchiveDocuments(fx.runtime, bob, { storyId: A.storyId, publicationId: publication.id });
+    assert.ok(listed.kind === 'ok');
+    for (const d of listed.items) assert.doesNotMatch(d.path, /scratch|idea|never|late|extra/);
+  }
 });
 
 test('CAM-Q5: at-hand rows per publication drop scratch and unselected files and keep the adoption scope', async () => {
@@ -769,7 +695,7 @@ test('CAM-Q5: at-hand rows per publication drop scratch and unselected files and
 
 test('Concurrency: two concurrent publications of one admission return one publication; a revocation racing a read is ordered', async () => {
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const l = await admitted(fx.runtime, launchCommand(alice, pin, { openingPolicy: 'hold' }));
+  const l = await seedStory(fx, { pin, openingPolicy: 'hold' });
   const started = await startAttempt(fx, l);
   const mission = await composeFor(fx.runtime, started);
   const run = await runScripted(mission, [
@@ -795,12 +721,12 @@ test('Concurrency: two concurrent publications of one admission return one publi
   const reader = 'racer';
   await addMember(fx, l.storyId, reader, [false, true, false]);
   const reads = Array.from({ length: 8 }, () =>
-    readArchive(fx.runtime, { userId: reader }, { storyId: l.storyId }).then(() => 'ok' as const, (e: unknown) => (e instanceof AuthorityDenied ? ('denied' as const) : Promise.reject(e))),
+    readArchiveDocuments(fx.runtime, { userId: reader }, { storyId: l.storyId }).then(() => 'ok' as const, (e: unknown) => (e instanceof AuthorityDenied ? ('denied' as const) : Promise.reject(e))),
   );
   await withMigrator(fx, (c) => c.query(`delete from story_member where story_id = $1 and user_id = $2`, [l.storyId, reader]));
   const outcomes = await Promise.all(reads);
   assert.ok(outcomes.every((o) => o === 'ok' || o === 'denied'));
-  await assert.rejects(readArchive(fx.runtime, { userId: reader }, { storyId: l.storyId }), AuthorityDenied);
+  await assert.rejects(readArchiveDocuments(fx.runtime, { userId: reader }, { storyId: l.storyId }), AuthorityDenied);
 });
 
 test('Evidence and erasure: every mutation has a revision and an effect row; erasing a sealed body before publication refuses it; eraseContent on a draft reads as erased', async () => {
@@ -812,7 +738,7 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
   }
   // erase a sealed body before publication: publication refuses with nothing written
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const l = await admitted(fx.runtime, launchCommand(alice, pin, { openingPolicy: 'hold' }));
+  const l = await seedStory(fx, { pin, openingPolicy: 'hold' });
   const started = await startAttempt(fx, l);
   const mission = await composeFor(fx.runtime, started);
   const run = await runScripted(mission, [
@@ -836,7 +762,7 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
 
 test('Grep safety: a polynomial pattern over /story returns incomplete deadline within the deadline plus slack, and the event loop stays responsive', async () => {
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
-  const l = await admitted(fx.runtime, launchCommand(alice, pin, { openingPolicy: 'hold' }));
+  const l = await seedStory(fx, { pin, openingPolicy: 'hold' });
   const started = await startAttempt(fx, l);
   const mission = await composeFor(fx.runtime, started);
   const sig = new AbortController().signal;
@@ -864,21 +790,21 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
 
 test('Export safety: exports cannot reach the publication or admission bodies; no non-test importer; commitManagedEdition stays in publication/', async () => {
   const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../../package.json'), 'utf8')) as { exports: Record<string, unknown> };
-  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './admission', './db', './progress', './reads', './schemas']);
-  // `./admission` publishes composers and status reads, never the admission or publication bodies.
-  const admission = Object.keys(await import('../../src/admission/index.js'));
-  for (const name of ['commitPublication', 'publishGenerated', 'admitInTransaction', 'persistAdmission', 'insertFundedAttempt'])
-    assert.ok(!admission.includes(name), `${name} exported by ./admission`);
+  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './activities', './commands', './db', './execution', './inspection', './progress', './reads', './schemas', './workflows']);
+  // `./commands` publishes composers and status reads, never the admission or publication bodies.
+  const commands = Object.keys(await import('../../src/commands/index.js'));
+  for (const name of ['commitPublication', 'publishGenerated', 'persistAdmission', 'insertFundedAttempt'])
+    assert.ok(!commands.includes(name), `${name} exported by ./commands`);
   const root = resolve(__dirname, '../../../../../..');
   const indexText = readFileSync(resolve(root, 'packages/domain/story-play/src/index.ts'), 'utf8');
-  for (const name of ['commitPublication', 'publishGenerated', 'commitPreparedOpening', 'prepareAuthored', 'admitInTransaction'])
+  for (const name of ['commitPublication', 'publishGenerated', 'commitPreparedOpening', 'prepareAuthored'])
     assert.ok(!new RegExp(`\\b${name}\\b`).test(indexText.replace(/\/\/.*$/gm, '')), `${name} exported`);
-  // The public values are the archive reads and the two verified prepared-release entries.
+  // The public values are the archive reads, the two verified prepared-release entries and the deployment schema.
   assert.deepEqual(Object.keys(await import('../../src/index.js')).filter((name) => name !== '__esModule' && name !== 'default' && name !== 'module.exports').sort(), [
+    'offscreenDeploymentSchema',
     'publishPreparedOpening',
-    'readArchive',
     'readArchiveDocument',
-    'readArchiveEntry',
+    'readArchiveDocuments',
     'readDocumentHistory',
     'verifyPreparedRelease',
   ]);
@@ -899,7 +825,7 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
     const text = readFileSync(f, 'utf8');
     // Only the HTTP host and the Worker may compose admissions.
     const hosts = [resolve(root, 'apps/api/src'), resolve(root, 'apps/worker/src')];
-    return /story-play\/(src|dist)\/(publication|admission)\//.test(text) || (!f.startsWith(own) && /@offscreen\/story-play\/publication/.test(text)) || (!f.startsWith(own) && !hosts.some((host) => f.startsWith(host)) && /@offscreen\/story-play\/admission/.test(text));
+    return /story-play\/(src|dist)\/(publication|commands)\//.test(text) || (!f.startsWith(own) && /@offscreen\/story-play\/publication/.test(text)) || (!f.startsWith(own) && !hosts.some((host) => f.startsWith(host)) && /@offscreen\/story-play\/(commands|execution|activities)/.test(text));
   });
   assert.deepEqual(importers, []);
   const callers = sources.filter((f) => !f.startsWith(resolve(root, 'packages/platform/document-collections/src')) && !f.startsWith(resolve(own, 'publication')) && /\bcommitManagedEdition\s*\(/.test(readFileSync(f, 'utf8')));

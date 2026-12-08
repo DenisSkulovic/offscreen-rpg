@@ -8,26 +8,23 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CodecBusyError } from '@offscreen/text-versioning';
-import { lockContentScopeShared } from '../../src/admission/command.js';
-import {
-  ContentErasedError,
-  eraseContent,
-  prepareContent,
-  putContent,
-  readContentTexts,
-} from '../../src/content/content.js';
-import { storyRetainedDraft } from '../../src/db/tables.js';
+import { lockContentScopeShared } from '../../src/content/locks.js';
+import { ContentErasedError } from '../../src/content/errors.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { prepareContent, putContent } from '../../src/content/write.js';
+import { readContentTexts } from '../../src/content/read.js';
+import { storyRetainedDraft } from '../../src/db/tables/index.js';
 import {
   MAX_GREP_OUTPUT_BYTES,
   MAX_GREP_RESULTS,
   grepSnapshot,
   workingGrepMount,
   type GrepMount,
-} from '../../src/working/grep.js';
-import { effectiveDocuments } from '../../src/working/views.js';
-import { draftGrepMount, editionGrepMount } from '../../src/writer/grep.js';
+} from '../../src/writing/retrieval/grep.js';
+import { effectiveDocuments } from '../../src/workspace/views.js';
+import { draftGrepMount, editionGrepMount } from '../../src/writing/retrieval/grep-mounts.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { createFence } from '../../src/attempts/fence.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
 import {
   bounded,
   effectRows,

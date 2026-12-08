@@ -8,24 +8,20 @@ import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { CHAIN_POLICY, digestOf } from '@offscreen/text-versioning';
 import { setCapabilities } from '@offscreen/stories';
-import { lockContentScopeShared } from '../../src/admission/command.js';
-import {
-  ContentErasedError,
-  eraseContent,
-  prepareContent,
-  putContent,
-  readContentTexts,
-} from '../../src/content/content.js';
+import { lockContentScopeShared } from '../../src/content/locks.js';
+import { ContentErasedError } from '../../src/content/errors.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { prepareContent, putContent } from '../../src/content/write.js';
+import { readContentTexts } from '../../src/content/read.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   alice,
-  bob,
   bounded,
   i1Violations,
-  launchStory,
+  seedStory,
   openWorking,
-  retryCommand,
-  admitted,
+  insertAttempt,
+  withMigrator,
   scopeLockState,
   setAttemptStatus,
   waitForScopeWaiters,
@@ -153,7 +149,7 @@ async function chain(storyId: string, leaves: number, salt: number) {
 }
 
 test('an erasure waits for an in-flight shared holder; shared holders do not block each other', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const text = prose(120, 11);
   const digest = await put(storyId, text, 'authoritative');
 
@@ -190,7 +186,7 @@ test('an erasure waits for an in-flight shared holder; shared holders do not blo
   await assertI1(storyId, 'erasure after shared holders');
 
   // A different story's erasure is not blocked by this story's holder.
-  const other = await launchStory(fx);
+  const other = await seedStory(fx);
   const otherDigest = await put(other.storyId, prose(60, 12), 'authoritative');
   const holder = holdShared(storyId);
   await holder.acquired;
@@ -206,7 +202,7 @@ test('an erasure waits for an in-flight shared holder; shared holders do not blo
 });
 
 test('erasures of one story serialize: at most one holds the exclusive scope lock at any time', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const digests: string[] = [];
   for (let i = 0; i < 4; i += 1)
     digests.push(await put(storyId, prose(80, 20 + i), 'authoritative'));
@@ -237,7 +233,7 @@ test('erasures of one story serialize: at most one holds the exclusive scope loc
 });
 
 test('a read during an erasure sees the prior text or an honest gap, never a torn chain', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const c = await chain(storyId, 3, 31);
   // The erasure is parked behind a shared holder: the reader sees the prior text meanwhile.
   const holder = holdShared(storyId);
@@ -388,7 +384,7 @@ async function waitBlocked(count: number, timeoutMs = 20000): Promise<void> {
 }
 
 test('eraseContent runs in its own transaction: it cannot be awaited from a lock-holding transaction', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const digest = await put(storyId, prose(40, 41), 'authoritative');
   let holderPid = 0;
   let inner!: Promise<unknown>;
@@ -431,7 +427,7 @@ async function snapshot(storyId: string, digests: string[]) {
 }
 
 test('erasing a base with live dependents re-encodes each against its base or as a full frame; the target is a tombstone', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   // root <- mid <- (leaf0..leaf3)
   const c = await chain(storyId, 4, 51);
   const before = await snapshot(storyId, [c.rootD, c.midD, ...c.leafDs]);
@@ -474,7 +470,7 @@ test('erasing a base with live dependents re-encodes each against its base or as
   await assertI1(storyId, 'erase base with live dependents');
 
   // Target with no base (a root): dependents can only become full frames.
-  const s2 = await launchStory(fx);
+  const s2 = await seedStory(fx);
   const c2 = await chain(s2.storyId, 0, 52);
   const res2 = await eraseContent(fx.runtime, s2.storyId, c2.rootD);
   assert.deepEqual(res2, { kind: 'erased', reencoded: 1 });
@@ -484,7 +480,7 @@ test('erasing a base with live dependents re-encodes each against its base or as
   await assertI1(s2.storyId, 'erase a root with a dependent');
 
   // A deeper chain: stored depth/chain_bytes of an untouched descendant remain upper bounds.
-  const s3 = await launchStory(fx);
+  const s3 = await seedStory(fx);
   let text = prose(200, 53);
   const ds: string[] = [await put(s3.storyId, text, 'authoritative')];
   for (let i = 1; i <= 5; i += 1) {
@@ -507,7 +503,7 @@ test('erasing a base with live dependents re-encodes each against its base or as
 });
 
 test('at most K dependents stay deltas on the parent; the rest become full frames', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const root = prose(200, 61);
   const rootD = await put(storyId, root, 'authoritative');
   const kids: { d: string; t: string }[] = [];
@@ -556,7 +552,7 @@ test('at most K dependents stay deltas on the parent; the rest become full frame
 
 test('the depth cap and the chain_bytes bound force a full frame on re-encode', async () => {
   // Depth: a chain at the depth cap; erasing a mid row never produces depth > stored depth or > 32.
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   let text = prose(150, 71);
   const ds: string[] = [await put(storyId, text, 'authoritative')];
   for (let i = 1; i <= CHAIN_POLICY.maxDepth; i += 1) {
@@ -580,7 +576,7 @@ test('the depth cap and the chain_bytes bound force a full frame on re-encode', 
 
   // chain_bytes: forge a smaller stored bound (it is an upper bound only when honest, so use
   // the largest delta by editing most of the text); the re-encode must not exceed the stored value.
-  const s2 = await launchStory(fx);
+  const s2 = await seedStory(fx);
   const base = prose(200, 72);
   const baseD = await put(s2.storyId, base, 'authoritative');
   const midText = prose(200, 73);
@@ -599,7 +595,7 @@ test('the depth cap and the chain_bytes bound force a full frame on re-encode', 
 
 test('re-encode work is bounded and measured: ordinary documents with K dependents, and an 8 MiB document', async () => {
   // Ordinary: K dependents of one erased mid row.
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const c = await chain(storyId, CHAIN_POLICY.maxDependents, 81);
   const started = process.hrtime.bigint();
   const res = await eraseContent(fx.runtime, storyId, c.midD);
@@ -613,7 +609,7 @@ test('re-encode work is bounded and measured: ordinary documents with K dependen
   await assertI1(storyId, 'ordinary K re-encodes');
 
   // 8 MiB: root <- mid <- dependents, all near the per-file cap.
-  const s2 = await launchStory(fx);
+  const s2 = await seedStory(fx);
   const limit = 8 * 1024 * 1024;
   const lines: string[] = [];
   let size = 0;
@@ -661,7 +657,7 @@ test('two concurrent erasures of a base and its dependent finish without deadloc
     ['root', 'mid'],
     ['mid', 'root'],
   ] as const) {
-    const { storyId } = await launchStory(fx);
+    const { storyId } = await seedStory(fx);
     const c = await chain(storyId, 2, 91);
     const pick = { root: c.rootD, mid: c.midD, leaf: c.leafDs[0]! };
     // Park both behind a shared holder so both are genuinely in flight together.
@@ -733,7 +729,7 @@ test('a multi-row writer racing an erasure of one of its bases falls back to a f
   // 1. The writer is first: the erasure waits, the writer completes both rows on the base, then
   // the erasure re-encodes them.
   {
-    const { storyId } = await launchStory(fx);
+    const { storyId } = await seedStory(fx);
     const base = prose(200, 101);
     const baseD = await put(storyId, base, 'authoritative');
     const w = await writeTwo(storyId, base, 'first');
@@ -767,7 +763,7 @@ test('a multi-row writer racing an erasure of one of its bases falls back to a f
   // 2. The erasure is first (queued ahead of the writer): the writer's prepared deltas find the
   // base erased and fall back to full frames.
   {
-    const { storyId } = await launchStory(fx);
+    const { storyId } = await seedStory(fx);
     const base = prose(200, 102);
     const baseD = await put(storyId, base, 'authoritative');
     const w = await writeTwo(storyId, base, 'second');
@@ -807,7 +803,7 @@ test('a multi-row writer racing an erasure of one of its bases falls back to a f
 
   // 3. An unordered repeated race: whichever order wins, I-1 holds and every live text reads exactly.
   for (let i = 0; i < 6; i += 1) {
-    const { storyId } = await launchStory(fx);
+    const { storyId } = await seedStory(fx);
     const base = prose(120, 110 + i);
     const baseD = await put(storyId, base, 'authoritative');
     const w = await writeTwo(storyId, base, `race${i}`);
@@ -830,7 +826,7 @@ test('a multi-row writer racing an erasure of one of its bases falls back to a f
 });
 
 test('an erasure across several attempts locks attempts in id order, then working sets', async () => {
-  const launched = await launchStory(fx, { participant: { userId: 'bob' } });
+  const launched = await seedStory(fx, { participant: { userId: 'bob' } });
   // Three attempts of one admission (each failed and retried in turn), each with a working set
   // holding the same content, written while that attempt was running.
   const text = 'shared text across attempts';
@@ -840,14 +836,15 @@ test('an erasure across several attempts locks attempts in id order, then workin
   let attemptId = launched.attemptId!;
   for (let i = 0; i < 3; i += 1) {
     attemptIds.push(attemptId);
-    const h = await openWorking(fx, { launched, attemptId });
+    const h = await openWorking(fx, { story: launched, attemptId });
     await h.mount().fs.writeFile('s.md', text);
     await h.mount().fs.writeFile('t.md', text2);
     sets.push({ attemptId, setId: h.setId });
     if (i < 2) {
       await setAttemptStatus(fx, attemptId, 'failed_known');
-      attemptId = (await admitted(fx.runtime, retryCommand(bob, launched)))
-        .attemptId!;
+      attemptId = await withMigrator(fx, (c) =>
+        insertAttempt(c, launched.admissionId, i + 2),
+      );
     }
   }
   const digest = digestOf(text);

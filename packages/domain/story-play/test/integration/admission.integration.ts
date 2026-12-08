@@ -1,45 +1,62 @@
 // WVW-07 T06b native suite: admission, replay and the write fence. Requires DB_TEST_ADMIN_URL
-// (disposable PostgreSQL only); serial.
+// (disposable PostgreSQL only); serial. Command behaviour runs through the funded operations;
+// table constraints and the fence use seeded rows.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { setCapabilities, removeMember } from '@offscreen/stories';
+import type { Db, Tx } from '@offscreen/db';
 import { Client } from 'pg';
-import { removeMember, setCapabilities } from '@offscreen/stories';
 import {
-  admitInTransaction,
   IsolationLevelRefused,
-} from '../../src/admission/admit.js';
-import { createFence } from '../../src/attempts/fence.js';
-import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
+  requireReadCommitted,
+} from '../../src/commands/transaction.js';
+import { STORY_COMMAND_LOCK_CLASS } from '../../src/commands/receipts.js';
+import { launchStory } from '../../src/commands/launch.js';
+import {
+  signQuote,
+  type QuotePayload,
+} from '../../src/commands/quote-token.js';
+import { selectionDigest } from '../../src/commands/quotes.js';
+import { admitRetry } from '../../src/commands/retry.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
 import {
   addMember,
-  admit,
-  admitted,
-  alice,
   bob,
-  carol,
-  launchCommand,
-  launchStory,
-  newProfile,
+  bounded,
+  insertAttempt,
   recordExecutor,
-  retryCommand,
+  seedNextAdmission,
+  seedStory,
   setAttemptStatus,
-  key,
 } from '../fixtures/rows.js';
-import { insertPublication } from '../fixtures/publication.js';
+import { seedPassage } from '../fixtures/publication.js';
+import {
+  closeAttemptOperation,
+  commandDeps,
+  createHarness,
+  holding,
+  KEYS,
+  launchedRef,
+  overlap,
+  quotedCommand,
+  type Harness,
+  type LaunchedRef,
+  type Player,
+  type Quoted,
+} from './launch-admission.harness.js';
 
-let fx: StoryPlayFixture;
+let h: Harness;
 let admin: Client;
 
 before(async () => {
-  fx = await provision();
-  admin = new Client({ connectionString: fx.migratorUrl });
+  h = await createHarness();
+  admin = new Client({ connectionString: h.fx.migratorUrl });
   await admin.connect();
 });
 after(async () => {
   await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await h?.close();
 });
 
 const rows = async (text: string, params: unknown[] = []) =>
@@ -49,17 +66,29 @@ const count = async (table: string, where = 'true', params: unknown[] = []) =>
     await rows(`select count(*)::int as c from ${table} where ${where}`, params)
   )[0].c as number;
 
-async function bounded<T>(p: Promise<T>, ms = 20000): Promise<T> {
-  return Promise.race([
-    p,
-    sleep(ms).then(() => {
-      throw new Error(`timed out after ${ms} ms (deadlock?)`);
-    }),
-  ]);
+const refused = (code: string) => ({ status: 'refused', code });
+
+/** No table that a command may write has changed. */
+async function writesNothing<T>(run: () => Promise<T>): Promise<T> {
+  const before = await h.counts();
+  const result = await run();
+  assert.deepEqual(await h.counts(), before);
+  return result;
 }
 
+/** A launched story whose initialization attempt failed and whose operation is closed. */
+async function clearedFailure(player?: Player): Promise<LaunchedRef> {
+  const s = await launchedRef(h, 'continue', player);
+  await setAttemptStatus(h.fx, s.attemptId, 'failed_known');
+  await closeAttemptOperation(h, s.attemptId);
+  return s;
+}
+
+const retryOf = (s: LaunchedRef, expectedAttemptId = s.attemptId) =>
+  quotedCommand(h, s.player, s.storyId, 'retry', { expectedAttemptId });
+
 test('launch admits one story, admission, attempt and receipt; the attempt starts without an executor', async () => {
-  const l = await launchStory(fx);
+  const l = await launchedRef(h);
   assert.equal(await count('story', 'id = $1', [l.storyId]), 1);
   const [adm] = await rows(
     'select purpose, base_sequence, publication_sequence, publication_kind, publication_provenance, opening_policy from story_play_admission where id = $1',
@@ -85,280 +114,295 @@ test('launch admits one story, admission, attempt and receipt; the attempt start
 });
 
 test('prepared-opening admission creates no attempt and no retry', async () => {
-  const pin = await newProfile(fx.runtime, 'alice');
-  const r = await admitted(
-    fx.runtime,
-    launchCommand(alice, pin, {
-      purpose: 'prepared-opening',
-      openingPolicy: undefined,
-    }),
-  );
-  assert.equal(r.attemptId, null);
-  assert.equal(
-    await count('story_play_attempt', 'admission_id = $1', [r.admissionId]),
-    0,
-  );
+  const p = await h.player();
+  const result = await h.launch(p, await h.quotePrepared(p));
+  assert.ok(result.status === 'admitted', JSON.stringify([result, h.errors]));
+  assert.equal(result.attemptId, null);
   const [adm] = await rows(
-    'select publication_provenance from story_play_admission where id = $1',
-    [r.admissionId],
+    'select id, publication_provenance from story_play_admission where story_id = $1',
+    [result.storyId],
   );
   assert.equal(adm.publication_provenance, 'authored');
-  const retry = await admit(fx.runtime, retryCommand(alice, r));
-  assert.deepEqual(retry, { kind: 'not-retryable' });
+  assert.equal(
+    await count('story_play_attempt', 'admission_id = $1', [adm.id]),
+    0,
+  );
+  const retry = await quotedCommand(h, p, result.storyId, 'retry', {
+    expectedAttemptId: randomUUID(),
+  });
+  assert.deepEqual(
+    await writesNothing(retry.send),
+    refused('retry_not_eligible'),
+  );
 });
 
-test('retry branch: a known failure admits attempt 2; a live or sealed predecessor is not retryable', async () => {
-  const l = await launchStory(fx);
-  assert.deepEqual(await admit(fx.runtime, retryCommand(alice, l)), {
-    kind: 'not-retryable',
-  });
-  await setAttemptStatus(fx, l.attemptId!, 'failed_known');
-  const cmd = retryCommand(alice, l);
-  const r = await admit(fx.runtime, cmd);
-  assert.equal(r.kind, 'admitted', JSON.stringify(r));
-  if (r.kind !== 'admitted') return;
-  assert.equal(r.admissionId, l.admissionId);
-  assert.notEqual(r.attemptId, l.attemptId);
+test('retry branch: a cleared known failure admits attempt 2; a live, sealed or held predecessor is not retryable', async () => {
+  const s = await launchedRef(h);
+  const early = await retryOf(s);
+  assert.deepEqual(
+    await writesNothing(early.send),
+    refused('retry_not_eligible'),
+  );
+  await setAttemptStatus(h.fx, s.attemptId, 'failed_known');
+  await closeAttemptOperation(h, s.attemptId);
+  const retry = await retryOf(s);
+  const r = await retry.send();
+  assert.ok(r.status === 'admitted', JSON.stringify([r, h.errors]));
+  assert.equal(r.admissionId, s.admissionId);
+  assert.notEqual(r.attemptId, s.attemptId);
   const [att] = await rows(
     'select ordinal, status from story_play_attempt where id = $1',
     [r.attemptId],
   );
   assert.deepEqual(att, { ordinal: 2, status: 'running' });
   // The same retry key replays the same receipt without a third attempt.
-  const again = await admit(fx.runtime, cmd);
-  assert.deepEqual(again, {
-    kind: 'replayed',
-    storyId: l.storyId,
-    admissionId: l.admissionId,
-    attemptId: r.attemptId,
+  assert.deepEqual(await writesNothing(() => retry.send()), {
+    ...r,
+    status: 'replayed',
   });
+  // Attempt 2 is live: neither it nor its predecessor can be retried, nor once it is sealed.
+  const refusedRetries = async () => {
+    for (const attemptId of [s.attemptId, r.attemptId!]) {
+      const next = await retryOf(s, attemptId);
+      assert.deepEqual(
+        await writesNothing(next.send),
+        refused('retry_not_eligible'),
+      );
+    }
+  };
+  await refusedRetries();
+  for (const status of ['sealed', 'held']) {
+    await setAttemptStatus(h.fx, r.attemptId!, status);
+    await refusedRetries();
+  }
   assert.equal(
-    await count('story_play_attempt', 'admission_id = $1', [l.admissionId]),
+    await count('story_play_attempt', 'admission_id = $1', [s.admissionId]),
     2,
   );
-  // Attempt 2 is live: a further retry is refused.
-  assert.deepEqual(await admit(fx.runtime, retryCommand(alice, l)), {
-    kind: 'not-retryable',
-  });
-  await setAttemptStatus(fx, r.attemptId!, 'sealed');
-  assert.deepEqual(await admit(fx.runtime, retryCommand(alice, l)), {
-    kind: 'not-retryable',
-  });
+});
+
+test('a retry with a different intent under the same key is operation-conflict', async () => {
+  const s = await clearedFailure();
+  const retry = await retryOf(s);
+  assert.equal((await retry.send()).status, 'admitted', h.errors.join());
+  assert.deepEqual(
+    await writesNothing(() =>
+      admitRetry(h.db, commandDeps(h), s.player.actor, {
+        ...retry.request,
+        expectedAttemptId: randomUUID(),
+      }),
+    ),
+    refused('operation_conflict'),
+  );
 });
 
 test('one live attempt per admission: a second running or sealed attempt violates the partial unique', async () => {
-  const l = await launchStory(fx);
+  const l = await seedStory(h.fx);
   await assert.rejects(
-    admin.query(
-      "insert into story_play_attempt (id, admission_id, ordinal, status) values ($1, $2, 2, 'running')",
-      [randomUUID(), l.admissionId],
-    ),
+    insertAttempt(admin, l.admissionId, 2),
     (e: { code?: string; constraint?: string }) =>
       e.code === '23505' && e.constraint === 'story_play_attempt_one_live_key',
   );
   // Control: once the first attempt is terminal a second row is accepted.
-  await setAttemptStatus(fx, l.attemptId!, 'failed_known');
-  await admin.query(
-    "insert into story_play_attempt (id, admission_id, ordinal, status) values ($1, $2, 2, 'running')",
-    [randomUUID(), l.admissionId],
-  );
+  await setAttemptStatus(h.fx, l.attemptId!, 'failed_known');
+  await insertAttempt(admin, l.admissionId, 2);
 });
 
-test('two connections sending the identical launch yield one story, admission, attempt and receipt with one receipt for both', async () => {
-  const pin = await newProfile(fx.runtime, 'alice');
-  for (let i = 0; i < 5; i++) {
-    const cmd = launchCommand(alice, pin);
-    const [a, b] = await bounded(
-      Promise.all([admit(fx.runtime, cmd), admit(fx.runtime, cmd)]),
-    );
-    const kinds = [a.kind, b.kind].sort();
-    assert.deepEqual(kinds, ['admitted', 'replayed'], JSON.stringify([a, b]));
-    if (
-      (a.kind !== 'admitted' && a.kind !== 'replayed') ||
-      (b.kind !== 'admitted' && b.kind !== 'replayed')
-    )
-      throw new Error('unreachable');
-    assert.equal(a.storyId, b.storyId);
-    assert.equal(a.admissionId, b.admissionId);
-    assert.equal(a.attemptId, b.attemptId);
-    assert.equal(
-      await count('story_play_command', 'command_key = $1', [cmd.commandKey]),
-      1,
-    );
-    assert.equal(
-      await count('story_play_admission', 'story_id = $1', [a.storyId]),
-      1,
-    );
-    assert.equal(
-      await count('story_play_attempt', 'admission_id = $1', [a.admissionId]),
-      1,
-    );
-    assert.equal(await count('story', 'id = $1', [a.storyId]), 1);
-  }
+/** The launch database of `h`, keeping the transaction's locks until `hold` resolves. */
+const heldDb = (hold: () => Promise<void>): Db =>
+  ({
+    transaction: (body: (tx: Tx) => Promise<unknown>, config: never) =>
+      h.db.transaction(async (tx) => {
+        const value = await body(tx);
+        await hold();
+        return value;
+      }, config),
+  }) as unknown as Db;
+
+const launchOn = (db: Db, p: Player, q: Quoted) =>
+  launchStory(db, h.deps(), p.actor, {
+    launchId: q.launchId,
+    selection: q.selection,
+    quoteToken: q.quoteToken,
+  });
+
+async function oneReceipt(
+  p: Player,
+  launchId: string,
+  [first, second]: [
+    Awaited<ReturnType<typeof launchStory>>,
+    Awaited<ReturnType<typeof launchStory>>,
+  ],
+): Promise<void> {
+  assert.ok(first.status === 'admitted', JSON.stringify([first, h.errors]));
+  assert.deepEqual(second, { ...first, status: 'replayed' });
+  assert.equal(
+    await count(
+      'story_play_command',
+      'actor_user_id = $1 and command_key = $2',
+      [p.actor.userId, launchId],
+    ),
+    1,
+  );
+}
+
+test('a second funded launch waits for the uncommitted winner and replays its receipt', async () => {
+  const p = await h.player();
+  const q = await h.quote(p);
+  const results = await overlap(
+    h,
+    (hold) => h.launch(p, q, { financeTransaction: holding(hold) }),
+    () => h.launch(p, q),
+  );
+  await oneReceipt(p, q.launchId, results);
 });
 
 test('the second connection waits on the command-key lock and replays after the first commits', async () => {
-  const pin = await newProfile(fx.runtime, 'alice');
-  const cmd = launchCommand(alice, pin);
-  let release!: () => void;
-  const held = new Promise<void>((r) => (release = r));
-  let firstDone!: (v: unknown) => void;
-  const first = new Promise((r) => (firstDone = r));
-  const a = fx.runtime.transaction(async (tx) => {
-    const r = await admitInTransaction(tx, cmd);
-    firstDone(r);
-    await held;
-    return r;
-  });
-  await first;
-  let settled = false;
-  const b = admit(fx.runtime, cmd).then((r) => {
-    settled = true;
-    return r;
-  });
-  await sleep(500);
-  assert.equal(
-    settled,
-    false,
-    'the replay must wait for the uncommitted winner',
+  // A prepared launch takes no finance lock, so the command key is what serializes it.
+  const p = await h.player();
+  const q = await h.quotePrepared(p);
+  const results = await overlap(
+    h,
+    (hold) => launchOn(heldDb(hold), p, q),
+    () => launchOn(h.db, p, q),
+    async () => {
+      assert.equal(
+        await count(
+          'pg_locks',
+          `locktype = 'advisory' and not granted and classid::bigint = $1`,
+          [STORY_COMMAND_LOCK_CLASS],
+        ),
+        1,
+      );
+    },
   );
-  release();
-  const [ra, rb] = await bounded(Promise.all([a, b]));
-  assert.equal(ra.kind, 'admitted');
-  assert.equal(rb.kind, 'replayed');
-  assert.equal(
-    await count('story_play_command', 'command_key = $1', [cmd.commandKey]),
-    1,
-  );
+  await oneReceipt(p, q.launchId, results);
 });
 
-test('a different intent under the same key is operation-conflict; nothing new is written', async () => {
-  const pin = await newProfile(fx.runtime, 'alice');
-  const cmd = launchCommand(alice, pin);
-  const first = await admitted(fx.runtime, cmd);
-  const before = await count('story');
-  const different = {
-    ...cmd,
-    terms: { selection: 'something else' },
-  } as typeof cmd;
-  assert.deepEqual(await admit(fx.runtime, different), {
-    kind: 'operation-conflict',
-  });
-  const changedStory = {
-    ...cmd,
-    story: { ...(cmd as { story: object }).story, direction: 'Begin at dusk.' },
-  } as typeof cmd;
-  assert.deepEqual(await admit(fx.runtime, changedStory), {
-    kind: 'operation-conflict',
-  });
-  assert.equal(await count('story'), before);
-  // The identical command still replays the first receipt.
-  assert.deepEqual(await admit(fx.runtime, cmd), {
-    kind: 'replayed',
-    storyId: first.storyId,
-    admissionId: first.admissionId,
-    attemptId: first.attemptId,
-  });
-});
-
-test('a launch with settings above the ceiling is invalid-input and writes nothing', async () => {
-  const pin = await newProfile(fx.runtime, 'alice');
-  const cmd = launchCommand(alice, pin);
-  const story = (cmd as unknown as { story: { creativeSettings: object } })
-    .story;
-  const over = {
-    ...cmd,
-    story: {
-      ...story,
-      creativeSettings: {
-        ...story.creativeSettings,
-        inventionPreset: 'custom',
-        inventionCeiling: {
-          characters: 'broad',
-          places: 'reference-only',
-          groups: 'broad',
-          worldElements: 'broad',
-          history: 'broad',
-        },
+test('a launch with settings above the ceiling is refused and writes nothing', async () => {
+  const p = await h.player();
+  const q = await h.quote(p);
+  assert.ok(q.selection.kind === 'custom');
+  const selection = {
+    ...q.selection,
+    creativeSettings: {
+      ...q.selection.creativeSettings,
+      inventionPreset: 'custom' as const,
+      inventionCeiling: {
+        ...q.selection.creativeSettings.inventionCeiling,
+        places: 'reference-only' as const,
       },
     },
-  } as unknown as typeof cmd;
-  const stories = await count('story');
-  const commands = await count('story_play_command');
-  assert.deepEqual(await admit(fx.runtime, over), {
-    kind: 'invalid-input',
-    issues: ['story.creativeSettings: above-ceiling'],
+  };
+  const payload = JSON.parse(
+    Buffer.from(q.quoteToken.split('.')[0]!, 'base64url').toString('latin1'),
+  ) as QuotePayload;
+  const quoteToken = signQuote(KEYS, {
+    ...payload,
+    selectionDigest: selectionDigest(selection),
   });
-  assert.equal(await count('story'), stories);
-  assert.equal(await count('story_play_command'), commands);
-});
-
-test('a retry with a different intent under the same key is operation-conflict', async () => {
-  const l = await launchStory(fx);
-  await setAttemptStatus(fx, l.attemptId!, 'failed_known');
-  const cmd = retryCommand(alice, l);
-  assert.equal((await admit(fx.runtime, cmd)).kind, 'admitted');
   assert.deepEqual(
-    await admit(fx.runtime, { ...cmd, terms: { other: true } } as typeof cmd),
-    { kind: 'operation-conflict' },
+    await writesNothing(() => h.launch(p, { ...q, selection, quoteToken })),
+    refused('invalid_selection'),
   );
 });
 
 test('a removed participant replaying is refused before the receipt intent is read', async () => {
-  const pin = await newProfile(fx.runtime, 'alice');
-  const cmd = launchCommand(alice, pin);
-  const l = await admitted(fx.runtime, cmd);
-  await addMember(fx, l.storyId, 'bob', [true, true, true]);
+  const p = await h.player();
+  const q = await h.quote(p);
+  const l = await h.launch(p, q);
+  assert.ok(l.status === 'admitted', JSON.stringify([l, h.errors]));
+  await addMember(h.fx, l.storyId, 'bob', [true, true, true]);
   assert.deepEqual(
-    await setCapabilities(fx.runtime, bob, {
+    await setCapabilities(h.fx.runtime, bob, {
       storyId: l.storyId,
-      userId: 'alice',
+      userId: p.actor.userId,
       canAdmin: false,
       canRead: false,
       canPlay: false,
     }),
     { kind: 'updated' },
   );
-  // Identical replay: not-available, not the receipt.
-  assert.deepEqual(await admit(fx.runtime, cmd), { kind: 'not-available' });
-  // A different intent would be operation-conflict for a current participant; the
+  // Identical replay: not available, not the receipt.
+  assert.deepEqual(
+    await writesNothing(() => h.launch(p, q)),
+    refused('not_available'),
+  );
+  // A different intent would be operation_conflict for a current participant; the
   // refusal here proves the intent was never compared.
-  const different = { ...cmd, terms: { other: 1 } } as typeof cmd;
-  assert.deepEqual(await admit(fx.runtime, different), {
-    kind: 'not-available',
-  });
+  assert.deepEqual(
+    await writesNothing(() =>
+      h.launch(p, q, {}, { selection: { ...q.selection, inspect: true } }),
+    ),
+    refused('not_available'),
+  );
   // A retry by a stranger is refused the same way.
-  assert.deepEqual(await admit(fx.runtime, retryCommand(carol, l)), {
-    kind: 'not-available',
-  });
+  const stranger = await h.player();
+  assert.deepEqual(
+    await writesNothing(() =>
+      admitRetry(h.db, commandDeps(h), stranger.actor, {
+        storyId: l.storyId,
+        operationId: randomUUID(),
+        quoteToken: q.quoteToken,
+        expectedAttemptId: l.attemptId,
+      }),
+    ),
+    refused('not_available'),
+  );
 });
 
-test('a reference-free launch under REPEATABLE READ is refused and writes nothing', async () => {
-  const pin = await newProfile(fx.runtime, 'alice');
-  const cmd = launchCommand(alice, pin);
-  const before = await count('story');
+test('a command outside READ COMMITTED is refused and writes nothing', async () => {
+  const isRefusal = (error: unknown) =>
+    error instanceof IsolationLevelRefused && error.found === 'repeatable read';
+  const repeatable = { isolationLevel: 'repeatable read' } as const;
   await assert.rejects(
-    fx.runtime.transaction((tx) => admitInTransaction(tx, cmd), {
-      isolationLevel: 'repeatable read',
-    }),
-    (error: unknown) =>
-      error instanceof IsolationLevelRefused &&
-      error.found === 'repeatable read',
+    h.db.transaction(requireReadCommitted, repeatable),
+    isRefusal,
   );
-  assert.equal(await count('story'), before);
-  assert.equal(
-    await count('story_play_command', 'command_key = $1', [cmd.commandKey]),
-    0,
+  await h.db.transaction(requireReadCommitted, {
+    isolationLevel: 'read committed',
+  });
+
+  // Each composer checks first: the finance lock handle is never reached.
+  const inRepeatableRead = ((db: Db, body: (tx: Tx, fin: never) => unknown) =>
+    db.transaction(
+      async (tx) => body(tx, undefined as never),
+      repeatable,
+    )) as never;
+  const p = await h.player();
+  const q = await h.quote(p);
+  await writesNothing(() =>
+    assert.rejects(
+      h.launch(p, q, { financeTransaction: inRepeatableRead }),
+      isRefusal,
+    ),
   );
-  // Control: the same command is admitted at READ COMMITTED.
-  assert.equal((await admit(fx.runtime, cmd)).kind, 'admitted');
+  const prepared = await h.quotePrepared(p);
+  const forced = {
+    transaction: (body: (tx: Tx) => Promise<unknown>) =>
+      h.db.transaction(body, repeatable),
+  } as unknown as Db;
+  await writesNothing(() =>
+    assert.rejects(launchOn(forced, p, prepared), isRefusal),
+  );
+  const s = await clearedFailure();
+  const retry = await retryOf(s);
+  await writesNothing(() =>
+    assert.rejects(
+      retry.send({ financeTransaction: inRepeatableRead }),
+      isRefusal,
+    ),
+  );
+  // Control: the same commands are admitted at READ COMMITTED.
+  assert.equal((await h.launch(p, q)).status, 'admitted', h.errors.join());
+  assert.equal((await retry.send()).status, 'admitted', h.errors.join());
 });
 
 test('Stories removeMember of a member who admitted succeeds and the admission remains', async () => {
-  const l = await launchStory(fx);
-  await addMember(fx, l.storyId, 'bob', [true, true, true]);
+  const l = await seedStory(h.fx);
+  await addMember(h.fx, l.storyId, 'bob', [true, true, true]);
   // Alice admitted the launch; Bob (an admin) removes her.
-  const removed = await removeMember(fx.runtime, bob, {
+  const removed = await removeMember(h.fx.runtime, bob, {
     storyId: l.storyId,
     userId: 'alice',
   });
@@ -377,47 +421,44 @@ test('Stories removeMember of a member who admitted succeeds and the admission r
 });
 
 test('retry concurrent with Stories removeMember or setCapabilities completes or refuses without deadlock', async () => {
-  const outcomes = new Set<string>();
   for (let i = 0; i < 12; i++) {
-    const l = await launchStory(fx, { participant: { userId: 'bob' } });
-    await setAttemptStatus(fx, l.attemptId!, 'failed_known');
-    const retry = admit(fx.runtime, retryCommand(bob, l));
+    const s = await clearedFailure();
+    const userId = s.player.actor.userId;
+    await addMember(h.fx, s.storyId, 'bob', [true, true, true]);
+    const retry = await retryOf(s);
     const mutate =
       i % 2 === 0
-        ? removeMember(fx.runtime, alice, {
-            storyId: l.storyId,
-            userId: 'bob',
-          })
-        : setCapabilities(fx.runtime, alice, {
-            storyId: l.storyId,
-            userId: 'bob',
-            canAdmin: false,
-            canRead: true,
-            canPlay: false,
-          });
-    const results = await bounded(Promise.allSettled([retry, mutate]));
+        ? () => removeMember(h.fx.runtime, bob, { storyId: s.storyId, userId })
+        : () =>
+            setCapabilities(h.fx.runtime, bob, {
+              storyId: s.storyId,
+              userId,
+              canAdmin: false,
+              canRead: true,
+              canPlay: false,
+            });
+    const before = await count('usage_operation');
+    const results = await bounded(Promise.allSettled([retry.send(), mutate()]));
     for (const r of results) {
       if (r.status === 'rejected')
         assert.fail(
           `unexpected rejection (code ${(r.reason as { code?: string }).code}): ${String(r.reason)}`,
         );
     }
-    const ra = (results[0] as PromiseFulfilledResult<{ kind: string }>).value;
-    assert.ok(
-      ra.kind === 'admitted' || ra.kind === 'not-available',
-      JSON.stringify(ra),
+    const ra = (results[0] as PromiseFulfilledResult<{ status: string }>).value;
+    if (ra.status !== 'admitted')
+      assert.deepEqual(ra, refused('not_available'), h.errors.join());
+    const added = ra.status === 'admitted' ? 1 : 0;
+    assert.equal(
+      await count('story_play_attempt', 'admission_id = $1', [s.admissionId]),
+      1 + added,
     );
-    outcomes.add(ra.kind);
-    const attempts = await count('story_play_attempt', 'admission_id = $1', [
-      l.admissionId,
-    ]);
-    assert.equal(attempts, ra.kind === 'admitted' ? 2 : 1);
+    assert.equal(await count('usage_operation'), before + added);
   }
-  assert.ok(outcomes.size >= 1);
 });
 
 test('the fence admits the exact executor of a running attempt and refuses sealed, foreign and unstarted attempts', async () => {
-  const l = await launchStory(fx);
+  const l = await seedStory(h.fx);
   const identity = {
     storyId: l.storyId,
     userId: 'alice',
@@ -425,44 +466,34 @@ test('the fence admits the exact executor of a running attempt and refuses seale
     executorRef: 'exec-1',
   };
   const run = (id: typeof identity) =>
-    fx.runtime.transaction(async (tx) => createFence(id)(tx));
+    h.fx.runtime.transaction(async (tx) => createFence(id)(tx));
+  const denied = (id: typeof identity) =>
+    assert.rejects(
+      run(id),
+      (e) => e instanceof Error && e.name === 'AuthorityDenied',
+    );
   // Start pending: no executor recorded yet.
-  await assert.rejects(
-    run(identity),
-    (e) => e instanceof Error && e.name === 'AuthorityDenied',
-  );
-  await recordExecutor(fx, l.attemptId!, 'exec-1');
+  await denied(identity);
+  await recordExecutor(h.fx, l.attemptId!, 'exec-1');
   const grant = await run(identity);
   assert.equal(grant.attemptId, l.attemptId);
   assert.equal(grant.admissionId, l.admissionId);
   assert.equal(grant.ordinal, 1);
   // A foreign executor_ref.
-  await assert.rejects(
-    run({ ...identity, executorRef: 'exec-2' }),
-    (e) => e instanceof Error && e.name === 'AuthorityDenied',
-  );
+  await denied({ ...identity, executorRef: 'exec-2' });
   // A foreign story id with the right attempt.
-  const other = await launchStory(fx);
-  await assert.rejects(
-    run({ ...identity, storyId: other.storyId }),
-    (e) => e instanceof Error && e.name === 'AuthorityDenied',
-  );
+  const other = await seedStory(h.fx);
+  await denied({ ...identity, storyId: other.storyId });
   // A sealed attempt.
-  await setAttemptStatus(fx, l.attemptId!, 'sealed');
-  await assert.rejects(
-    run(identity),
-    (e) => e instanceof Error && e.name === 'AuthorityDenied',
-  );
+  await setAttemptStatus(h.fx, l.attemptId!, 'sealed');
+  await denied(identity);
   // A non-member.
-  await setAttemptStatus(fx, l.attemptId!, 'running');
-  await assert.rejects(
-    run({ ...identity, userId: 'carol' }),
-    (e) => e instanceof Error && e.name === 'AuthorityDenied',
-  );
+  await setAttemptStatus(h.fx, l.attemptId!, 'running');
+  await denied({ ...identity, userId: 'carol' });
 });
 
-test('CHECK refusals by raw insert: base 0 with opening, base_kind mismatch, opening_policy on a continuation', async () => {
-  const l = await launchStory(fx, { extra: { openingPolicy: 'hold' } });
+test('CHECK refusals by raw insert: each purpose takes only its own base, policy, block and choice', async () => {
+  const l = await seedStory(h.fx, { openingPolicy: 'hold' });
   const [member] = await rows(
     'select id from story_member where story_id = $1 and user_id = $2',
     [l.storyId, 'alice'],
@@ -472,11 +503,12 @@ test('CHECK refusals by raw insert: base 0 with opening, base_kind mismatch, ope
     base: number;
     baseKind: string | null;
     policy?: string | null;
+    block?: string | null;
     chosen?: number | null;
   }) =>
     admin.query(
-      `insert into story_play_admission (id, story_id, purpose, base_sequence, base_kind, opening_policy, chosen_option_ordinal, member_id, configuration_revision, intent)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, 1, 'x')`,
+      `insert into story_play_admission (id, story_id, purpose, base_sequence, base_kind, opening_policy, opening_block, chosen_option_ordinal, member_id, configuration_revision, intent)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, 'x')`,
       [
         randomUUID(),
         l.storyId,
@@ -484,67 +516,56 @@ test('CHECK refusals by raw insert: base 0 with opening, base_kind mismatch, ope
         v.base,
         v.baseKind,
         v.policy ?? null,
+        v.block ?? null,
         v.chosen ?? null,
         member.id,
       ],
     );
-  const violates =
-    (constraint: string) => (e: { code?: string; constraint?: string }) =>
-      e.code === '23514' && e.constraint === constraint;
-  await assert.rejects(
-    insert({ purpose: 'opening', base: 0, baseKind: 'foundation' }),
-    violates('story_play_admission_base_zero_check'),
-  );
-  await assert.rejects(
-    insert({
-      purpose: 'continuation',
-      base: 1,
-      baseKind: 'foundation',
-      chosen: 0,
-    }),
-    violates('story_play_admission_base_kind_check'),
-  );
-  await assert.rejects(
-    insert({
-      purpose: 'continuation',
-      base: 1,
-      baseKind: 'passage',
-      chosen: 0,
-      policy: 'hold',
-    }),
-    violates('story_play_admission_opening_policy_check'),
-  );
-  const foundationId = await insertPublication(admin, {
-    storyId: l.storyId,
-    admissionId: l.admissionId,
-    attemptId: l.attemptId,
-    sequence: 1,
-    kind: 'foundation',
-  });
-  const opening = await admit(fx.runtime, {
-    kind: 'opening-start',
-    actor: alice,
-    commandKey: key(),
-    storyId: l.storyId,
-    terms: {},
-    texts: {},
-  });
-  assert.equal(opening.kind, 'admitted');
-  if (opening.kind !== 'admitted') throw new Error('unreachable');
-  assert.ok(opening.attemptId);
-  await insertPublication(admin, {
-    storyId: l.storyId,
-    admissionId: opening.admissionId,
-    attemptId: opening.attemptId,
-    sequence: 2,
-    kind: 'passage',
-    priorId: foundationId,
-  });
-  // Control: the same continuation without the policy is accepted.
-  await insert({
+  const prepared = { purpose: 'prepared-opening', base: 0, baseKind: null };
+  const continuation = {
     purpose: 'continuation',
     base: 2,
     baseKind: 'passage',
     chosen: 0,
-  });
+  };
+  const refusals: [Parameters<typeof insert>[0], string][] = [
+    [{ purpose: 'opening', base: 0, baseKind: 'foundation' }, 'base_zero'],
+    [{ ...continuation, base: 1, baseKind: 'foundation' }, 'base_kind'],
+    [{ ...continuation, base: 1, policy: 'hold' }, 'opening_policy'],
+    [{ purpose: 'initialization', base: 0, baseKind: null }, 'opening_policy'],
+    [
+      { purpose: 'initialization', base: 1, baseKind: null, policy: 'hold' },
+      'base_zero',
+    ],
+    [{ ...prepared, policy: 'continue' }, 'opening_policy'],
+    [{ ...prepared, block: 'funding_unavailable' }, 'opening_block'],
+    [{ ...prepared, chosen: 0 }, 'chosen_option'],
+    [{ ...prepared, baseKind: 'foundation' }, 'base_kind'],
+    [{ ...continuation, chosen: null }, 'chosen_option'],
+    [{ ...continuation, chosen: -1 }, 'chosen_option'],
+    [{ purpose: 'epilogue', base: 1, baseKind: null }, 'purpose'],
+  ];
+  for (const [values, check] of refusals)
+    await assert.rejects(
+      insert(values),
+      (e: { code?: string; constraint?: string }) =>
+        e.code === '23514' &&
+        e.constraint === `story_play_admission_${check}_check`,
+      `${check}: ${JSON.stringify(values)}`,
+    );
+  // Controls: an initialization may carry a block, and a continuation on a passage is accepted.
+  await admin.query(
+    "update story_play_admission set opening_block = 'consent_expired' where id = $1",
+    [l.admissionId],
+  );
+  const p = await seedPassage(h.fx, admin);
+  const next = await seedNextAdmission(h.fx, p.storyId, 0);
+  assert.equal(
+    await count(
+      'story_play_admission',
+      `id = $1 and purpose = 'continuation'`,
+      [next.admissionId],
+    ),
+    1,
+  );
 });

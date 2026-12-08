@@ -6,7 +6,7 @@ import {
   mergeOverlaySearch,
   overlaySearch,
   type WorkingRank,
-} from '../../src/writer/search-overlay.js';
+} from '../../src/writing/retrieval/search.js';
 
 const item = (path: string, score: number, id = path) => ({
   documentId: id,

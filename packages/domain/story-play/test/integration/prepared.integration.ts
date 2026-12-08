@@ -10,22 +10,15 @@ import {
   prepareManagedEdition,
 } from '@offscreen/document-collections';
 import { createStoryInTransaction } from '@offscreen/stories';
-import { admitInTransaction } from '../../src/admission/admit.js';
 import {
   publishPreparedOpening,
   readArchiveDocument,
-  readArchiveEntry,
+  readArchiveDocuments,
 } from '../../src/index.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { insertAttempt } from '../fixtures/publication.js';
-import {
-  admitted,
-  alice,
-  bob,
-  launchCommand,
-  newProfile,
-} from '../fixtures/rows.js';
+import { alice, bob, newProfile, seedStory } from '../fixtures/rows.js';
 import {
   TAMPERED_TEXT,
   altered,
@@ -68,16 +61,9 @@ interface Target {
   collectionId: string;
 }
 
-/** A base-0 prepared-opening admission written by the admission body. */
+/** A seeded base-0 prepared-opening admission: no attempt and nothing published. */
 async function preparedLaunch(): Promise<Target> {
-  const profile = await newProfile(fx.runtime, alice.userId);
-  const a = await admitted(
-    fx.runtime,
-    launchCommand(alice, profile, {
-      purpose: 'prepared-opening',
-      openingPolicy: undefined,
-    }),
-  );
+  const a = await seedStory(fx, { purpose: 'prepared-opening' });
   return {
     storyId: a.storyId,
     userId: alice.userId,
@@ -108,25 +94,43 @@ async function counts() {
 const refusal = (code: string) => (error: unknown) =>
   error instanceof PublicationRefusal && error.code === code;
 
+/** The opening publication (sequence 1) and the exact documents of its edition. */
 async function documentsOf(storyId: string) {
-  const entry = await readArchiveEntry(fx.runtime, alice, {
+  const [publication] = await rows(
+    `select id, collection_edition, passage_document_id, passage_version_id
+     from story_publication where story_id = $1 and sequence = 1`,
+    [storyId],
+  );
+  const listed = await readArchiveDocuments(fx.runtime, alice, {
     storyId,
-    sequence: 1,
+    publicationId: publication.id,
   });
-  assert.ok(entry.kind === 'ok');
-  const bodies = new Map<string, string>();
-  for (const d of entry.documents) {
+  assert.ok(listed.kind === 'ok');
+  assert.equal(listed.edition, publication.collection_edition);
+  const textOf = async (documentId: string, versionId: string) => {
     const read = await readArchiveDocument(fx.runtime, alice, {
       storyId,
-      publicationId: entry.publication.publicationId,
-      documentId: d.documentId,
-      versionId: d.versionId,
+      publicationId: publication.id,
+      documentId,
+      versionId,
     });
     const found = read as unknown as { kind: string; text: string };
     assert.equal(found.kind, 'ok');
-    bodies.set(d.documentId, found.text);
-  }
-  return { entry, bodies };
+    return found.text;
+  };
+  const bodies = new Map<string, string>();
+  for (const d of listed.items)
+    bodies.set(d.documentId, await textOf(d.documentId, d.versionId));
+  return {
+    publicationId: publication.id as string,
+    edition: listed.edition,
+    documents: listed.items,
+    passage: await textOf(
+      publication.passage_document_id,
+      publication.passage_version_id,
+    ),
+    bodies,
+  };
 }
 
 test('the Bell opening publishes into a prepared-origin story with no attempt or Usage record', async () => {
@@ -197,8 +201,8 @@ test('the Bell opening publishes into a prepared-origin story with no attempt or
     prepared_release_version: '1',
     prepared_release_digest: pin.digest,
   });
-  const { entry, bodies } = await documentsOf(target.storyId);
-  assert.equal(entry.publication.passage?.text, bellText('opening.md'));
+  const { passage, bodies } = await documentsOf(target.storyId);
+  assert.equal(passage, bellText('opening.md'));
   assert.deepEqual(
     [...bodies.values()].sort(),
     [
@@ -249,10 +253,7 @@ test('two launches have independent publications, editions and documents', async
   assert.notEqual(one.collectionId, two.collectionId);
   const a = await documentsOf(one.storyId);
   const b = await documentsOf(two.storyId);
-  assert.notEqual(
-    a.entry.publication.publicationId,
-    b.entry.publication.publicationId,
-  );
+  assert.notEqual(a.publicationId, b.publicationId);
   assert.equal(a.bodies.size, 4);
   for (const id of a.bodies.keys()) assert.equal(b.bodies.has(id), false);
 
@@ -269,7 +270,7 @@ test('two launches have independent publications, editions and documents', async
     await corpus(two.collectionId),
   ];
   const [documentId, text] = [...a.bodies][0]!;
-  const target = a.entry.documents.find((d) => d.documentId === documentId)!;
+  const target = a.documents.find((d) => d.documentId === documentId)!;
   const scope = { scopeId: `story:${one.storyId}`, actorId: alice.userId };
   const [at] = await rows(
     `select path from collection_document_version where version_id = $1`,
@@ -278,7 +279,7 @@ test('two launches have independent publications, editions and documents', async
   const edit = prepareManagedEdition(scope, {
     collectionId: one.collectionId,
     operationId: randomUUID(),
-    baseEdition: a.entry.publication.collectionEdition,
+    baseEdition: a.edition,
     changes: [
       {
         kind: 'update',
@@ -299,7 +300,7 @@ test('two launches have independent publications, editions and documents', async
   assert.deepEqual((await documentsOf(two.storyId)).bodies, b.bodies);
 });
 
-test('stale pins publish nothing, and a launch transaction commits none of its rows', async () => {
+test('stale pins publish nothing', async () => {
   const target = await preparedLaunch();
   const gone = await delistedRelease();
   const before = await counts();
@@ -310,33 +311,6 @@ test('stale pins publish nothing, and a launch transaction commits none of its r
   ];
   for (const over of stale)
     await assert.rejects(publish(target, over), refusal('selection-stale'));
-  assert.deepEqual(await counts(), before);
-
-  const profile = await newProfile(fx.runtime, alice.userId);
-  await assert.rejects(
-    fx.runtime.transaction(async (tx) => {
-      const a = await admitInTransaction(
-        tx,
-        launchCommand(alice, profile, {
-          purpose: 'prepared-opening',
-          openingPolicy: undefined,
-        }),
-      );
-      assert.ok(a.kind === 'admitted', JSON.stringify(a));
-      const { rows: story } = await tx.execute<{ id: string }>(
-        `select managed_collection_id as id from story where id = '${a.storyId}'`,
-      );
-      await publishPreparedOpening(tx, {
-        storyId: a.storyId,
-        userId: alice.userId,
-        admissionId: a.admissionId,
-        collectionId: story[0]!.id,
-        pin,
-        release: gone,
-      });
-    }),
-    refusal('selection-stale'),
-  );
   assert.deepEqual(await counts(), before);
 });
 
@@ -357,8 +331,7 @@ test('attempt-bearing, base-nonzero, generated, foreign and unauthorized admissi
   await insertAttempt(admin, busy.admissionId);
 
   const generated = await (async () => {
-    const profile = await newProfile(fx.runtime, alice.userId);
-    const a = await admitted(fx.runtime, launchCommand(alice, profile));
+    const a = await seedStory(fx);
     return {
       storyId: a.storyId,
       userId: alice.userId,

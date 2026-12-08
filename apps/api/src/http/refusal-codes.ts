@@ -1,4 +1,4 @@
-import type { AdmissionRefusalCode } from '@offscreen/story-play/admission';
+import type { AdmissionRefusalCode } from '@offscreen/story-play/commands';
 
 /**
  * The one closed table of public refusal codes and their HTTP status (FSX §4.1).

@@ -6,27 +6,28 @@ import { z } from 'zod';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
-import { refuseRead, settleRead } from '../../src/effects/settle-read.js';
+import { refuseRead, settleRead } from '../../src/writing/tool-effects/settle-read.js';
 import { settlementDouble } from '../fixtures/settlement.js';
-import { bindResearchTools } from '../../src/writer/research-tools.js';
-import { createSettledSearch } from '../../src/writer/search-overlay.js';
+import { bindResearchTools } from '../../src/writing/tools/research.js';
+import { createSettledSearch } from '../../src/writing/retrieval/search.js';
 import {
   selectChanges,
   type CaptureRefusal,
-} from '../../src/working/capture.js';
-import { classifyChange, type Change } from '../../src/working/changes.js';
-import { occupiesBasePath } from '../../src/working/discard.js';
+} from '../../src/workspace/capture.js';
+import { classifyChange, type Change } from '../../src/workspace/changes.js';
+import { occupiesBasePath } from '../../src/workspace/discard.js';
 import {
   GrepRefusal,
+  grepSnapshot,
   mergeHits,
-  overlayGrep,
   statementCanceller,
-} from '../../src/working/grep.js';
-import { splitMountPath } from '../../src/working/move.js';
+  workingGrepMount,
+} from '../../src/writing/retrieval/grep.js';
+import { splitMountPath } from '../../src/workspace/move.js';
 import {
   bindWorkingTools,
   type WorkingToolHost,
-} from '../../src/working/tools.js';
+} from '../../src/writing/tools/workspace.js';
 
 const context = () => ({
   effectKey: 'k1',
@@ -232,7 +233,7 @@ test('mergeHits orders by path before the limit and reports truncation', () => {
   assert.equal(mergeHits([hit('a.md', 3)], 5, 40).truncated, true);
 });
 
-test('overlayGrep refuses an invalid or over-long pattern before any permit or query, recording a recoverable row', async () => {
+test('grepSnapshot refuses an invalid or over-long pattern before any permit or query, recording a recoverable row', async () => {
   const statements: string[] = [];
   const tx = {
     execute: (query: unknown) => {
@@ -253,8 +254,6 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
     userId: 'u',
     attemptId: 'a',
     executorRef: 'e',
-    setId: 'w',
-    area: 'candidate' as const,
     fence: (() => {
       fences += 1;
       return Promise.resolve({ attemptId: 'a' });
@@ -268,6 +267,13 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
     },
     signal: new AbortController().signal,
   };
+  const mount = workingGrepMount({
+    prefix: '',
+    storyId: 's',
+    attemptId: 'a',
+    setId: 'w',
+    area: 'candidate',
+  });
   const request = {
     path: '',
     caseSensitive: true,
@@ -276,7 +282,7 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
   };
   for (const pattern of ['(', 'a'.repeat(1001)]) {
     await assert.rejects(
-      overlayGrep(base, { ...request, pattern }),
+      grepSnapshot(base, [mount], { ...request, pattern }),
       GrepRefusal,
     );
   }

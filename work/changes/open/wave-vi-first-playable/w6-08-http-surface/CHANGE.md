@@ -38,8 +38,8 @@
 | WVW-08 | `readPublication` (Journal detail) |
 | W6-02 | Storyteller selectable profile list and the default resolver (profiles route) |
 | W6-03 | `readStarterRelease(dir)` (templates and experiences routes; this Change wires the directory at boot) |
-| W6-06 | T03/T04 final status/action/phase projection consumes actual status and eligibility; T05 command wiring consumes `@offscreen/story-play/admission`: `quoteLaunch`, `quoteCommand`, launch/decision/opening-start/retry (with `hints`), status reads and `commitUnknown`. No dependency for T02 or independent DTO/stream source. |
-| W6-07 | T05 actual command start consumes `startAdmitted(receipt, {startAttempt, log})` and `startAttempt(client, db, attemptId)` from `./admission`; T04 final progress wiring consumes actual phase sources and `createActivities(deps)` accepting `hints`. No dependency for T02 or independent DTO/subscriber source. |
+| W6-06 | T03/T04 final status/action/phase projection consumes actual status and eligibility; T05 command wiring consumes `@offscreen/story-play/commands`: `quoteLaunch`, `quoteCommand`, launch/decision/opening-start/retry (with `hints`), status reads and `commitUnknown`. No dependency for T02 or independent DTO/stream source. |
+| W6-07 | T05 actual command start consumes `startAdmitted(receipt, {startAttempt, log})` and `startAttempt(client, db, attemptId)` from `./execution`; T04 final progress wiring consumes actual phase sources and `createActivities(deps)` accepting `hints`. No dependency for T02 or independent DTO/subscriber source. |
 
 ## Scope
 

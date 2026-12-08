@@ -11,18 +11,21 @@ import {
 } from '@offscreen/models/execution';
 import { Context } from '@temporalio/activity';
 import { Client } from '@temporalio/client';
-import { launchStory } from '../../../src/admission/launch.js';
-import { quoteLaunch } from '../../../src/admission/quote.js';
+import { launchStory } from '../../../src/commands/launch.js';
+import { quoteLaunch } from '../../../src/commands/quotes.js';
 import {
   attemptWorkflowId,
   startAdmitted,
 } from '../../../src/execution/start.js';
-import { reconcile } from '../../../src/reconcile/reconcile.js';
-import { deleteStoryExecutions } from '../../../src/reconcile/executions.js';
-import { STEP_CUSTODY } from '../../../src/activities/generate-step.js';
-import { createActivities } from '../../../src/worker.js';
+import { reconcile } from '../../../src/execution/recovery/reconcile.js';
+import { deleteStoryExecutions } from '../../../src/execution/recovery/erasure.js';
+import { STEP_CUSTODY } from '../../../src/writing/steps/generate-step.js';
+import { createActivities } from '../../../src/activities/index.js';
+import type { StoryPlayActivities } from '../../../src/activities/types.js';
+import { eraseContent } from '../../../src/content/erase.js';
 import { createHarness, KEYS, ROUTE } from '../launch-admission.harness.js';
 import {
+  completion,
   createDataConverter,
   KeyRing,
   POLICY,
@@ -63,6 +66,13 @@ interface Fault {
   readonly script?: (wire: Uint8Array) => Response | Promise<Response>;
   readonly custody?: Record<string, unknown>;
   readonly operations?: Record<string, unknown>;
+  /** Wraps the Activities; `fresh` builds a set with nothing cached, as another Worker has. */
+  readonly activities?: (
+    first: StoryPlayActivities,
+    fresh: () => StoryPlayActivities,
+  ) => StoryPlayActivities;
+  /** Sees each Activity's cancellation signal. */
+  readonly signal?: (activity: string, signal: AbortSignal) => void;
 }
 
 async function rig(fault: Fault = {}) {
@@ -122,26 +132,40 @@ async function rig(fault: Fault = {}) {
     funding: h.deps().funding,
     invoker,
   };
-  const activities = createActivities({
-    ...deps,
-    custody: fault.custody as never,
-    operations: fault.operations as never,
-    runtime: () => {
-      const context = Context.current();
-      const { namespace: ns, workflowExecution } = context.info;
-      return {
-        run: {
-          namespace: ns!,
-          workflowId: workflowExecution!.workflowId,
-          runId: workflowExecution!.runId,
-        },
-        signal: context.cancellationSignal,
-        heartbeat: () => {
-          if (!dead.has(context)) context.heartbeat();
-        },
-      };
-    },
-  });
+  const fresh = (): StoryPlayActivities =>
+    createActivities({
+      ...deps,
+      custody: fault.custody as never,
+      operations: fault.operations as never,
+      runtime: () => {
+        const context = Context.current();
+        const {
+          namespace: ns,
+          workflowExecution,
+          activityType,
+          startToCloseTimeoutMs,
+          scheduledTimestampMs,
+          scheduleToCloseTimeoutMs,
+        } = context.info;
+        fault.signal?.(activityType, context.cancellationSignal);
+        return {
+          run: {
+            namespace: ns!,
+            workflowId: workflowExecution!.workflowId,
+            runId: workflowExecution!.runId,
+          },
+          signal: context.cancellationSignal,
+          startToCloseTimeoutMs,
+          scheduledTimestampMs,
+          scheduleToCloseTimeoutMs,
+          heartbeat: () => {
+            if (!dead.has(context)) context.heartbeat();
+          },
+        };
+      },
+    });
+  const first = fresh();
+  const activities = fault.activities?.(first, fresh) ?? first;
   const worker = await Worker.create({
     connection: env.nativeConnection,
     namespace,
@@ -149,6 +173,8 @@ async function rig(fault: Fault = {}) {
     workflowsPath: require.resolve('@offscreen/story-play/workflows'),
     dataConverter,
     activities,
+    // So that a cancellation reaches an Activity at its next heartbeat.
+    maxHeartbeatThrottleInterval: '1 second',
   });
 
   const player = await h.player();
@@ -412,9 +438,10 @@ for (const how of ['cancel', 'erasure'] as const) {
       await sending;
       if (how === 'cancel') await r.handle.cancel();
       else
-        report(
-          'case6 erasure',
+        // Still running: asked to cancel, and the marker stays.
+        assert.deepEqual(
           await deleteStoryExecutions(r.client, r.h.db, r.launched.storyId),
+          { deleted: 0, pending: 1 },
         );
       await r.handle.result().catch(() => undefined);
       end?.();
@@ -509,5 +536,199 @@ test('4: an open execution is left alone', async () => {
     release();
     await r.handle.result();
     assert.equal((await r.state()).status, 'published');
+  });
+});
+
+interface ToolCall {
+  readonly name: string;
+  readonly outcome: string;
+}
+
+/**
+ * A script that plays `batches` as the first completions and then submits as usual, and an
+ * `activities` wrapper that runs every tool call on a cold set and notes its outcome.
+ */
+function coldWriter(
+  batches: Parameters<typeof completion>[0][],
+  afterCall: (toolName: string) => void = () => undefined,
+) {
+  const calls: ToolCall[] = [];
+  const plan = [...batches];
+  return {
+    calls,
+    script: (wire: Uint8Array) => {
+      const next = plan.shift();
+      if (!next) return script(wire);
+      sent.push('tools');
+      return completion(next);
+    },
+    activities: (
+      first: StoryPlayActivities,
+      fresh: () => StoryPlayActivities,
+    ): StoryPlayActivities => ({
+      ...first,
+      invokeTool: async (input) => {
+        const result = await fresh().invokeTool(input);
+        const { toolName } = input.call;
+        calls.push({ name: toolName, outcome: result.outcome.kind });
+        afterCall(toolName);
+        return result;
+      },
+      seal: (input) => fresh().seal(input),
+    }),
+  };
+}
+
+const FILE = '/story/a.md';
+const write = {
+  name: 'write_file',
+  input: { path: FILE, content: 'alpha\n' },
+};
+const read = { name: 'read_file', input: { path: FILE } };
+const list = { name: 'list_files', input: { path: '/story' } };
+const edit = (from: string, to: string) => ({
+  name: 'edit_file',
+  input: { path: FILE, old_string: from, new_string: to },
+});
+
+test('7: what was read reaches a cold Worker, and only a read permits an edit', async () => {
+  const writer = coldWriter([
+    [write],
+    [list, edit('alpha', 'beta')],
+    [read, edit('alpha', 'beta'), edit('beta', 'gamma')],
+  ]);
+  const r = await rig(writer);
+  await r.run(async () => {
+    await r.start();
+    await r.handle.result();
+    assert.deepEqual(writer.calls, [
+      { name: 'write_file', outcome: 'ok' },
+      { name: 'list_files', outcome: 'ok' },
+      { name: 'edit_file', outcome: 'recoverable' },
+      { name: 'read_file', outcome: 'ok' },
+      { name: 'edit_file', outcome: 'ok' },
+      // The edit used up the read.
+      { name: 'edit_file', outcome: 'recoverable' },
+    ]);
+    assert.equal((await r.state()).status, 'published');
+  });
+});
+
+test('8: a read whose answer is lost fails the turn with no effect left open', async () => {
+  const writer = coldWriter(
+    [[write], [read, edit('alpha', 'beta')]],
+    (name) => {
+      if (name === 'read_file') throw new Error('answer lost');
+    },
+  );
+  const r = await rig(writer);
+  await r.run(async () => {
+    await r.start();
+    await r.handle.result();
+    const found = await r.state();
+    report('case8', found);
+    assert.deepEqual(
+      writer.calls.map((call) => call.name),
+      ['write_file', 'read_file'],
+    );
+    assert.deepEqual(
+      [found.status, found.closed, found.published],
+      ['failed_known', true, 0],
+    );
+  });
+});
+
+test('9: an erasure elsewhere while the send is in flight: charged, nothing kept', async () => {
+  let inFlight!: () => void;
+  const sending = new Promise<void>((resolve) => (inFlight = resolve));
+  let answer!: () => void;
+  const r = await rig({
+    script: async (wire) => {
+      inFlight();
+      await new Promise<void>((resolve) => (answer = resolve));
+      return script(wire);
+    },
+  });
+  await r.run(async () => {
+    await r.start();
+    await sending;
+    // A body the working set does not hold: only the marker stops the attempt.
+    const [content] = await r.h.rows<{ digest: string }>(
+      `select digest from story_play_content
+        where story_id = $1 and erased_at is null limit 1`,
+      [r.launched.storyId],
+    );
+    await eraseContent(r.h.db, r.launched.storyId, content!.digest);
+    answer();
+    await r.handle.result();
+    const found = await r.state();
+    report('case9', found);
+    assert.deepEqual(
+      [found.status, found.failure, found.closed, found.published],
+      ['failed_known', 'content-erased', true, 0],
+    );
+    assert.deepEqual(found.money, ['settled:0.000001']);
+    assert.deepEqual(found.steps, ['failed:content-erased']);
+    assert.equal(sent.length, 1);
+    assert.equal((await reconcile(r.deps)).executionsDeleted, 1);
+  });
+});
+
+test('10: cancelled while the seal waits for a lock: nothing is sealed or published', async () => {
+  let started!: () => void;
+  const sealing = new Promise<void>((resolve) => (started = resolve));
+  let cancelled!: () => void;
+  const signalled = new Promise<void>((resolve) => (cancelled = resolve));
+  let unlock: (() => Promise<void>) | undefined;
+  const r = await rig({
+    signal: (activity, signal) => {
+      if (activity === 'seal')
+        signal.addEventListener('abort', () => cancelled());
+    },
+    activities: (first) => ({
+      ...first,
+      seal: async (input) => {
+        // Holds the working set's row, which the seal transaction locks before it writes.
+        const db = await r.h.superuser();
+        await db.query('begin');
+        await db.query(
+          'select 1 from working_set where attempt_id = $1 for update',
+          [input.attemptId],
+        );
+        unlock = async () => {
+          await db.query('rollback');
+          await db.end();
+        };
+        const running = first.seal(input);
+        started();
+        return running;
+      },
+    }),
+  });
+  await r.run(async () => {
+    try {
+      await r.start();
+      await sealing;
+      await r.handle.cancel();
+      await signalled;
+    } finally {
+      // At once: the seal's own lock wait is limited to 10 seconds.
+      await unlock?.();
+    }
+    await r.handle.result().catch(() => undefined);
+    const found = await r.state();
+    report('case10', found);
+    assert.deepEqual(
+      [found.status, found.closed, found.published],
+      ['failed_known', true, 0],
+    );
+    assert.deepEqual(found.money, ['settled:0.000001']);
+    const [receipts] = await r.h.rows<{ n: number }>(
+      `select count(*)::int as n from working_receipt w
+         join working_set s on s.id = w.working_set_id where s.attempt_id = $1`,
+      [r.attemptId],
+    );
+    assert.equal(receipts!.n, 0);
+    assert.equal(sent.length, 1);
   });
 });

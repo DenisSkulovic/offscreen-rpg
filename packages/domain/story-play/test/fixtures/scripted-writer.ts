@@ -20,42 +20,40 @@ import { createProfile } from '@offscreen/storyteller';
 import {
   composeWriterMission,
   type WriterAttemptIdentity,
-  type WriterContext,
-  type WriterMission,
-} from '../../src/writer/compose.js';
-import { runWriterTurn } from '../../src/writer/run.js';
-import type { AtHandEntry } from '../../src/writer/compose.js';
+} from '../../src/writing/compose-mission.js';
+import type { WriterContext } from '../../src/writing/context.js';
+import type { WriterMission } from '../../src/writing/compose.js';
+import { runWriterTurn } from '../../src/writing/run.js';
+import type { AtHandEntry } from '../../src/writing/context.js';
 import {
   commitManagedEdition,
   prepareManagedEdition,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import { createFence } from '../../src/attempts/fence.js';
-import { createReadFence } from '../../src/effects/read-fence.js';
-import { workingFilesystem } from '../../src/working/filesystem.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
 import type { StoryPlayFixture } from './postgres.js';
-import { withMigrator, type LaunchedStory } from './rows.js';
+import { withMigrator, type SeededStory } from './rows.js';
 
-import { submitProposalOperation } from '../../src/writer/submit-tool.js';
+import { submitProposalOperation } from '../../src/writing/tools/submit.js';
 import {
   preparePublication,
   type PreparedPublication,
 } from '../../src/publication/prepare.js';
-import { publishGenerated } from '../../src/publication/generated.js';
+import { publishGenerated } from '../../src/publication/publish-attempt.js';
 import { commitPreparedOpening } from '../../src/publication/prepared-opening.js';
 import {
-  readArchive,
   readArchiveDocument,
-  readArchiveEntry,
+  readArchiveDocuments,
   readDocumentHistory,
-} from '../../src/archive/read.js';
+} from '../../src/reads/archive.js';
 
 export {
   preparePublication,
   commitPreparedOpening,
-  readArchive,
   readArchiveDocument,
-  readArchiveEntry,
+  readArchiveDocuments,
   readDocumentHistory,
 };
 export { runWriterTurn };
@@ -257,6 +255,8 @@ const sealFor = (
       attemptId: started.attemptId,
       executorRef: started.executorRef,
     }),
+    // Far enough ahead that the suites never reach it.
+    deadline: new Date(Date.now() + 60 * 60_000),
   });
 
 export async function composeFor(
@@ -357,7 +357,7 @@ export async function publishSealed(
   );
 }
 
-export type { LaunchedStory };
+export type { SeededStory };
 
 // ---- concurrent-write injection ----------------------------------------------------------
 /**

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   compositionDigest,
   type Composition,
-} from '../../src/execution/composition-digest.js';
+} from '../../src/writing/composition-digest.js';
 
 const composition: Composition = {
   profileRevisionId: 'rev-1',

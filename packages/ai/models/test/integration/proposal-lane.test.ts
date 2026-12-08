@@ -1023,7 +1023,6 @@ test('the durable entry on a different Run is refused before any POST', async ()
     'op-1',
     { ...EXECUTOR, runId: 'run-2' },
     { ...request(), logicalAttemptId: 'a1' },
-    built.recorded,
     built.ports,
     new AbortController().signal,
   );

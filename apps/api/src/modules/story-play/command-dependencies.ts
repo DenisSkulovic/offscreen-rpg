@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
+import type { LaunchDeps } from '@offscreen/story-play/commands';
 import {
-  inspectionLaunchDeps,
   startAdmitted,
-  type LaunchDeps,
   type StartAdmittedDeps,
-} from '@offscreen/story-play/admission';
+} from '@offscreen/story-play/execution';
+import { inspectionLaunchDeps } from '@offscreen/story-play/inspection';
 import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import {

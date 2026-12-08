@@ -6,7 +6,7 @@ import {
   verifyQuote,
   type QuoteKeyRing,
   type QuotePayload,
-} from '../../src/execution/quote-token.js';
+} from '../../src/commands/quote-token.js';
 
 const key = (byte: number) => Buffer.alloc(32, byte);
 const OLD: QuoteKeyRing = { current: { kid: 'k1', key: key(1) }, previous: [] };

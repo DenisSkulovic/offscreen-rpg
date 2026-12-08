@@ -1,0 +1,493 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import type { StarterRelease } from '@offscreen/content-packages';
+import type { Actor } from '@offscreen/document-collections';
+import {
+  createStoryInTransaction,
+  lockStoryRoot,
+  readCaptureForAdmission,
+  type ConfigurationCapture,
+  type CreationOrigin,
+} from '@offscreen/stories';
+import {
+  financeTransaction,
+  lockActorAndPayer,
+  type FinanceLock,
+} from '@offscreen/usage/composition';
+import type { Db, Tx } from '@offscreen/db';
+import { lockContentScopeShared } from '../content/locks.js';
+import { publishPreparedOpening } from '../publication/prepared-opening.js';
+import { verifyPreparedRelease } from '../publication/verify-prepared.js';
+import { launchRequestSchema } from '../schemas/commands.js';
+import { admissionCompositionDigest } from '../writing/composition-digest.js';
+import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
+import {
+  currentTerms,
+  FREE_LAUNCH_TERMS,
+  readUnverifiedQuoteTerms,
+  requireLiveQuote,
+  type QuotedConsent,
+} from './consent.js';
+import { currentPlayer } from './eligibility.js';
+import { openAttemptOperation } from './funding.js';
+import {
+  prepareIntent,
+  storeIntentContent,
+  type JsonValue,
+  type PreparedIntent,
+} from './intent.js';
+import type { QuoteKeyRing } from './quote-token.js';
+import {
+  effectiveSelectionSchema,
+  selectionContent,
+  selectionDigest,
+  type EffectiveSelection,
+} from './quotes.js';
+import {
+  findCommand,
+  insertCommand,
+  lockCommandKey,
+  NOT_AVAILABLE,
+  OPERATION_CONFLICT,
+  replayCommand,
+  replayed,
+  sameCommandIntent,
+  type AdmitResult,
+} from './receipts.js';
+import { insertFundedAttempt, persistAdmission } from './records.js';
+import { refuse, refused, type Refused, type Unknown } from './refusals.js';
+import {
+  requireReadCommitted,
+  runFundedAdmission,
+  runPreparedLaunchTransaction,
+} from './transaction.js';
+
+/*
+ * The launch transaction T0 (shared contracts section 2.2). A generated launch runs in
+ * Usage's finance transaction; a prepared launch has no provider expense and never calls
+ * Usage. Lock order: finance lock, actor and payer, command key, story root of an existing
+ * story, shared content scope lock, grant and policy, Story Play rows.
+ */
+
+/** The title of a story that was given none (FSX section 2). */
+const UNTITLED = 'Untitled story';
+
+export const launchInputSchema = z
+  .strictObject({
+    launchId: z.uuid(),
+    /** The quote's `effectiveSelection`, submitted back. */
+    selection: effectiveSelectionSchema,
+    quoteToken: launchRequestSchema.shape.quoteToken,
+    openingPolicy: launchRequestSchema.shape.openingPolicy,
+  })
+  .refine(
+    ({ selection, openingPolicy }) =>
+      selection.kind !== 'prepared' || openingPolicy === 'continue',
+    { message: 'a prepared launch has no opening to hold' },
+  );
+
+export type LaunchInput = z.input<typeof launchInputSchema>;
+
+type ParsedLaunch = z.output<typeof launchInputSchema>;
+
+export interface LaunchDeps extends StoryPlayAuthorityDeps {
+  readonly keys: QuoteKeyRing;
+  /** The server's `readStarterRelease` result. */
+  readonly release: StarterRelease;
+  /** Absent: `hold` is refused. */
+  readonly holdPermitted?: (tx: Tx, actor: Actor) => Promise<boolean>;
+  /** Absent: an inspection request is refused. */
+  readonly designate?: (
+    tx: Tx,
+    actor: Actor,
+    storyId: string,
+  ) => Promise<'designated' | 'inspection_not_permitted'>;
+  /** Best effort, after a committed admission only. */
+  readonly hints?:
+    { storyChanged(storyId: string): void | Promise<void> } | undefined;
+  /** Replaced only by tests. */
+  readonly financeTransaction?: typeof financeTransaction;
+}
+
+export type LaunchResult =
+  | {
+      readonly status: 'admitted' | 'replayed';
+      readonly launchId: string;
+      readonly storyId: string;
+      /** The initialization attempt to start; null for a prepared launch. */
+      readonly attemptId: string | null;
+    }
+  | Refused
+  | Unknown;
+
+interface Launch {
+  readonly actor: Actor;
+  readonly input: ParsedLaunch;
+  readonly intent: PreparedIntent;
+}
+
+type Admitted = Extract<LaunchResult, { status: 'admitted' | 'replayed' }>;
+
+/** A replay or a non-continuing Story creation outcome as the launch's result. */
+function settled(launchId: string, result: AdmitResult): Admitted {
+  switch (result.kind) {
+    case 'replayed':
+      return {
+        status: 'replayed',
+        launchId,
+        storyId: result.storyId,
+        attemptId: result.attemptId,
+      };
+    case 'not-available':
+      return refuse('not_available');
+    case 'operation-conflict':
+      return refuse('operation_conflict');
+    case 'invalid-input':
+      return refuse('invalid_selection');
+  }
+}
+
+/** Steps 2b and 3: the command key, then the receipt, before anything current is consulted. */
+async function lockAndReplay(
+  tx: Tx,
+  { actor, input, intent }: Launch,
+): Promise<Admitted | undefined> {
+  await lockCommandKey(tx, actor.userId, input.launchId);
+  const replay = await replayCommand(tx, actor.userId, input.launchId, intent);
+  return replay && settled(input.launchId, replay);
+}
+
+const quoteOf = (
+  { actor, input }: Launch,
+  terms: QuotedConsent,
+): Parameters<typeof requireLiveQuote>[3] => ({
+  actorId: actor.userId,
+  commandKey: input.launchId,
+  purpose: 'launch',
+  selectionDigest: selectionDigest(input.selection),
+  terms,
+});
+
+/**
+ * The one Story creation of a launch, keyed by the command key. `new` is the only outcome
+ * that continues; every other one is the launch's result. A refusal after a provisional write
+ * is thrown by Stories as `StoryCreationRefused`.
+ */
+export async function createLaunchStory(
+  tx: Tx,
+  input: {
+    readonly userId: string;
+    readonly commandKey: string;
+    /** The Stories creation input without its operation id. */
+    readonly story: Readonly<Record<string, unknown>>;
+    readonly prepared: PreparedIntent;
+    readonly origin?: CreationOrigin | undefined;
+  },
+): Promise<{ readonly kind: 'new'; readonly storyId: string } | AdmitResult> {
+  const { userId, commandKey, prepared } = input;
+  const created = await createStoryInTransaction(
+    tx,
+    { userId },
+    { ...input.story, operationId: commandKey },
+    input.origin,
+  );
+  if (created.kind === 'invalid-input')
+    return { kind: 'invalid-input', issues: created.issues };
+  if (created.kind === 'invalid-settings')
+    return {
+      kind: 'invalid-input',
+      issues: created.issues.map(
+        (issue) => `story.creativeSettings: ${issue.code}`,
+      ),
+    };
+  if (created.kind === 'not-available') return NOT_AVAILABLE;
+  if (created.kind === 'operation-conflict') return OPERATION_CONFLICT;
+  if (created.kind !== 'created')
+    // copy-first is thrown from the Stories savepoint, never returned here.
+    throw new Error(`unexpected story creation outcome: ${created.kind}`);
+  if (created.replayed) {
+    // The winner committed (Stories serialized on its unique key without our
+    // command-key lock): replay its receipt, or conflict when it is absent or differs.
+    const winner = await findCommand(tx, userId, commandKey);
+    if (!winner || !sameCommandIntent(winner, prepared))
+      return OPERATION_CONFLICT;
+    return replayed(winner);
+  }
+  return { kind: 'new', storyId: created.storyId };
+}
+
+/** Step 5, then the inspection request. */
+async function createSelected(
+  tx: Tx,
+  deps: LaunchDeps,
+  { actor, input, intent }: Launch,
+  story: Readonly<Record<string, unknown>>,
+  origin: CreationOrigin | undefined,
+): Promise<{ storyId: string } | { replay: Admitted }> {
+  const created = await createLaunchStory(tx, {
+    userId: actor.userId,
+    commandKey: input.launchId,
+    story,
+    prepared: intent,
+    origin,
+  });
+  if (created.kind !== 'new')
+    return { replay: settled(input.launchId, created) };
+  const { storyId } = created;
+  if (input.selection.inspect) {
+    const designation =
+      (await deps.designate?.(tx, actor, storyId)) ??
+      'inspection_not_permitted';
+    if (designation !== 'designated') refuse(designation);
+  }
+  return { storyId };
+}
+
+/** Step 5b, then the member and configuration the admission captures. */
+async function captureNewStory(
+  tx: Tx,
+  { actor, intent }: Launch,
+  storyId: string,
+): Promise<{ memberId: string; capture: ConfigurationCapture }> {
+  await lockContentScopeShared(tx, storyId);
+  await storeIntentContent(tx, storyId, intent.contents);
+  const participant = await currentPlayer(tx, storyId, actor.userId);
+  if (!participant) return refuse('not_available');
+  return {
+    memberId: participant.memberId,
+    capture: await readCaptureForAdmission(tx, storyId),
+  };
+}
+
+async function generatedLaunch(
+  tx: Tx,
+  fin: FinanceLock,
+  deps: LaunchDeps,
+  launch: Launch,
+  selection: Extract<EffectiveSelection, { kind: 'custom' }>,
+  attemptId: string,
+): Promise<Admitted> {
+  const { actor, input, intent } = launch;
+  await requireReadCommitted(tx);
+  // A refused payer is acted on only after the replay: a committed launch stays readable.
+  const payer = await lockActorAndPayer(tx, fin, actor.userId);
+  const replay = await lockAndReplay(tx, launch);
+  if (replay) return replay;
+  await requireLiveQuote(
+    tx,
+    deps.keys,
+    input.quoteToken,
+    quoteOf(launch, currentTerms(deps.policy, ['initialization', 'opening'])),
+  );
+  if (payer.status === 'denied') return refuse(payer.reason);
+  if (
+    input.openingPolicy === 'hold' &&
+    !(await deps.holdPermitted?.(tx, actor))
+  )
+    return refuse('hold_not_permitted');
+  const { templatePin } = selection;
+  if (templatePin && deps.release.resolveTemplate(templatePin).status !== 'ok')
+    return refuse('selection_stale');
+
+  const created = await createSelected(
+    tx,
+    deps,
+    launch,
+    {
+      title: UNTITLED,
+      profilePin: selection.profilePin,
+      direction: selection.premise,
+      references: selection.references,
+      creativeSettings: selection.creativeSettings,
+    },
+    templatePin && { kind: 'template', pin: templatePin },
+  );
+  if ('replay' in created) return created.replay;
+  const { storyId } = created;
+  const { memberId, capture } = await captureNewStory(tx, launch, storyId);
+  const usageOperationId = await openAttemptOperation(tx, fin, deps, {
+    purpose: 'initialization',
+    affordable: ['initialization', 'opening'],
+    attemptId,
+    actorId: actor.userId,
+    accountId: payer.accountId,
+    storyId,
+  });
+
+  const admissionId = await persistAdmission(tx, {
+    storyId,
+    admission: {
+      purpose: 'initialization',
+      openingPolicy: input.openingPolicy,
+    },
+    memberId,
+    configurationRevision: capture.configurationRevision,
+    intent: intent.intent,
+    compositionDigest: admissionCompositionDigest(
+      deps.policy,
+      'initialization',
+      capture,
+    ),
+  });
+  await insertFundedAttempt(tx, {
+    attemptId,
+    admissionId,
+    ordinal: 1,
+    usageOperationId,
+  });
+  await insertCommand(tx, {
+    actorUserId: actor.userId,
+    commandKey: input.launchId,
+    kind: 'launch',
+    intent: intent.intent,
+    intentDigest: intent.intentDigest,
+    storyId,
+    admissionId,
+    attemptId,
+  });
+  return { status: 'admitted', launchId: input.launchId, storyId, attemptId };
+}
+
+async function preparedLaunch(
+  tx: Tx,
+  deps: LaunchDeps,
+  launch: Launch,
+  selection: Extract<EffectiveSelection, { kind: 'prepared' }>,
+): Promise<Admitted> {
+  const { actor, input, intent } = launch;
+  await requireReadCommitted(tx);
+  const replay = await lockAndReplay(tx, launch);
+  if (replay) return replay;
+  await requireLiveQuote(
+    tx,
+    deps.keys,
+    input.quoteToken,
+    quoteOf(launch, FREE_LAUNCH_TERMS),
+  );
+  const pin = selection.experiencePin;
+  const verified = verifyPreparedRelease(deps.release, pin);
+  const found = deps.release.resolveExperience(pin);
+  if (verified.status !== 'verified' || found.status !== 'ok')
+    return refuse('selection_stale');
+  const experience = found.value;
+  const { profilePin, references, creativeSettings } =
+    selection.supportedCustomization;
+
+  const created = await createSelected(
+    tx,
+    deps,
+    launch,
+    {
+      title: experience.title,
+      profilePin,
+      direction: verified.start,
+      references,
+      creativeSettings,
+    },
+    {
+      kind: 'prepared',
+      pin,
+      inventionCeiling: experience.inventionMaximum,
+      releaseInvention: experience.recommendedInvention,
+      locks: [...experience.locks].sort(),
+    },
+  );
+  if ('replay' in created) return created.replay;
+  const { storyId } = created;
+  // Root before the content scope lock, as every root holder does.
+  const root = await lockStoryRoot(tx, storyId);
+  if (!root) throw new Error('the created story has no root');
+  const { memberId, capture } = await captureNewStory(tx, launch, storyId);
+  const admissionId = await persistAdmission(tx, {
+    storyId,
+    admission: { purpose: 'prepared-opening' },
+    memberId,
+    configurationRevision: capture.configurationRevision,
+    intent: intent.intent,
+  });
+  await publishPreparedOpening(tx, {
+    storyId,
+    userId: actor.userId,
+    admissionId,
+    collectionId: root.managedCollectionId,
+    pin,
+    release: deps.release,
+  });
+  await insertCommand(tx, {
+    actorUserId: actor.userId,
+    commandKey: input.launchId,
+    kind: 'launch',
+    intent: intent.intent,
+    intentDigest: intent.intentDigest,
+    storyId,
+    admissionId,
+    attemptId: null,
+  });
+  return {
+    status: 'admitted',
+    launchId: input.launchId,
+    storyId,
+    attemptId: null,
+  };
+}
+
+/**
+ * Admits one launch, or replays the receipt of the same command. The command identity is
+ * built only from what was submitted.
+ */
+export async function launchStory(
+  db: Db,
+  deps: LaunchDeps,
+  actor: Actor,
+  request: unknown,
+): Promise<LaunchResult> {
+  const parsed = launchInputSchema.safeParse(request);
+  if (!parsed.success) return refused('invalid_selection');
+  const input = parsed.data;
+  const terms = readUnverifiedQuoteTerms(input.quoteToken);
+  if (!terms) return refused('quote_invalid');
+
+  const { envelope, texts } = selectionContent(input.selection);
+  let intent: PreparedIntent;
+  try {
+    intent = await prepareIntent({
+      envelope: {
+        v: 1,
+        kind: 'launch',
+        actor: actor.userId,
+        selection: envelope,
+        openingPolicy: input.openingPolicy,
+        quoteTokenDigest: terms.quoteTokenDigest,
+        consent: terms.consent as JsonValue,
+      },
+      texts,
+    });
+  } catch (error) {
+    if (error instanceof RangeError) return refused('invalid_selection');
+    throw error;
+  }
+
+  const launch: Launch = { actor, input, intent };
+  const { selection } = input;
+  let result: LaunchResult;
+  if (selection.kind === 'prepared') {
+    result = await runPreparedLaunchTransaction(db, (tx) =>
+      preparedLaunch(tx, deps, launch, selection),
+    );
+  } else {
+    const attemptId = randomUUID();
+    result = await runFundedAdmission(
+      db,
+      deps.financeTransaction ?? financeTransaction,
+      (tx, fin) => generatedLaunch(tx, fin, deps, launch, selection, attemptId),
+    );
+  }
+  if (result.status === 'admitted') {
+    try {
+      await deps.hints?.storyChanged(result.storyId);
+    } catch {
+      // The admission is committed; a lost hint must not change its result.
+    }
+  }
+  return result;
+}

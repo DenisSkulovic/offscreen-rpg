@@ -12,26 +12,38 @@ import {
   readDatabaseConfig,
   type Database,
   type Db,
+  type Tx,
 } from '@offscreen/db';
 import type { Actor } from '@offscreen/document-collections';
-import { financeTransaction } from '@offscreen/usage/composition';
+import {
+  closeOperation,
+  financeTransaction,
+  type FinanceLock,
+} from '@offscreen/usage/composition';
+import { admitDecision } from '../../src/commands/decision.js';
+import type { CommandDeps } from '../../src/commands/run-command.js';
+import { admitOpeningStart } from '../../src/commands/start-opening.js';
+import { admitRetry } from '../../src/commands/retry.js';
+import { readOperationStatus } from '../../src/commands/status.js';
 import {
   launchStory,
   type LaunchDeps,
   type LaunchResult,
-} from '../../src/admission/launch.js';
+} from '../../src/commands/launch.js';
 import {
+  quoteCommand,
   quoteLaunch,
+  type CommandQuoteRequest,
   type EffectiveSelection,
   type LaunchSelection,
-} from '../../src/admission/quote.js';
-import type { QuoteKeyRing } from '../../src/execution/quote-token.js';
+} from '../../src/commands/quotes.js';
+import type { QuoteKeyRing } from '../../src/commands/quote-token.js';
 import {
   writerAdmissionPolicy,
   type WriterRouteConfiguration,
-} from '../../src/execution/writer-policy.js';
+} from '../../src/writing/route-policy.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { newProfile, type Pin } from '../fixtures/rows.js';
+import { bounded, newProfile, type Pin } from '../fixtures/rows.js';
 import { bell, REPO_ROOT } from '../fixtures/starter.js';
 
 const ROLE = 'usage_composition_runtime';
@@ -519,3 +531,215 @@ export async function createHarness(): Promise<Harness> {
     throw error;
   }
 }
+
+/* ---------- Launches and commands through the funded operations ---------- */
+
+export interface LaunchedRef {
+  readonly player: Player;
+  readonly launchId: string;
+  readonly storyId: string;
+  readonly admissionId: string;
+  readonly attemptId: string;
+}
+
+/** One generated launch, with the ids its command receipt holds. */
+export async function launchedRef(
+  h: Harness,
+  openingPolicy: 'continue' | 'hold' = 'continue',
+  player?: Player,
+): Promise<LaunchedRef> {
+  const who = player ?? (await h.player());
+  const q = await h.quote(who);
+  const result = await h.launch(
+    who,
+    q,
+    { holdPermitted: async () => true },
+    { openingPolicy },
+  );
+  assert.ok(
+    result.status === 'admitted',
+    `${JSON.stringify(result)} ${h.errors.join()}`,
+  );
+  const [row] = await h.rows<{ admissionId: string; attemptId: string }>(
+    `select admission_id as "admissionId", attempt_id as "attemptId"
+       from story_play_command where actor_user_id = $1 and command_key = $2`,
+    [who.actor.userId, q.launchId],
+  );
+  return {
+    player: who,
+    launchId: q.launchId,
+    storyId: result.storyId,
+    ...row!,
+  };
+}
+
+export type Purpose = CommandQuoteRequest['purpose'];
+const ADMIT = {
+  decision: admitDecision,
+  'opening-start': admitOpeningStart,
+  retry: admitRetry,
+} as const;
+
+export const commandDeps = (
+  h: Harness,
+  over: Partial<CommandDeps> = {},
+): CommandDeps => ({ ...h.deps(), keys: KEYS, ...over });
+
+/** Quotes now; the returned `send` sends the command. */
+export async function quotedCommand(
+  h: Harness,
+  who: Player,
+  storyId: string,
+  purpose: Purpose,
+  tuple: Record<string, unknown>,
+  ttlSeconds?: number,
+) {
+  const operationId = randomUUID();
+  const quote = await quoteCommand(
+    h.db,
+    { policy: POLICY, keys: KEYS, ttlSeconds },
+    who.actor,
+    storyId,
+    { purpose, commandKey: operationId, tuple },
+  );
+  assert.ok('quoteToken' in quote, JSON.stringify(quote));
+  const request = {
+    storyId,
+    operationId,
+    quoteToken: quote.quoteToken,
+    ...tuple,
+  };
+  const proof = { keys: KEYS, quoteToken: quote.quoteToken };
+  return {
+    operationId,
+    request,
+    expiresAt: quote.expiresAt,
+    status: () =>
+      readOperationStatus(h.db, who.actor, storyId, operationId, proof),
+    send: (over: Partial<CommandDeps> = {}) =>
+      ADMIT[purpose](h.db, commandDeps(h, over), who.actor, request),
+  };
+}
+
+export async function committed<T>(
+  h: Harness,
+  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+): Promise<T> {
+  const result = await financeTransaction(h.db, body);
+  assert.ok(result.status === 'committed', JSON.stringify(result));
+  return result.value;
+}
+
+export const { canonicalDigest } = createRequire(__filename)(
+  join(REPO_ROOT, 'packages/commerce/usage/dist/src/schemas.js'),
+) as { canonicalDigest(value: unknown): string };
+
+export interface OperationRow {
+  id: string;
+  task_namespace: string;
+  task_id: string;
+  execution_binding: { executionInvocationId: string };
+  route_id: string;
+  route_version: string;
+  price_digest: string;
+}
+
+/** The Usage operation of one attempt. */
+export async function operationOf(
+  h: Harness,
+  attemptId: string,
+): Promise<OperationRow> {
+  const [row] = await h.rows<OperationRow>(
+    `select o.id, o.task_namespace, o.task_id, o.execution_binding, o.route_id,
+            o.route_version, o.price_digest
+       from usage_operation o join story_play_attempt a on a.usage_operation_id = o.id
+      where a.id = $1`,
+    [attemptId],
+  );
+  assert.ok(row);
+  return row;
+}
+
+/** Closes the attempt's operation to new effects, which a cleared retry needs. */
+export async function closeAttemptOperation(
+  h: Harness,
+  attemptId: string,
+): Promise<void> {
+  const op = await operationOf(h, attemptId);
+  const result = await committed(h, (tx, fin) =>
+    closeOperation(
+      tx,
+      fin,
+      {
+        executionInvocationId: op.execution_binding.executionInvocationId,
+        expectedBindingDigest: canonicalDigest(op.execution_binding),
+      },
+      op.id,
+      'test close',
+    ),
+  );
+  assert.equal(result.status, 'closed', JSON.stringify(result));
+}
+
+/* ---------- Lock overlap ---------- */
+
+const signal = () => {
+  let fire!: () => void;
+  const fired = new Promise<void>((resolve) => (fire = resolve));
+  return { fire, fired };
+};
+
+/** Resolves once a backend of this database waits for a lock. */
+async function someoneWaits(h: Harness): Promise<void> {
+  for (let i = 0; i < 200; i += 1) {
+    const [row] = await h.rows<{ n: number }>(
+      `select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
+        where not l.granted and a.datname = current_database()`,
+    );
+    if (row!.n > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.fail('nothing waited for a lock');
+}
+
+/**
+ * `holder` runs to the end of its body and keeps its locks; `waiter` must block on them,
+ * then both finish. A deadlock or lock timeout fails one of them. `whileWaiting` observes
+ * the blocked state before the holder is released.
+ */
+export async function overlap<A, B>(
+  h: Harness,
+  holder: (hold: () => Promise<void>) => Promise<A>,
+  waiter: () => Promise<B>,
+  whileWaiting?: () => Promise<void>,
+): Promise<[A, B]> {
+  const entered = signal();
+  const release = signal();
+  const first = holder(async () => {
+    entered.fire();
+    await release.fired;
+  });
+  let second: Promise<B> | undefined;
+  try {
+    await bounded(entered.fired);
+    second = waiter();
+    second.catch(() => undefined);
+    await someoneWaits(h);
+    await whileWaiting?.();
+  } finally {
+    release.fire();
+  }
+  return bounded(Promise.all([first, second!]));
+}
+
+/** A finance transaction that keeps its locks until `hold` resolves. */
+export const holding =
+  (hold: () => Promise<void>): typeof financeTransaction =>
+  (db, body) =>
+    financeTransaction(db, async (tx, fin) => {
+      try {
+        return await body(tx, fin);
+      } finally {
+        await hold();
+      }
+    });

@@ -11,13 +11,14 @@ import {
   createTransport,
 } from '@offscreen/models/execution';
 import { Client } from '@temporalio/client';
-import { launchStory } from '../../../src/admission/launch.js';
-import { quoteLaunch } from '../../../src/admission/quote.js';
+import { launchStory } from '../../../src/commands/launch.js';
+import { quoteLaunch } from '../../../src/commands/quotes.js';
 import {
   attemptWorkflowId,
   startAdmitted,
 } from '../../../src/execution/start.js';
-import { createActivities } from '../../../src/worker.js';
+import { createActivities } from '../../../src/activities/index.js';
+import { WRITER_EXECUTION } from '../../../src/writing/run.js';
 import {
   createHarness,
   KEYS,
@@ -211,6 +212,11 @@ test('funded launch runs to a published opening on Temporal', async () => {
           event.activityTaskTimedOutEventAttributes,
       );
       assert.equal(failed.length, 0, `${attempt.purpose} has failed events`);
+      // The stored, encrypted size, kept as evidence beside the Workflow's own budget.
+      const { raw } = await client.workflow.getHandle(workflowId).describe();
+      const bytes = Number(raw.workflowExecutionInfo?.historySizeBytes);
+      console.log(`history ${attempt.purpose} bytes=${bytes}`);
+      assert.ok(bytes > 0 && bytes < WRITER_EXECUTION.maxHistoryBytes);
       await Worker.runReplayHistory(
         {
           workflowsPath: require.resolve('@offscreen/story-play/workflows'),

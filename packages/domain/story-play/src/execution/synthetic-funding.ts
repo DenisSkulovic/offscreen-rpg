@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { offscreenDeploymentSchema } from '../deployment.js';
-import type { FundingPolicyProvider } from './usage-binding.js';
+import type { FundingPolicyProvider } from '../writing/usage.js';
 
 /*
  * TEST-ONLY funding for scripted development runs, read identically by the API and the

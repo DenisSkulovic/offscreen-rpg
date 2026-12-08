@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { writerAdmissionPolicy } from '../../../src/execution/writer-policy.js';
+import { writerAdmissionPolicy } from '../../../src/writing/route-policy.js';
 import { REPO_ROOT } from '../../fixtures/starter.js';
 import { ROUTE } from '../launch-admission.harness.js';
 
@@ -61,6 +61,13 @@ export function script(wire: Uint8Array): Response {
         }
       : {}),
   };
+  return completion([{ name: 'submit_proposal', input: proposal }]);
+}
+
+/** One completion that makes these tool calls, framed as the provider's stream. */
+export function completion(
+  calls: readonly { readonly name: string; readonly input: unknown }[],
+): Response {
   const id = `gen-${randomUUID()}`;
   const head = {
     id,
@@ -77,17 +84,15 @@ export function script(wire: Uint8Array): Response {
     choice({ role: 'assistant', content: '' }, null),
     choice(
       {
-        tool_calls: [
-          {
-            index: 0,
-            id: `call-${sent.length}`,
-            type: 'function',
-            function: {
-              name: 'submit_proposal',
-              arguments: JSON.stringify(proposal),
-            },
+        tool_calls: calls.map((call, index) => ({
+          index,
+          id: `call-${sent.length}-${index}`,
+          type: 'function',
+          function: {
+            name: call.name,
+            arguments: JSON.stringify(call.input),
           },
-        ],
+        })),
       },
       null,
     ),

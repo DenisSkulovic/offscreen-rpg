@@ -1,6 +1,6 @@
 import type { StarterPin, StarterRelease } from '@offscreen/content-packages';
 import type { Tx } from '@offscreen/db';
-import { verifyPreparedRelease } from '../prepared/verify.js';
+import { verifyPreparedRelease } from './verify-prepared.js';
 import { commitPublication, type PublicationResult } from './commit.js';
 import {
   prepareAuthored,

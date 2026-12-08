@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { Tx } from '@offscreen/db';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import {
   buildAttemptBinding,
   buildObservation,
@@ -11,7 +11,7 @@ import {
   buildTrustedClose,
   correlationOf,
   scriptedEvidenceSource,
-} from '../../src/steps/binding.js';
+} from '../../src/writing/steps/binding.js';
 
 // Usage's own parsers and digest, loaded beside the composition entry.
 const load = createRequire(__filename);

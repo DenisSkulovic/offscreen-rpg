@@ -11,12 +11,12 @@ import {
   selectionDigest,
   type LaunchQuoteDeps,
   type LaunchQuoteResult,
-} from '../../src/admission/quote.js';
+} from '../../src/commands/quotes.js';
 import {
   verifyQuote,
   type QuoteKeyRing,
-} from '../../src/execution/quote-token.js';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
+} from '../../src/commands/quote-token.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { bell, delistedRelease } from '../fixtures/starter.js';
 
 const ACTOR = { userId: 'user-1' };

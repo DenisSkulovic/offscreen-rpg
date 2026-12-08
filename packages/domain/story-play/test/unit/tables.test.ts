@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
-import * as tables from '../../src/db/tables.js';
+import * as tables from '../../src/db/tables/index.js';
 import * as pkg from '../../src/index.js';
 
 const cfg = (table: PgTable) => getTableConfig(table);
@@ -353,10 +353,8 @@ test('package root exports the archive reads, the verified prepared opening and 
   assert.deepEqual(Object.keys(pkg).sort(), [
     'offscreenDeploymentSchema',
     'publishPreparedOpening',
-    'readArchive',
     'readArchiveDocument',
     'readArchiveDocuments',
-    'readArchiveEntry',
     'readDocumentHistory',
     'verifyPreparedRelease',
   ]);

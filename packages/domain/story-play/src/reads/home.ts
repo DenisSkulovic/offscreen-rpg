@@ -4,7 +4,7 @@ import { listMemberStories } from '@offscreen/stories';
 import { story, storyMember } from '@offscreen/stories/db';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import type { Db, Tx } from '@offscreen/db';
-import { storyPlayCommand, storyPublication } from '../db/tables.js';
+import { storyPlayCommand, storyPublication } from '../db/tables/index.js';
 import { playerPhaseOf, readStoryStates } from '../progress/player-phase.js';
 import {
   HOME_LAUNCHES_MAX,

@@ -9,7 +9,8 @@ import {
 } from '@temporalio/workflow';
 import type { StepObservation, TurnPorts } from '@offscreen/agents/turn';
 import type { SkippedCall, StoryPlayActivities } from '../activities/types.js';
-import { runWriterTurn, WRITER_EXECUTION } from '../writer/run.js';
+import type { ReadObservation } from '../writing/tools/read-observations.js';
+import { runWriterTurn, WRITER_EXECUTION } from '../writing/run.js';
 
 const control = proxyActivities<StoryPlayActivities>({
   startToCloseTimeout: '5 minutes',
@@ -66,6 +67,8 @@ export async function attemptWorkflow({
   /** Every proposed call in order: the effect key of call `n` is `<turnId>:e<n>`. */
   const proposed: { toolName: string; input: unknown }[] = [];
   let failureCode: string | undefined;
+  /** What the writer has read, as of the last tool result received. Tool calls run one at a time. */
+  let observations: readonly ReadObservation[] = [];
 
   const generate = async (
     request: Parameters<TurnPorts['generateStep']>[0],
@@ -135,11 +138,13 @@ export async function attemptWorkflow({
       return observed;
     },
     async invokeTool(call) {
-      const input = { ...ids, call };
+      const input = { ...ids, call, observations };
       try {
-        return await (call.toolName === 'submit_proposal'
+        const result = await (call.toolName === 'submit_proposal'
           ? tools.seal(input)
           : tools.invokeTool(input));
+        observations = result.observations;
+        return result.outcome;
       } catch {
         // A lost read has no effect; a lost write is held until the close reads the rows.
         return toolOf.get(call.toolName)?.kind === 'read'

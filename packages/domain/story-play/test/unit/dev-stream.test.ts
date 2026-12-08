@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Db } from '@offscreen/db';
-import * as tables from '../../src/db/tables.js';
+import * as tables from '../../src/db/tables/index.js';
 import { AuditUnavailable } from '../../src/inspection/audit.js';
 import { inspectionConfigSchema } from '../../src/inspection/config.js';
 import {
@@ -10,7 +10,7 @@ import {
   openDevStream,
   type DevCursor,
   type DevStream,
-} from '../../src/progress/dev-stream.js';
+} from '../../src/inspection/live/stream.js';
 import { hintChannel } from '../../src/progress/hints.js';
 import { createStreamLimits } from '../../src/progress/player-stream.js';
 import {
@@ -18,7 +18,7 @@ import {
   createPreviewPublisher,
   devChannel,
   PREVIEW_BATCH_BYTES,
-} from '../../src/progress/preview-publisher.js';
+} from '../../src/inspection/live/preview.js';
 import { devEventSchema, type DevEvent } from '../../src/schemas/dev-stream.js';
 
 const STORY = '00000000-0000-4000-8000-000000000001';

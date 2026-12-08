@@ -1,9 +1,9 @@
 import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import {
-  inspectionConfigSchema,
   writerRouteConfigurationSchema,
-} from '@offscreen/story-play/admission';
+} from '@offscreen/story-play/execution';
+import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
 import { z } from 'zod';
 
 const RETIRED_ENV_VARS = [

@@ -3,14 +3,14 @@ import { sql } from 'drizzle-orm';
 import { commitManagedEdition } from '@offscreen/document-collections';
 import { lockStoryRoot, requireCurrentParticipant } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
-import { lockContentScopeShared } from '../admission/command.js';
-import { computeAtHand } from '../at-hand/convert.js';
+import { lockContentScopeShared } from '../content/locks.js';
+import { computeAtHand } from './writer-references.js';
 import {
   storyPublication,
   storyPublicationAtHand,
   storyPublicationDocument,
-} from '../db/tables.js';
-import { settleDrafts, UnknownDraftError } from '../drafts/settle.js';
+} from '../db/tables/index.js';
+import { settleDrafts, UnknownDraftError } from '../workspace/drafts/settle.js';
 import {
   nextPassageOrdinal,
   PublicationRefusal,

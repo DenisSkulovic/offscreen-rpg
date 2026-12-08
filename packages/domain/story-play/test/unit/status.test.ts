@@ -6,11 +6,11 @@ import {
   readLaunchStatus,
   readOperationStatus,
   type StatusDeps,
-} from '../../src/admission/status.js';
+} from '../../src/commands/status.js';
 import {
   signQuote,
   type QuoteKeyRing,
-} from '../../src/execution/quote-token.js';
+} from '../../src/commands/quote-token.js';
 
 const ACTOR = { userId: 'user-1' };
 const LAUNCH = '11111111-1111-4111-8111-111111111111';

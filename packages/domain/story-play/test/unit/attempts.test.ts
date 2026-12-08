@@ -4,11 +4,14 @@ import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { AuthorityDenied, type ConfigurationCapture } from '@offscreen/stories';
 import type { Db, Tx } from '@offscreen/db';
-import { admissionCompositionDigest } from '../../src/admission/launch.js';
-import { bindAttempt, executorRefOf } from '../../src/attempts/bind.js';
-import { closeAttempt, closeVerdict } from '../../src/attempts/close.js';
-import { publishAttempt } from '../../src/attempts/publish.js';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
+import { admissionCompositionDigest } from '../../src/writing/composition-digest.js';
+import { bindAttempt, executorRefOf } from '../../src/writing/attempts/bind.js';
+import {
+  closeAttempt,
+  closeVerdict,
+} from '../../src/writing/attempts/close.js';
+import { publishAttempt } from '../../src/publication/publish-attempt.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 
 type Rows = Record<string, unknown>[];

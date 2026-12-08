@@ -4,8 +4,8 @@ import {
 } from '@temporalio/client';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
-import type { CommandResult } from '../admission/decision.js';
-import type { LaunchResult } from '../admission/launch.js';
+import type { CommandResult } from '../commands/run-command.js';
+import type { LaunchResult } from '../commands/launch.js';
 
 /*
  * Starting the attempt Workflow (DUR §6). The committed attempt row is the start intent;

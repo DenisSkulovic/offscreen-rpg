@@ -4,7 +4,7 @@ import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
-import * as tables from '../../src/db/tables.js';
+import * as tables from '../../src/db/tables/index.js';
 import { AuditUnavailable, recordAccess } from '../../src/inspection/audit.js';
 import {
   devCapabilities,

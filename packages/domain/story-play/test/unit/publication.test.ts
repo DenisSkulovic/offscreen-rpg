@@ -5,9 +5,9 @@ import {
   convertAtHand,
   finalizeAtHand,
   parseAdoptionScope,
-} from '../../src/at-hand/convert.js';
-import { MAX_AT_HAND } from '../../src/db/tables.js';
-import { ascendingDigests, draftBelongsTo } from '../../src/drafts/settle.js';
+} from '../../src/publication/writer-references.js';
+import { MAX_AT_HAND } from '../../src/db/tables/index.js';
+import { ascendingDigests, draftBelongsTo } from '../../src/workspace/drafts/settle.js';
 import {
   editionChanges,
   nextPassageOrdinal,
@@ -15,8 +15,10 @@ import {
   prepareAuthored,
   PublicationRefusal,
   titleOf,
+  type PreparedPublication,
   type PreparedRelease,
 } from '../../src/publication/prepare.js';
+import { publishGenerated } from '../../src/publication/publish-attempt.js';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -206,36 +208,55 @@ test('no export path and no clearance input', () => {
   };
   assert.deepEqual(Object.keys(pkg.exports), [
     '.',
-    './db',
-    './admission',
-    './worker',
+    './commands',
+    './execution',
+    './activities',
     './workflows',
+    './db',
     './reads',
     './schemas',
-    './inspection',
     './progress',
+    './inspection',
   ]);
   // The one authorized publication export is the verified prepared opening.
   const index = readFileSync('src/index.ts', 'utf8').replace(/\/\/.*/g, '');
   const authorized =
     "export { publishPreparedOpening } from './publication/prepared-opening.js';";
   assert.ok(index.includes(authorized));
-  assert.doesNotMatch(index.replace(authorized, ''), /publication|publish/i);
-  for (const f of ['commit', 'generated', 'prepared-opening', 'prepare'])
-    assert.doesNotMatch(
-      readFileSync(`src/publication/${f}.ts`, 'utf8').replace(
-        /\/\*[\s\S]*?\*\/|\/\/.*/g,
-        '',
-      ),
-      /clearance/i,
-    );
+  // Only exported names are judged: a module path may say `publication`. `export *` would hide names.
+  const others = index.replace(authorized, '');
+  assert.doesNotMatch(others, /export \*/);
+  assert.doesNotMatch(others.replace(/from '[^']+'/g, ''), /publication|publish/i);
+  const code = (path: string) =>
+    readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+  for (const f of ['commit', 'prepared-opening', 'prepare', 'submit-preflight'])
+    assert.doesNotMatch(code(`src/publication/${f}.ts`), /clearance/i);
+  // `publishGenerated` shares a file with its financial caller but takes no clearance.
+  const generated = /export async function publishGenerated\([\s\S]*?\n}/.exec(
+    code('src/publication/publish-attempt.ts'),
+  );
+  assert.ok(generated);
+  assert.doesNotMatch(generated[0], /clearance/i);
 });
 
-test('./admission exposes composers and no publication body', async () => {
-  const admission = Object.keys(
-    await import('@offscreen/story-play/admission'),
+test('a prepared publication of another attempt is refused before any statement', async () => {
+  // Any use of the transaction would throw a TypeError instead of the refusal.
+  await assert.rejects(
+    publishGenerated(null as never, {
+      attemptId: id(1),
+      executorRef: 'e',
+      prepared: { attemptId: id(2) } as PreparedPublication,
+    }),
+    (error) =>
+      error instanceof PublicationRefusal && error.code === 'foreign-admission',
   );
+});
+
+test('./commands exposes composers; no host entry exposes a publication body', async () => {
+  const commands = Object.keys(await import('@offscreen/story-play/commands'));
   for (const name of ['launchStory', 'admitRetry', 'readLaunchStatus'])
-    assert.ok(admission.includes(name), name);
-  assert.ok(!admission.some((name) => /publish|commitPublication/i.test(name)));
+    assert.ok(commands.includes(name), name);
+  const execution = Object.keys(await import('@offscreen/story-play/execution'));
+  for (const name of [...commands, ...execution])
+    assert.doesNotMatch(name, /publish|commitPublication|InTransaction/i);
 });

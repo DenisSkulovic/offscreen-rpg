@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkWriteQuota, WORKING_QUOTAS } from '../../src/working/quotas.js';
+import { checkWriteQuota, WORKING_QUOTAS } from '../../src/workspace/quotas.js';
 import {
   decideReceipt,
   type WorkingResult,
-} from '../../src/working/receipts.js';
-import { resolveOutcome } from '../../src/working/resolve.js';
+} from '../../src/workspace/receipts.js';
+import { resolveOutcome } from '../../src/workspace/resolve.js';
 import {
   listDirectory,
   toWorkingPath,
   tokenMatches,
   type EffectiveDocument,
-} from '../../src/working/views.js';
+} from '../../src/workspace/views.js';
 
 const doc = (path: string, byteLength = 3): EffectiveDocument => ({
   documentId: path,

@@ -1,6 +1,5 @@
-// Flow helpers for the publication and archive native suites (WVW-08 T06b part 3). Stories reach
-// sealed attempts through the real admission (`admitInTransaction`) and seal (`sealProposal`)
-// paths; the working set is opened over the story's own managed collection, which is what a
+// Flow helpers for the publication and archive native suites (WVW-08 T06b part 3). Admissions are
+// seeded (see `rows.ts`) and attempts sealed through the real `sealProposal`; the working set is opened over the story's own managed collection, which is what a
 // publication requires. Raw SQL only for observations no source function writes yet and for
 // corruption and fault setup.
 import assert from 'node:assert/strict';
@@ -13,26 +12,22 @@ import {
 import type { Tx } from '@offscreen/db';
 import type { PreparedPublication } from '../../src/publication/prepare.js';
 import { preparePublication } from '../../src/publication/prepare.js';
-import { publishGenerated } from '../../src/publication/generated.js';
+import { publishGenerated } from '../../src/publication/publish-attempt.js';
 import type { PublicationResult } from '../../src/publication/commit.js';
-import { createFence, type FenceIdentity } from '../../src/attempts/fence.js';
-import { discardChange } from '../../src/working/discard.js';
-import { workingFilesystem } from '../../src/working/filesystem.js';
-import { createReadFence } from '../../src/effects/read-fence.js';
-import { recordEffect, type Invocation, type Observation } from '../../src/effects/effects.js';
-import { sealProposal } from '../../src/writer/seal.js';
-import type { WorkingArea } from '../../src/working/views.js';
+import { createFence, type FenceIdentity } from '../../src/writing/attempts/fence.js';
+import { discardChange } from '../../src/workspace/discard.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
+import { recordEffect, type Invocation, type Observation } from '../../src/writing/tool-effects/records.js';
+import { sealProposal } from '../../src/publication/submit-proposal.js';
+import type { WorkingArea } from '../../src/workspace/views.js';
 import type { StoryPlayFixture } from './postgres.js';
 import {
-  admit,
-  admitted,
   alice,
-  key,
-  launchCommand,
-  newProfile,
   recordExecutor,
+  seedNextAdmission,
+  seedStory,
   sha256,
-  storyInput,
   withMigrator,
   type Mount,
   type WorkingHarness,
@@ -52,21 +47,11 @@ export interface StoryRef {
 
 let effects = 0;
 
-/** A launched initialization story (policy `hold`), optionally referencing collections. */
-export async function launchHeld(
+/** A seeded initialization story (policy `hold`), optionally referencing collections. */
+export const seedHeldStory = (
   fx: StoryPlayFixture,
   references: readonly { collectionId: string; edition: number }[] = [],
-): Promise<StoryRef & { owner: { userId: string } }> {
-  const pin = await newProfile(fx.runtime, alice.userId);
-  const r = await admitted(
-    fx.runtime,
-    launchCommand(alice, pin, {
-      openingPolicy: 'hold',
-      story: { ...storyInput(pin), references },
-    }),
-  );
-  return { ...r, owner: alice };
-}
+) => seedStory(fx, { openingPolicy: 'hold', references });
 
 /** A working harness over the story's managed collection at its current edition. */
 export async function openManaged(
@@ -234,6 +219,7 @@ export async function sealFoundation(
       ...extra,
     }),
     probe.invocation,
+    new AbortController().signal,
   );
   return r.sealed;
 }
@@ -277,7 +263,12 @@ export async function sealPassage(
       : { offeredIntentions: o.intentions as never }),
   });
   const probe = sealInvocation();
-  const r = await sealProposal(sealContext(h, purpose), base, probe.invocation);
+  const r = await sealProposal(
+    sealContext(h, purpose),
+    base,
+    probe.invocation,
+    new AbortController().signal,
+  );
   return r.sealed;
 }
 
@@ -315,57 +306,37 @@ export interface Step {
   readonly result: PublicationResult;
 }
 
-/** Foundation story: launch, write, seal, publish. */
+/** Foundation story: seed, write, seal, publish. */
 export async function publishedFoundation(
   fx: StoryPlayFixture,
   files: Readonly<Record<string, string>> = { 'lore/a.md': 'Alpha lore' },
   references: readonly { collectionId: string; edition: number }[] = [],
 ): Promise<Step & { storyId: string }> {
-  const story = await launchHeld(fx, references);
+  const story = await seedHeldStory(fx, references);
   const h = await openManaged(fx, story);
   await sealFoundation(h, files);
   const result = await publish(fx, h);
   return { h, result, storyId: story.storyId };
 }
 
-/** An opening-start admission over the foundation and its harness. */
+/** A seeded opening over the published foundation and its harness. */
 export async function startOpeningStep(
   fx: StoryPlayFixture,
   storyId: string,
 ): Promise<WorkingHarness> {
-  const r = await admit(fx.runtime, {
-    kind: 'opening-start',
-    actor: alice,
-    commandKey: key(),
-    storyId,
-    terms: {},
-    texts: {},
-  } as never);
-  assert.equal(r.kind, 'admitted', JSON.stringify(r));
-  if (r.kind !== 'admitted') throw new Error('unreachable');
-  return openManaged(fx, { ...r, storyId });
+  return openManaged(fx, await seedNextAdmission(fx, storyId));
 }
 
-/** A decision admission over the head passage and its harness. */
+/** A seeded continuation over the head passage and its harness. */
 export async function startDecisionStep(
   fx: StoryPlayFixture,
   storyId: string,
-  expectedPublicationId: string,
   optionOrdinal = 0,
 ): Promise<WorkingHarness> {
-  const r = await admit(fx.runtime, {
-    kind: 'decision',
-    actor: alice,
-    commandKey: key(),
-    storyId,
-    expectedPublicationId,
-    optionOrdinal,
-    terms: {},
-    texts: {},
-  } as never);
-  assert.equal(r.kind, 'admitted', JSON.stringify(r));
-  if (r.kind !== 'admitted') throw new Error('unreachable');
-  return openManaged(fx, { ...r, storyId });
+  return openManaged(
+    fx,
+    await seedNextAdmission(fx, storyId, optionOrdinal),
+  );
 }
 
 export interface Chain {
@@ -392,7 +363,7 @@ export async function publishedChain(
     files: o.openingFiles ?? {},
   });
   const opening = { h: h1, result: await publish(fx, h1) };
-  const h2 = await startDecisionStep(fx, storyId, opening.result.publicationId, 0);
+  const h2 = await startDecisionStep(fx, storyId);
   await sealPassage(h2, 'continuation', {
     chapter: { path: 'chapter-2.md', text: 'Continuation passage text.' },
     files: o.continuationFiles ?? {},

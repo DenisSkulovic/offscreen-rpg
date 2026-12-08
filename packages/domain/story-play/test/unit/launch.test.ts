@@ -2,25 +2,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { prepareIntent, sha256Hex } from '../../src/admission/intent.js';
-import {
-  currentTerms,
-  fundingRefusalCode,
-  launchStory,
-  readConsent,
-  type LaunchDeps,
-} from '../../src/admission/launch.js';
+import { prepareIntent, sha256Hex } from '../../src/commands/intent.js';
+import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
+import { fundingRefusalCode } from '../../src/commands/funding.js';
+import { currentTerms, readConsent } from '../../src/commands/consent.js';
 import {
   effectiveSelectionSchema,
   selectionContent,
   selectionDigest,
   type EffectiveSelection,
-} from '../../src/admission/quote.js';
+} from '../../src/commands/quotes.js';
 import {
   signQuote,
   type QuoteKeyRing,
-} from '../../src/execution/quote-token.js';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
+} from '../../src/commands/quote-token.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { bell } from '../fixtures/starter.js';
 
 const ACTOR = { userId: 'user-1' };

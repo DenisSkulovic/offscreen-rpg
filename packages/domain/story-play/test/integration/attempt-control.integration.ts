@@ -5,21 +5,22 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { financeTransaction, type RunRef } from '@offscreen/usage/composition';
-import { admitOpeningInTransaction } from '../../src/admission/opening.js';
-import { bindAttempt } from '../../src/attempts/bind.js';
-import { closeAttempt, closeUnboundAttempt } from '../../src/attempts/close.js';
-import { createFence } from '../../src/attempts/fence.js';
-import { publishAttempt } from '../../src/attempts/publish.js';
-import { eraseContent } from '../../src/content/content.js';
-import { captureBodies } from '../../src/steps/capture.js';
+import { AuthorityDenied } from '@offscreen/stories';
+import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
+import { bindAttempt } from '../../src/writing/attempts/bind.js';
+import { closeAttempt, closeUnboundAttempt } from '../../src/writing/attempts/close.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { publishAttempt } from '../../src/publication/publish-attempt.js';
+import { eraseContent } from '../../src/content/erase.js';
+import { captureBodies } from '../../src/writing/steps/capture.js';
 import {
   dueOpeningsQuery,
   erasurePendingQuery,
   heldAttemptsQuery,
   pendingStartsQuery,
-} from '../../src/reconcile/reconcile.js';
-import { loadWriterContext } from '../../src/writer/context.js';
-import { sealProposal } from '../../src/writer/seal.js';
+} from '../../src/execution/recovery/queries.js';
+import { loadWriterContext } from '../../src/writing/context.js';
+import { sealProposal } from '../../src/publication/submit-proposal.js';
 import {
   initProposal,
   openingProposal,
@@ -137,6 +138,7 @@ async function sealAndPublish(
     {
       db: h.db,
       ...id,
+      deadline: new Date(Date.now() + 10 * 60_000),
       fence: createFence({
         storyId: b.storyId,
         userId: b.userId,
@@ -146,6 +148,7 @@ async function sealAndPublish(
     },
     proposal,
     sealInvocation().invocation,
+    new AbortController().signal,
   );
   const input = { attemptId, executorRef: b.executorRef };
   const closed = await closeAttempt(h.db, {
@@ -180,6 +183,60 @@ test('bind writes executor, deadline and one working set; replay keeps it', asyn
     kind: 'refused',
     reason: 'run_conflict',
   });
+});
+
+const writerOf = (attemptId: string, b: Awaited<ReturnType<typeof bound>>) => ({
+  storyId: b.storyId,
+  userId: b.userId,
+  attemptId,
+  executorRef: b.executorRef,
+});
+
+test('a pending erasure refuses bind and capture; both closes still work', async () => {
+  const l = await launched();
+  const run = newRun(l.attemptId);
+  const b = await bind(l.attemptId, run);
+  assert.ok(b.kind === 'bound', JSON.stringify(b));
+  const writer = writerOf(l.attemptId, b);
+  const body = {
+    text: `erase me ${randomUUID()}`,
+    mediaType: 'text/plain',
+  };
+  const [captured] = await captureBodies(h.db, writer, [body]);
+  await eraseContent(h.db, l.storyId, captured!.digest);
+
+  const refused = { kind: 'refused', reason: 'content-erased' };
+  assert.deepEqual(await bind(l.attemptId, run), refused);
+  await assert.rejects(
+    captureBodies(h.db, writer, [{ ...body, text: 'after' }]),
+    AuthorityDenied,
+  );
+  const failed = {
+    status: 'committed',
+    value: { kind: 'failed_known', failureCode: 'content-erased' },
+  };
+  const outcome = { failureCode: 'content-erased' };
+  assert.deepEqual(
+    await closeAttempt(h.db, {
+      attemptId: l.attemptId,
+      executorRef: b.executorRef,
+      outcome,
+    }),
+    failed,
+  );
+
+  const u = await launched();
+  await h.rows(
+    'update story_play_attempt set erasure_pending_at = now() where id = $1',
+    [u.attemptId],
+  );
+  assert.deepEqual(await bind(u.attemptId), refused);
+  assert.equal((await state(u.attemptId)).executor, null);
+  assert.deepEqual(await sets(u.attemptId), []);
+  assert.deepEqual(
+    await closeUnboundAttempt(h.db, { attemptId: u.attemptId, outcome }),
+    failed,
+  );
 });
 
 test('close with nothing spent is failed_known and replays; unbound close too', async () => {
@@ -244,17 +301,21 @@ test('reconciler selections: pending after 30 s, held, erasure pending', async (
   const b = await bound(l.attemptId);
   assert.ok(!(await selected(pendingStartsQuery())).includes(l.attemptId));
 
+  // Captured while the attempt may still write.
+  assert.ok(b.kind === 'bound');
+  const text = `erase me ${randomUUID()}`;
+  await captureBodies(h.db, writerOf(l.attemptId, b), [
+    { text, mediaType: 'text/plain' },
+  ]);
+
   // Selection only: the row is set held directly; the close predicate has unit cases.
   assert.ok(!(await selected(heldAttemptsQuery())).includes(l.attemptId));
-  assert.equal(b.kind, 'bound');
   await h.rows(`update story_play_attempt set status = 'held' where id = $1`, [
     l.attemptId,
   ]);
   assert.ok((await selected(heldAttemptsQuery())).includes(l.attemptId));
 
   assert.ok(!(await selected(erasurePendingQuery())).includes(l.attemptId));
-  const text = `erase me ${randomUUID()}`;
-  await captureBodies(h.db, l.storyId, [{ text, mediaType: 'text/plain' }]);
   await eraseContent(
     h.db,
     l.storyId,

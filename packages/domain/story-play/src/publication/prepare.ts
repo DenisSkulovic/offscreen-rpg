@@ -4,10 +4,11 @@ import {
   type PreparedManagedEdition,
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
-import { contentFailureClass, readContentTexts } from '../content/content.js';
-import type { CapturedChange } from '../working/capture.js';
-import { offeredIntentionsSchema } from '../writer/proposal.js';
-import type { SealedPassage, SealedProposal } from '../writer/seal.js';
+import { contentFailureClass } from '../content/errors.js';
+import { readContentTexts } from '../content/read.js';
+import type { CapturedChange } from '../workspace/capture.js';
+import { offeredIntentionsSchema } from './proposal.js';
+import type { SealedPassage, SealedProposal } from './submit-proposal.js';
 
 const MEDIA_TYPE = 'text/plain; charset=utf-8';
 
@@ -341,7 +342,7 @@ function parseIntentions(
   return parsed.data;
 }
 
-/** A verified prepared release: production builds it only in `prepared/verify.ts`. */
+/** A verified prepared release: production builds it only in `publication/verify-prepared.ts`. */
 export interface PreparedRelease {
   readonly key: string;
   readonly version: string;

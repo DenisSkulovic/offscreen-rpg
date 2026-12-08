@@ -24,6 +24,7 @@ export type {
   LaneToolCall,
   ProposalLaneOpen,
   ProposalLanePorts,
+  StepOperationPorts,
 } from './execute-generation.js';
 export { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage, tokensFromUsage } from './native-mapping.js';
 export { createPreviewHandoff } from './preview-handoff.js';

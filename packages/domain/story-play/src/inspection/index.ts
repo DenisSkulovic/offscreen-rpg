@@ -1,8 +1,23 @@
-// The API host side of development inspection. Server only; the DTOs are at `./schemas`.
+// Development inspection, for the API host and the Worker. Server only; the DTOs are at `./schemas`.
 export { AuditUnavailable } from './audit.js';
-export { devCapabilities } from './config.js';
+export { devCapabilities, inspectionConfigSchema } from './config.js';
 export type { InspectionConfig } from './config.js';
+export { inspectionLaunchDeps } from './launch.js';
 export { listAttemptEvents, readDevEvents } from './events.js';
 export type { ListAttemptEventsResult } from './events.js';
-export { readWorkbench } from './manifest.js';
-export type { ReadWorkbenchResult } from './manifest.js';
+export { readWorkbench } from './workbench.js';
+export type { ReadWorkbenchResult } from './workbench.js';
+export { DEV_STREAM_LIMITS, openDevStream } from './live/stream.js';
+export type {
+  DevCursor,
+  DevReplayPage,
+  DevStream,
+  DevStreamDeps,
+  ReadDevEvents,
+} from './live/stream.js';
+export {
+  createPreviewDisclosure,
+  createPreviewPublisher,
+  devChannel,
+  installPreviewPublisher,
+} from './live/preview.js';

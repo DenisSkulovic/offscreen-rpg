@@ -6,7 +6,7 @@ import {
   storyPublication,
   type AdmissionPurpose,
   type AttemptStatus,
-} from '../db/tables.js';
+} from '../db/tables/index.js';
 import type { PlayerPhase } from '../schemas/progress.js';
 
 export interface PlayerSnapshot {

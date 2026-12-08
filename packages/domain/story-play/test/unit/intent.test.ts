@@ -4,7 +4,7 @@ import { digestOf } from '@offscreen/text-versioning';
 import {
   canonicalIntentJson,
   prepareIntent,
-} from '../../src/admission/intent.js';
+} from '../../src/commands/intent.js';
 
 test('canonical JSON sorts members and omits undefined', () => {
   assert.equal(

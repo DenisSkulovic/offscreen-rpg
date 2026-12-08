@@ -1,7 +1,8 @@
-import type { Disclosure } from '../../src/effects/effects.js';
-// Reusable row helpers for the Story Play native suites. Stories are created through the
-// WVW-04 operations and admissions through `admitInTransaction`; raw SQL appears only for
-// the setup steps no source function performs (adding a member, recording an executor).
+import type { Disclosure } from '../../src/writing/tool-effects/records.js';
+// Reusable row helpers for the Story Play native suites. Stories are created through the real
+// Stories operation; the Story Play rows are then seeded directly (`seed*`): no quote, money,
+// command receipt or eligibility check. A test of a command itself uses the funded operations
+// through `integration/launch-admission.harness.ts`.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
@@ -11,21 +12,26 @@ import {
   createCollection,
   readDocument,
 } from '@offscreen/document-collections';
+import {
+  createStoryInTransaction,
+  readCaptureForAdmission,
+  requireCurrentParticipant,
+} from '@offscreen/stories';
 import { createProfile } from '@offscreen/storyteller';
-import { admitInTransaction } from '../../src/admission/admit.js';
-import type {
-  AdmitCommand,
-  AdmitResult,
-  LaunchCommand,
-  RetryCommand,
-} from '../../src/admission/command.js';
-import { createFence, type FenceIdentity } from '../../src/attempts/fence.js';
-import type { Invocation, Observation } from '../../src/effects/effects.js';
-import { createReadFence } from '../../src/effects/read-fence.js';
-import type { Selection } from '../../src/working/capture.js';
-import { discardChange } from '../../src/working/discard.js';
-import { workingFilesystem } from '../../src/working/filesystem.js';
-import type { WorkingArea } from '../../src/working/views.js';
+import {
+  continuationAfter,
+  openingAfter,
+  persistAdmission,
+} from '../../src/commands/records.js';
+import { readHead } from '../../src/commands/eligibility.js';
+import { canonicalIntentJson } from '../../src/commands/intent.js';
+import { createFence, type FenceIdentity } from '../../src/writing/attempts/fence.js';
+import type { Invocation, Observation } from '../../src/writing/tool-effects/records.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
+import type { Selection } from '../../src/workspace/capture.js';
+import { discardChange } from '../../src/workspace/discard.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
+import type { WorkingArea } from '../../src/workspace/views.js';
 import type { StoryPlayFixture } from './postgres.js';
 
 let n = 0;
@@ -87,7 +93,7 @@ const creativeSettings = {
   inventionCeiling: everywhere,
 } as const;
 
-/** The Stories creation input without its operation id (the command key replaces it). */
+/** The Stories creation input without its operation id. */
 export const storyInput = (pin: Pin, title = 'A story') => ({
   title,
   profilePin: pin,
@@ -96,90 +102,144 @@ export const storyInput = (pin: Pin, title = 'A story') => ({
   creativeSettings,
 });
 
-export function launchCommand(
-  actor: { userId: string },
-  pin: Pin,
-  extra: Partial<Record<string, unknown>> = {},
-): LaunchCommand {
-  return {
-    kind: 'launch',
-    actor,
-    commandKey: key(),
-    purpose: 'initialization',
-    openingPolicy: 'continue',
-    story: storyInput(pin),
-    texts: {},
-    terms: { selection: 'default' },
-    ...extra,
-  } as LaunchCommand;
+/** The intent of a seeded admission: it stands for no command and has no receipt. */
+const SEEDED_INTENT = canonicalIntentJson({ v: 1, kind: 'fixture' });
+
+export interface SeededAdmission {
+  readonly storyId: string;
+  readonly admissionId: string;
+  /** Null exactly for a prepared-opening admission. */
+  readonly attemptId: string | null;
 }
 
-export function retryCommand(
-  actor: { userId: string },
-  admitted: { storyId: string; admissionId: string },
-  extra: Partial<Record<string, unknown>> = {},
-): RetryCommand {
-  return {
-    kind: 'retry',
-    actor,
-    commandKey: key(),
-    storyId: admitted.storyId,
-    admissionId: admitted.admissionId,
-    terms: {},
-    ...extra,
-  } as RetryCommand;
-}
-
-/** One READ COMMITTED admission transaction, as the finance composition owns it. */
-export const admit = (db: Db, command: AdmitCommand): Promise<AdmitResult> =>
-  db.transaction((tx) => admitInTransaction(tx, command));
-
-export type Admitted = Extract<AdmitResult, { kind: 'admitted' }>;
-
-export async function admitted(
-  db: Db,
-  command: AdmitCommand,
-): Promise<Admitted> {
-  const r = await admit(db, command);
-  assert.equal(r.kind, 'admitted', JSON.stringify(r));
-  return r as Admitted;
-}
-
-export interface LaunchedStory extends Admitted {
+export interface SeededStory extends SeededAdmission {
   readonly owner: { userId: string };
   /** Present when a second participant was added. */
   readonly participant?: { userId: string };
 }
 
-/** Creates a story and its first admission and attempt through a launch; optionally adds a participant. */
-export async function launchStory(
+/** A `running` attempt with no executor and no money, inserted by the migrator. */
+export async function insertAttempt(
+  c: Client,
+  admissionId: string,
+  ordinal = 1,
+): Promise<string> {
+  const id = randomUUID();
+  await c.query(
+    `insert into story_play_attempt (id, admission_id, ordinal, status) values ($1, $2, $3, 'running')`,
+    [id, admissionId, ordinal],
+  );
+  return id;
+}
+
+/**
+ * A new story with its first admission (initialization unless `purpose` says prepared) and,
+ * for a generated one, its attempt; optionally adds a participant.
+ */
+export async function seedStory(
   fx: StoryPlayFixture,
   options: {
     owner?: { userId: string };
     participant?: { userId: string; caps?: [boolean, boolean, boolean] };
-    extra?: Partial<Record<string, unknown>>;
+    purpose?: 'initialization' | 'prepared-opening';
+    openingPolicy?: 'continue' | 'hold';
+    pin?: Pin;
+    references?: readonly { collectionId: string; edition: number }[];
   } = {},
-): Promise<LaunchedStory> {
+): Promise<SeededStory> {
   const owner = options.owner ?? alice;
-  const pin = await newProfile(fx.runtime, owner.userId);
-  const result = await admitted(
-    fx.runtime,
-    launchCommand(owner, pin, options.extra),
-  );
+  const purpose = options.purpose ?? 'initialization';
+  const pin = options.pin ?? (await newProfile(fx.runtime, owner.userId));
+  const { storyId, admissionId } = await fx.runtime.transaction(async (tx) => {
+    const created = await createStoryInTransaction(tx, owner, {
+      ...storyInput(pin),
+      references: options.references ?? [],
+      operationId: key(),
+    });
+    assert.equal(created.kind, 'created', JSON.stringify(created));
+    if (created.kind !== 'created') throw new Error('unreachable');
+    const { storyId } = created;
+    const { memberId } = await requireCurrentParticipant(tx, {
+      storyId,
+      userId: owner.userId,
+      capability: 'play',
+    });
+    const { configurationRevision } = await readCaptureForAdmission(
+      tx,
+      storyId,
+    );
+    const admissionId = await persistAdmission(tx, {
+      storyId,
+      admission:
+        purpose === 'prepared-opening'
+          ? { purpose }
+          : { purpose, openingPolicy: options.openingPolicy ?? 'continue' },
+      memberId,
+      configurationRevision,
+      intent: SEEDED_INTENT,
+    });
+    return { storyId, admissionId };
+  });
+  const attemptId =
+    purpose === 'prepared-opening'
+      ? null
+      : await withMigrator(fx, (c) => insertAttempt(c, admissionId));
   if (options.participant)
     await addMember(
       fx,
-      result.storyId,
+      storyId,
       options.participant.userId,
       options.participant.caps,
     );
   return {
-    ...result,
+    storyId,
+    admissionId,
+    attemptId,
     owner,
     ...(options.participant && {
       participant: { userId: options.participant.userId },
     }),
   };
+}
+
+
+/**
+ * The admission after the story's head, with its attempt: an opening, or with `optionOrdinal`
+ * a continuation. The head must already be published.
+ */
+export async function seedNextAdmission(
+  fx: StoryPlayFixture,
+  storyId: string,
+  optionOrdinal?: number,
+  owner: { userId: string } = alice,
+): Promise<SeededAdmission & { readonly attemptId: string }> {
+  const admissionId = await fx.runtime.transaction(async (tx) => {
+    const head = await readHead(tx, storyId);
+    assert.ok(head, 'a published head is required');
+    const { memberId } = await requireCurrentParticipant(tx, {
+      storyId,
+      userId: owner.userId,
+      capability: 'play',
+    });
+    const { configurationRevision } = await readCaptureForAdmission(
+      tx,
+      storyId,
+    );
+    return persistAdmission(tx, {
+      storyId,
+      admission:
+        optionOrdinal === undefined
+          ? openingAfter(head)
+          : continuationAfter(head, optionOrdinal),
+      memberId,
+      configurationRevision,
+      intent: SEEDED_INTENT,
+    });
+  });
+  const attemptId = await withMigrator(fx, (c) =>
+    insertAttempt(c, admissionId),
+  );
+  return { storyId, admissionId, attemptId };
 }
 
 /** Stories has no add-member operation yet: the migrator connection inserts the member row. */
@@ -343,7 +403,7 @@ export interface WorkingHarness {
 }
 
 /**
- * A launched story with a running, executor-bound attempt and one open working set over a
+ * A seeded story with a running, executor-bound attempt and one open working set over a
  * base collection (`base` path to body; none means an empty source). The base reader is
  * the Collections read API; nothing is hand-decoded.
  */
@@ -353,18 +413,18 @@ export async function openWorking(
     owner?: { userId: string };
     participant?: { userId: string; caps?: [boolean, boolean, boolean] };
     base?: Readonly<Record<string, string>>;
-    launched?: LaunchedStory;
+    story?: SeededStory;
     attemptId?: string;
   } = {},
 ): Promise<WorkingHarness> {
   const owner = options.owner ?? alice;
-  const launched =
-    options.launched ??
-    (await launchStory(fx, {
+  const story =
+    options.story ??
+    (await seedStory(fx, {
       owner,
       ...(options.participant && { participant: options.participant }),
     }));
-  const attemptId = options.attemptId ?? launched.attemptId!;
+  const attemptId = options.attemptId ?? story.attemptId!;
   const base = await newBaseCollection(
     fx.runtime,
     owner.userId,
@@ -393,7 +453,7 @@ export async function openWorking(
     return r.text;
   };
   const identity: FenceIdentity = {
-    storyId: launched.storyId,
+    storyId: story.storyId,
     userId: owner.userId,
     attemptId,
     executorRef,
@@ -422,7 +482,7 @@ export async function openWorking(
         discardChange(
           {
             db: fx.runtime,
-            storyId: launched.storyId,
+            storyId: story.storyId,
             setId,
             area,
             fence,
@@ -432,7 +492,7 @@ export async function openWorking(
         ),
       fs: workingFilesystem({
         db: fx.runtime,
-        storyId: launched.storyId,
+        storyId: story.storyId,
         setId,
         area,
         fence,
@@ -444,8 +504,8 @@ export async function openWorking(
   };
   return {
     fx,
-    storyId: launched.storyId,
-    admissionId: launched.admissionId,
+    storyId: story.storyId,
+    admissionId: story.admissionId,
     attemptId,
     executorRef,
     setId,
@@ -629,7 +689,11 @@ export async function i1Violations(
 // ---------------------------------------------------------------------------------------
 // WVW-07 group-acceptance helpers (grep bounds, read/lock concurrency, effect records).
 // ---------------------------------------------------------------------------------------
-import { overlayGrep, type GrepOutput } from '../../src/working/grep.js';
+import {
+  grepSnapshot,
+  workingGrepMount,
+  type GrepOutput,
+} from '../../src/writing/retrieval/grep.js';
 import type { Database, Db, Tx } from '@offscreen/db';
 
 export function identityOf(h: WorkingHarness): FenceIdentity {
@@ -652,7 +716,7 @@ export function grepInvocation(): Invocation {
   };
 }
 
-/** One overlay grep over the harness's set; identity and options may be overridden. */
+/** One grep of one area of the harness's set; identity and options may be overridden. */
 export function runGrep(
   h: WorkingHarness,
   o: {
@@ -668,20 +732,28 @@ export function runGrep(
   },
 ): Promise<GrepOutput> {
   const id = { ...identityOf(h), ...o.identity };
-  return overlayGrep(
+  const area = o.area ?? 'candidate';
+  return grepSnapshot(
     {
       db: o.db ?? h.fx.runtime,
       storyId: id.storyId,
       userId: id.userId,
       attemptId: id.attemptId,
       executorRef: id.executorRef,
-      setId: h.setId,
-      area: o.area ?? 'candidate',
       fence: createFence(id),
       invocation: o.invocation ?? grepInvocation(),
       signal: o.signal ?? new AbortController().signal,
       ...(o.deadlineMs !== undefined && { deadlineMs: o.deadlineMs }),
     },
+    [
+      workingGrepMount({
+        prefix: '',
+        storyId: id.storyId,
+        attemptId: id.attemptId,
+        setId: h.setId,
+        area,
+      }),
+    ],
     {
       pattern: o.pattern,
       path: o.path ?? '',
@@ -830,7 +902,7 @@ export async function effectRows(
 // ---------------------------------------------------------------------------------------
 // WVW-R02 read settlement helpers.
 // ---------------------------------------------------------------------------------------
-import type { GrepHost } from '../../src/working/grep.js';
+import type { GrepHost } from '../../src/writing/retrieval/grep.js';
 
 /** The aggregate grep's host for the harness attempt, as one invocation. */
 export function grepHost(

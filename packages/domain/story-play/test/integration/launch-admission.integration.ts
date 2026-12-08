@@ -9,16 +9,17 @@ import type { StarterRelease } from '@offscreen/content-packages';
 import { decodeChain, digestOf, type Frame } from '@offscreen/text-versioning';
 import { financeTransaction } from '@offscreen/usage/composition';
 import type { Db, Tx } from '@offscreen/db';
-import { STORY_COMMAND_LOCK_CLASS } from '../../src/admission/command.js';
-import { launchStory, type LaunchDeps } from '../../src/admission/launch.js';
-import { quoteLaunch } from '../../src/admission/quote.js';
-import { readLaunchStatus } from '../../src/admission/status.js';
+import { STORY_COMMAND_LOCK_CLASS } from '../../src/commands/receipts.js';
+import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
+import { quoteLaunch } from '../../src/commands/quotes.js';
+import { readLaunchStatus } from '../../src/commands/status.js';
+import { eraseContent } from '../../src/content/erase.js';
 import {
   signQuote,
   type QuotePayload,
-} from '../../src/execution/quote-token.js';
+} from '../../src/commands/quote-token.js';
 import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
-import { writerAdmissionPolicy } from '../../src/execution/writer-policy.js';
+import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 import { bounded } from '../fixtures/rows.js';
 import { altered, bellText, delistedRelease } from '../fixtures/starter.js';
@@ -122,39 +123,48 @@ test('the cases run as the composition role', async () => {
 
 test('two identical concurrent launches create one of everything and agree', async () => {
   const p = await h.player();
-  const q = await h.quote(p);
-  const { result, delta } = await added(() =>
-    Promise.all([h.launch(p, q), h.launch(p, q)]),
-  );
-  assert.deepEqual(
-    result.map((r) => r.status).sort(),
-    ['admitted', 'replayed'],
-    JSON.stringify([result, h.errors]),
-  );
-  const [a, b] = result as { launchId: string; storyId: string }[];
-  assert.deepEqual([a!.launchId, a!.storyId], [b!.launchId, b!.storyId]);
-  assert.equal(delta['story'], 1);
-  assert.equal(delta['story_play_admission'], 1);
-  assert.equal(delta['story_play_attempt'], 1);
-  assert.equal(delta['story_play_command'], 1);
-  assert.equal(delta['usage_operation'], 1);
-  assert.equal(delta['usage_attempt'], undefined);
-  const [attempt] = await h.rows(
-    `select t.start_state, t.status, o.task_id = t.id::text as task,
+  for (let round = 0; round < 5; round += 1) {
+    const q = await h.quote(p);
+    const { result, delta } = await added(() =>
+      Promise.all([h.launch(p, q), h.launch(p, q)]),
+    );
+    assert.deepEqual(
+      result.map((r) => r.status).sort(),
+      ['admitted', 'replayed'],
+      JSON.stringify([result, h.errors]),
+    );
+    const [a, b] = result as {
+      launchId: string;
+      storyId: string;
+      attemptId: string;
+    }[];
+    assert.deepEqual(
+      [a!.launchId, a!.storyId, a!.attemptId],
+      [b!.launchId, b!.storyId, b!.attemptId],
+    );
+    assert.equal(delta['story'], 1);
+    assert.equal(delta['story_play_admission'], 1);
+    assert.equal(delta['story_play_attempt'], 1);
+    assert.equal(delta['story_play_command'], 1);
+    assert.equal(delta['usage_operation'], 1);
+    assert.equal(delta['usage_attempt'], undefined);
+    const [attempt] = await h.rows(
+      `select t.start_state, t.status, o.task_id = t.id::text as task,
             o.id = t.usage_operation_id as linked, length(a.composition_digest) as digest
        from story_play_attempt t
        join story_play_admission a on a.id = t.admission_id
        join usage_operation o on o.id = t.usage_operation_id
       where a.story_id = $1`,
-    [a!.storyId],
-  );
-  assert.deepEqual(attempt, {
-    start_state: 'pending',
-    status: 'running',
-    task: true,
-    linked: true,
-    digest: 64,
-  });
+      [a!.storyId],
+    );
+    assert.deepEqual(attempt, {
+      start_state: 'pending',
+      status: 'running',
+      task: true,
+      linked: true,
+      digest: 64,
+    });
+  }
 });
 
 test('without the command-key lock Stories serializes and the loser replays', async () => {
@@ -206,6 +216,44 @@ test('the same key with another intent, policy or consent is another command', a
       conflict,
       JSON.stringify(Object.keys(request)),
     );
+  // The identical command still replays the first receipt.
+  assert.equal(
+    (await writesNothing(() => h.launch(p, q, permitted))).status,
+    'replayed',
+  );
+});
+
+test('erasing a command premise digest leaves the command receipt replay equal', async () => {
+  const p = await h.player();
+  const q = await h.quote(p, {
+    premise: 'A harbour town where the tide keeps its own calendar.',
+  });
+  const first = await h.launch(p, q);
+  assert.ok(first.status === 'admitted', JSON.stringify([first, h.errors]));
+  const bodies = await h.rows<{ digest: string }>(
+    'select digest from story_play_content where story_id = $1',
+    [first.storyId],
+  );
+  assert.ok(bodies.length >= 1, 'the premise is stored as content');
+  const receipt = () =>
+    h.rows(
+      'select intent, intent_digest from story_play_command where story_id = $1',
+      [first.storyId],
+    );
+  const receiptBefore = await receipt();
+  for (const body of bodies)
+    await eraseContent(h.fx.runtime, first.storyId, body.digest);
+  const [gone] = await h.rows<{ n: number }>(
+    'select count(*)::int as n from story_play_content where story_id = $1 and erased_at is not null',
+    [first.storyId],
+  );
+  assert.equal(gone!.n, bodies.length);
+
+  assert.deepEqual(await writesNothing(() => h.launch(p, q)), {
+    ...first,
+    status: 'replayed',
+  });
+  assert.deepEqual(await receipt(), receiptBefore);
 });
 
 test('a premise with NUL and a non-BMP character round-trips through content', async () => {

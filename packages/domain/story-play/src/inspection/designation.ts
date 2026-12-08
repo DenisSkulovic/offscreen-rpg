@@ -2,7 +2,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Actor } from '@offscreen/document-collections';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
-import { storyDiagnosticDesignation } from '../db/tables.js';
+import { storyDiagnosticDesignation } from '../db/tables/index.js';
 import { devCapabilities, type InspectionConfig } from './config.js';
 
 /** An inspection opt-in that the deployment or allowlist does not permit. */

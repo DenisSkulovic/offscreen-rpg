@@ -6,7 +6,7 @@ import type { Logger } from '@offscreen/observability';
 import {
   readSyntheticFunding,
   writerAdmissionPolicy,
-} from '@offscreen/story-play/admission';
+} from '@offscreen/story-play/execution';
 import { createHintPublisher } from '@offscreen/story-play/progress';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';

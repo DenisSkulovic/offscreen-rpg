@@ -7,8 +7,8 @@ import {
   storyPlayAttempt,
   storyPlayStep,
   storyPlayToolEffect,
-} from '../db/tables.js';
-import type { ReadDevEvents } from '../progress/dev-stream.js';
+} from '../db/tables/index.js';
+import type { ReadDevEvents } from './live/stream.js';
 import {
   attemptEventsPageSchema,
   inspectionEffectSchema,
@@ -18,15 +18,13 @@ import {
   type AttemptEventsPage,
 } from '../schemas/inspection.js';
 import type { InspectionConfig } from './config.js';
+import { readAttempts, recordedRows } from './attempt-queries.js';
+import { inspectedRead, NOT_FOUND } from './audit.js';
 import {
   decodeEventCursor,
   encodeEventCursor,
-  inspectedRead,
-  NOT_FOUND,
-  readAttempts,
-  recordedRows,
   type EventPosition,
-} from './manifest.js';
+} from './event-cursor.js';
 
 /*
  * The metadata listing of an attempt's step and effect rows: no body, digest or served

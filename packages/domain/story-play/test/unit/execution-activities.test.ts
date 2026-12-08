@@ -3,22 +3,22 @@ import { test } from 'node:test';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { AuthorityDenied } from '@offscreen/stories';
+import { CancelledFailure } from '@temporalio/common';
 import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
 import {
   generateStep,
   StepUnacknowledged,
   type StepCustody,
-} from '../../src/activities/generate-step.js';
+} from '../../src/writing/steps/generate-step.js';
 import {
   createActivities,
   type StoryPlayActivityDeps,
-} from '../../src/activities/index.js';
-import { recordNotInvoked } from '../../src/attempts/tools.js';
-import {
-  installPreviewPublisher,
-  type PreviewPublisher,
-} from '../../src/progress/preview-publisher.js';
+} from '../../src/activities/create-activities.js';
+import { recordNotInvoked } from '../../src/writing/tool-effects/not-invoked.js';
+import { installPreviewPublisher } from '../../src/inspection/live/preview.js';
+import type { PreviewPublisher } from '../../src/writing/preview.js';
+import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
 
 const calls = [{ toolCallId: 'c1', toolName: 'write_file', input: { a: 1 } }];
 const native = (cost: object) => ({
@@ -50,8 +50,11 @@ async function runStep(
   const settled: Record<string, unknown>[] = [];
   const committed = (value: unknown) => ({ status: 'committed', value });
   const fakes: Record<string, unknown> = {
-    captureBodies: async (_db: unknown, _story: unknown, bodies: unknown[]) =>
-      bodies.map((_, i) => ({ digest: `d${i}`, erased: false })),
+    captureBodies: async (
+      _db: unknown,
+      _identity: unknown,
+      bodies: unknown[],
+    ) => bodies.map((_, i) => ({ digest: `d${i}`, erased: false })),
     prepareStableWire: async (
       _db: unknown,
       _invoker: unknown,
@@ -289,6 +292,266 @@ test('an erased result is settled and never returned', async () => {
     }),
   });
   assert.deepEqual(await outcome, { kind: 'failed', code: 'content-erased' });
+});
+
+test('capture and storage are asked under the attempt identity', async () => {
+  const identities: unknown[] = [];
+  const { outcome } = await runStep({
+    captureBodies: async (_: unknown, identity: unknown, bodies: unknown[]) => {
+      identities.push(identity);
+      return bodies.map((_, i) => ({ digest: `d${i}`, erased: false }));
+    },
+    storeResult: async (_: unknown, identity: unknown) => {
+      identities.push(identity);
+      return { digest: 'r', erased: false };
+    },
+  });
+  await outcome;
+  const identity = {
+    storyId: 's',
+    attemptId: 'a',
+    userId: 'u',
+    executorRef: 'e',
+  };
+  assert.deepEqual(identities, [identity, identity]);
+});
+
+test('a denied input capture reserves and sends nothing', async () => {
+  const { outcome, order } = await runStep({
+    captureBodies: async () => {
+      throw new AuthorityDenied();
+    },
+  });
+  await assert.rejects(outcome, AuthorityDenied);
+  assert.deepEqual(order, ['captureBodies']);
+});
+
+test('an answer that may not be stored is charged and never returned', async () => {
+  // Settlement still answers `proposals` here: the step drops the answer by itself.
+  const { outcome, settled } = await runStep({ storeResult: async () => null });
+  assert.deepEqual(await outcome, { kind: 'failed', code: 'content-erased' });
+  assert.deepEqual(settled[0]!.outcome, {
+    status: 'failed',
+    reason: 'content-erased',
+  });
+  assert.equal(
+    (settled[0]!.evidence as { amountLexeme: unknown }).amountLexeme,
+    '0.01',
+  );
+});
+
+const RUN = { namespace: 'n', workflowId: 'w', runId: 'r' };
+const OBSERVED = {
+  scope: 'working:candidate',
+  document_id: '00000000-0000-4000-8000-000000000001',
+  revision: 0,
+};
+const OTHER = {
+  ...OBSERVED,
+  document_id: '00000000-0000-4000-8000-000000000002',
+};
+
+interface World {
+  readonly erasurePendingAt?: string;
+  readonly deadline?: string | null;
+  readonly runtime?: Partial<
+    ReturnType<NonNullable<StoryPlayActivityDeps['runtime']>>
+  >;
+  /** What the tool does; the default records one more read. */
+  readonly tool?: (
+    signal: AbortSignal,
+    tracker: ReadObservationTracker,
+  ) => void | Promise<void>;
+}
+
+/** The Activities over one stored attempt and a composed writer with a real tracker. */
+function writerRig(world: World = {}) {
+  const composed: unknown[] = [];
+  const invoked: { signal: AbortSignal; seen: unknown }[] = [];
+  const closes: unknown[] = [];
+  const tracker = new ReadObservationTracker({
+    resolve: async () => undefined,
+  });
+  const row = {
+    story_id: 's',
+    purpose: 'initialization',
+    executor_ref: JSON.stringify(['n', 'w', 'r']),
+    usage_operation_id: 'o',
+    set_id: 'set',
+    base_edition: 1,
+    collection_id: 'c',
+    erasure_pending_at: world.erasurePendingAt ?? null,
+    deadline:
+      world.deadline === undefined
+        ? new Date(Date.now() + 3_600_000).toISOString()
+        : world.deadline,
+  };
+  const activities = createActivities({
+    db: {
+      execute: async () => ({ rows: [row] }),
+      select: () => ({
+        from: () => ({ where: async () => [{ userId: 'u' }] }),
+      }),
+    },
+    runtime: () => ({
+      run: RUN,
+      signal: new AbortController().signal,
+      startToCloseTimeoutMs: 120_000,
+      scheduledTimestampMs: Date.now(),
+      scheduleToCloseTimeoutMs: 0,
+      heartbeat: () => undefined,
+      ...world.runtime,
+    }),
+    operations: {
+      bindAttempt: async () => ({
+        status: 'committed',
+        value: { kind: 'bound', storyId: 's' },
+      }),
+      closeAttempt: async (_: unknown, input: unknown) => {
+        closes.push(input);
+        return { status: 'committed', value: { kind: 'sealed' } };
+      },
+      composeWriterMission: async () => {
+        composed.push(1);
+        return {
+          tracker,
+          bindings: {
+            invoke: async (
+              _name: string,
+              _input: unknown,
+              { signal }: { signal: AbortSignal },
+            ) => {
+              invoked.push({ signal, seen: tracker.observations() });
+              if (world.tool) await world.tool(signal, tracker);
+              else tracker.record(OTHER);
+              return { outcome: { kind: 'ok', output: 'done' } };
+            },
+          },
+        };
+      },
+    },
+  } as unknown as StoryPlayActivityDeps);
+  return { activities, composed, invoked, closes };
+}
+
+const toolInput = (observations: unknown = []) =>
+  ({
+    storyId: 's',
+    attemptId: 'a',
+    call: { toolName: 'read_file', input: {}, effectKey: 'a:e0' },
+    observations,
+  }) as never;
+
+test('a tool call starts from exactly what it was handed and returns what it read', async () => {
+  const rig = writerRig();
+  for (const activity of ['invokeTool', 'seal'] as const) {
+    assert.deepEqual(await rig.activities[activity](toolInput([OBSERVED])), {
+      outcome: { kind: 'ok', output: 'done' },
+      observations: [OBSERVED, OTHER],
+    });
+  }
+  // The cached writer kept nothing of the earlier calls.
+  await rig.activities.invokeTool(toolInput());
+  assert.deepEqual(
+    rig.invoked.map((call) => call.seen),
+    [[OBSERVED], [OBSERVED], []],
+  );
+  assert.equal(rig.composed.length, 1);
+});
+
+test('a missing or malformed read state invokes no tool', async () => {
+  const rig = writerRig();
+  for (const observations of [
+    null,
+    [{ ...OBSERVED, scope: 'adoption:x' }],
+    [OBSERVED, OBSERVED],
+  ])
+    await assert.rejects(rig.activities.invokeTool(toolInput(observations)), {
+      type: 'story_play_activity_failed',
+    });
+  assert.equal(rig.invoked.length, 0);
+});
+
+test('a marked attempt or an unreadable deadline starts no new writer work', async () => {
+  for (const world of [
+    { erasurePendingAt: '2026-01-01' },
+    { deadline: null },
+    { deadline: 'soon' },
+  ]) {
+    const rig = writerRig(world);
+    const denied = { type: 'story_play_authority_denied' };
+    await assert.rejects(rig.activities.invokeTool(toolInput()), denied);
+    await assert.rejects(rig.activities.seal(toolInput()), denied);
+    await assert.rejects(
+      rig.activities.generateStep({ attemptId: 'a' } as never),
+      denied,
+    );
+    assert.equal(rig.composed.length + rig.invoked.length, 0);
+    // Closing is not new work.
+    await rig.activities.closeFinance({
+      attemptId: 'a',
+      outcome: { failureCode: 'x' },
+    });
+    assert.equal(rig.closes.length, 1);
+  }
+  const marked = writerRig({ erasurePendingAt: '2026-01-01' });
+  assert.deepEqual(await marked.activities.bind({ attemptId: 'a' }), {
+    kind: 'refused',
+    reason: 'content-erased',
+  });
+  assert.equal(marked.composed.length, 0);
+});
+
+test('a seal is aborted at the earliest of its limits or on cancellation', async () => {
+  const abortedAtStart = async (world: World) => {
+    const rig = writerRig(world);
+    await rig.activities.seal(toolInput());
+    return rig.invoked[0]!.signal.aborted;
+  };
+  const past = new Date(Date.now() - 1_000).toISOString();
+  assert.equal(await abortedAtStart({}), false);
+  assert.equal(await abortedAtStart({ deadline: past }), true);
+  assert.equal(
+    await abortedAtStart({ runtime: { startToCloseTimeoutMs: 30_000 } }),
+    true,
+  );
+  assert.equal(
+    await abortedAtStart({
+      runtime: {
+        scheduledTimestampMs: Date.now() - 10_000,
+        scheduleToCloseTimeoutMs: 5_000,
+      },
+    }),
+    true,
+  );
+
+  const cancel = new AbortController();
+  const seen: boolean[] = [];
+  const rig = writerRig({
+    runtime: { signal: cancel.signal },
+    tool: (signal) => {
+      seen.push(signal.aborted);
+      cancel.abort(new CancelledFailure('cancelled'));
+      seen.push(signal.aborted);
+    },
+  });
+  await rig.activities.seal(toolInput());
+  assert.deepEqual(seen, [false, true]);
+
+  // The cutoff also fires while the tool is running.
+  const slow = writerRig({
+    deadline: new Date(Date.now() + 50).toISOString(),
+    tool: (signal) =>
+      new Promise<void>((resolve) => {
+        const guard = setTimeout(resolve, 5_000);
+        signal.addEventListener('abort', () => {
+          clearTimeout(guard);
+          resolve();
+        });
+      }),
+  });
+  await slow.activities.seal(toolInput());
+  assert.equal(slow.invoked[0]!.signal.aborted, true);
 });
 
 test('not-invoked rows need the same executor on a live attempt', async () => {
