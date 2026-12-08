@@ -1,28 +1,35 @@
 # DWB-E3-01 | Assigned proof
 
-**Standing (2026-12-09):** P01–P03 run on the Change branch after merging main `55a3a3fe9`; N01 partly run; N02 and N03 NOT RUN. Parent runs checks once on the integrated candidate. Disposable provider-free resources, synthetic sessions and stories, no owner's DB, real grant, supplier call or release deployment. Record commands, revision, counts/results, output identities and cleanup, not just PASS labels.
+**Standing (2026-12-09):** P01–P03 run; N01–N03 run on the assembled candidate `d8ceb6cb4` (this Change plus W6-10 and W6-11), with the exceptions listed below. N03 is **not passing**: one case and the workbench teardown fail on `next dev`'s npm registry lookup. Disposable provider-free resources, synthetic sessions and stories, no owner's DB, real grant, supplier call or release deployment. Record commands, revision, counts/results, output identities and cleanup, not just PASS labels.
 
 ## Construction receipt
 
-| Check                                                                                                                                  | Result                                                                                             |
-| -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Build and typecheck of API and its dependencies, stories-web, story-workbench-web, design-system; clean `next typegen && tsc --noEmit` | PASS                                                                                               |
-| Tests: design-system 58, stories-web 42, story-workbench-web 13, web 99, API 84                                                        | PASS                                                                                               |
-| Launcher and config tests 108; `bash -n scripts/dev-actions.sh`                                                                        | PASS                                                                                               |
-| Release `next build` with `OFFSCREEN_DEV_WORKBENCH=1`: no `/dev` route; no inspector strings in server, static or standalone output    | PASS                                                                                               |
-| API release compile: no dev-stories, dev-main or local-inspection files                                                                | PASS                                                                                               |
-| `pnpm lint:deps`                                                                                                                       | 0 errors; 2 new warnings (below)                                                                   |
-| ESLint and Prettier on changed files                                                                                                   | PASS outside `infra/development`; its 27 lint errors and the format warnings are identical on main |
-| Trial merge with W6-10 `5c6d6022d` and W6-11 `8467ff4c0`: story-play 366, harness 7, API 84 of 85                                      | one expected seam (below); `dev-stories` 12/12 with it fixed                                       |
-| N01 real `next dev` in a browser, built output of an unflagged build; N02 image; N03 browser profiles                                  | NOT RUN                                                                                            |
+| Check                                                                                                                                                                                         | Result                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Build and typecheck of API and its dependencies, stories-web, story-workbench-web, design-system; clean `next typegen && tsc --noEmit`                                                        | PASS                                                                                                  |
+| Tests: design-system 58, stories-web 42, story-workbench-web 13, web 99, API 84                                                                                                               | PASS                                                                                                  |
+| Launcher and config tests 108; `bash -n scripts/dev-actions.sh`                                                                                                                               | PASS                                                                                                  |
+| Release `next build` with `OFFSCREEN_DEV_WORKBENCH=1`: no `/dev` route; no inspector strings in server, static or standalone output                                                           | PASS                                                                                                  |
+| API release compile: no dev-stories, dev-main or local-inspection files                                                                                                                       | PASS                                                                                                  |
+| `pnpm lint:deps`                                                                                                                                                                              | 0 errors; 2 new warnings (below)                                                                      |
+| ESLint and Prettier on changed files                                                                                                                                                          | PASS outside `infra/development`; its 27 lint errors and the format warnings are identical on main    |
+| Assembled `fa1908d69` (product source of `d8ceb6cb4`): design-system 58, stories-web 42, story-workbench-web 14, web 99, API 101, story-play 366, launcher 108, harness and image tests 15    | PASS                                                                                                  |
+| N01: release `next build` unflagged and with `OFFSCREEN_DEV_WORKBENCH=1`: no dev route, inspector string or workbench path; flagged standalone server returns 404 for the dev route           | PASS                                                                                                  |
+| N02: API image from `c48f27788`: no inspection files, API source, first-party source maps or build caches; migration CLI present; four forbidden settings refused; health 200, dev routes 404 | PASS                                                                                                  |
+| N03 ordinary profile (`deployment-gating.spec.ts`)                                                                                                                                            | 15 passed, 2 blocked cases skipped                                                                    |
+| N03 workbench profile (`access.spec.ts`)                                                                                                                                                      | 9 passed; 1 failed only on the egress record; 3 held cases skipped; teardown fails on the same record |
+| W6-10 metadata SQL suite on PostgreSQL 18.7                                                                                                                                                   | 21/21 PASS                                                                                            |
 
 Footprint against `55a3a3fe9`: code and config +1004/-231, tests +855/-31, docs +28/-7, excluding W6-10 and W6-11. The estimate was +250–500/-50–150 product/config and +220–450 tests, so both are about double.
 
-**Join seam:** whichever of this Change and `change/w6-10-workbench` lands second must make the test `a heartbeat is a typed frame that repeats the last timeline id` use `withLocalApp` instead of `withApp`.
+**Join seam:** `a heartbeat is a typed frame that repeats the last timeline id` must use `withLocalApp`; applied on the assembly branch `qualification/dwb-e3-01-assembled` only, so apply it when W6-10 and this Change are integrated.
+
+**Not run:** admin entry and watch-path native start; a full migration from the image (the CLI correctly refused a superuser, and a migrator role without provisioned grants failed); normal `next dev` on the assembled candidate (route absence was observed on the earlier T03 tree).
+
+**Blocking N03:** Next 16.3.5 `next dev` fetches `https://registry.npmjs.org/-/package/next/dist-tags` when a browser connects. Reproduced: the guard refused and recorded it. Next offers no setting to disable it. The guard is unchanged; how to treat this request is an owner decision.
 
 **Open, Medium/Low:**
 
-- N03 may fail on the egress guard: by source reading, Next 16.3.5 `next dev` looks up `registry.npmjs.org` when a browser connects. Owner W6-11; the guard is unchanged.
 - dependency-cruiser cannot resolve the `@story-host` alias in the two story pages (warning).
 - In opted-in local development a user outside the allowlist sees the panel buttons until the first refused read removes them.
 - `infra/development/launcher.test.mjs` can fail intermittently when its port helper hands out one port twice.
