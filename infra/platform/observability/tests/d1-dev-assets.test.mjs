@@ -431,7 +431,16 @@ const dashboards = () =>
     JSON.parse(read(`${SHARED}/${name}.json`)),
   );
 
-test('provisioning, UIDs, eight panels, datasource references and links are stable', () => {
+const isLogPanel = (panel) => panel.datasource?.type === 'loki';
+
+// The dashboards with only their Prometheus panels.
+const metricDashboards = () =>
+  dashboards().map((d) => ({
+    ...d,
+    panels: d.panels.filter((p) => p.type !== 'row' && !isLogPanel(p)),
+  }));
+
+test('provisioning, UIDs, panel inventory, datasource references and links are stable', () => {
   assert.deepEqual(
     yaml(`${DEV}/provisioning/datasources.yaml`).datasources.map((d) => [
       d.uid,
@@ -459,11 +468,34 @@ test('provisioning, UIDs, eight panels, datasource references and links are stab
     'offscreen-runtime',
     'offscreen-telemetry',
   ]);
-  assert.equal(
-    all.reduce((n, d) => n + d.panels.length, 0),
-    8,
+  const [overview, runtime, telemetry] = all;
+  assert.deepEqual(
+    overview.panels.map((p) => [p.type, p.title]),
+    [
+      ['timeseries', 'Last runtime sample age'],
+      ['timeseries', 'Backend scrape success'],
+      ['row', 'HTTP | log-derived estimates'],
+      ['timeseries', 'API request completions per interval'],
+      ['timeseries', 'API 5xx completions per interval'],
+      ['timeseries', 'Observed request log latency p50 / p95'],
+      ['row', 'Gameplay | observed log events, not current story state'],
+      ['timeseries', 'Worker activity duration p95 by activity'],
+      ['timeseries', 'Worker technical failures by activity'],
+      ['timeseries', 'Business outcomes reported per interval'],
+      ['timeseries', 'Reconcile failed-row observations per interval'],
+      [
+        'logs',
+        'Recent held, refused, blocked and failed reconciliation records',
+      ],
+    ],
   );
+  assert.equal(
+    new Set(overview.panels.map((p) => p.id)).size,
+    overview.panels.length,
+  );
+  assert.equal(runtime.panels.length + telemetry.panels.length, 6);
   const datasource = { type: 'prometheus', uid: 'offscreen-metrics' };
+  const logs = { type: 'loki', uid: 'offscreen-logs' };
   const targets = new Set([...uids.map((uid) => `/d/${uid}`), '/explore']);
   for (const dashboard of all) {
     assert.equal(dashboard.editable, false);
@@ -475,19 +507,20 @@ test('provisioning, UIDs, eight panels, datasource references and links are stab
       assert.deepEqual(variable.datasource, datasource);
     }
     for (const panel of dashboard.panels) {
-      assert.equal(panel.type, 'timeseries');
+      if (panel.type === 'row') continue;
       assert.equal(panel.links, undefined);
-      assert.equal(panel.fieldConfig.defaults.links, undefined);
-      assert.deepEqual(panel.datasource, datasource);
+      assert.equal(panel.fieldConfig?.defaults.links, undefined);
+      const expected = isLogPanel(panel) ? logs : datasource;
+      assert.deepEqual(panel.datasource, expected);
       for (const target of panel.targets) {
-        assert.deepEqual(target.datasource, datasource);
+        assert.deepEqual(target.datasource, expected);
       }
     }
   }
 });
 
-test('queries select only actual families and jobs, without trace or RED placeholders', () => {
-  const all = dashboards();
+test('metric queries select only actual families and jobs, without trace or RED placeholders', () => {
+  const all = metricDashboards();
   const expressions = all.flatMap((d) =>
     d.panels.flatMap((p) => p.targets.map((t) => t.expr)),
   );
@@ -552,6 +585,34 @@ test('queries select only actual families and jobs, without trace or RED placeho
   }
   for (const value of strings(all)) {
     assert.doesNotMatch(value, /offscreen-traces|^tempo$/);
+  }
+});
+
+test('log queries count each request once, use admitted names and invent no values', () => {
+  const [overview] = dashboards();
+  const queries = overview.panels
+    .filter(isLogPanel)
+    .flatMap((p) => p.targets.map((t) => t.expr));
+  const { log_statements: statements } = yaml(`${DEV}/collector.yaml`)
+    .processors['transform/sanitize'];
+
+  for (const query of queries) {
+    assert.match(query, /^[^{]*\{service_name="game-(api|worker)"\}/);
+    // `or vector(0)` would draw a zero where there is no telemetry.
+    assert.doesNotMatch(query, /vector\(|request exception/);
+    for (const [, field] of query.matchAll(
+      /(?:unwrap |\| |by \()(responseTime|durationMs|outcome|reason|failed|status|activity|failureCode)\b/g,
+    )) {
+      assert.ok(
+        statements.some((s) => s.includes(`"${field}"`)),
+        `Collector keeps ${field}`,
+      );
+    }
+  }
+  const api = queries.filter((q) => q.includes('game-api'));
+  assert.equal(api.length, 4);
+  for (const query of api) {
+    assert.ok(query.includes('|~ "^request (completed|failed)$"'), query);
   }
 });
 

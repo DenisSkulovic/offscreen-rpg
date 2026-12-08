@@ -52,6 +52,8 @@
 
 **GAME-OBS-05B:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-05b-outcome-diagnostics/CHANGE.md), owner source join 2026-12-08; accepted candidate `d819babf4`. Gameplay outcome and reconciliation diagnostics; running Worker delivery and Loki queries NOT RUN.
 
+**GAME-OBS-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md), owner source join 2026-12-09; accepted candidate `7248589ca`. Log-derived HTTP and gameplay panels on the Overview dashboard; Grafana rendering, real application delivery and query cost NOT RUN.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 

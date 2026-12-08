@@ -9,9 +9,7 @@
     "from": "now-1h",
     "to": "now"
   },
-  "tags": [
-    "offscreen"
-  ],
+  "tags": ["offscreen"],
   "links": [
     {
       "type": "link",
@@ -109,6 +107,392 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 3,
+      "type": "row",
+      "title": "HTTP | log-derived estimates",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "API request completions per interval",
+      "description": "Estimated from delivered logs; export is best-effort. Counts `request completed` and `request failed` records, one per request. No data is unknown, not zero.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=\"game-api\"} |~ \"^request (completed|failed)$\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "completions"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": false,
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "API 5xx completions per interval",
+      "description": "Estimated from delivered logs; export is best-effort. The same records with status 500 or higher. No data can mean no 5xx or no telemetry: compare with completions.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=\"game-api\"} |~ \"^request (completed|failed)$\" | status >= 500 [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "5xx"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": false,
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Observed request log latency p50 / p95",
+      "description": "Estimated from delivered logs; export is best-effort. `responseTime` of the completion records, including long-lived connections such as streams, so high values need not be slow requests. Records without a valid value are left out.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.5, {service_name=\"game-api\"} |~ \"^request (completed|failed)$\" | responseTime >= 0 | responseTime <= 86400000 | __error__=\"\" | unwrap responseTime [$__auto]) by (service_name)",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "quantile_over_time(0.95, {service_name=\"game-api\"} |~ \"^request (completed|failed)$\" | responseTime >= 0 | responseTime <= 86400000 | __error__=\"\" | unwrap responseTime [$__auto]) by (service_name)",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "spanNulls": false,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Gameplay | observed log events, not current story state",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Worker activity duration p95 by activity",
+      "description": "Estimated from delivered logs; export is best-effort. From `activity completed` only; failed and cancelled executions are not included.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"game-worker\"} |= \"activity completed\" | durationMs >= 0 | durationMs <= 86400000 | __error__=\"\" | unwrap durationMs [$__auto]) by (activity)",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "{{activity}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "spanNulls": false,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Worker technical failures by activity",
+      "description": "Estimated from delivered logs; export is best-effort. `activity failed` records: executions that threw, counting each retry. A refusal or hold is not a technical failure.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (activity) (count_over_time({service_name=\"game-worker\"} |= \"activity failed\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "{{activity}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": false,
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Business outcomes reported per interval",
+      "description": "Estimated from delivered logs; export is best-effort. `outcome` of `activity completed`. One story can report several, and a hold is reported once, not for as long as it lasts.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome, activity) (count_over_time({service_name=\"game-worker\"} |= \"activity completed\" | outcome!=\"\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "{{outcome}} ({{activity}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": false,
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Reconcile failed-row observations per interval",
+      "description": "Estimated from delivered logs; export is best-effort. Sum of `failed` over reconcile passes. A row that fails in several passes is counted each time: this is not a number of distinct failed rows. A pass that could not run reports no count.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum_over_time({service_name=\"game-worker\"} |= \"activity completed\" | activity=\"reconcile\" | failed >= 0 | __error__=\"\" | unwrap failed [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "observations"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": false,
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 12,
+      "type": "logs",
+      "title": "Recent held, refused, blocked and failed reconciliation records",
+      "description": "Past events, not what is held or broken now. Records name no story or attempt. An empty list does not mean nothing is held.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"game-worker\"} |= \"activity completed\" | outcome=~\"held|refused|blocked\" | line_format \"{{.activity}} {{.outcome}} {{.reason}}\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "maxLines": 100
+        },
+        {
+          "refId": "B",
+          "expr": "{service_name=\"game-worker\"} |= \"activity completed\" | activity=\"reconcile\" | failed > 0 | line_format \"reconcile pass: failed rows {{.failed}}\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "maxLines": 100
+        },
+        {
+          "refId": "C",
+          "expr": "{service_name=\"game-worker\"} |= \"story play reconciliation of a row failed\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "maxLines": 100
+        },
+        {
+          "refId": "D",
+          "expr": "{service_name=\"game-worker\"} |= \"activity failed\" | activity=\"reconcile\" | line_format \"reconcile pass failed {{.failureCode}}\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "maxLines": 100
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "wrapLogMessage": true,
+        "dedupStrategy": "none"
+      }
     }
   ]
 }
