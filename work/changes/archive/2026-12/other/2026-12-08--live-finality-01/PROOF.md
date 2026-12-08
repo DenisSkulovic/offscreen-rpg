@@ -15,7 +15,7 @@
 | --- | --- |
 | Join kind | Squash to `main` (owner acceptance 2026-12-08) |
 | Candidate implementation | `47af732e853907fef3670613366f96678941f037` |
-| Joined `main` | *(filled on publication — see post-join docs commit)* |
+| Joined `main` | `447715b5f7e36918e2ca63f11721ad64b2fa7a98` |
 
 No owner database reconciliation, spending permission rotation, allowance change, supplier generation or live operator reconcile was performed for this join.
 
@@ -47,7 +47,7 @@ pnpm --filter @offscreen/story-play exec sh -c \
   'rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/binding.test.js'
 ```
 
-## Qualification transcript (2026-12-08, candidate `47af732e8`)
+## Qualification transcript (2026-12-08, post-squash on `447715b5f`)
 
 ```
 === Models OpenRouter finality ===

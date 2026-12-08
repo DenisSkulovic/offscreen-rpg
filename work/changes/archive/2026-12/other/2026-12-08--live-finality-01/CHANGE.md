@@ -1,6 +1,6 @@
 # LIVE-FINALITY-01 | OpenRouter operational settlement
 
-**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. Owner-authorized squash join 2026-12-08. **Candidate-bound ACCEPT** at `47af732e853907fef3670613366f96678941f037` on `change/live-finality-01-openrouter-settlement` (focused corrective source review PASS; H01–H03 resolved). Joined `main` at *(recorded in [PROOF.md](PROOF.md) after publication)*. Baseline `50153e81c374e9d0869aa87a375f1cf3829d7ef4`.
+**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. Owner-authorized squash join 2026-12-08. **Candidate-bound ACCEPT** at `47af732e853907fef3670613366f96678941f037` on `change/live-finality-01-openrouter-settlement` (focused corrective source review PASS; H01–H03 resolved). Joined `main` at `447715b5f7e36918e2ca63f11721ad64b2fa7a98`. Baseline `50153e81c374e9d0869aa87a375f1cf3829d7ef4`.
 
 Qualify OpenRouter generation metadata as operationally final for non-BYOK routes; bind final-charge authentication to the qualified supplier receipt and complete T1 exchange binding; preserve Usage discrepancy, hold and reconcile semantics. Scripted lanes unchanged.
 
