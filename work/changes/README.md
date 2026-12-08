@@ -4,6 +4,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
+[Agent Observability E1 Boundary A](open/agent-observability/README.md): owner-ratified in chat, independently DEFENDED; proposed construction planning, readiness and commission pending. Boundary B separately planner-blocked.
+
 [DWB-D01 E3 construction](open/story-workbench/README.md): owner-ratified; packet readiness and commission pending.
 
 [DOM-D01 E3 construction draft](open/story-play-reconstruction/README.md): corrected author candidate under focused review; parallel planning only, no ratification, Ready status or commission.
