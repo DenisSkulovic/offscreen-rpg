@@ -44,9 +44,25 @@ function observeDatabase(database) {
     emit('db.close.begin');
     try {
       await close.call(database);
-    } finally {
-      emit('db.close.end');
+    } catch (error) {
+      emit('fixture.failed');
+      throw error;
     }
+    emit('db.close.end');
+  };
+}
+
+/** The events bound settlement of the real shutdown, not delivery of what it flushed. */
+function observeTelemetry(shutdownTelemetry) {
+  return async () => {
+    emit('telemetry.begin');
+    try {
+      await shutdownTelemetry();
+    } catch (error) {
+      emit('fixture.failed');
+      throw error;
+    }
+    emit('telemetry.end');
   };
 }
 
@@ -155,14 +171,7 @@ async function run(telemetryConfig, shutdownTelemetry) {
       authConfig.origin,
       {
         logger,
-        onShutdown: async () => {
-          emit('telemetry.begin');
-          try {
-            await shutdownTelemetry();
-          } finally {
-            emit('telemetry.end');
-          }
-        },
+        onShutdown: observeTelemetry(shutdownTelemetry),
         httpsOptions,
       },
     );

@@ -18,18 +18,28 @@ processors:
   filter/admission:
     error_mode: propagate
     log_conditions:
-    - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web)$")
+    - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
     - resource.attributes["deployment.environment.name"] != "development"
     - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-    - resource.attributes["service.name"] != "game-api"
+    # game-web exports metrics only; its logs are dropped.
+    - resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"
     - scope.name != "@opentelemetry/instrumentation-pino" or scope.version != "0.69.0"
     - not IsString(log.body)
-    - not IsMatch(log.body, "^(request completed|request failed|api listening|database connection error outside a request|api startup failed|nest
-      warning|nest error)$")
     - not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)
     - log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR
+    # Each service has its own fixed messages, and some are admitted at one severity only.
+    - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error)$")
+    - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|worker failed|worker diagnostic|database connection error|redis error|redis connection error|story play opening start failed; left to the reconciler|story play reconciliation of a row failed|story play attempt start failed; left to the reconciler|activity started|activity completed|activity cancelled|activity failed)$")
+    - log.body == "request exception" and log.severity_number != SEVERITY_NUMBER_ERROR
+    - resource.attributes["service.name"] == "game-worker" and IsMatch(log.body, "^(worker starting|worker stopped|activity started|activity completed|activity cancelled)$") and log.severity_number != SEVERITY_NUMBER_INFO
+    - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|activity started|activity completed|activity cancelled)$") and log.severity_number != SEVERITY_NUMBER_ERROR
+    # An activity record with a missing or malformed field is dropped, not repaired. Type checks
+    # come first so that no comparison can raise and fail the batch.
+    - IsMatch(log.body, "^activity (started|completed|cancelled|failed)$") and (not IsString(log.attributes["activity"]) or not IsMatch(log.attributes["activity"], "^(bind|abandon|generateStep|invokeTool|seal|recoverStep|releaseStep|recordNotInvoked|closeFinance|publish|admitOpening|reconcile)$"))
+    - IsMatch(log.body, "^activity (completed|cancelled|failed)$") and (not IsInt(log.attributes["durationMs"]) or log.attributes["durationMs"] < 0 or log.attributes["durationMs"] > 86400000)
+    - log.body == "activity failed" and (not IsString(log.attributes["failureCode"]) or not IsMatch(log.attributes["failureCode"], "^(story_play_authority_denied|story_play_activity_failed)$"))
     metric_conditions:
-    - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web)$")
+    - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
     - resource.attributes["deployment.environment.name"] != "development"
     - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
     - scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0"
@@ -70,7 +80,11 @@ processors:
     - keep_keys(log.attributes, ["requestId", "responseTime", "method", "status"]) where (log.body == "request completed" or log.body == "request
       failed")
     - keep_keys(log.attributes, ["port"]) where log.body == "api listening"
-    - keep_keys(log.attributes, []) where (log.body != "request completed" and log.body != "request failed" and log.body != "api listening")
+    - keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"
+    - keep_keys(log.attributes, ["activity"]) where log.body == "activity started"
+    - keep_keys(log.attributes, ["activity", "durationMs"]) where (log.body == "activity completed" or log.body == "activity cancelled")
+    - keep_keys(log.attributes, ["activity", "durationMs", "failureCode"]) where log.body == "activity failed"
+    - keep_keys(log.attributes, []) where not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|activity started|activity completed|activity cancelled|activity failed)$")
     - delete_key(log.attributes, "requestId") where log.attributes["requestId"] != nil and (not IsString(log.attributes["requestId"]) or not IsMatch(log.attributes["requestId"],
       "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
     - set(log.attributes["method"], "OTHER") where log.attributes["method"] != nil and (not IsString(log.attributes["method"]) or not IsMatch(log.attributes["method"],
@@ -78,6 +92,9 @@ processors:
     - delete_key(log.attributes, "status") where log.attributes["status"] != nil and not IsInt(log.attributes["status"])
     - delete_key(log.attributes, "status") where log.attributes["status"] != nil and (log.attributes["status"] < 100 or log.attributes["status"]
       > 599)
+    - delete_key(log.attributes, "status") where log.body == "request exception" and IsInt(log.attributes["status"]) and log.attributes["status"] < 500
+    # The 503 codes of the API's refusal table, and internal_error.
+    - delete_key(log.attributes, "code") where log.attributes["code"] != nil and (not IsString(log.attributes["code"]) or not IsMatch(log.attributes["code"], "^(internal_error|unavailable|outcome_unknown|content_unavailable|content_busy|default_profile_unavailable)$"))
     - delete_key(log.attributes, "port") where log.attributes["port"] != nil and not IsInt(log.attributes["port"])
     - delete_key(log.attributes, "port") where log.attributes["port"] != nil and (log.attributes["port"] < 1 or log.attributes["port"] > 65535)
     - delete_key(log.attributes, "responseTime") where log.attributes["responseTime"] != nil and not IsInt(log.attributes["responseTime"]) and

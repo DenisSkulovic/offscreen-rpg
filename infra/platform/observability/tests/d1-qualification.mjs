@@ -11,16 +11,16 @@
 //                        group: 'absent'|'running'|'stopped', labeledResources, unknownHolder,
 //                        appListeners }
 //
-// observe/sample additionally need injected inputs, read only after admission succeeds:
+// observe and wire/shutdown additionally need injected inputs, read only after admission succeeds:
 //   deps.query  -> { auth(root) -> { user, password },
-//                    marker(root) -> { requestId, canaries },    (member a only)
+//                    scrape(record) -> { password },     (selected and peer scrape credentials)
 //                    request?, sleep? }
-//   deps.sample -> { collect(root) -> the exact-key snapshot of `evaluateSample` }
 //   deps.wire   -> { driver (see `wireDriver`), image: the installed collector image reference }
-// No password path, marker producer, stats collector or collector pin is bound here.
-// `realObservers` reads Git, the engine and the Postgres half of `structure` through one command
-// runner. `role` and `group` depend on actual GRAF-D01-03 source, so nothing is bound to the CLI and it
-// refuses with `predecessor-not-bound`. Refusals carry a fixed code only, never an observed value.
+// The CLI (`cliDeps`) binds the four observations and `wire` to GRAF-D01-03 source, and `query` to
+// the checkout's private credential files; A's request marker is `--request-id`.
+// The runner never measures containers: `sample` evaluates the acceptance lead's private
+// `samples.json`, and wire/shutdown require the lead's fresh `capacity.json` before any launch.
+// Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
 import { execFile, fork, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -39,6 +39,7 @@ import {
   readSync,
   realpathSync,
   rmSync,
+  statfsSync,
   writeFileSync,
 } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -60,11 +61,21 @@ import {
   sameBindSource,
   verifyBindMounts,
 } from '../../../development/docker-identity.mjs';
+import {
+  inspectGroup,
+  SERVICE_SPECS,
+} from '../../../development/observability-custody.mjs';
+import {
+  readMetricsPassword,
+  validateObservabilityIdentity,
+} from '../../../development/observability-identity.mjs';
 
 export const RECORD_DIR = '.offscreen/qualification/graf-d1';
 export const TTL_MS = 2 * 60 * 60 * 1000;
 const RECORD_LIMIT = 8 * 1024;
 const DB_ID_BYTES = 65;
+const OUTAGE_MEMBERS = ['prometheus', 'loki'];
+const STOPPED = ['created', 'exited'];
 
 const PHASES = ['enroll', 'observe', 'sample', 'wire', 'shutdown'];
 const MEMBER_PHASES = {
@@ -115,6 +126,11 @@ const isToken = (v) =>
   typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(v);
 const isPort = (v) => Number.isInteger(v) && v >= 1024 && v <= 65535;
 const isBool = (v) => typeof v === 'boolean';
+const isUuid = (v) =>
+  typeof v === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+    v,
+  );
 
 function exactKeys(value, keys, code) {
   need(
@@ -125,20 +141,37 @@ function exactKeys(value, keys, code) {
   need(own.length === keys.length && keys.every((k) => own.includes(k)), code);
 }
 
-/** Exact grammar: `--flag value` pairs, each once; `--wire-port` belongs to enroll only. */
+/**
+ * Exact grammar: `--flag value` pairs, each once. `--wire-port` belongs to enroll only,
+ * `--request-id` is required for A observe, `--worker running` is optional for A observe and
+ * `--expected-stopped` is optional for A sample.
+ */
 export function parseArgs(argv) {
   const values = {};
   need(argv.length % 2 === 0, 'usage');
   for (let i = 0; i < argv.length; i += 2) {
-    const match = /^--(root|source|context|trial|phase|wire-port)$/.exec(
-      argv[i],
-    );
+    const match =
+      /^--(root|source|context|trial|phase|wire-port|request-id|worker|expected-stopped)$/.exec(
+        argv[i],
+      );
     need(match && !Object.hasOwn(values, match[1]), 'usage');
     values[match[1]] = argv[i + 1];
   }
   need(PHASES.includes(values.phase), 'usage');
-  const flags =
-    values.phase === 'enroll' ? [...BASE_FLAGS, 'wire-port'] : BASE_FLAGS;
+  const memberA = isText(values.root) && basename(values.root) === 'a';
+  const flags = [...BASE_FLAGS];
+  if (values.phase === 'enroll') flags.push('wire-port');
+  if (values.phase === 'observe' && memberA) {
+    flags.push('request-id');
+    if (Object.hasOwn(values, 'worker')) flags.push('worker');
+  }
+  if (
+    values.phase === 'sample' &&
+    memberA &&
+    Object.hasOwn(values, 'expected-stopped')
+  ) {
+    flags.push('expected-stopped');
+  }
   exactKeys(values, flags, 'usage');
   const { root, source, context, trial, phase } = values;
   need(isText(root) && isAbsolute(root) && resolve(root) === root, 'usage');
@@ -152,6 +185,18 @@ export function parseArgs(argv) {
       'usage',
     );
     args.wirePort = Number(wire);
+  }
+  if (flags.includes('request-id')) {
+    need(isUuid(values['request-id']), 'usage');
+    args.requestId = values['request-id'];
+  }
+  if (flags.includes('worker')) {
+    need(values.worker === 'running', 'usage');
+    args.workerRunning = true;
+  }
+  if (flags.includes('expected-stopped')) {
+    need(OUTAGE_MEMBERS.includes(values['expected-stopped']), 'usage');
+    args.expectedStopped = values['expected-stopped'];
   }
   return args;
 }
@@ -424,12 +469,34 @@ async function observeRole(deps, root, context) {
   return role;
 }
 
+/** `inspectGroup`'s records: the five services in fixed order, each absent or with a full ID. */
+function checkMemberRecords(members, code) {
+  need(Array.isArray(members) && members.length === SERVICE_SPECS.length, code);
+  members.forEach((member, i) => {
+    exactKeys(member, ['service', 'id', 'status', 'health'], code);
+    const { service, id, status, health } = member;
+    need(service === SERVICE_SPECS[i].service, code);
+    need(isToken(status) && isToken(health), code);
+    need(status === 'absent' ? id === null : isHex(id, 64), code);
+  });
+  const ids = members.map(({ id }) => id).filter((id) => id !== null);
+  need(new Set(ids).size === ids.length, code);
+}
+
+/** Every member must be in one of the statuses its phase allows for it. */
+function checkGroup(members, allowed) {
+  need(
+    members.every(({ service, status }) => allowed(service).includes(status)),
+    'group-state',
+  );
+}
+
 async function observeStructure(deps, root) {
   const s = await observed(deps.observations, 'structure', root);
   const code = 'structure-projection';
   exactKeys(
     s,
-    ['db', 'group', 'labeledResources', 'unknownHolder', 'appListeners'],
+    ['db', 'members', 'labeledResources', 'unknownHolder', 'appListeners'],
     code,
   );
   exactKeys(
@@ -441,7 +508,7 @@ async function observeStructure(deps, root) {
     need(Array.isArray(ids) && ids.every((id) => isHex(id, 64)), code);
   }
   need([s.db.volume, s.db.network, s.db.healthy].every(isBool), code);
-  need(['absent', 'running', 'stopped'].includes(s.group), code);
+  checkMemberRecords(s.members, code);
   need(
     Number.isSafeInteger(s.labeledResources) && s.labeledResources >= 0,
     code,
@@ -518,10 +585,12 @@ export async function enroll(args, deps) {
   }
   const structure = await observeStructure(deps, args.root);
   need(
-    dbAbsent(structure.db) && structure.group === 'absent',
+    dbAbsent(structure.db) &&
+      structure.members.every(({ status }) => status === 'absent'),
     'resources-present',
   );
   need(structure.labeledResources === 0, 'resources-present');
+  need(!structure.appListeners, 'app-listeners');
   const record = {
     version: 1,
     trialId: args.trial,
@@ -578,14 +647,34 @@ export async function admit(args, deps) {
     need(db.composeIds[0] === dbId && db.namedIds[0] === dbId, 'db-selection');
     need(db.volume && db.network, 'db-selection');
   }
-  if (args.phase === 'wire' || args.phase === 'shutdown') {
-    need(structure.group === 'stopped', 'group-state');
-    need(db.healthy, 'db-unhealthy');
-    need(!structure.appListeners, 'app-listeners');
-  } else {
-    need(structure.group === 'running', 'group-state');
+  if (args.phase !== 'wire' && args.phase !== 'shutdown') {
+    checkGroup(structure.members, (service) =>
+      service === args.expectedStopped ? ['exited'] : ['running'],
+    );
+    return { at: now, record, peerRecord, dbId, structure };
   }
-  return { record, peerRecord, dbId, structure };
+  checkGroup(structure.members, () => STOPPED);
+  need(db.healthy, 'db-unhealthy');
+  need(!structure.appListeners, 'app-listeners');
+  const peerRootPath = peerRoot(args.root);
+  need(readDbId(peerRootPath) === null, 'db-id-presence');
+  const peerStructure = await observeStructure(deps, peerRootPath);
+  need(dbAbsent(peerStructure.db), 'db-unexpected');
+  checkGroup(peerStructure.members, () => STOPPED);
+  need(!peerStructure.appListeners, 'app-listeners');
+  return { at: now, record, peerRecord, dbId, structure, peerStructure };
+}
+
+/** Admits again; every admitted member must still have the same ID and status. */
+async function readmit(args, deps, admitted) {
+  const identities = ({ structure, peerStructure }) =>
+    JSON.stringify(
+      [structure, peerStructure].map((s) =>
+        s?.members.map(({ id, status }) => [id, status]),
+      ),
+    );
+  const fresh = await admit(args, deps);
+  need(identities(fresh) === identities(admitted), 'members-changed');
 }
 
 export const COMMAND_TIMEOUT_MS = 30_000;
@@ -593,12 +682,36 @@ export const COMMAND_OUTPUT_LIMIT = 256 * 1024;
 const POSTGRES_IMAGE = 'postgres:18.7-trixie';
 const DESKTOP_PIPE = 'npipe:////./pipe/dockerDesktopLinuxEngine';
 
+// The DEV launcher's host allowlist (scripts/dev.sh): no ambient Docker, Git, TLS or app variable.
+const HOST_ENV = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'LANG',
+  'LC_ALL',
+  'TERM',
+  'TMPDIR',
+  'PNPM_HOME',
+];
+const hostEnv = (source) =>
+  Object.fromEntries(
+    HOST_ENV.filter((key) => source[key]).map((key) => [key, source[key]]),
+  );
+
+/**
+ * Drop everything outside the allowlist before any effect is bound, so the shared inspect runner,
+ * Git, OpenSSL and every Docker read or write resolve the same engine.
+ */
+export function scrubEnvironment(env = process.env) {
+  for (const key of Object.keys(env)) {
+    if (!HOST_ENV.includes(key)) delete env[key];
+  }
+}
+
 /** argv only, no shell. Any failure, timeout or oversized output refuses; it never means "absent". */
 export function commandRunner([file, ...args]) {
-  // Inherited GIT_* variables could silently point Git at another repository.
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
-  );
+  const env = hostEnv(process.env);
   return new Promise((done, fail) => {
     execFile(
       file,
@@ -916,15 +1029,57 @@ async function readPostgres(runner, io, root, { context, ports }) {
   };
 }
 
+/** Role facts from the validated base and structural observability roles; no credential is read. */
+function readRoles(emitRole, root) {
+  const base = frameValues(emitRole(root, 'compose'), 'role-projection');
+  const group = frameValues(
+    emitRole(root, 'observabilityPorts'),
+    'role-projection',
+  );
+  return {
+    project: base.COMPOSE_PROJECT_NAME,
+    context: base.DOCKER_CONTEXT,
+    ports: {
+      web: Number(base.WEB_PORT),
+      api: Number(base.API_PORT),
+      postgres: Number(base.POSTGRES_PORT),
+      otlp: Number(group.OTLP_PORT),
+      grafana: Number(group.GRAFANA_PORT),
+    },
+  };
+}
+
 /**
- * Real read-only observers. `postgres` is not a whole `structure`: `group` and the role ports come
- * from GRAF-D01-03, so the caller supplies `{ context, ports }` and nothing here is bound to the CLI.
+ * Real read-only observers. Group custody is `inspectGroup`'s; its members carry the project label,
+ * so the Postgres half's `labeledResources` census already counts them.
  */
-export function realObservers({ runner = commandRunner, io = realIo() } = {}) {
+export function realObservers({
+  runner = commandRunner,
+  io = realIo(),
+  emitRole = emit,
+  inspect = inspectGroup,
+} = {}) {
+  const postgres = (root, role) => readPostgres(runner, io, root, role);
   return {
     git: (root) => readGit(runner, root),
     engine: (context) => readEngine(runner, context),
-    postgres: (root, role) => readPostgres(runner, io, root, role),
+    postgres,
+    role: (root) => readRoles(emitRole, root),
+    structure: async (root) => {
+      const { context, project, ports } = readRoles(emitRole, root);
+      const database = await postgres(root, { context, ports });
+      const members = inspect(
+        {
+          root,
+          context,
+          project,
+          otlpPort: String(ports.otlp),
+          grafanaPort: String(ports.grafana),
+        },
+        { io },
+      );
+      return { ...database, members };
+    },
   };
 }
 
@@ -937,8 +1092,28 @@ const SERIES_LIMIT = 64;
 const PROXY = '/api/datasources/proxy/uid';
 const APP_JOBS = ['game-api', 'game-web'];
 const STATIC_BODY = 'request completed';
-const FORBIDDEN_FIELD =
-  /url|path|header|cookie|authori[sz]ation|body|context|error_?name|^code[_.]|source/i;
+const WORKER_BODY = 'worker starting';
+// The retained fields of the marker's `GET` 404 completion record (collector.yaml, loki.yaml). The
+// default Loki query response merges indexed labels and structured metadata into `stream`.
+const LOG_FIELDS = {
+  service_name: (v) => v === 'game-api',
+  deployment_environment_name: (v) => v === 'development',
+  service_instance_id: isUuid,
+  scope_name: (v) => v === '@opentelemetry/instrumentation-pino',
+  requestId: isUuid,
+  method: (v) => v === 'GET',
+  status: (v) => v === '404',
+  responseTime: (v) =>
+    isText(v) && Number(v) >= 0 && Number(v) <= 24 * 60 * 60 * 1000,
+  severity_number: (v) => v === '9',
+  severity_text: (v) => v === 'info',
+};
+// Added by Loki itself, so validated only when present.
+const LOKI_FIELDS = {
+  detected_level: (v) => v === 'info',
+  observed_timestamp: (v) => /^\d+$/.test(v),
+};
+const GRAFANA_ADMIN_LIMIT = 8 * 1024;
 // Only these may still settle inside the readiness window; every other refusal is final.
 const NOT_READY = new Set([
   'http-failed',
@@ -949,6 +1124,7 @@ const NOT_READY = new Set([
   'scrape-down',
   'heap-absent',
   'marker-absent',
+  'worker-log-absent',
 ]);
 
 /** One bounded GET to the loopback IPv4 address: no redirect following, agent or ambient proxy. */
@@ -1072,18 +1248,11 @@ function checkCanaries(canaries) {
   );
 }
 
-const isUuid = (v) =>
-  typeof v === 'string' &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
-    v,
-  );
-
-/** Safe requestId structured metadata plus the expected static body, with no canary anywhere. */
-export function checkLogMarker(response, { requestId, canaries }) {
+/** The marker's exact retained fields and static body, with no request canary anywhere. */
+export function checkLogMarker(response, requestId) {
   need(isUuid(requestId), 'marker-unavailable');
-  checkCanaries(canaries);
   need(
-    canaries.every((canary) => !response.body.includes(canary)),
+    REQUEST_CANARIES.every((canary) => !response.body.includes(canary)),
     'canary-leak',
   );
   const streams = successData(response, 'streams');
@@ -1095,11 +1264,24 @@ export function checkLogMarker(response, { requestId, canaries }) {
         Array.isArray(entry.values),
       'query-invalid',
     );
+    const keys = Object.keys(entry.stream);
     need(
-      Object.keys(entry.stream).every((key) => !FORBIDDEN_FIELD.test(key)),
+      keys.every(
+        (key) =>
+          Object.hasOwn(LOG_FIELDS, key) || Object.hasOwn(LOKI_FIELDS, key),
+      ),
       'log-field',
     );
     need(entry.stream.requestId === requestId, 'marker-wrong');
+    need(
+      Object.keys(LOG_FIELDS).every((key) =>
+        Object.hasOwn(entry.stream, key),
+      ) &&
+        keys.every((key) =>
+          (LOG_FIELDS[key] ?? LOKI_FIELDS[key])(entry.stream[key]),
+        ),
+      'log-field',
+    );
     for (const value of entry.values) {
       need(Array.isArray(value) && value.length === 2, 'query-invalid');
       need(value[1] === STATIC_BODY, 'log-body');
@@ -1107,6 +1289,44 @@ export function checkLogMarker(response, { requestId, canaries }) {
     }
   }
   need(found > 0, 'marker-absent');
+}
+
+/** The Worker's start record keeps resource, scope and severity only: no custom field at all. */
+export function checkWorkerStartLog(response) {
+  need(
+    REQUEST_CANARIES.every((canary) => !response.body.includes(canary)),
+    'canary-leak',
+  );
+  const fields = {
+    service_name: (v) => v === 'game-worker',
+    deployment_environment_name: LOG_FIELDS.deployment_environment_name,
+    service_instance_id: LOG_FIELDS.service_instance_id,
+    scope_name: LOG_FIELDS.scope_name,
+    severity_number: LOG_FIELDS.severity_number,
+    severity_text: LOG_FIELDS.severity_text,
+  };
+  let found = 0;
+  for (const entry of successData(response, 'streams')) {
+    need(
+      entry?.stream !== null &&
+        typeof entry?.stream === 'object' &&
+        Array.isArray(entry.values),
+      'query-invalid',
+    );
+    need(
+      Object.keys(fields).every((key) => Object.hasOwn(entry.stream, key)) &&
+        Object.entries(entry.stream).every(([key, value]) =>
+          (fields[key] ?? LOKI_FIELDS[key])?.(value),
+        ),
+      'log-field',
+    );
+    for (const value of entry.values) {
+      need(Array.isArray(value) && value.length === 2, 'query-invalid');
+      need(value[1] === WORKER_BODY, 'log-body');
+      found += 1;
+    }
+  }
+  need(found > 0, 'worker-log-absent');
 }
 
 async function untilReady(now, sleep, attempt) {
@@ -1122,9 +1342,9 @@ async function untilReady(now, sleep, attempt) {
   }
 }
 
-async function injected(source, name, root, code) {
+async function injected(source, name, argument, code) {
   try {
-    const value = await source[name](root);
+    const value = await source[name](argument);
     need(value !== null && typeof value === 'object', code);
     return value;
   } catch {
@@ -1132,8 +1352,37 @@ async function injected(source, name, root, code) {
   }
 }
 
+/** The checkout's generated Grafana admin login; exactly two literal lines, kept in memory. */
+function readGrafanaAdmin(root) {
+  const code = 'credential-unavailable';
+  const text = readPrivate(
+    join(root, '.env.observability.grafana'),
+    GRAFANA_ADMIN_LIMIT,
+    code,
+  );
+  need(text !== null && text.endsWith('\n'), code);
+  const lines = text.slice(0, -1).split('\n').sort();
+  const password = /^GF_SECURITY_ADMIN_PASSWORD=([A-Za-z0-9_-]{43})$/.exec(
+    lines[0],
+  );
+  need(
+    lines.length === 2 &&
+      password &&
+      lines[1] === 'GF_SECURITY_ADMIN_USER=admin',
+    code,
+  );
+  return { user: 'admin', password: password[1] };
+}
+
+/** A recorded checkout's scrape password, only after its observability identity validates. */
+function readScrapePassword({ root, project }) {
+  validateObservabilityIdentity(root, project);
+  return { password: readMetricsPassword(root) };
+}
+
 /** Authenticated Grafana datasource-proxy observation of the validated loopback port. */
-async function observe(args, { record }, deps) {
+async function observe(args, admission, deps) {
+  const { record, peerRecord } = admission;
   const { query } = deps;
   const now = deps.now ?? Date.now;
   const sleep = query.sleep ?? delay;
@@ -1145,14 +1394,15 @@ async function observe(args, { record }, deps) {
     'credential-unavailable',
   );
   need(isToken(auth.user) && isText(auth.password), 'credential-unavailable');
-  const marker =
-    record.member === 'a'
-      ? await injected(query, 'marker', args.root, 'marker-unavailable')
-      : null;
-  if (marker) {
-    need(isUuid(marker.requestId), 'marker-unavailable');
-    checkCanaries(marker.canaries);
-  }
+  // The peer's custody is observed before its credential is read.
+  await observeStructure(deps, peerRecord.root);
+  const [own, peer] = [
+    await injected(query, 'scrape', record, 'credential-unavailable'),
+    await injected(query, 'scrape', peerRecord, 'credential-unavailable'),
+  ];
+  need(isText(own.password) && isText(peer.password), 'credential-unavailable');
+  need(own.password !== peer.password, 'credential-shared');
+  const requestId = record.member === 'a' ? args.requestId : null;
   const port = record.ports.grafana;
   const get = async (path, credential) => {
     try {
@@ -1186,6 +1436,7 @@ async function observe(args, { record }, deps) {
     [probe, wrong],
     ['/metrics'],
     ['/metrics', { user: 'offscreen-metrics', password: 'wrong' }],
+    ['/metrics', { user: 'offscreen-metrics', password: peer.password }],
   ]) {
     checkAuthRefused(await get(path, credential));
   }
@@ -1194,7 +1445,8 @@ async function observe(args, { record }, deps) {
   );
 
   let receipt = 'scrape=up auth=refused';
-  for (const job of marker ? APP_JOBS : []) {
+  const jobs = args.workerRunning ? [...APP_JOBS, 'game-worker'] : APP_JOBS;
+  for (const job of requestId ? jobs : []) {
     const counts = await untilReady(now, sleep, async () => {
       const elu = `nodejs_eventloop_utilization_ratio{job="${job}"}`;
       const heap = `v8js_memory_heap_used_bytes{job="${job}"}`;
@@ -1222,26 +1474,34 @@ async function observe(args, { record }, deps) {
     });
     receipt += ` ${job}=fresh:${counts.fresh},stale:${counts.stale}`;
   }
-  if (marker) {
-    const selector = `{service_name="game-api",deployment_environment_name="development"} | requestId="${marker.requestId}"`;
-    await untilReady(now, sleep, async () => {
-      const end = BigInt(Math.trunc(now())) * 1_000_000n;
-      const params = new URLSearchParams({
-        query: selector,
-        start: String(end - BigInt(TTL_MS) * 1_000_000n),
-        end: String(end),
-        limit: '10',
-      });
-      checkLogMarker(
-        await get(
-          `${PROXY}/offscreen-logs/loki/api/v1/query_range?${params}`,
-          auth,
-        ),
-        marker,
-      );
+  const queryLogs = (query) => {
+    const end = BigInt(Math.trunc(now())) * 1_000_000n;
+    const params = new URLSearchParams({
+      query,
+      start: String(end - BigInt(TTL_MS) * 1_000_000n),
+      end: String(end),
+      limit: '10',
     });
+    return get(
+      `${PROXY}/offscreen-logs/loki/api/v1/query_range?${params}`,
+      auth,
+    );
+  };
+  if (requestId) {
+    const selector = `{service_name="game-api",deployment_environment_name="development"} | requestId="${requestId}"`;
+    await untilReady(now, sleep, async () =>
+      checkLogMarker(await queryLogs(selector), requestId),
+    );
     receipt += ' marker=found';
   }
+  if (args.workerRunning) {
+    const selector = `{service_name="game-worker",deployment_environment_name="development"} |= "${WORKER_BODY}"`;
+    await untilReady(now, sleep, async () =>
+      checkWorkerStartLog(await queryLogs(selector)),
+    );
+    receipt += ' worker-log=found';
+  }
+  await readmit(args, deps, admission);
   return {
     code: 0,
     out: `ok observe ${record.member} ${receipt}\n`,
@@ -1261,17 +1521,112 @@ export const CEILING_BYTES = 2304 * MIB;
 export const STEADY_TARGET_BYTES = 1280 * MIB;
 export const PREFLIGHT_DISK_BYTES = 5 * 1024 * MIB;
 export const FLOOR_DISK_BYTES = 2 * 1024 * MIB;
+export const RESERVE_MEMORY_BYTES = 1536 * MIB;
+const SAMPLES_LIMIT = 256 * 1024;
+const CAPACITY_LIMIT = 8 * 1024;
+const CAPACITY_FRESH_MS = 120_000;
+const SAMPLE_FRESH_MS = 60_000;
+const SAMPLE_GAP_MS = 10_000;
+const WINDOW_SAMPLES = 61;
+const WINDOW_MS = 300_000;
+const STEADY_AFTER_MS = 60_000;
+const SNAPSHOT_KEYS = [
+  'containers',
+  'availableMemoryBytes',
+  'freeDiskBytes',
+  'storeBytes',
+];
 const STORES = ['prometheus', 'loki', 'tempo', 'grafana'];
-const OUTAGE_MEMBERS = ['prometheus', 'loki'];
 
 const isBytes = (v) => Number.isSafeInteger(v) && v >= 0;
 
-function byteMap(value, keys) {
-  exactKeys(value, keys, 'sample-projection');
+function byteMap(value, keys, code = 'sample-projection') {
+  exactKeys(value, keys, code);
   need(
     keys.every((k) => isBytes(value[k])),
-    'sample-projection',
+    code,
   );
+}
+
+/** The lead's private evidence file beside the trial record, bound to this trial and source. */
+function readEvidence(args, name, limit, prefix, keys) {
+  const path = join(args.root, RECORD_DIR, name);
+  const text = readPrivate(path, limit, `${prefix}-file`);
+  need(text !== null, `${prefix}-unavailable`);
+  const value = parseJson(text, `${prefix}-file`);
+  exactKeys(
+    value,
+    ['version', 'trialId', 'source', ...keys],
+    `${prefix}-projection`,
+  );
+  need(
+    value.version === 1 &&
+      value.trialId === args.trial &&
+      value.source === args.source,
+    `${prefix}-identity`,
+  );
+  return value;
+}
+
+/** Lead-observed headroom for the receiver and not-yet-running demand, before any native launch. */
+function checkCapacity(args, admission) {
+  const capacity = readEvidence(
+    args,
+    'capacity.json',
+    CAPACITY_LIMIT,
+    'capacity',
+    [
+      'capturedAt',
+      'availableMemoryBytes',
+      'freeDiskBytes',
+      'additionalDemandBytes',
+    ],
+  );
+  const { capturedAt, additionalDemandBytes } = capacity;
+  byteMap(
+    capacity.availableMemoryBytes,
+    ['wsl', 'engine'],
+    'capacity-projection',
+  );
+  byteMap(
+    capacity.freeDiskBytes,
+    ['dockerData', 'scratch'],
+    'capacity-projection',
+  );
+  need(
+    isBytes(capturedAt) && isBytes(additionalDemandBytes),
+    'capacity-projection',
+  );
+  const age = admission.at - capturedAt;
+  need(age >= 0 && age <= CAPACITY_FRESH_MS, 'capacity-stale');
+  // Each pool is required on its own, so one shared pool is never counted twice.
+  need(
+    Math.min(...Object.values(capacity.availableMemoryBytes)) >=
+      SERVICE_LIMIT_MIB.collector * MIB +
+        additionalDemandBytes +
+        RESERVE_MEMORY_BYTES,
+    'capacity-memory',
+  );
+  need(
+    Math.min(...Object.values(capacity.freeDiskBytes)) >= PREFLIGHT_DISK_BYTES,
+    'capacity-disk',
+  );
+}
+
+/** Live WSL memory and scratch disk against the stop floors; an unreadable value refuses. */
+function checkHeadroom(run) {
+  let seen;
+  try {
+    seen = run.driver.headroom(run.record.trialParent);
+  } catch {
+    throw new Refusal('headroom-unknown');
+  }
+  need(
+    isBytes(seen?.availableMemoryBytes) && isBytes(seen.freeDiskBytes),
+    'headroom-unknown',
+  );
+  need(seen.availableMemoryBytes >= RESERVE_MEMORY_BYTES, 'memory-reserve');
+  need(seen.freeDiskBytes >= FLOOR_DISK_BYTES, 'disk-floor');
 }
 
 /**
@@ -1286,11 +1641,7 @@ export function evaluateSample(
     expectedStopped === null || OUTAGE_MEMBERS.includes(expectedStopped),
     'outage-member',
   );
-  exactKeys(
-    sample,
-    ['containers', 'availableMemoryBytes', 'freeDiskBytes', 'storeBytes'],
-    'sample-projection',
-  );
+  exactKeys(sample, SNAPSHOT_KEYS, 'sample-projection');
   byteMap(sample.availableMemoryBytes, ['wsl', 'engine']);
   byteMap(sample.freeDiskBytes, ['dockerData', 'scratch']);
   byteMap(sample.storeBytes, STORES);
@@ -1326,6 +1677,11 @@ export function evaluateSample(
     totalBytes += memoryBytes;
   }
   need(totalBytes <= CEILING_BYTES, 'memory-ceiling');
+  need(
+    Math.min(...Object.values(sample.availableMemoryBytes)) >=
+      RESERVE_MEMORY_BYTES,
+    'memory-reserve',
+  );
   const free = Math.min(...Object.values(sample.freeDiskBytes));
   need(free >= FLOOR_DISK_BYTES, 'disk-floor');
   need(!preflight || free >= PREFLIGHT_DISK_BYTES, 'disk-preflight');
@@ -1342,21 +1698,83 @@ export function summarizeSamples(evaluated) {
   };
 }
 
-/** A single all-members-running snapshot; outage and time-series cadence are not CLI-reachable. */
-async function sample(args, { record }, deps) {
-  const snapshot = await injected(
-    deps.sample,
-    'collect',
-    args.root,
-    'sample-unavailable',
+/**
+ * Evaluates the lead's recorded readings: one startup or outage snapshot, or a full 61-reading
+ * window. Readings are never interpolated, and a single snapshot gives no steady verdict.
+ */
+async function sample(args, admission, deps) {
+  const { at, record, structure } = admission;
+  const { samples } = readEvidence(
+    args,
+    'samples.json',
+    SAMPLES_LIMIT,
+    'sample',
+    ['samples'],
   );
-  const evaluated = evaluateSample(snapshot);
-  const { steadyTarget } = summarizeSamples([evaluated]);
+  need(
+    Array.isArray(samples) &&
+      samples.length > 0 &&
+      samples.length <= WINDOW_SAMPLES,
+    'sample-count',
+  );
+  const times = [];
+  const evaluated = samples.map((entry) => {
+    exactKeys(entry, ['atMs', ...SNAPSHOT_KEYS], 'sample-projection');
+    const { atMs, ...snapshot } = entry;
+    need(isBytes(atMs) && !(atMs <= times.at(-1)), 'sample-timestamps');
+    need(atMs <= at, 'sample-future');
+    times.push(atMs);
+    const result = evaluateSample(snapshot, {
+      expectedStopped: args.expectedStopped,
+    });
+    need(
+      snapshot.containers.every(({ service, id }) =>
+        structure.members.some((m) => m.service === service && m.id === id),
+      ),
+      'sample-member-id',
+    );
+    return result;
+  });
+  need(at - times.at(-1) <= SAMPLE_FRESH_MS, 'sample-stale');
+  const full = samples.length === WINDOW_SAMPLES;
+  need(
+    samples.length === 1 || (full && !args.expectedStopped),
+    'sample-window',
+  );
+  const gaps = times.slice(1).map((time, i) => time - times[i]);
+  const elapsed = times.at(-1) - times[0];
+  need(
+    gaps.every((gap) => gap <= SAMPLE_GAP_MS),
+    'sample-cadence',
+  );
+  need(!full || elapsed >= WINDOW_MS, 'sample-window');
+  await readmit(args, deps, admission);
+
   const mib = (bytes) => Math.ceil(bytes / MIB);
-  const stores = STORES.map((k) => `${k}:${mib(snapshot.storeBytes[k])}`);
+  const steady = full
+    ? summarizeSamples(
+        evaluated.filter((_, i) => times[i] - times[0] >= STEADY_AFTER_MS),
+      )
+    : null;
+  const lowest = (field, key) =>
+    Math.floor(Math.min(...samples.map((s) => s[field][key])) / MIB);
+  const stores = STORES.map(
+    (k) => `${k}:${mib(Math.max(...samples.map((s) => s.storeBytes[k])))}`,
+  );
+  const receipt = [
+    `source=lead-recorded readings=${samples.length}`,
+    `window=${full ? 'full' : 'snapshot'} elapsed-ms=${elapsed}`,
+    `gap-ms=${full ? `${Math.min(...gaps)}-${Math.max(...gaps)}` : '-'}`,
+    `peak-mib=${mib(summarizeSamples(evaluated).peakBytes)}`,
+    `steady-peak-mib=${steady ? mib(steady.peakBytes) : '-'}`,
+    `under-steady-target=${steady?.steadyTarget ?? 'not-measured'}`,
+    `available-mib=wsl:${lowest('availableMemoryBytes', 'wsl')},engine:${lowest('availableMemoryBytes', 'engine')}`,
+    `disk-free-mib=${Math.floor(Math.min(...evaluated.map((e) => e.freeDiskBytes)) / MIB)}`,
+    `store-mib=${stores.join(',')}`,
+  ];
   return {
     code: 0,
-    out: `ok sample ${record.member} total-mib=${mib(evaluated.totalBytes)} under-steady-target=${steadyTarget} disk-free-mib=${Math.floor(evaluated.freeDiskBytes / MIB)} store-mib=${stores.join(',')}\n`,
+    out: `ok sample ${record.member} ${receipt.join(' ')}\n`,
     err: '',
   };
 }
@@ -1472,6 +1890,8 @@ export function receiverArgv({
   wirePort,
   configPath,
   recordsDir,
+  // How the engine names a file of this WSL filesystem.
+  hostPath = (path) => path,
 }) {
   const { server, clientCa } = selectCase(caseId);
   checkWireRoots(roots);
@@ -1498,7 +1918,7 @@ export function receiverArgv({
   );
   const bind = (source, target, readonly = true) => [
     '--mount',
-    `type=bind,source=${source},target=${target}${readonly ? ',readonly' : ''}`,
+    `type=bind,source=${hostPath(source)},target=${target}${readonly ? ',readonly' : ''}`,
   ];
   return [
     '--context',
@@ -1595,9 +2015,36 @@ function stringAttributes(attributes) {
   return found;
 }
 
+/** Protobuf JSON writes 64-bit integers as canonical decimal strings; plain numbers are accepted. */
+function isInt64(value) {
+  if (Number.isSafeInteger(value)) return true;
+  if (typeof value !== 'string' || !/^(0|-?[1-9][0-9]{0,18})$/.test(value)) {
+    return false;
+  }
+  return BigInt.asIntN(64, BigInt(value)) === BigInt(value);
+}
+
+/** A gauge or sum point carries exactly one finite number; zero is a measurement. */
+function hasNumber(point) {
+  const { asDouble, asInt } = point ?? {};
+  if ((asDouble === undefined) === (asInt === undefined)) return false;
+  return asInt === undefined ? Number.isFinite(asDouble) : isInt64(asInt);
+}
+
+/** Whether a point witnesses a measurement; a zero-count distribution does not. */
+function isObservation(kind, point) {
+  if (kind === 'gauge' || kind === 'sum') return hasNumber(point);
+  const count = point?.count;
+  return typeof count === 'string'
+    ? /^[1-9][0-9]{0,19}$/.test(count)
+    : Number.isSafeInteger(count) && count > 0;
+}
+
 function wireItems(signal, scope) {
   if (signal === 'logs') {
     return list(scope?.logRecords).map((record) => ({
+      scope: scope.scope,
+      record,
       body: record?.body?.stringValue,
       requestId: stringAttributes(record?.attributes ?? []).get('requestId'),
     }));
@@ -1612,8 +2059,13 @@ function wireItems(signal, scope) {
     ].filter((kind) => metric?.[kind] !== undefined);
     need(isText(metric?.name) && kinds.length === 1, 'wire-invalid');
     return {
+      scope: scope.scope,
+      metric,
+      kind: kinds[0],
       name: metric.name,
-      points: list(metric[kinds[0]]?.dataPoints).length,
+      points: list(metric[kinds[0]]?.dataPoints).filter((point) =>
+        isObservation(kinds[0], point),
+      ).length,
     };
   });
 }
@@ -1679,6 +2131,263 @@ export function parseWireExport(bytes, signal, canaries) {
     }
   }
   return resources;
+}
+
+// The raw source contract of the capture positive, transcribed from dev/collector.yaml's admission
+// predicates. Raw SDK records, so scope identity is checked before the Collector would erase it.
+const HEAP_SPACES = [
+  'v8js.heap.space.name',
+  'code_large_object_space code_space large_object_space new_large_object_space new_space old_space read_only_space shared_large_object_space shared_space shared_trusted_large_object_space shared_trusted_space trusted_large_object_space trusted_space map_space',
+];
+const RESOURCE_TYPES = [
+  'v8js.resource.type',
+  'PipeWrap PipeServerWrap TCPWrap TCPServerWrap TCPSocketWrap TLSWrap Timeout Immediate TTYWrap SignalWrap FSReqCallback FSReqPromise GetAddrInfoReqWrap GetNameInfoReqWrap ProcessWrap UDPWrap MessagePort Worker FileHandleCloseReq StatWatcher FSEventWrap ShutdownWrap ConnectWrap WriteWrap Zlib HTTPParser HttpClientRequest HttpServerResponse',
+];
+const family = (unit, kind, dimension, monotonic) => ({
+  unit,
+  kind,
+  dimension,
+  monotonic,
+});
+export const METRIC_FAMILIES = Object.freeze({
+  'nodejs.eventloop.time': family(
+    's',
+    'sum',
+    ['nodejs.eventloop.state', 'active idle'],
+    true,
+  ),
+  'nodejs.eventloop.utilization': family('1', 'gauge'),
+  'v8js.gc.duration': family('s', 'histogram', [
+    'v8js.gc.type',
+    'incremental major minor weakcb',
+  ]),
+  'v8js.memory.heap.space.available_size': family('By', 'gauge', HEAP_SPACES),
+  'v8js.memory.heap.space.physical_size': family('By', 'gauge', HEAP_SPACES),
+  'v8js.memory.heap.space.size': family('By', 'sum', HEAP_SPACES, false),
+  'v8js.memory.heap.used': family('By', 'gauge', HEAP_SPACES),
+  'v8js.resource.active': family('{resource}', 'gauge', RESOURCE_TYPES),
+});
+// The pinned instrumentation also emits these once it has five samples; the Collector drops them.
+const DROPPED_FAMILIES =
+  /^nodejs\.eventloop\.delay\.(min|max|mean|stddev|p50|p90|p99)$/;
+const CUMULATIVE = 2;
+const SEVERITIES = { 9: 'info', 13: 'warn', 17: 'error' };
+const typed = (check, ...types) => ({ check, types });
+const COMPLETION_FIELDS = {
+  requestId: typed(isUuid, 'stringValue'),
+  method: typed(
+    (v) => /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|OTHER)$/.test(v),
+    'stringValue',
+  ),
+  status: typed((v) => Number(v) >= 100 && Number(v) <= 599, 'intValue'),
+  responseTime: typed(
+    (v) => Number(v) >= 0 && Number(v) <= 86_400_000,
+    'intValue',
+    'doubleValue',
+  ),
+};
+const LOG_BODIES = {
+  'request completed': COMPLETION_FIELDS,
+  'request failed': COMPLETION_FIELDS,
+  // The producer omits requestId when the request never got one; a capture request always has one.
+  'request exception': {
+    requestId: typed(isUuid, 'stringValue'),
+    status: typed((v) => Number(v) >= 500 && Number(v) <= 599, 'intValue'),
+    code: typed(
+      (v) =>
+        /^(internal_error|unavailable|outcome_unknown|content_unavailable|content_busy|default_profile_unavailable)$/.test(
+          v,
+        ),
+      'stringValue',
+    ),
+  },
+  'api listening': {
+    port: typed((v) => Number(v) >= 1 && Number(v) <= 65_535, 'intValue'),
+  },
+  'database connection error outside a request': {},
+  'api startup failed': {},
+  'nest warning': {},
+  'nest error': {},
+};
+
+const onlyKeys = (value, keys) =>
+  value !== null &&
+  typeof value === 'object' &&
+  Object.keys(value).every((key) => keys.includes(key));
+
+/** The attributes are exactly `fields`, each with its declared OTLP value type. */
+function checkTyped(attributes = [], fields, code) {
+  need(
+    Array.isArray(attributes) &&
+      attributes.length === Object.keys(fields).length,
+    code,
+  );
+  const seen = new Set();
+  for (const entry of attributes) {
+    const field = Object.hasOwn(fields, entry?.key) && fields[entry.key];
+    need(
+      field && !seen.has(entry.key) && onlyKeys(entry, ['key', 'value']),
+      code,
+    );
+    seen.add(entry.key);
+    const types = Object.keys(entry.value ?? {});
+    need(
+      types.length === 1 &&
+        field.types.includes(types[0]) &&
+        field.check(entry.value[types[0]]),
+      code,
+    );
+  }
+}
+
+function checkScope(scope, name, version) {
+  need(
+    onlyKeys(scope, ['name', 'version']) &&
+      scope.name === name &&
+      scope.version === version,
+    'capture-scope',
+  );
+}
+
+function checkLogRecord({ scope, record, body }) {
+  checkScope(scope, '@opentelemetry/instrumentation-pino', '0.69.0');
+  need(
+    onlyKeys(record, [
+      'timeUnixNano',
+      'observedTimeUnixNano',
+      'severityNumber',
+      'severityText',
+      'body',
+      'attributes',
+      'droppedAttributesCount',
+      'flags',
+      'traceId',
+      'spanId',
+      'eventName',
+    ]) &&
+      !record.traceId &&
+      !record.spanId &&
+      !record.eventName &&
+      !record.flags &&
+      !record.droppedAttributesCount,
+    'capture-log-record',
+  );
+  need(
+    onlyKeys(record.body, ['stringValue']) && Object.hasOwn(LOG_BODIES, body),
+    'capture-log-body',
+  );
+  need(
+    Object.hasOwn(SEVERITIES, record.severityNumber) &&
+      record.severityText === SEVERITIES[record.severityNumber],
+    'capture-log-severity',
+  );
+  checkTyped(
+    record.attributes,
+    {
+      service: typed((v) => v === 'game-api', 'stringValue'),
+      ...LOG_BODIES[body],
+    },
+    'capture-log-field',
+  );
+}
+
+function checkMetric({ scope, metric, kind, name }) {
+  checkScope(scope, '@opentelemetry/instrumentation-runtime-node', '0.36.0');
+  const dropped = DROPPED_FAMILIES.test(name);
+  need(
+    dropped || Object.hasOwn(METRIC_FAMILIES, name),
+    'capture-metric-family',
+  );
+  const expected = dropped ? family('s', 'gauge') : METRIC_FAMILIES[name];
+  need(
+    onlyKeys(metric, ['name', 'description', 'unit', 'metadata', kind]) &&
+      !metric.metadata?.length &&
+      kind === expected.kind &&
+      metric.unit === expected.unit,
+    'capture-metric-type',
+  );
+  const data = metric[kind];
+  need(
+    onlyKeys(data, ['dataPoints', 'aggregationTemporality', 'isMonotonic']) &&
+      (kind === 'gauge'
+        ? data.aggregationTemporality === undefined
+        : data.aggregationTemporality === CUMULATIVE) &&
+      (kind === 'sum'
+        ? (data.isMonotonic ?? false) === expected.monotonic
+        : data.isMonotonic === undefined),
+    'capture-metric-type',
+  );
+  const [key, values] = expected.dimension ?? [];
+  const fields = key
+    ? { [key]: typed((v) => values.split(' ').includes(v), 'stringValue') }
+    : {};
+  for (const point of data.dataPoints) {
+    need(
+      onlyKeys(point, [
+        'attributes',
+        'startTimeUnixNano',
+        'timeUnixNano',
+        'asDouble',
+        'asInt',
+        'count',
+        'sum',
+        'bucketCounts',
+        'explicitBounds',
+        'min',
+        'max',
+        'flags',
+        'exemplars',
+      ]) && !point.exemplars?.length,
+      'capture-metric-point',
+    );
+    checkTyped(point.attributes, fields, 'capture-metric-attributes');
+    need(kind === 'histogram' || hasNumber(point), 'capture-metric-value');
+  }
+}
+
+/**
+ * The capture positive's field, type and instrument contract over parsed API+Web exports. Every
+ * record must conform; each process must show ELU and heap, and the eight families must all occur.
+ */
+export function checkCaptureContract(logs, metrics) {
+  for (const resource of logs) {
+    need(resource.service === 'game-api', 'capture-log-service');
+    resource.items.forEach(checkLogRecord);
+  }
+  const seen = new Map();
+  const families = new Set();
+  for (const { service, instance, items } of metrics) {
+    items.forEach(checkMetric);
+    const id = `${service} ${instance}`;
+    if (!seen.has(id)) seen.set(id, new Set());
+    for (const { name, points } of items) {
+      if (points === 0) continue;
+      seen.get(id).add(name);
+      families.add(name);
+    }
+  }
+  for (const service of ['game-api', 'game-web']) {
+    need(
+      [...seen].some(
+        ([id, names]) =>
+          id.startsWith(`${service} `) &&
+          names.has('nodejs.eventloop.utilization') &&
+          names.has('v8js.memory.heap.used'),
+      ),
+      'capture-runtime-absent',
+    );
+  }
+  need(
+    Object.keys(METRIC_FAMILIES).every((name) => families.has(name)),
+    'capture-family-absent',
+  );
+  const instances = (service) =>
+    metrics.filter((r) => r.service === service).map((r) => r.instance);
+  const api = instances('game-api');
+  need(
+    instances('game-web').every((i) => !api.includes(i)),
+    'capture-instance',
+  );
 }
 
 const ATTEMPT_KEYS = [
@@ -1865,17 +2574,6 @@ export const WIRE_DEADLINES_MS = Object.freeze({
   request: 5000,
 });
 const POLL_MS = 1000;
-const HOST_ENV = [
-  'PATH',
-  'HOME',
-  'USER',
-  'LOGNAME',
-  'LANG',
-  'LC_ALL',
-  'TERM',
-  'TMPDIR',
-  'PNPM_HOME',
-];
 // The Web role's own API trust (host-identity `derivedEnv`), kept unchanged for the Web child.
 const WEB_TRUST_KEYS = ['NODE_OPTIONS', 'SSL_CERT_FILE', 'SSL_CERT_DIR'];
 const SECRET_KEY = /SECRET|PASSWORD|TOKEN|DATABASE_URL|_KEY$/;
@@ -1885,9 +2583,10 @@ const REQUEST_CANARIES = [
   'synthetic-header-canary',
   'synthetic-body-canary',
 ];
+const FIXTURE_CLIENT = 'graf-d1-fixture-client';
 const FIXTURE_SECRET = 'graf-d1-fixture-secret';
 const WIRE_LABEL = 'offscreen.grafana.qualification';
-const INSPECT_FORMAT = `{"id":{{json .Id}},"image":{{json .Image}},"user":{{json .Config.User}},"label":{{json (index .Config.Labels "${WIRE_LABEL}")}},"running":{{json .State.Running}},"readonly":{{json .HostConfig.ReadonlyRootfs}},"memory":{{json .HostConfig.Memory}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}}}`;
+const INSPECT_FORMAT = `{"id":{{json .Id}},"image":{{json .Image}},"user":{{json .Config.User}},"label":{{json (index .Config.Labels "${WIRE_LABEL}")}},"running":{{json .State.Running}},"readonly":{{json .HostConfig.ReadonlyRootfs}},"memory":{{json .HostConfig.Memory}},"ulimits":{{json .HostConfig.Ulimits}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}}}`;
 const NETWORK_FORMAT = `{"id":{{json .Id}},"label":{{json (index .Labels "${WIRE_LABEL}")}}}`;
 
 const parseJson = (text, code) => {
@@ -1898,9 +2597,18 @@ const parseJson = (text, code) => {
   }
 };
 
-/** After a parent signal no further primary step starts; cleanup never calls this. */
+/**
+ * After a parent signal or under resource pressure no further primary step starts; cleanup never
+ * calls this.
+ */
 function checkpoint(run) {
   need(!run.interrupted, 'interrupted');
+  try {
+    checkHeadroom(run);
+  } catch (error) {
+    run.pressured = true;
+    throw error;
+  }
 }
 
 /**
@@ -1932,8 +2640,18 @@ async function poll(driver, limitMs, check, intervalMs = POLL_MS) {
   }
 }
 
+const MUTATIONS = /^(run|network (create|rm)|container (stop|rm)) /;
+
 /** A bounded CLI call on the admitted context; an unknown or failed outcome refuses. */
 async function docker(run, argv, code, timeoutMs = WIRE_DEADLINES_MS.cli) {
+  if (MUTATIONS.test(`${argv.join(' ')} `)) {
+    const engine = await observeEngine(run.deps, run.args.context);
+    need(
+      engine.daemonId === run.record.engineId &&
+        engine.host === run.record.engineHost,
+      'record-engine',
+    );
+  }
   const result = await run.driver.docker(
     ['--context', run.args.context, ...argv],
     { timeoutMs },
@@ -1993,8 +2711,30 @@ function createReceiverFiles(trialParent, name) {
   return { directory, recordsDir, configPath };
 }
 
+/**
+ * A file source must be the intended canonical regular file, matched by the shared verifier. The
+ * writable records directory accepts only its exact or UNC spelling: the opaque form is file-only.
+ */
+function sameMountSource(reported, intended, directory, io) {
+  if (directory) {
+    return (
+      reported === intended ||
+      (typeof reported === 'string' &&
+        reported.startsWith('\\\\') &&
+        sameBindSource(reported, intended, io).ok)
+    );
+  }
+  const entry = lstatOrNull(intended);
+  return (
+    entry !== null &&
+    entry.isFile() &&
+    realpathSync(intended) === intended &&
+    verifyBindMounts([reported], [intended], io).ok
+  );
+}
+
 /** The running receiver must be exactly what was asked for before any application starts. */
-function checkReceiver(seen, input) {
+function checkReceiver(seen, input, io) {
   const {
     id,
     image,
@@ -2017,6 +2757,14 @@ function checkReceiver(seen, input) {
       seen.running === true &&
       seen.readonly === true &&
       seen.memory === 512 * MIB,
+    code,
+  );
+  const [limit, ...extra] = seen.ulimits ?? [];
+  need(
+    extra.length === 0 &&
+      limit?.Name === 'fsize' &&
+      limit.Soft === WIRE_FILE_LIMIT &&
+      limit.Hard === WIRE_FILE_LIMIT,
     code,
   );
   need(
@@ -2050,8 +2798,8 @@ function checkReceiver(seen, input) {
     need(
       expected &&
         mount.Type === 'bind' &&
-        mount.Source === expected[0] &&
-        mount.RW === expected[1],
+        mount.RW === expected[1] &&
+        sameMountSource(mount.Source, expected[0], expected[1], io),
       code,
     );
     wanted.delete(mount.Destination);
@@ -2095,23 +2843,8 @@ async function stopReceiver(run, receiver) {
  * throws and leaves the resources and the private directory for deliberate recovery.
  */
 async function removeReceiver(run, receiver) {
-  if (receiver.runAttempted && !receiver.id) {
-    const found = await docker(
-      run,
-      [
-        'ps',
-        '-a',
-        '--no-trunc',
-        '--filter',
-        `name=^/${receiver.name}$`,
-        '--format',
-        '{{.ID}}',
-      ],
-      'wire-census',
-    );
-    need(found === '' || isHex(found, 64), 'wire-census');
-    receiver.id = found || null;
-  }
+  // A run without an acknowledged ID may still settle in the daemon: nothing is looked up or removed.
+  need(!receiver.runAttempted || receiver.id, 'wire-receiver-unknown');
   if (receiver.id) {
     if (!receiver.stopped) await stopReceiver(run, receiver);
     await inspectOwned(run, 'container', receiver.id, INSPECT_FORMAT);
@@ -2162,6 +2895,10 @@ async function startReceiver(run, caseId, receiver) {
     wirePort,
     configPath: receiver.configPath,
     recordsDir: receiver.recordsDir,
+    // docker.exe behind the Windows pipe resolves only the Windows form of a WSL path.
+    hostPath: run.record.engineHost.startsWith('npipe:')
+      ? (path) => driver.io.wslpath(path)
+      : undefined,
   };
   const argv = receiverArgv(input);
   checkpoint(run);
@@ -2170,7 +2907,7 @@ async function startReceiver(run, caseId, receiver) {
   need(isHex(id, 64), 'wire-run');
   receiver.id = id;
   const seen = await inspectOwned(run, 'container', id, INSPECT_FORMAT);
-  checkReceiver(seen, { ...input, id });
+  checkReceiver(seen, { ...input, id }, driver.io);
 
   // Reachability with the server's own issuer and A's client pair, whatever the case denies the app.
   const { server } = selectCase(caseId);
@@ -2196,6 +2933,21 @@ async function startReceiver(run, caseId, receiver) {
 }
 
 /** Complete NUL-delimited role output with its terminal sentinel; values stay in memory. */
+/** The values of one `config.emit` frame; a frame without its success sentinel refuses. */
+function frameValues(text, code) {
+  need(typeof text === 'string' && text.endsWith(`\0${SENTINEL}\0`), code);
+  const entries = text
+    .slice(0, -(SENTINEL.length + 2))
+    .split('\0')
+    .map((entry) => {
+      const at = entry.indexOf('=');
+      need(at > 0 && /^[A-Z][A-Z0-9_]*$/.test(entry.slice(0, at)), code);
+      return [entry.slice(0, at), entry.slice(at + 1)];
+    });
+  need(new Set(entries.map(([key]) => key)).size === entries.length, code);
+  return Object.fromEntries(entries);
+}
+
 function loadRole(run, role) {
   let text;
   try {
@@ -2203,25 +2955,8 @@ function loadRole(run, role) {
   } catch {
     throw new Refusal('wire-role');
   }
-  need(
-    typeof text === 'string' && text.endsWith(`\0${SENTINEL}\0`),
-    'wire-role',
-  );
-  const entries = text
-    .slice(0, -(SENTINEL.length + 2))
-    .split('\0')
-    .map((entry) => {
-      const at = entry.indexOf('=');
-      need(at > 0, 'wire-role');
-      return [entry.slice(0, at), entry.slice(at + 1)];
-    });
-  return Object.fromEntries(entries);
+  return frameValues(text, 'wire-role');
 }
-
-const hostEnv = (source) =>
-  Object.fromEntries(
-    HOST_ENV.filter((key) => source[key]).map((key) => [key, source[key]]),
-  );
 
 function loadRoles(run) {
   const { record, driver } = run;
@@ -2233,6 +2968,12 @@ function loadRoles(run) {
       isText(api.DEV_API_TLS_CERT_FILE) &&
       WEB_TRUST_KEYS.every((key) => isText(web[key])),
     'wire-role',
+  );
+  // Only the synthetic OAuth application may ever be launched by a trial.
+  need(
+    api.GITHUB_CLIENT_ID === FIXTURE_CLIENT &&
+      api.GITHUB_CLIENT_SECRET === FIXTURE_SECRET,
+    'wire-oauth',
   );
   const secrets = [api, web]
     .flatMap((role) => Object.entries(role))
@@ -2395,13 +3136,33 @@ async function observeWindow(run, recordsDir, started) {
   }
 }
 
+/** At the end of the window the same processes are still alive and still answer. */
+async function stillResponsive(run, children) {
+  checkpoint(run);
+  const { ports } = run.record;
+  for (const { kind, child } of children) {
+    need(child.exited() === null, 'wire-app-exited');
+    const target =
+      kind === 'api'
+        ? { port: ports.api, ca: run.apiCert, path: '/healthz/ready' }
+        : { port: ports.web, path: '/' };
+    need(
+      (await answered(run, { ...target, method: 'GET' })) === 200,
+      'wire-unresponsive',
+    );
+    need(child.exited() === null, 'wire-app-exited');
+  }
+}
+
 /** SIGTERM within the deadline. A forced kill is a failure; a child that survives it is unknown. */
 async function stopApp(run, { kind, child }) {
-  if (child.exited() !== null && !child.alive()) return true;
-  child.signal('SIGTERM');
   const gone = () => child.exited() !== null && !child.alive();
+  // A failed launch is never a successful settlement, even once its streams have closed.
+  const clean = () => !child.failed?.();
+  if (gone()) return clean();
+  child.signal('SIGTERM');
   if (await poll(run.driver, WIRE_DEADLINES_MS[`${kind}Stop`], gone)) {
-    return true;
+    return clean();
   }
   child.signal('SIGKILL');
   need(
@@ -2426,14 +3187,13 @@ async function trial(run, caseId, { web = false } = {}) {
   };
   let evidence;
   try {
-    await admit(run.args, run.deps);
+    await readmit(run.args, run.deps, run.admission);
     const receiving = await startReceiver(run, caseId, receiver);
     const env = wireChildEnv(caseId, {
       roleEnv: run.roles.api,
       roots: run.roots,
       wirePort: run.wirePort,
     });
-    const started = run.driver.now();
     const api = await launch(run, children, 'api', env);
     const webChild = web
       ? await launch(run, children, 'web', webEnv(run))
@@ -2449,12 +3209,11 @@ async function trial(run, caseId, { web = false } = {}) {
         'wire-request',
       );
     }
+    // The window opens only once every application is healthy and the requests have completed.
+    const started = run.driver.now();
     await observeWindow(run, receiver.recordsDir, started);
-    checkpoint(run);
-    need(
-      children.every(({ child }) => child.exited() === null),
-      'wire-app-exited',
-    );
+    const observedMs = Math.trunc(run.driver.now() - started);
+    await stillResponsive(run, children);
     const hashOf = (path) => (path === undefined ? null : fileHash(path));
     evidence = {
       case: caseId,
@@ -2472,18 +3231,23 @@ async function trial(run, caseId, { web = false } = {}) {
       process: { pid: api.pid, startTicks: api.startTicks },
       healthy: true,
       completedRequestId,
-      observedMs: Math.trunc(run.driver.now() - started),
+      observedMs,
     };
   } catch (error) {
     fail(error);
   }
 
   let appSettled = true;
-  try {
-    // Web first: it is the API's client.
-    for (const entry of [...children].reverse()) {
+  // Web first: it is the API's client. One unknown child never skips stopping the other.
+  for (const entry of [...children].reverse()) {
+    try {
       appSettled = (await stopApp(run, entry)) && appSettled;
+    } catch (error) {
+      result.cleanup = error instanceof Refusal ? error.code : 'internal';
+      fail(error);
     }
+  }
+  try {
     need(
       children.every(({ child }) =>
         run.canaries.every((canary) => !child.output().includes(canary)),
@@ -2491,7 +3255,6 @@ async function trial(run, caseId, { web = false } = {}) {
       'canary-leak',
     );
   } catch (error) {
-    if (error.code === 'wire-app-unknown') result.cleanup = error.code;
     fail(error);
   }
   if (!appSettled) fail(new Refusal('wire-unsettled'));
@@ -2524,18 +3287,13 @@ async function trial(run, caseId, { web = false } = {}) {
   return result;
 }
 
-/** The normal API+Web positive: nonempty API log and metrics, and Web metrics of its own process. */
+/** The normal API+Web positive: the transport predicates, then the raw source contract. */
 function checkCapture(run, evidence) {
-  const row = selectCase('W-A+');
-  checkAttempt(evidence, row, run.expected, new Set());
-  const metrics = parseWireExport(evidence.metrics, 'metrics', run.canaries);
-  const instances = (service) =>
-    metrics
-      .filter((r) => r.service === service && r.items.some((i) => i.points > 0))
-      .map((r) => r.instance);
-  const api = instances('game-api');
-  const web = instances('game-web');
-  need(web.length > 0 && web.every((i) => !api.includes(i)), 'wire-web-absent');
+  checkAttempt(evidence, selectCase('W-A+'), run.expected, new Set());
+  checkCaptureContract(
+    parseWireExport(evidence.logs, 'logs', run.canaries),
+    parseWireExport(evidence.metrics, 'metrics', run.canaries),
+  );
 }
 
 function discard(directory) {
@@ -2543,11 +3301,14 @@ function discard(directory) {
 }
 
 /** Image pin, checkout identities and roles of one receiver phase, after admission. */
-async function prepare(args, record, deps) {
+async function prepare(args, admission, deps) {
+  const { record } = admission;
   const { driver, image: reference } = deps.wire;
+  checkCapacity(args, admission);
   const run = {
     args,
     deps,
+    admission,
     record,
     driver,
     wirePort: record.ports.wire,
@@ -2560,6 +3321,15 @@ async function prepare(args, record, deps) {
     'wire-pin',
   );
   need(/^sha256:[0-9a-f]{64}$/.test(run.image), 'wire-pin');
+  // Both checkouts' real identities, before any role secret is read or anything is launched.
+  for (const root of Object.values(run.roots)) {
+    try {
+      need(realpathSync(root) === root, 'wire-identity');
+      driver.identity(root);
+    } catch {
+      throw new Refusal('wire-identity');
+    }
+  }
   const identities = Object.fromEntries(
     Object.entries(run.roots).map(([member, root]) => [
       member,
@@ -2592,13 +3362,12 @@ const pinsLine = (phase, run) =>
 
 /**
  * G1-W: the API+Web capture, then the seven API-only cases. Admission and the image pin precede any
- * role read. The capture's raw records stay in its private directory: its field, type and instrument
- * contract is not verified here.
+ * role read. The capture's raw records stay in its private directory.
  */
-async function wire(args, { record }, deps) {
+async function wire(args, admission, deps) {
   const run = { driver: deps.wire.driver };
   return interruptible(run, async () => {
-    Object.assign(run, await prepare(args, record, deps));
+    Object.assign(run, await prepare(args, admission, deps));
     return wireMatrix(run);
   });
 }
@@ -2627,7 +3396,7 @@ async function wireMatrix(run) {
       (c) => c.case === id && c.verdict === 'PASS',
     );
   for (const row of WIRE_CASES) {
-    if (retained || run.interrupted) break;
+    if (retained || run.interrupted || run.pressured) break;
     if (row.control && !passed(row.control)) continue;
     const result = await trial(run, row.id);
     note(row.id, result);
@@ -2653,7 +3422,7 @@ async function wireMatrix(run) {
   const pass =
     matrix.pass && capture.primary === 'ok' && !retained && !run.interrupted;
   lines.push(
-    `${pass ? 'ok' : 'refuse'} wire retained=${retained ? 'yes' : 'no'} capture-field-contract=not-verified`,
+    `${pass ? 'ok' : 'refuse'} wire retained=${retained ? 'yes' : 'no'} capture-field-contract=${capture.primary === 'ok' ? 'verified' : 'failed'}`,
   );
   const text = `${lines.join('\n')}\n`;
   return { code: pass ? 0 : 1, out: pass ? text : '', err: pass ? '' : text };
@@ -2676,12 +3445,12 @@ function spawnOwned({ file, args, cwd, env }) {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  return owned(child, 'exit');
+  return owned(child);
 }
 
 /**
- * One Node child with private IPC, detached so a terminal signal reaches only the parent. Settled on
- * `close`, after its last message; signalled by exact PID and start ticks.
+ * One Node child with private IPC, detached so a terminal signal reaches only the parent. Settled
+ * after its last message; signalled by exact PID and start ticks.
  */
 function forkOwned({ file, cwd, env }) {
   const child = fork(file, [], {
@@ -2691,13 +3460,15 @@ function forkOwned({ file, cwd, env }) {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
-  const handle = owned(child, 'close');
+  const handle = owned(child);
   const messages = [];
   child.on('message', (message) => {
     if (messages.length <= SHUTDOWN_EVENT_LIMIT) messages.push(message);
   });
   const verified = () =>
-    handle.exited() === null && startTicksOf(child.pid) === handle.startTicks;
+    Boolean(handle.startTicks) &&
+    !handle.leaderExited() &&
+    startTicksOf(child.pid) === handle.startTicks;
   return {
     ...handle,
     messages: () => [...messages],
@@ -2742,20 +3513,37 @@ function openRequest({ port, ca, method, path, timeoutMs }) {
   };
 }
 
-function owned(child, settleOn) {
+/**
+ * The process group is signalled only while its leader is unreaped and still has the recorded start
+ * ticks. A group that outlives its leader is unknown: its ID may be reused, so nothing is sent.
+ * `exited` settles only on `close`, after the output pipes have drained.
+ */
+export function owned(
+  child,
+  {
+    ticksOf = startTicksOf,
+    kill = (pid, name) => process.kill(pid, name),
+  } = {},
+) {
   let output = '';
+  let overflowed = false;
+  let leaderExited = false;
+  let failed = false;
   let exit = null;
   const collect = (chunk) => {
-    if (output.length < WIRE_FILE_LIMIT) output += chunk;
+    if (output.length + chunk.length > WIRE_FILE_LIMIT) overflowed = true;
+    else output += chunk;
   };
   child.stdout.setEncoding('utf8').on('data', collect);
   child.stderr.setEncoding('utf8').on('data', collect);
-  child.on('error', () => (exit = { code: null, signal: null }));
-  child.on(settleOn, (code, signal) => (exit = { code, signal }));
-  const startTicks = child.pid ? startTicksOf(child.pid) : null;
+  child.on('error', () => (failed = true));
+  child.on('exit', () => (leaderExited = true));
+  child.on('close', (code, signal) => (exit = { code, signal }));
+  const startTicks = child.pid ? ticksOf(child.pid) : null;
   const alive = () => {
+    if (!child.pid) return false;
     try {
-      process.kill(-child.pid, 0);
+      kill(-child.pid, 0);
       return true;
     } catch (error) {
       return error.code !== 'ESRCH';
@@ -2764,13 +3552,19 @@ function owned(child, settleOn) {
   return {
     pid: child.pid,
     startTicks,
-    output: () => output,
+    // Truncated output could hide a canary, so reaching the bound is a failure.
+    output() {
+      need(!overflowed, 'wire-oversize');
+      return output;
+    },
     exited: () => exit,
+    leaderExited: () => leaderExited || exit !== null,
+    failed: () => failed,
     alive,
     signal(name) {
-      // A live leader must still be the recorded process; its group ID cannot be reused while held.
-      if (exit === null && startTicksOf(child.pid) !== startTicks) return;
-      if (alive()) process.kill(-child.pid, name);
+      if (leaderExited || exit !== null) return;
+      if (!startTicks || ticksOf(child.pid) !== startTicks) return;
+      if (alive()) kill(-child.pid, name);
     },
   };
 }
@@ -2781,7 +3575,18 @@ export function wireDriver(env = process.env) {
     env,
     now: () => performance.now(),
     sleep: (ms) => delay(ms),
+    headroom: (path) => {
+      const meminfo = readFileSync('/proc/meminfo', 'utf8');
+      const available = /^MemAvailable:\s+(\d+) kB$/m.exec(meminfo);
+      const disk = statfsSync(path);
+      return {
+        availableMemoryBytes: available ? Number(available[1]) * 1024 : null,
+        freeDiskBytes: disk.bavail * disk.bsize,
+      };
+    },
     emit: (root, role) => emit(root, role),
+    identity: (root) => validateObservabilityIdentity(root, projectName(root)),
+    io: realIo(),
     spawn: spawnOwned,
     fork: forkOwned,
     open: openRequest,
@@ -2991,6 +3796,15 @@ async function holdAndTerminate(run, state) {
     (await answered(run, { ...target, path: '/healthz/live' })) === 200,
     'shutdown-liveness',
   );
+  // Both signals must already be at the receiver: a final flush is best effort, not evidence.
+  need(
+    await poll(driver, WIRE_DEADLINES_MS.observe, () => {
+      checkpoint(run);
+      need(child.exited() === null, 'shutdown-child-exited');
+      return apiSignalsExported(run, state.recordsDir, completeLines);
+    }),
+    'shutdown-signals-absent',
+  );
   checkpoint(run);
   state.held = true;
   child.send('hold');
@@ -3064,21 +3878,36 @@ async function holdAndTerminate(run, state) {
   });
 }
 
-/** Actual API log records and metric points at the receiver, separate from the ordering verdict. */
-function checkApiSignals(run, directory) {
+/** While the receiver is writing, an unterminated last line is not yet evidence. */
+const completeLines = (bytes) => bytes.subarray(0, bytes.lastIndexOf(10) + 1);
+
+/** An API request completion log and a runtime metric point of that same process instance. */
+function apiSignalsExported(run, directory, view = (bytes) => bytes) {
   const exported = (signal) =>
     parseWireExport(
-      readRecords(join(directory, `${signal}.json`)),
+      view(readRecords(join(directory, `${signal}.json`))),
       signal,
       run.canaries,
-    )
-      .filter((r) => r.service === 'game-api')
-      .flatMap((r) => r.items);
-  need(
-    exported('logs').length > 0 &&
-      exported('metrics').some((i) => i.points > 0),
-    'shutdown-signals-absent',
+    ).filter((r) => r.service === 'game-api');
+  const logged = new Set(
+    exported('logs')
+      .filter((r) =>
+        r.items.some((i) => i.body === STATIC_BODY && isUuid(i.requestId)),
+      )
+      .map((r) => r.instance),
   );
+  return exported('metrics').some(
+    (r) =>
+      logged.has(r.instance) &&
+      r.items.some(
+        (i) => Object.hasOwn(METRIC_FAMILIES, i.name) && i.points > 0,
+      ),
+  );
+}
+
+/** The final records, parsed strictly, separate from the ordering verdict. */
+function checkApiSignals(run, directory) {
+  need(apiSignalsExported(run, directory), 'shutdown-signals-absent');
 }
 
 /**
@@ -3096,12 +3925,13 @@ async function shutdownTrial(run) {
     if (result.primary === 'ok') result.primary = codeOf(error);
   };
   try {
-    await admit(args, run.deps);
+    await readmit(args, run.deps, run.admission);
     need(
       existsSync(join(args.root, 'apps/api/dist/src/main.js')),
       'wire-not-built',
     );
     await startReceiver(run, 'W-A+', receiver);
+    state.recordsDir = receiver.recordsDir;
     need(
       (await driver.listening(record.ports.api)) === false,
       'wire-port-busy',
@@ -3166,10 +3996,10 @@ async function shutdownTrial(run) {
   return result;
 }
 
-async function shutdown(args, { record }, deps) {
+async function shutdown(args, admission, deps) {
   const run = { driver: deps.wire.driver };
   return interruptible(run, async () => {
-    Object.assign(run, await prepare(args, record, deps));
+    Object.assign(run, await prepare(args, admission, deps));
     const { primary, signals, cleanup, timing, directory } =
       await shutdownTrial(run);
     const retained = cleanup !== 'ok';
@@ -3191,29 +4021,30 @@ async function shutdown(args, { record }, deps) {
   });
 }
 
-// Each executor receives the admission result and runs only when its injected input exists.
-const EXECUTORS = {
-  observe: { needs: 'query', execute: observe },
-  sample: { needs: 'sample', execute: sample },
-  wire: { needs: 'wire', execute: wire },
-  shutdown: { needs: 'wire', execute: shutdown },
-};
+// Each executor receives the admission result.
+const EXECUTORS = { observe, sample, wire, shutdown };
 
-/** `deps.observations` absent means real execution, which stays closed until 03 is bound. */
+/** The real CLI inputs. */
+export function cliDeps(options) {
+  return {
+    observations: realObservers(options),
+    query: { auth: readGrafanaAdmin, scrape: readScrapePassword },
+    wire: {
+      driver: wireDriver(),
+      image: SERVICE_SPECS.find(({ service }) => service === 'collector').image,
+    },
+  };
+}
+
 export async function run(argv, deps = {}) {
   try {
     const args = parseArgs(argv);
-    need(deps.observations, 'predecessor-not-bound');
     if (args.phase === 'enroll') {
       const { member } = await enroll(args, deps);
       return { code: 0, out: `ok enroll ${member}\n`, err: '' };
     }
     const admission = await admit(args, deps);
-    const executor = Object.hasOwn(EXECUTORS, args.phase)
-      ? EXECUTORS[args.phase]
-      : undefined;
-    need(executor && deps[executor.needs], 'phase-not-implemented');
-    return await executor.execute(args, admission, deps);
+    return await EXECUTORS[args.phase](args, admission, deps);
   } catch (error) {
     const code = error instanceof Refusal ? error.code : 'internal';
     return { code: code === 'usage' ? 2 : 1, out: '', err: `refuse ${code}\n` };
@@ -3224,7 +4055,8 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
 ) {
-  const result = await run(process.argv.slice(2));
+  scrubEnvironment();
+  const result = await run(process.argv.slice(2), cliDeps());
   process.stdout.write(result.out);
   process.stderr.write(result.err);
   process.exitCode = result.code;

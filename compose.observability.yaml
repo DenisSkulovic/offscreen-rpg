@@ -165,7 +165,10 @@ services:
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
       GF_METRICS_ENABLED: 'true'
       GF_METRICS_BASIC_AUTH_USERNAME: offscreen-metrics
-      GF_METRICS_BASIC_AUTH_PASSWORD__FILE: /run/offscreen/grafana-metrics-password
+      # The pinned image runs the binary with no shell entrypoint: use Grafana's own file provider.
+      GF_METRICS_BASIC_AUTH_PASSWORD: '$$__file{/run/offscreen/grafana-metrics-password}'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: 'false'
       GF_AUTH_LOGIN_COOKIE_NAME: grafana_${COMPOSE_PROJECT_NAME:?required}
       GF_SERVER_ROOT_URL: http://127.0.0.1:${GRAFANA_PORT:?required}
     ports:

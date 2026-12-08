@@ -12,6 +12,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -22,22 +23,33 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath, URL, URLSearchParams } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
-import { projectName } from '../../../development/config.mjs';
+import { projectName, SENTINEL } from '../../../development/config.mjs';
+import { SERVICE_SPECS } from '../../../development/observability-custody.mjs';
 import {
+  readMetricsPassword,
+  setupObservabilityIdentity,
+} from '../../../development/observability-identity.mjs';
+import {
+  admit,
   checkAuthRefused,
+  checkCaptureContract,
   checkLogMarker,
   classifySeries,
+  cliDeps,
   COMMAND_OUTPUT_LIMIT,
   commandRunner,
   evaluateSample,
   evaluateShutdown,
   evaluateWireMatrix,
   loopbackRequest,
+  METRIC_FAMILIES,
+  owned,
   parseArgs,
   parseVector,
   parseWireExport,
@@ -48,6 +60,7 @@ import {
   receiverConfigText,
   RECORD_DIR,
   RESPONSE_LIMIT,
+  scrubEnvironment,
   run,
   SERVICE_LIMIT_MIB,
   SHUTDOWN_SEQUENCE,
@@ -56,12 +69,25 @@ import {
   WIRE_CASES,
   WIRE_FILE_LIMIT,
   wireChildEnv,
+  wireDriver,
 } from './d1-qualification.mjs';
 
 const SOURCE = 'a'.repeat(40);
 const TRIAL = 'b'.repeat(32);
 const DB_ID = 'c'.repeat(64);
 const NOW = 1_800_000_000_000;
+const REQUEST_ID = '11111111-2222-4333-8444-555555555555';
+
+const memberId = (i) => String(i + 1).repeat(64);
+/** `inspectGroup`-shaped records; one status applies to all, more override by position. */
+const group = (...statuses) =>
+  SERVICE_SPECS.map(({ service }, i) => {
+    const status = statuses[i] ?? statuses[0];
+    const id = status === 'absent' ? null : memberId(i);
+    return { service, id, status, health: 'none' };
+  });
+const serviceIndex = (name) =>
+  SERVICE_SPECS.findIndex(({ service }) => service === name);
 
 const absentDb = () => ({
   composeIds: [],
@@ -104,7 +130,7 @@ function fixture(t) {
     };
     state.structure[root] = {
       db: absentDb(),
-      group: 'absent',
+      members: group('absent'),
       labeledResources: 0,
       unknownHolder: false,
       appListeners: false,
@@ -137,6 +163,9 @@ function fixture(t) {
     '--phase',
     phase,
     ...(wire === undefined ? [] : ['--wire-port', String(wire)]),
+    ...(member === 'a' && phase === 'observe'
+      ? ['--request-id', REQUEST_ID]
+      : []),
   ];
   const call = async (member, phase, wire) =>
     (await run(argv(member, phase, wire), deps)).err.trim() || 'ok';
@@ -152,13 +181,14 @@ async function enrolled(t) {
   assert.equal(await f.call('b', 'enroll', 0), 'ok');
   writeFileSync(f.file('a', 'db-id'), `${DB_ID}\n`, { mode: 0o600 });
   f.state.structure[f.roots.a].db = presentDb();
-  f.state.structure[f.roots.a].group = 'running';
-  f.state.structure[f.roots.b].group = 'running';
+  f.state.structure[f.roots.a].members = group('running');
+  f.state.structure[f.roots.b].members = group('running');
   return f;
 }
 
-// An admitted phase ends here until its executor exists; it never reports success.
-const ADMITTED = 'refuse phase-not-implemented';
+/** Admission alone, without running the phase. */
+const admitted = (f, member, phase) =>
+  assert.doesNotReject(admit(parseArgs(f.argv(member, phase)), f.deps));
 
 function editRecord(f, member, edit) {
   const record = JSON.parse(readFileSync(f.file(member), 'utf8'));
@@ -181,8 +211,39 @@ test('argument grammar is exact', () => {
     parseArgs([...base, '--phase', 'enroll', '--wire-port', '0']).wirePort,
     0,
   );
-  assert.equal(parseArgs([...base, '--phase', 'observe']).phase, 'observe');
+  const at = (member, ...rest) => [
+    '--root',
+    `/t/${member}`,
+    ...base.slice(2),
+    ...rest,
+  ];
+  const observe = ['--phase', 'observe'];
+  const sample = ['--phase', 'sample'];
+  const id = ['--request-id', REQUEST_ID];
+  const stopped = (name) => ['--expected-stopped', name];
+  assert.equal(parseArgs(at('a', ...observe, ...id)).requestId, REQUEST_ID);
+  assert.equal(parseArgs(at('b', ...observe)).phase, 'observe');
+  assert.equal(parseArgs(at('a', ...sample)).expectedStopped, undefined);
+  for (const name of ['prometheus', 'loki']) {
+    const args = parseArgs(at('a', ...sample, ...stopped(name)));
+    assert.equal(args.expectedStopped, name);
+  }
   for (const argv of [
+    at('a', ...observe),
+    at('a', ...observe, '--request-id', 'not-a-uuid'),
+    at('a', ...observe, '--request-id', REQUEST_ID.replace('-4', '-1')),
+    at('a', ...observe, ...id, ...id),
+    at('b', ...observe, ...id),
+    at('a', ...observe, ...id, '--worker', 'stopped'),
+    at('b', ...observe, '--worker', 'running'),
+    at('a', ...sample, '--worker', 'running'),
+    at('a', ...sample, ...id),
+    at('a', '--phase', 'wire', ...id),
+    at('a', '--phase', 'shutdown', ...stopped('loki')),
+    at('a', ...observe, ...id, ...stopped('loki')),
+    at('b', ...sample, ...stopped('loki')),
+    at('a', ...sample, ...stopped('grafana')),
+    at('a', '--phase', 'enroll', '--wire-port', '0', ...id),
     [...base, '--phase', 'enroll'],
     [...base, '--phase', 'observe', '--wire-port', '0'],
     [...base, '--phase', 'start'],
@@ -199,29 +260,126 @@ test('argument grammar is exact', () => {
   }
 });
 
-test('real execution is closed until the predecessor is bound', () => {
+// Only paths that fail before any process or engine contact: usage and a root that does not exist.
+test('the real CLI is bound and refuses bad input before any effect', () => {
   const script = fileURLToPath(
     new URL('./d1-qualification.mjs', import.meta.url),
   );
-  const argv = [
-    '--root',
-    '/nonexistent/a',
-    '--source',
-    SOURCE,
-    '--context',
-    'default',
-  ];
-  for (const phase of ['observe', 'wire']) {
+  const cli = (...extra) => {
     const r = spawnSync(
       process.execPath,
-      [script, ...argv, '--trial', TRIAL, '--phase', phase],
-      { encoding: 'utf8' },
+      [
+        script,
+        '--root',
+        '/nonexistent/a',
+        '--source',
+        SOURCE,
+        '--context',
+        'default',
+        '--trial',
+        TRIAL,
+        ...extra,
+      ],
+      { encoding: 'utf8', env: { PATH: '/nonexistent' } },
     );
-    assert.deepEqual(
-      [r.status, r.stdout, r.stderr],
-      [1, '', 'refuse predecessor-not-bound\n'],
-    );
+    assert.equal(r.stdout, '');
+    assert.match(r.stderr, /^refuse [a-z-]+\n$/);
+    assert.notEqual(r.stderr, 'refuse internal\n');
+    return r.status;
+  };
+  assert.equal(cli(), 2);
+  for (const phase of ['sample', 'wire', 'shutdown']) {
+    assert.equal(cli('--phase', phase), 1);
   }
+  assert.equal(cli('--phase', 'observe'), 2);
+  assert.equal(cli('--phase', 'observe', '--request-id', REQUEST_ID), 1);
+  assert.equal(cli('--phase', 'enroll', '--wire-port', '4300'), 1);
+});
+
+test('CLI inputs bind the collector pin and query', () => {
+  const deps = cliDeps();
+  assert.deepEqual(Object.keys(deps), ['observations', 'query', 'wire']);
+  assert.equal(
+    deps.wire.image,
+    SERVICE_SPECS.find(({ service }) => service === 'collector').image,
+  );
+});
+
+const emitted = (values) =>
+  `${Object.entries(values)
+    .map(([key, value]) => `${key}=${value}\0`)
+    .join('')}${SENTINEL}\0`;
+const ROLE_FRAMES = {
+  compose: {
+    COMPOSE_PROJECT_NAME: 'offscreen-x',
+    DOCKER_CONTEXT: 'ctx',
+    WEB_PORT: '4100',
+    API_PORT: '4101',
+    POSTGRES_PORT: '4102',
+  },
+  observabilityPorts: {
+    COMPOSE_PROJECT_NAME: 'offscreen-x',
+    OTLP_PORT: '4103',
+    GRAFANA_PORT: '4104',
+    OBS_UID: '1000',
+    OBS_GID: '1000',
+  },
+};
+const emitRole = (root, role) => emitted(ROLE_FRAMES[role]);
+
+test('role observer projects the emitted base and observability ports', () => {
+  assert.deepEqual(realObservers({ emitRole }).role('/trial/a'), {
+    project: 'offscreen-x',
+    context: 'ctx',
+    ports: {
+      web: 4100,
+      api: 4101,
+      postgres: 4102,
+      otlp: 4103,
+      grafana: 4104,
+    },
+  });
+  assert.throws(
+    () => realObservers({ emitRole: () => 'A=1\0' }).role('/trial/a'),
+    { code: 'role-projection' },
+  );
+});
+
+test('structure observer retains the member records and never absorbs a refusal', async (t) => {
+  const f = fixture(t);
+  const structure = (inspect) =>
+    realObservers({
+      emitRole,
+      inspect,
+      io: stubIo,
+      runner: async () => '',
+    }).structure(f.roots.a);
+  const records = group('running', 'exited', 'absent');
+  const seen = await structure((options) => {
+    assert.deepEqual(options, {
+      root: f.roots.a,
+      context: 'ctx',
+      project: 'offscreen-x',
+      otlpPort: '4103',
+      grafanaPort: '4104',
+    });
+    return records;
+  });
+  assert.deepEqual(seen.members, records);
+  assert.deepEqual(Object.keys(seen).sort(), [
+    'appListeners',
+    'db',
+    'labeledResources',
+    'members',
+    'unknownHolder',
+  ]);
+  const refusal = new Error('network-holder');
+  await assert.rejects(
+    structure(() => {
+      throw refusal;
+    }),
+    refusal,
+  );
 });
 
 test('valid A and B enrollment writes private exact records', async (t) => {
@@ -236,12 +394,12 @@ test('valid A and B enrollment writes private exact records', async (t) => {
   assert.equal(b.ports.wire, 0);
   assert.equal(a.rootIno, String(statSync(f.roots.a, { bigint: true }).ino));
   for (const member of ['a', 'b']) {
-    for (const phase of ['observe', 'sample'])
-      assert.equal(await f.call(member, phase), ADMITTED);
+    for (const phase of ['observe', 'sample']) await admitted(f, member, phase);
   }
-  f.state.structure[f.roots.a].group = 'stopped';
-  assert.equal(await f.call('a', 'wire'), ADMITTED);
-  assert.equal(await f.call('a', 'shutdown'), ADMITTED);
+  f.state.structure[f.roots.a].members = group('exited', 'created');
+  f.state.structure[f.roots.b].members = group('exited');
+  await admitted(f, 'a', 'wire');
+  await admitted(f, 'a', 'shutdown');
   assert.equal(await f.call('b', 'wire'), 'refuse phase');
 });
 
@@ -265,6 +423,8 @@ test('enrollment refuses and writes nothing', async (t) => {
     'refuse ports-duplicate': (f) => (f.state.role[f.roots.b].ports.web = 4300),
     'refuse resources-present': (f) =>
       (f.state.structure[f.roots.a].db = presentDb()),
+    'refuse app-listeners': (f) =>
+      (f.state.structure[f.roots.a].appListeners = true),
     'refuse unknown-holder': (f) =>
       (f.state.structure[f.roots.a].unknownHolder = true),
     'refuse structure-projection': (f) =>
@@ -393,7 +553,7 @@ test('A requires its exact recorded database', async (t) => {
     'refuse structure-projection': (f) =>
       (f.state.structure[f.roots.a].db.namedIds = ['short']),
     'refuse group-state': (f) =>
-      (f.state.structure[f.roots.a].group = 'stopped'),
+      (f.state.structure[f.roots.a].members = group('exited')),
   };
   for (const [expected, mutate] of Object.entries(cases)) {
     const f = await enrolled(t);
@@ -403,7 +563,8 @@ test('A requires its exact recorded database', async (t) => {
   const f = await enrolled(t);
   assert.equal(await f.call('a', 'wire'), 'refuse group-state');
   const structure = f.state.structure[f.roots.a];
-  structure.group = 'stopped';
+  structure.members = group('exited');
+  f.state.structure[f.roots.b].members = group('exited');
   structure.appListeners = true;
   assert.equal(await f.call('a', 'shutdown'), 'refuse app-listeners');
   structure.db.healthy = false;
@@ -412,9 +573,49 @@ test('A requires its exact recorded database', async (t) => {
   assert.equal(await f.call('a', 'wire'), 'refuse db-selection');
 });
 
+test('wire and shutdown require both complete stopped groups and a bare B', async (t) => {
+  const cases = {
+    'refuse group-state': (b) => (b.members = group('running')),
+    'refuse db-unexpected': (b) => (b.db = presentDb()),
+    'refuse app-listeners': (b) => (b.appListeners = true),
+    'refuse unknown-holder': (b) => (b.unknownHolder = true),
+    'refuse db-id-presence': (b, f) =>
+      writeFileSync(f.file('b', 'db-id'), `${DB_ID}\n`, { mode: 0o600 }),
+  };
+  for (const [expected, mutate] of Object.entries(cases)) {
+    const f = await wireFixture(t);
+    mutate(f.state.structure[f.roots.b], f);
+    for (const phase of [f.wire, f.shutdown]) {
+      assert.equal((await phase()).err, `${expected}\n`);
+    }
+    assert.deepEqual(f.events, [], expected);
+  }
+  const partial = await wireFixture(t);
+  partial.state.structure[partial.roots.b].members = group('exited', 'absent');
+  assert.equal((await partial.wire()).err, 'refuse group-state\n');
+  assert.deepEqual(partial.events, []);
+});
+
+test('member records are exact, ordered and fully identified', async (t) => {
+  for (const mutate of [
+    (m) => m.pop(),
+    (m) => m.push({ ...m[0], id: 'f'.repeat(64) }),
+    (m) => m.reverse(),
+    (m) => (m[0].service = 'unknown'),
+    (m) => (m[0].id = 'short'),
+    (m) => (m[0].id = null),
+    (m) => (m[1].id = m[0].id),
+    (m) => (m[0].env = ['TOKEN=x']),
+  ]) {
+    const f = await enrolled(t);
+    mutate(f.state.structure[f.roots.a].members);
+    assert.equal(await f.call('a', 'sample'), 'refuse structure-projection');
+  }
+});
+
 test('B is group-only: any database or db-id refuses', async (t) => {
   const f = await enrolled(t);
-  assert.equal(await f.call('b', 'observe'), ADMITTED);
+  await admitted(f, 'b', 'observe');
   f.state.structure[f.roots.b].db = presentDb();
   assert.equal(await f.call('b', 'observe'), 'refuse db-unexpected');
   f.state.structure[f.roots.b].db = absentDb();
@@ -422,7 +623,6 @@ test('B is group-only: any database or db-id refuses', async (t) => {
   assert.equal(await f.call('b', 'sample'), 'refuse db-id-presence');
 });
 
-const REQUEST_ID = '11111111-2222-4333-8444-555555555555';
 const CANARY = 'synthetic-secret';
 const PASSWORD = 'fixture-password';
 const MIB = 1024 * 1024;
@@ -438,11 +638,25 @@ const vector = (series) =>
       value: [NOW / 1000, String(value)],
     })),
   });
-const streams = (
-  stream = { requestId: REQUEST_ID, service_name: 'game-api' },
-  line = 'request completed',
-) => ok({ resultType: 'streams', result: [{ stream, values: [['1', line]] }] });
-const marker = { requestId: REQUEST_ID, canaries: [CANARY] };
+const LOG_STREAM = {
+  service_name: 'game-api',
+  deployment_environment_name: 'development',
+  service_instance_id: '22222222-2222-4222-8222-222222222222',
+  scope_name: '@opentelemetry/instrumentation-pino',
+  requestId: REQUEST_ID,
+  method: 'GET',
+  status: '404',
+  responseTime: '3',
+  severity_number: '9',
+  severity_text: 'info',
+};
+const streams = (patch = {}, line = 'request completed') =>
+  ok({
+    resultType: 'streams',
+    result: [{ stream: { ...LOG_STREAM, ...patch }, values: [['1', line]] }],
+  });
+const OWN_SCRAPE = 'own-scrape-password';
+const PEER_SCRAPE = 'peer-scrape-password';
 
 // A healthy Grafana as seen through the injected transport; `override` replaces one answer.
 function grafana(override = () => undefined) {
@@ -468,14 +682,16 @@ function grafana(override = () => undefined) {
   return { request, seen };
 }
 
-async function observeWith(t, member, override, query = {}) {
+async function observeWith(t, member, override, query = {}, extra = []) {
   const f = await enrolled(t);
   const stub = grafana(override);
   let clock = NOW;
   f.deps.now = () => clock;
   f.deps.query = {
     auth: () => ({ user: 'admin', password: PASSWORD }),
-    marker: () => marker,
+    scrape: (record) => ({
+      password: record.member === member ? OWN_SCRAPE : PEER_SCRAPE,
+    }),
     request: stub.request,
     sleep: async (ms) => {
       clock += ms;
@@ -486,6 +702,8 @@ async function observeWith(t, member, override, query = {}) {
     [
       ...['--root', f.roots[member], '--source', SOURCE],
       ...['--context', 'default', '--trial', TRIAL, '--phase', 'observe'],
+      ...(member === 'a' ? ['--request-id', REQUEST_ID] : []),
+      ...extra,
     ],
     f.deps,
   );
@@ -515,7 +733,7 @@ test('observe uses only the recorded port and proxy UIDs with a redacted receipt
     new RegExp(`\\| requestId="${REQUEST_ID}"$`),
   );
 
-  const b = await observeWith(t, 'b', undefined, { marker: undefined });
+  const b = await observeWith(t, 'b');
   assert.equal(b.result.out, 'ok observe b scrape=up auth=refused\n');
   assert.ok(b.stub.seen.every((r) => r.port === 4204));
 });
@@ -536,12 +754,9 @@ test('observe refuses absent, stale, wrong and unauthenticated evidence', async 
     ),
     'marker-absent': when(logs, ok({ resultType: 'streams', result: [] })),
     'marker-wrong': when(logs, streams({ requestId: 'other' })),
-    'log-body': when(logs, streams(undefined, 'request failed')),
-    'log-field': when(logs, streams({ requestId: REQUEST_ID, url_path: '/' })),
-    'canary-leak': when(
-      logs,
-      streams({ requestId: REQUEST_ID, extra: CANARY }),
-    ),
+    'log-body': when(logs, streams({}, 'request failed')),
+    'log-field': when(logs, streams({ url_path: '/' })),
+    'canary-leak': when(logs, streams({ extra: CANARY })),
     'auth-accepted': when(({ url }) => url.pathname === '/metrics', {
       status: 200,
       body: '',
@@ -568,10 +783,149 @@ test('observe refuses absent, stale, wrong and unauthenticated evidence', async 
   });
   assert.equal(leaking.result.err, 'refuse credential-unavailable\n');
   assert.equal(leaking.stub.seen.length, 0);
-  const unmarked = await observeWith(t, 'a', undefined, {
-    marker: () => ({ requestId: REQUEST_ID, canaries: [] }),
+  for (const patch of [
+    { method: 'POST' },
+    { status: '200' },
+    { status: undefined },
+    { service_name: 'game-web' },
+    { responseTime: 'NaN' },
+    { detected_level: 'error' },
+  ]) {
+    const { result } = await observeWith(t, 'a', when(logs, streams(patch)));
+    assert.equal(result.err, 'refuse log-field\n', JSON.stringify(patch));
+  }
+});
+
+test('observe with a running Worker also needs its runtime metrics and start record', async (t) => {
+  const REQUEST_ONLY = ['requestId', 'method', 'status', 'responseTime'];
+  const resource = Object.fromEntries(
+    Object.entries(LOG_STREAM).filter(([key]) => !REQUEST_ONLY.includes(key)),
+  );
+  const workerStreams = (patch = {}, line = 'worker starting') =>
+    ok({
+      resultType: 'streams',
+      result: [
+        {
+          stream: { ...resource, service_name: 'game-worker', ...patch },
+          values: [['1', line]],
+        },
+      ],
+    });
+  const observe = (answer = workerStreams(), override = () => undefined) =>
+    observeWith(
+      t,
+      'a',
+      (call) =>
+        override(call) ??
+        (call.query.includes('game-worker') &&
+        call.url.pathname.includes('offscreen-logs') &&
+        call.auth?.password === PASSWORD
+          ? answer
+          : undefined),
+      {},
+      ['--worker', 'running'],
+    );
+
+  const { result } = await observe();
+  assert.equal(
+    result.out,
+    'ok observe a scrape=up auth=refused game-api=fresh:1,stale:0 game-web=fresh:1,stale:0 game-worker=fresh:1,stale:0 marker=found worker-log=found\n',
+  );
+
+  const refusals = [
+    ['worker-log-absent', ok({ resultType: 'streams', result: [] })],
+    ['log-body', workerStreams({}, 'worker failed')],
+    ['log-field', workerStreams({ activity: 'bind' })],
+    ['log-field', workerStreams({ service_name: 'game-api' })],
+  ];
+  for (const [code, answer] of refusals) {
+    assert.equal((await observe(answer)).result.err, `refuse ${code}\n`);
+  }
+  const silent = await observe(workerStreams(), ({ query }) =>
+    query.startsWith('timestamp(') && query.includes('game-worker')
+      ? vector({})
+      : undefined,
+  );
+  assert.equal(silent.result.err, 'refuse metric-absent\n');
+});
+
+test('observe refuses a shared or accepted peer scrape credential', async (t) => {
+  for (const member of ['a', 'b']) {
+    const accepted = await observeWith(t, member, ({ url, auth }) =>
+      url.pathname === '/metrics' && auth?.password === PEER_SCRAPE
+        ? { status: 200, body: '' }
+        : undefined,
+    );
+    assert.equal(accepted.result.err, 'refuse auth-accepted\n');
+  }
+  const shared = await observeWith(t, 'a', undefined, {
+    scrape: () => ({ password: OWN_SCRAPE }),
   });
-  assert.equal(unmarked.result.err, 'refuse marker-unavailable\n');
+  assert.equal(shared.result.err, 'refuse credential-shared\n');
+  assert.equal(shared.stub.seen.length, 0);
+  const unreadable = await observeWith(t, 'a', undefined, {
+    scrape: () => {
+      throw new Error(PEER_SCRAPE);
+    },
+  });
+  assert.equal(unreadable.result.err, 'refuse credential-unavailable\n');
+  assert.equal(unreadable.stub.seen.length, 0);
+
+  // A peer whose structure is not verified never has its credential read.
+  const f = await enrolled(t);
+  f.state.structure[f.roots.b].members = [];
+  let reads = 0;
+  f.deps.query = {
+    auth: () => ({ user: 'admin', password: PASSWORD }),
+    scrape: () => (reads += 1),
+  };
+  assert.equal(await f.call('a', 'observe'), 'refuse structure-projection');
+  assert.equal(reads, 0);
+});
+
+test('bound query reads only an exact private admin file and a validated scrape password', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'graf-d1-cred-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { auth, scrape } = cliDeps().query;
+  const file = join(root, '.env.observability.grafana');
+  const password = 'p'.repeat(43);
+  const user = 'GF_SECURITY_ADMIN_USER=admin\n';
+  const secret = `GF_SECURITY_ADMIN_PASSWORD=${password}\n`;
+  const write = (text, mode = 0o600) => {
+    rmSync(file, { force: true });
+    writeFileSync(file, text);
+    chmodSync(file, mode);
+  };
+  const refused = () => assert.throws(() => auth(root), /^Refusal|credential/);
+  refused();
+  write(user + secret);
+  assert.deepEqual(auth(root), { user: 'admin', password });
+  write(user + secret, 0o640);
+  refused();
+  for (const text of [
+    user,
+    user + secret + 'EXTRA=1\n',
+    user + user,
+    user.replace('admin', 'root') + secret,
+    user + secret.replace('p\n', '\n'),
+    user + secret.trimEnd(),
+    user + secret + 'x'.repeat(8 * 1024),
+  ]) {
+    write(text);
+    refused();
+  }
+  rmSync(file);
+  writeFileSync(`${file}.real`, user + secret, { mode: 0o600 });
+  symlinkSync(`${file}.real`, file);
+  refused();
+
+  const project = projectName(root);
+  assert.throws(() => scrape({ root, project }));
+  setupObservabilityIdentity(root, project);
+  assert.deepEqual(scrape({ root, project }), {
+    password: readMetricsPassword(root),
+  });
+  assert.throws(() => scrape({ root, project: `${project}x` }));
 });
 
 test('absent, zero and stale series stay distinct', () => {
@@ -589,7 +943,7 @@ test('absent, zero and stale series stay distinct', () => {
   assert.throws(() => parseVector(vector({ i: 'NaN' })), /query-invalid/);
   assert.throws(() => checkAuthRefused({ status: 500 }), /auth-unknown/);
   assert.throws(
-    () => checkLogMarker(streams(), { ...marker, requestId: '"} | x' }),
+    () => checkLogMarker(streams(), '"} | x'),
     /marker-unavailable/,
   );
 });
@@ -629,7 +983,7 @@ test('loopback transport refuses redirects and oversize bodies', async (t) => {
 const snapshot = (memoryMib = 200) => ({
   containers: Object.entries(SERVICE_LIMIT_MIB).map(([service, limit]) => ({
     service,
-    id: DB_ID,
+    id: memberId(serviceIndex(service)),
     running: true,
     memoryBytes: memoryMib * MIB,
     limitBytes: limit * MIB,
@@ -672,20 +1026,150 @@ test('G4 sample thresholds and the expected-outage parameter', () => {
   refuses('outage-member', () => {}, { expectedStopped: 'grafana' });
 });
 
-test('sample phase prints a finite receipt and fails closed on a stopped member', async (t) => {
+/** The lead's private evidence file; `text` replaces the whole content. */
+function evidence(f, name, body, { mode = 0o600, text } = {}) {
+  const path = f.file('a', name);
+  rmSync(path, { force: true });
+  const envelope = { version: 1, trialId: TRIAL, source: SOURCE, ...body };
+  writeFileSync(path, text ?? JSON.stringify(envelope), { mode });
+}
+
+/** `count` readings 5 s apart ending at the admission clock. */
+const readings = (count, memoryMib) =>
+  Array.from({ length: count }, (_, i) => ({
+    atMs: NOW - (count - 1 - i) * 5000,
+    ...snapshot(memoryMib),
+  }));
+
+const sampleArgv = (f) => f.argv('a', 'sample');
+
+test('sample evaluates a recorded snapshot or full window without a steady claim for one', async (t) => {
   const f = await enrolled(t);
-  const current = snapshot();
-  f.deps.sample = { collect: () => current };
-  const argv = [
-    ...['--root', f.roots.a, '--source', SOURCE],
-    ...['--context', 'default', '--trial', TRIAL, '--phase', 'sample'],
-  ];
+  evidence(f, 'samples.json', { samples: readings(1) });
   assert.equal(
-    (await run(argv, f.deps)).out,
-    'ok sample a total-mib=1000 under-steady-target=met disk-free-mib=6144 store-mib=prometheus:1,loki:1,tempo:0,grafana:1\n',
+    (await run(sampleArgv(f), f.deps)).out,
+    'ok sample a source=lead-recorded readings=1 window=snapshot elapsed-ms=0 gap-ms=- peak-mib=1000 steady-peak-mib=- under-steady-target=not-measured available-mib=wsl:8192,engine:8192 disk-free-mib=6144 store-mib=prometheus:1,loki:1,tempo:0,grafana:1\n',
   );
-  Object.assign(current.containers[1], { running: false, memoryBytes: 0 });
-  assert.equal((await run(argv, f.deps)).err, 'refuse member-stopped\n');
+  const samples = readings(61);
+  // A startup spike counts toward the peak but not the steady maximum.
+  samples[11].containers = snapshot(300).containers;
+  evidence(f, 'samples.json', { samples });
+  const { out, err } = await run(sampleArgv(f), f.deps);
+  assert.match(
+    out,
+    /window=full elapsed-ms=300000 gap-ms=5000-5000 peak-mib=1500 steady-peak-mib=1000 under-steady-target=met /,
+    err,
+  );
+  samples[12].containers = snapshot(300).containers;
+  evidence(f, 'samples.json', { samples });
+  assert.match(
+    (await run(sampleArgv(f), f.deps)).out,
+    /steady-peak-mib=1500 under-steady-target=missed /,
+  );
+});
+
+test('sample refuses bad files, envelopes, timestamps, readings and windows', async (t) => {
+  const f = await enrolled(t);
+  const refuses = async (code, edit = () => {}, count = 1, options) => {
+    const body = { samples: readings(count) };
+    edit(body.samples, body);
+    evidence(f, 'samples.json', body, options);
+    const { err } = await run(sampleArgv(f), f.deps);
+    assert.equal(err, `refuse ${code}\n`);
+  };
+  assert.equal(
+    (await run(sampleArgv(f), f.deps)).err,
+    'refuse sample-unavailable\n',
+  );
+  await refuses('sample-file', undefined, 1, { mode: 0o644 });
+  await refuses('sample-file', undefined, 1, { text: '{' });
+  await refuses('sample-file', undefined, 1, {
+    text: ' '.repeat(256 * 1024 + 1),
+  });
+  await refuses('sample-identity', (_, b) => (b.trialId = 'c'.repeat(32)));
+  await refuses('sample-identity', (_, b) => (b.source = 'c'.repeat(40)));
+  await refuses('sample-projection', (_, b) => (b.note = CANARY));
+  await refuses('sample-count', (s) => s.pop());
+  await refuses('sample-count', undefined, 62);
+  await refuses('sample-projection', ([s]) => delete s.storeBytes);
+  await refuses('sample-projection', ([s]) => delete s.atMs);
+  await refuses(
+    'sample-projection',
+    ([s]) => (s.containers[0].memoryBytes = 1.5 * MIB + 0.1),
+  );
+  await refuses('sample-future', ([s]) => (s.atMs = NOW + 1));
+  await refuses('sample-stale', ([s]) => (s.atMs = NOW - 60_001));
+  await refuses('sample-timestamps', (s) => (s[5].atMs = s[4].atMs), 61);
+  await refuses('member-stopped', ([s]) => (s.containers[1].running = false));
+  await refuses(
+    'sample-member-id',
+    (s) => (s[60].containers[0].id = 'f'.repeat(64)),
+    61,
+  );
+  await refuses(
+    'memory-reserve',
+    ([s]) => (s.availableMemoryBytes.engine = 1535 * MIB),
+  );
+  await refuses(
+    'disk-floor',
+    ([s]) => (s.freeDiskBytes.dockerData = 2047 * MIB),
+  );
+  await refuses('sample-window', undefined, 60);
+  await refuses('sample-window', (s) => (s[0].atMs += 1), 61);
+  await refuses('sample-cadence', (s) => (s[0].atMs -= 5001), 61);
+});
+
+test('an outage sample admits exactly the named exited member and binds IDs', async (t) => {
+  const outage = async (mutate = () => {}) => {
+    const f = await enrolled(t);
+    const members = group('running');
+    const index = serviceIndex('loki');
+    members[index].status = 'exited';
+    f.state.structure[f.roots.a].members = members;
+    const current = snapshot();
+    const stopped = current.containers.find((c) => c.service === 'loki');
+    Object.assign(stopped, { running: false, memoryBytes: 0 });
+    mutate({ f, members, index, current });
+    evidence(f, 'samples.json', { samples: [{ atMs: NOW, ...current }] });
+    const argv = [...f.argv('a', 'sample'), '--expected-stopped', 'loki'];
+    const result = await run(argv, f.deps);
+    return result.err.trim() || 'ok';
+  };
+  assert.equal(await outage(), 'ok');
+  const other = (index) => (index + 1) % SERVICE_SPECS.length;
+  for (const status of ['running', 'paused', 'restarting', 'created']) {
+    const seen = await outage(({ members, index }) => {
+      members[index].status = status;
+    });
+    assert.equal(seen, 'refuse group-state', status);
+  }
+  for (const status of ['exited', 'paused', 'restarting']) {
+    const seen = await outage(({ members, index }) => {
+      members[other(index)].status = status;
+    });
+    assert.equal(seen, 'refuse group-state', status);
+  }
+  assert.equal(
+    await outage(({ members, index }) => {
+      Object.assign(members[other(index)], { id: null, status: 'absent' });
+    }),
+    'refuse group-state',
+  );
+  assert.equal(
+    await outage(({ current }) => (current.containers[0].id = 'f'.repeat(64))),
+    'refuse sample-member-id',
+  );
+  // A member replaced between admission and the post-read admission.
+  const changed = await outage(({ f, members }) => {
+    const { structure } = f.deps.observations;
+    let reads = 0;
+    f.deps.observations.structure = (root) => {
+      if (root === f.roots.a && ++reads > 1) members[0].id = 'f'.repeat(64);
+      return structure(root);
+    };
+    f.state.structure[f.roots.a].members = members;
+  });
+  assert.equal(changed, 'refuse members-changed');
 });
 
 // G1-W offline fixtures: synthetic hashes, paths and exporter lines only.
@@ -720,40 +1204,84 @@ const resource = (extra = {}) => ({
   }),
 });
 const line = (value) => Buffer.from(`${JSON.stringify(value)}\n`);
-const logLine = ({ requestId = WIRE_REQUEST_ID, extra } = {}) =>
+const PINO_SCOPE = {
+  name: '@opentelemetry/instrumentation-pino',
+  version: '0.69.0',
+};
+const RUNTIME_SCOPE = {
+  name: '@opentelemetry/instrumentation-runtime-node',
+  version: '0.36.0',
+};
+const logRecord = (requestId = WIRE_REQUEST_ID) => ({
+  severityNumber: 9,
+  severityText: 'info',
+  body: { stringValue: 'request completed' },
+  attributes: [
+    ...attributes({ service: 'game-api', requestId, method: 'GET' }),
+    { key: 'status', value: { intValue: '404' } },
+    { key: 'responseTime', value: { intValue: '1' } },
+  ],
+  traceId: '',
+  spanId: '',
+});
+const logLine = ({
+  requestId,
+  extra,
+  record = logRecord(requestId),
+  scope = PINO_SCOPE,
+} = {}) =>
   line({
     resourceLogs: [
       {
         resource: resource(extra),
-        scopeLogs: [
-          {
-            logRecords: [
-              {
-                body: { stringValue: 'request completed' },
-                attributes: attributes({ requestId }),
-              },
-            ],
-          },
-        ],
+        scopeLogs: [{ scope, logRecords: [record] }],
       },
     ],
   });
-const metricLine = ({ points = [{}], extra } = {}) =>
+const SAMPLE_VALUES = {
+  'nodejs.eventloop.state': 'active',
+  'v8js.gc.type': 'minor',
+  'v8js.heap.space.name': 'new_space',
+  'v8js.resource.type': 'Timeout',
+};
+const metric = (name) => {
+  const { unit, kind, dimension, monotonic } = METRIC_FAMILIES[name];
+  const point = {
+    ...(dimension
+      ? {
+          attributes: attributes({
+            [dimension[0]]: SAMPLE_VALUES[dimension[0]],
+          }),
+        }
+      : {}),
+    ...(kind === 'histogram'
+      ? {
+          count: '1',
+          sum: 0.001,
+          bucketCounts: ['1', '0'],
+          explicitBounds: [0.01],
+        }
+      : { asDouble: 0.5 }),
+  };
+  return {
+    name,
+    unit,
+    [kind]: {
+      dataPoints: [point],
+      ...(kind === 'gauge' ? {} : { aggregationTemporality: 2 }),
+      ...(monotonic ? { isMonotonic: true } : {}),
+    },
+  };
+};
+const allMetrics = () => Object.keys(METRIC_FAMILIES).map(metric);
+const metricLine = ({
+  extra,
+  metrics = allMetrics(),
+  scope = RUNTIME_SCOPE,
+} = {}) =>
   line({
     resourceMetrics: [
-      {
-        resource: resource(extra),
-        scopeMetrics: [
-          {
-            metrics: [
-              {
-                name: 'nodejs.eventloop.utilization',
-                gauge: { dataPoints: points },
-              },
-            ],
-          },
-        ],
-      },
+      { resource: resource(extra), scopeMetrics: [{ scope, metrics }] },
     ],
   });
 
@@ -838,6 +1366,17 @@ const argvFor = (caseId, overrides = {}) =>
     recordsDir: '/trial/wire/records',
     ...overrides,
   });
+
+test('every receiver bind source is named the way the engine resolves it', () => {
+  const mounts = (overrides) =>
+    argvFor('W-A+', overrides).filter((a) => a.startsWith('type=bind'));
+  const translated = mounts({ hostPath: (path) => `host:${path}` });
+  assert.equal(translated.length, 5);
+  assert.deepEqual(
+    translated,
+    mounts().map((m) => m.replace('source=', 'source=host:')),
+  );
+});
 
 test('server identity mounts vary independently of the always-A client CA', () => {
   const tls = receiverConfig().receivers.otlp.protocols.grpc.tls;
@@ -986,7 +1525,32 @@ test('all seven pass only with healthy matching positives', () => {
     [{ logs: Buffer.alloc(0) }, 'wire-log-absent'],
     [{ logs: logLine({ requestId: INSTANCE }) }, 'wire-log-absent'],
     [{ metrics: Buffer.alloc(0) }, 'wire-metric-absent'],
-    [{ metrics: metricLine({ points: [] }) }, 'wire-metric-absent'],
+    [
+      {
+        metrics: metricLine({
+          metrics: [
+            {
+              ...metric('nodejs.eventloop.utilization'),
+              gauge: { dataPoints: [] },
+            },
+          ],
+        }),
+      },
+      'wire-metric-absent',
+    ],
+    ...[{}, { count: '0' }].map((point) => [
+      {
+        metrics: metricLine({
+          metrics: [
+            {
+              ...metric('v8js.gc.duration'),
+              histogram: { dataPoints: [point], aggregationTemporality: 2 },
+            },
+          ],
+        }),
+      },
+      'wire-metric-absent',
+    ]),
     [{ source: 'd'.repeat(40) }, 'wire-mismatch'],
     [{ image: `sha256:${hash('8')}` }, 'wire-mismatch'],
     [{ configSha256: hash('8') }, 'wire-mismatch'],
@@ -1153,15 +1717,23 @@ const IMAGE_ID = `sha256:${'7'.repeat(64)}`;
 const SECRET = 'fixture-database-password';
 
 /** Enrolled trial with identity files and a fake driver; no process, daemon or socket is real. */
+const capacity = (patch = {}) => ({
+  capturedAt: NOW,
+  availableMemoryBytes: { wsl: 4096 * MIB, engine: 4096 * MIB },
+  freeDiskBytes: { dockerData: 6144 * MIB, scratch: 6144 * MIB },
+  additionalDemandBytes: 1024 * MIB,
+  ...patch,
+});
+
 async function wireFixture(t, faults = {}) {
   const f = await enrolled(t);
   const { roots } = f;
   for (const root of Object.values(roots))
-    f.state.structure[root].group = 'stopped';
+    f.state.structure[root].members = group('exited');
   for (const [member, root] of Object.entries(roots)) {
     const directory = join(root, '.offscreen-dev-runtime', 'observability');
     mkdirSync(directory, { recursive: true });
-    for (const name of ['server.crt', 'ca.crt', 'client.crt']) {
+    for (const name of ['server.crt', 'server.key', 'ca.crt', 'client.crt']) {
       writeFileSync(join(directory, name), `${member} ${name}`);
     }
   }
@@ -1181,7 +1753,8 @@ async function wireFixture(t, faults = {}) {
     const [, , group, verb] = argv;
     const id = argv.at(-1);
     const done = (stdout = '') => ({ code: 0, stdout: `${stdout}\n` });
-    if (faults.docker?.(argv)) return { code: null, stdout: '' };
+    const fault = faults.docker?.(argv);
+    if (fault) return fault === true ? { code: null, stdout: '' } : fault;
     if (group === 'image') return done(IMAGE_ID);
     if (group === 'network' && verb === 'create') {
       const created = newId();
@@ -1209,13 +1782,13 @@ async function wireFixture(t, faults = {}) {
         running: true,
         readonly: true,
         memory: 512 * MIB,
+        ulimits: [{ Name: 'fsize', Soft: 4 * MIB, Hard: 4 * MIB }],
         ports: { '4317/tcp': [{ HostIp: '127.0.0.1', HostPort: '4300' }] },
         mounts,
         networks: { [flag(argv, '--network')[0]]: {} },
       });
       return done(created);
     }
-    if (group === 'ps') return done();
     if (verb === 'inspect') {
       const value =
         group === 'network'
@@ -1249,8 +1822,13 @@ async function wireFixture(t, faults = {}) {
     assert.ok(file.endsWith('/apps/api/test/fixtures/d1-native-shutdown.mjs'));
     assert.equal(env.HTTPS_PROXY, undefined);
     const records = exportsFor(env);
-    writeFileSync(join(records, 'logs.json'), logLine());
-    writeFileSync(join(records, 'metrics.json'), metricLine());
+    const written = faults.preHold ?? {
+      logs: logLine(),
+      metrics: metricLine(),
+    };
+    for (const [signal, bytes] of Object.entries(written)) {
+      writeFileSync(join(records, `${signal}.json`), bytes);
+    }
     const messages = [];
     const push = (...names) => {
       for (const event of names) {
@@ -1310,6 +1888,11 @@ async function wireFixture(t, faults = {}) {
     },
     env: { PATH: '/usr/bin', HTTPS_PROXY: 'http://ambient.invalid' },
     now: () => clock,
+    headroom: () => ({
+      availableMemoryBytes: 4096 * MIB,
+      freeDiskBytes: 6144 * MIB,
+      ...faults.headroom?.({ clock, events }),
+    }),
     sleep: async (ms) => {
       clock += ms;
       if (faults.signalOnSleep) signals.emit(faults.signalOnSleep);
@@ -1326,6 +1909,9 @@ async function wireFixture(t, faults = {}) {
               API_PORT: '4101',
               DATABASE_URL: SECRET,
               DEV_API_TLS_CERT_FILE: '/fixture/cert',
+              GITHUB_CLIENT_ID: 'graf-d1-fixture-client',
+              GITHUB_CLIENT_SECRET: 'graf-d1-fixture-secret',
+              ...faults.apiRole,
             }
           : {
               PORT: '4100',
@@ -1333,22 +1919,30 @@ async function wireFixture(t, faults = {}) {
               SSL_CERT_FILE: '/fixture/cert',
               SSL_CERT_DIR: '/fixture/trust',
             };
-      return `${Object.entries(values)
+      const text = `${Object.entries(values)
         .map(([k, v]) => `${k}=${v}\0`)
         .join('')}OFFSCREEN_CONFIG_OK\0`;
+      return faults.frame ? `${faults.frame}\0${text}` : text;
     },
+    identity: (root) => {
+      if (faults.identity === root.at(-1)) throw new Error('bad identity');
+    },
+    io: { wslpath: uncOf },
     listening: async (port) => listening.has(port),
     handshake: async () => faults.handshake !== false,
     request: async ({ path }) => ({
-      status: path.startsWith('/api/nonexistent')
-        ? 404
-        : path === '/api/anything'
-          ? 403
-          : 200,
+      status:
+        faults.status?.({ path, clock }) ??
+        (path.startsWith('/api/nonexistent')
+          ? 404
+          : path === '/api/anything'
+            ? 403
+            : 200),
     }),
     spawn: ({ file, env, cwd }) => {
       const kind = cwd.endsWith('web') ? 'web' : 'api';
       events.push(`spawn ${kind} ${file}`);
+      clock += faults.startupMs ?? 0;
       assert.equal(env.HTTPS_PROXY, undefined);
       const records = exportsFor(env);
       if (records) {
@@ -1385,6 +1979,7 @@ async function wireFixture(t, faults = {}) {
     },
   };
   f.deps.wire = { driver, image: 'registry.invalid/collector:pinned' };
+  evidence(f, 'capacity.json', capacity());
   return {
     ...f,
     events,
@@ -1440,10 +2035,49 @@ test('a negative that exports fails', async (t) => {
   );
 });
 
-test('a failed run with no container removes only its network', async (t) => {
-  const f = await wireFixture(t, { docker: (argv) => argv[2] === 'run' });
-  assert.match((await f.wire()).err, /primary=wire-run cleanup=ok/);
-  assert.equal(f.networks.size, 0);
+test('a run without an acknowledged ID retains everything and stops', async (t) => {
+  for (const outcome of [
+    true,
+    { code: 0, stdout: '' },
+    { code: 0, stdout: 'abc123\n' },
+  ]) {
+    for (const phase of ['wire', 'shutdown']) {
+      const f = await wireFixture(t, {
+        docker: (argv) => argv[2] === 'run' && outcome,
+      });
+      const { code, err } = await f[phase]();
+      assert.equal(code, 1);
+      assert.match(err, /primary=wire-run .*cleanup=wire-receiver-unknown/);
+      assert.match(err, new RegExp(`refuse ${phase} retained=yes`));
+      assert.equal(err.match(/primary=/g).length, 1);
+      assert.equal(f.networks.size, 1);
+      assert.ok(
+        !f.events.some((e) =>
+          /^docker (ps|container (stop|rm)|network rm)/.test(e),
+        ),
+      );
+      assert.ok(
+        readdirSync(dirname(f.roots.a)).some((n) =>
+          n.startsWith('offscreen-wire-'),
+        ),
+      );
+    }
+  }
+});
+
+test('a refusal before the run removes only the acknowledged network', async (t) => {
+  const f = await wireFixture(t, {
+    headroom: ({ events }) =>
+      events.some((e) => e.startsWith('docker network create'))
+        ? { availableMemoryBytes: 0 }
+        : {},
+  });
+  f.networks.set('e'.repeat(64), 'foreign');
+  const { err } = await f.wire();
+  assert.match(err, /cleanup=ok/);
+  assert.match(err, /refuse wire retained=no/);
+  assert.ok(!f.events.some((e) => e.startsWith('docker run')));
+  assert.deepEqual([...f.networks.keys()], ['e'.repeat(64)]);
 });
 
 test('an ID mismatch refuses removal and stops the matrix', async (t) => {
@@ -1510,6 +2144,65 @@ test('a parent signal ends wire after owned cleanup', async (t) => {
     assert.equal(err.match(/primary=/g).length, 1);
     settled(f);
   }
+});
+
+test('wire and shutdown require fresh lead capacity before any native launch', async (t) => {
+  const f = await wireFixture(t);
+  const low = { wsl: 4096 * MIB, engine: 3071 * MIB };
+  for (const [code, patch, options] of [
+    ['capacity-memory', { availableMemoryBytes: low }],
+    [
+      'capacity-disk',
+      { freeDiskBytes: { dockerData: 5119 * MIB, scratch: 6144 * MIB } },
+    ],
+    ['capacity-stale', { capturedAt: NOW - 120_001 }],
+    ['capacity-stale', { capturedAt: NOW + 1 }],
+    ['capacity-projection', { additionalDemandBytes: null }],
+    ['capacity-identity', { trialId: 'c'.repeat(32) }],
+    ['capacity-file', {}, { mode: 0o640 }],
+    ['capacity-file', {}, { text: ' '.repeat(8 * 1024 + 1) }],
+  ]) {
+    evidence(f, 'capacity.json', capacity(patch), options);
+    for (const phase of [f.wire, f.shutdown]) {
+      assert.equal((await phase()).err, `refuse ${code}\n`);
+    }
+  }
+  rmSync(f.file('a', 'capacity.json'));
+  assert.equal((await f.wire()).err, 'refuse capacity-unavailable\n');
+  assert.deepEqual(f.events, []);
+});
+
+test('live headroom stops before a case or between polls and still cleans up', async (t) => {
+  const low = { availableMemoryBytes: 1535 * MIB };
+  const before = await wireFixture(t, { headroom: () => low });
+  assert.match((await before.wire()).err, /capture primary=memory-reserve/);
+  assert.ok(!before.events.some((e) => e.startsWith('spawn')));
+  settled(before);
+  for (const [seen, code] of [
+    [low, 'memory-reserve'],
+    [{ freeDiskBytes: 2047 * MIB }, 'disk-floor'],
+    [{ availableMemoryBytes: null }, 'headroom-unknown'],
+  ]) {
+    const f = await wireFixture(t, {
+      headroom: ({ clock }) => (clock > 3000 ? seen : {}),
+    });
+    const { err } = await f.wire();
+    assert.match(err, new RegExp(`capture primary=${code} cleanup=ok`));
+    assert.equal(err.match(/primary=/g).length, 1);
+    settled(f);
+  }
+  const held = await wireFixture(t, {
+    headroom: ({ events }) => (events.includes('abort') ? low : {}),
+  });
+  assert.match((await held.shutdown()).err, /primary=memory-reserve /);
+  assert.deepEqual(held.sent.slice(0, 2), ['hold', 'release']);
+  settled(held);
+});
+
+test('the real headroom read returns finite procfs and statfs bytes', () => {
+  const seen = wireDriver().headroom(tmpdir());
+  assert.ok(Number.isSafeInteger(seen.availableMemoryBytes));
+  assert.ok(Number.isSafeInteger(seen.freeDiskBytes));
 });
 
 // Real observers over a stubbed command runner; no Git, Docker or `ss` process is started.
@@ -1816,4 +2509,382 @@ test('command runner refuses failure and oversized output', async () => {
   ]) {
     await assert.rejects(node(script), { code: 'command-failed' });
   }
+});
+
+test('the observation window opens after readiness and ends responsive', async (t) => {
+  const slow = await wireFixture(t, { startupMs: 40_000 });
+  const result = await slow.wire();
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.out, /capture primary=ok cleanup=ok observed-ms=35000/);
+  assert.match(result.out, /capture-field-contract=verified/);
+  const dead = await wireFixture(t, {
+    status: ({ path, clock }) =>
+      path === '/healthz/ready' && clock >= 35_000 ? 503 : undefined,
+  });
+  const { err } = await dead.wire();
+  assert.match(err, /capture primary=wire-unresponsive cleanup=ok/);
+  assert.match(err, /capture-field-contract=failed/);
+});
+
+test('the capture contract rejects any record outside the source schema', () => {
+  const WEB = '33333333-3333-4333-8333-333333333333';
+  const web = { 'service.name': 'game-web', 'service.instance.id': WEB };
+  const check = ({ log = {}, api = {}, other = { extra: web } } = {}) =>
+    checkCaptureContract(
+      parseWireExport(logLine(log), 'logs', [WIRE_CANARY]),
+      parseWireExport(
+        Buffer.concat([metricLine(api), metricLine(other)]),
+        'metrics',
+        [WIRE_CANARY],
+      ),
+    );
+  check();
+  const delay = {
+    name: 'nodejs.eventloop.delay.p99',
+    unit: 's',
+    gauge: { dataPoints: [{ asDouble: 0 }] },
+  };
+  check({ api: { metrics: [...allMetrics(), delay] } });
+
+  const record = (patch) => ({ log: { record: { ...logRecord(), ...patch } } });
+  const field = (key, value) =>
+    record({ attributes: [...logRecord().attributes, { key, value }] });
+  const changed = (name, patch) => ({
+    api: {
+      metrics: allMetrics().map((m) =>
+        m.name === name ? { ...m, ...patch } : m,
+      ),
+    },
+  });
+  const ELU = 'nodejs.eventloop.utilization';
+  const without = allMetrics().filter((m) => m.name !== 'v8js.gc.duration');
+  for (const [input, code] of [
+    [{ log: { scope: { ...PINO_SCOPE, version: '0.68.0' } } }, 'capture-scope'],
+    [{ log: { extra: web } }, 'capture-log-service'],
+    [record({ body: { stringValue: 'raw GET /x' } }), 'capture-log-body'],
+    [record({ severityText: 'warn' }), 'capture-log-severity'],
+    [record({ traceId: 'ab' }), 'capture-log-record'],
+    [field('context', { stringValue: 'x' }), 'capture-log-field'],
+    [field('err.name', { stringValue: 'x' }), 'capture-log-field'],
+    [
+      record({
+        attributes: logRecord().attributes.map((a) =>
+          a.key === 'status' ? { ...a, value: { stringValue: '404' } } : a,
+        ),
+      }),
+      'capture-log-field',
+    ],
+    [
+      { api: { metrics: [...allMetrics(), { ...delay, name: 'other' }] } },
+      'capture-metric-family',
+    ],
+    [changed(ELU, { unit: 's' }), 'capture-metric-type'],
+    [
+      changed('v8js.memory.heap.space.size', {
+        sum: { dataPoints: [], aggregationTemporality: 1 },
+      }),
+      'capture-metric-type',
+    ],
+    [
+      changed(ELU, {
+        gauge: {
+          dataPoints: [{ asDouble: 1, attributes: attributes({ pid: '1' }) }],
+        },
+      }),
+      'capture-metric-attributes',
+    ],
+    [
+      changed('v8js.resource.active', {
+        gauge: {
+          dataPoints: [
+            { attributes: attributes({ 'v8js.resource.type': 'Private' }) },
+          ],
+        },
+      }),
+      'capture-metric-attributes',
+    ],
+    ...[
+      {},
+      { asDouble: 1, asInt: '1' },
+      { asDouble: 'NaN' },
+      { asDouble: null },
+      { asInt: '01' },
+      { asInt: 1.5 },
+      { asInt: '9223372036854775808' },
+    ].map((point) => [
+      changed(ELU, { gauge: { dataPoints: [point] } }),
+      'capture-metric-value',
+    ]),
+    [{ other: {} }, 'capture-runtime-absent'],
+    [
+      { api: { metrics: without }, other: { extra: web, metrics: without } },
+      'capture-family-absent',
+    ],
+    [{ other: { extra: { 'service.name': 'game-web' } } }, 'capture-instance'],
+  ]) {
+    assert.throws(() => check(input), { code }, code);
+  }
+
+  for (const point of [{ asDouble: 0 }, { asInt: 0 }, { asInt: '-1' }]) {
+    check(changed(ELU, { gauge: { dataPoints: [point] } }));
+  }
+  const gc = (point) =>
+    allMetrics().map((m) =>
+      m.name === 'v8js.gc.duration'
+        ? {
+            ...m,
+            histogram: {
+              ...m.histogram,
+              dataPoints: [
+                {
+                  attributes: m.histogram.dataPoints[0].attributes,
+                  ...point,
+                },
+              ],
+            },
+          }
+        : m,
+    );
+  for (const point of [{}, { count: '0' }, { count: 0 }]) {
+    assert.throws(
+      () =>
+        check({
+          api: { metrics: gc(point) },
+          other: { extra: web, metrics: gc(point) },
+        }),
+      { code: 'capture-family-absent' },
+    );
+    // A zero-count snapshot beside a real observation is legitimate.
+    check({ api: { metrics: gc(point) } });
+  }
+});
+
+test('shutdown never holds before both API signals are exported', async (t) => {
+  const otherInstance = metricLine({
+    extra: { 'service.instance.id': '33333333-3333-4333-8333-333333333333' },
+  });
+  for (const preHold of [
+    {},
+    { logs: logLine() },
+    { metrics: metricLine() },
+    { logs: logLine(), metrics: otherInstance },
+    {
+      logs: logLine(),
+      metrics: metricLine({
+        metrics: [
+          {
+            ...metric('nodejs.eventloop.utilization'),
+            gauge: { dataPoints: [{}] },
+          },
+        ],
+      }),
+    },
+    { logs: logLine().subarray(0, -1), metrics: metricLine() },
+  ]) {
+    const f = await wireFixture(t, { preHold });
+    const { err } = await f.shutdown();
+    assert.match(err, /primary=shutdown-signals-absent /);
+    assert.ok(!f.sent.includes('hold'));
+    settled(f);
+  }
+});
+
+test('failed database close or telemetry shutdown is never reported as ended', async () => {
+  const source = readFileSync(
+    new URL(
+      '../../../../apps/api/test/fixtures/d1-native-shutdown.mjs',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  const declaration = (name) =>
+    source.match(new RegExp(`^function ${name}\\(.*?^}$`, 'ms'))[0];
+  const events = [];
+  const wrappers = runInNewContext(
+    `${declaration('observeDatabase')}
+${declaration('observeTelemetry')}
+({ observeDatabase, observeTelemetry })`,
+    { emit: (event) => events.push(event) },
+  );
+  const failure = new Error('close failed');
+  const reject = async () => {
+    throw failure;
+  };
+  const database = { checkConnection: reject, close: reject };
+  wrappers.observeDatabase(database);
+  for (const [operation, expected] of [
+    [database.close, ['db.close.begin', 'fixture.failed']],
+    [wrappers.observeTelemetry(reject), ['telemetry.begin', 'fixture.failed']],
+    [database.checkConnection, ['probe.begin', 'probe.end']],
+  ]) {
+    events.length = 0;
+    await assert.rejects(operation(), (error) => error === failure);
+    assert.deepEqual(events, expected);
+  }
+});
+
+test('ambient Docker and Git variables reach neither reads nor writes', async (t) => {
+  const dirty = {
+    DOCKER_HOST: 'tcp://x:1',
+    DOCKER_CONFIG: '/x',
+    GIT_DIR: '/x',
+  };
+  const env = { PATH: '/usr/bin', ...dirty };
+  scrubEnvironment(env);
+  assert.deepEqual(env, { PATH: '/usr/bin' });
+  const before = { ...process.env };
+  t.after(() => {
+    for (const key of Object.keys(dirty)) delete process.env[key];
+    Object.assign(process.env, before);
+  });
+  Object.assign(process.env, dirty);
+  const seen = await commandRunner([
+    process.execPath,
+    '-e',
+    'process.stdout.write(String(Object.keys(process.env).filter((k) => /^(DOCKER|GIT)_/.test(k))))',
+  ]);
+  assert.equal(seen, '');
+});
+
+test('an engine changed after admission refuses every mutation', async (t) => {
+  for (const [verb, allowed] of [
+    ['create', 0],
+    ['stop', 2],
+  ]) {
+    const f = await wireFixture(t);
+    const { driver } = f.deps.wire;
+    const docker = driver.docker;
+    driver.docker = async (argv) => {
+      const result = await docker(argv);
+      const trigger =
+        verb === 'create' ? argv[2] === 'image' : argv[2] === 'run';
+      if (trigger) f.state.engine.daemonId = 'DAEMON:TWO';
+      return result;
+    };
+    const { code, err } = await f.wire();
+    assert.equal(code, 1);
+    assert.match(err, /record-engine/);
+    const mutations = f.events.filter((e) =>
+      /docker (run|network (create|rm)|container (stop|rm))/.test(e),
+    );
+    assert.equal(mutations.length, allowed, String(mutations));
+  }
+});
+
+test('identity, role frame and synthetic OAuth refuse before any launch', async (t) => {
+  for (const [faults, code] of [
+    [{ identity: 'a' }, 'wire-identity'],
+    [{ identity: 'b' }, 'wire-identity'],
+    [{ frame: 'API_PORT=4101' }, 'wire-role'],
+    [{ frame: 'bad key=1' }, 'wire-role'],
+    [{ apiRole: { GITHUB_CLIENT_ID: 'real-client' } }, 'wire-oauth'],
+    [{ apiRole: { GITHUB_CLIENT_SECRET: '' } }, 'wire-oauth'],
+  ]) {
+    const f = await wireFixture(t, faults);
+    assert.equal((await f.wire()).err, `refuse ${code}\n`);
+    assert.ok(!f.events.some((e) => /^(spawn|fork)|network create/.test(e)));
+    if (faults.identity) assert.ok(!f.events.some((e) => /^emit/.test(e)));
+  }
+  assert.throws(() => wireDriver().identity(tmpdir()));
+});
+
+test('receiver mounts accept canonical or UNC spellings only', async (t) => {
+  const withMounts = async (edit) => {
+    const f = await wireFixture(t);
+    const { driver } = f.deps.wire;
+    const docker = driver.docker;
+    driver.docker = async (argv) => {
+      const result = await docker(argv);
+      if (argv[2] !== 'container' || argv[3] !== 'inspect') return result;
+      const seen = JSON.parse(result.stdout);
+      seen.mounts = seen.mounts.map((m) => ({ ...m, Source: edit(m) }));
+      return { code: 0, stdout: JSON.stringify(seen) };
+    };
+    return f.wire();
+  };
+  // The fake receiver reads sources back from its own record, so UNC changes only the inspection.
+  assert.equal((await withMounts((m) => uncOf(m.Source))).code, 0);
+  const opaque = '/run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/Test/';
+  for (const edit of [
+    (m) => (m.RW ? `${opaque}${'a'.repeat(64)}` : m.Source),
+    (m) => (m.RW ? `${m.Source}/..` : m.Source),
+    (m) => (m.RW ? m.Source : `${m.Source}.foreign`),
+  ]) {
+    assert.match((await withMounts(edit)).err, /primary=wire-inspect /);
+  }
+});
+
+test('a group is signalled only under its live, matching leader', () => {
+  const sent = [];
+  const make = () => {
+    const child = new EventEmitter();
+    child.pid = 4242;
+    for (const name of ['stdout', 'stderr']) {
+      child[name] = new EventEmitter();
+      child[name].setEncoding = () => child[name];
+    }
+    let ticks = '7';
+    let residual = true;
+    const handle = owned(child, {
+      ticksOf: () => ticks,
+      kill: (pid, name) => {
+        if (!residual) {
+          throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+        }
+        if (name !== 0) sent.push([pid, name]);
+      },
+    });
+    return {
+      child,
+      handle,
+      reuse: (value) => (ticks = value),
+      reap: () => (residual = false),
+    };
+  };
+  const live = make();
+  live.handle.signal('SIGTERM');
+  assert.deepEqual(sent.splice(0), [[-4242, 'SIGTERM']]);
+  for (const value of ['8', null]) {
+    live.reuse(value);
+    live.handle.signal('SIGKILL');
+  }
+  // The leader exited but its pipes are open: not settled, never signalled, output still arriving.
+  const draining = make();
+  draining.child.emit('exit', 0, null);
+  assert.equal(draining.handle.exited(), null);
+  assert.equal(draining.handle.leaderExited(), true);
+  draining.handle.signal('SIGKILL');
+  assert.deepEqual(sent, []);
+  draining.child.stdout.emit('data', 'late-canary');
+  draining.reap();
+  draining.child.emit('close', 0, null);
+  assert.deepEqual(draining.handle.exited(), { code: 0, signal: null });
+  assert.equal(draining.handle.alive(), false);
+  assert.equal(draining.handle.failed(), false);
+  assert.equal(draining.handle.output(), 'late-canary');
+
+  const late = make();
+  late.child.emit('exit', 0, null);
+  late.child.stderr.emit('data', 'x'.repeat(4 * MIB + 1));
+  late.child.emit('close', 0, null);
+  assert.throws(() => late.handle.output(), { code: 'wire-oversize' });
+
+  // A group outliving its closed leader stays unknown.
+  const residue = make();
+  residue.child.emit('exit', 0, null);
+  residue.child.emit('close', 0, null);
+  assert.equal(residue.handle.alive(), true);
+  residue.handle.signal('SIGKILL');
+  assert.deepEqual(sent, []);
+
+  const unlaunched = make();
+  unlaunched.child.emit('error', new Error('ENOENT'));
+  assert.equal(unlaunched.handle.exited(), null);
+  assert.equal(unlaunched.handle.failed(), true);
+
+  const noisy = make();
+  noisy.child.stdout.emit('data', 'x'.repeat(4 * MIB));
+  assert.equal(noisy.handle.output().length, 4 * MIB);
+  noisy.child.stderr.emit('data', 'x');
+  assert.throws(() => noisy.handle.output(), { code: 'wire-oversize' });
 });

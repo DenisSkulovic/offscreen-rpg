@@ -1,16 +1,21 @@
 # Development observability | optional per-checkout Grafana stack
 
-**Qualification-only draft. This is not a supported route.**
+**Provisional local development use** (owner authorized 2026-12-08). Not a release or production route, and not fully qualified.
 
-- The `pnpm dev:service observability ...` launcher commands below are specified by [GRAF-D01-03](../../work/changes/open/grafana-observability/graf-d01-03-dev-binding/TASKS.md) but are not yet implemented or joined. Do not expect them to run.
-- No joint G1-G4 proof has run ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
-- Do not advertise or rely on ordinary activation. Qualification runs follow the [joint proof route](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md), in disposable checkouts under its own admission rules. This page grants no operational authority.
+- **Seen working** (2026-12-08, scripted model): a story played in the browser, the Worker's activity records in Loki, and runtime metrics for API, Web and Worker in Grafana. Group start, stop, restart, several recovery cases and the client certificate checks ran on real Docker.
+- **Not yet qualified:** shutdown ordering, backend outages with the Worker, the remaining dashboard checks, resource measurements over time, and any run with a live model. Joint G1-G4 has not passed ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07), [results](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md)).
+- **Known quirks:** the launcher may occasionally refuse with `docker-command` (a WSL to Docker connection fault; run the command again). On a busy machine an application may start with export off even though the group is healthy (restart that application). The Worker's last `worker stopped` record may not arrive.
 
-The platform guarantees are owned by [native local observability](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API and Web stay on the host. Nothing here starts or needs Kubernetes.
+The platform guarantees are owned by [native local observability](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API, Web and Worker stay on the host. Nothing here starts or needs Kubernetes.
+
+## Before the first start
+
+- The checkout is already set up for [host development](development.md#first-time-in-a-checkout).
+- Memory: at least 4 GiB available beyond what is already running, in Windows, WSL and Docker (see [resources](#resources-disk-and-retention)). Disk: at least 5 GiB free.
+- The five pinned images in `compose.observability.yaml` are present locally; `up` never pulls them.
+- Docker has a free network subnet. `all predefined address pools have been fully subnetted` means it has none. `docker network ls` shows what holds them; remove only networks you know are yours and unused. Nothing here removes them for you.
 
 ## Setup
-
-The checkout must already be set up for [host development](development.md#first-time-in-a-checkout).
 
 ```sh
 pnpm dev:service observability setup <otlp-port> <grafana-port>   # once per checkout; no Docker action
@@ -35,14 +40,15 @@ pnpm dev:service observability restart
 | Command   | Intended behavior                                                                                                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `up`      | Validates configuration, credentials and ownership, starts exactly the five services and waits (60 s), then checks Grafana health (30 s). Success reads `group started; Grafana ready`.  |
-| `ps`      | Name, state, health and port of each member. Read-only.                                                                                                                                  |
+| `ps`      | Name, ID, state and health of each member. Collector and Grafana show `port=` when running and `configured-port=` otherwise; neither proves the endpoint answers. Read-only.             |
 | `logs`    | Last 200 lines of each present member. Read-only.                                                                                                                                        |
 | `stop`    | Stops this checkout's running members (30 s stop timeout). Containers and data are kept. With no group it succeeds and does nothing.                                                     |
 | `restart` | Requires all five members to exist. For a partial group use `up`. Changed configuration or credentials that need a recreate also need `up`; `restart` does not reload environment files. |
 
 - `up`, `stop` and `restart` hold one group lock; a concurrent mutating command is refused.
 - A failed or timed-out start leaves the partial group in place. Use `ps` and `logs`, correct the cause, then run `up` again. Nothing is cleaned up for you.
-- Qualification uses pinned images already present locally, with no implicit pull. **Not settled:** how images are provisioned, and whether ordinary `up` may pull.
+- `up` never pulls (`--pull never`). If an image is missing, pull the exact digest named in `compose.observability.yaml` yourself.
+- Before a `git pull`, checkout or merge that can replace mounted configuration, dashboard or rule files, run `stop` while the group is still verifiably yours.
 
 ## Signing in to Grafana
 
@@ -50,7 +56,7 @@ Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up.
 
 - Open that file yourself in a local editor. Do not paste it into a chat, agent session, issue, command line or log, and do not have an agent read it.
 - `docker inspect` output and a rendered Compose configuration can contain it. Do not share either.
-- Grafana keeps the initial password in its data volume. Editing the file does not change it; a change needs Grafana's own password operation. **Not settled:** the exact supported procedure.
+- Grafana keeps the initial password in its data volume. Editing the file does not change it; a change needs Grafana's own password operation. No rotation or reset procedure is supported or qualified.
 - The metrics scrape password is a separate credential for Prometheus. You do not need to read it.
 
 ## Enabling application export
@@ -58,7 +64,7 @@ Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up.
 1. Run `up` and confirm the Collector is running with `ps`.
 2. Restart the application normally: stop `pnpm dev` with Ctrl-C and start it again.
 
-The launcher checks the group before starting each application and sets the exporter variables itself. Do not set `OTEL_*` or TLS variables by hand; the launcher discards ambient ones.
+The launcher checks the group before starting each application (API, Web and, when story play is configured, the Worker) and sets the exporter variables itself. Do not set `OTEL_*` or TLS variables by hand; the launcher discards ambient ones.
 
 - If observability is not configured, stopped, foreign or invalid, the application still starts, export stays off, and a configured but unusable group produces a short local diagnostic. Local application logs are unaffected.
 - To turn export off, stop the group and restart the application.
@@ -76,9 +82,9 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU) and observed fresh heap (not RSS). Filter by `job` and `instance`. |
 | `Offscreen \| Telemetry`    | Metric points and log records per second at each pipeline stage. No exact loss figure.                          |
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
-| Explore, Loki               | `{service_name="game-api"}`. Request IDs are structured metadata, not labels.                                   |
+| Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
 
-The only admitted producers are `game-api` and `game-web` in `development`. Web sends runtime metrics; do not expect Web log records. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
 ## Stale, absent, zero and off
 
@@ -96,9 +102,10 @@ After an application restart, the new process has a new instance ID and the old 
 | Item                     | Value                                                                                                                                  |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Memory ceilings          | Collector 512, Prometheus 384, Loki 384, Tempo 512, Grafana 512 MiB (2304 MiB total)                                                   |
-| Steady memory target     | At most 1.25 GiB sampled total; a target, not a measurement                                                                            |
+| Steady memory target     | At most 1.25 GiB sampled total; a target, not a qualified measurement. Grafana was once seen at 467 of its 512 MiB.                    |
 | Headroom before starting | One group: 2304 + 1536 MiB, plus the database, applications and anything else running. Two groups: 2 x 2304 + 1536 MiB, plus the same. |
 | Disk                     | At least 5 GiB free before starting; stop below 2 GiB                                                                                  |
+| Available memory floor   | Stop when WSL or the Docker engine has less than 1536 MiB available (available, not total)                                             |
 | Retention                | Metrics 7 days or 3 GB; logs and traces 72 hours                                                                                       |
 | Container logs           | 10 MB x 2 files per service                                                                                                            |
 
@@ -121,18 +128,18 @@ All commands, including `ps`, `logs` and `stop`, refuse before changing anything
 - wrong or unaccepted Docker context or engine;
 - foreign, duplicate or ambiguous container, volume or network, or an extra holder or attachment;
 - unexpected image, user, port, mount or mount destination;
-- a mounted source file that is missing or replaced, or missing port metadata or group lock.
+- a mounted source file that is missing, mounted from another path, or (where Docker reports an inode) replaced; or missing port metadata or group lock.
 
-Replacement includes rewriting a mounted configuration, dashboard, certificate or password file by rename, which `git checkout` or a pull can do; see [bind-source identity](development.md#docker-engine-and-bind-source-identity-wsl2-and-docker-desktop). Recovery is a deliberate, owner-authorized action on exactly your own resources.
+What identifies a mounted file depends on how Docker reports it; see [bind-source identity](development.md#docker-engine-and-bind-source-identity-wsl2-and-docker-desktop). For a `\\wsl.localhost\...` source, which Docker Desktop reports here, the exact path identifies it, so a file rewritten at that path (by `git checkout` or a pull) is accepted and the container may keep the old content until recreated. Certificates, keys and passwords are still content-checked at activation. A refusal is intentional and there is no recovery command. Preserve the named volumes and the identity files, and ask the owner to authorize recovery of exactly your own resources.
 
 - Nothing rekeys, resets, repairs, adopts or deletes automatically. Do not use `down -v`, `--remove-orphans` or any prune, do not delete volumes or the runtime directory, and do not create placeholder files to get past a refusal.
-- **Not settled:** the step-by-step procedures for re-enrolling expired or damaged credentials and for recreating a group after a mounted file was replaced. Preserve the named volumes and ask the owner.
+- No procedure exists for re-enrolling expired or damaged credentials or for recreating a group after a mounted file was replaced.
 
 ## Limits
 
 - Local development only. A same-user or Docker-authorized operator can read the credentials; traffic inside the private Compose network is plain HTTP with Basic auth for the Grafana scrape.
 - Loopback ports do not isolate checkouts from each other as browser trust domains.
 - No release, production or capacity claim, and no alerting.
-- Native image permissions, health, data retention, outage recovery and two-checkout isolation are **NOT RUN**.
+- Retention over days, backend outage recovery and behavior under sustained load are **not qualified**.
 
 The older Kubernetes stack is a separate system with its own [Kubernetes observability runbook](kubernetes-observability.md), retained for its authorized recovery scope. It is not part of this route, and nothing on this page applies to it.
