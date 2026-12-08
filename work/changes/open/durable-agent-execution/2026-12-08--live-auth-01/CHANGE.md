@@ -1,6 +1,6 @@
 # LIVE-AUTH-01 | Local sponsorship and single-use mission authority
 
-**State: IMPLEMENTED — ACCEPTANCE PENDING.** Compact direct Change. Owner-commissioned provider-free construction joining LIVE-LANE-01 and LIVE-PRICE-01 semantics on `main` baseline `0d1016e9d8c63ed85dfd2ce38476587ee148df4d`. Candidate branch `change/live-auth-01`. No live expenditure, operational activation, or fence removal.
+**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. Owner-authorized squash join to `main` 2026-12-08. Joined revision `4cd9f4efa` (candidate `0dbb20c17` on `change/live-auth-01`). Baseline `0d1016e9d8c63ed85dfd2ce38476587ee148df4d`. Independent built-source review and repository qualification NOT RUN. No live expenditure, operational activation, or fence removal.
 
 ## Authority
 
@@ -9,8 +9,8 @@
 | Owner commission | Provider-free LIVE-AUTH-01 construction (Cursor 2026-12-08). |
 | Ratified design | `a9f83aed8b154e122e3866c712308a86c10155a0` — [LOCAL-LIVE-CANDIDATE.md](../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §2. |
 | Baseline inspected | `0d1016e9d8c63ed85dfd2ce38476587ee148df4d` |
-| Branch | `change/live-auth-01` |
-| Worktree | `/home/dskul/projects/offscreen-rpg-live-auth-01` |
+| Branch | `change/live-auth-01` (joined; retained) |
+| Joined revision | `main` `4cd9f4efa6` |
 | Integration target | `main` |
 
 ## Outcome
