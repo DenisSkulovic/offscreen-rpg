@@ -39,3 +39,5 @@ allowBuilds:
   msw: true
 patchedDependencies:
   drizzle-orm@0.45.2: patches/drizzle-orm@0.45.2.patch
+minimumReleaseAgeExclude:
+  - knip@6.54.0
