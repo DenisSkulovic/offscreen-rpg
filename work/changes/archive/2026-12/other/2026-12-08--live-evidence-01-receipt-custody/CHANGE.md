@@ -1,25 +1,28 @@
 # LIVE-EVIDENCE-01 | Live supplier identity and authenticated receipt custody
 
-| Field | Value |
+**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. Owner authorized merge 2026-12-08. Candidate `43c68190dec8543e25ccfcd538e178959cc8190a` on `change/live-evidence-01-receipt-custody`. Squash-joined to `main` 2026-12-08. Independent repository qualification NOT RUN beyond scoped proof. No live expenditure or operational activation; `live-admission.ts` fence retained until LIVE-AUTH-01.
+
+## Authority
+
+| Item | Value |
 | --- | --- |
-| Integration target | `main` |
-| Branch | `change/live-evidence-01-receipt-custody` |
+| Ratified design | `a9f83aed8b154e122e3866c712308a86c10155a0` — [LOCAL-LIVE-CANDIDATE.md](../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §4 |
 | Baseline inspected | `0d1016e9d8c63ed85dfd2ce38476587ee148df4d` |
-| Ratified design | `a9f83aed8b154e122e3866c712308a86c10155a0` |
-| Contract | `work/designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md` §4 |
 | Discriminator receipt | `29f3df994016cc226d6988b3b78a7fef1673167c` |
+| Branch | `change/live-evidence-01-receipt-custody` (retired after join) |
+| Worktree | `/home/dskul/projects/offscreen-rpg-change-live-evidence-01` (retirable after join) |
+| Integration target | `main` |
+| Accepted candidate | `43c68190dec8543e25ccfcd538e178959cc8190a` |
 
-Provider-free construction only. No live OpenRouter dispatch, credential read from owner files or dependency changes.
+## Outcome
 
-## Scope
+OpenRouter generation metadata lookup (`@offscreen/models/execution`), exchange-bound live evidence authentication, generation identity conflict handling in `generate-step`, Worker-wired lookup without Story Play credentials, live settlement observations remain `uncertain` until supplier finality is operationally qualified. Scripted lanes unchanged.
 
-- T01–T04: generation identity custody, authenticated OpenRouter metadata lookup, exchange-bound live evidence, Story Play settlement composition.
-- T05: focused provider-free proof in Models and Story Play tests.
+## Exclusions (successor ownership)
 
-## Out of scope
+- **LIVE-AUTH-01** — spending permission and permission association on operations.
+- Operational supplier finality qualification and real dispatch.
 
-- LIVE-AUTH-01 permission schema; operational supplier finality qualification; live admission fence removal; real dispatch.
+## Proof
 
-## Status
-
-**IMPLEMENTED — ACCEPTANCE PENDING** pending built-source review and proof receipt on the candidate branch SHA.
+[PROOF.md](PROOF.md)
