@@ -49,6 +49,7 @@ export {
   openRouterMetadataProviderMatchesRoute,
   OPENROUTER_GENERATION_ENDPOINT,
   parseOpenRouterGenerationBody,
+  RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS,
 } from './openrouter-generation.js';
 export type {
   NativeTokenCounts,
@@ -56,8 +57,13 @@ export type {
   OpenRouterGenerationLookupConfig,
   OpenRouterGenerationLookupInput,
   OpenRouterGenerationReceipt,
+  RecognizedOpenRouterTerminalFinishReason,
 } from './openrouter-generation.js';
-export { createLiveExchangeReceipt } from './live-receipt.js';
+export {
+  createLiveExchangeReceipt,
+  runtimeEvidenceDigest,
+  runtimeObservationAuthentic,
+} from './live-receipt.js';
 export type {
   LiveExchangeBinding,
   LiveExchangeReceipt,
@@ -65,7 +71,10 @@ export type {
   LiveIdentityConflict,
   LiveReceiptClassification,
   LiveReceiptMeasurement,
+  LiveRuntimeEvidenceCorrelation,
+  LiveRuntimeObservationRegistration,
   LiveSupplierFinality,
+  RuntimeObservationCommitment,
 } from './live-receipt.js';
 export { validateUsdDecimalLexeme, DecimalLexemeError } from './usd-decimal.js';
 export type {

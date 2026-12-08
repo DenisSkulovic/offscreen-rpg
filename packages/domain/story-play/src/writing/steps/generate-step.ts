@@ -35,6 +35,7 @@ import { lockStepAttempt, prepareStableWire, reserveStep } from './reserve.js';
 import {
   liveExchangeBindingOf,
   registerObservationOnReceipt,
+  settlementObservationKind,
   type StepEvidence,
 } from './binding.js';
 import {
@@ -619,16 +620,22 @@ export async function generateStep(
         // Null: an erasure is pending, so the answer was not stored and is not returned.
         const erased = stored === null;
         if (erased) override = { kind: 'failed', code: 'content-erased' };
-        const observationInput = {
-          kind: 'uncertain' as const,
-          binding: binding!,
+        const observedAt = new Date().toISOString();
+        const builtReceipt = liveReceiptBuilder?.build();
+        const observationKind = settlementObservationKind(
+          purposePolicy,
           evidence,
-          actorId: input.userId,
-          source: 'runtime' as const,
-          observedAt: new Date().toISOString(),
-        };
+          builtReceipt,
+        );
         if (liveReceiptBuilder !== undefined) {
-          registerObservationOnReceipt(liveReceiptBuilder, observationInput);
+          registerObservationOnReceipt(liveReceiptBuilder, {
+            kind: observationKind,
+            binding: binding!,
+            evidence,
+            actorId: input.userId,
+            source: 'runtime',
+            observedAt,
+          });
         }
         const settled = await custody.settleStep(
           db,

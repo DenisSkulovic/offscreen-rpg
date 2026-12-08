@@ -24,6 +24,8 @@ const okBody = (overrides: Record<string, unknown> = {}) =>
       model: EXPECT.modelId,
       provider_name: METADATA_PROVIDER_NAME,
       is_byok: false,
+      cancelled: false,
+      finish_reason: 'tool_calls',
       native_tokens_prompt: 10,
       native_tokens_completion: 5,
       total_cost: 0.00012345,
@@ -102,18 +104,30 @@ test('matches verified openai route slug to OpenAI metadata name', () => {
 });
 
 test('preserves total_cost JSON numeric lexeme from qualified lookup', async () => {
-  const body = JSON.stringify({
-    data: {
-      id: EXPECT.generationId,
-      model: EXPECT.modelId,
-      provider_name: METADATA_PROVIDER_NAME,
-      is_byok: false,
-      total_cost: 0.00046365,
-    },
-  });
+  const body = okBody({ total_cost: 0.00046365, native_tokens_prompt: 3031, native_tokens_completion: 15 });
   const result = await lookup(async () => new Response(body, { status: 200 }));
   assert.equal(result.kind, 'ok');
-  if (result.kind === 'ok') assert.equal(result.totalCostLexeme, '0.00046365');
+  if (result.kind === 'ok') {
+    assert.equal(result.totalCostLexeme, '0.00046365');
+    assert.equal(result.operationalFinality, 'qualified');
+    assert.equal(result.finishReason, 'tool_calls');
+  }
+});
+
+test('refuses cancelled, nonterminal or incomplete supplier completion facts', async () => {
+  for (const body of [
+    okBody({ cancelled: true }),
+    okBody({ cancelled: undefined }),
+    okBody({ finish_reason: 'pending' }),
+    okBody({ finish_reason: undefined }),
+    okBody({ native_tokens_prompt: undefined }),
+    okBody({ native_tokens_completion: undefined }),
+  ]) {
+    assert.equal(
+      (await lookup(async () => new Response(body, { status: 200 }))).kind,
+      'unresolved',
+    );
+  }
 });
 
 test('refuses wrong model, provider, id and BYOK', async () => {

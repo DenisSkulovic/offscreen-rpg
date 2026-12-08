@@ -16,6 +16,21 @@ const VERIFIED_OPENROUTER_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   openai: 'OpenAI',
 };
 
+/** Terminal supplier completion reasons accepted for operational finality (non-exhaustive, explicit). */
+export const RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS = [
+  'stop',
+  'length',
+  'tool_calls',
+  'content_filter',
+  'function_call',
+] as const;
+export type RecognizedOpenRouterTerminalFinishReason =
+  (typeof RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS)[number];
+
+const TERMINAL_FINISH_REASONS: ReadonlySet<string> = new Set(
+  RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS,
+);
+
 /** Whether supplier metadata names the provider selected on the pinned route. */
 export function openRouterMetadataProviderMatchesRoute(
   selectedProviderId: string,
@@ -39,8 +54,8 @@ export type OpenRouterGenerationExpectation = {
 };
 
 export type NativeTokenCounts = {
-  readonly prompt?: number;
-  readonly completion?: number;
+  readonly prompt: number;
+  readonly completion: number;
 };
 
 export type OpenRouterGenerationReceipt =
@@ -50,7 +65,10 @@ export type OpenRouterGenerationReceipt =
       readonly model: string;
       readonly providerName: string;
       readonly totalCostLexeme: string;
+      readonly cancelled: false;
+      readonly finishReason: RecognizedOpenRouterTerminalFinishReason;
       readonly tokens: NativeTokenCounts;
+      readonly operationalFinality: 'qualified';
     }
   | {
       readonly kind: 'unresolved';
@@ -233,17 +251,28 @@ export async function lookupOpenRouterGeneration(
     return unresolved('invalid-total-cost');
   }
 
+  if (row['cancelled'] !== false) {
+    return unresolved(
+      row['cancelled'] === true ? 'cancelled' : 'missing-cancelled-flag',
+    );
+  }
+
+  const finishReason = row['finish_reason'];
+  if (
+    typeof finishReason !== 'string' ||
+    !TERMINAL_FINISH_REASONS.has(finishReason)
+  ) {
+    return unresolved('nonterminal-finish-reason', {
+      ...(typeof finishReason === 'string' ? { finishReason } : {}),
+    });
+  }
+
   const prompt = row['native_tokens_prompt'];
   const completion = row['native_tokens_completion'];
-  const promptCount =
-    prompt === undefined ? undefined : safeNonnegativeInt(prompt);
-  const completionCount =
-    completion === undefined ? undefined : safeNonnegativeInt(completion);
-  if (
-    (prompt !== undefined && promptCount === undefined) ||
-    (completion !== undefined && completionCount === undefined)
-  ) {
-    return unresolved('invalid-token-counts');
+  const promptCount = safeNonnegativeInt(prompt);
+  const completionCount = safeNonnegativeInt(completion);
+  if (promptCount === undefined || completionCount === undefined) {
+    return unresolved('missing-token-counts');
   }
 
   return {
@@ -252,9 +281,9 @@ export async function lookupOpenRouterGeneration(
     model,
     providerName,
     totalCostLexeme: costLexeme,
-    tokens: {
-      ...(promptCount === undefined ? {} : { prompt: promptCount }),
-      ...(completionCount === undefined ? {} : { completion: completionCount }),
-    },
+    cancelled: false,
+    finishReason: finishReason as RecognizedOpenRouterTerminalFinishReason,
+    tokens: { prompt: promptCount, completion: completionCount },
+    operationalFinality: 'qualified',
   };
 }
