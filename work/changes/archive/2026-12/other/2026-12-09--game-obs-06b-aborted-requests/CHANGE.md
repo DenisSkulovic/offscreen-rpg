@@ -1,6 +1,6 @@
 # GAME-OBS-06B | Aborted HTTP request diagnostics
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main`. Independent review ACCEPT of `693693c068f0a5a642ca81769fe24fffee38fdf6`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main` at `830888920`. Independent review ACCEPT of `693693c068f0a5a642ca81769fe24fffee38fdf6`.
 
 ## Authority
 
