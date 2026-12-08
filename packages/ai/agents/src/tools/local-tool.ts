@@ -3,7 +3,7 @@
 // fact in a private per-call sink BEFORE any projection, and classifies the result into ToolOutcome.
 import { tool, type Tool } from 'ai';
 import type { JSONValue } from 'ai';
-import { z } from 'zod';
+import type { z } from 'zod';
 import type { ToolOutcome } from '../turn/ports.js';
 
 export type EffectFact =
