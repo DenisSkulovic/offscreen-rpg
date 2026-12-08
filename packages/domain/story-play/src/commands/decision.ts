@@ -55,9 +55,13 @@ export async function admitDecision(
         if (!head) throw new Error('head check passed without a head');
         const livePermission = isLiveAuthority(deps)
           ? (() => {
-              const kind =
-                deps.liveAuthority.authorization.spendingPermission.missionKind;
-              if (kind !== 'continuation' && kind !== 'diagnostic') {
+              const permission =
+                deps.liveAuthority.authorization.spendingPermission;
+              if (
+                permission === undefined ||
+                (permission.missionKind !== 'continuation' &&
+                  permission.missionKind !== 'diagnostic')
+              ) {
                 return refuse('live_permission_mismatch');
               }
               return rootLivePermissionBinding(deps, {

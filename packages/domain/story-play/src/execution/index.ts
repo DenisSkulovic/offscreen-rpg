@@ -12,7 +12,7 @@ export { ensureReconcileSchedule } from './recovery/schedule.js';
 export { readSyntheticFunding } from './synthetic-funding.js';
 export {
   readLocalLiveAuthority,
-  spendingPermissionDigest,
+  liveAuthorizationDigest,
   storyLiveAuthorizationSchema,
   effectiveLiveCaps,
 } from './local-live-funding.js';

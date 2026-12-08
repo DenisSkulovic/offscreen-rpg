@@ -10,8 +10,8 @@ import {
 import type { FundingPolicyProvider } from '../writing/usage.js';
 
 /*
- * Local operator designation plus a single-use spending permission for development live
- * play. Read only from validated private configuration; never hot-reloaded.
+ * Local operator designation plus an optional single-use spending permission for
+ * development live play. Read only from validated private configuration; never hot-reloaded.
  */
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
@@ -27,17 +27,36 @@ const phaseMaximumSchema = z.strictObject({
   maxPhysicalDispatches: z.number().int().min(1).max(1000),
 });
 
-const spendingPermissionSchema = z.strictObject({
+const spendingPermissionBase = {
   permissionId: z.uuid(),
-  missionKind,
   selectionDigest: digest,
   expiresAt: instant,
-  phaseMaxima: z.strictObject({
-    initialization: phaseMaximumSchema,
-    opening: phaseMaximumSchema,
-    continuation: phaseMaximumSchema,
+};
+
+const spendingPermissionSchema = z.discriminatedUnion('missionKind', [
+  z.strictObject({
+    ...spendingPermissionBase,
+    missionKind: z.literal('begin'),
+    phaseMaxima: z.strictObject({
+      initialization: phaseMaximumSchema,
+      opening: phaseMaximumSchema,
+    }),
   }),
-});
+  z.strictObject({
+    ...spendingPermissionBase,
+    missionKind: z.literal('continuation'),
+    phaseMaxima: z.strictObject({
+      continuation: phaseMaximumSchema,
+    }),
+  }),
+  z.strictObject({
+    ...spendingPermissionBase,
+    missionKind: z.literal('diagnostic'),
+    phaseMaxima: z.strictObject({
+      continuation: phaseMaximumSchema,
+    }),
+  }),
+]);
 
 const sponsorshipSchema = z.strictObject({
   actorId: z.string().min(1).max(256),
@@ -51,10 +70,13 @@ const sponsorshipSchema = z.strictObject({
 
 export const storyLiveAuthorizationSchema = z.strictObject({
   sponsorship: sponsorshipSchema,
-  spendingPermission: spendingPermissionSchema,
+  spendingPermission: spendingPermissionSchema.optional(),
 });
 export type StoryLiveAuthorization = z.infer<typeof storyLiveAuthorizationSchema>;
 export type LiveMissionKind = z.infer<typeof missionKind>;
+export type LiveSpendingPermission = NonNullable<
+  StoryLiveAuthorization['spendingPermission']
+>;
 
 export type LivePermissionBinding = {
   readonly livePermissionId: string;
@@ -65,7 +87,8 @@ export type LivePermissionBinding = {
 export interface LocalLiveAuthority {
   readonly authorization: StoryLiveAuthorization;
   readonly route: Extract<WriterRouteConfiguration, { transport: 'live' }>;
-  readonly permissionDigest: string;
+  /** Digest of sponsorship plus spending permission when a permission is present. */
+  readonly permissionDigest: string | undefined;
   association(missionKey: string): LivePermissionBinding;
   selectionDigestMatches(digest: string): boolean;
   purposeAllowed(purpose: WriterPurpose): boolean;
@@ -111,19 +134,18 @@ const envSchema = z
     }
   });
 
-/** Canonical digest of the spending permission record only. */
-export function spendingPermissionDigest(
-  permission: StoryLiveAuthorization['spendingPermission'],
+/** Canonical digest of validated sponsorship and optional spending permission. */
+export function liveAuthorizationDigest(
+  authorization: StoryLiveAuthorization,
 ): string {
-  return sha256Hex(
-    canonicalIntentJson({
-      permissionId: permission.permissionId,
-      missionKind: permission.missionKind,
-      selectionDigest: permission.selectionDigest,
-      expiresAt: permission.expiresAt,
-      phaseMaxima: permission.phaseMaxima,
-    }),
-  );
+  const payload =
+    authorization.spendingPermission === undefined
+      ? { sponsorship: authorization.sponsorship }
+      : {
+          sponsorship: authorization.sponsorship,
+          spendingPermission: authorization.spendingPermission,
+        };
+  return sha256Hex(canonicalIntentJson(payload));
 }
 
 function buildAuthority(
@@ -132,7 +154,10 @@ function buildAuthority(
   policy: WriterAdmissionPolicy,
 ): LocalLiveAuthority {
   const { sponsorship, spendingPermission } = authorization;
-  const permissionDigest = spendingPermissionDigest(spendingPermission);
+  const permissionDigest =
+    spendingPermission === undefined
+      ? undefined
+      : liveAuthorizationDigest(authorization);
   if (
     route.routeId !== sponsorship.routeId ||
     route.routeVersion !== sponsorship.routeVersion
@@ -149,16 +174,18 @@ function buildAuthority(
       throw new Error('Invalid live authorization: sponsorship route digest');
     }
   }
-  const permissionExpires = Date.parse(spendingPermission.expiresAt);
-  const sponsorshipExpires = Date.parse(sponsorship.expiresAt);
-  if (
-    Number.isNaN(permissionExpires) ||
-    Number.isNaN(sponsorshipExpires) ||
-    permissionExpires < sponsorshipExpires
-  ) {
-    throw new Error(
-      'Invalid live authorization: permission expiry must not precede sponsorship',
-    );
+  if (spendingPermission !== undefined) {
+    const permissionExpires = Date.parse(spendingPermission.expiresAt);
+    const sponsorshipExpires = Date.parse(sponsorship.expiresAt);
+    if (
+      Number.isNaN(permissionExpires) ||
+      Number.isNaN(sponsorshipExpires) ||
+      permissionExpires < sponsorshipExpires
+    ) {
+      throw new Error(
+        'Invalid live authorization: permission expiry must not precede sponsorship',
+      );
+    }
   }
 
   return {
@@ -166,6 +193,9 @@ function buildAuthority(
     route,
     permissionDigest,
     association(missionKey) {
+      if (spendingPermission === undefined || permissionDigest === undefined) {
+        throw new Error('Invalid live authorization: spending permission unset');
+      }
       return {
         livePermissionId: spendingPermission.permissionId,
         livePermissionDigest: permissionDigest,
@@ -173,9 +203,10 @@ function buildAuthority(
       };
     },
     selectionDigestMatches(value) {
-      return spendingPermission.selectionDigest === value;
+      return spendingPermission?.selectionDigest === value;
     },
     purposeAllowed(purpose) {
+      if (spendingPermission === undefined) return false;
       switch (spendingPermission.missionKind) {
         case 'begin':
           return purpose === 'initialization' || purpose === 'opening';
@@ -187,7 +218,11 @@ function buildAuthority(
       }
     },
     phaseMaximum(purpose) {
-      return spendingPermission.phaseMaxima[purpose];
+      if (spendingPermission === undefined) return undefined;
+      const maxima = spendingPermission.phaseMaxima as Partial<
+        Record<WriterPurpose, z.infer<typeof phaseMaximumSchema>>
+      >;
+      return maxima[purpose];
     },
   };
 }

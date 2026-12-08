@@ -1225,11 +1225,9 @@ test('invalid live configuration and live mode with synthetic funding refuse', (
   rmSync(join(dir, PLAY_PROVIDER_FILE));
   rmSync(join(dir, PLAY_AUTHORIZATION_FILE));
   write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute())}\n`);
-  assert.throws(
-    () => emit(dir, 'worker'),
-    /authorization\.json is required|readable regular file|expected keys/,
-  );
   write(dir, PLAY_PROVIDER_FILE, `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`);
+  const withoutAuth = emitEnv(dir, 'worker');
+  assert.ok(!('STORY_LIVE_AUTHORIZATION' in withoutAuth));
   write(
     dir,
     PLAY_ROUTE_FILE,

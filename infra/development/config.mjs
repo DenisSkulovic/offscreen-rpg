@@ -18,7 +18,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   RUNTIME_DIR,
   derivedEnv,
@@ -88,7 +88,9 @@ const PLAY_KEYS = [
 ];
 const PLAY_MODES = new Set(['live', 'scripted']);
 const PLAY_ROUTE_FILE = '.env.play.route.json';
-const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
+export const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
+const PLAY_LIVE_BOOTSTRAP_FILE = '.env.play.live-bootstrap.json';
+export { PLAY_LIVE_BOOTSTRAP_FILE as PLAY_LIVE_BOOTSTRAP_RECEIPT_FILE };
 const PLAY_PROVIDER_FILE = '.env.play.provider';
 const PLAY_PROVIDER_KEYS = ['MODELS_API_KEY'];
 const LIVE_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -450,6 +452,63 @@ export function assertScriptedPlayFunding(root) {
     throw new Error('synthetic funding is not available in live mode');
 }
 
+/** Live provisioning requires the owned development checkout in live transport. */
+export function assertLivePlayProvisioning(root) {
+  if (!playConfigured(root)) throw new Error('story play is not configured');
+  if (readPlayMode(root) !== 'live')
+    throw new Error('live provisioning requires MODELS_TRANSPORT=live');
+  if (exists(join(root, FUNDING_FILE)))
+    throw new Error('live mode does not permit synthetic funding metadata');
+  const project = projectName(root);
+  validateIdentity(root, project);
+  readRole(root, 'migrate');
+  return {
+    target: {
+      project,
+      database: DATABASE,
+      role: 'game_migrate',
+    },
+  };
+}
+
+export async function validateLivePlayRoute(root) {
+  const route = readLiveRoute(root);
+  const storyPlay = join(root, 'packages/domain/story-play/dist/src/index.js');
+  const { writerRouteConfigurationSchema, writerAdmissionPolicy } = await import(
+    pathToFileURL(storyPlay).href
+  );
+  const parsed = writerRouteConfigurationSchema.parse(route);
+  if (parsed.transport !== 'live') {
+    throw new Error(`${PLAY_ROUTE_FILE} must declare live transport`);
+  }
+  const policy = writerAdmissionPolicy(parsed);
+  return {
+    route: parsed,
+    priceDigest: policy.initialization.priceDigest,
+  };
+}
+
+export function readLiveBootstrapReceipt(root) {
+  const path = join(root, PLAY_LIVE_BOOTSTRAP_FILE);
+  if (!exists(path)) return undefined;
+  const text = readPrivateFile(path, PLAY_LIVE_BOOTSTRAP_FILE);
+  return JSON.parse(text);
+}
+
+export function writeLiveBootstrapReceipt(root, receipt) {
+  const path = join(root, PLAY_LIVE_BOOTSTRAP_FILE);
+  const text = `${JSON.stringify(receipt, null, 2)}\n`;
+  if (!exists(path)) writeExclusive(path, text, 0o600);
+  else writeFileSync(path, text);
+}
+
+export function writePlayLiveAuthorization(root, authorization) {
+  const path = join(root, PLAY_AUTHORIZATION_FILE);
+  const text = `${JSON.stringify(authorization, null, 2)}\n`;
+  if (!exists(path)) writeExclusive(path, text, 0o600);
+  else writeFileSync(path, text);
+}
+
 function readLiveRoute(root) {
   const label = PLAY_ROUTE_FILE;
   let text;
@@ -496,7 +555,7 @@ function readPlayAuthorization(root, mode) {
     return undefined;
   }
   if (!present) {
-    throw new Error(`${PLAY_AUTHORIZATION_FILE} is required for live mode`);
+    return undefined;
   }
   const label = PLAY_AUTHORIZATION_FILE;
   let text;

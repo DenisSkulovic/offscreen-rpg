@@ -286,7 +286,8 @@ async function generatedLaunch(
     if (input.openingPolicy !== 'continue') {
       return refuse('live_opening_policy_required');
     }
-    if (deps.liveAuthority.authorization.spendingPermission.missionKind !== 'begin') {
+    const permission = deps.liveAuthority.authorization.spendingPermission;
+    if (permission === undefined || permission.missionKind !== 'begin') {
       return refuse('live_permission_mismatch');
     }
     livePermission = rootLivePermissionBinding(deps, {

@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import {
   composeStoryPlayAuthority,
   effectiveLiveCaps,
+  liveAuthorizationDigest,
   readLocalLiveAuthority,
-  spendingPermissionDigest,
   storyLiveAuthorizationSchema,
 } from '../../src/execution/index.js';
 import {
@@ -41,27 +41,30 @@ const ACCOUNT = '22222222-2222-4222-8222-222222222222';
 const LANE = '33333333-3333-4333-8333-333333333333';
 const PERMISSION = '44444444-4444-4444-8444-444444444444';
 
+const sponsorship = {
+  actorId: 'user-1',
+  accountId: ACCOUNT,
+  laneId: LANE,
+  routeId: LIVE_ROUTE.routeId,
+  routeVersion: LIVE_ROUTE.routeVersion,
+  priceDigest: POLICY.opening.priceDigest,
+  expiresAt: '2031-01-01T00:00:00.000Z',
+};
+
+const spendingPermission = {
+  permissionId: PERMISSION,
+  missionKind: 'begin' as const,
+  selectionDigest: 'a'.repeat(64),
+  expiresAt: '2032-01-01T00:00:00.000Z',
+  phaseMaxima: {
+    initialization: { capMicrousd: '300000', maxPhysicalDispatches: 16 },
+    opening: { capMicrousd: '250000', maxPhysicalDispatches: 16 },
+  },
+};
+
 const authorization = storyLiveAuthorizationSchema.parse({
-  sponsorship: {
-    actorId: 'user-1',
-    accountId: ACCOUNT,
-    laneId: LANE,
-    routeId: LIVE_ROUTE.routeId,
-    routeVersion: LIVE_ROUTE.routeVersion,
-    priceDigest: POLICY.opening.priceDigest,
-    expiresAt: '2031-01-01T00:00:00.000Z',
-  },
-  spendingPermission: {
-    permissionId: PERMISSION,
-    missionKind: 'begin',
-    selectionDigest: 'a'.repeat(64),
-    expiresAt: '2032-01-01T00:00:00.000Z',
-    phaseMaxima: {
-      initialization: { capMicrousd: '300000', maxPhysicalDispatches: 16 },
-      opening: { capMicrousd: '250000', maxPhysicalDispatches: 16 },
-      continuation: { capMicrousd: '200000', maxPhysicalDispatches: 16 },
-    },
-  },
+  sponsorship,
+  spendingPermission,
 });
 
 const liveEnv = {
@@ -71,14 +74,30 @@ const liveEnv = {
   STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization),
 };
 
-test('spending permission digest is stable over the full permission record', () => {
-  const first = spendingPermissionDigest(authorization.spendingPermission);
-  const second = spendingPermissionDigest({
-    ...authorization.spendingPermission,
-    phaseMaxima: { ...authorization.spendingPermission.phaseMaxima },
+test('live authorization digest covers sponsorship and permission together', () => {
+  const first = liveAuthorizationDigest(authorization);
+  const second = liveAuthorizationDigest({
+    sponsorship,
+    spendingPermission: { ...spendingPermission },
   });
   assert.equal(first, second);
   assert.match(first, /^[0-9a-f]{64}$/);
+  assert.notEqual(
+    liveAuthorizationDigest({ sponsorship }),
+    liveAuthorizationDigest(authorization),
+  );
+});
+
+test('readLocalLiveAuthority loads sponsorship without spending permission', () => {
+  const sponsorshipOnly = storyLiveAuthorizationSchema.parse({ sponsorship });
+  const env = {
+    ...liveEnv,
+    STORY_LIVE_AUTHORIZATION: JSON.stringify(sponsorshipOnly),
+  };
+  const loaded = readLocalLiveAuthority(env, POLICY);
+  assert.ok(loaded);
+  assert.equal(loaded.authority.permissionDigest, undefined);
+  assert.equal(loaded.authority.purposeAllowed('opening'), false);
 });
 
 test('readLocalLiveAuthority loads only under live development configuration', () => {
@@ -86,7 +105,7 @@ test('readLocalLiveAuthority loads only under live development configuration', (
   assert.ok(loaded);
   assert.equal(
     loaded.authority.permissionDigest,
-    spendingPermissionDigest(authorization.spendingPermission),
+    liveAuthorizationDigest(authorization),
   );
   assert.equal(readLocalLiveAuthority({}, POLICY), undefined);
   for (const over of [
@@ -99,18 +118,6 @@ test('readLocalLiveAuthority loads only under live development configuration', (
       /Invalid live authorization/,
     );
   }
-  assert.throws(
-    () =>
-      readLocalLiveAuthority(
-        {
-          OFFSCREEN_DEPLOYMENT: 'development-poc',
-          MODELS_TRANSPORT: 'scripted',
-          STORY_LIVE_AUTHORIZATION: liveEnv.STORY_LIVE_AUTHORIZATION,
-        },
-        POLICY,
-      ),
-    /Invalid live authorization/,
-  );
 });
 
 test('funding answers only for the designated actor and account', async () => {
@@ -142,9 +149,9 @@ test('effective live caps narrow route limits to permission phase maxima', () =>
   const tight = {
     ...authorization,
     spendingPermission: {
-      ...authorization.spendingPermission,
+      ...spendingPermission,
       phaseMaxima: {
-        ...authorization.spendingPermission.phaseMaxima,
+        initialization: spendingPermission.phaseMaxima.initialization,
         opening: { capMicrousd: '100000', maxPhysicalDispatches: 2 },
       },
     },
