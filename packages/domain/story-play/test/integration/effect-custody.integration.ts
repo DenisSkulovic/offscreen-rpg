@@ -9,7 +9,10 @@ import type { Db } from '@offscreen/db';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import { createReadFence } from '../../src/writing/attempts/read-fence.js';
 import { workingFilesystem } from '../../src/workspace/filesystem.js';
-import { effectiveDocuments, toWorkingPath } from '../../src/workspace/views.js';
+import {
+  effectiveDocuments,
+  toWorkingPath,
+} from '../../src/workspace/views.js';
 import { splitMountPath } from '../../src/workspace/move.js';
 import { composeWriter } from '../../src/writing/compose.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
@@ -202,10 +205,7 @@ test('a settled read keeps its result: changed source, other intent and later re
   const held = { kind: 'recoverable', code: 'effect-held' };
 
   await injectWrite(fx.runtime, w.started, A.path, 'second\n');
-  assert.deepEqual(
-    (await w.run('read_file', A, read.effectKey)).outcome,
-    held,
-  );
+  assert.deepEqual((await w.run('read_file', A, read.effectKey)).outcome, held);
   assert.deepEqual(
     (await w.run('read_file', { ...A, limit: 1 }, read.effectKey)).outcome,
     held,
@@ -220,7 +220,10 @@ test('a recoverably refused read settles on a retry with the same identity', asy
   const w = await writer();
   const first = await w.run('read_file', A);
   assert.equal(first.outcome.kind, 'recoverable');
-  assert.equal((await rowOf(w.started, first.effectKey))?.status, 'recoverable');
+  assert.equal(
+    (await rowOf(w.started, first.effectKey))?.status,
+    'recoverable',
+  );
   await w.run('write_file', { ...A, content: 'now here\n' });
   const retry = await w.run('read_file', A, first.effectKey);
   assert.equal(retry.outcome.kind, 'ok', JSON.stringify(retry.outcome));

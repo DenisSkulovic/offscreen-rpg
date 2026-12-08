@@ -21,7 +21,9 @@ export const starterReleaseInventorySchema = z
   .refine(
     (value) =>
       new Set(
-        value.entries.map((entry) => `${entry.kind}\u0000${entry.key}\u0000${entry.version}`),
+        value.entries.map(
+          (entry) => `${entry.kind}\u0000${entry.key}\u0000${entry.version}`,
+        ),
       ).size === value.entries.length,
     { message: 'A (kind, key, version) may appear once in the inventory' },
   );
@@ -37,9 +39,7 @@ export interface StarterPin {
   digest: string;
 }
 
-export type StarterReleaseErrorCode =
-  | 'release-mismatch'
-  | 'release-unrecorded';
+export type StarterReleaseErrorCode = 'release-mismatch' | 'release-unrecorded';
 
 export class StarterReleaseError extends Error {
   readonly code: StarterReleaseErrorCode;

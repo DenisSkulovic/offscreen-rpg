@@ -138,7 +138,9 @@ export async function prepareStartPackageDirectory(sourceDirectory: string) {
   const orientation = entries.find(
     (entry) => entry.path.toLowerCase() === 'start.md',
   );
-  if (!orientation) {throw new Error('Start orientation was not imported');}
+  if (!orientation) {
+    throw new Error('Start orientation was not imported');
+  }
   const bundle = preparedStartPackageSchema.parse({
     format: 'offscreen.prepared-start-package.v1',
     startPackageId: source.startPackageId,

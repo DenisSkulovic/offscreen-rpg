@@ -484,7 +484,11 @@ test('7 a share-locked participant check blocks removeMember until it commits; t
   let waiting = false;
   for (let k = 0; k < 100 && !waiting; k++) {
     waiting =
-      (await rows(`select 1 from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`)).length > 0;
+      (
+        await rows(
+          `select 1 from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`,
+        )
+      ).length > 0;
     if (!waiting) await sleep(50);
   }
   const wasRemoved = removed;

@@ -90,7 +90,10 @@ export type FinancialDisposition = 'compatible' | 'held' | 'unresolved';
 
 export type SettledStep =
   /** The stored step and how Usage finished financially. */
-  | ({ readonly kind: 'settled'; readonly financialDisposition: FinancialDisposition } & StoredStep)
+  | ({
+      readonly kind: 'settled';
+      readonly financialDisposition: FinancialDisposition;
+    } & StoredStep)
   /** Nothing was written. */
   | { readonly kind: 'refused'; readonly reason: string };
 
@@ -104,7 +107,11 @@ type Observed =
 
 function financialDispositionOf(
   result:
-    | { readonly status: 'applied'; readonly state: string; readonly held: boolean }
+    | {
+        readonly status: 'applied';
+        readonly state: string;
+        readonly held: boolean;
+      }
     | { readonly status: 'conflict' },
 ): FinancialDisposition {
   if (result.status === 'conflict' || result.held) return 'held';

@@ -37,7 +37,11 @@ export const preparedWorldEntrySchema = z.strictObject({
   kind: worldPackageDocumentKindSchema,
   authority: documentAuthoritySchema,
   visibility: documentVisibilitySchema,
-  sourceBytes: z.number().int().nonnegative().max(512 * 1024),
+  sourceBytes: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(512 * 1024),
   sections: z.array(markdownSectionSchema).max(256),
 });
 

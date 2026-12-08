@@ -81,14 +81,16 @@ for (const [name, revoke] of revocations) {
       });
       inFlight.catch(() => undefined);
       await waitForBlocked(fx, 1);
-      const waits = await withSuperuser(fx, async (c) =>
-        (
-          await c.query(
-            `select l.relation::regclass::text as relation
+      const waits = await withSuperuser(
+        fx,
+        async (c) =>
+          (
+            await c.query(
+              `select l.relation::regclass::text as relation
              from pg_locks l join pg_stat_activity a on a.pid = l.pid
              where not l.granted and a.usename = 'game_runtime'`,
-          )
-        ).rows,
+            )
+          ).rows,
       );
       assert.deepEqual(waits, [{ relation: 'story_publication' }]);
 

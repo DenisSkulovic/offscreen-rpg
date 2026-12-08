@@ -112,10 +112,7 @@ test('creativeDefaults: null and {} normalize to the same canonical content', ()
   );
   assert.equal(fromNull.creativeDefaults, null);
   assert.equal(fromEmpty.creativeDefaults, null);
-  assert.equal(
-    canonicalJson(fromNull),
-    canonicalJson(fromEmpty),
-  );
+  assert.equal(canonicalJson(fromNull), canonicalJson(fromEmpty));
 });
 
 test('changing only creativeDefaults changes save digest and breaks identity', () => {
@@ -161,16 +158,15 @@ test('clone path preserves canonical creativeDefaults through contentOf', () => 
   const expected = normalizeContent(
     profileContentSchema.parse({ ...base, creativeDefaults: defaults }),
   );
-  assert.equal(
-    canonicalJson(cloned),
-    canonicalJson(expected),
-  );
+  assert.equal(canonicalJson(cloned), canonicalJson(expected));
   assert.deepEqual(cloned.creativeDefaults, expected.creativeDefaults);
 });
 
 test('writerFacingSettings refuses unknown keys, NUL, lone surrogates, excess tags and invalid policies', () => {
   const tags8 = Array.from({ length: 8 }, (_, i) => `tag${i}`);
-  assert.ok(writerFacingSettingsSchema.safeParse({ tone: { tags: tags8 } }).success);
+  assert.ok(
+    writerFacingSettingsSchema.safeParse({ tone: { tags: tags8 } }).success,
+  );
   const refuse = (value: unknown) =>
     assert.ok(!writerFacingSettingsSchema.safeParse(value).success);
   refuse({ extra: true });
@@ -256,7 +252,10 @@ test('defaultProfile targets only the novelist built-in root id', () => {
       ),
     )
     .where(
-      and(eq(p.id, builtinRootId(DEFAULT_BUILTIN_KEY)), eq(p.builtinKey, DEFAULT_BUILTIN_KEY)),
+      and(
+        eq(p.id, builtinRootId(DEFAULT_BUILTIN_KEY)),
+        eq(p.builtinKey, DEFAULT_BUILTIN_KEY),
+      ),
     )
     .limit(1)
     .toSQL();

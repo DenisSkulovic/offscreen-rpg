@@ -8,7 +8,10 @@ import { financeTransaction, type RunRef } from '@offscreen/usage/composition';
 import { AuthorityDenied } from '@offscreen/stories';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
 import { bindAttempt } from '../../src/writing/attempts/bind.js';
-import { closeAttempt, closeUnboundAttempt } from '../../src/writing/attempts/close.js';
+import {
+  closeAttempt,
+  closeUnboundAttempt,
+} from '../../src/writing/attempts/close.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import { publishAttempt } from '../../src/publication/publish-attempt.js';
 import { eraseContent } from '../../src/content/erase.js';

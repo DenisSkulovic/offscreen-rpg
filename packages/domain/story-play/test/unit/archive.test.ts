@@ -68,9 +68,15 @@ test('source: every read authorizes read capability before any row read; no work
 test('exports: archive reads and the verified opening, none of the publication internals', () => {
   const index = readFileSync('src/index.ts', 'utf8')
     .replace(/\/\/.*/g, '')
-    .replace("export { publishPreparedOpening } from './publication/prepared-opening.js';", '');
+    .replace(
+      "export { publishPreparedOpening } from './publication/prepared-opening.js';",
+      '',
+    );
   // Only exported names are judged: a module path may say `publication`. `export *` would hide names.
   assert.doesNotMatch(index, /export \*/);
-  assert.doesNotMatch(index.replace(/from '[^']+'/g, ''), /publication|publish|commit|admit/i);
+  assert.doesNotMatch(
+    index.replace(/from '[^']+'/g, ''),
+    /publication|publish|commit|admit/i,
+  );
   assert.match(index, /readArchiveDocument\b/);
 });
