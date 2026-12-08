@@ -54,6 +54,8 @@
 
 **GAME-OBS-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md), owner source join 2026-12-09; accepted candidate `7248589ca`. Log-derived HTTP and gameplay panels on the Overview dashboard; Grafana rendering, real application delivery and query cost NOT RUN.
 
+**GAME-OBS-06B:** [compact Change](game-obs-06b-aborted-requests/CHANGE.md), candidate awaiting focused review. Aborted HTTP requests logged as `request aborted`; Loki query and Grafana panel NOT RUN.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 

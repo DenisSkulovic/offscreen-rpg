@@ -1,0 +1,3 @@
+otlp-traces-on: log bodies=0 with-trace-id=0 http.server.request.duration mentions=0
+otlp-metrics-only: log bodies=1 with-trace-id=0 http.server.request.duration mentions=0
+control: log bodies=20 with-trace-id=20 http.server.request.duration mentions=20

@@ -2189,6 +2189,7 @@ const COMPLETION_FIELDS = {
 const LOG_BODIES = {
   'request completed': COMPLETION_FIELDS,
   'request failed': COMPLETION_FIELDS,
+  'request aborted': COMPLETION_FIELDS,
   // The producer omits requestId when the request never got one; a capture request always has one.
   'request exception': {
     requestId: typed(isUuid, 'stringValue'),

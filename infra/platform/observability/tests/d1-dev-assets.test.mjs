@@ -478,6 +478,7 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
       ['timeseries', 'API request completions per interval'],
       ['timeseries', 'API 5xx completions per interval'],
       ['timeseries', 'Observed request log latency p50 / p95'],
+      ['timeseries', 'API aborted requests per interval'],
       ['row', 'Gameplay | observed log events, not current story state'],
       ['timeseries', 'Worker activity duration p95 by activity'],
       ['timeseries', 'Worker technical failures by activity'],
@@ -610,8 +611,13 @@ test('log queries count each request once, use admitted names and invent no valu
     }
   }
   const api = queries.filter((q) => q.includes('game-api'));
-  assert.equal(api.length, 4);
-  for (const query of api) {
+  const aborted = api.filter((q) => q.includes('request aborted'));
+  assert.deepEqual(aborted, [
+    'sum(count_over_time({service_name="game-api"} |~ "^request aborted$" [$__auto]))',
+  ]);
+  const finished = api.filter((q) => !aborted.includes(q));
+  assert.equal(finished.length, 4);
+  for (const query of finished) {
     assert.ok(query.includes('|~ "^request (completed|failed)$"'), query);
   }
 });

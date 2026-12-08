@@ -216,7 +216,7 @@
       "gridPos": {
         "x": 0,
         "y": 17,
-        "w": 24,
+        "w": 12,
         "h": 8
       },
       "targets": [
@@ -247,6 +247,47 @@
           "custom": {
             "spanNulls": false,
             "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "API aborted requests per interval",
+      "description": "Estimated from delivered logs; export is best-effort. Responses that never finished, including streams the client closed, so a nonzero value is not by itself a fault. Not counted as completions. No data can mean none or no telemetry: compare with completions.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "interval": "1m",
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({service_name=\"game-api\"} |~ \"^request aborted$\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "legendFormat": "aborted"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": false,
+            "drawStyle": "bars",
+            "fillOpacity": 60
           }
         },
         "overrides": []
