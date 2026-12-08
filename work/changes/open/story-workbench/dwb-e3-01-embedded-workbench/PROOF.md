@@ -1,6 +1,30 @@
 # DWB-E3-01 | Assigned proof
 
-**NOT RUN.** Owner ratification and independent READY recorded; commission required. Native framework mechanism specimens already passed; do not repeat them. Actual application and release artifact proof are mandatory. Parent runs checks once on integrated candidate; child checks are focused only. Disposable provider-free resources, synthetic sessions and stories, no owner's DB, real grant, supplier call or release deployment. Record commands, revision, counts/results, output identities and cleanup, not just PASS labels.
+**Standing (2026-12-09):** P01–P03 run on the Change branch after merging main `55a3a3fe9`; N01 partly run; N02 and N03 NOT RUN. Parent runs checks once on the integrated candidate. Disposable provider-free resources, synthetic sessions and stories, no owner's DB, real grant, supplier call or release deployment. Record commands, revision, counts/results, output identities and cleanup, not just PASS labels.
+
+## Construction receipt
+
+| Check | Result |
+| --- | --- |
+| Build and typecheck of API and its dependencies, stories-web, story-workbench-web, design-system; clean `next typegen && tsc --noEmit` | PASS |
+| Tests: design-system 58, stories-web 42, story-workbench-web 13, web 99, API 84 | PASS |
+| Launcher and config tests 108; `bash -n scripts/dev-actions.sh` | PASS |
+| Release `next build` with `OFFSCREEN_DEV_WORKBENCH=1`: no `/dev` route; no inspector strings in server, static or standalone output | PASS |
+| API release compile: no dev-stories, dev-main or local-inspection files | PASS |
+| `pnpm lint:deps` | 0 errors; 2 new warnings (below) |
+| ESLint and Prettier on changed files | PASS outside `infra/development`; its 27 lint errors and the format warnings are identical on main |
+| Trial merge with W6-10 `5c6d6022d` and W6-11 `8467ff4c0`: story-play 366, harness 7, API 84 of 85 | one expected seam (below); `dev-stories` 12/12 with it fixed |
+| N01 real `next dev` in a browser, built output of an unflagged build; N02 image; N03 browser profiles | NOT RUN |
+
+Footprint against `55a3a3fe9`: code and config +1004/-231, tests +855/-31, docs +28/-7, excluding W6-10 and W6-11. The estimate was +250–500/-50–150 product/config and +220–450 tests, so both are about double.
+
+**Join seam:** whichever of this Change and `change/w6-10-workbench` lands second must make the test `a heartbeat is a typed frame that repeats the last timeline id` use `withLocalApp` instead of `withApp`.
+
+**Open, Medium/Low:**
+- N03 may fail on the egress guard: by source reading, Next 16.3.5 `next dev` looks up `registry.npmjs.org` when a browser connects. Owner W6-11; the guard is unchanged.
+- dependency-cruiser cannot resolve the `@story-host` alias in the two story pages (warning).
+- In opted-in local development a user outside the allowlist sees the panel buttons until the first refused read removes them.
+- `infra/development/launcher.test.mjs` can fail intermittently when its port helper hands out one port twice.
 
 | ID | Owner | Required witness |
 | --- | --- | --- |
