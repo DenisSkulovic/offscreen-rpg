@@ -84,7 +84,13 @@ const PLAY_KEYS = [
   'WORKER_HEALTH_PORT',
   'PAYLOAD_CODEC_KEY',
   'STORY_QUOTE_KEY',
+  'MODELS_TRANSPORT',
 ];
+const PLAY_MODES = new Set(['live', 'scripted']);
+const PLAY_ROUTE_FILE = '.env.play.route.json';
+const PLAY_PROVIDER_FILE = '.env.play.provider';
+const PLAY_PROVIDER_KEYS = ['MODELS_API_KEY'];
+const LIVE_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const FUNDING_FILE = '.env.play.funding';
 const FUNDING_KEYS = ['FUNDING_LANE_ID', 'FUNDED_ACCOUNT_IDS'];
 const OBJECTS_FILE = '.env.objects';
@@ -427,8 +433,60 @@ export function playConfigured(root) {
   return exists(join(root, PLAY_FILE));
 }
 
+/** Read the configured story-play transport mode; missing or invalid input refuses. */
+export function readPlayMode(root) {
+  const values = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS]);
+  const mode = values.MODELS_TRANSPORT;
+  if (!PLAY_MODES.has(mode))
+    throw new Error('.env.play: MODELS_TRANSPORT must be live or scripted');
+  return mode;
+}
+
+/** Synthetic funding is scripted-only; call before any database connection. */
+export function assertScriptedPlayFunding(root) {
+  if (!playConfigured(root)) throw new Error('story play is not configured');
+  if (readPlayMode(root) !== 'scripted')
+    throw new Error('synthetic funding is not available in live mode');
+}
+
+function readLiveRoute(root) {
+  const label = PLAY_ROUTE_FILE;
+  let text;
+  try {
+    text = readPrivateFile(join(root, label), label);
+  } catch {
+    throw new Error(`${label} must be a readable private JSON file`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(`${label} must be valid JSON`);
+  }
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    Array.isArray(parsed) ||
+    parsed.endpoint !== LIVE_MODELS_ENDPOINT
+  )
+    throw new Error(
+      `${label} endpoint must be the OpenRouter chat completions URL`,
+    );
+  return parsed;
+}
+
+function readPlayRoute(root, mode) {
+  if (mode === 'scripted')
+    return JSON.parse(
+      readFileSync(new URL('./scripted-route.json', import.meta.url), 'utf8'),
+    );
+  return readLiveRoute(root);
+}
+
 /** Creates the story-play secrets once; the redis, temporal and objects services must be configured. */
-export function setupPlay(root, healthPort) {
+export function setupPlay(root, healthPort, transport) {
+  if (!PLAY_MODES.has(transport))
+    throw new Error('transport must be live or scripted');
   const compose = readCompose(root);
   const health = port(healthPort, 'worker health port');
   for (const role of ['redisRuntime', 'temporalPorts', 'objectsPorts'])
@@ -445,6 +503,7 @@ export function setupPlay(root, healthPort) {
       WORKER_HEALTH_PORT: health,
       PAYLOAD_CODEC_KEY: secret(),
       STORY_QUOTE_KEY: secret(),
+      MODELS_TRANSPORT: transport,
     }),
     0o600,
   );
@@ -475,16 +534,17 @@ export function writeFunding(root, { laneId, accountIds }) {
 function playShared(root) {
   const compose = readCompose(root);
   const play = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS]);
+  const mode = readPlayMode(root);
+  if (mode === 'live' && exists(join(root, FUNDING_FILE)))
+    throw new Error('live mode does not permit synthetic funding metadata');
   const temporal = readRole(root, 'temporalPorts');
   const objects = readRole(root, 'objectsPorts');
   const keys = readPrivateNamed(root, OBJECTS_FILE, [OBJECTS_KEYS]);
-  const funding = readFunding(root);
-  const route = readFileSync(
-    new URL('./scripted-route.json', import.meta.url),
-    'utf8',
-  );
+  const funding = mode === 'scripted' ? readFunding(root) : undefined;
+  const route = readPlayRoute(root, mode);
   return {
     play,
+    mode,
     env: {
       OFFSCREEN_DEPLOYMENT: 'development-poc',
       REDIS_URL: readRole(root, 'redisRuntime').CACHE_REDIS_URL,
@@ -495,14 +555,14 @@ function playShared(root) {
         current: { id: 'dev', key: play.PAYLOAD_CODEC_KEY },
         previous: [],
       }),
-      WRITER_ROUTE: JSON.stringify(JSON.parse(route)),
+      WRITER_ROUTE: JSON.stringify(route),
       OBJECT_STORAGE_BUCKET: OBJECTS_BUCKET,
       OBJECT_STORAGE_REGION: 'us-east-1',
       OBJECT_STORAGE_ENDPOINT: `http://127.0.0.1:${objects.OBJECT_STORAGE_PORT}`,
       OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
       AWS_ACCESS_KEY_ID: keys.OBJECT_STORAGE_ACCESS_KEY_ID,
       AWS_SECRET_ACCESS_KEY: keys.OBJECT_STORAGE_SECRET_ACCESS_KEY,
-      MODELS_TRANSPORT: 'scripted',
+      MODELS_TRANSPORT: mode,
       ...(funding && {
         STORY_SYNTHETIC_FUNDING: 'enabled',
         STORY_SYNTHETIC_FUNDING_ACCOUNTS: funding.accountIds.join(','),
@@ -526,8 +586,8 @@ function playApi(root) {
 }
 
 function playWorker(root) {
-  const { play, env } = playShared(root);
-  return {
+  const { play, mode, env } = playShared(root);
+  const worker = {
     ...env,
     NODE_ENV: 'development',
     DATABASE_URL: readRole(root, 'api').DATABASE_URL,
@@ -538,11 +598,19 @@ function playWorker(root) {
     WORKER_BUILD_ID: BUILD_ID,
     HEALTH_HOST: '127.0.0.1',
     HEALTH_PORT: play.WORKER_HEALTH_PORT,
-    MODELS_SCRIPT_MODULE: join(
-      realpathSync(root),
-      'infra/development/scripted-model.mjs',
-    ),
   };
+  if (mode === 'scripted')
+    return {
+      ...worker,
+      MODELS_SCRIPT_MODULE: join(
+        realpathSync(root),
+        'infra/development/scripted-model.mjs',
+      ),
+    };
+  const provider = readPrivateNamed(root, PLAY_PROVIDER_FILE, [
+    PLAY_PROVIDER_KEYS,
+  ]);
+  return { ...worker, MODELS_API_KEY: provider.MODELS_API_KEY };
 }
 
 /** Temporal dev server metadata: two distinct ports, no secret material, exclusive create. */
@@ -1114,12 +1182,26 @@ if (invoked) {
       console.log(
         `Created object storage configuration for project ${project}.`,
       );
-    } else if (command === 'setup-play' && args.length === 1) {
-      if (playConfigured(root))
+    } else if (command === 'setup-play' && args.length === 2) {
+      if (playConfigured(root)) {
+        if (readPlayMode(root) !== args[1])
+          throw new Error(
+            '.env.play is already configured with a different transport mode',
+          );
         console.log('Story play is already configured.');
-      else
+      } else
         console.log(
-          `Created story play configuration for ${setupPlay(root, args[0])}.`,
+          `Created story play configuration for ${setupPlay(root, args[0], args[1])}.`,
+        );
+    } else if (command === 'assert-play-mode' && args.length === 1) {
+      if (!PLAY_MODES.has(args[0]))
+        throw new Error('expected mode must be live or scripted');
+      if (!playConfigured(root))
+        throw new Error('story play is not configured');
+      const actual = readPlayMode(root);
+      if (actual !== args[0])
+        throw new Error(
+          `configured story play mode is ${actual}, not ${args[0]}`,
         );
     } else if (command === 'host-identity' && args.length === 0) {
       const project = initializeHostIdentity(root);
@@ -1134,7 +1216,7 @@ if (invoked) {
       process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts> [admit] | emit <observabilityPorts|observabilityActivation|observabilityClient>',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> <live|scripted> | assert-play-mode <live|scripted> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|worker> [admit] | emit <observabilityPorts|observabilityActivation|observabilityClient>',
       );
     }
   } catch (error) {

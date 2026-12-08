@@ -256,7 +256,20 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | play <prepare|fund|worker> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|worker> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+
+run_dev_apps() {
+  pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
+  if [ -e "$ROOT/.env.play" ]; then
+    pnpm exec turbo run build --filter='@offscreen/worker'
+    bash "$ROOT/scripts/dev.sh" play worker &
+    worker_pid=$!
+    trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+    pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
+  else
+    exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
+  fi
+}
 
 case "$action" in
   setup)
@@ -330,16 +343,18 @@ case "$action" in
   dev)
     arity 0 "$@"
     check_db
-    pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
     if [ -e "$ROOT/.env.play" ]; then
-      pnpm exec turbo run build --filter='@offscreen/worker'
-      bash "$ROOT/scripts/dev.sh" play worker &
-      worker_pid=$!
-      trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
-      pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
-    else
-      exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
-    fi ;;
+      node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+        || refuse "configured story play mode is not live; use pnpm dev:scripted for scripted transport"
+    fi
+    run_dev_apps ;;
+  dev-scripted)
+    arity 0 "$@"
+    check_db
+    [ -e "$ROOT/.env.play" ] || refuse "story play is not configured; run: pnpm dev:play prepare <worker-health-port> <scripted>"
+    node "$ROOT/infra/development/config.mjs" assert-play-mode scripted \
+      || refuse "configured story play mode is not scripted; use pnpm dev for live transport"
+    run_dev_apps ;;
   play)
     sub="${1:-}"
     [ "$#" -gt 0 ] && shift
@@ -351,8 +366,8 @@ case "$action" in
     load_role compose
     case "$sub" in
       prepare)
-        [ "$#" -eq 1 ] || refuse "usage: dev.sh play prepare <worker-health-port>"
-        node "$ROOT/infra/development/config.mjs" setup-play "$1"
+        [ "$#" -eq 2 ] || refuse "usage: dev.sh play prepare <worker-health-port> <live|scripted>"
+        node "$ROOT/infra/development/config.mjs" setup-play "$1" "$2"
         pnpm exec turbo run build --filter='@offscreen/storyteller-publish' --filter='@offscreen/usage' --filter='@offscreen/worker'
         # Development-local only: the shipped role and migration contract does not grant these.
         sed 's/__ROLE__/game_runtime/g' "$ROOT/infra/development/usage-custody-grants.sql" \
@@ -365,7 +380,9 @@ case "$action" in
         ) ;;
       fund)
         [ "$#" -eq 1 ] || refuse "usage: dev.sh play fund <email>"
-        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> <scripted>"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode scripted \
+          || refuse "synthetic funding is not available in live mode"
         pnpm exec turbo run build --filter='@offscreen/usage'
         load_role migrate
         exec node "$ROOT/infra/development/fund.mjs" "$1" ;;
@@ -386,7 +403,7 @@ case "$action" in
         ) &
         cd "$ROOT/apps/worker"
         exec node dist/main.js ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port>|fund <email>|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|worker>" ;;
     esac ;;
   api)
     arity 0 "$@"
@@ -413,5 +430,5 @@ case "$action" in
     cd "$ROOT/apps/web"
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|api|web|service" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|service|play" ;;
 esac

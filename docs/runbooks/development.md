@@ -98,29 +98,49 @@ Limits you should know:
 * The migrator and runtime credentials are different roles; the Web process never receives a database, auth or TLS key secret.
 * This workflow is source-checked only; native Docker, browser and two-checkout behavior is not yet accepted (NOT RUN).
 
-## Local scripted story play
+## Local story play (scripted or live transport)
 
-Plays the first story locally with a scripted model: no provider call, no money, preview off. It uses the same launcher and this checkout's own containers. Complete the base setup above first (including the GitHub OAuth app in `.env.api`, which is how you sign up). All ports are your choice and must differ.
+Story play uses the same launcher and this checkout's own containers. Complete the base setup above first (including the GitHub OAuth app in `.env.api`, which is how you sign up). All ports are your choice and must differ.
+
+**Scripted transport** plays the first story with the built-in scripted model: no provider call, no money, preview off.
 
 ```bash
 pnpm dev:db && pnpm dev:migrate
 pnpm dev:service redis setup <redis-port>        && pnpm dev:service redis up
 pnpm dev:service temporal setup <port> <ui-port> && pnpm dev:service temporal up
 pnpm dev:service objects setup <s3-port>         && pnpm dev:service objects up
-pnpm dev:play prepare <worker-health-port>
-pnpm dev                                          # API, Web and the story-play Worker
+pnpm dev:play prepare <worker-health-port> scripted
+pnpm dev:scripted                                 # API, Web and the story-play Worker
 ```
 
 Sign up in the browser, then, only if you want that account to be able to start stories:
 
 ```bash
 pnpm dev:play fund <your-account-email>
-# stop `pnpm dev` and start it again
+# stop `pnpm dev:scripted` and start it again
 ```
 
-- `prepare` writes `.env.play` once, creates the `offscreen-dev` bucket and publishes the built-in storytellers. It is safe to rerun. `.env.play` supplies the whole story set to the API and Worker; without it none of it is supplied. The Worker is built once per `pnpm dev` start and is not watched.
+**Live transport** wires the API and Worker to an OpenRouter chat-completions route you supply locally. It does not by itself grant live financial activation or real provider spending; that remains a separate Change. Use `pnpm dev` (not `dev:scripted`) when `.env.play` is configured for live mode.
+
+```bash
+pnpm dev:play prepare <worker-health-port> live
+# mode 0600, same rules as other private role files:
+# .env.play.route.json — JSON object whose endpoint is exactly https://openrouter.ai/api/v1/chat/completions
+# .env.play.provider — MODELS_API_KEY=<your OpenRouter key> (Worker only; never emitted to API, Web or migrator)
+pnpm dev
+```
+
+| File | Mode | Role |
+| --- | --- | --- |
+| `.env.play` | `0600` | `WORKER_HEALTH_PORT`, codec/quote keys and required `MODELS_TRANSPORT` (`live` or `scripted`) |
+| `.env.play.route.json` | `0600` or `0400` | Live route JSON only; ignored in scripted mode |
+| `.env.play.provider` | `0600` | `MODELS_API_KEY` for the live Worker only |
+
+An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically. Add one line `MODELS_TRANSPORT=scripted` (or `live`) by hand and keep every generated key unchanged.
+
+- `prepare <worker-health-port> <live|scripted>` writes `.env.play` once with the selected mode, creates the `offscreen-dev` bucket and publishes the built-in storytellers. Reruns validate the requested mode matches the file; nothing is rewritten. Without `.env.play`, `pnpm dev` is auth-only (API and Web, no story Worker).
 - `prepare` also grants the Usage custody privileges in `infra/development/usage-custody-grants.sql` to `game_runtime` in this local database only. The shipped role and migration contract does not grant them. Rerun it after recreating the database.
-- Funding is off until `fund` names a user. It sponsors that one account with synthetic allowance and records it in `.env.play.funding`. An unfunded player is refused with "This could not be started. Nothing was sent twice."
+- `pnpm dev:play fund <email>` is synthetic-only and refuses in live mode (including before any database connection). Funding is off until `fund` names a user. It sponsors that one account with synthetic allowance and records it in `.env.play.funding`. An unfunded player is refused with "This could not be started. Nothing was sent twice." Live mode refuses if `.env.play.funding` exists.
 - The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
 - If the database is recreated, delete `.env.play.funding`.
 

@@ -622,6 +622,7 @@ test('setup and host-identity forward only their exact arity; unknown actions an
     ['stop', '-v'],
     ['migrate', 'x'],
     ['dev', 'x'],
+    ['dev-scripted', 'x'],
     ['api', 'x'],
     ['api-start', 'x'],
     ['web', 'x'],

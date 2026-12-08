@@ -5,7 +5,11 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readFunding, writeFunding } from './config.mjs';
+import {
+  assertScriptedPlayFunding,
+  readFunding,
+  writeFunding,
+} from './config.mjs';
 import { createLane, createSponsoredAccount } from './synthetic-funding.mjs';
 
 const root = process.cwd();
@@ -24,6 +28,8 @@ const database = createDatabase(
   () => undefined,
 );
 try {
+  if (!email) throw new Error('usage: fund.mjs <email>');
+  assertScriptedPlayFunding(root);
   await client.connect();
   const users = await client.query('SELECT id FROM "user" WHERE email = $1', [
     email,

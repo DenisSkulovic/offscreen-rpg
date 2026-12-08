@@ -16,14 +16,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { after, before, test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
+  assertScriptedPlayFunding,
   emit,
   initializeHostIdentity,
   projectName,
+  readPlayMode,
   readRole,
   SENTINEL,
   setup,
   setupHost,
+  setupPlay,
   setupService,
 } from './config.mjs';
 import { identityPaths } from './host-identity.mjs';
@@ -1047,4 +1052,171 @@ test('observability role refuses bad grammar or custody and never disturbs DB-on
   write(dir, OBS_PORTS, body(project, 14317, 13300));
   chmodSync(join(obsDir(dir), 'lock'), 0o644);
   assert.throws(() => emit(dir, 'observabilityPorts'), /lock/);
+});
+
+const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const PLAY_ROUTE_FILE = '.env.play.route.json';
+const PLAY_PROVIDER_FILE = '.env.play.provider';
+const FAKE_MODELS_API_KEY = 'OFFSCREEN_DEV_MODELS_API_KEY_SENTINEL';
+
+function emitEnv(dir, role) {
+  const parts = emit(dir, role).split('\0');
+  parts.pop();
+  assert.equal(parts.pop(), SENTINEL);
+  return Object.fromEntries(
+    parts.map((entry) => {
+      const index = entry.indexOf('=');
+      return [entry.slice(0, index), entry.slice(index + 1)];
+    }),
+  );
+}
+
+function liveRoute(overrides = {}) {
+  return {
+    routeId: 'live-test',
+    routeVersion: '1',
+    providerId: 'openrouter',
+    modelId: 'test/model',
+    issuer: 'dev',
+    billingNamespace: 'dev',
+    endpoint: OPENROUTER_ENDPOINT,
+    priceVersion: 'dev-1',
+    unitPrices: {
+      inputMicrousdPerMillionTokens: '0',
+      outputMicrousdPerMillionTokens: '0',
+    },
+    maxPhysicalDispatches: 1,
+    capMicrousd: { initialization: '0', opening: '0', continuation: '0' },
+    ...overrides,
+  };
+}
+
+function playCheckout(transport, extras = {}) {
+  const dir = checkout();
+  setupHost(dir, options('4100', '4101', '15450'));
+  setupService(dir, 'redis', { port: '16479' });
+  setupService(dir, 'temporal', { port: '17433', uiPort: '18433' });
+  setupService(dir, 'objects', { port: '18533' });
+  setupPlay(dir, '19533', transport);
+  if (transport === 'live') {
+    write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute(extras.route))}\n`);
+    write(
+      dir,
+      PLAY_PROVIDER_FILE,
+      `MODELS_API_KEY=${extras.apiKey ?? FAKE_MODELS_API_KEY}\n`,
+    );
+  }
+  if (extras.funding)
+    write(
+      dir,
+      '.env.play.funding',
+      `FUNDING_LANE_ID=${extras.funding.laneId}\nFUNDED_ACCOUNT_IDS=${extras.funding.accountIds.join(',')}\n`,
+    );
+  return dir;
+}
+
+const CONFIG_CLI = fileURLToPath(new URL('./config.mjs', import.meta.url));
+
+function configCli(dir, ...args) {
+  return spawnSync(process.execPath, [CONFIG_CLI, ...args], {
+    cwd: dir,
+    encoding: 'utf8',
+  });
+}
+
+test('scripted story play keeps the tracked synthetic route and script module', () => {
+  const dir = playCheckout('scripted');
+  const scripted = JSON.parse(
+    readFileSync(new URL('./scripted-route.json', import.meta.url), 'utf8'),
+  );
+  const api = emitEnv(dir, 'api');
+  const worker = emitEnv(dir, 'worker');
+  assert.equal(api.MODELS_TRANSPORT, 'scripted');
+  assert.equal(worker.MODELS_TRANSPORT, 'scripted');
+  assert.equal(api.WRITER_ROUTE, JSON.stringify(scripted));
+  assert.equal(worker.WRITER_ROUTE, api.WRITER_ROUTE);
+  assert.match(worker.MODELS_SCRIPT_MODULE, /scripted-model\.mjs$/);
+  assert.ok(!('MODELS_API_KEY' in api));
+  assert.ok(!('MODELS_API_KEY' in worker));
+  assert.ok(!('MODELS_SCRIPT_MODULE' in api));
+});
+
+test('live API and Worker share route and mode; only the Worker receives the API key', () => {
+  const dir = playCheckout('live');
+  const api = emitEnv(dir, 'api');
+  const worker = emitEnv(dir, 'worker');
+  const route = liveRoute();
+  assert.equal(api.MODELS_TRANSPORT, 'live');
+  assert.equal(worker.MODELS_TRANSPORT, 'live');
+  assert.equal(api.WRITER_ROUTE, JSON.stringify(route));
+  assert.equal(worker.WRITER_ROUTE, api.WRITER_ROUTE);
+  assert.equal(worker.MODELS_API_KEY, FAKE_MODELS_API_KEY);
+  assert.ok(!('MODELS_API_KEY' in api));
+  assert.ok(!('MODELS_SCRIPT_MODULE' in worker));
+  for (const role of ['web', 'migrate']) {
+    const env = emitEnv(dir, role);
+    assert.ok(!('MODELS_API_KEY' in env), role);
+    assert.ok(!('MODELS_SCRIPT_MODULE' in env), role);
+  }
+});
+
+test('invalid live configuration and live mode with synthetic funding refuse', () => {
+  const missingMode = checkout();
+  setupHost(missingMode, options('4200', '4201', '15451'));
+  setupService(missingMode, 'redis', { port: '16480' });
+  setupService(missingMode, 'temporal', { port: '17434', uiPort: '18434' });
+  setupService(missingMode, 'objects', { port: '18534' });
+  write(
+    missingMode,
+    '.env.play',
+    'WORKER_HEALTH_PORT=19633\nPAYLOAD_CODEC_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nSTORY_QUOTE_KEY=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n',
+  );
+  assert.throws(() => readPlayMode(missingMode), /expected keys/);
+
+  const dir = playCheckout('live');
+  rmSync(join(dir, PLAY_ROUTE_FILE));
+  assert.throws(() => emit(dir, 'worker'), /readable private JSON/);
+  rmSync(join(dir, PLAY_PROVIDER_FILE));
+  write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute())}\n`);
+  assert.throws(
+    () => emit(dir, 'worker'),
+    /readable regular file|expected keys/,
+  );
+  write(dir, PLAY_PROVIDER_FILE, `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`);
+  write(
+    dir,
+    PLAY_ROUTE_FILE,
+    `${JSON.stringify(liveRoute({ endpoint: 'https://models.e2e.invalid/v1/chat/completions' }))}\n`,
+  );
+  assert.throws(() => emit(dir, 'api'), /OpenRouter/);
+  write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute())}\n`);
+  chmodSync(join(dir, PLAY_PROVIDER_FILE), 0o644);
+  assert.throws(() => emit(dir, 'worker'), /0600|group or others/);
+
+  const funded = playCheckout('live', {
+    funding: { laneId: 'lane-1', accountIds: ['acct-1'] },
+  });
+  assert.throws(() => emit(funded, 'api'), /synthetic funding metadata/);
+});
+
+test('launch mode assertion refuses the wrong command before application startup', () => {
+  const scripted = playCheckout('scripted');
+  assert.equal(configCli(scripted, 'assert-play-mode', 'scripted').status, 0);
+  assert.match(
+    configCli(scripted, 'assert-play-mode', 'live').stderr,
+    /configured story play mode is scripted, not live/,
+  );
+  const live = playCheckout('live');
+  assert.throws(
+    () => assertScriptedPlayFunding(live),
+    /synthetic funding is not available in live mode/,
+  );
+});
+
+test('setup-play validates an existing mode and never overwrites keys', () => {
+  const dir = playCheckout('scripted');
+  const before = readFileSync(join(dir, '.env.play'), 'utf8');
+  assert.equal(configCli(dir, 'setup-play', '19533', 'scripted').status, 0);
+  assert.equal(readFileSync(join(dir, '.env.play'), 'utf8'), before);
+  assert.notEqual(configCli(dir, 'setup-play', '19533', 'live').status, 0);
 });
