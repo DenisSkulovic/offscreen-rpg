@@ -44,6 +44,8 @@
 
 **GAME-OBS-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-01-api-failure-diagnostics/CHANGE.md), owner source join 2026-12-08; accepted candidate `18566a182`. Structured API failure diagnostics; Collector delivery NOT RUN.
 
+**GAME-OBS-02:** [archived compact Change](../archive/2026-12/other/2026-12-08--game-obs-02-worker-observability/CHANGE.md), owner source join 2026-12-08; accepted candidate `71f02d3eb`. Native Worker observability foundation; Temporal signal drain and Collector delivery NOT RUN.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 

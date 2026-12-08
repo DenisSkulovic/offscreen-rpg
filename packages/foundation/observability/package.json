@@ -11,6 +11,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
+    },
     "./startup": {
       "types": "./dist/startup.d.ts",
       "default": "./dist/startup.js"
@@ -33,7 +37,8 @@
     "@opentelemetry/sdk-metrics": "2.12.1",
     "@opentelemetry/sdk-node": "0.223.1",
     "@opentelemetry/sdk-trace-base": "2.12.1",
-    "pino": "10.4.0"
+    "pino": "10.4.0",
+    "zod": "4.6.5"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
