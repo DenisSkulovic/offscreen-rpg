@@ -62,7 +62,7 @@
 
 **DEV-07C-1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-1-eslint-node-globals/CHANGE.md), owner source join 2026-12-09; accepted candidate `cda559be1`; joined `main` at `6b557648d`. Node ESLint globals without `no-redeclare` relaxation; joined-tree ESLint JSON **127** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined-tree ESLint JSON **123** errors; `pnpm lint:web` PASS.
+**DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
 **DEV-05B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-05b-typescript-web/CHANGE.md), owner source join 2026-12-09; accepted candidate `4a3fdba22`. Shared web TypeScript preset and ten frontend production `tsconfig.json` migrations.
 

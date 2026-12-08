@@ -1,6 +1,6 @@
 # DEV-07C-2 | ESLint type imports and prefer-const (safe subset)
 
-Compact direct Change on `change/DEV-07C-2-eslint-import-const`. **Done at source scope.** Candidate `08e6a370585168d19042fe63561d97b480759c61` independently accepted by ChatGPT on 2026-12-09. Safe `consistent-type-imports` and `prefer-const` only; six Nest/DI and Usage `typeof` findings deferred to DEV-07C-3.
+Compact direct Change on `change/DEV-07C-2-eslint-import-const`. **Done at source scope.** Candidate `08e6a370585168d19042fe63561d97b480759c61` independently accepted by ChatGPT on 2026-12-09. Joined `main` at `bcb491a3995ff2a5bb43df7f4753d1f90ddd0dfc`. Safe `consistent-type-imports` and `prefer-const` only; six Nest/DI and Usage `typeof` findings deferred to DEV-07C-3.
 
 ## Outcome
 
@@ -49,5 +49,7 @@ First-party executable source and tests under `apps/`, `packages/`, `tools/`, `s
 | `turbo typecheck` `@offscreen/api`, `@offscreen/agents`, `@offscreen/models` | PASS |
 | `@offscreen/models` test | **143/143** PASS |
 | `@offscreen/agents` test | **135/135** PASS |
+
+**Joined-tree proof (main at `bcb491a39`):** root `eslint . -f json` **123** errors; `pnpm lint:web` PASS.
 
 NOT RUN: full root `pnpm lint` clean baseline; broad API test suite.
