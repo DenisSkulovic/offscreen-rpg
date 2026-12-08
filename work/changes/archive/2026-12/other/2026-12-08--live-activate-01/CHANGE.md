@@ -1,13 +1,13 @@
 # LIVE-ACTIVATE-01 | Integrated local activation
 
-**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. Owner accepted source join 2026-12-08. Baseline `d2f043c4873e0aa5a656dcfe39886fa784f38f16`. Candidate chain through `51764ca4c` on `change/live-activate-01`.
+**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. Owner accepted source join 2026-12-08. Joined `main` at `d23a8796c7694a792705339b8ff52a9aa336b774`. Baseline `d2f043c4873e0aa5a656dcfe39886fa784f38f16`. Candidate chain through `51764ca4c` on `change/live-activate-01`.
 
 ## Authority
 
 | Item | Value |
 | --- | --- |
 | Owner commission | LIVE-ACTIVATE-01 integrated local activation under LOCAL-LIVE-CANDIDATE |
-| Ratified design | [LOCAL-LIVE-CANDIDATE.md](../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §§1–2 |
+| Ratified design | [LOCAL-LIVE-CANDIDATE.md](../../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §§1–2 |
 | Integration target | `main` (squash-joined; merge commit recorded in [PROOF.md](PROOF.md)) |
 
 ## Outcome

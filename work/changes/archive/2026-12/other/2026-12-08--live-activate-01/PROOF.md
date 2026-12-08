@@ -7,7 +7,7 @@
 | Join kind | Squash to `main` (owner acceptance 2026-12-08) |
 | Baseline | `d2f043c4873e0aa5a656dcfe39886fa784f38f16` |
 | Candidate implementation | `51764ca4cdee5b47a7e8ec5ec5b9a8d76f791f12` on `change/live-activate-01` |
-| Joined `main` | Recorded at commit after this squash (see `git log -1 main`) |
+| Joined `main` | `d23a8796c7694a792705339b8ff52a9aa336b774` |
 
 No owner lane activation, spending permission, allowance increase or provider request was performed for this join.
 
