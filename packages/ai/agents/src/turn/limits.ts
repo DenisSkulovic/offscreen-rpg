@@ -3,17 +3,17 @@
 import type { AgentLimits, Terminal } from '../composition/manifest.js';
 
 export type TurnLimits = Readonly<{
-  deadlineAt: number;                 // original absolute deadline (ms, host clock)
-  maxSteps: number;                   // includes the one reserved final-only step
-  maxToolAttempts: number;            // reserved per accepted batch; never refunded
+  deadlineAt: number; // original absolute deadline (ms, host clock)
+  maxSteps: number; // includes the one reserved final-only step
+  maxToolAttempts: number; // reserved per accepted batch; never refunded
   maxCallsPerStep: number;
-  maxToolInputBytes: number;          // serialized input per call
-  maxToolResultBytes: number;         // serialized ok output per call
+  maxToolInputBytes: number; // serialized input per call
+  maxToolResultBytes: number; // serialized ok output per call
   maxCumulativeToolResultBytes: number;
   maxCumulativeInputTokens: number;
   maxCumulativeOutputTokens: number;
-  finalOutputTokens: number;          // reserved for the final-only step
-  finalTimeReserveMs: number;         // at or inside this window only the final-only step is offered
+  finalOutputTokens: number; // reserved for the final-only step
+  finalTimeReserveMs: number; // at or inside this window only the final-only step is offered
   /** Tool terminal only (1..3): attempts reserved for the final phase. Absent otherwise. */
   submissionAttempts?: number;
 }>;
@@ -35,16 +35,31 @@ export function fixtureTurnLimits(deadlineAt: number): TurnLimits {
   });
 }
 
-export type LimitsResolution = { ok: true; limits: TurnLimits } | { ok: false; detail: string };
+export type LimitsResolution =
+  { ok: true; limits: TurnLimits } | { ok: false; detail: string };
 
 const KEYS = [
-  'deadlineAt', 'maxSteps', 'maxToolAttempts', 'maxCallsPerStep', 'maxToolInputBytes', 'maxToolResultBytes',
-  'maxCumulativeToolResultBytes', 'maxCumulativeInputTokens', 'maxCumulativeOutputTokens', 'finalOutputTokens',
+  'deadlineAt',
+  'maxSteps',
+  'maxToolAttempts',
+  'maxCallsPerStep',
+  'maxToolInputBytes',
+  'maxToolResultBytes',
+  'maxCumulativeToolResultBytes',
+  'maxCumulativeInputTokens',
+  'maxCumulativeOutputTokens',
+  'finalOutputTokens',
   'finalTimeReserveMs',
 ] as const satisfies readonly (keyof TurnLimits)[];
 const POSITIVE: ReadonlySet<string> = new Set([
-  'maxSteps', 'maxCallsPerStep', 'maxToolInputBytes', 'maxToolResultBytes', 'maxCumulativeToolResultBytes',
-  'maxCumulativeInputTokens', 'maxCumulativeOutputTokens', 'finalOutputTokens',
+  'maxSteps',
+  'maxCallsPerStep',
+  'maxToolInputBytes',
+  'maxToolResultBytes',
+  'maxCumulativeToolResultBytes',
+  'maxCumulativeInputTokens',
+  'maxCumulativeOutputTokens',
+  'finalOutputTokens',
 ]);
 
 /**
@@ -52,21 +67,39 @@ const POSITIVE: ReadonlySet<string> = new Set([
  * non-integer, negative, missing or extra values are refused (no clamping), so nothing is sent
  * or invoked under an unusable budget.
  */
-export function resolveTurnLimits(value: unknown, ceiling: AgentLimits, terminal: Terminal = 'text'): LimitsResolution {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return { ok: false, detail: 'limits' };
+export function resolveTurnLimits(
+  value: unknown,
+  ceiling: AgentLimits,
+  terminal: Terminal = 'text',
+): LimitsResolution {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return { ok: false, detail: 'limits' };
   const raw = value as Record<string, unknown>;
   const toolTerminal = typeof terminal === 'object';
-  const allowed: readonly string[] = toolTerminal ? [...KEYS, 'submissionAttempts'] : KEYS;
+  const allowed: readonly string[] = toolTerminal
+    ? [...KEYS, 'submissionAttempts']
+    : KEYS;
   const extra = Object.keys(raw).filter((key) => !allowed.includes(key));
   if (extra.length > 0) return { ok: false, detail: `limits.${extra[0]}` };
   for (const key of KEYS) {
     const v = raw[key];
-    if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0 || (POSITIVE.has(key) && v === 0)) {
+    if (
+      typeof v !== 'number' ||
+      !Number.isSafeInteger(v) ||
+      v < 0 ||
+      (POSITIVE.has(key) && v === 0)
+    ) {
       return { ok: false, detail: `limits.${key}` };
     }
   }
   const reserved = raw['submissionAttempts'];
-  if (toolTerminal && (typeof reserved !== 'number' || !Number.isSafeInteger(reserved) || reserved < 1 || reserved > 3)) {
+  if (
+    toolTerminal &&
+    (typeof reserved !== 'number' ||
+      !Number.isSafeInteger(reserved) ||
+      reserved < 1 ||
+      reserved > 3)
+  ) {
     return { ok: false, detail: 'limits.submissionAttempts' };
   }
   const admitted = raw as TurnLimits;
@@ -81,7 +114,8 @@ export function resolveTurnLimits(value: unknown, ceiling: AgentLimits, terminal
   }
   if (toolTerminal) {
     const need = (reserved as number) + 1;
-    if (limits.maxToolAttempts < need) return { ok: false, detail: 'limits.maxToolAttempts' };
+    if (limits.maxToolAttempts < need)
+      return { ok: false, detail: 'limits.maxToolAttempts' };
     if (limits.maxSteps < need) return { ok: false, detail: 'limits.maxSteps' };
   }
   return { ok: true, limits: Object.freeze(limits) };
