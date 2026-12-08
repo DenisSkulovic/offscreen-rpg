@@ -165,6 +165,34 @@ test('only a timeline row moves the event id', async () => {
   });
 });
 
+test('a heartbeat is a typed frame that repeats the last timeline id', async () => {
+  const devOperations = {
+    openDevStream: async () => ({
+      close() {},
+      async *[Symbol.asyncIterator]() {
+        yield {
+          type: 'timeline',
+          id: `${ID}:1.0`,
+          kind: 'step',
+          data: { ordinal: 1 },
+        };
+        yield { type: 'heartbeat' };
+      },
+    }),
+  };
+  await withApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
+    const text = await (await raw(streamPath(owner))).text();
+    const heartbeat = text
+      .split('\n\n')
+      .find((frame) => frame.includes('event: heartbeat'));
+    assert.deepEqual(heartbeat?.trim().split('\n').sort(), [
+      'data: {"type":"heartbeat"}',
+      'event: heartbeat',
+      `id: ${ID}:1.0`,
+    ]);
+  });
+});
+
 test('the three inspection codes have statuses and conceal the audit', () => {
   assert.equal(REFUSAL_STATUS.inspection_not_permitted, 403);
   assert.equal(REFUSAL_STATUS.hold_not_permitted, 403);
