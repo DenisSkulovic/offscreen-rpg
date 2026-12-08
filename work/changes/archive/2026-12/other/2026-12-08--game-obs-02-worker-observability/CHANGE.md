@@ -1,10 +1,10 @@
 # GAME-OBS-02 | Native Worker observability foundation
 
-**State: IMPLEMENTED — REVIEW PENDING.** Compact direct Change.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change. Independent review ACCEPT of `71f02d3ebde288e7d1bdad9507400e5730a9292e`.
 
 ## Authority
 
-Owner commission 2026-12-08. Base: `main` `82bd4f8ab84f3d45e23c9bf9b9a0cdb644d846cb`. Branch `change/game-obs-02-worker-observability`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-02`. Target `main`; no merge before independent review.
+Owner commission 2026-12-08. Base: `main` `82bd4f8ab84f3d45e23c9bf9b9a0cdb644d846cb`. Branch `change/game-obs-02-worker-observability`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-02`. Target `main`, squash join after review.
 
 ## Outcome
 
@@ -33,10 +33,12 @@ The Worker starts the shared telemetry SDK (`game-worker`, no traces, off by def
 
 ## Review
 
-Focused review of `68bf67ad4`: one blocking finding, **H01**, a failed dynamic import or logger construction skipped telemetry shutdown. Corrected as described under Outcome; `test/main.test.mjs` runs the built entry with a replaced host and telemetry SDK. With the `await` removed from the built entry, 3 of its 4 cases fail. Confirmation of the correction is pending.
+Focused review of `68bf67ad4`: one blocking finding, **H01**, a failed dynamic import or logger construction skipped telemetry shutdown. Corrected as described under Outcome; `test/main.test.mjs` runs the built entry with a replaced host and telemetry SDK. With the `await` removed from the built entry, 3 of its 4 cases fail.
+
+**ACCEPT**, candidate `71f02d3ebde288e7d1bdad9507400e5730a9292e` (2026-12-08, corrective confirmation, relayed by the owner). H01 is closed; no remaining blocking findings. The observations below and the native proof limits stand.
 
 One run of the Worker tests on the reviewed source failed 4 of 16 while the machine's load average was about 100 on 12 cores: spawned processes in `start.test.mjs` have a 30 s timeout. The message of commit `66ed47e49` was written before that run was read; the re-runs on the same source passed.
 
-**Remaining:** review confirmation before the join. NOT RUN: a Worker running against Temporal, signal drain followed by telemetry shutdown, and record or metric delivery to a Collector.
+**Remaining**, downstream qualification, NOT RUN: a Worker running against Temporal, signal drain followed by telemetry shutdown, and record or metric delivery to a Collector.
 
 **Notes:** the role's callback reports (database, Redis, attempt start) are now all `worker diagnostic` until GAME-OBS-03. Web keeps its own copy of the telemetry reader, outside this scope.
