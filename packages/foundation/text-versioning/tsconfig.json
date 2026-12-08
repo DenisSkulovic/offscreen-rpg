@@ -1,16 +1,9 @@
 {
-  "extends": "@offscreen/config/typescript/base",
+  "extends": "@offscreen/config/typescript/node",
   "compilerOptions": {
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "declaration": true,
     "outDir": "dist",
     "rootDir": "src",
-    "lib": [
-      "ES2024"
-    ]
+    "lib": ["ES2024"]
   },
-  "include": [
-    "src/**/*.ts"
-  ]
+  "include": ["src/**/*.ts"]
 }
