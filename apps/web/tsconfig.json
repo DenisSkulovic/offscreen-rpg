@@ -11,7 +11,10 @@
     "jsx": "react-jsx",
     "incremental": true,
     "baseUrl": ".",
-    "paths": { "@/*": ["./*"] },
+    "paths": {
+      "@/*": ["./*"],
+      "@story-host": ["./src/story-host/ordinary.tsx"]
+    },
     "plugins": [{ "name": "next" }]
   },
   "include": [

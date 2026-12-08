@@ -8,10 +8,17 @@ import { requireUser } from '@/src/server/session';
 const one = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;
 
+/**
+ * Local development only (`page.dev.tsx`, see next.config.ts). The props are written out
+ * because Next generates no `PageProps` for a route that ordinary builds do not have.
+ */
 export default async function WorkbenchPage({
   params,
   searchParams,
-}: PageProps<'/dev/stories/[storyId]'>) {
+}: Readonly<{
+  params: Promise<{ storyId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}>) {
   const { storyId } = await params;
   const { attempt, tab } = await searchParams;
   const { ownerTag } = await requireUser();

@@ -1,5 +1,5 @@
 import { PageIdentity } from '@offscreen/authn-web';
-import { LaunchStatusScreen } from '@offscreen/stories-web';
+import { LaunchHost } from '@story-host';
 import { requireUser } from '@/src/server/session';
 
 export default async function LaunchStatusPage({
@@ -9,7 +9,7 @@ export default async function LaunchStatusPage({
   const { id, ownerTag } = await requireUser();
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <LaunchStatusScreen launchId={launchId} userId={id} ownerTag={ownerTag} />
+      <LaunchHost launchId={launchId} userId={id} ownerTag={ownerTag} />
     </PageIdentity>
   );
 }

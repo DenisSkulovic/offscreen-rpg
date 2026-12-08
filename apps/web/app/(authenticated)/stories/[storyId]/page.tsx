@@ -1,6 +1,6 @@
 import { PageIdentity } from '@offscreen/authn-web';
-import { NowScreen } from '@offscreen/story-play-web';
 import { loadStoryView } from '@offscreen/story-play-web/server';
+import { StoryHost } from '@story-host';
 import { apiRequest } from '@/src/server/api-request';
 import { requireUser } from '@/src/server/session';
 
@@ -16,8 +16,7 @@ export default async function NowPage({
   });
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <NowScreen
-        key={storyId}
+      <StoryHost
         storyId={storyId}
         userId={id}
         ownerTag={ownerTag}
