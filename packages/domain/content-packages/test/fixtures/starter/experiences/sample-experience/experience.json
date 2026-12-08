@@ -1,0 +1,32 @@
+{
+  "format": "offscreen.narrative-start.v1",
+  "key": "sample-experience",
+  "version": 1,
+  "title": "Sample experience",
+  "summary": "A synthetic prepared experience for tests.",
+  "start": "START.md",
+  "documents": [{ "path": "documents/harbor.md", "title": "Harbor" }],
+  "opening": {
+    "file": "opening.md",
+    "offeredIntentions": [
+      { "label": "Walk the shore", "text": "Walk the shore and look for the tide." }
+    ]
+  },
+  "inventionMaximum": {
+    "characters": "broad",
+    "places": "compatible-additions",
+    "groups": "compatible-additions",
+    "worldElements": "compatible-additions",
+    "history": "broad"
+  },
+  "recommendedInvention": {
+    "characters": "compatible-additions",
+    "places": "reference-only",
+    "groups": "reference-only",
+    "worldElements": "reference-only",
+    "history": "compatible-additions"
+  },
+  "inventionPreset": "custom",
+  "locks": [],
+  "recommendedProfile": { "key": "novelist", "sourceSequence": 1, "digest": "0000000000000000000000000000000000000000000000000000000000000000" }
+}

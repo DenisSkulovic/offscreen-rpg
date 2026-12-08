@@ -2,10 +2,11 @@
 // real `game_runtime` role. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { launchStory } from '../fixtures/rows.js';
+import { insertCommand } from '../../src/commands/receipts.js';
+import { seedStory } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
 let rt: Client; // raw connection as game_runtime
@@ -28,7 +29,7 @@ const denied = (e: unknown) => (e as { code?: string }).code === '42501';
 const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 
 async function contentRow(): Promise<{ storyId: string; digest: string }> {
-  const l = await launchStory(fx);
+  const l = await seedStory(fx);
   const d = digest(`body-${Math.random()}`);
   // The runtime role may INSERT content (the admission path does).
   await rt.query(
@@ -110,7 +111,20 @@ test('game_runtime updates only the granted content columns and cannot delete a 
 });
 
 test('command and working revision rows are insert-only for game_runtime', async () => {
-  const l = await launchStory(fx);
+  const l = await seedStory(fx);
+  // The runtime role may insert a receipt; a seeded story has none.
+  await fx.runtime.transaction((tx) =>
+    insertCommand(tx, {
+      actorUserId: l.owner.userId,
+      commandKey: randomUUID(),
+      kind: 'launch',
+      intent: 'x',
+      intentDigest: digest('x'),
+      storyId: l.storyId,
+      admissionId: l.admissionId,
+      attemptId: l.attemptId,
+    }),
+  );
   assert.equal(
     (
       await admin.query(
@@ -149,7 +163,7 @@ test('command and working revision rows are insert-only for game_runtime', async
 });
 
 test('game_runtime cannot DELETE the other Story Play relations but still updates them', async () => {
-  const l = await launchStory(fx);
+  const l = await seedStory(fx);
   for (const table of [
     'story_play_admission',
     'story_play_attempt',

@@ -91,14 +91,27 @@ const MASTRA_REFUSALS: Record<string, string> = {
   WorkspaceReadOnlyError: 'read-only',
 };
 
+/** Transient codec saturation, matched by name or the domain filesystem's code (no domain import). */
+function isContentBusy(error: unknown): boolean {
+  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+  return name === 'CodecBusyError' || code === 'ECONTENT_BUSY';
+}
+
+function isAuthorityDenied(error: unknown): boolean {
+  if (error === null || typeof error !== 'object') return false;
+  return (error as { name?: unknown }).name === 'AuthorityDenied' && (error as Record<symbol, unknown>)[AUTHORITY_DENIED_MARKER] === true;
+}
+
+const authorityDenied = () => new LocalToolRefusal('denied', 'authority-denied');
+
 /** Maps a thrown Mastra or authority error to the owner's refusal; settleInvocation trusts it only after known-no-effect. */
 function refusalOf(error: unknown): LocalToolRefusal | undefined {
   if (error === null || typeof error !== 'object') return undefined;
   const name = (error as { name?: unknown }).name;
-  if (name === 'AuthorityDenied' && (error as Record<symbol, unknown>)[AUTHORITY_DENIED_MARKER] === true) {
-    return new LocalToolRefusal('denied', 'authority-denied');
-  }
+  if (isAuthorityDenied(error)) return authorityDenied();
   if (name === 'PermissionError') return new LocalToolRefusal('failed', 'permission-error'); // never `denied`
+  if (isContentBusy(error)) return new LocalToolRefusal('recoverable', 'busy');
+  if ((error as { code?: unknown }).code === 'ECONTENT_ERASED') return new LocalToolRefusal('recoverable', 'content-erased');
   // Domain filesystem refusals cross this boundary by name. Only the three MoveRefusal
   // codes are recoverable, and only after the provider has reported no effect.
   if (name === 'MoveRefusal') {
@@ -154,20 +167,35 @@ const MUTATING_FILESYSTEM_METHODS: ReadonlySet<PropertyKey> = new Set([
   'writeFile', 'appendFile', 'deleteFile', 'copyFile', 'moveFile', 'mkdir', 'rmdir',
 ]);
 
-/** Views the workspace through a filesystem that records entry into any mutating method before delegating. */
-function trackWrites(workspace: Workspace, entered: { value: boolean }): Workspace {
+interface ProviderCalls {
+  /** A mutating filesystem method was entered. */
+  entered: boolean;
+  /** A non-mutating method rejected as denied or busy, whether or not Mastra let the error through. */
+  denied: boolean;
+  busy: boolean;
+}
+
+/** Views the workspace through a filesystem that records what the call did before delegating. */
+function trackProvider(workspace: Workspace, calls: ProviderCalls): Workspace {
   const fs = workspace.filesystem;
   if (fs === undefined) throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
   const trackedFs = new Proxy(fs, {
     get(target, prop) {
       const member = (target as unknown as Record<PropertyKey, unknown>)[prop];
       if (typeof member !== 'function') return member;
-      return MUTATING_FILESYSTEM_METHODS.has(prop)
-        ? (...args: unknown[]) => {
-            entered.value = true;
-            return (member as (...a: unknown[]) => unknown).apply(target, args);
-          }
-        : (member as (...a: unknown[]) => unknown).bind(target);
+      const method = member as (...a: unknown[]) => unknown;
+      return (...args: unknown[]) => {
+        const mutating = MUTATING_FILESYSTEM_METHODS.has(prop);
+        if (mutating) calls.entered = true;
+        const result = method.apply(target, args);
+        if (!mutating && result instanceof Promise) {
+          result.catch((error: unknown) => {
+            if (isAuthorityDenied(error)) calls.denied = true;
+            if (isContentBusy(error)) calls.busy = true;
+          });
+        }
+        return result;
+      };
     },
   });
   return new Proxy(workspace, {
@@ -198,8 +226,8 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
 
   async function invoke(raw: unknown, context: InvocationContext): Promise<InvocationResult> {
     const refused = prevalidateRaw(raw, spec.maxInputBytes, context.signal);
-    if (refused !== undefined) return refused;
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return recoverable('invalid-input', 'not-object');
+    if (refused !== undefined) {return refused;}
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {return recoverable('invalid-input', 'not-object');}
     const rawInputSha256 = sha256(canonicalJson(raw));
     const intentSha256 = sha256(canonicalJson({ tool: name, toolVersion: MASTRA_TOOL_VERSION, raw }));
     const custody = (effectiveInput: unknown): InvocationCustody => ({
@@ -210,7 +238,7 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
     });
     const refuse = (code: string, detail: string): InvocationResult => ({ ...recoverable(code, detail), custody: custody(null) });
 
-    if (Object.keys(raw).some((key) => !shapeKeys.has(key))) return refuse('invalid-input', 'unknown-key');
+    if (Object.keys(raw).some((key) => !shapeKeys.has(key))) {return refuse('invalid-input', 'unknown-key');}
     const parsed = mastra.inputSchema.safeParse(raw);
     if (!parsed.success) {
       const detail = parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}:${issue.code}`).join(',').slice(0, 200);
@@ -222,20 +250,31 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
       signal: context.signal,
       effectKey: context.effectKey,
       run: async (observe) => {
-        const entered = { value: false };
+        const calls: ProviderCalls = { entered: false, denied: false, busy: false };
+        // Mastra's tree and search tools swallow provider errors and answer with what is left, which
+        // would report a denial or saturation as an empty or partial success. Writes keep their own outcome.
+        const swallowed = (): LocalToolRefusal | undefined => {
+          if (kind !== 'read') {return undefined;}
+          if (calls.denied) {return authorityDenied();}
+          return calls.busy ? new LocalToolRefusal('recoverable', 'busy') : undefined;
+        };
         try {
           let workspace = await spec.workspaceFor({ effectKey: context.effectKey, intentSha256, observe });
           if (spec.trackWrites && workspace !== undefined) {
             // A resolver-backed workspace has no static filesystem to track: refuse it.
-            if (!matchesToolsConfig(workspace) || workspace.filesystem === undefined) throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
-            workspace = trackWrites(workspace, entered);
+            if (!matchesToolsConfig(workspace) || workspace.filesystem === undefined) {throw new LocalToolRefusal('failed', 'workspace-config-mismatch');}
+            workspace = trackProvider(workspace, calls);
           }
-          return await mastra.execute(effective, { workspace, abortSignal: context.signal });
+          const value = await mastra.execute(effective, { workspace, abortSignal: context.signal });
+          const hidden = swallowed();
+          if (hidden !== undefined) {throw hidden;}
+          return value;
         } catch (error) {
-          throw refusalOf(error) ?? error;
+          const refusal = refusalOf(error);
+          throw (refusal?.refusal === 'denied' ? refusal : swallowed()) ?? refusal ?? error;
         } finally {
           // No fact and no mutating filesystem call entered: nothing can have committed.
-          if (!entered.value) observe({ kind: 'known-no-effect' });
+          if (!calls.entered) {observe({ kind: 'known-no-effect' });}
         }
       },
       project: (value) => {
@@ -270,7 +309,7 @@ export async function workspaceToolBindings(baseWorkspace: Workspace, options: W
   const created = (await createWorkspaceTools(baseWorkspace, { workspace: baseWorkspace, readTracker: options.readTracker })) as Record<string, MastraTool>;
   return (Object.keys(FILE_TOOLS) as WorkspaceFileToolName[]).map((name) => {
     const mastra = created[name];
-    if (mastra === undefined) throw new Error(`Mastra workspace tool unavailable: ${name}`);
+    if (mastra === undefined) {throw new Error(`Mastra workspace tool unavailable: ${name}`);}
     const policy = options.tools?.[name];
     return bindMastraTool({
       name,
@@ -286,7 +325,7 @@ export async function workspaceToolBindings(baseWorkspace: Workspace, options: W
 
 /** `skill` and `skill_read` over the workspace's pinned skills; `skill_search` is not offered. */
 export function skillToolBindings(workspace: Workspace, policy: { maxInputBytes?: number; maxOutputBytes?: number } = {}): LocalToolBinding[] {
-  if (workspace.skills === undefined) throw new Error('workspace has no skills');
+  if (workspace.skills === undefined) {throw new Error('workspace has no skills');}
   const created = createSkillTools(workspace.skills) as unknown as Record<string, MastraTool>;
   return (['skill', 'skill_read'] as const).map((name) =>
     bindMastraTool({

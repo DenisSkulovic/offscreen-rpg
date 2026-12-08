@@ -11,20 +11,14 @@ import {
   RELEASE_API_PORT,
 } from '../../../clusters/kind/manager/config.mjs';
 import {
-  DEV_BASELINE_NAMESPACE,
-  DEV_CLUSTER_OWNER,
-} from '../../../clusters/kind/manager/dev-bootstrap.mjs';
-import {
   captureIdentity,
   recheckIdentity,
   runObservabilityReadCommand,
 } from '../identity.mjs';
 
-const devKind = readKindProfile('dev');
 const releaseKind = readKindProfile('release');
-const devPort = 24_443;
 
-const CA_BYTES = Buffer.from('dev-cluster-ca-material');
+const CA_BYTES = Buffer.from('cluster-ca-material');
 const CERT_BYTES = Buffer.from('client-cert-material');
 const KEY_BYTES = Buffer.from('client-key-material');
 const CA_B64 = CA_BYTES.toString('base64');
@@ -33,7 +27,7 @@ const KEY_B64 = KEY_BYTES.toString('base64');
 const CA_SHA256 = createHash('sha256').update(CA_BYTES).digest('hex');
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {number} port
  * @param {{ corruptCa?: boolean, missingUserRef?: boolean }} [opts]
  */
@@ -125,7 +119,7 @@ function makeTraceRunner(script) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {number} port
  * @param {string} snapshotPath
  * @param {{ targetPresent?: boolean }} [opts]
@@ -134,15 +128,10 @@ function identityScript(profileId, port, snapshotPath, opts = {}) {
   const kind = readKindProfile(profileId);
   const rawConfig = kubectlConfigJson(profileId, port);
   const kindYaml = rawConfig;
-  const baseline =
-    profileId === 'dev' ? DEV_BASELINE_NAMESPACE : 'offscreen-release-system';
-  const baselineOwnerKey =
-    profileId === 'dev' ? 'offscreen.dev/owner' : 'offscreen.rpg/lab';
-  const baselineOwner = profileId === 'dev' ? DEV_CLUSTER_OWNER : 'disposable';
-  const targetNs =
-    profileId === 'dev'
-      ? 'offscreen-dev-observability'
-      : 'offscreen-observability';
+  const baseline = 'offscreen-release-system';
+  const baselineOwnerKey = 'offscreen.rpg/lab';
+  const baselineOwner = 'disposable';
+  const targetNs = 'offscreen-observability';
 
   return [
     {
@@ -523,26 +512,16 @@ function recheckScriptFromCapture(identity) {
       command: 'kubectl',
       matchArgs: (args) =>
         args.includes(identity.snapshotPath) &&
-        args.includes(
-          identity.profileId === 'dev'
-            ? DEV_BASELINE_NAMESPACE
-            : 'offscreen-release-system',
-        ),
+        args.includes('offscreen-release-system'),
       result: {
         ok: true,
         status: 0,
         stdout: JSON.stringify({
           kind: 'Namespace',
           metadata: {
-            name:
-              identity.profileId === 'dev'
-                ? DEV_BASELINE_NAMESPACE
-                : 'offscreen-release-system',
+            name: 'offscreen-release-system',
             uid: identity.tuple.baselineUid,
-            labels:
-              identity.profileId === 'dev'
-                ? { 'offscreen.dev/owner': DEV_CLUSTER_OWNER }
-                : { 'offscreen.rpg/lab': 'disposable' },
+            labels: { 'offscreen.rpg/lab': 'disposable' },
           },
           status: { phase: 'Active' },
         }),
@@ -588,27 +567,6 @@ function recheckScriptFromCapture(identity) {
 test('captureIdentity binds full tuple and private snapshot', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-test-'));
   const snapshotPath = join(root, 'snapshot.json');
-  const { run } = makeTraceRunner(identityScript('dev', devPort, snapshotPath));
-  const identity = captureIdentity('dev', devKind.contextName, {
-    run,
-    now: () => 0,
-    deadline: 100_000,
-    snapshotRoot: root,
-  });
-  assert.equal(identity.tuple.caSha256, CA_SHA256);
-  assert.equal(identity.tuple.dockerContext, 'dev-ctx');
-  assert.equal(identity.tuple.dockerControlPlaneId, 'dev-cp-id');
-  assert.equal(identity.tuple.targetNamespaceUid, null);
-  const stat = lstatSync(identity.snapshotPath);
-  assert.equal(stat.mode & 0o777, 0o600);
-  assert.equal(identity.snapshotSha256.length, 64);
-  const cleanup = identity.cleanup();
-  assert.equal(cleanup.ok, true);
-});
-
-test('captureIdentity release profile', () => {
-  const root = mkdtempSync(join(tmpdir(), 'obs-id-release-'));
-  const snapshotPath = join(root, 'snapshot.json');
   const { run } = makeTraceRunner(
     identityScript('release', RELEASE_API_PORT, snapshotPath),
   );
@@ -618,8 +576,15 @@ test('captureIdentity release profile', () => {
     deadline: 100_000,
     snapshotRoot: root,
   });
-  assert.equal(identity.tuple.port, RELEASE_API_PORT);
-  identity.cleanup();
+  assert.equal(identity.tuple.caSha256, CA_SHA256);
+  assert.equal(identity.tuple.dockerContext, 'release-ctx');
+  assert.equal(identity.tuple.dockerControlPlaneId, 'release-cp-id');
+  assert.equal(identity.tuple.targetNamespaceUid, null);
+  const stat = lstatSync(identity.snapshotPath);
+  assert.equal(stat.mode & 0o777, 0o600);
+  assert.equal(identity.snapshotSha256.length, 64);
+  const cleanup = identity.cleanup();
+  assert.equal(cleanup.ok, true);
 });
 
 test('captureIdentity rejects env override', () => {
@@ -628,7 +593,7 @@ test('captureIdentity rejects env override', () => {
   try {
     assert.throws(
       () =>
-        captureIdentity('dev', devKind.contextName, {
+        captureIdentity('release', releaseKind.contextName, {
           run: () => ({
             ok: true,
             status: 0,
@@ -652,20 +617,24 @@ test('captureIdentity rejects env override', () => {
 test('captureIdentity rejects noncanonical CA', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-ca-'));
   const snapshotPath = join(root, 'snapshot.json');
-  const script = identityScript('dev', devPort, snapshotPath);
+  const script = identityScript('release', RELEASE_API_PORT, snapshotPath);
   const rawIdx = script.findIndex(
     (e) =>
       e.command === 'kubectl' &&
       e.args?.includes('--flatten') &&
       e.args?.includes('--raw'),
   );
-  script[rawIdx].result.stdout = kubectlConfigJson('dev', devPort, {
-    corruptCa: true,
-  });
+  script[rawIdx].result.stdout = kubectlConfigJson(
+    'release',
+    RELEASE_API_PORT,
+    {
+      corruptCa: true,
+    },
+  );
   const { run } = makeTraceRunner(script);
   assert.throws(
     () =>
-      captureIdentity('dev', devKind.contextName, {
+      captureIdentity('release', releaseKind.contextName, {
         run,
         now: () => 0,
         deadline: 100_000,
@@ -678,14 +647,14 @@ test('captureIdentity rejects noncanonical CA', () => {
 test('captureIdentity rejects missing user reference', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-user-'));
   const snapshotPath = join(root, 'snapshot.json');
-  const script = identityScript('dev', devPort, snapshotPath);
+  const script = identityScript('release', RELEASE_API_PORT, snapshotPath);
   for (const entry of script) {
     if (
       entry.command === 'kubectl' &&
       entry.args?.includes('--raw') &&
       entry.args?.includes('--flatten')
     ) {
-      entry.result.stdout = kubectlConfigJson('dev', devPort, {
+      entry.result.stdout = kubectlConfigJson('release', RELEASE_API_PORT, {
         missingUserRef: true,
       });
     }
@@ -694,7 +663,7 @@ test('captureIdentity rejects missing user reference', () => {
       entry.args?.includes('--minify') &&
       !entry.args?.includes('--raw')
     ) {
-      entry.result.stdout = kubectlConfigJson('dev', devPort, {
+      entry.result.stdout = kubectlConfigJson('release', RELEASE_API_PORT, {
         missingUserRef: true,
       });
     }
@@ -702,7 +671,7 @@ test('captureIdentity rejects missing user reference', () => {
   const { run } = makeTraceRunner(script);
   assert.throws(
     () =>
-      captureIdentity('dev', devKind.contextName, {
+      captureIdentity('release', releaseKind.contextName, {
         run,
         now: () => 0,
         deadline: 100_000,
@@ -715,10 +684,12 @@ test('captureIdentity rejects missing user reference', () => {
 test('captureIdentity refuses expired deadline before launch', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-deadline-'));
   const snapshotPath = join(root, 'snapshot.json');
-  const { run } = makeTraceRunner(identityScript('dev', devPort, snapshotPath));
+  const { run } = makeTraceRunner(
+    identityScript('release', RELEASE_API_PORT, snapshotPath),
+  );
   assert.throws(
     () =>
-      captureIdentity('dev', devKind.contextName, {
+      captureIdentity('release', releaseKind.contextName, {
         run,
         now: () => 50_000,
         deadline: 50_000,
@@ -739,11 +710,11 @@ test('captureIdentity late success fails under fake clock', () => {
     }
     return 200_000;
   };
-  const script = identityScript('dev', devPort, snapshotPath);
+  const script = identityScript('release', RELEASE_API_PORT, snapshotPath);
   const { run } = makeTraceRunner(script);
   assert.throws(
     () =>
-      captureIdentity('dev', devKind.contextName, {
+      captureIdentity('release', releaseKind.contextName, {
         run,
         now,
         deadline: 100_000,
@@ -757,9 +728,9 @@ test('recheckIdentity succeeds for capture-produced identity', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-recheck-ok-'));
   const snapshotPath = join(root, 'snapshot.json');
   const { run: captureRun } = makeTraceRunner(
-    identityScript('dev', devPort, snapshotPath),
+    identityScript('release', RELEASE_API_PORT, snapshotPath),
   );
-  const identity = captureIdentity('dev', devKind.contextName, {
+  const identity = captureIdentity('release', releaseKind.contextName, {
     run: captureRun,
     now: () => 0,
     deadline: 100_000,
@@ -782,9 +753,9 @@ test('recheckIdentity rejects changed selected context', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-recheck-ctx-'));
   const snapshotPath = join(root, 'snapshot.json');
   const { run: captureRun } = makeTraceRunner(
-    identityScript('dev', devPort, snapshotPath),
+    identityScript('release', RELEASE_API_PORT, snapshotPath),
   );
-  const identity = captureIdentity('dev', devKind.contextName, {
+  const identity = captureIdentity('release', releaseKind.contextName, {
     run: captureRun,
     now: () => 0,
     deadline: 100_000,
@@ -807,9 +778,9 @@ test('recheckIdentity rejects snapshot tamper', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-recheck-snap-'));
   const snapshotPath = join(root, 'snapshot.json');
   const { run: captureRun } = makeTraceRunner(
-    identityScript('dev', devPort, snapshotPath),
+    identityScript('release', RELEASE_API_PORT, snapshotPath),
   );
-  const identity = captureIdentity('dev', devKind.contextName, {
+  const identity = captureIdentity('release', releaseKind.contextName, {
     run: captureRun,
     now: () => 0,
     deadline: 100_000,
@@ -830,8 +801,10 @@ test('recheckIdentity rejects snapshot tamper', () => {
 test('cleanup is idempotent and owner-only', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-cleanup-'));
   const snapshotPath = join(root, 'snapshot.json');
-  const { run } = makeTraceRunner(identityScript('dev', devPort, snapshotPath));
-  const identity = captureIdentity('dev', devKind.contextName, {
+  const { run } = makeTraceRunner(
+    identityScript('release', RELEASE_API_PORT, snapshotPath),
+  );
+  const identity = captureIdentity('release', releaseKind.contextName, {
     run,
     now: () => 0,
     deadline: 100_000,

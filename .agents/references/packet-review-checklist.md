@@ -27,6 +27,9 @@ Use [independent readiness review](packet-readiness-review.md) for meanings and 
 
 On a correction pass, repeat affected dimensions. Reuse unaffected evidence and say which prior evidence still applies.
 
+## Owner checks (one line each)
+Replaced code · expected footprint · placement · readability · test priority · parallelism · documentation · archive steps. Meanings: [what every review checks](../rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08).
+
 ## Dispatch route
 | T-ID / wave | Anchors | Exclusive writes / resources | Depends on | Assigned check or downstream proof owner | Parallel status |
 | --- | --- | --- | --- | --- | --- |

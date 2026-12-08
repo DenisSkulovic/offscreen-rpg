@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { Executor, Tx } from '@offscreen/db';
 import {
   skillVersion,
   storytellerProfile,
@@ -8,9 +9,21 @@ import {
   storytellerProfileRevisionSkill,
   type MemberRole,
 } from '../db/tables.js';
-import type { Executor, Tx } from '../db/types.js';
 import type { ProfileAccess } from '../sharing.js';
+import {
+  canonicalCreativeDefaults,
+  writerFacingSettingsSchema,
+  type WriterFacingSettingsV1,
+} from '../settings/writer-facing.js';
 import { bodySha256, type ProfileContent } from './schemas.js';
+
+export function creativeDefaultsOf(stored: unknown): WriterFacingSettingsV1 | null {
+  if (stored === null) return null;
+  const parsed = writerFacingSettingsSchema.safeParse(stored);
+  if (!parsed.success)
+    throw new Error('profile revision creative defaults failed validation');
+  return canonicalCreativeDefaults(parsed.data);
+}
 
 export type ProfileRoot = typeof storytellerProfile.$inferSelect;
 export type RevisionRow = typeof storytellerProfileRevision.$inferSelect;
@@ -125,6 +138,7 @@ export function contentOf(
     body: row.body,
     presentation: row.presentation as Record<string, string>,
     skillVersionIds,
+    creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
   };
 }
 
@@ -149,6 +163,7 @@ export async function insertRevision(
     body: content.body,
     bodySha256: bodySha256(content.body),
     presentation: content.presentation,
+    creativeDefaults: content.creativeDefaults ?? null,
     createdBy: input.createdBy,
   });
   if (content.skillVersionIds.length > 0) {

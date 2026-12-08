@@ -1,14 +1,14 @@
 # W6-10 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with W6-06, W6-07, W6-08, W6-10b T02 and W6-10b T03 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Base:** latest main; T01 consumes committed W6-10b T03 deployment schema; each later portion consumes actual admission, step/effect, subscriber, preview, DTO and viewer contracts. Full joined predecessors apply to final integration/proof, not independent source. Record SHA at dispatch.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 source is committed at unit scope; it imports `../deployment.js`, which is only on `change/w6-10b-library`, so this branch does not typecheck until that file joins the target. **Selected task:** none.
 - **Contract owners:** [DWB](../../../../designs/open/story-workbench/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:**
   - the migration stream (T07);
   - `apps/api/src/{app.module.ts,config/env.schema.ts}`;
   - `apps/worker/src/**` (W6-07);
   - package exports and the lockfile (custodian).
-- **DAG:** T01 → T02 → (T03 ∥ T04) → T05 → T06; T07 after T01–T05.
+- **DAG (source):** T01 → (T02 ∥ T03 ∥ T04), subject to their exact external source edges. T05 consumes T03/T04 and actual provider/module contracts. T06 UI authorship consumes inspection DTOs and shared viewer without waiting for T05 route execution; final activation consumes T05. T07 native/migration after T01–T05 and joined W6-07; test authorship may overlap. RH-04 holds only affected exact served-evidence reads and their acceptance.
 - **Every dev read:**
   1. Re-check the deployment, `DEV_INSPECTORS` membership, the live designation and current `can_read`, in one read transaction.
   2. Write the audit row.
@@ -18,6 +18,7 @@
 
 ## T01 | Inspection configuration, designation and audit | PLANNER-READY
 
+- **Release:** once W6-10b T03 deployment schema is committed. Independent config/designation/audit source; serialize `tables.ts` ownership and later migration generation. No W6-06/07/08 whole-Change wait.
 - **Depth:** high (the authority boundary).
 - **May write:**
   - `packages/domain/story-play/src/inspection/{config,designation,audit}.ts`;
@@ -27,7 +28,7 @@
   - [DWB §4–§4.1](../../../../designs/open/story-workbench/E2-CANDIDATE.md#4-authority-owner-direction-od-w6-3);
   - [PLIB §2.2](../../../../designs/open/product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play) "Enforcement" (the same allowlist shape).
 - **Algorithm:**
-  - `inspectionConfigSchema`: extends W6-10b's `offscreenDeploymentSchema` (`packages/domain/story-play/src/deployment.ts`, closed `OFFSCREEN_DEPLOYMENT` enum, unset allowed; distinct from the free-text telemetry label `DEPLOYMENT_ENVIRONMENT`) with `DEV_INSPECTORS` (comma-separated canonical UUIDs). It does not redeclare the enum.
+  - `inspectionConfigSchema`: extends W6-10b's `offscreenDeploymentSchema` (`packages/domain/story-play/src/deployment.ts`, closed `OFFSCREEN_DEPLOYMENT` enum, unset allowed; distinct from the free-text telemetry label `DEPLOYMENT_ENVIRONMENT`) with `DEV_INSPECTORS` (comma-separated AuthN user ids: opaque text of 1–256 characters, compared exactly). It does not redeclare the enum.
     - A `superRefine` refuses `DEV_INSPECTORS` unless the deployment is `development-poc`.
     - It is exported for both the API and the Worker composition roots, so both validate identically.
   - `designateInTransaction(tx, cfg, actor, storyId)` (the real provider for W6-06's `designate` dependency):
@@ -43,15 +44,17 @@
   - A revoked or expired designation, or a non-member, is refused.
 - **Stop:** the creator identity is not available inside T0 without another read.
 
+- **Done:** `src/inspection/{config,designation,audit}.ts` and the two tables; not yet exported from the package. "`user_id` is the story creator" cannot be a CHECK, because `story` has no creator column: it rests on `designateInTransaction` being called only in T0 with the launching actor. T03 and T05 must commit denial audits outside the refused transaction, and `requireInspector` takes `FOR SHARE`, so that transaction is not read-only. The T07 migration makes `story_diagnostic_access` append-only for `game_runtime`.
+
 ## T02 | Designation and hold providers | PLANNER-READY
 
 - **Depth:** PATCH (no lock order change; no W6-06 file edit).
-- **Requires:** T01, W6-06 joined.
+- **Requires:** T01, actual W6-06 T04 launch provider contract and W6-08 story-play module source; final provider registration follows that source on main.
 - **May write:**
   - `apps/api/src/modules/story-play/story-play.module.ts` (the `holdPermitted` and `designate` providers, bound to T01 with the parsed inspection config);
   - `apps/api/test/story-play-providers.test.mjs`.
 - **Read:**
-  - W6-06 [T04](../w6-06-launch-admission/TASKS.md#t04--launch-transaction-t0--planner-ready);
+  - W6-06 [T04](../../../archive/2026-12/other/2026-12-07--w6-06-launch-admission/TASKS.md#t04--launch-transaction-t0--released);
   - [shared contracts §2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0).
 - **Algorithm:**
   - Provide `designate = (tx, actor, storyId) => designateInTransaction(tx, cfg, actor, storyId)` and `holdPermitted = (tx, actor) => holdPermitted(cfg, actor)` to the W6-06 composers. W6-06 T04 already calls `deps.designate` after Stories creates the story (step 5) when `inspect` is true, and `inspect` is already in its selection digest.
@@ -63,8 +66,13 @@
   - `hold` is refused for a non-inspector.
 - **Stop:** W6-06 lacks the `designate` dependency at dispatch.
 
+- **Trap:** `designate` runs inside `financeTransaction`, which reports any thrown error with a string `code` as `transaction_failed`. The provider must catch `InspectionRefused` and return `inspection_not_permitted`.
+
+- **T02 built (unit scope):** `inspectionLaunchDeps(cfg)` supplies `designate` and `holdPermitted` only under `development-poc`; the API reads `DEV_INSPECTORS` through `readInspectionConfig` (T05 reuses it). Native launch with `inspect`, replay and refused-launch rows are NOT RUN; the Worker reads `DEV_INSPECTORS` for preview disclosure.
+
 ## T03 | Inspection reads and diff | PLANNER-READY
 
+- **Release:** after T01 and exact record sources, author independent manifest/event projections and owning DTOs. Hold served-revision/step-detail/diff portions whose exact identities depend on RH-04/H02; never infer or substitute latest content.
 - **Depth:** high.
 - **Requires:** T01.
 - **May write:**
@@ -92,17 +100,19 @@
   - Probing a foreign story's document id returns 404.
 - **Stop:** `served_observations` cannot identify the exact served revision.
 
+- **Done (unit scope):** `inspection/{manifest,events}.ts`, `schemas/inspection.ts` (metadata only; `inspectedRead` is the shared authorize, read and audit seam). Step detail, revisions and diff held on RH-04/H02. Usage and expense are not projected. T05 maps `AuditUnavailable` to the concealed 404.
+
 ## T04 | Dev stream and preview publisher | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T01, W6-07 joined.
+- **Requires:** T01 and actual W6-08 subscriber/W6-05 preview contract for stream mechanics; final Worker wiring consumes W6-07 host and activity exports. No whole-Change wait for independent stream source.
 - **May write:**
   - `packages/domain/story-play/src/progress/{dev-stream,preview-publisher}.ts`;
   - `apps/worker/src/**` (preview wiring only);
   - `test/{unit,integration}/dev-stream*`.
 - **Read:**
   - [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams);
-  - W6-05 [T03](../w6-05-models-agents-execution/TASKS.md#t03--preview-handoff-and-the-emit-amendment--planner-ready).
+  - W6-05 [T03](../../../archive/2026-12/other/2026-12-06--w6-05-models-agents-execution/TASKS.md#t03--preview-handoff-and-the-emit-amendment--planner-ready).
 - **Algorithm:**
   - **`createPreviewPublisher(redis, canDisclose)`** publishes to `story:{id}:dev`. `canDisclose(storyId)` checks the designation, cached for at most 2 s. When the check is absent or fails, nothing is published and the handoff turns off.
     - The Worker installs it only when the configuration is `development-poc` **and** the preview transport is enabled after ACL proof. Otherwise no preview sink is installed.
@@ -119,6 +129,9 @@
   - Preview never advances the cursor.
   - In production configuration no publish call occurs (spy).
 - **Stop:** the ACL-isolated Redis user cannot be configured locally.
+
+- **Done (unit scope):** `progress/{dev-stream,preview-publisher}.ts`, `schemas/dev-stream.ts`. The cursor is `<attemptId>:<stepOrdinal>.<effectOrdinal>` because steps and effects are numbered separately. The Worker installs the publisher only under `development-poc` with `PREVIEW_REDIS_URL` set (off by default); The API subscribes to the preview channel only with `PREVIEW_SUBSCRIBER_REDIS_URL` (its own user, `development-poc` only), otherwise the stream reports `preview-unavailable`. Open streams re-verify the opening session. The ACL rules are proven on a disposable Redis by `packages/foundation/cache/test/integration/acl.test.ts`; provisioning those users in a deployed Redis is open.
+- **For T05:** export a transaction-level event reader with the `ReadDevEvents` shape from `inspection/events.ts` and pass it to `openDevStream`.
 
 ## T05 | Dev API module | PLANNER-READY
 
@@ -142,7 +155,7 @@
 ## T06 | Workbench web package and route | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T05, W6-10b T02.
+- **Requires:** W6-10b T02 viewer and canonical T03/T04 inspection DTO/event contract for component source; T05 real API for final route activation and qualification.
 - **May write:**
   - `packages/web/story-workbench/**` (`screens/workbench-screen.tsx`, `components/{attempt-selector,file-tree,artifact-pane,diff-view,timeline,context-view,usage-view,coverage-label,preview-pane}.tsx`, `queries.ts`, `live/use-dev-events.ts`, `server/**`, `test/**`);
   - `apps/web/app/(authenticated)/dev/stories/[storyId]/page.tsx`;
@@ -166,10 +179,18 @@
   - Changing tabs sends no mutation request (MSW spy).
 - **Stop:** none.
 
+- **T05 and T06 built (unit scope; web build passes):** `/api/dev/capabilities`, workbench, attempt events and developer stream, registered only under `development-poc`; `@offscreen/story-workbench-web` at `/dev/stories/[storyId]`. Web and API shapes were matched by source reading only.
+- **Remaining:** held file tree, artifact and diff views (RH-04/H02); no context, usage or publication-change views (no DTO); two tabs instead of three panes; `readDevEvents` untested.
+- **Decide:** timeline replays after the stream opens are re-authorized but not audited, while the card says every developer read writes an audit row.
+
 ## T07 | Migration and native suite | PLANNER-READY
 
+- **Registry before generation:** add `storyDiagnosticDesignation` and `storyDiagnosticAccess` to `tools/db-migrations/src/registry/story-play.ts`, which lists tables explicitly.
 - **Depth:** high.
-- **Requires:** T01–T05.
+- **Requires:** T01–T05 and the W6-07 migration on main for migration and native execution; test authorship can overlap settled source. All assigned Change proof and T06 completion remain required before join.
 - **May write:** one generated migration and its journal; `packages/domain/story-play/test/integration/inspection/**`.
 - **Algorithm:** generate the migration last on the stream. Run [PROOF G02](PROOF.md#g02-cases) on a disposable PostgreSQL 18, a disposable Redis and the W6-05 scripted transport.
 - **Stop:** any case needs a live provider or shared Redis.
+
+- **Migration built:** `0013_opposite_santa_claus.sql`, with `REVOKE UPDATE, DELETE` on the audit table; on PostgreSQL 18.7 all 14 migrations apply and the runtime role may only insert and read audit rows. The designation table still permits update and delete (decide). The rest of the native suite is NOT RUN.
+- **Preview review and ACL proof (2026-12-07):** independent review found no Critical and two High, both fixed: open streams now re-verify the session (developer stream before each replay and preview batch and on heartbeat; player stream on heartbeat), and `DEV_INSPECTORS` accepts real opaque user ids. A refused `:dev` subscribe keeps the timeline; `PREVIEW_SUBSCRIBER_REDIS_URL` is a separate user. ACL proof 3 of 3 on Redis 8 (`packages/foundation/cache/test/integration/acl.test.ts`). **Before enabling previews:** provision those users in compose and the chart and the variable in the environment generator; rows already queued for a slow consumer can still leave until the next heartbeat. **Open:** preview loss is not always marked interrupted (LWP §8); creator identity is not a database constraint; nothing sets `revokedAt`.

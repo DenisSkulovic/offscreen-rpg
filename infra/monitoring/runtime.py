@@ -14,10 +14,9 @@ from records import SCHEMA_VERSION, InjectableClock, build_scope_id
 
 LOOPBACK_API_ADDRESS = "127.0.0.1"
 RELEASE_API_PORT = 6443
-DEV_API_PORT_RANGE = (24_443, 24_543)
 KIND_CLUSTER_LABEL = "io.x-k8s.kind.cluster"
 
-ALLOWED_KUBE_CONTEXTS = frozenset({"kind-offscreen-dev", "kind-offscreen-release"})
+ALLOWED_KUBE_CONTEXTS = frozenset({"kind-offscreen-release"})
 
 COMMAND_TIMEOUT_S = 2.5
 STATS_COMMAND_TIMEOUT_S = 2.0
@@ -85,13 +84,6 @@ class KindProfile:
 
 
 KIND_PROFILE_BY_CONTEXT: dict[str, KindProfile] = {
-    "kind-offscreen-dev": KindProfile(
-        profile_id="dev",
-        cluster_name="offscreen-dev",
-        context_name="kind-offscreen-dev",
-        node_roles=("control-plane", "worker"),
-        node_count=2,
-    ),
     "kind-offscreen-release": KindProfile(
         profile_id="release",
         cluster_name="offscreen-release",
@@ -384,14 +376,8 @@ def verify_kubeconfig_identity(
         return False, None, "kubeconfig server must use loopback address"
     port = int(port_text)
 
-    if profile.profile_id == "release":
-        if port != RELEASE_API_PORT:
-            return False, None, f"release profile requires loopback port {RELEASE_API_PORT}"
-    else:
-        if port == RELEASE_API_PORT:
-            return False, None, "dev profile must not use release loopback port"
-        if port < DEV_API_PORT_RANGE[0] or port > DEV_API_PORT_RANGE[1]:
-            return False, None, "dev loopback port outside allowed range"
+    if port != RELEASE_API_PORT:
+        return False, None, f"release profile requires loopback port {RELEASE_API_PORT}"
 
     current_name = body.get("current-context")
     if isinstance(current_name, str) and current_name and current_name != config.kube_context:

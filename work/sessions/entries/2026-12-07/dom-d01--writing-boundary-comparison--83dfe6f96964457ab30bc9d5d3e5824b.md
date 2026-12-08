@@ -1,0 +1,9 @@
+# DOM-D01 E3 | Writing boundary comparison
+
+**Owner direction:** Continue the published design dossier after the earlier workshop, reason in ordinary language and challenge whether each package boundary solves a real problem. All unrelated development remains paused. Owner has not approved any changed package allocation or commissioned construction.
+
+**Source and recommendation:** Main `f305b52974ef72cb0c5ac33b844e590a6f1b9050`; inspected frozen source `34c0418f848a2b5ce5e8d0530210a165d2c9aba8`. The existing writer, settled tools, paid model steps, native Activities and recovery all depend substantially on Play-owned state and authority. The planner therefore recommends keeping writing/execution as cohesive internal folders in Play rather than exposing many private owner functions just to create a package. Developer inspection remains a stronger extraction candidate: existing narrow launch callbacks and preview publisher contract, two own tables, distinct diagnostic access. This is a recommendation, not an accepted change to E2 or formal ratification. Workspace remains open; it may offer a more meaningful boundary. No new runtime package or framework selected.
+
+**Evidence:** Actual source bodies and manifests read; native Temporal sample source and Node package export documentation consulted. An attempted complete bulk import inventory exceeded the connector call limit, so no complete import graph, compiled relocation or runtime proof is claimed. No code, schema, queue or deployment changes. Existing 639 reported unit passes are predecessor evidence only.
+
+**Next:** [Current E3](../../../designs/open/game-domain-decomposition/E3-STORY-PLAY-RECONSTRUCTION.md) §8, E3-02/E3-04: compare workspace and generic Collections ownership, then determine the exact Inspection reads, schemas and preview/designation imports. Complete legacy and source/test map before independent defense and owner ratification; no Claude construction yet.

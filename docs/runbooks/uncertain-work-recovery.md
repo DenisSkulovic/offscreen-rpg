@@ -26,7 +26,7 @@ The database, Temporal history, immutable object bytes and provider receipt reco
 - [Models contract](../../packages/ai/models/CONTRACT.md): provider observation and bounded transport; no blind network retry.
 - [Database infrastructure](../technical/platform/database-infrastructure.md): known rollback versus unknown commit and transaction cleanup.
 - [Temporal infrastructure](../technical/platform/temporal-infrastructure.md) and [Worker](../../apps/worker/README.md): exact execution identity and bounded lifecycle. Graceful probe replacement is not external-effect exactly-once proof.
-- [Document Versioning](../../packages/foundation/document-versioning/CONTRACT.md): verified immutable exact reads and uncertain write reconciliation.
+- [Document Versioning](https://github.com/DenisSkulovic/offscreen-rpg/blob/907db26d5987b5b70ca8cadded2644d4aa0d28fc/packages/foundation/document-versioning/CONTRACT.md): verified immutable exact reads and uncertain write reconciliation.
 
 ## Hold, unknown, or escalate
 

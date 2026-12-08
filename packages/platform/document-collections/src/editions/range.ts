@@ -27,6 +27,39 @@ export function sliceUtf16(
   return { kind: 'ok', text: text.slice(start, end) };
 }
 
+/** The most UTF-16 units one body response carries (at most 96 KiB of UTF-8). */
+export const MAX_WINDOW_UNITS = 32 * 1024;
+
+export type TextWindow =
+  | {
+      readonly kind: 'ok';
+      readonly text: string;
+      readonly start: number;
+      readonly end: number;
+      /** Present exactly when text remains after `end`. */
+      readonly nextStart?: number;
+    }
+  | { readonly kind: 'invalid-range' };
+
+/**
+ * One bounded range of a body. An explicit `end` is exact or refused, never clipped; an
+ * absent one stops at the bound, on a scalar boundary.
+ */
+export function windowUtf16(text: string, start = 0, end?: number): TextWindow {
+  let stop = end ?? Math.min(text.length, start + MAX_WINDOW_UNITS);
+  if (end === undefined && splitsPair(text, stop)) stop -= 1;
+  if (stop - start > MAX_WINDOW_UNITS) return { kind: 'invalid-range' };
+  const slice = sliceUtf16(text, start, stop);
+  if (slice.kind !== 'ok') return slice;
+  return {
+    kind: 'ok',
+    text: slice.text,
+    start,
+    end: stop,
+    ...(stop < text.length ? { nextStart: stop } : {}),
+  };
+}
+
 function splitsPair(text: string, boundary: number): boolean {
   if (boundary <= 0 || boundary >= text.length) return false;
   return (

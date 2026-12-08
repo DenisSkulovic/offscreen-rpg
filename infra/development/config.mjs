@@ -11,13 +11,18 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  linkSync,
+  readFileSync,
   readSync,
   realpathSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
   writeSync,
 } from 'node:fs';
 import process from 'node:process';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   RUNTIME_DIR,
   derivedEnv,
@@ -50,6 +55,7 @@ const ROLE_FILES = {
   redisProbe: '.env.redis.probe',
   redisRuntime: '.env.redis.runtime',
   temporalPorts: '.env.temporal.ports',
+  objectsPorts: '.env.objects.ports',
   observabilityPorts: '.env.observability.ports',
 };
 /** Initial Grafana admin credential: read by Compose and activation validation, never an emitted role. */
@@ -59,7 +65,7 @@ const GRAFANA_ADMIN_KEYS = [
   'GF_SECURITY_ADMIN_PASSWORD',
 ];
 /** Optional services admitted by `setupService`. */
-const SERVICES = ['redis', 'temporal', 'observability'];
+const SERVICES = ['redis', 'temporal', 'objects', 'observability'];
 /** Optional port metadata that a new optional port must not collide with (read-only; a service skips its own file). */
 const OPTIONAL_PORT_FILES = {
   '.env.redis.ports': ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
@@ -76,8 +82,37 @@ const OPTIONAL_PORT_FILES = {
   ],
 };
 const REDIS_DIR = 'redis';
+/** Local scripted story play. `.env.play` present means the whole story set is supplied. */
+const PLAY_FILE = '.env.play';
+const PLAY_KEYS = [
+  'WORKER_HEALTH_PORT',
+  'PAYLOAD_CODEC_KEY',
+  'STORY_QUOTE_KEY',
+  'MODELS_TRANSPORT',
+];
+const PLAY_MODES = new Set(['live', 'scripted']);
+const PLAY_ROUTE_FILE = '.env.play.route.json';
+export const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
+const PLAY_LIVE_BOOTSTRAP_FILE = '.env.play.live-bootstrap.json';
+export { PLAY_LIVE_BOOTSTRAP_FILE as PLAY_LIVE_BOOTSTRAP_RECEIPT_FILE };
+const PLAY_LIVE_ACTIVATION_FILE = '.env.play.live-activation.json';
+export { PLAY_LIVE_ACTIVATION_FILE as PLAY_LIVE_ACTIVATION_RECEIPT_FILE };
+const PLAY_PROVIDER_FILE = '.env.play.provider';
+const PLAY_PROVIDER_KEYS = ['MODELS_API_KEY'];
+const LIVE_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const FUNDING_FILE = '.env.play.funding';
+const FUNDING_KEYS = ['FUNDING_LANE_ID', 'FUNDED_ACCOUNT_IDS'];
+const OBJECTS_FILE = '.env.objects';
+const OBJECTS_KEYS = [
+  'OBJECT_STORAGE_ACCESS_KEY_ID',
+  'OBJECT_STORAGE_SECRET_ACCESS_KEY',
+];
+export const OBJECTS_BUCKET = 'offscreen-dev';
+const PLAY_QUEUE = 'story-play-dev';
+const BUILD_ID = 'dev';
 const REDIS_ACL = 'users.acl';
-const REDIS_CACHE_GRANTS = '~* -@all +get +set +del +ping +client|setinfo';
+const REDIS_CACHE_GRANTS =
+  '~* &story:*:hint -@all +get +set +del +ping +client|setinfo +publish +subscribe +unsubscribe';
 const REDIS_PROBE_GRANTS = '-@all +ping';
 const BASE_ROLES = ['compose', 'postgres', 'api', 'migrate', 'web'];
 const COMPOSE_KEYS = [
@@ -115,8 +150,30 @@ const FILE_KEYS = {
   redisProbe: ['REDISCLI_AUTH'],
   redisRuntime: ['CACHE_REDIS_URL'],
   temporalPorts: ['COMPOSE_PROJECT_NAME', 'TEMPORAL_PORT', 'TEMPORAL_UI_PORT'],
+  objectsPorts: ['COMPOSE_PROJECT_NAME', 'OBJECT_STORAGE_PORT'],
   observabilityPorts: ['COMPOSE_PROJECT_NAME', 'OTLP_PORT', 'GRAFANA_PORT'],
 };
+/**
+ * Local Admin access (`pnpm dev:admin`). Only the active file makes the API start with Admin. The API
+ * reads the same file with packages/domain/admin/src/local-profile.ts, so the two must accept the same
+ * keys and formats.
+ */
+export const ADMIN_FILES = {
+  active: '.env.admin',
+  disabled: '.env.admin.disabled',
+};
+export const ADMIN_DATABASE_ROLE = 'game_admin_allowance';
+const ADMIN_KEYS = [
+  'ADMIN_PROJECT',
+  'ADMIN_USER_ID',
+  'ADMIN_DESIGNATION_ID',
+  'ADMIN_EXPIRES_AT',
+  'ADMIN_DATABASE_URL',
+];
+const LOWERCASE_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const UTC_INSTANT =
+  /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?Z$/;
 const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
@@ -288,6 +345,7 @@ export function setupService(root, service, { port: requested, uiPort } = {}) {
     return setupTemporal(root, compose, requested, uiPort);
   if (service === 'observability')
     return setupObservability(root, compose, requested, uiPort);
+  if (service === 'objects') return setupObjects(root, compose, requested);
   const redisPort = port(requested, 'redis port');
   if ([compose.web, compose.api, compose.pg].includes(redisPort))
     throw new Error('redis port must differ from the base ports');
@@ -339,6 +397,370 @@ export function setupService(root, service, { port: requested, uiPort } = {}) {
     0o600,
   );
   return compose.values.COMPOSE_PROJECT_NAME;
+}
+
+/** Local S3 (SeaweedFS): one port, one generated identity in a private directory. */
+function setupObjects(root, compose, requested) {
+  const objectsPort = port(requested, 'object storage port');
+  const project = compose.values.COMPOSE_PROJECT_NAME;
+  if (
+    [compose.web, compose.api, compose.pg].includes(objectsPort) ||
+    otherOptionalPorts(root, project, ROLE_FILES.objectsPorts).includes(
+      objectsPort,
+    )
+  )
+    throw new Error('object storage port must differ from other ports');
+  const runtimeDir = join(root, RUNTIME_DIR);
+  const dir = join(runtimeDir, 'objects');
+  const portsFile = join(root, ROLE_FILES.objectsPorts);
+  const secretsFile = join(root, OBJECTS_FILE);
+  for (const target of [portsFile, secretsFile, dir]) {
+    if (exists(target))
+      throw new Error(
+        `${target} already exists; setup never overwrites or adopts objects state`,
+      );
+  }
+  if (!exists(runtimeDir)) mkdirSync(runtimeDir, { mode: 0o700 });
+  privateDir(runtimeDir, RUNTIME_DIR);
+  const accessKey = secret();
+  const secretKey = secret();
+  mkdirSync(dir, { mode: 0o700 });
+  chmodSync(dir, 0o700);
+  writeExclusive(
+    join(dir, 's3.json'),
+    `${JSON.stringify({
+      identities: [
+        {
+          name: 'development',
+          credentials: [{ accessKey, secretKey }],
+          actions: ['Admin', 'Read', 'Write', 'List', 'Tagging'],
+        },
+      ],
+    })}\n`,
+    0o444,
+  );
+  writeExclusive(
+    secretsFile,
+    serialize({
+      OBJECT_STORAGE_ACCESS_KEY_ID: accessKey,
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: secretKey,
+    }),
+    0o600,
+  );
+  writeExclusive(
+    portsFile,
+    serialize({
+      COMPOSE_PROJECT_NAME: project,
+      OBJECT_STORAGE_PORT: objectsPort,
+    }),
+    0o600,
+  );
+  return project;
+}
+
+/** Whether this checkout was prepared for scripted story play. */
+export function playConfigured(root) {
+  return exists(join(root, PLAY_FILE));
+}
+
+/** Read the configured story-play transport mode; missing or invalid input refuses. */
+export function readPlayMode(root) {
+  const values = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS]);
+  const mode = values.MODELS_TRANSPORT;
+  if (!PLAY_MODES.has(mode))
+    throw new Error('.env.play: MODELS_TRANSPORT must be live or scripted');
+  return mode;
+}
+
+/** Synthetic funding is scripted-only; call before any database connection. */
+export function assertScriptedPlayFunding(root) {
+  if (!playConfigured(root)) throw new Error('story play is not configured');
+  if (readPlayMode(root) !== 'scripted')
+    throw new Error('synthetic funding is not available in live mode');
+}
+
+/** Private OpenRouter credential for live local worker qualification (read-only lookups). */
+export function readPlayProviderKey(root) {
+  if (!playConfigured(root)) throw new Error('story play is not configured');
+  if (readPlayMode(root) !== 'live')
+    throw new Error('live provider credential requires MODELS_TRANSPORT=live');
+  return readPrivateNamed(root, PLAY_PROVIDER_FILE, [PLAY_PROVIDER_KEYS])
+    .MODELS_API_KEY;
+}
+
+/** Live provisioning requires the owned development checkout in live transport. */
+export function assertLivePlayProvisioning(root) {
+  if (!playConfigured(root)) throw new Error('story play is not configured');
+  if (readPlayMode(root) !== 'live')
+    throw new Error('live provisioning requires MODELS_TRANSPORT=live');
+  if (exists(join(root, FUNDING_FILE)))
+    throw new Error('live mode does not permit synthetic funding metadata');
+  const project = projectName(root);
+  validateIdentity(root, project);
+  readRole(root, 'migrate');
+  return {
+    target: {
+      project,
+      database: DATABASE,
+      role: 'game_migrate',
+    },
+  };
+}
+
+export async function validateLivePlayRoute(root) {
+  const route = readLiveRoute(root);
+  const storyPlay = join(
+    root,
+    'packages/domain/story-play/dist/src/execution/index.js',
+  );
+  const { writerRouteConfigurationSchema, writerAdmissionPolicy } = await import(
+    pathToFileURL(storyPlay).href
+  );
+  const parsed = writerRouteConfigurationSchema.parse(route);
+  if (parsed.transport !== 'live') {
+    throw new Error(`${PLAY_ROUTE_FILE} must declare live transport`);
+  }
+  const policy = writerAdmissionPolicy(parsed);
+  return {
+    route: parsed,
+    priceDigest: policy.initialization.priceDigest,
+  };
+}
+
+export function readLiveBootstrapReceipt(root) {
+  const path = join(root, PLAY_LIVE_BOOTSTRAP_FILE);
+  if (!exists(path)) return undefined;
+  const text = readPrivateFile(path, PLAY_LIVE_BOOTSTRAP_FILE);
+  return JSON.parse(text);
+}
+
+export function writeLiveBootstrapReceipt(root, receipt) {
+  const path = join(root, PLAY_LIVE_BOOTSTRAP_FILE);
+  const text = `${JSON.stringify(receipt, null, 2)}\n`;
+  if (!exists(path)) writeExclusive(path, text, 0o600);
+  else writeFileSync(path, text);
+}
+
+export function writePlayLiveAuthorization(root, authorization) {
+  const path = join(root, PLAY_AUTHORIZATION_FILE);
+  const text = `${JSON.stringify(authorization, null, 2)}\n`;
+  if (!exists(path)) writeExclusive(path, text, 0o600);
+  else writeFileSync(path, text);
+}
+
+export function readPlayLiveAuthorization(root) {
+  const authorization = readPlayAuthorization(root, 'live');
+  if (authorization === undefined) {
+    throw new Error(`${PLAY_AUTHORIZATION_FILE} is missing; run provision-live first`);
+  }
+  return authorization;
+}
+
+export function readLiveActivationReceipt(root) {
+  const path = join(root, PLAY_LIVE_ACTIVATION_FILE);
+  if (!exists(path)) return undefined;
+  const text = readPrivateFile(path, PLAY_LIVE_ACTIVATION_FILE);
+  return JSON.parse(text);
+}
+
+export function writeLiveActivationReceipt(root, receipt) {
+  const path = join(root, PLAY_LIVE_ACTIVATION_FILE);
+  const text = `${JSON.stringify(receipt, null, 2)}\n`;
+  if (!exists(path)) writeExclusive(path, text, 0o600);
+  else writeFileSync(path, text);
+}
+
+function readLiveRoute(root) {
+  const label = PLAY_ROUTE_FILE;
+  let text;
+  try {
+    text = readPrivateFile(join(root, label), label);
+  } catch {
+    throw new Error(`${label} must be a readable private JSON file`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(`${label} must be valid JSON`);
+  }
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    Array.isArray(parsed) ||
+    parsed.endpoint !== LIVE_MODELS_ENDPOINT
+  )
+    throw new Error(
+      `${label} endpoint must be the OpenRouter chat completions URL`,
+    );
+  return parsed;
+}
+
+function readPlayRoute(root, mode) {
+  if (mode === 'scripted')
+    return JSON.parse(
+      readFileSync(new URL('./scripted-route.json', import.meta.url), 'utf8'),
+    );
+  return readLiveRoute(root);
+}
+
+function readPlayAuthorization(root, mode) {
+  const path = join(root, PLAY_AUTHORIZATION_FILE);
+  const present = exists(path);
+  if (mode === 'scripted') {
+    if (present) {
+      throw new Error(
+        `${PLAY_AUTHORIZATION_FILE} is not permitted in scripted mode`,
+      );
+    }
+    return undefined;
+  }
+  if (!present) {
+    return undefined;
+  }
+  const label = PLAY_AUTHORIZATION_FILE;
+  let text;
+  try {
+    text = readPrivateFile(path, label);
+  } catch {
+    throw new Error(`${label} must be a readable private JSON file`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${label} must be valid JSON`);
+  }
+}
+
+/** Creates the story-play secrets once; the redis, temporal and objects services must be configured. */
+export function setupPlay(root, healthPort, transport) {
+  if (!PLAY_MODES.has(transport))
+    throw new Error('transport must be live or scripted');
+  const compose = readCompose(root);
+  const health = port(healthPort, 'worker health port');
+  for (const role of ['redisRuntime', 'temporalPorts', 'objectsPorts'])
+    readRole(root, role);
+  const project = compose.values.COMPOSE_PROJECT_NAME;
+  if (
+    [compose.web, compose.api, compose.pg].includes(health) ||
+    otherOptionalPorts(root, project, PLAY_FILE).includes(health)
+  )
+    throw new Error('worker health port must differ from other ports');
+  writeExclusive(
+    join(root, PLAY_FILE),
+    serialize({
+      WORKER_HEALTH_PORT: health,
+      PAYLOAD_CODEC_KEY: secret(),
+      STORY_QUOTE_KEY: secret(),
+      MODELS_TRANSPORT: transport,
+    }),
+    0o600,
+  );
+  return project;
+}
+
+/** Synthetic funding stays off until this records an explicitly funded account. */
+export function readFunding(root) {
+  if (!exists(join(root, FUNDING_FILE))) return undefined;
+  const values = readPrivateNamed(root, FUNDING_FILE, [FUNDING_KEYS]);
+  return {
+    laneId: values.FUNDING_LANE_ID,
+    accountIds: values.FUNDED_ACCOUNT_IDS.split(','),
+  };
+}
+
+export function writeFunding(root, { laneId, accountIds }) {
+  const text = serialize({
+    FUNDING_LANE_ID: laneId,
+    FUNDED_ACCOUNT_IDS: accountIds.join(','),
+  });
+  const path = join(root, FUNDING_FILE);
+  if (!exists(path)) return writeExclusive(path, text, 0o600);
+  writeFileSync(path, text);
+}
+
+/** The story settings the API and Worker must agree on; every value is derived from role files. */
+function playShared(root) {
+  const compose = readCompose(root);
+  const play = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS]);
+  const mode = readPlayMode(root);
+  if (mode === 'live' && exists(join(root, FUNDING_FILE)))
+    throw new Error('live mode does not permit synthetic funding metadata');
+  const temporal = readRole(root, 'temporalPorts');
+  const objects = readRole(root, 'objectsPorts');
+  const keys = readPrivateNamed(root, OBJECTS_FILE, [OBJECTS_KEYS]);
+  const funding = mode === 'scripted' ? readFunding(root) : undefined;
+  const route = readPlayRoute(root, mode);
+  const authorization = readPlayAuthorization(root, mode);
+  return {
+    play,
+    mode,
+    env: {
+      OFFSCREEN_DEPLOYMENT: 'development-poc',
+      REDIS_URL: readRole(root, 'redisRuntime').CACHE_REDIS_URL,
+      TEMPORAL_ADDRESS: `127.0.0.1:${temporal.TEMPORAL_PORT}`,
+      TEMPORAL_NAMESPACE: compose.values.COMPOSE_PROJECT_NAME,
+      TEMPORAL_TASK_QUEUE: PLAY_QUEUE,
+      PAYLOAD_CODEC_KEYS: JSON.stringify({
+        current: { id: 'dev', key: play.PAYLOAD_CODEC_KEY },
+        previous: [],
+      }),
+      WRITER_ROUTE: JSON.stringify(route),
+      OBJECT_STORAGE_BUCKET: OBJECTS_BUCKET,
+      OBJECT_STORAGE_REGION: 'us-east-1',
+      OBJECT_STORAGE_ENDPOINT: `http://127.0.0.1:${objects.OBJECT_STORAGE_PORT}`,
+      OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
+      AWS_ACCESS_KEY_ID: keys.OBJECT_STORAGE_ACCESS_KEY_ID,
+      AWS_SECRET_ACCESS_KEY: keys.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+      MODELS_TRANSPORT: mode,
+      ...(funding && {
+        STORY_SYNTHETIC_FUNDING: 'enabled',
+        STORY_SYNTHETIC_FUNDING_ACCOUNTS: funding.accountIds.join(','),
+      }),
+      ...(authorization !== undefined && {
+        STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization),
+      }),
+    },
+  };
+}
+
+function playApi(root) {
+  const { play, env } = playShared(root);
+  return {
+    ...env,
+    OFFSCREEN_STORY_ARCHIVE: 'unfiltered-poc',
+    STORY_QUOTE_TTL: '600',
+    STORY_QUOTE_KEYS: JSON.stringify({
+      current: { kid: 'dev', key: play.STORY_QUOTE_KEY },
+      previous: [],
+    }),
+    STARTER_CONTENT_DIR: join(realpathSync(root), 'content/starter'),
+  };
+}
+
+function playWorker(root) {
+  const { play, mode, env } = playShared(root);
+  const worker = {
+    ...env,
+    NODE_ENV: 'development',
+    DATABASE_URL: readRole(root, 'api').DATABASE_URL,
+    DB_POOL_MAX: '4',
+    OTEL_SDK_DISABLED: 'true',
+    WORKER_ROLE: 'story-play',
+    WORKER_DEPLOYMENT_NAME: PLAY_QUEUE,
+    WORKER_BUILD_ID: BUILD_ID,
+    HEALTH_HOST: '127.0.0.1',
+    HEALTH_PORT: play.WORKER_HEALTH_PORT,
+  };
+  if (mode === 'scripted')
+    return {
+      ...worker,
+      MODELS_SCRIPT_MODULE: join(
+        realpathSync(root),
+        'infra/development/scripted-model.mjs',
+      ),
+    };
+  return { ...worker, MODELS_API_KEY: readPlayProviderKey(root) };
 }
 
 /** Temporal dev server metadata: two distinct ports, no secret material, exclusive create. */
@@ -699,6 +1121,13 @@ export function readRole(root, role) {
   }
   if (role.startsWith('redis')) validateRedisRole(root, role, values, compose);
   if (role === 'temporalPorts') validateTemporalRole(values, compose);
+  if (
+    role === 'objectsPorts' &&
+    values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME
+  )
+    throw new Error(
+      `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+    );
   if (role === 'observabilityPorts') validateObservabilityRole(values, compose);
   if (role === 'postgres') {
     if (
@@ -771,6 +1200,109 @@ const OBSERVABILITY_PROJECTIONS = {
   },
 };
 
+/** Which Admin profile file this checkout has: 'active', 'disabled' or neither (undefined). */
+export function findAdminProfile(root) {
+  const found = Object.keys(ADMIN_FILES).filter((state) =>
+    exists(join(root, ADMIN_FILES[state])),
+  );
+  if (found.length > 1)
+    throw new Error(
+      `${ADMIN_FILES.active} and ${ADMIN_FILES.disabled} both exist; keep only the right one`,
+    );
+  return found[0];
+}
+
+export function adminDatabaseUrl(root, password) {
+  return uri(ADMIN_DATABASE_ROLE, password, readCompose(root).pg);
+}
+
+/** The user ID is written as it is, never escaped, so unusual characters are refused. */
+export function assertAdminUserId(userId) {
+  if (
+    !/^[^\s"'`$#\\\p{Cc}]+$/u.test(userId) ||
+    Buffer.byteLength(userId, 'utf8') > 256
+  )
+    throw new Error('this user ID cannot be written to the Admin profile');
+}
+
+function isUtcInstant(value) {
+  const date = UTC_INSTANT.exec(value)?.[1];
+  const midnight = new Date(`${date}T00:00:00Z`);
+  // Rejects days that do not exist, such as 30 February.
+  return (
+    !Number.isNaN(midnight.getTime()) && midnight.toISOString().startsWith(date)
+  );
+}
+
+/** Read and fully check one Admin profile file. Error messages carry no values. */
+export function readAdminProfile(root, state) {
+  const name = ADMIN_FILES[state];
+  const compose = readCompose(root);
+  const values = readPrivateNamed(root, name, [ADMIN_KEYS]);
+  if ((lstatSync(join(root, name)).mode & 0o777) !== 0o600)
+    throw new Error(`${name} must have mode 0600`);
+  if (values.ADMIN_PROJECT !== compose.values.COMPOSE_PROJECT_NAME)
+    throw new Error(`${name} belongs to another checkout`);
+  assertAdminUserId(values.ADMIN_USER_ID);
+  if (!LOWERCASE_UUID.test(values.ADMIN_DESIGNATION_ID))
+    throw new Error(`${name}: ADMIN_DESIGNATION_ID is malformed`);
+  if (!isUtcInstant(values.ADMIN_EXPIRES_AT))
+    throw new Error(`${name}: ADMIN_EXPIRES_AT is malformed`);
+  const password = values.ADMIN_DATABASE_URL.split(/[:@]/)[2] ?? '';
+  if (
+    !SECRET.test(password) ||
+    values.ADMIN_DATABASE_URL !== adminDatabaseUrl(root, password)
+  )
+    throw new Error(`${name}: ADMIN_DATABASE_URL does not match this checkout`);
+  return {
+    userId: values.ADMIN_USER_ID,
+    designationId: values.ADMIN_DESIGNATION_ID,
+    expiresAt: values.ADMIN_EXPIRES_AT,
+    databaseUrl: values.ADMIN_DATABASE_URL,
+  };
+}
+
+/** Writes the whole profile to a new private file next to the real ones. */
+function writeTemporaryAdminProfile(root, profile) {
+  const path = join(root, `${ADMIN_FILES.active}.${secret()}.tmp`);
+  writeExclusive(
+    path,
+    serialize({
+      ADMIN_PROJECT: projectName(root),
+      ADMIN_USER_ID: profile.userId,
+      ADMIN_DESIGNATION_ID: profile.designationId,
+      ADMIN_EXPIRES_AT: profile.expiresAt,
+      ADMIN_DATABASE_URL: profile.databaseUrl,
+    }),
+    0o600,
+  );
+  return path;
+}
+
+/** First activation: refuses if an active profile appeared in the meantime. */
+export function createAdminProfile(root, profile) {
+  const temporary = writeTemporaryAdminProfile(root, profile);
+  try {
+    linkSync(temporary, join(root, ADMIN_FILES.active));
+  } finally {
+    unlinkSync(temporary);
+  }
+}
+
+/** Renewal: the caller has already checked that the existing file is the same user's. */
+export function replaceAdminProfile(root, state, profile) {
+  renameSync(
+    writeTemporaryAdminProfile(root, profile),
+    join(root, ADMIN_FILES[state]),
+  );
+}
+
+/** Enable or disable by renaming, without ever overwriting the destination. */
+export function moveAdminProfile(root, from, to) {
+  linkSync(join(root, ADMIN_FILES[from]), join(root, ADMIN_FILES[to]));
+  unlinkSync(join(root, ADMIN_FILES[from]));
+}
+
 function frame(entries) {
   return `${entries.map(([key, value]) => `${key}=${value}\0`).join('')}${SENTINEL}\0`;
 }
@@ -783,6 +1315,15 @@ export function emit(root, role, { admit = false } = {}) {
   if (Object.hasOwn(OBSERVABILITY_PROJECTIONS, role)) {
     if (admit) throw new Error(`${role} takes no admit action`);
     return frame(Object.entries(OBSERVABILITY_PROJECTIONS[role](root)));
+  }
+  if (role === 'worker') return frame(Object.entries(playWorker(root)));
+  // Only `api-start` asks for this, and only the Admin password leaves the profile this way.
+  if (role === 'admin') {
+    if (admit) throw new Error(`${role} takes no admit action`);
+    if (findAdminProfile(root) !== 'active')
+      throw new Error('local Admin access is not active');
+    const { databaseUrl } = readAdminProfile(root, 'active');
+    return frame([['ADMIN_DATABASE_URL', databaseUrl]]);
   }
   const values = readRole(root, role);
   if (role.startsWith('redis')) {
@@ -824,6 +1365,8 @@ export function emit(root, role, { admit = false } = {}) {
     });
     entries = [...entries, ...Object.entries(derivedEnv(root, role))];
   }
+  if (role === 'api' && playConfigured(root))
+    entries = [...entries, ...Object.entries(playApi(root))];
   return frame(entries);
 }
 
@@ -891,6 +1434,36 @@ if (invoked) {
       process.stdout.write(
         `Created observability configuration for project ${project}.\n`,
       );
+    } else if (
+      command === 'setup-service' &&
+      args.length === 2 &&
+      args[0] === 'objects'
+    ) {
+      const project = setupService(root, 'objects', { port: args[1] });
+      console.log(
+        `Created object storage configuration for project ${project}.`,
+      );
+    } else if (command === 'setup-play' && args.length === 2) {
+      if (playConfigured(root)) {
+        if (readPlayMode(root) !== args[1])
+          throw new Error(
+            '.env.play is already configured with a different transport mode',
+          );
+        console.log('Story play is already configured.');
+      } else
+        console.log(
+          `Created story play configuration for ${setupPlay(root, args[0], args[1])}.`,
+        );
+    } else if (command === 'assert-play-mode' && args.length === 1) {
+      if (!PLAY_MODES.has(args[0]))
+        throw new Error('expected mode must be live or scripted');
+      if (!playConfigured(root))
+        throw new Error('story play is not configured');
+      const actual = readPlayMode(root);
+      if (actual !== args[0])
+        throw new Error(
+          `configured story play mode is ${actual}, not ${args[0]}`,
+        );
     } else if (command === 'host-identity' && args.length === 0) {
       const project = initializeHostIdentity(root);
       console.log(`Initialized host identity for project ${project}.`);
@@ -904,7 +1477,7 @@ if (invoked) {
       process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts> [admit] | emit <observabilityPorts|observabilityActivation|observabilityClient>',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> <live|scripted> | assert-play-mode <live|scripted> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient>',
       );
     }
   } catch (error) {

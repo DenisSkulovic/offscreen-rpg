@@ -1,12 +1,10 @@
 # W6-08 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with Wave V on main, and W6-01, W6-02, W6-03, W6-06 and W6-07 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Base:** latest main with Wave V and W6-01/02/03 joined; T01 owner-tag source is present on the target. T02 and independent T03/T04 do not wait for W6-06/07. Record SHA and consumed producer outputs at dispatch.
+- **State:** T01 and T02 done. The released part of T03 (browser-safe `./schemas`, member Stories list, publication reads) is done at unit scope; its SQL paging and content refusals are native and NOT RUN. `StoryView`, Home, launch and command shapes bind W6-06 outputs. The released part of T04 is done at unit scope; a real Redis drop and restart is NOT RUN, and the phase projection (`ReadPlayerPhase`) is unbound. `readHome`, `listStories`, `readStoryView`, their DTOs and `readPlayerPhase` are done at unit scope. Quote, launch and command request schemas are in `./schemas`, except the launch selection. **Selected task:** none; T05 waits for `startAdmitted`. **For T06:** `invalid-cursor` maps to 400 and `not-available` to 404.
 - **Contract owners:** [FSX §4–§6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract), [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/app.module.ts`, `config/env.schema.ts`, every package `package.json` exports, and the lockfile (custodian).
-- **DAG:** T01 ∥ T02 ∥ T03 ∥ T04 → T05 → T06 → T07.
-  - T01 needs only main, so it can start before Wave V merges.
-  - T02–T04 write disjoint packages.
+- **DAG (source):** T01 ∥ T02 ∥ T03 ∥ T04; T05 consumes T01/T02/T03 and actual command/start exports; T06 consumes T01/T02/T03/T04, with final module registration after the T05 composition root exists; T07 after T05/T06. T02–T04 independent source is released now, without waiting for W6-06/07. T03/T04 final projections and T05/T06 executable wiring wait for their actual outputs. Serialize `app.module.ts`, env, refusal table, exports and lockfile, not the independent tasks.
 - **Controller shape (every route):** `@UseGuards(AuthGuard, OwnerTagGuard)` → `StandardSchemaValidationPipe(<owner ./schemas>)` → one package call → map the typed result.
   - An expected refusal throws a domain refusal that the global filter maps through the code table (T02).
   - No `try/catch` business logic, SQL or transaction in a controller.
@@ -24,7 +22,7 @@
   - [HTTP canon](../../../../../docs/technical/platform/http-api-and-client-contracts.md#session-incarnation-selected-not-implemented);
   - `session.ts:21–45`, `config.ts:22–37`, `auth.guard.ts:20–40`, `identity.controller.ts`.
 - **Algorithm:**
-  - `deriveOwnerTagKey(secret)` = HKDF-SHA-256(`BETTER_AUTH_SECRET`, salt empty, info `offscreen.owner-tag.v1`, 32 bytes), computed once in `readAuthConfig`.
+  - `deriveOwnerTagKey(secret)` = HKDF-SHA-256(`BETTER_AUTH_SECRET`, salt empty, info `offscreen.owner-tag.v1`, 32 bytes), computed once per auth instance in `createAuth` and held as `auth.ownerTagKey`, never in `AuthConfig`, so a logged or serialized config cannot leak it.
   - `deriveOwnerTag(key, userId, sessionId)` = `"v1.player." + hex(HMAC-SHA-256(key, "v1|player|" + userId + "|" + sessionId))`.
   - `resolveSession` keeps `session.session.id` long enough to derive the tag. `currentUserSchema` gains `ownerTag` (regex `^v1\.player\.[0-9a-f]{64}$`), and the native session id is still never returned.
   - `checkOwnerTag(headerValues, expected)` returns `missing | malformed | changed | ok`. It returns `malformed` for more than one header value or a comma-joined value. The comparison uses `timingSafeEqual` on equal-length buffers.
@@ -41,8 +39,9 @@
   - The guard runs before the controller, proven with a spy controller that counts calls.
 - **Stop:** Better Auth does not expose `session.id` on `getSession`.
 
-## T02 | HTTP host infrastructure | PLANNER-READY
+## T02 | HTTP host infrastructure | DONE
 
+- **Release:** now. Implement actual parser/config/filter/refusal infrastructure from FSX. Complete `satisfies Record<RefusalCode, number>` against actual producer exports before join; no placeholder union or weakened exhaustive table.
 - **Depth:** PATCH.
 - **May write:**
   - `apps/api/src/config/env.schema.ts`;
@@ -70,9 +69,11 @@
   - A request without a cookie gets 401 before the body is parsed.
   - Every table code maps to its status.
 - **Stop:** Express 5 re-parses an already parsed body.
+- **Left for later tasks:** story settings are `readStoryConfig`, which T05 calls from `server.ts` (add it to T05's paths); the same change needs the development environment generator and `turbo.json` to supply `STORY_QUOTE_KEYS`, `REDIS_URL`, `STARTER_CONTENT_DIR` and the Temporal values. Refusal-table exhaustiveness over package refusal unions is checked at integration, when such unions exist. `AuthorityDenied` is matched by name until the API depends on `@offscreen/stories`. `STORY_QUOTE_KEYS` carries unpadded base64url keys of at least 32 bytes.
 
 ## T03 | Player read projections | PLANNER-READY
 
+- **Release:** now for the owning browser-safe DTOs, `listMemberStories` and publication/Journal reads. Final pending-launch and StoryView action projections consume actual W6-06 status/eligibility; phase projection consumes actual W6-07 state. Publish stable committed DTO source for W6-09 consumption without claiming the HTTP route is joined.
 - **Depth:** high: the coherent snapshot and the concealment rules.
 - **May write:**
   - `packages/domain/stories/src/stories/list.ts` with its export and unit test;
@@ -105,11 +106,20 @@
   - A foreign story gives the same refusal as a missing one.
   - The foundation never appears in the list.
   - A schema test rejects every field outside the FSX DTOs.
-- **Stop:** a W6-06 status read does not expose the retry or opening-block eligibility.
+- **Stop (affected projection only):** a W6-06 status read does not expose the retry or opening-block eligibility. Continue DTO/list/publication portions; do not fabricate eligibility.
 - **Test (additional):** an erased head paragraph gives 503 `content_unavailable`, a `busy` body gives 503 with `Retry-After`.
+
+- **Done (views):** DTOs in `./schemas`; `activeOperation` is null for work with no command receipt (initialization, auto-advanced opening) and for another member's operation; `safeProgress` has no source and is omitted; `researching` is never emitted. Home lists at most 50 launches by launch id with `moreLaunches`.
+- **For T07 (native):** `readStoryView` takes the member row `FOR SHARE` inside REPEATABLE READ, so a concurrent capability change can raise 40001, which nothing retries; `readCurrentParticipant` is the lock-free check written for such snapshots. Prove it or change it. All new read SQL is NOT RUN.
+- **From the W6-06 review (Medium):** a duplicate command can be refused `transaction_failed` while the original commits; HTTP answers "check status", never a definitive non-admission. Status reads of failed attempts take the global finance lock; rate-limit those routes.
+
+- **Planner decision, launch selection in the browser:** the selection schemas depend on pure definitions inside `@offscreen/stories` and `@offscreen/storyteller`, and `./schemas` may import only zod. Until a browser-safe home for them exists, `echoedSelectionSchema` checks only `kind` and the server validates the whole selection; there is no browser schema for the launch-quote request.
+- **Required by the web (W6-09 T05):** map the head-check reasons to the FSX codes, in particular a stale choice to `decision_superseded`, and give `quote_invalid` and the other composer codes a table entry. The web treats any code outside its closed pre-admission list as ambiguous.
+- **For T05:** the Problem Details filter must also send `certainAfter` on `launch_unknown`; strip `status: 'quoted'` from quote responses; command purposes are `decision | opening-start | retry` with no `consent` field, which FSX §4 words differently.
 
 ## T04 | Player progress stream | PLANNER-READY
 
+- **Release:** now for subscriber, hints, stream mechanics and isolated fixtures. Bind authoritative phase reads only when actual admitted/attempt/publication state contracts are available.
 - **Depth:** high: ordering, reconnect and bounded buffers.
 - **May write:**
   - `packages/foundation/cache/src/subscriber.ts` with its export and test;
@@ -141,10 +151,12 @@
   - The payload never contains anything except the phase enum.
 - **Stop:** the cache package's client cannot `duplicate()` with overridden options.
 
+- **Done:** `createSubscriber` (build its base client from the subscriber ACL user URL); `./progress` exports the hint publisher and `openPlayerStream`; the browser-safe event and phase schemas are in `./schemas`. Phase values `preparing`, `writing`, `researching`, `awaiting_publication`, `held`, `failed`, `completed` name the LWP §2 list. A hint always emits the phase, as the refetch prompt; a heartbeat emits it only when the unsent revision changes.
+
 ## T05 | Command and quote controllers | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T01, T02, T03.
+- **Requires:** T01, T02, canonical T03 schemas and actual W6-06 quote/command/status and W6-07 `startAdmitted` exports for executable command wiring.
 - **May write:**
   - `apps/api/src/modules/story-play/{story-play.module.ts,commands.controller.ts,quotes.controller.ts}`;
   - `apps/api/src/app.module.ts`;
@@ -170,7 +182,7 @@
 ## T06 | Read and stream controllers | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T03, T04, T05.
+- **Requires:** T01/T02 and actual T03/T04 read/stream interfaces for controller source. T05 composition root for final shared registration only.
 - **May write:**
   - `apps/api/src/modules/stories/{stories.module.ts,stories.controller.ts,catalogue.controller.ts}`;
   - `apps/api/src/modules/story-play/{reads.controller.ts,events.controller.ts}`;
@@ -203,10 +215,20 @@
   - `?owner=` never appears in a log line.
 - **Stop:** none.
 
+- **T05/T06 source built (unit scope):** story, quote, command, read, catalogue and event-stream routes; commands call `startAdmitted` over a Temporal client with the Worker's data converter. The story settings (`STORY_QUOTE_KEYS`, `STORY_QUOTE_TTL`, `REDIS_URL`, `STARTER_CONTENT_DIR`, `TEMPORAL_*`, `PAYLOAD_CODEC_KEYS`, `WRITER_ROUTE`, `OBJECT_STORAGE_*`) are optional as a whole: with none set the API boots and quote, command, event-stream, launch-status and starter routes answer 503 `unavailable`; a partial set fails startup. The development env generator, chart and release env shim do not supply them. Success-path stream tests, rate limits, a real Temporal start and all SQL are deferred.
+- **Open (planner):** no funding provider exists, so the package refuses every funded admission; quotes are still issued. `PAYLOAD_CODEC_KEYS`, `WRITER_ROUTE` and `OBJECT_STORAGE_*` parsing is duplicated from the Worker host and needs one owner. Catalogue response shapes are this Change's and have no browser schemas.
+- **For W6-09:** add `quote_invalid`, `invalid_selection`, `copy_first`, `premise_too_long` and `too_many_references` to the web's pre-admission codes.
+
 ## T07 | Native API suite | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T05, T06.
+- **Requires:** T05/T06 and the actual admission and execution source on main for native execution; fixture/test authorship may overlap against stable contracts.
 - **May write:** `apps/api/test/integration/first-story-http.test.mjs`; `apps/api/package.json` script `test:integration`.
 - **Algorithm:** boot the real Nest app over a disposable PostgreSQL 18 (`DB_TEST_ADMIN_URL`), a disposable Redis, a local Temporal dev server and the W6-05 scripted transport. Run the [PROOF G02](PROOF.md#g02-cases) cases.
 - **Stop:** any case needs a live provider, a shared namespace or a shared Redis.
+- **Native PASS (2026-12-07):** `apps/api/test/integration/first-story-http.test.mjs`, 8 of 8 on the real app, PostgreSQL 18.7, Redis, a Temporal dev server and a scripted transport with test-injected funding: owner tag, body bounds, launch replay and lost acknowledgement, reads and concealment, decision, retry, stream and revocation.
+- **Fixed, for review (authorization):** the story view returned 500 when a member row changed during the read (`FOR SHARE` under REPEATABLE READ). It now reads membership without the lock, as this card allowed, so a revocation committing mid-request is not awaited by that one response. Other callers keep the lock.
+- **NOT RUN:** opening-start and hold; prepared launch; erased, corrupt or busy content; multi-story paging; catalogue routes; reconciler after a failed start; Redis loss; the deployed database role and real sign-in. A command quote is still issued for a spent head; only the PUT refuses it.
+- **Test-only synthetic funding (owner-approved 2026-12-07):** `STORY_SYNTHETIC_FUNDING=enabled` with `STORY_SYNTHETIC_FUNDING_ACCOUNTS` (explicit Usage account ids), only with `development-poc` and `MODELS_TRANSPORT=scripted`, in API and Worker; the provider answers only the funding question and reads or writes nothing. Accounts, lanes and policies are provisioned only through Usage admin commands. **NOT RUN:** dispatch and settlement end to end under it; a database lane that is not `synthetic_only` (pure rule tested); the API cannot see the Worker's transport, so a Worker without the provider refuses at dispatch by source reading only.
+- **Concurrent revocation PASS (2026-12-07):** `packages/domain/story-play/test/integration/story-view-revocation.integration.ts`, 2 of 2 on PostgreSQL 18. A revocation commits while a view is held, the held view answers from its snapshot, and later requests are denied like a missing story (domain level). Admission, quote, publication, inspection, step authorization, retrieval effects, Journal reads and the player stream keep the locking check (source). The writer's `search_documents` is lock-free and records no effect, as WVW-07 "Read fence" specifies; the next step authorization denies a revoked member.
+- **Independent review of synthetic funding (2026-12-07): no Critical or High;** a live worker cannot start with it and holds no other funding provider. **Before any live funding provider exists (owned by that activation):** nothing in the data separates synthetic from real accounts or lanes beyond the configured id list; settlement uses the scripted evidence source whatever the transport; scripted mode accepts a model API key and runs the configured script module.

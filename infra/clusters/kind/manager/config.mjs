@@ -5,26 +5,17 @@ import { fileURLToPath } from 'node:url';
 const MANAGER_ROOT = dirname(fileURLToPath(import.meta.url));
 const KIND_ROOT = join(MANAGER_ROOT, '..');
 
-/** @typedef {'dev' | 'release'} KindProfileId */
+/** @typedef {'release'} KindProfileId */
 
 export const RELEASE_API_PORT = 6443;
-export const DEV_API_PORT_RANGE = Object.freeze({ start: 24443, end: 24543 });
 export const LOOPBACK_API_ADDRESS = '127.0.0.1';
 
 const PROFILE_HOME = Object.freeze({
-  dev: Object.freeze({
-    id: 'dev',
-    clusterName: 'offscreen-dev',
-    contextName: 'kind-offscreen-dev',
-    kindYamlRel: 'dev/kind.yaml',
-    requireApiServerPort: false,
-  }),
   release: Object.freeze({
     id: 'release',
     clusterName: 'offscreen-release',
     contextName: 'kind-offscreen-release',
     kindYamlRel: 'release/kind.yaml',
-    requireApiServerPort: true,
   }),
 });
 
@@ -155,12 +146,8 @@ export function parseKindTopology(text, profileId) {
   }
 
   const portCount = networkingCounts.get('apiServerPort') ?? 0;
-  if (home.requireApiServerPort) {
-    if (portCount !== 1 || apiServerPort == null) {
-      throw new Error('release profile requires exactly one apiServerPort');
-    }
-  } else if (portCount !== 0) {
-    throw new Error('dev profile must not declare apiServerPort in committed kind.yaml');
+  if (portCount !== 1 || apiServerPort == null) {
+    throw new Error('release profile requires exactly one apiServerPort');
   }
 
   if (nodes.length === 0) {
@@ -175,7 +162,7 @@ export function parseKindTopology(text, profileId) {
 
   return {
     apiServerAddress,
-    apiServerPort: home.requireApiServerPort ? apiServerPort : null,
+    apiServerPort,
     nodes,
     nodeCount: nodes.length,
     nodeImage: primaryImage,
@@ -232,7 +219,6 @@ export function readKindProfile(profileId) {
     contextName: home.contextName,
     kindYamlPath,
     kindYamlText,
-    devApiPortRange: profileId === 'dev' ? DEV_API_PORT_RANGE : null,
     ...topology,
   };
 }
@@ -242,36 +228,8 @@ export function readKindProfile(profileId) {
  * @param {number} port
  */
 export function renderKindConfig(profile, port) {
-  if (profile.id === 'release') {
-    if (port !== RELEASE_API_PORT) {
-      throw new Error(`release kind config requires apiServerPort ${RELEASE_API_PORT}`);
-    }
-    return profile.kindYamlText.endsWith('\n') ? profile.kindYamlText : `${profile.kindYamlText}\n`;
+  if (port !== RELEASE_API_PORT) {
+    throw new Error(`release kind config requires apiServerPort ${RELEASE_API_PORT}`);
   }
-
-  if (!Number.isInteger(port) || port === RELEASE_API_PORT || port < 1 || port > 65535) {
-    throw new Error(`dev API port ${port} is not a non-release loopback port`);
-  }
-  if (port < DEV_API_PORT_RANGE.start || port > DEV_API_PORT_RANGE.end) {
-    throw new Error(`dev API port ${port} is outside ${DEV_API_PORT_RANGE.start}-${DEV_API_PORT_RANGE.end}`);
-  }
-
-  const lines = profile.kindYamlText.split('\n');
-  const rendered = [];
-  let injected = false;
-  let addressFound = false;
-  for (const line of lines) {
-    rendered.push(line);
-    if (/^\s*apiServerAddress:/.test(line)) {
-      if (addressFound) throw new Error('kind config has duplicate apiServerAddress lines');
-      addressFound = true;
-      rendered.push(`  apiServerPort: ${port}`);
-      injected = true;
-    }
-  }
-  if (!addressFound || !injected) {
-    throw new Error('kind config is missing a unique apiServerAddress line');
-  }
-  const text = rendered.join('\n');
-  return text.endsWith('\n') ? text : `${text}\n`;
+  return profile.kindYamlText.endsWith('\n') ? profile.kindYamlText : `${profile.kindYamlText}\n`;
 }

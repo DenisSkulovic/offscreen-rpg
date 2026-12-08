@@ -8,7 +8,7 @@ There are three environments. Two have a supported route today; the third is own
 | **Deployment testing** | One disposable one-node Kind cluster `kind-offscreen-test` that rehearses the application release path (native CloudNativePG, Gateway, plain Helm chart, explicit migration Job). A narrow slice, not the whole release environment. | Source only; native NOT RUN |
 | **Release** | **Owner intent (2026-12-07):** a Kind cluster that runs the whole infrastructure the way a real company would run it, with observability retained outside the cluster's failure domain so evidence survives losing the cluster. | **Intent only.** Not designed or ratified: see [release environment](../work/designs/backlog/release-environment/README.md). Today's source for it is the previous release estate below |
 
-**What "legacy", "recovery-only" and "retire candidate" mean on these pages.** They describe a *previous implementation or an instance that exists on a workstation*, never a decision that the capability is abandoned. Only the Tilt/Kind development slots (`kind-offscreen-dev`) are retired as a capability. The previous release estate (`kind-offscreen-release` and the installers under `infra/platform/*`, `infra/environments` and `infra/clusters/kind`) is the earlier implementation of the release environment; it stays until a release design converges and each piece is replaced or confirmed unnecessary. It is not evidence that those components are unwanted.
+**What "legacy", "recovery-only" and "retire candidate" mean on these pages.** They describe a *previous implementation or an instance that exists on a workstation*, never a decision that the capability is abandoned. The previous release estate (`kind-offscreen-release` and the installers under `infra/platform/*`, `infra/environments` and `infra/clusters/kind`) is the earlier implementation of the release environment; it stays until a release design converges and each piece is replaced or confirmed unnecessary. It is not evidence that those components are unwanted.
 
 ## Start here
 
@@ -41,17 +41,17 @@ Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/runbooks/fresh
 
 ## Recovery-only navigation
 
-The retired Tilt development slots and the previous release estate may still exist on a workstation (see the definition of "legacy" above). These commands stay reachable only to inspect or stop what already exists. Retained access grants no permission to mutate; nothing here deletes clusters, volumes, images or data.
+The previous release estate may still exist on a workstation (see the definition of "legacy" above). These commands stay reachable only to inspect or stop what already exists. Retained access grants no permission to mutate; nothing here deletes clusters, volumes, images or data.
 
-- **Read-only:** `pnpm offscreen status`, `pnpm offscreen cluster list|status`, `pnpm offscreen platform status <env>`, `pnpm infra:status --env <env>`, `pnpm offscreen release status`, `pnpm stack:status`, `pnpm infra:verify --suite source|diagnostic`, `pnpm infra:render`.
+- **Read-only:** `pnpm offscreen status`, `pnpm offscreen cluster list|status`, `pnpm offscreen platform status release`, `pnpm infra:status --env release`, `pnpm offscreen release status`, `pnpm stack:status`, `pnpm infra:verify --suite source|diagnostic`, `pnpm infra:render`.
 - **Owned stop, existing allowlists only:** `pnpm stack:down` (the same as `pnpm offscreen release down`; removes the owned application allowlist, never cluster nodes). Nothing deletes clusters, volumes, images or data.
-- **Refused:** `node scripts/repo-tools/stack.mjs up|reset` are rejected before any observation (exit 2); `pnpm offscreen release up` is no longer a route; `tilt up` has no Tiltfile. The root scripts `dev:new`, `dev:reserve`, `dev:attach`, `stack:up` and `stack:reset` no longer exist.
+- **Refused:** `node scripts/repo-tools/stack.mjs up|reset` are rejected before any observation (exit 2); `pnpm offscreen release up` is no longer a route. The root scripts `stack:up` and `stack:reset` do not exist.
 - **Exposed but not supported:** component installers remain exposed but are not ordinary operations until their B2 groups: `pnpm infra:postgres ensure` and `pnpm offscreen postgres ensure`, `node infra/platform/<service>/install.mjs`, `infra/platform/*/install.sh`, `infra/clusters/kind/release/up.sh` and `pnpm infra:repair`.
 
-The former navigation page, with the November slot and release-lab layout, is at [the planning-base revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a23a33037b8d5906a6ca857305ff316bca10c31/infra/README.md).
+The former navigation page, with the November layout, is at [the planning-base revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a23a33037b8d5906a6ca857305ff316bca10c31/infra/README.md).
 
 ## Evidence
 
-- DEV-D01-08 desktop bind identity: partial native receipt in [its Change](../work/changes/archive/2026-12/other/2026-12-05--dev-d01-08-desktop-bind-identity/CHANGE.md); the Redis stop exited 1 and watcher and credential-rewrite proof are incomplete.
-- INFRA-D01 E1: source-only register in [REGISTER.md](../work/changes/archive/2026-12/application-deployment/REGISTER.md); native test-cluster, image, migration and rollout proof is NOT RUN.
+- DEV-D01-08 desktop bind identity: partial native receipt in [its Change](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-05--dev-d01-08-desktop-bind-identity/CHANGE.md); the Redis stop exited 1 and watcher and credential-rewrite proof are incomplete.
+- INFRA-D01 E1: source-only register in [REGISTER.md](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/application-deployment/REGISTER.md); native test-cluster, image, migration and rollout proof is NOT RUN.
 - Actual coverage: [STATUS](../STATUS.md). No page here is a qualification claim.

@@ -24,17 +24,40 @@ import {
   createStorySchema,
   saveConfigurationSchema,
 } from '../../src/stories/schemas.js';
+import { createStoryInTransaction } from '../../src/stories/create-story.js';
+import {
+  capturedOrigin,
+  capturedSettings,
+} from '../../src/configuration/capture.js';
 
+function everywhere<L extends string>(level: L) {
+  return {
+    characters: level,
+    places: level,
+    groups: level,
+    worldElements: level,
+    history: level,
+  };
+}
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const pin = { profileId: uuid(1), revisionId: uuid(2) };
 const ref = (n: number) => ({ collectionId: uuid(10 + n), edition: 0 });
+const savedSettings = {
+  overrides: {},
+  invention: everywhere('broad'),
+  inventionPreset: 'open-world' as const,
+};
 const base = {
   operationId: 'key-1',
   title: 'A story',
   profilePin: pin,
   direction: 'go',
   references: [] as unknown[],
+  creativeSettings: {
+    ...savedSettings,
+    inventionCeiling: everywhere('broad'),
+  },
 };
 
 test('create input: at most four references', () => {
@@ -85,6 +108,7 @@ test('strict schemas reject client alias and alreadyAdopted', () => {
       expectedRevision: 1,
       key: 'k',
       direction: '',
+      creativeSettings: savedSettings,
       references: [{ ...ref(1), alreadyAdopted: true }],
     }).success,
     false,
@@ -96,6 +120,7 @@ test('strict schemas reject client alias and alreadyAdopted', () => {
       key: 'k',
       direction: '',
       references: [],
+      creativeSettings: savedSettings,
       extra: 1,
     }).success,
     false,
@@ -109,6 +134,7 @@ test('save input: pin is optional, revision is a positive integer', () => {
     key: 'k',
     direction: '',
     references: [],
+    creativeSettings: savedSettings,
   };
   assert.equal(saveConfigurationSchema.safeParse(save).success, true);
   assert.equal(
@@ -237,12 +263,153 @@ test('requireCurrentParticipant validates its input before any query', async () 
 });
 
 test('operation key and actor id refuse NUL and lone surrogates', async () => {
-  const { keySchema, actorSchema } = await import(
-    '../../src/stories/schemas.js'
-  );
+  const { keySchema, actorSchema } =
+    await import('../../src/stories/schemas.js');
   assert.equal(keySchema.safeParse('k\0').success, false);
   assert.equal(keySchema.safeParse('k\ud800').success, false);
   assert.equal(keySchema.safeParse('ok-key').success, true);
   assert.equal(actorSchema.safeParse({ userId: 'u\0' }).success, false);
   assert.equal(actorSchema.safeParse({ userId: 'u\udc00' }).success, false);
+});
+
+const originPin = { key: 'bell', version: 1, digest: 'a'.repeat(64) };
+const prepared = {
+  kind: 'prepared' as const,
+  pin: originPin,
+  inventionCeiling: everywhere('broad' as const),
+  releaseInvention: everywhere('broad' as const),
+  locks: [] as string[],
+};
+
+test('intent is version 2', () => {
+  assert.equal(
+    requestIntent('create-story', { userId: 'u1' }, { a: 1 }),
+    '{"action":"create-story","actor":"u1","input":{"a":1},"v":2}',
+  );
+  assert.match(
+    requestIntent('save-configuration', { userId: 'u1' }, {}),
+    /"v":2}$/,
+  );
+});
+
+test('save settings strictly exclude the ceiling, locks and origin', () => {
+  const save = {
+    storyId: uuid(3),
+    expectedRevision: 1,
+    key: 'k',
+    direction: '',
+    references: [],
+    creativeSettings: savedSettings,
+  };
+  assert.equal(saveConfigurationSchema.safeParse(save).success, true);
+  for (const creativeSettings of [
+    base.creativeSettings,
+    { ...savedSettings, locks: [] },
+  ])
+    assert.equal(
+      saveConfigurationSchema.safeParse({ ...save, creativeSettings }).success,
+      false,
+    );
+  for (const extra of [{ origin: prepared }, { template_key: 'bell' }]) {
+    assert.equal(
+      saveConfigurationSchema.safeParse({ ...save, ...extra }).success,
+      false,
+    );
+    assert.equal(
+      createStorySchema.safeParse({ ...base, ...extra }).success,
+      false,
+    );
+  }
+  assert.equal(
+    createStorySchema.safeParse({
+      ...base,
+      creativeSettings: { ...base.creativeSettings, locks: [] },
+    }).success,
+    false,
+  );
+});
+
+test('create refuses settings before any query', async () => {
+  const tx = {} as never;
+  const actor = { userId: 'u1' };
+  const codes = async (input: unknown, origin?: typeof prepared) => {
+    const result = await createStoryInTransaction(tx, actor, input, origin);
+    assert.equal(result.kind, 'invalid-settings');
+    return result.kind === 'invalid-settings'
+      ? result.issues.map((issue) => issue.code)
+      : [];
+  };
+  assert.deepEqual(await codes(base, prepared), ['ceiling-not-allowed']);
+  assert.deepEqual(await codes({ ...base, creativeSettings: savedSettings }), [
+    'ceiling-required',
+  ]);
+  assert.deepEqual(
+    await codes(
+      { ...base, creativeSettings: savedSettings },
+      { ...prepared, locks: ['pace'] },
+    ),
+    ['unsupported-lock'],
+  );
+  await assert.rejects(() =>
+    createStoryInTransaction(tx, actor, base, {
+      ...prepared,
+      pin: { ...originPin, digest: 'x' },
+    }),
+  );
+});
+
+test('capture: overrides replace profile fields, no default is invented', () => {
+  const stored = {
+    ...base.creativeSettings,
+    overrides: { tone: { tags: ['wry'] } },
+    locks: ['invention.places'],
+  };
+  const profileDefaults = {
+    tone: { tags: ['grim'], guidance: 'cold' },
+    dramaticRhythm: { policy: 'quiet' as const },
+  };
+  const captured = capturedSettings(stored, profileDefaults);
+  assert.deepEqual(captured.creativeSettings, stored);
+  assert.deepEqual(captured.effectiveSettings.writerFacing, {
+    tone: { tags: ['wry'] },
+    dramaticRhythm: { policy: 'quiet' },
+  });
+  assert.deepEqual(captured.effectiveSettings.permissions.locks, [
+    'invention.places',
+  ]);
+  assert.deepEqual(
+    capturedSettings(stored, null).effectiveSettings.writerFacing,
+    stored.overrides,
+  );
+  assert.throws(() => capturedSettings({ overrides: {} }, null));
+});
+
+test('capture: origin pins come from the revision-1 columns', () => {
+  const none = {
+    templateKey: null,
+    templateVersion: null,
+    templateDigest: null,
+    preparedKey: null,
+    preparedVersion: null,
+    preparedDigest: null,
+  };
+  assert.deepEqual(capturedOrigin(none), {});
+  assert.deepEqual(
+    capturedOrigin({
+      ...none,
+      preparedKey: originPin.key,
+      preparedVersion: originPin.version,
+      preparedDigest: originPin.digest,
+    }),
+    { prepared: originPin },
+  );
+  assert.deepEqual(
+    capturedOrigin({
+      ...none,
+      templateKey: originPin.key,
+      templateVersion: originPin.version,
+      templateDigest: originPin.digest,
+    }),
+    { template: originPin },
+  );
 });

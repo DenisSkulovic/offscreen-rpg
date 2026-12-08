@@ -13,6 +13,7 @@
   "dependencies": {
     "@offscreen/authn": "workspace:*",
     "@offscreen/design-system": "workspace:*",
+    "@tanstack/react-query": "catalog:",
     "better-auth": "catalog:"
   },
   "peerDependencies": {

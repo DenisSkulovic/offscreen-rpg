@@ -14,3 +14,5 @@ infra/platform/object-storage/chart/templates/**
 infra/platform/redis/chart/templates/**
 infra/platform/rabbitmq/chart/templates/**
 infra/platform/common/tests/fixtures/*/templates/**
+storybook-static
+packages/web/design-system/src/styles/shadcn.css

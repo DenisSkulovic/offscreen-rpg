@@ -4,7 +4,7 @@
 
 **Historical standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source, schema, migration or deletion is authorized. **Existing package:** `packages/ai/agents` (~29 TS/MJS files incl. tests; counted 2026-12-03). **Kind:** renewal. The current implementation is suspect generated code: extract the ideas and guarantees worth keeping, then redesign. Do not treat the current source or its CONTRACT as the default blueprint, and do not copy it forward by default.
 
-**Foundation retirement disposition (2026-12-03):** the combined-host qualification harness (`verification/qualification*.mjs`, its integration test, the `qualify` script and the `@offscreen/temporal-runtime` devDependency) is retired by TMP-04 under AGT authority, and `@offscreen/temporal-runtime` itself is deleted ([TMP-D01](../temporal-runtime/README.md), [join order](../database-foundation/CONSUMERS.md#3a-converged-retirement-join-order-corrected-2026-12-03-tracked-census-at-aee84903a)). The package, `./workflow`, mission contracts and independent provider-free tests stay; the renewal below is otherwise unchanged and may use the native Temporal SDK directly. Old harness results are historical, not PASS.
+**Foundation retirement disposition (2026-12-03):** the combined-host qualification harness (`verification/qualification*.mjs`, its integration test, the `qualify` script and the `@offscreen/temporal-runtime` devDependency) is retired by TMP-04 under AGT authority, and `@offscreen/temporal-runtime` itself is deleted ([TMP-D01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/designs/archive/temporal-runtime/README.md), [join order](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/designs/archive/database-foundation-renewal/CONSUMERS.md#3a-converged-retirement-join-order-corrected-2026-12-03-tracked-census-at-aee84903a)). The package, `./workflow`, mission contracts and independent provider-free tests stay; the renewal below is otherwise unchanged and may use the native Temporal SDK directly. Old harness results are historical, not PASS.
 
 ## Target
 
@@ -12,7 +12,7 @@ A small generic agent-execution package: run an agent loop with tools and limits
 
 ## Boundaries and known coupling
 
-Depends on `@offscreen/config` and `@offscreen/temporal-runtime`; consumed by Models (note: models also depends on agents, so check for a dependency cycle) and by [Storyteller](../storyteller/README.md). Informs the [worker](../worker-pod/README.md) activity model.
+Depends on `@offscreen/config` and `@offscreen/temporal-runtime`; consumed by Models (note: models also depends on agents, so check for a dependency cycle) and by [Storyteller](../storyteller/README.md). Informs the [worker](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/designs/archive/worker-pod/README.md) activity model.
 
 ## Method
 
@@ -27,7 +27,7 @@ Depends on `@offscreen/config` and `@offscreen/temporal-runtime`; consumed by Mo
 
 - Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
 
-- Foundation under it: [TMP-D01 Temporal runtime renewal](../temporal-runtime/README.md).
+- Foundation under it: [TMP-D01 Temporal runtime renewal](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/designs/archive/temporal-runtime/README.md).
 
 ## To decide in this design
 

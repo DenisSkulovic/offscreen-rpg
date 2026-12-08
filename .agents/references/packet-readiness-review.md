@@ -6,7 +6,7 @@ Follow the [shared readiness rule](../rules/work-authority.md#dependency-readine
 
 **Applicability:** material architecture implementation packets and material multi-task delegation, plus explicitly selected formal reviews. [Compact direct work](../rules/review-policy.md#investigation-depth) instead uses one focused independent actual-diff/evidence review before integration; it does not need this formal audit. Existing required reviews remain binding.
 
-**Owner:** an independent reviewer, in a context that did not author the packet. A fresh chat is one valid context. **Goal:** judge whether the current specific Change can be executed correctly and economically by a short-reading coordinator and bounded implementation tasks. Where the client supports workers, those tasks are bounded workers. Without native subagents, the same task is a bounded direct execution path. This review is not execution approval, a replacement for source inspection, or a generic docs-health score. Use it with [packet design](packet-design-manual.md), the [task execution standard](task-execution-standard.md) and [planner investigation](planner-investigation-standard.md).
+**Owner:** an independent reviewer, in a context that did not author the packet. A fresh chat is one valid context. **Goal:** judge whether the current specific Change can be executed correctly and economically by a short-reading coordinator and bounded implementation tasks. Where the client supports workers, those tasks are bounded workers. Without native subagents, the same task is a bounded direct execution path. This review is not execution approval, a replacement for source inspection, or a generic documentation score. Use it with [packet design](packet-design-manual.md), the [task execution standard](task-execution-standard.md) and [planner investigation](planner-investigation-standard.md).
 
 Review a commissioned batch together when that is feasible. Reuse common source and contract investigation across packets that share a frozen interface. Keep an individual readiness conclusion for each Change, plus the cross-Change dependency analysis.
 
@@ -22,7 +22,7 @@ Never promote a packet because a previous chat called it ready. A review attempt
 
 ## Audit sequence
 
-G0–G7 are the engineering dimensions of one review. They are not eight independent procedures, and a nonmaterial imperfection is not a gate failure. Classify every substantive finding. Only Critical and High findings block the affected scope.
+Answer the plan column of [what every review checks](../rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08) within these dimensions. G0–G7 are the engineering dimensions of one review. They are not eight independent procedures, and a nonmaterial imperfection is not a gate failure. Classify every substantive finding. Only Critical and High findings block the affected scope.
 
 Stop early only when missing access, fundamentally incoherent instructions, or another decisive prerequisite makes the rest of the review impossible or unreliable. Do not stop merely because one correctable deficiency already justifies a negative verdict. Record gates that could not be reviewed as NOT REVIEWED. Do not mark them PASS.
 

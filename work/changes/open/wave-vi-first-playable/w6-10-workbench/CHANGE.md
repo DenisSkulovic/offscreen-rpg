@@ -1,6 +1,6 @@
 # W6-10 | Developer story workbench, designation and dev progress stream
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10-workbench`. No dispatch, deployment or integration into main is authorized by this packet.
+**State: commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07).** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10-workbench`. Dispatch only under the group commission; no deployment or integration into main is authorized.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 - **Owner direction:** OD-W6-3 option A, a non-production-only designation.
@@ -24,7 +24,7 @@
   - [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams), the dev timeline and the ephemeral preview;
   - [shared contracts §4](../../../../designs/committee/first-playable/CONVERGENCE.md#4-execution-evidence-and-retention).
 - **Canon:** [security and trust boundaries](../../../../../docs/technical/platform/security-and-trust-boundaries.md#what-this-page-does-not-grant), the OD-W6-3 non-production inspection paragraph.
-- **Baseline:** `implementation/wave-vi-first-playable` after the predecessors join. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest main. T01 follows the actual W6-10b deployment-schema source, not its complete Change; other portions consume exact outputs below. Final provider/route wiring and native proof require their joined predecessors. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 
@@ -32,10 +32,10 @@
 | --- | --- |
 | WVW-07 | `story_play_working_revision`, `served_observations`, `story_play_tool_effect`, content decoder outcomes (`content`, `erased`, `corrupt`, `busy`), `requireCurrentParticipant(read)` |
 | W6-05 | `createPreviewHandoff({publish})` with an injected publisher port |
-| W6-06 | the `holdPermitted` and `designate(tx, actor, storyId)` composer dependencies with refusing defaults; `inspect` already in the launch selection schema and digest (W6-06 T04). No W6-06 file is edited here |
-| W6-07 | `story_play_step` (status `reserved` through `cancelled`, `input_manifest`); `createActivities(deps)` |
-| W6-08 | `OwnerTagGuard`, Problem Details filter, `createSubscriber`, `openPlayerStream` pattern, `app.module.ts` registration point |
-| W6-10b | `@offscreen/document-viewer` (the shared pure viewer) from T02; `offscreenDeploymentSchema` in `packages/domain/story-play/src/deployment.ts` from T03 |
+| W6-06 | T02 consumes actual `holdPermitted` and `designate(tx, actor, storyId)` composer dependencies with refusing defaults and `inspect` selection/digest (T04); T01 independent authority source need not wait. No W6-06 file is edited here. |
+| W6-07 | T03 consumes committed step/effect records and exact served-observation identity; RH-04 holds affected evidence reads. T04 final Worker wiring consumes `createActivities(deps)` and actual host. T07 migration after joined W6-07. |
+| W6-08 | T02 consumes real story-play module; T04 stream source consumes subscriber/phase stream contract; T05 uses OwnerTagGuard, Problem Details and shared registration. No T01 wait. |
+| W6-10b | T01 consumes `offscreenDeploymentSchema` committed source from T03; T06 consumes `@offscreen/document-viewer` from T02. No whole-Change wait. |
 
 ## Scope
 
@@ -49,7 +49,7 @@
 - **Migration:**
   - `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at NULL)`, with CHECKs `user_id = granted_by` and creator equality enforced at insert;
   - `story_diagnostic_access(actor, story_id, attempt_id NULL, object, action, purpose, outcome, at, correlation)`, with no body column ([DWB §4.1](../../../../designs/open/story-workbench/E2-CANDIDATE.md#41-audit-granularity)).
-- **Providers and amendments** (serial after their owners join):
+- **Providers and amendments** (author against exact owner interfaces; serialize shared composition writes and integrate only after actual prerequisites join):
   - supplies the W6-06 `holdPermitted` and `designate` providers from the API composition root; no W6-06 file changes;
   - the W6-07 Worker composition: installs the preview publisher only under `development-poc`;
   - `GET /api/dev/capabilities` in `DevStoriesModule`; `/me` and `@offscreen/authn` are untouched.

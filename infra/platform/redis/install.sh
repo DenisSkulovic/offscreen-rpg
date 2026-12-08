@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Render and apply disposable lab Redis. Does not FLUSHALL, scale, or delete existing objects.
-# Not a default application platform or dev profile target.
+# Not a default application platform target.
 
 set -euo pipefail
 

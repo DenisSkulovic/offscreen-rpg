@@ -21,7 +21,7 @@ function readChartVersion() {
 /**
  * Read-only Helm release observation. A failed or malformed query is never
  * interpreted as absence.
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ run?: typeof runPlatformCommand }} [deps]
  */
 export function observeTemporalRelease(profileId, { run = runPlatformCommand } = {}) {
@@ -122,7 +122,7 @@ function ownedNamespace(profile, run) {
   }, { run });
   if (observation.state !== 'present') return false;
   const metadata = observation.object.metadata;
-  const ownerKey = profile.id === 'dev' ? 'offscreen.dev/owner' : 'offscreen.rpg/lab';
+  const ownerKey = 'offscreen.rpg/lab';
   return Boolean(metadata.uid) && !metadata.deletionTimestamp &&
     metadata.labels?.[ownerKey] === profile.ownerValue &&
     metadata.labels?.['app.kubernetes.io/part-of'] === RELEASE;
@@ -187,7 +187,7 @@ function clusterServing(profile, run) {
  * Observe the owned Helm deployment without writes, waits or credential reads.
  * Core readiness requires a real frontend health response; UI availability
  * is reported independently because application execution does not use it.
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ run?: typeof runPlatformCommand }} [deps]
  */
 export function observeTemporalReady(profileId, { run = runPlatformCommand } = {}) {

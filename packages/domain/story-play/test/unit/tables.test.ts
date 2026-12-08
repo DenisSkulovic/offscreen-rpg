@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
-import * as tables from '../../src/db/tables.js';
+import * as tables from '../../src/db/tables/index.js';
 import * as pkg from '../../src/index.js';
 
 const cfg = (table: PgTable) => getTableConfig(table);
@@ -319,11 +319,81 @@ test('publication relations, constraints and FKs', () => {
   );
 });
 
-test('package root exports the member-facing archive reads only', () => {
+test('step relation and attempt execution columns', () => {
+  const present = constraintNames(tables.storyPlayStep);
+  for (const name of [
+    'story_play_step_pkey',
+    'story_play_step_attempt_id_fkey',
+    'story_play_step_result_content_fkey',
+    'story_play_step_attempt_id_ordinal_key',
+    'story_play_step_usage_attempt_id_key',
+    'story_play_step_physical_dispatch_key_key',
+    'story_play_step_status_check',
+    'story_play_step_ordinal_check',
+    'story_play_step_unreserved_check',
+    'story_play_step_dispatch_key_check',
+    'story_play_step_result_check',
+  ])
+    assert.ok(present.has(name), name);
+  assert.deepEqual(
+    cfg(tables.storyPlayStep).foreignKeys.map((f) => f.onDelete),
+    ['restrict', 'restrict'],
+  );
+  const attempt = cfg(tables.storyPlayAttempt).columns.map((c) => c.name);
+  for (const name of [
+    'held_reason',
+    'failure_code',
+    'erasure_pending_at',
+    'deadline',
+  ])
+    assert.ok(attempt.includes(name), name);
+});
+
+test('package root exports the archive reads, the verified prepared opening and the deployment vocabulary only', () => {
   assert.deepEqual(Object.keys(pkg).sort(), [
-    'readArchive',
+    'offscreenDeploymentSchema',
+    'publishPreparedOpening',
     'readArchiveDocument',
-    'readArchiveEntry',
+    'readArchiveDocuments',
     'readDocumentHistory',
+    'verifyPreparedRelease',
   ]);
+});
+
+test('admission composition digest and attempt start columns', () => {
+  const column = (table: PgTable, name: string) =>
+    cfg(table).columns.find((c) => c.name === name);
+  const digest = column(tables.storyPlayAdmission, 'composition_digest');
+  assert.equal(digest?.notNull, false);
+  for (const name of [
+    'story_play_admission_composition_digest_check',
+    'story_play_admission_prepared_composition_check',
+  ])
+    assert.ok(constraintNames(tables.storyPlayAdmission).has(name), name);
+
+  const attempt = tables.storyPlayAttempt;
+  assert.equal(column(attempt, 'usage_operation_id')?.notNull, false);
+  assert.equal(column(attempt, 'start_state')?.notNull, true);
+  assert.equal(column(attempt, 'start_state')?.default, 'pending');
+  assert.equal(column(attempt, 'start_requested_at')?.notNull, true);
+  assert.equal(column(attempt, 'start_requested_at')?.hasDefault, true);
+  assert.deepEqual(
+    cfg(attempt)
+      .uniqueConstraints.find(
+        (u) => u.name === 'story_play_attempt_usage_operation_id_key',
+      )
+      ?.columns.map((c) => c.name),
+    ['usage_operation_id'],
+  );
+  assert.ok(
+    constraintNames(attempt).has('story_play_attempt_start_state_check'),
+  );
+  const pending = cfg(attempt).indexes.find(
+    (i) => i.config.name === 'story_play_attempt_pending_start_idx',
+  );
+  assert.deepEqual(
+    pending?.config.columns.map((c) => (c as { name: string }).name),
+    ['start_state', 'start_requested_at'],
+  );
+  assert.ok(pending?.config.where);
 });

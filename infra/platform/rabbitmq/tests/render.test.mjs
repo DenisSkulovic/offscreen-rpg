@@ -38,31 +38,20 @@ function docMap(docs) {
   return map;
 }
 
-/** @param {'dev' | 'release'} profile */
+/** @param {'release'} profile */
 function expectedNamespace(profile) {
   return readPlatformProfile(profile).namespaces.rabbitmq;
 }
 
-/** @param {'dev' | 'release'} profile */
-function expectedOwnerLabels(profile) {
-  if (profile === 'dev') {
-    return {
-      'offscreen.dev/owner': 'offscreen-dev',
-      'offscreen.rpg/rabbitmq-design': 'native-v1',
-    };
-  }
+/** @param {'release'} _profile */
+function expectedOwnerLabels(_profile) {
   return {
     'offscreen.rpg/lab': 'disposable',
     'offscreen.rpg/rabbitmq-design': 'native-v1',
   };
 }
 
-/** @param {'dev' | 'release'} profile */
-function expectedStorageClass(profile) {
-  return profile === 'dev' ? 'standard' : 'local-path';
-}
-
-/** @param {'dev' | 'release'} profile */
+/** @param {'release'} profile */
 function assertBrokerDocument(broker, profile) {
   const namespace = expectedNamespace(profile);
   assert.equal(broker.kind, 'RabbitmqCluster');
@@ -73,7 +62,7 @@ function assertBrokerDocument(broker, profile) {
   assert.equal(broker.spec.image, BROKER_IMAGE_PIN);
   assert.deepEqual(broker.spec.service, { type: 'ClusterIP' });
   assert.deepEqual(broker.spec.persistence, {
-    storageClassName: expectedStorageClass(profile),
+    storageClassName: 'local-path',
     storage: '5Gi',
   });
   assert.deepEqual(broker.spec.resources, {
@@ -85,58 +74,58 @@ function assertBrokerDocument(broker, profile) {
   assert.equal(broker.spec.override, undefined);
 }
 
-for (const profile of /** @type {const} */ (['dev', 'release'])) {
-  test(`lintPlatformChart succeeds for rabbitmq ${profile}`, () => {
-    lintPlatformChart(
-      { service: 'rabbitmq', profile },
-      { chartRoot, run: helmRun },
-    );
-  });
+const profile = 'release';
 
-  test(`${profile} namespace render matches native namespace identity and labels`, () => {
-    const docs = renderPlatformDocuments(
-      { service: 'rabbitmq', profile, section: 'namespace' },
-      { chartRoot, run: helmRun },
-    );
-    assert.equal(docs.length, 1);
-    const namespace = docs[0];
-    const name = expectedNamespace(profile);
-    assert.equal(namespace.kind, 'Namespace');
-    assert.equal(namespace.metadata.name, name);
-    assert.deepEqual(namespace.metadata.labels, expectedOwnerLabels(profile));
-  });
+test(`lintPlatformChart succeeds for rabbitmq ${profile}`, () => {
+  lintPlatformChart(
+    { service: 'rabbitmq', profile },
+    { chartRoot, run: helmRun },
+  );
+});
 
-  test(`${profile} broker render matches native broker spec`, () => {
-    const docs = renderPlatformDocuments(
-      { service: 'rabbitmq', profile, section: 'broker' },
-      { chartRoot, run: helmRun },
-    );
-    assert.equal(docs.length, 1);
-    assertBrokerDocument(docs[0], profile);
-  });
+test(`${profile} namespace render matches native namespace identity and labels`, () => {
+  const docs = renderPlatformDocuments(
+    { service: 'rabbitmq', profile, section: 'namespace' },
+    { chartRoot, run: helmRun },
+  );
+  assert.equal(docs.length, 1);
+  const namespace = docs[0];
+  const name = expectedNamespace(profile);
+  assert.equal(namespace.kind, 'Namespace');
+  assert.equal(namespace.metadata.name, name);
+  assert.deepEqual(namespace.metadata.labels, expectedOwnerLabels(profile));
+});
 
-  test(`${profile} all render emits namespace and broker only`, () => {
-    const docs = renderPlatformDocuments(
-      { service: 'rabbitmq', profile, section: 'all' },
-      { chartRoot, run: helmRun },
-    );
-    assert.equal(docs.length, 2);
-    const byId = docMap(docs);
-    const namespace = expectedNamespace(profile);
-    assert.ok(byId.get(`Namespace/-/${namespace}`));
-    assert.ok(byId.get(`RabbitmqCluster/${namespace}/rabbitmq`));
-  });
-}
+test(`${profile} broker render matches native broker spec`, () => {
+  const docs = renderPlatformDocuments(
+    { service: 'rabbitmq', profile, section: 'broker' },
+    { chartRoot, run: helmRun },
+  );
+  assert.equal(docs.length, 1);
+  assertBrokerDocument(docs[0], profile);
+});
 
-test('assertPlatformRenderRequest allows rabbitmq on dev profile', () => {
+test(`${profile} all render emits namespace and broker only`, () => {
+  const docs = renderPlatformDocuments(
+    { service: 'rabbitmq', profile, section: 'all' },
+    { chartRoot, run: helmRun },
+  );
+  assert.equal(docs.length, 2);
+  const byId = docMap(docs);
+  const namespace = expectedNamespace(profile);
+  assert.ok(byId.get(`Namespace/-/${namespace}`));
+  assert.ok(byId.get(`RabbitmqCluster/${namespace}/rabbitmq`));
+});
+
+test('assertPlatformRenderRequest allows rabbitmq on release profile', () => {
   assert.doesNotThrow(() =>
-    assertPlatformRenderRequest('rabbitmq', 'dev', 'namespace'),
+    assertPlatformRenderRequest('rabbitmq', 'release', 'namespace'),
   );
 });
 
 test('unsupported rabbitmq section is refused by renderer guard', () => {
   assert.throws(
-    () => assertPlatformRenderRequest('rabbitmq', 'dev', 'cluster'),
+    () => assertPlatformRenderRequest('rabbitmq', 'release', 'cluster'),
     /unsupported section/,
   );
 });

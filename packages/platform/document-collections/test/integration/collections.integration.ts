@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import type { Db } from '@offscreen/db';
 import {
   applyBatch,
   chunkBounds,
@@ -20,7 +21,6 @@ import {
   requireAdoptableEdition,
   revokeGrant,
   setGrantRole,
-  type Db,
   type EditResult,
 } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';

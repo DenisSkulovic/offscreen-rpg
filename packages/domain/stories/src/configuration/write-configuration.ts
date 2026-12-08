@@ -1,8 +1,10 @@
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import {
   storyConfiguration,
   storyConfigurationReference,
 } from '../db/tables.js';
+import type { CreationOrigin } from '../stories/schemas.js';
+import type { StoredCreativeSettings } from './creative-settings.js';
 import type { ResolvedReference } from './references.js';
 
 /** Direction is stored as a JSON string literal: TEXT cannot hold NUL, JSON escapes it exactly. */
@@ -26,14 +28,29 @@ export async function writeConfiguration(
     profileRevisionId: string;
     direction: string;
     references: readonly ResolvedReference[];
+    creativeSettings: StoredCreativeSettings;
+    /** Revision 1 only. */
+    origin?: CreationOrigin | undefined;
   },
 ): Promise<void> {
+  const template =
+    input.origin?.kind === 'template' ? input.origin.pin : undefined;
+  const prepared =
+    input.origin?.kind === 'prepared' ? input.origin.pin : undefined;
   await tx.insert(storyConfiguration).values({
     storyId: input.storyId,
     revision: input.revision,
     profileId: input.profileId,
     profileRevisionId: input.profileRevisionId,
     direction: encodeDirection(input.direction),
+    creativeSettings: input.creativeSettings,
+    settingsSchemaVersion: 1,
+    templateKey: template?.key,
+    templateVersion: template?.version,
+    templateDigest: template?.digest,
+    preparedKey: prepared?.key,
+    preparedVersion: prepared?.version,
+    preparedDigest: prepared?.digest,
   });
   if (input.references.length === 0) return;
   await tx.insert(storyConfigurationReference).values(

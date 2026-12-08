@@ -79,7 +79,7 @@ test('private diagnostic excerpt excludes common credential-bearing lines', () =
     'failure\nnext',
   );
 });
-test('live cluster failure blocks only its own service observations', async () => {
+test('live cluster failure blocks its service observations', async () => {
   const called = [];
   const checks = buildDiagnosticChecks({
     repoRoot: '/fixture',
@@ -88,20 +88,16 @@ test('live cluster failure blocks only its own service observations', async () =
     parseCounts: () => ({ complete: false }),
     run: async (_command, args) => {
       called.push(args.join(' '));
-      const status = args.includes('dev') ? 'FAIL' : 'PASS';
+      const status = 'FAIL';
       return { code: 0, stdout: JSON.stringify({ status }), stderr: '' };
     },
   }).filter((check) => check.id.startsWith('live:'));
   const rows = await executeChecks(checks);
   assert.equal(
-    rows.find((row) => row.id === 'live:dev:postgres').status,
+    rows.find((row) => row.id === 'live:release:postgres').status,
     'BLOCKED',
   );
-  assert.equal(
-    rows.find((row) => row.id === 'live:release:postgres').status,
-    'PASS',
-  );
-  assert.ok(!called.some((line) => line.includes('dev postgres')));
+  assert.ok(!called.some((line) => line.includes('release postgres')));
 });
 
 test('monitoring diagnostic checks discover python fixtures and tag MON-07', () => {
@@ -176,14 +172,8 @@ test('source suite definitions do not duplicate additional platform Redis render
   }
 });
 
-test('default release diagnostic keeps observability allow-absent while dev omits row', () => {
+test('default release diagnostic includes the observability row', () => {
   assert.ok(diagnosticServices('release').includes('observability'));
-  assert.ok(!diagnosticServices('dev').includes('observability'));
-  assert.ok(
-    diagnosticServices('dev', { observability: true }).includes(
-      'observability',
-    ),
-  );
 });
 
 test('observability diagnostic maps verified absent to NOT-RUN only on default release', () => {
@@ -211,7 +201,7 @@ test('observability diagnostic maps verified absent to NOT-RUN only on default r
   assert.equal(defaultRelease.status, 'NOT-RUN');
   assert.equal(defaultRelease.reason, 'optional-observability-absent');
   const strict = evaluateObservabilityDiagnosticResult(shell, {
-    profile: 'dev',
+    profile: 'release',
     explicitObservability: true,
   });
   assert.equal(strict.status, 'FAIL');
@@ -249,7 +239,7 @@ test('buildDiagnosticChecks schedules observability supervisor at shared cap', a
     parseCounts: () => ({ complete: false }),
     observability: true,
   }).filter((row) => row.id.endsWith(':observability'));
-  assert.equal(checks.length, 2);
+  assert.equal(checks.length, 1);
   /** @type {number | undefined} */
   let captured;
   const scheduled = buildDiagnosticChecks({

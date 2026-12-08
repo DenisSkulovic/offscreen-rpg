@@ -1,7 +1,16 @@
 # Change archive | 2026-12
+- [ADM-D01 A](other/2026-12-08--adm-d01-a-local-control/CHANGE.md) — Done (2026-12-08), owner-accepted; local-development Offscreen Control; tested `08c1ce878`; no production authorization or provider spending.
+- [GAME-OBS-02](other/2026-12-08--game-obs-02-worker-observability/CHANGE.md) — SOURCE JOINED at `1918dde96` (2026-12-08); Worker telemetry and fixed lifecycle records; candidate ACCEPT `71f02d3eb`; Temporal signal drain and Collector delivery NOT RUN.
+- [GAME-OBS-01](other/2026-12-08--game-obs-01-api-failure-diagnostics/CHANGE.md) — SOURCE JOINED at `a6179dd42` (2026-12-08); structured API 5xx diagnostics; candidate ACCEPT `18566a182`; Collector delivery NOT RUN.
+- [LIVE-FINALITY-01](other/2026-12-08--live-finality-01/CHANGE.md) — SOURCE JOINED at `447715b5f` (2026-12-08); candidate ACCEPT `47af732e8`; **native provider-free qualification PASS**; **actual live operational qualification NOT RUN**; no owner DB reconcile on join.
+- [LIVE-ACTIVATE-01](other/2026-12-08--live-activate-01/CHANGE.md) — SOURCE JOINED at `d23a8796c` (2026-12-08); **T0/T1/T2 PASS**; transport exchange and supplier financial finality **NOT QUALIFIED**; no operational activation on join.
+- [LIVE-EVIDENCE-01](other/2026-12-08--live-evidence-01-receipt-custody/CHANGE.md) — SOURCE JOINED (2026-12-08); OpenRouter metadata lookup and exchange-bound live evidence; candidate `43c68190d`; qualification NOT RUN; live-admission fence retained.
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [LIVE-LANE-01](other/2026-12-08--live-lane-01-lane-transport/CHANGE.md) — SOURCE JOINED (2026-12-08); immutable `usage_lane.transport`; candidate `55874926e`; qualification NOT RUN; live-admission fence retained.
+- [LIVE-PRICE-01](other/2026-12-08--live-price-01-route-configuration/CHANGE.md) — SOURCE JOINED (2026-12-08); live route pricing and native `max_price`; candidate `b3100216d`; ChatGPT corrective review PASS; qualification NOT RUN.
+- [DOMAIN-CRAFT-01](other/2026-12-08--domain-craft-01-database-domain-craft/CHANGE.md) — Done source (2026-12-08); `Db`/`Tx`/`Executor` owned by `@offscreen/db`; Storyteller profile files split by responsibility; behavior-preserving.
 - [GRAF-D01-03-DEV-BINDING](other/2026-12-07--graf-d01-03-dev-binding/CHANGE.md) — Done source (2026-12-07); checkout-owned optional observability group and credential-clean app binding; isolated target only; G1–G4 NOT RUN.
 - [GRAF-D01-01-SDK](other/2026-12-07--graf-d01-01-sdk/CHANGE.md) — Done source (2026-12-07); safe API producer fields and native SDK identity and timeouts; G1 NOT RUN.
 - [GRAF-D01-02-NATIVE-ASSETS](other/2026-12-07--graf-d01-02-native-assets/CHANGE.md) — Done source (2026-12-07); inactive D1 native assets and component validation; G1–G4 NOT RUN.

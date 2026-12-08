@@ -1,10 +1,13 @@
-// Story Play exports the member-facing archive reads only; admission, fence, working
-// custody and content operations are internal and reached by relative import in tests
-// (WVW-07 CHANGE "Not exported"). The tables are public at `./db`.
+// Story Play exports the member-facing archive reads, the verified prepared opening and
+// the deployment vocabulary;
+// commands are at `./commands`. The attempt fence, workspace, content operations and publication
+// bodies are internal and reached by relative import in tests. The tables are public at `./db`.
 export {
-  readArchive,
   readArchiveDocument,
-  readArchiveEntry,
+  readArchiveDocuments,
   readDocumentHistory,
-} from './archive/read.js';
-export type { ArchiveEntry, ArchivePassage } from './archive/read.js';
+} from './reads/archive.js';
+export { verifyPreparedRelease } from './publication/verify-prepared.js';
+export { publishPreparedOpening } from './publication/prepared-opening.js';
+export { offscreenDeploymentSchema } from './deployment.js';
+export type { OffscreenDeployment } from './deployment.js';

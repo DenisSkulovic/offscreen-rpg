@@ -1,0 +1,65 @@
+// Counts lines added and removed since a base ref, split by kind of file.
+// Usage: pnpm repo:footprint --base <ref>   (includes uncommitted edits to tracked and new files)
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import process from 'node:process';
+
+const git = (...args) =>
+  execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+
+const baseFlag = process.argv.indexOf('--base');
+const base = baseFlag === -1 ? undefined : process.argv[baseFlag + 1];
+if (!base) {
+  process.stderr.write('Usage: pnpm repo:footprint --base <ref>\n');
+  process.exit(2);
+}
+process.chdir(git('rev-parse', '--show-toplevel').trim());
+
+function kindOf(path) {
+  if (/(^|\/)pnpm-lock\.yaml$|\/drizzle\/meta\/|\.snap$/.test(path))
+    return 'generated';
+  if (path.startsWith('work/')) return 'work records';
+  if (path.endsWith('.md')) return 'docs';
+  if (/\.(test|spec)\.|(^|\/)(test|tests|__tests__|fixtures|e2e)\//.test(path))
+    return 'tests';
+  return 'code and config';
+}
+
+const totals = new Map();
+function count(path, added, removed) {
+  const total = totals.get(kindOf(path)) ?? { added: 0, removed: 0 };
+  total.added += added;
+  total.removed += removed;
+  totals.set(kindOf(path), total);
+}
+
+// Compare from where this branch left the base, so other people's commits on the base are not counted.
+// With -z a rename is "added, removed, empty" followed by the old and new path.
+const fields = git(
+  'diff',
+  '--numstat',
+  '-z',
+  '-M',
+  git('merge-base', base, 'HEAD').trim(),
+).split('\0');
+for (let i = 0; i < fields.length - 1; i += 1) {
+  const [added, removed, path] = fields[i].split('\t');
+  const newPath = path || fields[(i += 2)];
+  if (added !== '-') count(newPath, Number(added), Number(removed)); // '-' marks a binary file
+}
+for (const path of git('ls-files', '--others', '--exclude-standard', '-z')
+  .split('\0')
+  .filter(Boolean)) {
+  const text = readFileSync(path, 'utf8');
+  if (!text.includes('\0'))
+    count(path, text.split('\n').length - (text.endsWith('\n') ? 1 : 0), 0);
+}
+
+const rows = [...totals].map(([kind, { added, removed }]) => ({
+  kind,
+  added,
+  removed,
+  net: added - removed,
+}));
+/* global console */
+console.table(rows.sort((a, b) => a.kind.localeCompare(b.kind)));

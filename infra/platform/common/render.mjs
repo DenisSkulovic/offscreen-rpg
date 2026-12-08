@@ -19,8 +19,6 @@ export const PLATFORM_SERVICES = new Set([
   'rabbitmq',
 ]);
 
-const RELEASE_ONLY_SERVICES = new Set([]);
-
 /** @type {Record<string, Set<string>>} */
 const SERVICE_SECTIONS = {
   postgres: new Set(['all', 'namespace', 'cluster']),
@@ -43,17 +41,14 @@ const ALLOWED_KINDS = new Set([
 
 /**
  * @param {string} service
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  */
 export function allowedNamespacesForService(service, profileId) {
   const profile = readPlatformProfile(profileId);
   if (service === 'postgres') return new Set([profile.namespaces.postgres]);
   if (service === 'object-storage')
     return new Set([profile.namespaces.objectStorage]);
-  if (service === 'redis') {
-    const ns = profileId === 'release' ? 'lab-a' : profile.namespaces.redis;
-    if (typeof ns === 'string' && ns.length > 0) return new Set([ns]);
-  }
+  if (service === 'redis') return new Set([profile.namespaces.redis]);
   if (service === 'rabbitmq') return new Set([profile.namespaces.rabbitmq]);
   return new Set();
 }
@@ -69,7 +64,7 @@ export function documentIdentity(doc) {
 
 /**
  * @param {string} output
- * @param {{ service: string, profile: 'dev' | 'release' }} context
+ * @param {{ service: string, profile: 'release' }} context
  */
 export function parsePlatformDocuments(output, context) {
   const allowedNs = allowedNamespacesForService(
@@ -168,13 +163,6 @@ export function assertHelmAvailable({ run = runPlatformCommand } = {}) {
 }
 
 /**
- * @param {'dev' | 'release'} profile
- */
-function profileFileName(profile) {
-  return profile === 'dev' ? 'development.yaml' : 'release.yaml';
-}
-
-/**
  * @param {string} service
  * @param {{ chartRoot?: string }} [deps]
  */
@@ -190,12 +178,12 @@ export function resolvePlatformChartPath(service, deps = {}) {
 
 /**
  * @param {string} service
- * @param {'dev' | 'release'} profile
+ * @param {'release'} profile
  * @param {{ chartRoot?: string }} [deps]
  */
 export function resolvePlatformProfilePath(service, profile, deps = {}) {
   const chartPath = resolvePlatformChartPath(service, deps);
-  return join(chartPath, 'profiles', profileFileName(profile));
+  return join(chartPath, 'profiles', `${profile}.yaml`);
 }
 
 /**
@@ -215,18 +203,15 @@ function readPinOverlay(service) {
 
 /**
  * @param {string} service
- * @param {'dev' | 'release'} profile
+ * @param {'release'} profile
  * @param {string} section
  */
 export function assertPlatformRenderRequest(service, profile, section) {
   if (!PLATFORM_SERVICES.has(service)) {
     throw new Error(`unsupported service: ${service}`);
   }
-  if (profile !== 'dev' && profile !== 'release') {
+  if (profile !== 'release') {
     throw new Error(`unsupported profile: ${profile}`);
-  }
-  if (RELEASE_ONLY_SERVICES.has(service) && profile === 'dev') {
-    throw new Error(`${service} is release-only`);
   }
   const sections = SERVICE_SECTIONS[service];
   if (!sections?.has(section)) {
@@ -236,7 +221,7 @@ export function assertPlatformRenderRequest(service, profile, section) {
 
 /**
  * @param {string} service
- * @param {'dev' | 'release'} profile
+ * @param {'release'} profile
  * @param {string} section
  * @param {{ run?: typeof runPlatformCommand, chartRoot?: string, stdinOverlay?: Record<string, unknown> }} [deps]
  */
@@ -259,7 +244,7 @@ export function helmPlatformStdin(service, profile, section, deps = {}) {
 
 /**
  * @param {string} service
- * @param {'dev' | 'release'} profile
+ * @param {'release'} profile
  * @param {string} section
  * @param {{ run?: typeof runPlatformCommand, chartRoot?: string }} [deps]
  */
@@ -300,14 +285,11 @@ function helmPlatformArgs(service, profile, section, deps = {}) {
   };
 }
 
-/** @param {'dev' | 'release'} profileId */
+/** @param {'release'} profileId */
 function syntheticObjectStorageNamespace(profileId) {
   const profile = readPlatformProfile(profileId);
   const name = profile.namespaces.objectStorage;
-  const labels =
-    profileId === 'dev'
-      ? { 'offscreen.dev/owner': 'offscreen-dev' }
-      : { 'offscreen.rpg/lab': 'disposable' };
+  const labels = { 'offscreen.rpg/lab': 'disposable' };
   return {
     apiVersion: 'v1',
     kind: 'Namespace',
@@ -317,7 +299,7 @@ function syntheticObjectStorageNamespace(profileId) {
 
 /**
  * @param {string} output
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  */
 export function parseObjectStorageHelmDocuments(output, profileId) {
   const profile = readPlatformProfile(profileId);
@@ -389,7 +371,7 @@ export function parseObjectStorageHelmDocuments(output, profileId) {
 
 /**
  * @param {object[]} workloads
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {string} section
  */
 function assembleObjectStorageDocuments(workloads, profileId, section) {
@@ -413,11 +395,11 @@ function assembleObjectStorageDocuments(workloads, profileId, section) {
 }
 
 /**
- * @param {{ service: string, profile: 'dev' | 'release', section?: string }} input
+ * @param {{ service: string, profile: 'release', section?: string }} input
  * @param {{ run?: typeof runPlatformCommand, chartRoot?: string, stdinOverlay?: Record<string, unknown> }} [deps]
  */
 /**
- * @param {{ service: string, profile: 'dev' | 'release', section?: string }} input
+ * @param {{ service: string, profile: 'release', section?: string }} input
  * @param {{ run?: typeof runPlatformCommand, chartRoot?: string, stdinOverlay?: Record<string, unknown> }} [deps]
  */
 export function renderPlatformManifestText(
@@ -450,7 +432,7 @@ export function renderPlatformManifestText(
 }
 
 /**
- * @param {{ service: string, profile: 'dev' | 'release', section?: string }} input
+ * @param {{ service: string, profile: 'release', section?: string }} input
  * @param {{ run?: typeof runPlatformCommand, chartRoot?: string, stdinOverlay?: Record<string, unknown> }} [deps]
  */
 export function renderPlatformDocuments(
@@ -491,7 +473,7 @@ export function renderPlatformYaml(documents) {
 }
 
 /**
- * @param {{ service: string, profile: 'dev' | 'release' }} input
+ * @param {{ service: string, profile: 'release' }} input
  * @param {{ run?: typeof runPlatformCommand, chartRoot?: string }} [deps]
  */
 export function lintPlatformChart(

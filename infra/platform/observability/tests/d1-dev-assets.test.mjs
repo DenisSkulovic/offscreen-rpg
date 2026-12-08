@@ -4,7 +4,6 @@
 // pinned Collector/Prometheus/Grafana runtimes, which stays with the bounded native proof (PROOF.md).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import {
   chmodSync,
   copyFileSync,
@@ -12,9 +11,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,7 +20,6 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
-import { readDashboardAssets } from '../artifacts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const OBS = 'infra/platform/observability';
@@ -560,93 +556,3 @@ test('the PromQL fixture keeps nine assertions over the actual runtime queries',
     assert.ok(runtime.has(shape(expr)), 'fixture query matches a panel');
   }
 });
-
-// ------------------------------------------- legacy inventory compatibility
-
-const LEGACY = [
-  'kubernetes.json',
-  'messaging-cache.json',
-  'nodes.json',
-  'observability.json',
-  'overview.json',
-  'postgres.json',
-  'storage.json',
-  'temporal.json',
-];
-
-function legacyRoot(name) {
-  const target = join(scratch, `legacy-${name}`);
-  mkdirSync(target);
-  for (const file of LEGACY) {
-    copyFileSync(join(root, OBS, 'dashboards', file), join(target, file));
-  }
-  return target;
-}
-
-function snapshot(target) {
-  const assets = readDashboardAssets(target);
-  const pairs = assets.map((a) => [a.file, a.content]);
-  return {
-    assets: assets.map((a) => ({ ...a, path: relative(target, a.path) })),
-    digest: createHash('sha256')
-      .update(JSON.stringify(pairs), 'utf8')
-      .digest('hex'),
-  };
-}
-
-test('a real shared/ directory leaves the legacy eight assets and digest unchanged', () => {
-  const target = legacyRoot('shared');
-  const without = snapshot(target);
-  mkdirSync(join(target, 'shared'));
-  writeFileSync(join(target, 'shared', 'overview.json'), '{}\n');
-  const withShared = snapshot(target);
-
-  assert.deepEqual(withShared, without);
-  assert.deepEqual(
-    without.assets.map((a) => [a.file, a.stem, a.path, a.content]),
-    LEGACY.map((file) => [
-      file,
-      file.slice(0, -'.json'.length),
-      file,
-      read(`${OBS}/dashboards/${file}`),
-    ]),
-  );
-});
-
-const REFUSALS = {
-  'missing legacy file': [
-    (target) => rmSync(join(target, 'nodes.json')),
-    /unexpected dashboard asset set/,
-  ],
-  'extra unexpected name': [
-    (target) => mkdirSync(join(target, 'extra')),
-    /unexpected dashboard asset set/,
-  ],
-  'shared regular file': [
-    (target) => writeFileSync(join(target, 'shared'), ''),
-    /shared dashboard entry is not a source directory/,
-  ],
-  'shared symlink to a real directory': [
-    (target) => {
-      mkdirSync(`${target}-elsewhere`);
-      symlinkSync(`${target}-elsewhere`, join(target, 'shared'));
-    },
-    /shared dashboard entry is not a source directory/,
-  ],
-  'aliased legacy file': [
-    (target) => {
-      renameSync(join(target, 'nodes.json'), `${target}-nodes.json`);
-      symlinkSync(`${target}-nodes.json`, join(target, 'nodes.json'));
-    },
-    /dashboard asset is not a regular source file/,
-  ],
-};
-
-for (const [name, [mutate, expected]] of Object.entries(REFUSALS)) {
-  test(`legacy inventory refuses: ${name}`, () => {
-    const target = legacyRoot(name.replaceAll(' ', '-'));
-    assert.equal(readDashboardAssets(target).length, 8);
-    mutate(target);
-    assert.throws(() => readDashboardAssets(target), expected);
-  });
-}

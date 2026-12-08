@@ -6,7 +6,6 @@ Accepted fictional commitments belong to story state, not to a particular worker
 
 **Owns:** how player intentions become accepted work, durable activity history, and what may continue without fresh inference.
 **Companions:** [rules](rules.md), [time and autonomy](time-and-autonomy.md), [concepts](../foundations/concepts.md).
-**Technical:** [solo gameplay](../../technical/engine/authority-and-transitions.md), [rules and activities](../../technical/engine/mechanics-and-capabilities.md#prepared-local-opportunities).
 
 ```mermaid
 flowchart LR
@@ -61,7 +60,7 @@ Lifecycle changes append **typed, ordered events**: start, pause, switch, resume
 
 **Earned progress** already committed before an interruption, pause, or switch remains unless explicit player intent or a rule the package actually supports says otherwise. **Interruption** may block further ticks while retaining what was already committed. Starting different work should suspend conflicting activity rather than erase earned progress. Abandonment, decay, or lost progress require explicit supported abandonment or world rules—never generic lifecycle invention.
 
-**Later resumption** must preserve earned progress, **recheck current prerequisites**, and **reacquire named capacity** where the pinned rules require it. Applicability and capacity rules live in [rules](rules.md#resumption-hidden-rolls-and-private-fact-transitions); this section owns the commitment-facing lifecycle contract. The current runtime retains work across interruptions but does not yet enforce every capacity and lifecycle rule named here; [persistence and known limits](../../technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits) records those gaps as observed limits, not as waived product requirements.
+**Later resumption** must preserve earned progress, **recheck current prerequisites**, and **reacquire named capacity** where the pinned rules require it. Applicability and capacity rules live in [rules](rules.md#resumption-hidden-rolls-and-private-fact-transitions); this section owns the commitment-facing lifecycle contract. The current runtime retains work across interruptions but does not yet enforce every capacity and lifecycle rule named here; [persistence and known limits](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits) records those gaps as observed limits, not as waived product requirements.
 
 Roll semantics, redaction, and the public roll log remain in [Visible rolls and activity history](rules.md#visible-rolls-and-activity-history).
 
@@ -73,7 +72,7 @@ Unfinished commitments are durable life: see also [rules](rules.md#selected-dd-s
 
 ## Prepared local life while the Storyteller is dormant
 
-Selected product behavior for quiet situations, not delivery: [Prepared local opportunities](../../technical/engine/mechanics-and-capabilities.md#prepared-local-opportunities) records the bounded solo realization and the limits that remain later work.
+Selected product behavior for quiet situations, not delivery: [Prepared local opportunities](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/engine/mechanics-and-capabilities.md#prepared-local-opportunities) records the bounded solo realization and the limits that remain later work.
 
 **What is prepared.** On establishing a relevant situation, the Storyteller can prepare a bounded set of opportunities (fish, tavern, rumors, rest). It authors the available intentions for that situation. The game validates supported rules, targets, outcomes, eligibility, and wake conditions. The engine may filter or reject an authored choice whose conditions fail. It never substitutes its own choice or expands the menu: owning an apple does not add “Eat apple.”
 

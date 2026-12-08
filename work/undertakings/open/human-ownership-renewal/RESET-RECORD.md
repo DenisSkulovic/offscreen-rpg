@@ -39,13 +39,13 @@
 
 - [Human Ownership Renewal](UNDERTAKING.md) (five core documents + this record).
 - Designs: HOR-D01 Human Readability Foundation (deleted; recover at `a202807a1:work/designs/open/…`), HOR-D02 Legacy Source Retirement (deleted; recover at `a202807a1:work/designs/open/…`).
-- Changes: [HOR-DOM-RESET-01](../../changes/archive/2026-12/other/2026-12-03--hor-dom-reset-01-demolition/CHANGE.md) (domain source demolition; landed 0e068a1ab), [HOR-ROOT-01](../../changes/archive/2026-12/other/2026-12-03--hor-root-01-demolition/CHANGE.md) (this packet; landed 5b1e19735).
+- Changes: [HOR-DOM-RESET-01](../../../changes/archive/2026-12/other/2026-12-03--hor-dom-reset-01-demolition/CHANGE.md) (domain source demolition; landed 0e068a1ab), [HOR-ROOT-01](../../../changes/archive/2026-12/other/2026-12-03--hor-root-01-demolition/CHANGE.md) (this packet; landed 5b1e19735).
 - Concurrent demolition branches exist for API and worker scope on separate worktrees; not modified by this packet.
 - Operational tasks under `work/tasks/open/` (resource profiles, Grafana review, local resource baseline) — infra obligations only.
 
 ## Frozen-source consolidation (2026-12-02) — essential facts
 
-Immutable session: [hor--demolition-checkpoint-integration](../../sessions/entries/2026-12-02/hor--demolition-checkpoint-integration--1357ccc4ca248e7789f9d1264675fdfa.md).
+Immutable session: [hor--demolition-checkpoint-integration](../../../sessions/entries/2026-12-02/hor--demolition-checkpoint-integration--1357ccc4ca248e7789f9d1264675fdfa.md).
 
 - Bulk source demolition experiment merged to main as `52dce7eb53d3ca8c8d5a51ba8292fb83a53f1c94` (749 deletions; intentionally non-buildable checkpoint).
 - Recovery tags: `recovery/frozen-2026-12-02/hor-d02-pre-demolition-main`, `recovery/frozen-2026-12-02/hor-d02-demolition-candidate`.

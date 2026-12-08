@@ -2,7 +2,7 @@
 
 **Owns:** how staff understand which rules and Storyteller configurations affect which campaigns, and how a future change to behavior is rolled out without rewriting history.
 
-**Does not own:** commercial refunds, provider billing implementation, or the engine's meaning of an accepted action ([selected engine](../../technical/engine/selected-architecture.md)).
+**Does not own:** commercial refunds, provider billing implementation, or the engine's meaning of an accepted action.
 
 **Status:** proposed product target, 2026-11-14. Owner review still required. This page is the proposal, not an accepted production kill-switch and not an implemented LiveOps console ([illustrative examples](README.md#what-this-section-establishes-and-what-it-does-not)).
 

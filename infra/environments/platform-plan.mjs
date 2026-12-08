@@ -23,15 +23,6 @@ export const PLATFORM_SERVICE_CATALOG = Object.freeze([
 
 const SELECTION_ALIASES = new Set(['none', 'core', 'all']);
 
-const DEV_SUPPORTED_SERVICES = new Set([
-  'postgres',
-  'object-storage',
-  'temporal',
-  'redis',
-  'rabbitmq',
-  'observability',
-]);
-
 /**
  * @typedef {{
  *   id: string,
@@ -39,32 +30,15 @@ const DEV_SUPPORTED_SERVICES = new Set([
  * }} PlatformRefusal
  */
 
-/**
- * @param {'dev' | 'release'} profileId
- * @returns {string[]}
- */
-function supportedServicesForProfile(profileId) {
-  if (profileId === 'dev') {
-    return PLATFORM_SERVICE_CATALOG.filter((id) =>
-      DEV_SUPPORTED_SERVICES.has(id),
-    );
-  }
-  return [...PLATFORM_SERVICE_CATALOG];
-}
+const CORE_SERVICES = Object.freeze([
+  'postgres',
+  'object-storage',
+  'temporal',
+  'gateway',
+]);
 
 /**
- * @param {'dev' | 'release'} profileId
- * @returns {string[]}
- */
-function coreServicesForProfile(profileId) {
-  if (profileId === 'dev') {
-    return ['postgres', 'object-storage', 'temporal'];
-  }
-  return ['postgres', 'object-storage', 'temporal', 'gateway'];
-}
-
-/**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {string} [services]
  * @returns {{ ok: true, selected: string[] } | { ok: false, refusal: PlatformRefusal }}
  */
@@ -89,16 +63,14 @@ export function parsePlatformServiceSelection(profileId, services = 'core') {
     };
   }
 
-  const supported = new Set(supportedServicesForProfile(profileId));
-
   if (SELECTION_ALIASES.has(trimmed)) {
     let selected;
     if (trimmed === 'none') {
       selected = [];
     } else if (trimmed === 'core') {
-      selected = coreServicesForProfile(profileId);
+      selected = [...CORE_SERVICES];
     } else {
-      selected = supportedServicesForProfile(profileId);
+      selected = [...PLATFORM_SERVICE_CATALOG];
     }
     return { ok: true, selected };
   }
@@ -146,15 +118,6 @@ export function parsePlatformServiceSelection(profileId, services = 'core') {
           },
         };
       }
-      if (!supported.has(token)) {
-        return {
-          ok: false,
-          refusal: {
-            id: 'unsupported-service',
-            message: `${token} is not supported on profile ${profileId}`,
-          },
-        };
-      }
     }
     const selected = PLATFORM_SERVICE_CATALOG.filter((id) => seen.has(id));
     return { ok: true, selected };
@@ -166,15 +129,6 @@ export function parsePlatformServiceSelection(profileId, services = 'core') {
       refusal: {
         id: 'invalid-services',
         message: `unknown service: ${trimmed}`,
-      },
-    };
-  }
-  if (!supported.has(trimmed)) {
-    return {
-      ok: false,
-      refusal: {
-        id: 'unsupported-service',
-        message: `${trimmed} is not supported on profile ${profileId}`,
       },
     };
   }

@@ -18,7 +18,6 @@ import {
   readPlatformObject,
   RELEASE_BASELINE_NAMESPACE,
 } from '../common/commands.mjs';
-import { DEV_BASELINE_NAMESPACE } from '../../clusters/kind/manager/dev-bootstrap.mjs';
 
 export const RABBITMQ_ENSURE_BUDGET_MS = 900_000;
 export const RABBITMQ_REPORTING_RESERVE_MS = 5_000;
@@ -39,7 +38,7 @@ export const REFUSED_RABBITMQ_RUNNER_ENV_KEYS = [
   'NO_PROXY',
 ];
 
-/** @typedef {'dev' | 'release'} RabbitmqProfileId */
+/** @typedef {'release'} RabbitmqProfileId */
 
 /**
  * @param {string} [cwd]
@@ -235,10 +234,8 @@ export function assertInheritedLockFd(lockFd) {
  * @param {import('./inventory.mjs').PlatformRun} run
  */
 export function readBaselineNamespaceUid(profileId, run) {
-  const baselineName =
-    profileId === 'dev' ? DEV_BASELINE_NAMESPACE : RELEASE_BASELINE_NAMESPACE;
   const baseline = readPlatformObject(
-    { profileId, resource: 'namespace', name: baselineName },
+    { profileId, resource: 'namespace', name: RELEASE_BASELINE_NAMESPACE },
     { run },
   );
   if (baseline.state !== 'present') {

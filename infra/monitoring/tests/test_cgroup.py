@@ -36,7 +36,7 @@ from kube import (  # noqa: E402
 
 CONTAINER_ID = "a" * 64
 CONTAINER_ID_B = "b" * 64
-NODE = "offscreen-dev-control-plane"
+NODE = "offscreen-release-control-plane"
 
 
 def _run_probe(
@@ -242,7 +242,7 @@ class CgroupPythonTest(unittest.TestCase):
         config = RuntimeConfig(
             docker_context="default",
             kubeconfig_path="/tmp/kube.json",
-            kube_context="kind-offscreen-dev",
+            kube_context="kind-offscreen-release",
             installation_id="install",
         )
         argv = cgroup_docker_exec_argv(config, NODE)
@@ -274,7 +274,7 @@ class CgroupPythonTest(unittest.TestCase):
         config = RuntimeConfig(
             docker_context="default",
             kubeconfig_path="/tmp/kube.json",
-            kube_context="kind-offscreen-dev",
+            kube_context="kind-offscreen-release",
             installation_id="install",
         )
         stdout, access, _ = fetch_cgroup_probe(
@@ -294,7 +294,7 @@ class CgroupPythonTest(unittest.TestCase):
         config = RuntimeConfig(
             docker_context="default",
             kubeconfig_path="/tmp/kube.json",
-            kube_context="kind-offscreen-dev",
+            kube_context="kind-offscreen-release",
             installation_id="install",
         )
 

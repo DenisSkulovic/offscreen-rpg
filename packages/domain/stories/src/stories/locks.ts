@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { story, storyMember } from '../db/tables.js';
 
 export type LockMode = 'update' | 'share' | 'no key update';

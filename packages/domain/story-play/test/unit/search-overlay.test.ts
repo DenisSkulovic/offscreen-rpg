@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SearchResult } from '@offscreen/document-collections';
 import {
+  matchLiveMetadata,
   mergeOverlaySearch,
   overlaySearch,
   type WorkingRank,
-} from '../../src/writer/search-overlay.js';
+} from '../../src/writing/retrieval/search.js';
 
 const item = (path: string, score: number, id = path) => ({
   documentId: id,
@@ -86,7 +87,7 @@ test('working incompleteness and base incompleteness both surface', () => {
 
 const query = { query: 'x', mode: 'content' as const, limit: 5 };
 
-test('overlaySearch merges on the first content page only', async () => {
+test('overlaySearch merges on the first page of either mode only', async () => {
   const calls: string[] = [];
   const parts = (q: Parameters<typeof overlaySearch>[0]['query']) => ({
     query: q,
@@ -104,9 +105,9 @@ test('overlaySearch merges on the first content page only', async () => {
   );
   assert.deepEqual(
     paths(await overlaySearch(parts({ ...query, mode: 'metadata' }))),
-    ['b.md'],
+    ['w.md', 'b.md'],
   );
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
 });
 
 test('overlaySearch passes a refusal through and reports an aborted call as incomplete', async () => {
@@ -129,4 +130,51 @@ test('overlaySearch passes a refusal through and reports an aborted call as inco
     working: async () => rank([]),
   });
   assert.deepEqual(r, { kind: 'ok', items: [], incomplete: true });
+});
+
+test('working metadata matches path, pinned title and labels literally, with the exact revision', async () => {
+  const row = (
+    id: string,
+    path: string,
+    title: string | null = null,
+    labels: string[] | null = null,
+  ) => ({ document_id: id, path, revision: '7', title, labels });
+  const sp = {
+    execute: async () => ({
+      rows: [
+        row('1', 'a_100%.md'),
+        row('2', 'moved.md', 'Pinned harbor', []),
+        row('3', 'other.md', 'Other', ['harbor']),
+        row('4', 'aX100Y.md'),
+        row('5', 'Harbor.md', 'Pinned', []),
+      ],
+    }),
+  };
+  const tx = { transaction: (run: (t: unknown) => unknown) => run(sp) };
+  const match = async (text: string) =>
+    (
+      await matchLiveMetadata({
+        tx: tx as never,
+        setId: 'w',
+        query: text,
+        deadlineAt: performance.now() + 60_000,
+      })
+    ).items;
+  assert.deepEqual(
+    (await match('harbor')).map((i) => i.documentId),
+    ['2', '3'],
+  );
+  assert.deepEqual(
+    (await match('_100%')).map((i) => i.documentId),
+    ['1'],
+  );
+  assert.deepEqual(
+    (await match('Harbor')).map((i) => i.documentId),
+    ['5'],
+  );
+  const [found] = await match('aX100Y');
+  assert.deepEqual(
+    [found!.versionId, found!.line, found!.source],
+    ['working:7', null, { revision: 7 }],
+  );
 });

@@ -2,20 +2,21 @@
 // setup no source function performs (publications, retained drafts, fault injection).
 import { createHash, randomUUID } from 'node:crypto';
 import type { TurnPorts } from '@offscreen/agents/turn';
-import { readDocument, type Tx } from '@offscreen/document-collections';
-import type { Invocation, Observation } from '../../src/effects/effects.js';
-import { createFence } from '../../src/attempts/fence.js';
-import type { Proposal } from '../../src/writer/proposal.js';
-import type { WriterPurpose } from '../../src/writer/policy.js';
-import type { SealContext } from '../../src/writer/seal.js';
-import type { WriterMission } from '../../src/writer/compose.js';
-import { admit, alice, key } from './rows.js';
+import { readDocument } from '@offscreen/document-collections';
+import type { Invocation, Observation } from '../../src/writing/tool-effects/records.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import type { Proposal } from '../../src/publication/proposal.js';
+import type { WriterPurpose } from '../../src/writing/policy.js';
+import type { SealContext } from '../../src/publication/submit-proposal.js';
+import type { WriterMission } from '../../src/writing/compose.js';
 import { insertPublication, seedFoundation } from './publication.js';
 import type { Client } from 'pg';
+import type { Tx } from '@offscreen/db';
 import type { StoryPlayFixture } from './postgres.js';
 import {
   identityOf,
   openWorking,
+  seedNextAdmission,
   sha256,
   withMigrator,
   type WorkingHarness,
@@ -39,6 +40,8 @@ export function sealContext(
     purpose,
     baseEdition: h.base.edition,
     fence: createFence(identityOf(h)),
+    // Far enough ahead that the suites never reach it.
+    deadline: new Date(Date.now() + 60 * 60_000),
   };
 }
 
@@ -305,8 +308,8 @@ export function scriptedPorts(
 }
 
 /**
- * A working harness over a real `opening` admission: the foundation is published as the migrator
- * (its body is not under test) and an opening-start is admitted through the real operation.
+ * A working harness over a seeded `opening` admission, after a foundation published as the
+ * migrator (its body is not under test).
  */
 export async function openOpening(
   fx: StoryPlayFixture,
@@ -314,17 +317,9 @@ export async function openOpening(
   options: { base?: Readonly<Record<string, string>> } = {},
 ): Promise<WorkingHarness & { foundationId: string }> {
   const seeded = await seedFoundation(fx, c);
-  const r = await admit(fx.runtime, {
-    kind: 'opening-start',
-    actor: alice,
-    commandKey: key(),
-    storyId: seeded.storyId,
-    terms: {},
-    texts: {},
-  } as never);
-  if (r.kind !== 'admitted') throw new Error(`opening-start: ${JSON.stringify(r)}`);
+  const opening = await seedNextAdmission(fx, seeded.storyId);
   const h = await openWorking(fx, {
-    launched: { ...r, storyId: seeded.storyId, owner: alice } as never,
+    story: { ...opening, owner: seeded.owner },
     ...(options.base === undefined ? {} : { base: options.base }),
   });
   return Object.assign(h, { foundationId: seeded.foundationId });

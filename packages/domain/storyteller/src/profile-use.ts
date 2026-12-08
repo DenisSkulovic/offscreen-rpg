@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Executor, Tx } from './db/types.js';
+import type { Executor, Tx } from '@offscreen/db';
 import {
   accessOf,
   exactRevision,
@@ -7,16 +7,13 @@ import {
   roleOf,
   skillIdsOf,
 } from './profiles/queries.js';
-import { uuidSchema } from './profiles/schemas.js';
+import type { WriterFacingSettingsV1 } from './settings/writer-facing.js';
+import { creativeDefaultsOf } from './profiles/queries.js';
 import { bodySha256 } from './profiles/schemas.js';
-import { decideSelection } from './sharing.js';
+import { profilePinSchema, type ProfilePin } from './schemas.js';
 
-export const profilePinSchema = z.strictObject({
-  profileId: uuidSchema,
-  revisionId: uuidSchema,
-});
-/** The exact profile revision a Story configuration or a mission captures. */
-export type ProfilePin = z.infer<typeof profilePinSchema>;
+export { profilePinSchema, type ProfilePin };
+import { decideSelection } from './sharing.js';
 
 export type SelectionResult =
   | { status: 'selectable'; pin: ProfilePin }
@@ -59,6 +56,7 @@ export interface ProfileRevisionCapture {
   presentation: Record<string, string>;
   /** Exactly the skill versions of this revision, sorted. */
   skillVersionIds: string[];
+  creativeDefaults: WriterFacingSettingsV1 | null;
 }
 
 /**
@@ -87,5 +85,6 @@ export async function readProfileRevision(
     bodySha256: row.bodySha256,
     presentation: row.presentation as Record<string, string>,
     skillVersionIds: await skillIdsOf(db, row.id),
+    creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
   };
 }

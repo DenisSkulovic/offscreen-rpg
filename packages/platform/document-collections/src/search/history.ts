@@ -1,7 +1,8 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
 import { collectionDocumentVersion } from '../db/tables.js';
 import { editionExists, MAX_PAGE, type EditionRef } from '../editions/read.js';
-import { NOT_AVAILABLE, type Db, type NotAvailable, type Tx } from '../operations.js';
+import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
 import { normalizeMaskedIds, type MaskRefusal } from './mask.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -8,13 +8,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
+import type { Db } from '@offscreen/db';
 import {
   applyBatch,
   chunkBounds,
   documentHistory,
   rankWorkingBodies,
   searchDocuments,
-  type Db,
   type EditionRef,
   type SearchItem,
 } from '../../src/index.js';

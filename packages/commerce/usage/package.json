@@ -7,9 +7,21 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
+    "./administration": {
+      "types": "./dist/src/account-administration.d.ts",
+      "default": "./dist/src/account-administration.js"
+    },
+    "./composition": {
+      "types": "./dist/src/composition/index.d.ts",
+      "default": "./dist/src/composition/index.js"
+    },
     "./db": {
       "types": "./dist/src/db/tables.d.ts",
       "default": "./dist/src/db/tables.js"
+    },
+    "./reconcile-held-generation": {
+      "types": "./dist/src/reconcile-held-generation.d.ts",
+      "default": "./dist/src/reconcile-held-generation.js"
     }
   },
   "scripts": {

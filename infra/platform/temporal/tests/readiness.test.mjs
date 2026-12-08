@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { observeTemporalReady, observeTemporalRelease } from '../readiness.mjs';
 
-const context = 'kind-offscreen-dev';
-const namespace = 'offscreen-dev-temporal';
+const context = 'kind-offscreen-release';
+const namespace = 'lab-temporal';
 const values = parse(readFileSync(new URL('../values.yaml', import.meta.url), 'utf8'));
 
 function fixture({ releaseStatus = 'deployed', absent = false, unreadable = false, stale = false, foreign = false, health = 'SERVING', ui = true, driftedImage = false } = {}) {
@@ -15,7 +15,7 @@ function fixture({ releaseStatus = 'deployed', absent = false, unreadable = fals
   });
   const run = (command, args) => {
     calls.push({ command, args });
-    if (command === 'kind') return ok('offscreen-dev\n');
+    if (command === 'kind') return ok('offscreen-release\n');
     if (command === 'helm') {
       assert.equal(args[0], 'list');
       assert.ok(args.includes(context));
@@ -31,7 +31,7 @@ function fixture({ releaseStatus = 'deployed', absent = false, unreadable = fals
     if (args.includes('config')) {
       return ok({
         contexts: [{ name: context, context: { cluster: context } }],
-        clusters: [{ name: context, cluster: { server: 'https://127.0.0.1:24443' } }],
+        clusters: [{ name: context, cluster: { server: 'https://127.0.0.1:6443' } }],
       });
     }
     if (args.includes('exec')) return ok(health);
@@ -40,7 +40,7 @@ function fixture({ releaseStatus = 'deployed', absent = false, unreadable = fals
     const type = args[get + 1];
     const name = args[get + 2] === '-n' ? args[get + 4] : args[get + 2];
     if (type === 'namespace') {
-      return ok({ metadata: { name, uid: 'baseline-uid', labels: { 'offscreen.dev/owner': 'offscreen-dev', 'app.kubernetes.io/part-of': 'temporal' } } });
+      return ok({ metadata: { name, uid: 'baseline-uid', labels: { 'offscreen.rpg/lab': 'disposable', 'app.kubernetes.io/part-of': 'temporal' } } });
     }
     const metadata = {
       name, namespace, generation: 2,
@@ -83,19 +83,19 @@ function fixture({ releaseStatus = 'deployed', absent = false, unreadable = fals
 }
 
 test('absent and unreadable release are distinct', () => {
-  assert.equal(observeTemporalRelease('dev', fixture({ absent: true })).state, 'absent');
-  assert.equal(observeTemporalRelease('dev', fixture({ unreadable: true })).state, 'unreadable');
+  assert.equal(observeTemporalRelease('release', fixture({ absent: true })).state, 'absent');
+  assert.equal(observeTemporalRelease('release', fixture({ unreadable: true })).state, 'unreadable');
 });
 
 test('pending release is not ready and does not invoke the health command', () => {
   const f = fixture({ releaseStatus: 'pending-upgrade' });
-  assert.equal(observeTemporalReady('dev', f).ok, false);
+  assert.equal(observeTemporalReady('release', f).ok, false);
   assert.ok(!f.calls.some(({ args }) => args.includes('exec')));
 });
 
 test('owned current deployments and serving frontend establish readiness', () => {
   const f = fixture();
-  assert.deepEqual(observeTemporalReady('dev', f), {
+  assert.deepEqual(observeTemporalReady('release', f), {
     ok: true, detail: 'Temporal core and UI ready',
     coreReady: true, adminReady: true, webReady: true,
   });
@@ -104,12 +104,12 @@ test('owned current deployments and serving frontend establish readiness', () =>
 
 test('foreign, stale, or non-serving core refuses readiness', () => {
   for (const options of [{ foreign: true }, { stale: true }, { driftedImage: true }, { health: 'NOT_SERVING' }, { health: 'unexpected SERVING text' }]) {
-    assert.equal(observeTemporalReady('dev', fixture(options)).ok, false);
+    assert.equal(observeTemporalReady('release', fixture(options)).ok, false);
   }
 });
 
 test('UI absence does not prevent core application readiness', () => {
-  const result = observeTemporalReady('dev', fixture({ ui: false }));
+  const result = observeTemporalReady('release', fixture({ ui: false }));
   assert.equal(result.ok, true);
   assert.equal(result.webReady, false);
 });

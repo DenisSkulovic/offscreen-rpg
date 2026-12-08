@@ -1,12 +1,110 @@
 # @offscreen/story-play
 
-Story Play admission, working custody and content (WVW-07). Inactive and
-fixture-only: no route, Activity, Worker registration, or exported admission or
-publish operation exists.
+Playing a story: accept what the player asked for, run the writer, keep its drafts private,
+publish the result, and show it back. The API host and the Worker host call this package;
+neither holds story logic of its own. All paths below are under `src/`.
 
-- `./db` exports the Drizzle tables (`src/db/tables.ts`): admission, attempt,
-  command receipt, content, working set, working file, working receipt, working
-  revision and tool effect. Cross-package foreign keys use only the public `./db`
-  exports of the Stories and Document Collections packages.
-- Operations arrive in later tasks and stay internal.
-- Contract: `work/changes/open/wave-v-writer/wvw-07-story-play-working/CHANGE.md`.
+**One end-to-end check is missing.** The database and Temporal suites pass on this layout. The
+API's `first-story-http` test (`apps/api`, `test:integration`) does not finish: it hangs until
+timed out, as it did before the reorganisation.
+
+**Drain before activation.** The tool Activities' wire shape changed: `invokeTool` and `seal`
+now take the writer's read observations and return `{ outcome, observations }`
+(`activities/types.ts`). A workflow history started on the old shape cannot continue on this
+code, so open `attemptWorkflow` executions must be drained before it is activated.
+
+## From a player's request to a published passage
+
+1. **Accept.** `commands/launch.ts` (`launchStory`) starts a new story.
+   `commands/decision.ts`, `commands/start-opening.ts` and `commands/retry.ts` act on an
+   existing one, all through `commands/run-command.ts` (`acceptStoryCommand`). One
+   transaction replays a repeated command or checks the signed quote (`commands/consent.ts`),
+   opens the Usage operation (`commands/funding.ts`) and writes the admission, attempt and
+   receipt rows (`commands/records.ts`, `commands/receipts.ts`).
+2. **Start.** After the commit the host calls `startAdmitted` (`execution/start.ts`). It
+   never fails the request; a start that did not happen is picked up by recovery.
+3. **Run.** `workflows/attempt.workflow.ts` binds the attempt, runs the writer's turn
+   (`writing/run.ts`), closes the money side and publishes. Its Activities are in
+   `activities/create-activities.ts`. Binding (`writing/attempts/bind.ts`) creates the
+   attempt's private working set.
+4. **Write.** `writing/compose-mission.ts` loads the attempt and its context;
+   `writing/compose.ts` builds the writer and its tools (`writing/tools/`). Each paid model
+   call is one step: `writing/steps/generate-step.ts` (reserve, send once, store, settle).
+5. **Workspace.** The writer's file operations go to `workspace/filesystem.ts`, which reads
+   through `workspace/read-files.ts` and edits through `workspace/edit-files.ts`. Every edit
+   is one transaction (`applyWorkingEdit`). Nothing here is visible to the player.
+6. **Submit.** The `submit_proposal` tool (`writing/tools/submit.ts`) runs
+   `publication/submit-proposal.ts`. It first checks that the selection could publish
+   (`publication/submit-preflight.ts`), then seals the attempt. A seal is final.
+7. **Publish.** `publication/publish-attempt.ts` requires financial clearance, prepares the
+   edition (`publication/prepare.ts`) and commits it (`publication/commit.ts`). After an
+   initialization, `commands/continue-opening.ts` admits the opening if the player's consent
+   still covers it.
+8. **Read.** `reads/story-view.ts`, `reads/home.ts`, `reads/story-list.ts` and
+   `reads/publications.ts` serve the current story and its passages; `reads/archive.ts`
+   serves documents and their history as of a publication. `progress/` tells an open browser
+   that something changed (content-free hints; the stream authorizes before every read).
+
+### Prepared opening: no attempt
+
+A reviewed prepared experience needs no writer and no money. `launchStory` takes its prepared
+branch, and in the same transaction `publication/prepared-opening.ts` verifies the release
+(`publication/verify-prepared.ts`) and publishes it. The receipt's `attemptId` is `null`, so
+`startAdmitted` does nothing and no workflow exists.
+
+## When something is interrupted
+
+- Control Activities retry; paid and tool Activities run once. After a lost generation the
+  workflow asks the database what happened (`writing/steps/recover.ts`) and sends again only
+  when the call is proven unsent (`writing/steps/release.ts`).
+- Every 60 seconds `workflows/reconcile.workflow.ts` runs one bounded pass
+  (`execution/recovery/reconcile.ts`): start pending attempts, admit due openings, resolve
+  holds, close or publish attempts whose workflow ended, and remove Temporal history for
+  erased content (`execution/recovery/erasure.ts`). `execution/recovery/schedule.ts` creates
+  the schedule; the rows a pass takes are selected in `execution/recovery/queries.ts`.
+- Stored story text is written, read and erased in `content/`. No app calls `eraseContent`
+  yet. An attempt marked for erasure gets no new writer work but can still settle and close.
+
+## Development inspection
+
+`inspection/` is server only and for designated developers. `inspection/launch.ts` hooks into
+launch to allow a held opening and to mark a story inspectable (`inspection/designation.ts`).
+`inspection/workbench.ts`, `inspection/events.ts` and `inspection/live/stream.ts` read, and
+record each access through `inspection/audit.ts`. `inspection/live/preview.ts` publishes live
+previews; the writer knows only the preview shape in `writing/preview.ts`.
+
+## Public imports
+
+| Import | Used by | Contents |
+| --- | --- | --- |
+| `.` | API, Worker | archive reads, `verifyPreparedRelease`, `publishPreparedOpening`, deployment schema |
+| `./commands` | API | quote, launch, decision, opening start, retry, status, refusals |
+| `./execution` | API, Worker | start, recovery schedule, writer policy and limits, funding, quote keys |
+| `./activities` | Worker | `createActivities` |
+| `./workflows` | Worker | the registered workflows (resolved with `import.meta.resolve`) |
+| `./reads` | API | home, story list, story view, publications |
+| `./progress` | API, Worker | player phase, hints, player stream |
+| `./inspection` | API, Worker | inspection config, reads, developer stream, preview publisher |
+| `./schemas` | anyone (browser safe) | request and response shapes, Zod only |
+| `./db` | migrations | Drizzle tables, declared in `db/tables/` |
+
+Everything else is internal and tests reach it by relative import. Cross-package foreign keys
+use only the public `./db` exports of the owning packages. Only `writing/steps/settle.ts` may
+import `observeAttempt` from Usage (enforced by lint).
+
+## Codec saturation
+
+`CodecBusyError` from `@offscreen/text-versioning` means the process has no codec
+capacity now. It is not missing content, corruption, a refusal of the request or a
+financial outcome.
+
+- **Writer tools** return a recoverable `busy` refusal for reads, grep, ranked search
+  and seal. A write whose effect is not proven stays `unknown`.
+- **Publication** (`preparePublication`, `publishGenerated`, `publishPreparedOpening`)
+  lets the error through unconverted. Nothing here retries.
+- **Rollback boundary.** `preparePublication` only reads. The two publish bodies run in
+  the caller's transaction and never commit: the caller must let the error escape that
+  transaction, so no publication, edition, draft or attempt change survives. The attempt
+  stays `sealed` and the same admission and prepared values stay valid for a later call.
+- **Durable retry** belongs to the caller: the publish Activity retries, and the recovery
+  pass publishes a seal left behind by an ended workflow.

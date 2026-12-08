@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { inArray, eq } from 'drizzle-orm';
 import { BlobStore } from '@mastra/core/storage';
-import type { StorageBlobEntry } from '@mastra/core/storage';
+import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
+import type { Executor } from '@offscreen/db';
+import { canonicalDigest } from '../canonical.js';
 import { skillBlob } from '../db/tables.js';
-import type { Executor } from '../db/types.js';
 
 type BlobRow = typeof skillBlob.$inferSelect;
 
@@ -13,6 +15,34 @@ const toEntry = (row: BlobRow): StorageBlobEntry => ({
   ...(row.mimeType === null ? {} : { mimeType: row.mimeType }),
   createdAt: new Date(row.createdAt),
 });
+
+type SkillBlobReader = {
+  getMany(hashes: string[]): Promise<Map<string, StorageBlobEntry>>;
+};
+
+/** Confirms a stored tree and its content-addressed blobs match `expectedDigest`. */
+export async function verifySkillTreeBlobs(
+  store: SkillBlobReader,
+  storedTree: SkillVersionTree,
+  expectedDigest: string,
+): Promise<boolean> {
+  if (canonicalDigest(storedTree) !== expectedDigest) return false;
+  const hashes = [
+    ...new Set(Object.values(storedTree.entries).map((entry) => entry.blobHash)),
+  ];
+  if (hashes.length === 0) return true;
+  const blobs = await store.getMany(hashes);
+  for (const entry of Object.values(storedTree.entries)) {
+    const blob = blobs.get(entry.blobHash);
+    if (!blob || blob.hash !== entry.blobHash || blob.size !== entry.size)
+      return false;
+    const actual = createHash('sha256')
+      .update(blob.content, 'utf8')
+      .digest('hex');
+    if (actual !== entry.blobHash) return false;
+  }
+  return true;
+}
 
 const toRow = (entry: StorageBlobEntry) => ({
   hash: entry.hash,

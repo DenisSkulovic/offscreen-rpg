@@ -8,7 +8,8 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const user = { id: 'u1', name: 'N', email: 'n@example.com' };
+const ownerTag = `v1.player.${'a'.repeat(64)}`;
+const user = { id: 'u1', name: 'N', email: 'n@example.com', ownerTag };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
@@ -25,7 +26,10 @@ describe('fetchSessionUser', () => {
     const fetchMock = vi.fn(async () => json(user));
     vi.stubGlobal('fetch', fetchMock);
     expect(await fetchSessionUser('session=1')).toEqual(user);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
     expect(url).toBe('http://game-api:3001/api/me');
     expect(init.headers).toEqual({ cookie: 'session=1' });
     expect(init.cache).toBe('no-store');
@@ -34,7 +38,10 @@ describe('fetchSessionUser', () => {
   });
 
   it('returns null only for an exact 401', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 401 })),
+    );
     expect(await fetchSessionUser('session=1')).toBeNull();
   });
 
@@ -45,14 +52,29 @@ describe('fetchSessionUser', () => {
     ['malformed JSON', () => new Response('{', { status: 200 })],
     ['invalid schema', () => json({ id: '', name: 'n', email: 'e' })],
     ['extra field', () => json({ ...user, token: 'x' })],
+    [
+      'missing owner tag',
+      () => json({ id: 'u1', name: 'N', email: 'n@example.com' }),
+    ],
+    ['malformed owner tag', () => json({ ...user, ownerTag: 'u1' })],
   ])('treats %s as a backend error, not a logout', async (_name, respond) => {
-    vi.stubGlobal('fetch', vi.fn(async () => respond()));
-    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(SessionBackendError);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => respond()),
+    );
+    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(
+      SessionBackendError,
+    );
   });
 
   it('treats a network failure or a redirect refusal as a backend error', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
-    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(SessionBackendError);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('fetch failed'))),
+    );
+    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(
+      SessionBackendError,
+    );
   });
 
   it('uses the explicit development HTTPS origin, cookie only, with no fallback', async () => {
@@ -61,7 +83,10 @@ describe('fetchSessionUser', () => {
     const fetchMock = vi.fn(async () => json(user));
     vi.stubGlobal('fetch', fetchMock);
     expect(await fetchSessionUser('session=1')).toEqual(user);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
     expect(url).toBe('https://127.0.0.1:3101/api/me');
     expect(init.headers).toEqual({ cookie: 'session=1' });
   });
@@ -69,9 +94,13 @@ describe('fetchSessionUser', () => {
   it('treats a development API transport failure as backend error, not logout, without retry', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
-    const fetchMock = vi.fn(async () => Promise.reject(new TypeError('fetch failed')));
+    const fetchMock = vi.fn(async () =>
+      Promise.reject(new TypeError('fetch failed')),
+    );
     vi.stubGlobal('fetch', fetchMock);
-    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(SessionBackendError);
+    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(
+      SessionBackendError,
+    );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -81,26 +110,28 @@ describe('fetchSessionUser', () => {
     'http://example.com:3001',
     'http://127.0.0.1:3001',
     'https://127.0.0.1:3101',
-  ])(
-    'does not fetch with an invalid binding (%s)',
-    async (binding) => {
-      if (binding === undefined) vi.stubEnv('API_INTERNAL_URL', undefined as unknown as string);
-      else vi.stubEnv('API_INTERNAL_URL', binding);
-      const fetchMock = vi.fn();
-      vi.stubGlobal('fetch', fetchMock);
-      await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(SessionBackendError);
-      expect(fetchMock).not.toHaveBeenCalled();
-    },
-  );
+  ])('does not fetch with an invalid binding (%s)', async (binding) => {
+    if (binding === undefined)
+      vi.stubEnv('API_INTERNAL_URL', undefined as unknown as string);
+    else vi.stubEnv('API_INTERNAL_URL', binding);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(
+      SessionBackendError,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
   it('distinct cookies never share a payload', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init: RequestInit) => {
-        const id = String((init.headers as Record<string, string>).cookie).includes('first')
+        const id = String(
+          (init.headers as Record<string, string>).cookie,
+        ).includes('first')
           ? 'first'
           : 'second';
-        return json({ id, name: id, email: `${id}@example.com` });
+        return json({ id, name: id, email: `${id}@example.com`, ownerTag });
       }),
     );
     expect((await fetchSessionUser('session=first'))?.id).toBe('first');

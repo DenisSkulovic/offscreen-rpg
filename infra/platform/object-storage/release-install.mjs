@@ -8,8 +8,8 @@ import {
   runPlatformCommand,
 } from '../common/commands.mjs';
 import { readPlatformProfile } from '../common/profile.mjs';
-import { DEV_S3_PVC, DEV_S3_SECRET } from './dev-bootstrap.mjs';
 import {
+  OBJECT_STORE_ADMIN_SECRET,
   ensureObjectStorage,
   planObjectStorage,
 } from './providers/seaweedfs/install.mjs';
@@ -19,6 +19,7 @@ export const RELEASE_S3_CONTEXT = releaseProfile.contextName;
 export const RELEASE_S3_NAMESPACE = releaseProfile.namespaces.objectStorage;
 export const RELEASE_S3_STORAGE_CLASS = releaseProfile.storageClass;
 export const RELEASE_S3_OWNER = releaseProfile.ownerValue;
+const OBJECT_STORE_PVC = 'object-store-data';
 
 /**
  * @param {{ run?: typeof runPlatformCommand }} [deps]
@@ -40,14 +41,14 @@ export function collectReleaseObjectStorageProbe(deps = {}) {
     {
       profileId: 'release',
       resource: 'secret',
-      name: DEV_S3_SECRET,
+      name: OBJECT_STORE_ADMIN_SECRET,
       namespace: RELEASE_S3_NAMESPACE,
       kind: 'Secret',
     },
     {
       profileId: 'release',
       resource: 'pvc',
-      name: DEV_S3_PVC,
+      name: OBJECT_STORE_PVC,
       namespace: RELEASE_S3_NAMESPACE,
       kind: 'PersistentVolumeClaim',
     },
@@ -150,7 +151,7 @@ export function ensureReleaseObjectStorageInstall(probe, deps = {}) {
  *   run?: (command: string, args: string[], options?: { input?: string }) => { ok: boolean, stdout?: string, stderr?: string },
  *   generateCredentials?: () => { accessKeyId: string, secretAccessKey: string },
  *   stateRoot?: string,
- *   readIdentity?: (profileId: 'dev' | 'release') => Promise<{ state: string, identity?: object, reason?: string }>,
+ *   readIdentity?: (profileId: 'release') => Promise<{ state: string, identity?: object, reason?: string }>,
  *   now?: () => number,
  *   budgetMs?: number,
  *   mutationCommands?: string[],

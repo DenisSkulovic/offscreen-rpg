@@ -605,7 +605,7 @@ export function observeRabbitmqStructural(target, broker, run) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ run?: PlatformRun, readObject?: typeof import('../common/commands.mjs').readPlatformObject, inventory?: ReturnType<typeof observeRabbitmqInventory>, skipTargetAssert?: boolean }} deps
  */
 export function observeRabbitmqReady(profileId, deps = {}) {

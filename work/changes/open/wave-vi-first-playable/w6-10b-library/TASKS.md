@@ -1,12 +1,10 @@
 # W6-10b | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with Wave V on main (WVW-01, WVW-08 including T05a) and W6-08 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Base:** latest main with WVW-08 T05a. T03 deployment schema needs no HTTP predecessor; API source uses the actual T01 and archive/guard contracts, final refusal/registration wiring consumes W6-08 T02. Preserve active RH-MAINT-01 source and receipts.
+- **State:** commissioned. T01 and T02 done; the `deployment.ts` part of T03 done. **Eligible next:** catalogue and archive controller source; their refusal codes and registration follow the W6-08 T02 table, which is on its unjoined branch.
 - **Contract owners:** [PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/web/next.config.ts`, the package exports and the lockfile (custodian).
-- **DAG:** T01 ∥ T02 → T03 → T04 → T05.
-  - T01 and T02 can start once Wave V is on main.
-  - T02 needs no backend.
+- **DAG (source):** T01 ∥ T02 ∥ T03 deployment-schema portion; T03 catalogue/archive source consumes T01 and real read/guard contracts, with refusal-table/registration wiring after W6-08 T02. T04 viewer/UI source consumes T02, committed Library DTO contract and W6-09 T01 OwnerScope; final route wiring consumes T03. T05 test authorship after relevant contracts, native execution after T01/T03 and joined HTTP prerequisites, independent of T04. All required Change proof remains before join.
 
 ## T01 | Collections `listCollections` | PLANNER-READY
 
@@ -53,8 +51,9 @@
 
 ## T03 | Catalogue and archive API | PLANNER-READY
 
+- **Release:** deployment.ts, its export and boot/schema unit tests now; release to W6-10 T01 from exact committed source. Catalogue/archive modules use real T01 and WVW-08 read/guard contracts. Serialize shared env/app/refusal writes with W6-08; no duplicate deployment enum or temporary API.
 - **Depth:** PATCH.
-- **Requires:** T01.
+- **Requires:** T01 for catalogue API only; the deployment-schema portion is independent.
 - **May write:**
   - `apps/api/src/modules/collections/{collections.module.ts,collections.controller.ts}`;
   - `apps/api/src/modules/story-archive/{story-archive.module.ts,story-archive.controller.ts}`;
@@ -83,10 +82,13 @@
   - Every code this Change exports maps through the typed refusal table.
 - **Stop:** the WVW-08 archive reads lack exact range parameters.
 
+- **T03 built (unit scope, fake package operations):** collection catalogue and preview routes; archive routes only with `OFFSCREEN_STORY_ARCHIVE=unfiltered-poc` under `development-poc`; schemas in `@offscreen/document-collections/schemas` and `@offscreen/story-play/schemas`; the archive document list, `edition` and history follow PLIB §3. **NOT RUN:** native SQL and real erased or corrupt bodies. Not implemented: PLIB's 429 read admission and timeouts; `listCollections` returns no `summary`.
+- **Planner decision for T04:** it must label the foundation and authored opening, but the Journal route cannot return the foundation and the PLIB §3 list carries no `kind` or `provenance`.
+
 ## T04 | Archive web package and route | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T02, T03, and W6-09 T01 joined (`OwnerScope` in the authenticated layout provides the query client).
+- **Requires:** T02 viewer, W6-09 T01 committed OwnerScope/layout contract and actual Library DTO contract for UI authorship; T03 route and its prerequisite source on main for final activation. No wait for all W6-09. At the Library join the actual OwnerScope source must be on the target; W6-09 can join with its picker unavailable as specified.
 - **May write:** `packages/web/library/**` (`screens/archive-screen.tsx`, `components/{publication-select,document-tree,version-history}.tsx`, `queries.ts`, `server/**`, `test/**`); `apps/web/app/(authenticated)/stories/[storyId]/archive/page.tsx`; `apps/web/next.config.ts`.
 - **Read:** [PLIB §2.2, §5](../../../../designs/open/product-library/E2-CANDIDATE.md#5-web-placement-and-state).
 - **Algorithm:**
@@ -109,10 +111,12 @@
   - A stale response is dropped.
 - **Stop:** none.
 
+- **T04 built (unit scope; web build passes):** `@offscreen/library-web`, `/stories/[storyId]/archive`, an Archive link on Now and the connected reference picker. For review: the web dependency rule now also allows the shared `document-viewer` (PLIB §2.3). **Remaining:** no server-side first read (PLIB §5); selection uses `replaceState`, so Back does not step through it; the picker has no search or edition preview; foundation and authored opening are unlabelled (planner). Browser and native NOT RUN.
+
 ## T05 | Native suite | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T01, T03.
+- **Requires:** T01/T03 for native execution with actual HTTP prerequisites joined; fixture authorship may overlap settled source. No T04 dependency for the native catalogue/archive suite.
 - **May write:** `packages/platform/document-collections/test/integration/list-collections*`, `apps/api/test/integration/library.test.mjs`.
 - **Algorithm:** run [PROOF G02](PROOF.md#g02-cases) on a disposable PostgreSQL 18.
 - **Stop:** none.

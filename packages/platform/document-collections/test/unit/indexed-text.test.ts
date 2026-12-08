@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { ensureIndexed, pruneIndexed } from '../../src/search/indexed-text.js';
-import type { Tx } from '../../src/operations.js';
 
 const dialect = new PgDialect();
 

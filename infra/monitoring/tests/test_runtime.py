@@ -15,7 +15,6 @@ if str(MONITORING_ROOT) not in sys.path:
 from records import InjectableClock, encode_record, new_collector_session  # noqa: E402
 from runtime import (  # noqa: E402
     ALLOWED_KUBE_CONTEXTS,
-    DEV_API_PORT_RANGE,
     DockerAccessState,
     DockerSnapshotCollector,
     KubeProbeState,
@@ -83,7 +82,7 @@ def _kubeconfig_view(context: str, cluster: str, port: int) -> str:
     )
 
 
-def _dev_config(kube_path: Path, *, context: str = "kind-offscreen-dev") -> RuntimeConfig:
+def _release_config(kube_path: Path, *, context: str = "kind-offscreen-release") -> RuntimeConfig:
     return RuntimeConfig(
         docker_context="default",
         kubeconfig_path=str(kube_path),
@@ -96,10 +95,10 @@ def _dev_config(kube_path: Path, *, context: str = "kind-offscreen-dev") -> Runt
 def _kind_bootstrap_runner(
     kube_path: Path,
     *,
-    port: int = DEV_API_PORT_RANGE[0],
-    context: str = "kind-offscreen-dev",
-    cluster_name: str = "offscreen-dev",
-    docker_label: str = "offscreen-dev",
+    port: int = RELEASE_API_PORT,
+    context: str = "kind-offscreen-release",
+    cluster_name: str = "offscreen-release",
+    docker_label: str = "offscreen-release",
 ) -> RecordingRunner:
     kube_cluster = f"kind-{cluster_name}"
     nodes = f"{cluster_name}-control-plane\n{cluster_name}-worker\n"
@@ -160,59 +159,42 @@ class ParseUnitsTest(unittest.TestCase):
 
 class VerifyKubeconfigTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(__file__).resolve().parent / "_fixture_kubeconfig_dev.json"
+        self.tmp = Path(__file__).resolve().parent / "_fixture_kubeconfig_release.json"
         self.tmp.write_text("{}", encoding="utf-8")
 
     def tearDown(self) -> None:
         if self.tmp.exists():
             self.tmp.unlink()
 
-    def test_exact_context_and_dev_port(self) -> None:
-        runner = _kind_bootstrap_runner(self.tmp, port=24_500)
-        config = _dev_config(self.tmp)
+    def test_exact_context_and_release_port(self) -> None:
+        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT)
+        config = _release_config(self.tmp)
         ok, port, gap = verify_kubeconfig_identity(config, runner)
         self.assertTrue(ok)
-        self.assertEqual(port, 24_500)
+        self.assertEqual(port, RELEASE_API_PORT)
         self.assertEqual(gap, "")
         joined = " ".join(arg for _, args, _ in runner.calls for arg in args)
         self.assertIn(str(self.tmp.resolve()), joined)
-        self.assertIn("kind-offscreen-dev", joined)
+        self.assertIn("kind-offscreen-release", joined)
 
     def test_context_mismatch_blocks_kube_verification(self) -> None:
-        runner = _kind_bootstrap_runner(self.tmp, port=24_500)
-        config = _dev_config(self.tmp, context="kind-wrong")
+        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT)
+        config = _release_config(self.tmp, context="kind-wrong")
         ok, _, gap = verify_kubeconfig_identity(config, runner)
         self.assertFalse(ok)
         self.assertIn("allowlist", gap)
 
     def test_release_port_enforced(self) -> None:
-        runner = _kind_bootstrap_runner(
-            self.tmp,
-            port=RELEASE_API_PORT,
-            context="kind-offscreen-release",
-            cluster_name="offscreen-release",
-        )
-        config = RuntimeConfig(
-            docker_context="default",
-            kubeconfig_path=str(self.tmp),
-            kube_context="kind-offscreen-release",
-            installation_id=INSTALLATION_ID,
-        )
-        ok, port, _ = verify_kubeconfig_identity(config, runner)
-        self.assertTrue(ok)
-        self.assertEqual(port, RELEASE_API_PORT)
-
-    def test_dev_refuses_release_port(self) -> None:
-        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT)
-        config = _dev_config(self.tmp)
+        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT + 1)
+        config = _release_config(self.tmp)
         ok, _, gap = verify_kubeconfig_identity(config, runner)
         self.assertFalse(ok)
-        self.assertIn("release loopback port", gap)
+        self.assertIn("requires loopback port", gap)
 
 
 class DiscoverKindTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(__file__).resolve().parent / "_fixture_kubeconfig_dev.json"
+        self.tmp = Path(__file__).resolve().parent / "_fixture_kubeconfig_release.json"
         self.tmp.write_text("{}", encoding="utf-8")
 
     def tearDown(self) -> None:
@@ -222,7 +204,7 @@ class DiscoverKindTest(unittest.TestCase):
     def test_kind_nodes_and_docker_label(self) -> None:
         from runtime import KIND_PROFILE_BY_CONTEXT
 
-        profile = KIND_PROFILE_BY_CONTEXT["kind-offscreen-dev"]
+        profile = KIND_PROFILE_BY_CONTEXT["kind-offscreen-release"]
         runner = _kind_bootstrap_runner(self.tmp)
 
         def combined_runner(
@@ -233,14 +215,14 @@ class DiscoverKindTest(unittest.TestCase):
         ) -> CommandOutcome:
             if command == "docker" and "inspect" in args:
                 runner.calls.append((command, list(args), timeout_s))
-                return CommandOutcome(ok=True, status=0, stdout="offscreen-dev\n", stderr="")
+                return CommandOutcome(ok=True, status=0, stdout="offscreen-release\n", stderr="")
             return runner(command, args, timeout_s=timeout_s)
 
         nodes, gap = discover_kind_inventory(profile, combined_runner, docker_context="default")
         self.assertEqual(gap, "")
         self.assertEqual(
             nodes,
-            ["offscreen-dev-control-plane", "offscreen-dev-worker"],
+            ["offscreen-release-control-plane", "offscreen-release-worker"],
         )
 
 
@@ -295,7 +277,7 @@ class DockerSnapshotTest(unittest.TestCase):
         config = RuntimeConfig(
             docker_context="default",
             kubeconfig_path="/tmp/unused-kubeconfig",
-            kube_context="kind-offscreen-dev",
+            kube_context="kind-offscreen-release",
             installation_id=INSTALLATION_ID,
         )
         collector = DockerSnapshotCollector(config, run=runner)
@@ -318,7 +300,7 @@ class DockerSnapshotTest(unittest.TestCase):
         def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
             return CommandOutcome(ok=False, status=None, stdout="", stderr="", missing=True)
 
-        config = _dev_config(Path("/tmp/kubeconfig-missing"))
+        config = _release_config(Path("/tmp/kubeconfig-missing"))
         collector = DockerSnapshotCollector(config, run=runner)
         records, _, state, _ = collector.collect_snapshots(
             clock=self.clock,
@@ -340,7 +322,7 @@ class DockerSnapshotTest(unittest.TestCase):
                 )
             return CommandOutcome(ok=False, status=1, stdout="", stderr="")
 
-        collector = DockerSnapshotCollector(_dev_config(Path("/tmp/k")), run=runner)
+        collector = DockerSnapshotCollector(_release_config(Path("/tmp/k")), run=runner)
         records, _, state, _ = collector.collect_snapshots(
             clock=self.clock,
             collector_session=new_collector_session(),
@@ -362,7 +344,7 @@ class DockerSnapshotTest(unittest.TestCase):
                 return CommandOutcome(ok=False, status=1, stdout="", stderr="denied")
             return CommandOutcome(ok=False, status=1, stdout="", stderr="")
 
-        collector = DockerSnapshotCollector(_dev_config(Path("/tmp/k")), run=runner)
+        collector = DockerSnapshotCollector(_release_config(Path("/tmp/k")), run=runner)
         records, _, state, _ = collector.collect_snapshots(
             clock=self.clock,
             collector_session=new_collector_session(),
@@ -398,7 +380,7 @@ class DockerSnapshotTest(unittest.TestCase):
                 )
             return CommandOutcome(ok=False, status=1, stdout="", stderr="")
 
-        collector = DockerSnapshotCollector(_dev_config(Path("/tmp/k")), run=runner)
+        collector = DockerSnapshotCollector(_release_config(Path("/tmp/k")), run=runner)
         records, _, _, _ = collector.collect_snapshots(
             clock=self.clock,
             collector_session=new_collector_session(),
@@ -434,7 +416,7 @@ class DockerSnapshotTest(unittest.TestCase):
                 )
             return CommandOutcome(ok=False, status=1, stdout="", stderr="")
 
-        collector = DockerSnapshotCollector(_dev_config(Path("/tmp/k")), run=runner)
+        collector = DockerSnapshotCollector(_release_config(Path("/tmp/k")), run=runner)
         records, _, _, _ = collector.collect_snapshots(
             clock=self.clock,
             collector_session=new_collector_session(),
@@ -457,14 +439,14 @@ class VerifyLocalRuntimeTest(unittest.TestCase):
 
     def test_context_mismatch_zero_kube_probes(self) -> None:
         runner = RecordingRunner({})
-        config = _dev_config(self.tmp, context="kind-foreign-context")
+        config = _release_config(self.tmp, context="kind-foreign-context")
         report = verify_local_runtime(config, runner)
         self.assertFalse(report["kubeProbesPermitted"])
         self.assertIn("allowlist", report["gaps"][0])
         self.assertEqual(count_kubectl_probes(runner.calls), 0)
 
     def test_verified_runtime_permits_kube(self) -> None:
-        runner = _kind_bootstrap_runner(self.tmp, port=24_444)
+        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT)
 
         def combined_runner(
             command: str,
@@ -474,19 +456,19 @@ class VerifyLocalRuntimeTest(unittest.TestCase):
         ) -> CommandOutcome:
             if command == "docker" and "inspect" in args:
                 runner.calls.append((command, list(args), timeout_s))
-                return CommandOutcome(ok=True, status=0, stdout="offscreen-dev\n", stderr="")
+                return CommandOutcome(ok=True, status=0, stdout="offscreen-release\n", stderr="")
             return runner(command, args, timeout_s=timeout_s)
 
-        config = _dev_config(self.tmp)
+        config = _release_config(self.tmp)
         report = verify_local_runtime(config, combined_runner)
         self.assertTrue(report["kubeProbesPermitted"])
-        self.assertEqual(report["apiServerPort"], 24_444)
+        self.assertEqual(report["apiServerPort"], RELEASE_API_PORT)
         self.assertEqual(count_kubectl_probes(runner.calls), 0)
 
     def test_allowlist_exact_contexts(self) -> None:
         self.assertEqual(
             ALLOWED_KUBE_CONTEXTS,
-            frozenset({"kind-offscreen-dev", "kind-offscreen-release"}),
+            frozenset({"kind-offscreen-release"}),
         )
 
 

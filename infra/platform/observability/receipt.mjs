@@ -50,12 +50,10 @@ export const KNOWN_REASON_CODES = new Set([
   'worker-terminated',
   'worker-receipt-missing',
   'worker-receipt-malformed',
-  'upgrade-required',
-  'kubelet-trust-unavailable',
 ]);
 
 const OBSERVATION_OPERATIONS = new Set(['plan', 'status']);
-const PROFILE_IDS = new Set(['dev', 'release']);
+const PROFILE_IDS = new Set(['release']);
 
 const RECEIPT_CLOSED_KEYS = new Set([
   'schema',
@@ -81,14 +79,8 @@ const GROUP_KEYS = Object.freeze([
   'desiredConverged',
 ]);
 
-/** Exact final artifact/history/profile triples (the seven final rows). */
+/** Exact final artifact/history/profile triples. */
 const FINAL_ROW_PAIRS = Object.freeze({
-  'base-fresh': { artifactId: 'dev-e1-base', profile: 'dev' },
-  'developer-fresh': { artifactId: 'dev-e1-developer', profile: 'dev' },
-  'developer-upgraded': { artifactId: 'dev-e1-developer', profile: 'dev' },
-  'e2-fresh': { artifactId: 'dev-e2', profile: 'dev' },
-  'e2-from-developer-fresh': { artifactId: 'dev-e2', profile: 'dev' },
-  'e2-from-developer-upgraded': { artifactId: 'dev-e2', profile: 'dev' },
   'release-e1': { artifactId: 'release-e1', profile: 'release' },
 });
 
@@ -139,16 +131,7 @@ function validateOperationalGroup(body, options) {
   if (body.pending === true || body.ok === undefined) {
     return { ok: false };
   }
-  if (artifactId === 'dev-e1-base' && (structuralReady || desiredConverged)) {
-    return { ok: false };
-  }
-  if (artifactId === 'dev-e1-developer' && (!structuralReady || desiredConverged)) {
-    return { ok: false };
-  }
-  if (
-    (artifactId === 'dev-e2' || artifactId === 'release-e1') &&
-    !structuralReady
-  ) {
+  if (!structuralReady) {
     return { ok: false };
   }
   return { ok: true, group };
@@ -582,14 +565,6 @@ export function toObservationReceipt(observation, options = {}) {
       reason: 'not-installed',
       state: 'absent',
       pending: false,
-    };
-  }
-  if (reasonCode === 'upgrade-required') {
-    return {
-      status: 'FAIL',
-      reason: 'upgrade-required',
-      state: state || 'not-ready',
-      pending,
     };
   }
   if (reasonCode === 'pending' || pending) {

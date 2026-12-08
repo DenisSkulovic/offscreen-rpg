@@ -67,7 +67,6 @@ function policyFor(clock, overrides = {}) {
     backoffBaseMs: 100,
     backoffMaxMs: 1_000,
     maxRetryAfterMs: 60_000,
-    sinkStallMs: 1_000,
     cleanupMs: 2_000,
     maxPreviewCount: 10,
     maxPreviewBytes: 1_024,
@@ -260,7 +259,7 @@ function setup(script = {}, policyOver = {}, executor = EXEC) {
   const ports = makePorts(clock, record, script, executor);
   const ctl = new AbortController();
   const step = (over = {}, ...rest) =>
-    stepOperation('op-1', rest.length > 0 ? rest[0] : executor, req(clock, over), policy, ports, ctl.signal);
+    stepOperation('op-1', rest.length > 0 ? rest[0] : executor, req(clock, over), ports, ctl.signal);
   return { clock, policy, record, ports, ctl, step };
 }
 
@@ -480,7 +479,7 @@ test('a lane-side cap check from the returned record refuses with a not-sent set
     kind: 'bound', policy: policyFor(clock, { maxLogicalAttempts: 1 }), logicalOrdinal: 2,
     physicalOrdinal: 2, quantity: 0, lease: `lease:2:${key(EXEC)}`,
   }) };
-  const out = await stepOperation('op-1', EXEC, req(clock), policyFor(clock), lax, new AbortController().signal);
+  const out = await stepOperation('op-1', EXEC, req(clock), lax, new AbortController().signal);
   assert.deepEqual(out, { kind: 'refused', code: 'logical-cap' });
   assert.equal(lax.invocations.length, 0);
   assert.equal(lax.settlements.length, 1);
@@ -800,7 +799,7 @@ test('the race budget is min(attempt cap, remaining deadline) on the injected cl
   const policy = policyFor(clock, { attemptCapMs: 9_000, deadlineAt: clock.start + 3_000 });
   const record = makeRecord(clock, policy);
   const ports = makePorts(clock, record, { native: [() => new Promise(() => undefined)] });
-  const p = stepOperation('op-1', EXEC, req(clock), policy, ports, new AbortController().signal);
+  const p = stepOperation('op-1', EXEC, req(clock), ports, new AbortController().signal);
   await tick();
   assert.equal(ports.invocations[0].context.budgetMs, 2_900);
   await clock.advance(2_900);
@@ -901,24 +900,23 @@ test('a fresh lane and closures over the same record keep ordinals, caps, deadli
   assert.equal(d.ports.invocations.length, 0);
 });
 
-test('a looser policy on a later call is ignored: the recorded policy and deadline govern', async () => {
+test('the recorded policy and deadline govern, whatever the request hints', async () => {
   const clock = makeClock();
   const recorded = policyFor(clock, { attemptCapMs: 1_000, deadlineAt: clock.start + 2_000 });
   const record = makeRecord(clock, recorded);
   const ports = makePorts(clock, record);
-  const loose = policyFor(clock, { attemptCapMs: 90_000, deadlineAt: clock.start + 900_000, maxLogicalAttempts: 99, quantityCeiling: 1e6 });
-  const out = await stepOperation('op-1', EXEC, req(clock, { remaining: { deadlineAt: clock.start + 900_000, inputTokens: 1, outputTokens: 1 } }), loose, ports, new AbortController().signal);
+  const out = await stepOperation('op-1', EXEC, req(clock, { remaining: { deadlineAt: clock.start + 900_000, inputTokens: 1, outputTokens: 1 } }), ports, new AbortController().signal);
   assert.equal(out.kind, 'answer');
   assert.equal(ports.invocations[0].context.budgetMs, 1_000);
   // A shorter remaining hint is only a lower bound and may shorten the deadline.
-  const short = await stepOperation('op-1', EXEC, req(clock, { remaining: { deadlineAt: clock.start + 50, inputTokens: 1, outputTokens: 1 } }), loose, ports, new AbortController().signal);
+  const short = await stepOperation('op-1', EXEC, req(clock, { remaining: { deadlineAt: clock.start + 50, inputTokens: 1, outputTokens: 1 } }), ports, new AbortController().signal);
   assert.deepEqual(short, { kind: 'refused', code: 'deadline-exhausted' });
   assert.equal(ports.invocations.length, 1);
-  // Cap from the record, not the looser policy.
+  // Cap from the record.
   const r2 = makeRecord(clock, policyFor(clock, { maxLogicalAttempts: 1 }));
   const p2 = makePorts(clock, r2);
-  await stepOperation('op-1', EXEC, req(clock), loose, p2, new AbortController().signal);
-  assert.deepEqual(await stepOperation('op-1', EXEC, req(clock), loose, p2, new AbortController().signal), { kind: 'refused', code: 'bind-limit' });
+  await stepOperation('op-1', EXEC, req(clock), p2, new AbortController().signal);
+  assert.deepEqual(await stepOperation('op-1', EXEC, req(clock), p2, new AbortController().signal), { kind: 'refused', code: 'bind-limit' });
 });
 
 test('a non-bound executor is refused on bind, reserve, authorize, settle and close', async () => {
@@ -955,13 +953,13 @@ test('stepOperation shares caps with the lexical entry and refuses after close',
   const ports = makePorts(clock, record);
   const lane = await openProposalLane('t', policy, ports, EXEC, new AbortController().signal);
   assert.equal((await lane.step({ ...req(clock), logicalAttemptId: 'lex-1' })).kind, 'answer');
-  const durable = await stepOperation('op-1', EXEC, req(clock), policy, ports, new AbortController().signal);
+  const durable = await stepOperation('op-1', EXEC, req(clock), ports, new AbortController().signal);
   assert.equal(durable.kind, 'answer');
   assert.equal(ports.invocations[1].context.attempt.logicalOrdinal, 2);
   assert.deepEqual(await lane.step({ ...req(clock), logicalAttemptId: 'lex-3' }), { kind: 'refused', code: 'bind-limit' });
   assert.equal(await lane.close(), 'closed');
   assert.deepEqual(
-    await stepOperation('op-1', EXEC, req(clock), policy, ports, new AbortController().signal),
+    await stepOperation('op-1', EXEC, req(clock), ports, new AbortController().signal),
     { kind: 'refused', code: 'bind-closed' },
   );
   assert.equal(ports.invocations.length, 2);
@@ -976,7 +974,7 @@ test('request validation refuses locally with zero port calls', async () => {
   const policy = policyFor(clock);
   const ports = { ...makePorts(clock, makeRecord(clock, policy)), outputSpec: undefined };
   assert.deepEqual(
-    await stepOperation('op-1', EXEC, req(clock, { terminal: 'object', finalOnly: true }), policy, ports, new AbortController().signal),
+    await stepOperation('op-1', EXEC, req(clock, { terminal: 'object', finalOnly: true }), ports, new AbortController().signal),
     { kind: 'refused', code: 'output-spec-missing' },
   );
 });
@@ -985,7 +983,7 @@ test('bindStep unknown or malformed gives unknown with zero sends', async () => 
   for (const bind of [{ kind: 'unknown' }, { kind: 'bound', policy: {}, logicalOrdinal: 0 }]) {
     const clock = makeClock();
     const ports = { ...makePorts(clock, makeRecord(clock)), bindStep: async () => bind };
-    const out = await stepOperation('op-1', EXEC, req(clock), policyFor(clock), ports, new AbortController().signal);
+    const out = await stepOperation('op-1', EXEC, req(clock), ports, new AbortController().signal);
     assert.deepEqual(out, { kind: 'unknown', code: 'bind-unknown' });
     assert.equal(ports.invocations.length, 0);
   }
@@ -1056,7 +1054,7 @@ test('sequential steps do not accumulate abort listeners on a shared signal', as
   const baseline = getEventListeners(ctl.signal, 'abort').length;
   for (let i = 0; i < 4; i += 1)
     assert.equal(
-      (await stepOperation('op-1', EXEC, req(clock), policy, ports, ctl.signal)).kind,
+      (await stepOperation('op-1', EXEC, req(clock), ports, ctl.signal)).kind,
       'answer',
     );
   assert.equal(getEventListeners(ctl.signal, 'abort').length, baseline);

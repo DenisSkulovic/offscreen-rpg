@@ -12,7 +12,7 @@
     "brokerLabels"
   ],
   "properties": {
-    "mode": { "enum": ["development", "release"] },
+    "mode": { "enum": ["release"] },
     "namespace": { "type": "string", "minLength": 1 },
     "brokerName": { "type": "string", "minLength": 1 },
     "section": { "enum": ["all", "namespace", "broker"] },

@@ -12,7 +12,7 @@ export type {
 } from './assemble.js';
 export { resolveBindings } from './bindings.js';
 export type { ResolveRefusal, ResolveResult } from './bindings.js';
-export { bindLocalTool, createLocalToolInvoker, LocalToolRefusal } from '../tools/local-tool.js';
+export { bindLocalTool, createLocalToolInvoker, LocalToolRefusal, settleInvocation } from '../tools/local-tool.js';
 export type {
   EffectFact,
   InvocationContext,

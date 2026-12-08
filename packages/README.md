@@ -14,7 +14,7 @@ Retain `packages/*` and add the five explicit `packages/<family>/*` workspace gl
 
 **Selected Inference Foundation E1 (2026-11-30):** activate [ai/models](ai/models/README.md) (`@offscreen/models`; **HOR-AI-09 (2026-12-03)** renames the maintained workspace from `ai/inference` / `@offscreen/inference`) and [commerce/usage](commerce/usage/README.md), both Node-only, with entitlement semantics in `@offscreen/entitlements` at [commerce/entitlements](commerce/entitlements/README.md) and budget allocation at `@offscreen/usage/budgets`. The [selected contract](../docs/technical/platform/inference.md) owns inference and spending boundaries. Source activation NOT RUN; no new service, second funding ledger or Node import in Core Workflow. Model routing and provider adapters are internal Inference responsibilities ([ai family overview](ai/README.md)); the former `ai/model-routing` and `ai/ai-providers` README-only placeholders are retired. Preserve all original synthetic profile/history and legacy financial facts.
 
-**Text Versioning v2 (2026-12-04):** [foundation/text-versioning](foundation/text-versioning/README.md) replaced the retired Document Versioning E1 package as `@offscreen/text-versioning` using the existing grouped glob; offline-tested, native qualification NOT RUN (the retired E1 [qualification evidence](../evidence/runs/2026-11-30-document-versioning-e1.md) is historical). Private server-only leaf, one runtime workspace edge to `@offscreen/object-storage`, normal config/types/TS development edges. No legacy relocation, app dependency, new service or database. Exact logical identity and bounded adaptive physical representation; D02/D04 own selection/authority. Keep all existing app build/runtime closures unchanged.
+**Text Versioning v2 (2026-12-04):** [foundation/text-versioning](foundation/text-versioning/README.md) replaced the retired Document Versioning E1 package as `@offscreen/text-versioning` using the existing grouped glob; offline-tested, native qualification NOT RUN (the retired E1 [qualification evidence](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/evidence/runs/2026-11-30-document-versioning-e1.md) is historical). Private server-only leaf, one runtime workspace edge to `@offscreen/object-storage`, normal config/types/TS development edges. No legacy relocation, app dependency, new service or database. Exact logical identity and bounded adaptive physical representation; D02/D04 own selection/authority. Keep all existing app build/runtime closures unchanged.
 
 ## Grouped workspace inventory (2026-12-02, HOR-D02 package grouping)
 
@@ -30,10 +30,17 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | **platform** | authn | [platform/authn](platform/authn/) |
 | **web** | authn-web | [web/authn](web/authn/) |
 | | design-system | [web/design-system](web/design-system/) |
+| | document-viewer | [web/document-viewer](web/document-viewer/) |
+| | library-web | [web/library](web/library/) |
+| | stories-web | [web/stories](web/stories/) |
+| | story-play-web | [web/story-play](web/story-play/) |
+| | story-workbench-web | [web/story-workbench](web/story-workbench/) |
+| | web-http | [web/http](web/http/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
 | | text-versioning | [foundation/text-versioning](foundation/text-versioning/) |
+| | temporal-payloads | [foundation/temporal-payloads](foundation/temporal-payloads/) |
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
 | | observability | [foundation/observability](foundation/observability/) |
 
@@ -82,6 +89,6 @@ Source investigation at `de6417da7a035f06bd18c9da35e368b1e84567a1`. These are un
 
 ## Known limitations and next triggers
 
-All maintained package workspaces use the grouped paths above. pnpm discovers them via `packages/*` and `packages/<family>/*` globs without recursive family nesting. Image closure, dev sync and repository source/knowledge checks remain NOT RUN at full qualification scope; see [repo tooling findings](../scripts/repo-tools/README.md). No speculative split, global rename or second active workspace for an existing identity. Preserve [existing execution](../docs/technical/platform/execution-and-delivery.md), [canonical documents](../docs/technical/storyteller/canonical-documents-and-packages.md), and [spending](../docs/technical/platform/spending-and-entitlements.md) authority.
+All maintained package workspaces use the grouped paths above. pnpm discovers them via `packages/*` and `packages/<family>/*` globs without recursive family nesting. Image closure, dev sync and repository source/knowledge checks remain NOT RUN at full qualification scope; see [repo tooling findings](../scripts/repo-tools/README.md). No speculative split, global rename or second active workspace for an existing identity. Preserve [existing execution](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/platform/execution-and-delivery.md), [canonical documents](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/canonical-documents-and-packages.md), and [spending](../docs/technical/platform/spending-and-entitlements.md) authority.
 
 **E1-IR-M01 (Medium; focused classifier proof observed, joint qualification NOT RUN):** `requiresFullImageRebuild` classifies `packages/(domain|ai|commerce|platform|foundation)/<leaf>/package.json`, including deleted grouped paths, and rejects README-only placeholders, unrelated deeper manifests and unknown families. AC01 focused tests cover that classifier together with grouped image closure and dev sync. The actual four-app runtime/build workspace closure comparison is recorded at bounded integration; further release/native qualification retains its original proof boundary.

@@ -27,6 +27,17 @@
 | Not passed | WVW-10 G03/STOR-Q1 and G04/STOR-Q4 (acceptance lead); STOR-Q5 (retained); group acceptance; operational activation. |
 | Downstream edge | WVW-09 on main satisfies W6-11's WVW-09 prerequisite. W6-11's other prerequisites remain binding. |
 
+## HOR frozen baseline — WVW-R02 on main (2026-12-07)
+
+| Item | Value |
+| --- | --- |
+| Main before | `e0efb5880efc28fa12c3a0ea509eb739eea02e35` |
+| Source | `change/wvw-r02-retrieval-correction` `44f98eecc` (selective merge; not `implementation/domain-wave-v` `a67158ac2` wholesale) |
+| Publication | `main` `3876988b4a767c11478beff15d44ed5ff8e8a66a`. No force. |
+| Resolution | Kept Wave VI admission, execution, `runWriterTurn` hosting and WEB-SESSION command scope on conflict; took WVW-R02 retrieval settlement, grep/search consistency, codec saturation handling and focused proof. |
+| Proportionate checks (integration custodian) | `@offscreen/story-play` typecheck PASS; unit 305/305; `@offscreen/document-collections` unit 186/186; `@offscreen/text-versioning` unit+qualification 13/13; `@offscreen/agents` unit 135/135. Native story-play integration suites NOT RUN on the merged revision. Full monorepo `turbo typecheck` NOT RUN. |
+| Not passed | WVW-R02 independent corrective acceptance; WVW-10 G03/G04; group acceptance; W6 native/browser qualification. |
+
 **Owner authorization (2026-12-05, given directly by the owner):**
 - **Decisions:** OD-1, OD-2, OD-3, OD-4, OD-5 (passage-level ranked search) and S-1 are approved as recorded at `da55e5406`, together with PD-2.
 - **Commission:** WVW-01, WVW-03 and WVW-05 are commissioned for construction. Construction starts on integration target `implementation/domain-wave-v`, created from `main` at the commit that records this authorization.
@@ -49,17 +60,18 @@
 
 | Change | Outcome | Depends on | Step |
 | --- | --- | --- | --- |
-| [WVW-01](../../archive/2026-12/other/2026-12-05--wvw-01-document-collections/CHANGE.md) | `@offscreen/document-collections`: the relations plus the search projection, the migration, edits and editions, adoption validation, managed `prepare`/`commit`, and a read-only edition `WorkspaceFilesystem` | Mastra pin (custodian) | **DONE at source scope**, joined `7a445dd22` (unit 35/35; native N01 17/17 on disposable PostgreSQL 18.7; migration 0003) |
+| [WVW-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-05--wvw-01-document-collections/CHANGE.md) | `@offscreen/document-collections`: the relations plus the search projection, the migration, edits and editions, adoption validation, managed `prepare`/`commit`, and a read-only edition `WorkspaceFilesystem` | Mastra pin (custodian) | **DONE at source scope**, joined `7a445dd22` (unit 35/35; native N01 17/17 on disposable PostgreSQL 18.7; migration 0003) |
 | [WVW-02](../../archive/2026-12/other/2026-12-06--wvw-02-search-history/CHANGE.md) | `search_documents`, `document_history` and provider `grep()` over PostgreSQL, with the shared line extractor for overlays | WVW-01 | 1 |
-| [WVW-03](../../archive/2026-12/other/2026-12-05--wvw-03-storyteller/CHANGE.md) | `@offscreen/storyteller`: profiles (revision CAS, history, restore, copy, members, archive), Mastra versioned skills on a PostgreSQL `BlobStore`, and the STO-D3 tooling reclassification | Mastra pin | **DONE at source scope**, joined `abe70cee8` (unit 18/0; native STO-Q1/Q2 12/12 on disposable PostgreSQL 18.7; migration 0002) |
+| [WVW-03](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-05--wvw-03-storyteller/CHANGE.md) | `@offscreen/storyteller`: profiles (revision CAS, history, restore, copy, members, archive), Mastra versioned skills on a PostgreSQL `BlobStore`, and the STO-D3 tooling reclassification | Mastra pin | **DONE at source scope**, joined `abe70cee8` (unit 18/0; native STO-Q1/Q2 12/12 on disposable PostgreSQL 18.7; migration 0002) |
 | [WVW-04](../../archive/2026-12/other/2026-12-06--wvw-04-stories/CHANGE.md) | `@offscreen/stories`: story with its managed collection, members, immutable configuration with profile and edition capture, and `requireCurrentParticipant` | WVW-01, WVW-03 | 2 |
-| [WVW-05](../../archive/2026-12/other/2026-12-05--wvw-05-agents-mastra-binding/CHANGE.md) | Agents: Mastra tool and skill binding (`workspace-tools.ts`, `classifyMastraResult`), writer-sized context ceilings, and Mastra excluded from the turn closure | Mastra pin | **DONE at source scope**, joined `48f71a174` (agents 121/0, models 120/0, agent-turn 48/0; Workflow bundle held for step 5) |
-| [WVW-R01](../../archive/2026-12/other/2026-12-05--wvw-r01-read-authority/CHANGE.md) | Read authority corrections to WVW-01/03 (review F01–F04) and WVW-05 hardening (review M1–M3, L4–L5) | WVW-01, WVW-03, WVW-05 | **DONE**, joined `81a0f0723` (native 20/20 and 14/14) |
-| [WVW-06](../../archive/2026-12/other/2026-12-05--wvw-06-agents-skills-retirement/CHANGE.md) | Retire the Agents skills runtime and the `LOAD_SKILL` turn rule; migrate the Models specimen tests (OD-1 approved); remove tool discovery (S-1); add the terminal submission tool kind (OD-3) | WVW-05 | **DONE at source scope**, joined `42b571985` (agents 120/0, models 120/0, agent-turn 46/0; agent-durable NOT RUN) |
+| [WVW-05](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-05--wvw-05-agents-mastra-binding/CHANGE.md) | Agents: Mastra tool and skill binding (`workspace-tools.ts`, `classifyMastraResult`), writer-sized context ceilings, and Mastra excluded from the turn closure | Mastra pin | **DONE at source scope**, joined `48f71a174` (agents 121/0, models 120/0, agent-turn 48/0; Workflow bundle held for step 5) |
+| [WVW-R01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-05--wvw-r01-read-authority/CHANGE.md) | Read authority corrections to WVW-01/03 (review F01–F04) and WVW-05 hardening (review M1–M3, L4–L5) | WVW-01, WVW-03, WVW-05 | **DONE**, joined `81a0f0723` (native 20/20 and 14/14) |
+| [WVW-06](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-05--wvw-06-agents-skills-retirement/CHANGE.md) | Retire the Agents skills runtime and the `LOAD_SKILL` turn rule; migrate the Models specimen tests (OD-1 approved); remove tool discovery (S-1); add the terminal submission tool kind (OD-3) | WVW-05 | **DONE at source scope**, joined `42b571985` (agents 120/0, models 120/0, agent-turn 46/0; agent-durable NOT RUN) |
 | [WVW-07](../../archive/2026-12/other/2026-12-06--wvw-07-story-play-working/CHANGE.md) | `@offscreen/story-play` admission and working custody: admission, attempt and command-receipt relations, the provider-free admission body, the story content store with erasure, working revisions and effect records, the overlay provider, local tools, the bounded `grep` tool, fence, read observations | WVW-02, WVW-04, WVW-05, WVW-10 | 3. **DONE at source scope, joined 2026-12-06** |
 | [WVW-08](../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/CHANGE.md) | Purpose-specific writer composition and sealing; publication relations with the admission-to-publication composite FKs; the internal `commitPublication` body with its generated and prepared-opening predicates; retained drafts; immutable at-hand rows; archive and history reads | WVW-03, WVW-06, WVW-07, WVW-10 | 4. **DONE at source scope.** G01 PASS. Native publication proof NOT RUN, carried by WVW-09 |
 | [WVW-09](../../archive/2026-12/other/2026-12-07--wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification of the whole boundary: foundation, opening and three continuations over a scripted model, plus an authored prepared opening | WVW-08 | 4 (proof). **DONE at source scope, joined 2026-12-07** |
 | [WVW-10](../../archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | 3, before WVW-07. **DONE at source scope, joined 2026-12-06** |
+| [WVW-R02](wvw-r02-retrieval-correction/CHANGE.md) | Retrieval correction: search consistency, authority, effect settlement and observation defects, A04 reconciliation and focused qualification | WVW-09, WVW-10 | Corrective. **Source joined to `main` `3876988b4` (2026-12-07 HOR baseline); independent acceptance pending** |
 
 ```mermaid
 graph LR
@@ -164,6 +176,10 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 ## Wave VI shared contracts
 
 WVW-07/08/09 implement the provider-free part of the [first-playable shared contracts](../../../designs/committee/first-playable/CONVERGENCE.md) (§1 lifecycle and admission, §2.1 command receipts, §2.2 the provider-free T0 order, §3 publication and historical checkpoints, §3.3 content custody and erasure, §4.1 records). Where those contracts and an older R1–R3 text below differ, the shared contracts govern and the packets follow them. Finance, quotes, Temporal, `story_play_step` generation evidence and activation stay with step 5 and the Wave VI construction owners. Physical text storage follows the owner-ratified [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules): WVW-10 provides the shared codec and Collections storage, and WVW-07 applies the same rules to the story scope (content scope lock, chain policy, erasure with dependent re-encoding, I-1).
+
+## Codec saturation and publication
+
+`CodecBusyError` is transient: not missing content, corruption, a refusal or a financial outcome. Writer tools return recoverable `busy`; a write not proven to be without effect stays `unknown`. Publication lets the error through unconverted and the caller must let it roll the whole transaction back: the attempt stays `sealed`, no publication or edition survives, and the same prepared values stay valid. Retry belongs to the durable caller (Wave VI). The package contract is in the [Story Play README](../../../../packages/domain/story-play/README.md#codec-saturation).
 
 ## Grep safety (RET/WSP/FND)
 
@@ -279,6 +295,8 @@ An independent design and construction audit of this group raised findings H01�
 - **Changed supporting documents:** `managed`.
 - **Removed documents:** dropped.
 
+Only a `read_file` body is a read. Search and grep hits are discoveries and never enter at hand, and neither do a mutation tool's preparation reads.
+
 The result is written as the new publication's immutable `story_publication_at_hand` rows (at most 20). Earlier publications' rows are never changed. Proof: a scratch read and an unselected new document never appear; an adopted read keeps its exact adoption scope.
 
 **R1-6 Effect facts (corrected in R2; the R1 text routed Mastra schemas through `bindLocalTool`, whose strict-object check at `local-tool.ts:140–143`, run at bind time, would refuse them).**
@@ -300,6 +318,7 @@ The result is written as the new publication's immutable `story_publication_at_h
   They never pass through the strict-object check.
 - **Effect identity is code-owned:** `effectKey` comes from Agents, never from the provider's `toolCallId`.
 - **Owner facts.** Providers report `known-applied` (with the receipt id) right after commit, and `known-no-effect` for every refusal decided before a write. A Mastra error class becomes a recoverable refusal only after `known-no-effect`.
+- **Effect rows.** One row per invoked call. A mutation's receipt and row commit with the mutation. A call known to have applied nothing records a receiptless outcome and is answered as a refusal; lost authority before that record makes it `denied`. An unknown outcome and a denied call record none. A mutation tool's provider reads are preparation and record nothing.
 - **Proof, through the real Agents invoker:**
   - cancellation before and after commit;
   - a throw after commit;
@@ -342,7 +361,7 @@ The result is written as the new publication's immutable `story_publication_at_h
   - the `story_play_attempt` row: status and `executor_ref`.
 
   Revocation (Stories) updates or deletes the member row under its existing order, story root then member row `FOR UPDATE`. Replacing an attempt (Story Play) updates the attempt row `FOR UPDATE`.
-- **Reads.** Every model-facing read and every archive read runs in a transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data, with each statement under the remaining operation deadline. A Play read then records its effect row in a short second transaction (member `FOR SHARE`, attempt `FOR NO KEY UPDATE` for the ordinal) before the result returns; a fence failure there returns `denied`. Multi-page reads use one read transaction per page and hold no lock while matching ([WVW-07 read fence](../../archive/2026-12/other/2026-12-06--wvw-07-story-play-working/CHANGE.md)).
+- **Reads.** Every model-facing read and every archive read runs in a transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data, with each statement under the remaining operation deadline. Grep and ranked search instead take every page, authority checks included, from one lock-free `REPEATABLE READ` snapshot and hold no lock while matching. Before any result returns, one settlement transaction (shared content scope lock, member `FOR SHARE`, attempt `FOR NO KEY UPDATE` for the ordinal) stores the exact result and its effect row; a fence failure there returns `denied` and writes nothing. A successful row of a read call is final ([WVW-R02 behavior](wvw-r02-retrieval-correction/CHANGE.md#current-retrieval-behavior)).
 - **Lock order** is the existing one, member then attempt, never reversed. Reads take no story-root, collection-root or grant lock. Write fences take the attempt `FOR NO KEY UPDATE`.
 - **What this guarantees:**
   - A revocation that commits first is seen by every later read, because a locking read sees the latest committed row.
@@ -543,15 +562,16 @@ Publication **can** be built and tested without a bypass under PD-2.
 - LIB managed access classes (PD-15).
 - Typed creative settings capture (OD-2).
 - Stories invitations, recency, finish and archive.
-- Lost-acknowledgement replay of a Mastra tool's own output text (C6).
+- Lost-acknowledgement replay of a Mastra tool's own output text (C6). A settled read's stored result is not replayed either: the durable step owner recovers it.
 - Spoiler classification and preference (PD-11), before any production archive activation.
+- For the player-data-lifecycle and DUR owners: erasure is by exact digest. Stored tool results are separate content rows that may hold source text, nothing links them to their sources, and withdrawing derivatives is not constructed.
 - For the player-data-lifecycle owner: the `content-erased` write refusal reveals whether given bytes were erased in that story; acceptable while inactive, to be decided before activation.
 
 ## Branches and worktrees
 
 - **Target:** `implementation/domain-wave-v`, created from verified `main` that contains the ratified design (`5a11570e9` or later). It is created by the commissioned coordinator, not by this planner.
 - **Per Change:** branch `change/wvw-NN-<slug>` in its own linked sibling worktree cut from the target head.
-- **Guard:** `node scripts/repo-tools/change-branch-guard.mjs --change WVW-NN --target implementation/domain-wave-v --design domain-wave-v`.
+- **Guard:** the [pre-edit checks](../../../../.agents/rules/git-lifecycle.md#mandatory-change-branch-policy) against `implementation/domain-wave-v`.
 - **Joins:** take the `change-lifecycle.mjs integrate` lock. Retire worktrees with `change-lifecycle.mjs retire`.
 - **Exceptions:** the direct-`main` exception does not apply. Nothing joins `main` until owner acceptance.
 

@@ -16,7 +16,7 @@ source /etc/os-release
   echo "NOT_IMPLEMENTED: only Ubuntu 24.04 WSL2 x86-64 is supported"; exit 2;
 }
 failed=0
-for tool in git curl bash timeout node npm pnpm docker kind kubectl helm tilt python3 flock jq; do
+for tool in git curl bash timeout node npm pnpm docker kind kubectl helm python3 flock jq; do
   if command -v "$tool" >/dev/null; then
     printf '%-12s PRESENT\n' "$tool"
   else
@@ -45,7 +45,7 @@ if ! os="$(timeout 10 docker info --format '{{.OperatingSystem}}')"; then
   echo "Docker: engine unreachable"; exit 1
 fi
 [[ "$os" == "Docker Desktop" ]] || { echo "Docker: expected Docker Desktop"; exit 1; }
-for tool in kind kubectl helm tilt; do
+for tool in kind kubectl helm; do
   case "$tool" in
     kubectl) args=(version --client);;
     helm) args=(version --short);;

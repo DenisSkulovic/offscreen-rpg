@@ -1,10 +1,10 @@
 # Previous release Kind platform | recovery reference
 
-This page serves a workstation that still holds the previous release Kind cluster (`kind-offscreen-release`); the development slots are removed. It is not a setup route. Host development is [development.md](development.md); dedicated Kind deployment testing is [deployment-testing.md](deployment-testing.md) and [infra/clusters/README.md](../../infra/clusters/README.md). Retained access grants no permission to mutate. Source dispatch for the facade is [offscreen.mjs](../../scripts/repo-tools/offscreen.mjs); a successful call is not qualification. Verify the checkout and target before any command.
+This page serves a workstation that still holds the previous release Kind cluster (`kind-offscreen-release`). It is not a setup route. Host development is [development.md](development.md); dedicated Kind deployment testing is [deployment-testing.md](deployment-testing.md) and [infra/clusters/README.md](../../infra/clusters/README.md). Retained access grants no permission to mutate. Source dispatch for the facade is [offscreen.mjs](../../scripts/repo-tools/offscreen.mjs); a successful call is not qualification. Verify the checkout and target before any command.
 
 ## Recovery commands
 
-- **Read-only:** `pnpm offscreen status`, `pnpm offscreen cluster list|status`, `pnpm offscreen platform status <env>`, `pnpm infra:status --env <env>`, `pnpm offscreen release status`, `pnpm stack:status`, `pnpm infra:verify --suite source|diagnostic` ([catalog](../../infra/verification/CAPABILITIES.md)) and `pnpm infra:render <service> <dev|release> [section]`.
+- **Read-only:** `pnpm offscreen status`, `pnpm offscreen cluster list|status`, `pnpm offscreen platform status release`, `pnpm infra:status --env release`, `pnpm offscreen release status`, `pnpm stack:status`, `pnpm infra:verify --suite source|diagnostic` ([catalog](../../infra/verification/CAPABILITIES.md)) and `pnpm infra:render <service> release [section]`.
 - **Owned stop, existing allowlist only:** `pnpm stack:down`. It does not delete clusters, volumes, images or data.
 
 The refused and exposed-but-unsupported commands are grouped in [infra/README.md](../../infra/README.md#recovery-only-navigation). Do not use them as ordinary operations.

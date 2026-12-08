@@ -1,6 +1,13 @@
-@import "tailwindcss" source(none);
-@import "@offscreen/design-system/theme.css";
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+@import '@offscreen/design-system/theme.css';
 @source "./";
 @source "../src";
+@source "../../../packages/web/admin/src";
 @source "../../../packages/web/authn/src";
 @source "../../../packages/web/design-system/src";
+@source "../../../packages/web/document-viewer/src";
+@source "../../../packages/web/library/src";
+@source "../../../packages/web/stories/src";
+@source "../../../packages/web/story-play/src";
+@source "../../../packages/web/story-workbench/src";

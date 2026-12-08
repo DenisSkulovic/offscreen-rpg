@@ -16,7 +16,7 @@ Measure monitoring overhead and identify reductions that preserve the visibility
 
 ## Procedure (proposed; freeze exact commands and deadlines before selection)
 
-1. Inspect the actual Prometheus, Loki, Tempo, Collector, Grafana, KSM and exporter inventory, versions, container limits and coverage using [native observability contract](../../../../docs/technical/platform/observability-native-infrastructure.md) and [Observability dashboard](../../../../infra/platform/observability/dashboards/observability.json).
+1. Inspect the actual Prometheus, Loki, Tempo, Collector, Grafana, KSM and exporter inventory, versions, container limits and coverage using [native observability contract](../../../../docs/technical/platform/observability-native-infrastructure.md) and [Observability dashboard](https://github.com/DenisSkulovic/offscreen-rpg/blob/cf06088f5cc434188686e40cf66eed79c130570d/infra/platform/observability/dashboards/observability.json).
 2. Record per-container working set/CPU and available ingestion, series/cardinality, disk/retention and health indicators in a bounded idle and normal-use window. Distinguish persistent storage from RAM, background load and peaks. Use only supported aggregate metrics; no raw payloads, SQL text or secrets.
 3. Rank contributors and identify evidence-backed candidates (e.g. scrape/retention/resource settings only if measurement warrants); explain expected trade-offs and comparable remeasurement.
 

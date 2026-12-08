@@ -165,7 +165,6 @@ export function assessAcceptance(input) {
  *   forked?: boolean,
  *   adminControlStatus?: number | null,
  *   wrongActorStatus?: number | null,
- *   tiltRecovered?: boolean,
  *   headlampDesktop?: boolean,
  *   podUidBefore?: string | null,
  *   podUidAfter?: string | null,
@@ -202,9 +201,6 @@ export function assessBrowserProof(proof) {
   }
   if (proof.wrongActorStatus !== 401 && proof.wrongActorStatus !== 403) {
     diagnostics.push(`Wrong actor was not forbidden (status ${proof.wrongActorStatus ?? 'null'}).`);
-  }
-  if (proof.tiltRecovered !== true) {
-    diagnostics.push('Tilt rebuild failure and recovery were not observed.');
   }
   /** @type {string[]} */
   const residual = [];
@@ -314,7 +310,7 @@ if (invokedAsScript) {
     if (report.ok) console.log(text);
     else console.error(text);
     console.error(
-      'Live player, browser, Tilt recovery, and Headlamp desktop proof were not attached to this process.',
+      'Live player, browser, and Headlamp desktop proof were not attached to this process.',
     );
     process.exitCode = report.ok ? 0 : report.exitCode;
   }

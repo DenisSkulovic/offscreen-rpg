@@ -8,7 +8,7 @@ DXK-FINAL cancelled and archived 2026-11-27; legacy gameplay proof retired.
 
 | Task | Outcome | State |
 | --- | --- | --- |
-| [TASK-WR-NATIVE](2026-11-29--wr-e1-native-qualification-matrix/TASK.md) | Full original WR-E1-06 native matrix on one owned `dev-N` slot | Proposed / unselected; not started; source prerequisites corrected by DER-E1, remaining watcher, orchestration, duration and proof issues recorded; fresh owner authorization required |
+| [TASK-WR-NATIVE](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/tasks/open/2026-11-29--wr-e1-native-qualification-matrix/TASK.md) | Full original WR-E1-06 native matrix on one owned `dev-N` slot | Proposed / unselected; not started; source prerequisites corrected by DER-E1, remaining watcher, orchestration, duration and proof issues recorded; fresh owner authorization required |
 
 ## Local resource efficiency and observability (2026-11-29)
 

@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { commitManagedEdition, type Tx } from '@offscreen/document-collections';
+import { commitManagedEdition } from '@offscreen/document-collections';
 import { lockStoryRoot, requireCurrentParticipant } from '@offscreen/stories';
-import { lockContentScopeShared } from '../admission/command.js';
-import { computeAtHand } from '../at-hand/convert.js';
+import type { Tx } from '@offscreen/db';
+import { lockContentScopeShared } from '../content/locks.js';
+import { computeAtHand } from './writer-references.js';
 import {
   storyPublication,
   storyPublicationAtHand,
   storyPublicationDocument,
-} from '../db/tables.js';
-import { settleDrafts, UnknownDraftError } from '../drafts/settle.js';
+} from '../db/tables/index.js';
+import { settleDrafts, UnknownDraftError } from '../workspace/drafts/settle.js';
 import {
   nextPassageOrdinal,
   PublicationRefusal,
@@ -46,6 +47,9 @@ interface AdmissionRow {
  * shared story content scope lock, collection root, attempt, working set, content rows.
  * It runs in the caller's transaction and never commits. Every refusal throws
  * `PublicationRefusal`, so the caller's rollback leaves nothing; only a replay returns early.
+ * `CodecBusyError` is the exception that is not a refusal: it is transient, it passes through
+ * unconverted (also through `publishGenerated` and `publishPreparedOpening`), and the caller
+ * must let it roll the whole transaction back (README "Codec saturation").
  * It is not exported from the package.
  */
 export async function commitPublication(

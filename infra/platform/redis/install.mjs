@@ -33,7 +33,7 @@ import {
   runVerifiedSmokeNamespaceCleanup,
 } from './smoke-proof.mjs';
 
-/** @typedef {'dev' | 'release'} RedisProfileId */
+/** @typedef {'release'} RedisProfileId */
 
 const RELEASE_NAME = 'redis';
 const SMOKE_NAMESPACE_PREFIX = 'offscreen-redis-proof-';
@@ -87,8 +87,8 @@ function productionPlatformRun(command, args, options = {}) {
   });
 }
 
-function profileValuesFileName(profileId) {
-  return profileId === 'dev' ? 'development.yaml' : 'release.yaml';
+function profileValuesFileName(_profileId) {
+  return 'release.yaml';
 }
 
 /**
@@ -96,7 +96,7 @@ function profileValuesFileName(profileId) {
  * @param {string} contextName
  */
 function assertInstallContext(profileId, contextName) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   const profile = readPlatformProfile(profileId);
@@ -242,10 +242,8 @@ function installReceipt(ok, mutated, detail, state) {
 /**
  * @param {RedisProfileId} profileId
  */
-function proofNonceLabelKey(profileId) {
-  return profileId === 'dev'
-    ? 'offscreen.dev/redis-proof'
-    : 'offscreen.rpg/redis-proof';
+function proofNonceLabelKey(_profileId) {
+  return 'offscreen.rpg/redis-proof';
 }
 
 /**
@@ -995,7 +993,7 @@ export async function runRedisInstallLifecycle(argv, deps = {}) {
       command !== 'ensure' &&
       command !== 'smoke' &&
       command !== 'smoke-failure') ||
-    (profileId !== 'dev' && profileId !== 'release') ||
+    profileId !== 'release' ||
     typeof contextName !== 'string' ||
     contextName.length === 0
   ) {

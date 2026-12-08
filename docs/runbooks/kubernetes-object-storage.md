@@ -1,8 +1,8 @@
 # Kubernetes object storage
 
-Disposable S3-compatible object store on the [Kubernetes lab](kubernetes-lab.md) cluster. This is not the game, not Compose, and not [First hosted deployment](../technical/platform/deployment-and-compatibility.md#first-hosted-deployment).
+Disposable S3-compatible object store on the [Kubernetes lab](kubernetes-lab.md) cluster. This is not the game, not Compose, and not [First hosted deployment](../technical/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility).
 
-The game document adapter stays on [Selected document store](../technical/platform/data-and-persistence.md#selected-document-store). Local document storage uses the configured adapter in the lab release, not this disposable SeaweedFS slice. This procedure does not point the game or the API at the lab object-store Service.
+The game document adapter stays on [Selected document store](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/platform/data-and-persistence.md#selected-document-store). Local document storage uses the configured adapter in the lab release, not this disposable SeaweedFS slice. This procedure does not point the game or the API at the lab object-store Service.
 
 ## What this procedure is
 

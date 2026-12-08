@@ -5,7 +5,7 @@ import {
   type ScopeRef,
   type SelectorFacts,
 } from '../budgets.js';
-import type { MoneyRule } from '../schemas.js';
+import { routeApprovalsSchema, type MoneyRule } from '../schemas.js';
 import {
   usageAccount,
   usageAttempt,
@@ -103,6 +103,48 @@ export async function findOperationById(
   return row;
 }
 
+export async function findOperationsByLivePermissionId(
+  tx: Tx,
+  livePermissionId: string,
+): Promise<OperationRow[]> {
+  return tx
+    .select()
+    .from(usageOperation)
+    .where(eq(usageOperation.livePermissionId, livePermissionId));
+}
+
+export async function findInitializationByLivePermissionId(
+  tx: Tx,
+  livePermissionId: string,
+): Promise<OperationRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageOperation)
+    .where(
+      and(
+        eq(usageOperation.livePermissionId, livePermissionId),
+        eq(usageOperation.purpose, 'initialization'),
+      ),
+    );
+  return row;
+}
+
+export async function findOpeningByLivePermissionId(
+  tx: Tx,
+  livePermissionId: string,
+): Promise<OperationRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageOperation)
+    .where(
+      and(
+        eq(usageOperation.livePermissionId, livePermissionId),
+        eq(usageOperation.purpose, 'opening'),
+      ),
+    );
+  return row;
+}
+
 export async function findLane(
   tx: Tx,
   laneId: string,
@@ -172,6 +214,71 @@ export async function latestPolicy(
     .orderBy(desc(usagePolicyRevision.revision))
     .limit(1);
   return row;
+}
+
+/* ---------- Column-limited reads ---------- */
+
+/*
+ * The allowance login may read only the columns listed in
+ * infra/development/admin-allowance-grants.sql. Whole-row selects fail for it, so
+ * everything Administration runs names its columns. Change both together.
+ */
+
+/** Every payer row of one user, disabled ones included. Two rows means ambiguous. */
+export function findOwnerAccounts(tx: Tx, ownerUserId: string) {
+  return tx
+    .select({
+      id: usageAccount.id,
+      enabled: usageAccount.enabled,
+      revision: usageAccount.revision,
+    })
+    .from(usageAccount)
+    .where(eq(usageAccount.ownerUserId, ownerUserId))
+    .limit(2);
+}
+
+/** At most two lanes: enough to tell "exactly one" from none or several. */
+export function findUpToTwoLanes(tx: Tx) {
+  return tx
+    .select({
+      id: usageLane.id,
+      transport: usageLane.transport,
+      mode: usageLane.mode,
+      revision: usageLane.revision,
+      lastResumeRevision: usageLane.lastResumeRevision,
+    })
+    .from(usageLane)
+    .limit(2);
+}
+
+/** Latest revision of one scope with the stored digest of its rules. */
+export async function readLatestPolicy(tx: Tx, scope: ScopeRef) {
+  const [row] = await tx
+    .select({
+      revision: usagePolicyRevision.revision,
+      rules: usagePolicyRevision.rules,
+      digest: usagePolicyRevision.digest,
+    })
+    .from(usagePolicyRevision)
+    .where(
+      and(
+        eq(usagePolicyRevision.scopeKind, scope.kind),
+        eq(usagePolicyRevision.scopeKey, scope.key),
+      ),
+    )
+    .orderBy(desc(usagePolicyRevision.revision))
+    .limit(1);
+  return row;
+}
+
+/** A database instant as the UTC ISO text that leaves the package. */
+export async function toUtcIso(tx: Tx, instant: string): Promise<string> {
+  const result = await tx.execute<{ iso: string }>(
+    sql`select to_char(${instant}::timestamptz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso`,
+  );
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('Database returned no UTC instant');
+  return row.iso;
 }
 
 /* ---------- A / P / U / H ---------- */
@@ -333,12 +440,18 @@ export async function projectRule(
 export type LaneRefusal =
   | 'lane_missing'
   | 'lane_not_synthetic'
+  | 'lane_not_live_enabled'
+  | 'lane_transport_mismatch'
+  | 'live_price_digest_mismatch'
   | 'route_not_approved'
   | 'unresolved_effect'
   | 'unacknowledged_hold'
   | 'resume_required';
 
+export type LaneTransport = 'scripted' | 'live';
+
 export interface LaneFacts {
+  readonly transport: LaneTransport;
   readonly mode: string;
   readonly lastResumeRevision: bigint;
   readonly routeApprovals: unknown;
@@ -348,11 +461,13 @@ export interface LaneFacts {
   readonly maxHoldRevision: bigint | null;
 }
 
-export interface LaneRoute {
+export interface LaneAdmissionContext {
+  readonly transport: LaneTransport;
   readonly routeId: string;
   readonly routeVersion: string;
   readonly providerId: string;
   readonly modelId: string;
+  readonly priceDigest: string;
 }
 
 /**
@@ -362,40 +477,72 @@ export interface LaneRoute {
  */
 export function decideLane(
   facts: LaneFacts,
-  route: LaneRoute,
+  context: LaneAdmissionContext,
 ): LaneRefusal | undefined {
-  if (facts.mode !== 'synthetic_only') return 'lane_not_synthetic';
-  const approvals = Array.isArray(facts.routeApprovals)
-    ? facts.routeApprovals
-    : [];
-  const approved = approvals.some(
-    (entry: unknown) =>
-      typeof entry === 'object' &&
-      entry !== null &&
-      (entry as LaneRoute).routeId === route.routeId &&
-      (entry as LaneRoute).routeVersion === route.routeVersion &&
-      (entry as LaneRoute).providerId === route.providerId &&
-      (entry as LaneRoute).modelId === route.modelId,
+  if (context.transport !== facts.transport) return 'lane_transport_mismatch';
+  if (facts.transport === 'scripted') {
+    if (facts.mode !== 'synthetic_only') return 'lane_not_synthetic';
+  } else if (facts.mode !== 'live_enabled') {
+    return 'lane_not_live_enabled';
+  }
+  const approvals = routeApprovalsSchema.safeParse(facts.routeApprovals);
+  if (!approvals.success) return 'route_not_approved';
+  const approved = approvals.data.find(
+    (entry) =>
+      entry.routeId === context.routeId &&
+      entry.routeVersion === context.routeVersion &&
+      entry.providerId === context.providerId &&
+      entry.modelId === context.modelId,
   );
-  if (!approved) return 'route_not_approved';
+  if (approved === undefined) return 'route_not_approved';
+  if (facts.transport === 'live') {
+    if (
+      approved.priceDigest === undefined ||
+      approved.priceDigest !== context.priceDigest
+    ) {
+      return 'live_price_digest_mismatch';
+    }
+  } else if (approved.priceDigest !== undefined) {
+    return 'route_not_approved';
+  }
   if (facts.unresolvedEffect) return 'unresolved_effect';
   if (facts.unacknowledgedHold) return 'unacknowledged_hold';
-  if (
-    facts.maxHoldRevision !== null &&
-    facts.lastResumeRevision <= facts.maxHoldRevision
-  ) {
+  if (isResumeRequired(facts.lastResumeRevision, facts.maxHoldRevision)) {
     return 'resume_required';
   }
   return undefined;
 }
 
-export async function laneEligible(
+/** True when the lane already has an operation still open to new work. */
+export async function laneHasOpenOperation(
   tx: Tx,
   laneId: string,
-  route: LaneRoute,
-): Promise<LaneRefusal | undefined> {
-  const lane = await findLane(tx, laneId);
-  if (lane === undefined) return 'lane_missing';
+): Promise<boolean> {
+  const result = await tx.execute<{ busy: boolean }>(sql`
+    select exists (
+      select 1 from usage_operation
+      where lane_id = ${laneId}::uuid and closed_to_new_at is null
+    ) as busy`);
+  const row = result.rows[0];
+  return row === undefined ? true : row.busy;
+}
+
+export type LaneHoldFacts = Pick<
+  LaneFacts,
+  'unresolvedEffect' | 'unacknowledgedHold' | 'maxHoldRevision'
+>;
+
+/** A hold recorded at or after the last resume needs another explicit resume. */
+export const isResumeRequired = (
+  lastResumeRevision: bigint,
+  maxHoldRevision: bigint | null,
+): boolean => maxHoldRevision !== null && lastResumeRevision <= maxHoldRevision;
+
+/** What currently blocks one lane: unresolved sends and incident holds. */
+export async function readLaneHoldFacts(
+  tx: Tx,
+  laneId: string,
+): Promise<LaneHoldFacts> {
   const result = await tx.execute<{
     unresolved: boolean;
     unacked: boolean;
@@ -414,16 +561,29 @@ export async function laneEligible(
         where a.lane_id = ${laneId}::uuid and b.requires_hold) as max_hold`);
   const row = result.rows[0];
   if (row === undefined) throw new Error('Lane facts returned no row');
+  return {
+    unresolvedEffect: row.unresolved,
+    unacknowledgedHold: row.unacked,
+    maxHoldRevision: row.max_hold === null ? null : integerText(row.max_hold),
+  };
+}
+
+export async function laneEligible(
+  tx: Tx,
+  laneId: string,
+  context: LaneAdmissionContext,
+): Promise<LaneRefusal | undefined> {
+  const lane = await findLane(tx, laneId);
+  if (lane === undefined) return 'lane_missing';
   return decideLane(
     {
+      transport: lane.transport as LaneTransport,
       mode: lane.mode,
       lastResumeRevision: lane.lastResumeRevision,
       routeApprovals: lane.routeApprovals,
-      unresolvedEffect: row.unresolved,
-      unacknowledgedHold: row.unacked,
-      maxHoldRevision: row.max_hold === null ? null : integerText(row.max_hold),
+      ...(await readLaneHoldFacts(tx, laneId)),
     },
-    route,
+    context,
   );
 }
 

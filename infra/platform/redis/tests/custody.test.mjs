@@ -20,13 +20,10 @@ import { URL, fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
-  DEV_API_PORT_RANGE,
+  RELEASE_API_PORT,
   readKindProfile,
 } from '../../../clusters/kind/manager/config.mjs';
-import {
-  DEV_BASELINE_NAMESPACE,
-  DEV_CLUSTER_OWNER,
-} from '../../../clusters/kind/manager/dev-bootstrap.mjs';
+import { RELEASE_BASELINE_NAMESPACE } from '../../common/commands.mjs';
 import {
   DEFAULT_BUDGET_MS,
   assertRedisRunnerEnv,
@@ -35,8 +32,7 @@ import {
 } from '../custody.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
 
-const devKind = readKindProfile('dev');
-const devPort = DEV_API_PORT_RANGE.start;
+const releaseKind = readKindProfile('release');
 
 /**
  * @param {string} command
@@ -47,7 +43,7 @@ function stubPlatformTargetRun(command, args) {
     return {
       ok: true,
       status: 0,
-      stdout: `${devKind.clusterName}\n`,
+      stdout: `${releaseKind.clusterName}\n`,
       stderr: '',
       timedOut: false,
       missing: false,
@@ -59,7 +55,7 @@ function stubPlatformTargetRun(command, args) {
     args.includes('view') &&
     args.includes('json')
   ) {
-    const kubeconfigCluster = `kind-${devKind.clusterName}`;
+    const kubeconfigCluster = `kind-${releaseKind.clusterName}`;
     return {
       ok: true,
       status: 0,
@@ -67,12 +63,12 @@ function stubPlatformTargetRun(command, args) {
         clusters: [
           {
             name: kubeconfigCluster,
-            cluster: { server: `https://127.0.0.1:${devPort}` },
+            cluster: { server: `https://127.0.0.1:${RELEASE_API_PORT}` },
           },
         ],
         contexts: [
           {
-            name: devKind.contextName,
+            name: releaseKind.contextName,
             context: { cluster: kubeconfigCluster, user: kubeconfigCluster },
           },
         ],
@@ -86,7 +82,7 @@ function stubPlatformTargetRun(command, args) {
   if (
     command === 'kubectl' &&
     args.includes('namespace') &&
-    args.includes(DEV_BASELINE_NAMESPACE) &&
+    args.includes(RELEASE_BASELINE_NAMESPACE) &&
     args.includes('json')
   ) {
     return {
@@ -96,9 +92,9 @@ function stubPlatformTargetRun(command, args) {
         apiVersion: 'v1',
         kind: 'Namespace',
         metadata: {
-          name: DEV_BASELINE_NAMESPACE,
-          uid: 'dev-baseline-uid',
-          labels: { 'offscreen.dev/owner': DEV_CLUSTER_OWNER },
+          name: RELEASE_BASELINE_NAMESPACE,
+          uid: 'release-baseline-uid',
+          labels: { 'offscreen.rpg/lab': 'disposable' },
         },
       }),
       stderr: '',
@@ -120,7 +116,7 @@ const workerPath = fileURLToPath(
   new URL('./custody-worker.mjs', import.meta.url),
 );
 
-/** @param {string} stateRoot @param {'dev' | 'release'} profileId */
+/** @param {string} stateRoot @param {'release'} profileId */
 function redisPaths(stateRoot, profileId) {
   const profile = readPlatformProfile(profileId);
   const lockDirectory = join(stateRoot, 'platform-locks');
@@ -148,7 +144,7 @@ function flockContender(lockPath, options = {}) {
 }
 
 /** @param {string} stateRoot */
-function prepareLocks(stateRoot, profileId = 'dev') {
+function prepareLocks(stateRoot, profileId = 'release') {
   const paths = redisPaths(stateRoot, profileId);
   mkdirSync(paths.lockDirectory, { recursive: true, mode: 0o700 });
   return paths;
@@ -210,7 +206,7 @@ test('contention: holder keeps lock until release', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'offscreen-redis-custody-'));
   const paths = prepareLocks(stateRoot);
   const holder = withRedisMutation(
-    'dev',
+    'release',
     async () => {
       const blocked = flockContender(paths.lockPath);
       assert.equal(blocked.status, 1);
@@ -267,7 +263,7 @@ test('pending remains after failing mutation child', async () => {
   const envPath = `${bin}:${process.env.PATH ?? ''}`;
 
   const result = await withRedisMutation(
-    'dev',
+    'release',
     async ({ runWrite }) => {
       const priorPath = process.env.PATH;
       process.env.PATH = envPath;
@@ -298,7 +294,7 @@ test('TERM then KILL awaits direct child and leaves pending', async () => {
   process.env.PATH = `${script}:${priorPath ?? ''}`;
   try {
     await withRedisMutation(
-      'dev',
+      'release',
       async ({ runWrite }) => {
         const write = runWrite('kubectl', ['ignored'], { timeoutMs: 60_000 });
         setTimeout(() => process.kill(process.pid, 'SIGTERM'), 50);
@@ -336,7 +332,7 @@ test('receipt creation failure performs no write and leaves no pending', async (
   await assert.rejects(
     () =>
       withRedisMutation(
-        'dev',
+        'release',
         async ({ runWrite }) => {
           await runWrite('kubectl', ['version']);
           return { ok: true };
@@ -352,7 +348,7 @@ test('receipt creation failure performs no write and leaves no pending', async (
   await assert.rejects(
     () =>
       withRedisMutation(
-        'dev',
+        'release',
         async () => ({ ok: true }),
         custodyDeps({ stateRoot, budgetMs: 5_000, writeReserveMs: 100 }),
       ),
@@ -365,7 +361,7 @@ test('unknown success result leaves pending in place', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'offscreen-redis-custody-'));
   const paths = prepareLocks(stateRoot);
   await withRedisMutation(
-    'dev',
+    'release',
     async () => ({ ok: false, detail: 'uncertain' }),
     custodyDeps({ stateRoot, budgetMs: 5_000, writeReserveMs: 100 }),
   );
@@ -377,7 +373,7 @@ test('successful operation clears pending and releases lock', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'offscreen-redis-custody-'));
   const paths = prepareLocks(stateRoot);
   const result = await withRedisMutation(
-    'dev',
+    'release',
     async () => ({ ok: true, detail: 'complete' }),
     custodyDeps({ stateRoot, budgetMs: 5_000, writeReserveMs: 100 }),
   );
@@ -413,7 +409,7 @@ test('runWrite refuses when remaining budget is below the write reserve', async 
   await assert.rejects(
     () =>
       withRedisMutation(
-        'dev',
+        'release',
         async ({ runWrite }) => {
           clock = 300;
           await runWrite('kubectl', ['version']);
@@ -439,7 +435,7 @@ test('second write allowed once initial admission is consumed', async () => {
   const envPath = `${bin}:${process.env.PATH ?? ''}`;
   let clock = 0;
   await withRedisMutation(
-    'dev',
+    'release',
     async ({ runWrite }) => {
       clock = 100;
       const prior = process.env.PATH;
@@ -480,7 +476,7 @@ test('stubborn child receives SIGKILL after SIGTERM grace', async () => {
   const started = performance.now();
   try {
     await withRedisMutation(
-      'dev',
+      'release',
       async ({ runWrite }) => {
         const write = runWrite('kubectl', ['hold'], { timeoutMs: 60_000 });
         setTimeout(() => process.kill(process.pid, 'SIGTERM'), 40);
@@ -512,7 +508,7 @@ test('signal between writes blocks the later write', async () => {
   process.env.PATH = `${bin}:${priorPath ?? ''}`;
   try {
     await withRedisMutation(
-      'dev',
+      'release',
       async ({ runWrite }) => {
         const first = runWrite('kubectl', ['slow'], { timeoutMs: 10_000 });
         setTimeout(() => process.kill(process.pid, 'SIGTERM'), 60);
@@ -542,7 +538,7 @@ test('pending receipt update failure leaves pending in place', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'offscreen-redis-custody-'));
   const paths = prepareLocks(stateRoot);
   await withRedisMutation(
-    'dev',
+    'release',
     async ({ updatePending }) => {
       chmodSync(paths.pendingPath, 0o444);
       assert.throws(
@@ -566,7 +562,7 @@ test('helm runner env override refuses before write', async () => {
   try {
     await assert.rejects(
       () =>
-        withRedisMutation('dev', async () => ({ ok: true }), {
+        withRedisMutation('release', async () => ({ ok: true }), {
           stateRoot,
           budgetMs: 5_000,
           writeReserveMs: 100,
@@ -591,17 +587,17 @@ test('existing pending receipt blocks a second contender', async () => {
     paths.pendingPath,
     `${JSON.stringify({
       operationId: 'prior',
-      profile: 'dev',
+      profile: 'release',
       context: paths.profile.contextName,
       phase: 'mutation',
       start: new Date().toISOString(),
-      target: 'offscreen-dev-redis',
+      target: 'lab-a',
     })}\n`,
     { mode: 0o600 },
   );
   await assert.rejects(
     () =>
-      withRedisMutation('dev', async () => ({ ok: true }), {
+      withRedisMutation('release', async () => ({ ok: true }), {
         stateRoot,
         budgetMs: 5_000,
         writeReserveMs: 100,

@@ -1,5 +1,5 @@
 /** @typedef {'status'} InfraCommand */
-/** @typedef {'dev' | 'release'} InfraProfileId */
+/** @typedef {'release'} InfraProfileId */
 
 import { PLATFORM_SERVICE_CATALOG } from './platform-plan.mjs';
 
@@ -27,7 +27,6 @@ const ALLOWED_PHASE_IDS = new Set([
 
 const ALLOWED_REFUSAL_IDS = new Set([
   'invalid-services',
-  'unsupported-service',
   'context-confirmation',
   'unknown-profile',
   'unknown-command',
@@ -91,7 +90,6 @@ function mapServicePresentation(raw) {
     case 'not-ready':
       return 'NOT READY';
     case 'unreadable':
-    case 'unsupported':
     default:
       return 'UNKNOWN';
   }

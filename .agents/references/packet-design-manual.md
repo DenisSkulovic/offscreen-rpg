@@ -16,6 +16,8 @@ Follow [planner source investigation](planner-investigation-standard.md#before-a
 
 Before creating Changes or T-IDs, ask whether the source delta can be smaller and more conventional while preserving the accepted outcome: native SDK calls, ordinary package edits, deletion, existing test fixtures and standard tooling. Prefer direct commissioned work for a settled small edit. Do not split routine framework setup, adjacent simple code and its normal checks into multiple Changes merely to demonstrate parallelism or generate receipts. Conversely, never split an atomic data, security or financial boundary. A large packet graph for little actual functionality is a reason to challenge the mechanism and proof plan, not to manufacture more cards. Do not silently change a ratified guarantee to shrink a packet.
 
+Before the tasks, record in CHANGE.md what happens to replaced code and the [expected footprint](../rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08), and assign the deletions to tasks.
+
 ## 3. Design the execution DAG before writing T-IDs
 
 The Design's Change graph comes first and lives in the group README. [Parallel scheduling](change-work-unit-standard.md#batch-execution-and-parallel-change-orchestration-2026-11-19) owns those edges. This section is the task DAG inside one Change, after that graph exists.
@@ -31,7 +33,7 @@ Draw a DAG of *edits and validations*, not just document sections. Each node has
 | T01 + T02 | exact independent outputs | none, or name conflicts | `parallel-safe` only when all relevant overlaps are absent |
 | T03 | consumes T01/T02 outputs | integration ownership | `after T01,T02`; one parent joins and proves |
 
-A coordinator may run **two** independent implementation workers concurrently under the existing bounded-orchestration default, only if a planner-provided matrix establishes nonoverlap and the execution environment supports safe isolated writes/joins. More candidates may form later waves but are not an invitation to a swarm. If children share a Change worktree, disjoint file sets alone may be insufficient: tests and Git-index/build-output collisions must also be absent; parent owns all staging, commit and final joins. Where isolation is not proven, dispatch serially. Parallelism is not a success metric in itself.
+Plan for as many concurrent workers as the matrix shows to be independent, within the client cap and machine capacity. Make independence on purpose: settle shared types, schemas and interfaces first, give each task its own files or worktree, and batch tests and checks after the join. Children sharing one worktree need disjoint files and no test, build-output or Git-index collisions; the parent owns all staging, commits and joins. Where two tasks cannot be isolated, run those two in sequence and keep the rest parallel.
 
 **Prefer a small critical path** without slicing atomic transaction or authority changes into contradictory parallel writers. Do not create artificial subagents for a single straightforward edit. If the Change exceeds the active implementation target, reconsider its scope under the submission standard. Some Changes have only serial tasks, and that is healthy.
 

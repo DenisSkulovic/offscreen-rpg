@@ -14,7 +14,6 @@ if str(MONITORING_ROOT) not in sys.path:
 
 from records import InjectableClock, encode_record, new_collector_session  # noqa: E402
 from runtime import (  # noqa: E402
-    DEV_API_PORT_RANGE,
     RELEASE_API_PORT,
     CommandOutcome,
     RuntimeConfig,
@@ -83,7 +82,7 @@ def _kubeconfig_view(context: str, cluster: str, port: int) -> str:
     )
 
 
-def _dev_config(kube_path: Path, *, context: str = "kind-offscreen-dev") -> RuntimeConfig:
+def _release_config(kube_path: Path, *, context: str = "kind-offscreen-release") -> RuntimeConfig:
     return RuntimeConfig(
         docker_context="default",
         kubeconfig_path=str(kube_path),
@@ -97,7 +96,7 @@ def _summary_payload(*, cpu_time: str, pod_uid: str = POD_UID_A) -> str:
     return json.dumps(
         {
             "node": {
-                "nodeName": "offscreen-dev-control-plane",
+                "nodeName": "offscreen-release-control-plane",
                 "cpu": {
                     "time": cpu_time,
                     "usageNanoCores": 1000,
@@ -115,7 +114,7 @@ def _summary_payload(*, cpu_time: str, pod_uid: str = POD_UID_A) -> str:
             },
             "pods": [
                 {
-                    "podRef": {"name": "web", "namespace": "offscreen-dev-1", "uid": pod_uid},
+                    "podRef": {"name": "web", "namespace": "offscreen-release-1", "uid": pod_uid},
                     "cpu": {"time": cpu_time, "usageNanoCores": 50},
                     "memory": {"time": cpu_time, "usageBytes": 10, "workingSetBytes": 8},
                     "ephemeral-storage": {"time": cpu_time, "usedBytes": 1},
@@ -142,7 +141,7 @@ def _pod_list_payload(uid: str = POD_UID_A, *, restart: int = 0) -> str:
             "items": [
                 {
                     "metadata": {
-                        "namespace": "offscreen-dev-1",
+                        "namespace": "offscreen-release-1",
                         "uid": uid,
                         "labels": {"app": "game-web", "noise": "ignored"},
                         "ownerReferences": [
@@ -184,7 +183,7 @@ def _pod_list_payload(uid: str = POD_UID_A, *, restart: int = 0) -> str:
     )
 
 
-def _config_view_args(kube_path: str, context: str = "kind-offscreen-dev") -> tuple[str, tuple[str, ...]]:
+def _config_view_args(kube_path: str, context: str = "kind-offscreen-release") -> tuple[str, tuple[str, ...]]:
     return (
         "kubectl",
         (
@@ -214,7 +213,7 @@ def _events_payload(*, resource_version: str = "100", uid: str = "evt-1") -> str
                     },
                     "involvedObject": {
                         "kind": "Pod",
-                        "namespace": "offscreen-dev-1",
+                        "namespace": "offscreen-release-1",
                         "name": "web",
                         "uid": POD_UID_A,
                     },
@@ -264,12 +263,12 @@ class StaleSourceTimeTest(unittest.TestCase):
                 "--kubeconfig",
                 kube_path,
                 "--context",
-                "kind-offscreen-dev",
+                "kind-offscreen-release",
                 "--request-timeout",
                 "3s",
                 "get",
                 "--raw",
-                "/api/v1/nodes/offscreen-dev-control-plane/proxy/stats/summary",
+                "/api/v1/nodes/offscreen-release-control-plane/proxy/stats/summary",
             ),
         )
         pods_args = (
@@ -278,7 +277,7 @@ class StaleSourceTimeTest(unittest.TestCase):
                 "--kubeconfig",
                 kube_path,
                 "--context",
-                "kind-offscreen-dev",
+                "kind-offscreen-release",
                 "--request-timeout",
                 "3s",
                 "get",
@@ -294,7 +293,7 @@ class StaleSourceTimeTest(unittest.TestCase):
                 "--kubeconfig",
                 kube_path,
                 "--context",
-                "kind-offscreen-dev",
+                "kind-offscreen-release",
                 "--request-timeout",
                 "3s",
                 "get",
@@ -322,19 +321,19 @@ class StaleSourceTimeTest(unittest.TestCase):
                     ok=True,
                     status=0,
                     stdout=_kubeconfig_view(
-                        "kind-offscreen-dev", "kind-offscreen-dev", DEV_API_PORT_RANGE[0]
+                        "kind-offscreen-release", "kind-offscreen-release", RELEASE_API_PORT
                     ),
                     stderr="",
                 ),
             }
         )
-        config = _dev_config(self.tmp)
+        config = _release_config(self.tmp)
         collector = KubeCollector(config, run=runner)
         state = KubeCollectionState()
         records1, _ = collector.collect_cycle(
             clock=self.clock,
             collector_session=new_collector_session(),
-            kind_nodes=["offscreen-dev-control-plane"],
+            kind_nodes=["offscreen-release-control-plane"],
             kube_probes_permitted=True,
             state=state,
             now_mono_s=100.0,
@@ -342,7 +341,7 @@ class StaleSourceTimeTest(unittest.TestCase):
         records2, _ = collector.collect_cycle(
             clock=self.clock,
             collector_session=new_collector_session(),
-            kind_nodes=["offscreen-dev-control-plane"],
+            kind_nodes=["offscreen-release-control-plane"],
             kube_probes_permitted=True,
             state=state,
             now_mono_s=200.0,
@@ -412,7 +411,7 @@ class EventTest(unittest.TestCase):
                 "--kubeconfig",
                 kube_path,
                 "--context",
-                "kind-offscreen-dev",
+                "kind-offscreen-release",
                 "--request-timeout",
                 "3s",
                 "get",
@@ -432,7 +431,7 @@ class EventTest(unittest.TestCase):
                 ),
             }
         )
-        config = _dev_config(self.tmp)
+        config = _release_config(self.tmp)
         state = EventWatchState()
         first, _ = advance_event_watch(config, runner, state)
         second, _ = advance_event_watch(config, runner, state)
@@ -463,12 +462,12 @@ class FailurePathTest(unittest.TestCase):
                 "--kubeconfig",
                 kube_path,
                 "--context",
-                "kind-offscreen-dev",
+                "kind-offscreen-release",
                 "--request-timeout",
                 "3s",
                 "get",
                 "--raw",
-                "/api/v1/nodes/offscreen-dev-control-plane/proxy/stats/summary",
+                "/api/v1/nodes/offscreen-release-control-plane/proxy/stats/summary",
             ),
         )
         runner = RecordingRunner(
@@ -480,7 +479,7 @@ class FailurePathTest(unittest.TestCase):
                         "--kubeconfig",
                         kube_path,
                         "--context",
-                        "kind-offscreen-dev",
+                        "kind-offscreen-release",
                         "--request-timeout",
                         "3s",
                         "get",
@@ -496,7 +495,7 @@ class FailurePathTest(unittest.TestCase):
                         "--kubeconfig",
                         kube_path,
                         "--context",
-                        "kind-offscreen-dev",
+                        "kind-offscreen-release",
                         "--request-timeout",
                         "3s",
                         "get",
@@ -510,18 +509,18 @@ class FailurePathTest(unittest.TestCase):
                     ok=True,
                     status=0,
                     stdout=_kubeconfig_view(
-                        "kind-offscreen-dev", "kind-offscreen-dev", DEV_API_PORT_RANGE[0]
+                        "kind-offscreen-release", "kind-offscreen-release", RELEASE_API_PORT
                     ),
                     stderr="",
                 ),
             }
         )
-        config = _dev_config(self.tmp)
+        config = _release_config(self.tmp)
         collector = KubeCollector(config, run=runner)
         records, access = collector.collect_cycle(
             clock=self.clock,
             collector_session=new_collector_session(),
-            kind_nodes=["offscreen-dev-control-plane"],
+            kind_nodes=["offscreen-release-control-plane"],
             kube_probes_permitted=True,
             state=KubeCollectionState(),
             now_mono_s=500.0,
@@ -537,7 +536,7 @@ class FailurePathTest(unittest.TestCase):
                 "--kubeconfig",
                 kube_path,
                 "--context",
-                "kind-offscreen-dev",
+                "kind-offscreen-release",
                 "--request-timeout",
                 "3s",
                 "get",
@@ -557,14 +556,14 @@ class FailurePathTest(unittest.TestCase):
                 ),
             }
         )
-        config = _dev_config(self.tmp)
+        config = _release_config(self.tmp)
         state = EventWatchState()
         events, gaps = advance_event_watch(config, runner, state)
         self.assertEqual(events, [])
         self.assertTrue(any("expired" in g.lower() or "relist" in g.lower() for g in gaps))
 
     def test_timeout_on_summary(self) -> None:
-        config = _dev_config(self.tmp)
+        config = _release_config(self.tmp)
 
         def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
             if "--raw" in args:
@@ -584,7 +583,7 @@ class FailurePathTest(unittest.TestCase):
                     ok=True,
                     status=0,
                     stdout=_kubeconfig_view(
-                        "kind-offscreen-dev", "kind-offscreen-dev", DEV_API_PORT_RANGE[0]
+                        "kind-offscreen-release", "kind-offscreen-release", RELEASE_API_PORT
                     ),
                     stderr="",
                 )
@@ -594,7 +593,7 @@ class FailurePathTest(unittest.TestCase):
         _, access = collector.collect_cycle(
             clock=self.clock,
             collector_session=new_collector_session(),
-            kind_nodes=["offscreen-dev-control-plane"],
+            kind_nodes=["offscreen-release-control-plane"],
             kube_probes_permitted=True,
             state=KubeCollectionState(),
             now_mono_s=10.0,
@@ -628,26 +627,7 @@ class CrossTargetRefusalTest(unittest.TestCase):
         if self.tmp.exists():
             self.tmp.unlink()
 
-    def test_dev_context_refuses_release_port(self) -> None:
-        kube_path = str(self.tmp.resolve())
-        runner = RecordingRunner(
-            {
-                _config_view_args(kube_path): CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=_kubeconfig_view(
-                        "kind-offscreen-dev", "kind-offscreen-dev", RELEASE_API_PORT
-                    ),
-                    stderr="",
-                ),
-            }
-        )
-        config = _dev_config(self.tmp)
-        ok, gap = refuse_cross_target(config, runner)
-        self.assertFalse(ok)
-        self.assertIn("release", gap.lower())
-
-    def test_lab_context_refuses_dev_port(self) -> None:
+    def test_release_context_refuses_other_port(self) -> None:
         kube_path = str(self.tmp.resolve())
         runner = RecordingRunner(
             {
@@ -655,7 +635,7 @@ class CrossTargetRefusalTest(unittest.TestCase):
                     ok=True,
                     status=0,
                     stdout=_kubeconfig_view(
-                        "kind-offscreen-release", "kind-offscreen-release", DEV_API_PORT_RANGE[0]
+                        "kind-offscreen-release", "kind-offscreen-release", RELEASE_API_PORT + 1
                     ),
                     stderr="",
                 ),

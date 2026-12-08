@@ -12,10 +12,10 @@ Navigation and operator entrypoints for local CloudNativePG installation, baseli
 
 ## Chart, pin, and config
 
-- **Chart:** `chart/` — local Helm chart; profile values in `chart/profiles/{development,release}.yaml`.
+- **Chart:** `chart/` — local Helm chart; release values in `chart/profiles/release.yaml`.
 - **Operator pin:** `operator.pin` — CNPG version, manifest URL, SHA256, operator and Postgres images (`parseCnpgPin` in `config.mjs`).
-- **Config:** `config.mjs` — baseline names (`dev-pg` / `lab-pg`), namespaces, kubectl contexts, operator deployment identity, memory admission floors.
-- **Readiness:** `readiness.mjs`, `cluster-readiness.mjs` — CNPG healthy phase, poll/timeouts, and topology readiness predicates (used by control layer, not human CLI text alone).
+- **Config:** `config.mjs` — baseline name (`lab-pg`), namespaces, kubectl contexts, operator deployment identity, memory admission floors.
+- **Readiness:** `cluster-readiness.mjs` — CNPG healthy phase, poll/timeouts, and topology readiness predicates (used by control layer, not human CLI text alone).
 
 ## Source map: bootstrap vs topology
 
@@ -24,7 +24,7 @@ bootstrap/
   ensure.mjs          # Single native baseline mutation owner
   operator.mjs        # Pinned inventory and effective object policy
   compatibility.mjs   # Typed effective Cluster spec comparison
-  reference/          # Measured dev/release admission references
+  reference/          # Measured release admission reference
   observation.mjs     # Full inventory + narrow writable-primary observation
   custody.mjs         # Monotonic deadline and cooperating writer lock
   projection.mjs      # Read-only legacy diagnostic projection
@@ -67,7 +67,7 @@ pnpm infra:postgres ensure --env release --owner RUN_ID --cluster pg-repl-a --in
 pnpm infra:postgres status --env release --owner RUN_ID --cluster pg-repl-a --instances 2 --json
 ```
 
-Profiles: **dev** → context `kind-offscreen-dev`, baseline `dev-pg`; **release** → context `kind-offscreen-release`, baseline `lab-pg`. Owned clusters use namespace `offscreen-pg-<owner>`.
+The only profile is **release**: context `kind-offscreen-release`, baseline `lab-pg`. Owned clusters use namespace `offscreen-pg-<owner>`.
 
 ## Tests
 

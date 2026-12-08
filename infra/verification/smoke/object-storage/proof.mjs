@@ -4,7 +4,7 @@ import process from 'node:process';
 import { runPlatformCommand } from '../../../platform/common/commands.mjs';
 import { planObjectStorage } from '../../../platform/object-storage/providers/seaweedfs/install.mjs';
 
-const VALID_PROFILES = new Set(['dev', 'release']);
+const VALID_PROFILES = new Set(['release']);
 export const PROOF_NAMESPACE_PATTERN = /^offscreen-s3-proof-[0-9a-f]{32}$/;
 
 /**

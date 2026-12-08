@@ -13,7 +13,6 @@ Install missing tools using their official instructions; retain compatible exist
 | Kind | 0.33.0 | https://kind.sigs.k8s.io/docs/user/quick-start/ |
 | kubectl | 1.37.2 | https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/ |
 | Helm | 3.22.1 | https://helm.sh/docs/intro/install/ |
-| Tilt | 0.35.2 | https://docs.tilt.dev/install.html |
 | Docker Desktop | 29.9.3 | https://docs.docker.com/desktop/features/wsl/ |
 
 **Optional: Temporal CLI 1.10.1, only for the agent durable test specimen** ([agent-foundation](../../../work/changes/open/agent-foundation/README.md), E1-B). It is not needed for normal development; DEV-D01-07's containerized dev server is a different artifact.

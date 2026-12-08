@@ -13,8 +13,8 @@ import {
   type Frame,
 } from '@offscreen/text-versioning';
 import { sql } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { collectionContent } from '../db/tables.js';
-import type { Tx } from '../operations.js';
 
 /**
  * Collection content store (STOR-INV-1 §7.1). Rows of `collection_content` are write-once and

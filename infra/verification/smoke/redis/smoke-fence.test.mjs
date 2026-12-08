@@ -7,10 +7,6 @@ import process from 'node:process';
 import test from 'node:test';
 
 import {
-  DEV_BASELINE_NAMESPACE,
-  DEV_CLUSTER_OWNER,
-} from '../../../clusters/kind/manager/dev-bootstrap.mjs';
-import {
   kindKubeconfigClusterName,
   RELEASE_BASELINE_NAMESPACE,
 } from '../../../platform/common/commands.mjs';
@@ -21,10 +17,6 @@ import {
   redisTargetFromProfile,
 } from '../../../platform/redis/inventory.mjs';
 
-const devProfile = readPlatformProfile('dev');
-const devTarget = redisTargetFromProfile('dev');
-const DEV_CONTEXT = devProfile.contextName;
-const DEV_CANONICAL_NAMESPACE = devTarget.namespace;
 import {
   ensureRedisInstall,
   runRedisInstallLifecycle,
@@ -46,7 +38,7 @@ const EXPECTED_SMOKE_NAMESPACE = `offscreen-redis-proof-${FIXED_NONCE}`;
 const PROOF_NAMESPACE_UID = 'namespace-uid';
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {string} command
  * @param {string[]} args
  */
@@ -61,13 +53,12 @@ function stubPlatformTarget(profileId, command, args) {
     args.includes('view')
   ) {
     const clusterName = kindKubeconfigClusterName(profile.clusterName);
-    const port = profileId === 'release' ? 6443 : 24443;
     return ok(
       JSON.stringify({
         clusters: [
           {
             name: clusterName,
-            cluster: { server: `https://127.0.0.1:${port}` },
+            cluster: { server: `https://127.0.0.1:6443` },
           },
         ],
         contexts: [
@@ -88,17 +79,6 @@ function stubPlatformTarget(profileId, command, args) {
     args[getIdx + 1] === 'namespace' &&
     args.includes('json')
   ) {
-    if (name === DEV_BASELINE_NAMESPACE) {
-      return ok(
-        JSON.stringify({
-          metadata: {
-            name: DEV_BASELINE_NAMESPACE,
-            uid: 'dev-baseline-uid',
-            labels: { [`${profile.ownerLabel}/owner`]: DEV_CLUSTER_OWNER },
-          },
-        }),
-      );
-    }
     if (name === RELEASE_BASELINE_NAMESPACE) {
       return ok(
         JSON.stringify({
@@ -148,8 +128,7 @@ function fail(status = 1, stderr = 'failed') {
 function createSmokeHarness(namespace, target, scenario = {}) {
   const ownerKey = target.ownerKey;
   const ownerValue = target.ownerValue;
-  const profileId =
-    target.contextName === devProfile.contextName ? 'dev' : 'release';
+  const profileId = 'release';
   /** @type {Array<[string, string[]]>} */
   const commands = [];
 
@@ -482,7 +461,6 @@ test('authorized smoke uses generated namespace on helm install', async () => {
     const nsIdx = helmArgs.indexOf('--namespace');
     assert.equal(helmArgs[nsIdx + 1], EXPECTED_SMOKE_NAMESPACE);
     assert.ok(!helmArgs.includes(CANONICAL_NAMESPACE));
-    assert.ok(!helmArgs.includes('offscreen-dev-redis'));
 
     const namespaceCreates = mutatingKubectl(commands).filter(
       ([, args]) =>
@@ -516,20 +494,18 @@ test('authorized smoke uses generated namespace on helm install', async () => {
   }
 });
 
-test('FLUSHALL refused for lab-a and offscreen-dev-redis namespaces', () => {
-  for (const namespace of ['lab-a', 'offscreen-dev-redis']) {
-    const refusal = refuseFlushallUnlessProofNamespace(namespace);
-    assert.equal(refusal.ok, false);
-    assert.equal(refusal.reason, 'flushall-canonical-refused');
-  }
+test('FLUSHALL refused for the canonical lab-a namespace', () => {
+  const refusal = refuseFlushallUnlessProofNamespace('lab-a');
+  assert.equal(refusal.ok, false);
+  assert.equal(refusal.reason, 'flushall-canonical-refused');
 });
 
 test('canonical ensure never dispatches smoke proof mutations', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'redis-smoke-ensure-proof-'));
   process.env.OFFSCREEN_REDIS_ENSURE = 'authorized';
   const { run, commands } = createSmokeHarness(
-    DEV_CANONICAL_NAMESPACE,
-    devTarget,
+    CANONICAL_NAMESPACE,
+    releaseTarget,
     {
       namespacePresent: true,
       deployment: true,
@@ -540,7 +516,7 @@ test('canonical ensure never dispatches smoke proof mutations', async () => {
     return fail(1, 'unexpected');
   };
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, {
+    const receipt = await ensureRedisInstall('release', RELEASE_CONTEXT, {
       stateRoot,
       run,
       spawn,
@@ -561,8 +537,8 @@ test('canonical ensure still refuses occupied canonical namespace with zero muta
   const stateRoot = mkdtempSync(join(tmpdir(), 'redis-smoke-ensure-legacy-'));
   process.env.OFFSCREEN_REDIS_ENSURE = 'authorized';
   const { run, commands } = createSmokeHarness(
-    DEV_CANONICAL_NAMESPACE,
-    devTarget,
+    CANONICAL_NAMESPACE,
+    releaseTarget,
     {
       namespacePresent: true,
       deployment: true,
@@ -577,7 +553,7 @@ test('canonical ensure still refuses occupied canonical namespace with zero muta
     return fail(1, 'unexpected');
   };
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, {
+    const receipt = await ensureRedisInstall('release', RELEASE_CONTEXT, {
       stateRoot,
       run,
       spawn,
@@ -592,7 +568,7 @@ test('canonical ensure still refuses occupied canonical namespace with zero muta
       helmInstalls(commands).length + mutatingKubectl(commands).length,
       0,
     );
-    assert.notEqual(DEV_CANONICAL_NAMESPACE, EXPECTED_SMOKE_NAMESPACE);
+    assert.notEqual(CANONICAL_NAMESPACE, EXPECTED_SMOKE_NAMESPACE);
   } finally {
     delete process.env.OFFSCREEN_REDIS_ENSURE;
     rmSync(stateRoot, { recursive: true, force: true });

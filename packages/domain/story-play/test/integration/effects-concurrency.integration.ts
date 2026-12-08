@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { StaleFileError } from '@mastra/core/workspace';
 import { createDatabase, readDatabaseConfig, type Database } from '@offscreen/db';
-import { createFence } from '../../src/attempts/fence.js';
-import { recordEffect } from '../../src/effects/effects.js';
-import { ReadObservationTracker } from '../../src/working/read-observations.js';
-import { effectiveDocuments } from '../../src/working/views.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { recordEffect } from '../../src/writing/tool-effects/records.js';
+import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
+import { effectiveDocuments } from '../../src/workspace/views.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   bounded,
@@ -127,11 +127,12 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
     await A.mount().fs.writeFile('doc.md', 'v1');
 
     const read = async (r: typeof A) => {
-      const m = directMount(h, { db: r.db });
+      const m = directMount(h, {
+        db: r.db,
+        disclose: (d) => r.tracker.record(d.observation),
+      });
       const text = await m.fs.readFile('doc.md');
-      for (const o of m.observed) r.tracker.observe(o);
       const stat = await m.fs.stat('doc.md');
-      await r.tracker.recordRead('doc.md', stat.modifiedAt);
       return { text, token: stat.modifiedAt };
     };
     const a1 = await read(A);

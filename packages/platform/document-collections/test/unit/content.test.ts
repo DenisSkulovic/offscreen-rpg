@@ -10,8 +10,8 @@ import {
 } from '@offscreen/text-versioning';
 import { PgDialect, type PgInsertValue } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { readTexts, writeContents } from '../../src/content/content.js';
-import type { Tx } from '../../src/operations.js';
 
 const COLLECTION = '00000000-0000-4000-8000-000000000001';
 const dialect = new PgDialect();

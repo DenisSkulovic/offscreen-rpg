@@ -7,13 +7,10 @@ import process from 'node:process';
 import test from 'node:test';
 
 import {
-  DEV_API_PORT_RANGE,
+  RELEASE_API_PORT,
   readKindProfile,
 } from '../../../clusters/kind/manager/config.mjs';
-import {
-  DEV_BASELINE_NAMESPACE,
-  DEV_CLUSTER_OWNER,
-} from '../../../clusters/kind/manager/dev-bootstrap.mjs';
+import { RELEASE_BASELINE_NAMESPACE } from '../../common/commands.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
 import { DEFAULT_WRITE_RESERVE_MS } from '../custody.mjs';
 import { observeInventory, redisTargetFromProfile } from '../inventory.mjs';
@@ -32,14 +29,13 @@ import {
   prepareValidatedChartCopy,
 } from '../config.mjs';
 
-const devProfile = readPlatformProfile('dev');
-const devKind = readKindProfile('dev');
-const devPort = DEV_API_PORT_RANGE.start;
-const devTarget = redisTargetFromProfile('dev');
-const DEV_CONTEXT = devProfile.contextName;
-const OWNER_KEY = devTarget.ownerKey;
-const OWNER_VALUE = devTarget.ownerValue;
-const NAMESPACE = devTarget.namespace;
+const releaseProfile = readPlatformProfile('release');
+const releaseKind = readKindProfile('release');
+const releaseTarget = redisTargetFromProfile('release');
+const CONTEXT = releaseProfile.contextName;
+const OWNER_KEY = releaseTarget.ownerKey;
+const OWNER_VALUE = releaseTarget.ownerValue;
+const NAMESPACE = releaseTarget.namespace;
 const FIXED_PROOF_NONCE = '0123456789abcdef0123456789abcdef';
 const PROOF_NAMESPACE = `offscreen-redis-proof-${FIXED_PROOF_NONCE}`;
 const PRODUCTION_REDIS_IMAGE =
@@ -93,7 +89,7 @@ function ok(stdout = '', stderr = '') {
 }
 
 function kubectlConfigJson(port) {
-  const kubeconfigCluster = `kind-${devKind.clusterName}`;
+  const kubeconfigCluster = `kind-${releaseKind.clusterName}`;
   return JSON.stringify({
     clusters: [
       {
@@ -103,7 +99,7 @@ function kubectlConfigJson(port) {
     ],
     contexts: [
       {
-        name: devKind.contextName,
+        name: releaseKind.contextName,
         context: { cluster: kubeconfigCluster, user: kubeconfigCluster },
       },
     ],
@@ -117,7 +113,7 @@ function kubectlConfigJson(port) {
  */
 function platformTargetRead(command, args) {
   if (command === 'kind' && args[0] === 'get' && args[1] === 'clusters') {
-    return ok(`${devKind.clusterName}\n`);
+    return ok(`${releaseKind.clusterName}\n`);
   }
   if (
     command === 'kubectl' &&
@@ -125,12 +121,12 @@ function platformTargetRead(command, args) {
     args.includes('view') &&
     args.includes('json')
   ) {
-    return ok(kubectlConfigJson(devPort));
+    return ok(kubectlConfigJson(RELEASE_API_PORT));
   }
   if (
     command === 'kubectl' &&
     args.includes('namespace') &&
-    args.includes(DEV_BASELINE_NAMESPACE) &&
+    args.includes(RELEASE_BASELINE_NAMESPACE) &&
     args.includes('json')
   ) {
     return ok(
@@ -138,9 +134,9 @@ function platformTargetRead(command, args) {
         apiVersion: 'v1',
         kind: 'Namespace',
         metadata: {
-          name: DEV_BASELINE_NAMESPACE,
-          uid: 'dev-baseline-uid',
-          labels: { 'offscreen.dev/owner': DEV_CLUSTER_OWNER },
+          name: RELEASE_BASELINE_NAMESPACE,
+          uid: 'release-baseline-uid',
+          labels: { 'offscreen.rpg/lab': 'disposable' },
         },
       }),
     );
@@ -247,7 +243,7 @@ function createInventoryHarness(scenario = {}) {
                 [OWNER_KEY]: OWNER_VALUE,
                 ...(scenario.proofNonce
                   ? {
-                      'offscreen.dev/redis-proof': scenario.proofNonce,
+                      'offscreen.rpg/redis-proof': scenario.proofNonce,
                     }
                   : {}),
               },
@@ -426,7 +422,7 @@ function createInventoryHarness(scenario = {}) {
 
 /** @param {string} stateRoot */
 function pendingPath(stateRoot) {
-  return join(stateRoot, 'platform-locks', `${DEV_CONTEXT}-redis.pending`);
+  return join(stateRoot, 'platform-locks', `${CONTEXT}-redis.pending`);
 }
 
 /** @param {string} stateRoot @param {Record<string, unknown>} scenario */
@@ -543,7 +539,7 @@ function buildMutationDeps(stateRoot, scenario) {
 
 test('wrong context refuses before mutation', () => {
   assert.throws(
-    () => planRedisInstall('dev', 'kind-offscreen-release', {}),
+    () => planRedisInstall('release', 'kind-wrong', {}),
     /must be exactly/,
   );
 });
@@ -553,7 +549,7 @@ test('ensure without OFFSCREEN_REDIS_ENSURE refuses and does not lock-write', as
   const prior = process.env.OFFSCREEN_REDIS_ENSURE;
   delete process.env.OFFSCREEN_REDIS_ENSURE;
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, {
+    const receipt = await ensureRedisInstall('release', CONTEXT, {
       stateRoot,
     });
     assert.equal(receipt.ok, false);
@@ -583,7 +579,7 @@ test('legacy inventory refuses with zero mutations', async () => {
     },
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, false);
     assert.equal(receipt.state, 'legacy');
@@ -621,7 +617,7 @@ test('matching orphan refuses with zero mutations', async () => {
     },
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, false);
     assert.equal(receipt.state, 'partial');
@@ -654,7 +650,7 @@ test('partial inventory refuses with zero mutations', async () => {
     },
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, false);
     assert.equal(receipt.state, 'partial');
@@ -684,7 +680,7 @@ test('unexpected helm revision refuses with zero mutations', async () => {
     },
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, false);
     assert.equal(receipt.state, 'partial');
@@ -708,7 +704,7 @@ test('malformed helm history refuses with zero mutations', async () => {
     ],
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, false);
     assert.equal(receipt.state, 'unreadable');
@@ -757,7 +753,7 @@ test('compatible installed ready is a no-op with zero helm install', async () =>
     ],
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, true);
     assert.equal(receipt.mutated, false);
     assert.equal(receipt.state, 'installed');
@@ -797,7 +793,7 @@ test('unknown helm install result leaves the pending file', async () => {
     },
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, true);
     assert.equal(existsSync(pendingPath(stateRoot)), true);
@@ -825,7 +821,7 @@ test('fresh empty namespace creates chart install and clears pending', async () 
     ready: { ok: true, state: 'ready', detail: 'installed-ready' },
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, true);
     assert.equal(receipt.mutated, true);
 
@@ -870,7 +866,7 @@ test('namespace-missing path creates namespace then installs once', async () => 
     ready: { ok: true, state: 'ready', detail: 'installed-ready' },
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, true);
     const kubectlCreates = mutations.filter(
       ([cmd, args]) => cmd === 'kubectl' && args.includes('create'),
@@ -903,7 +899,7 @@ test('deadline: budget below write reserve refuses before helm install', async (
     writeReserveMs: DEFAULT_WRITE_RESERVE_MS,
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, false);
     assert.equal(
@@ -924,7 +920,7 @@ test('plan emits readable receipt without mutations', () => {
     secrets: [],
     helmList: [],
   });
-  const { receipt, exitCode } = planRedisInstall('dev', DEV_CONTEXT, {
+  const { receipt, exitCode } = planRedisInstall('release', CONTEXT, {
     run,
   });
   assert.equal(exitCode, 0);
@@ -940,7 +936,7 @@ test('plan unreadable inventory exits nonzero', () => {
     listStderr: 'Forbidden',
     secrets: ['sh.helm.release.v1.redis.v1'],
   });
-  const { receipt, exitCode } = planRedisInstall('dev', DEV_CONTEXT, { run });
+  const { receipt, exitCode } = planRedisInstall('release', CONTEXT, { run });
   assert.equal(exitCode, 1);
   assert.equal(receipt.ok, false);
   assert.equal(receipt.state, 'unreadable');
@@ -956,7 +952,7 @@ test('lifecycle CLI plan prints JSON receipt', async () => {
     return true;
   };
   try {
-    const code = await runRedisInstallLifecycle(['plan', 'dev', DEV_CONTEXT], {
+    const code = await runRedisInstallLifecycle(['plan', 'release', CONTEXT], {
       run,
     });
     assert.equal(code, 0);
@@ -976,7 +972,7 @@ test('ensure does not export unlocked ensure helper', () => {
 test('lifecycle CLI rejects recovery argv forms', async () => {
   for (const command of ['recover', 'clear-pending', 'unlock']) {
     await assert.rejects(
-      () => runRedisInstallLifecycle([command, 'dev', DEV_CONTEXT]),
+      () => runRedisInstallLifecycle([command, 'release', CONTEXT]),
       /invalid redis install invocation/,
     );
   }
@@ -993,7 +989,7 @@ test('wrong platform target refuses before mutations', async () => {
   };
   try {
     await assert.rejects(
-      () => ensureRedisInstall('dev', DEV_CONTEXT, { stateRoot, run }),
+      () => ensureRedisInstall('release', CONTEXT, { stateRoot, run }),
       /not found/,
     );
     assert.equal(existsSync(pendingPath(stateRoot)), false);
@@ -1010,7 +1006,7 @@ test('helm runner env override refuses ensure before lock', async () => {
   process.env.HELM_DRIVER = 'config';
   try {
     await assert.rejects(
-      () => ensureRedisInstall('dev', DEV_CONTEXT, { stateRoot }),
+      () => ensureRedisInstall('release', CONTEXT, { stateRoot }),
       /HELM_DRIVER/,
     );
     assert.equal(existsSync(pendingPath(stateRoot)), false);
@@ -1042,7 +1038,7 @@ test('namespace create failure keeps pending with target metadata', async () => 
     },
   });
   try {
-    const receipt = await ensureRedisInstall('dev', DEV_CONTEXT, deps);
+    const receipt = await ensureRedisInstall('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, true);
     assert.equal(existsSync(pendingPath(stateRoot)), true);
@@ -1076,14 +1072,14 @@ test('fault chart copy substitutes zero digest; ordinary copy keeps production p
     return fail(1, 'unexpected helm');
   };
 
-  const ordinary = prepareValidatedChartCopy(run, 'dev', PROOF_NAMESPACE);
+  const ordinary = prepareValidatedChartCopy(run, 'release', PROOF_NAMESPACE);
   try {
     assert.match(ordinary.chartRoot, /offscreen-redis-chart-/);
   } finally {
     ordinary.dispose();
   }
 
-  const fault = prepareFaultValidatedChartCopy(run, 'dev', PROOF_NAMESPACE);
+  const fault = prepareFaultValidatedChartCopy(run, 'release', PROOF_NAMESPACE);
   try {
     assert.match(fault.chartRoot, /offscreen-redis-fault-chart-/);
   } finally {
@@ -1112,7 +1108,7 @@ test('smoke-failure uses bounded helm wait and child cap', async () => {
     randomBytes: fixedProofRandomBytes,
   });
   try {
-    const receipt = await smokeRedisInstallFailure('dev', DEV_CONTEXT, deps);
+    const receipt = await smokeRedisInstallFailure('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, true);
     assert.equal(receipt.detail, 'smoke-failure-expected');
@@ -1156,10 +1152,10 @@ test('smoke-failure pending blocks following ensure before writes', async () => 
     randomBytes: fixedProofRandomBytes,
   });
   try {
-    await smokeRedisInstallFailure('dev', DEV_CONTEXT, deps);
+    await smokeRedisInstallFailure('release', CONTEXT, deps);
     assert.equal(existsSync(pendingPath(stateRoot)), true);
     await assert.rejects(
-      () => ensureRedisInstall('dev', DEV_CONTEXT, deps),
+      () => ensureRedisInstall('release', CONTEXT, deps),
       /pending receipt already exists/,
     );
   } finally {
@@ -1192,7 +1188,7 @@ test('smoke-failure unexpected helm success retains receipt', async () => {
     randomBytes: fixedProofRandomBytes,
   });
   try {
-    const receipt = await smokeRedisInstallFailure('dev', DEV_CONTEXT, deps);
+    const receipt = await smokeRedisInstallFailure('release', CONTEXT, deps);
     assert.equal(receipt.ok, false);
     assert.equal(receipt.mutated, true);
     assert.equal(receipt.detail, 'smoke-failure-unexpected-success');
@@ -1220,8 +1216,8 @@ test('malformed release fixture refuses admission and clears after verified clea
   });
   try {
     const receipt = await smokeRedisAdmissionFixture(
-      'dev',
-      DEV_CONTEXT,
+      'release',
+      CONTEXT,
       'malformed-secret',
       deps,
     );
@@ -1258,8 +1254,8 @@ test('matching orphan fixture refuses admission and clears after verified cleanu
   });
   try {
     const receipt = await smokeRedisAdmissionFixture(
-      'dev',
-      DEV_CONTEXT,
+      'release',
+      CONTEXT,
       'matching-orphan',
       deps,
     );
@@ -1281,7 +1277,7 @@ test('repeat ensure on generated namespace is no-op without second helm install'
   const stateRoot = mkdtempSync(join(tmpdir(), 'redis-install-smoke-repeat-'));
   process.env.OFFSCREEN_REDIS_SMOKE_DISPOSABLE = 'confirmed';
   process.env.OFFSCREEN_REDIS_ENSURE = 'authorized';
-  const target = { ...devTarget, namespace: PROOF_NAMESPACE };
+  const target = { ...releaseTarget, namespace: PROOF_NAMESPACE };
   const { deps, mutations } = buildMutationDeps(stateRoot, {
     proofNamespace: PROOF_NAMESPACE,
     harness: {
@@ -1313,8 +1309,8 @@ test('repeat ensure on generated namespace is no-op without second helm install'
   });
   try {
     const receipt = await repeatEnsureGeneratedSmokeNamespace(
-      'dev',
-      DEV_CONTEXT,
+      'release',
+      CONTEXT,
       target,
       { ...deps, proofNonce: FIXED_PROOF_NONCE },
     );
@@ -1364,7 +1360,7 @@ test('lifecycle CLI smoke-failure prints JSON receipt', async () => {
   };
   try {
     const code = await runRedisInstallLifecycle(
-      ['smoke-failure', 'dev', DEV_CONTEXT],
+      ['smoke-failure', 'release', CONTEXT],
       deps,
     );
     assert.equal(code, 1);
@@ -1382,10 +1378,10 @@ test('lifecycle CLI smoke-failure prints JSON receipt', async () => {
 test('pending directory untouched when ensure unauthorized', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'redis-install-lock-'));
   mkdirSync(join(stateRoot, 'platform-locks'), { recursive: true });
-  const lock = join(stateRoot, 'platform-locks', `${DEV_CONTEXT}-redis.lock`);
+  const lock = join(stateRoot, 'platform-locks', `${CONTEXT}-redis.lock`);
   delete process.env.OFFSCREEN_REDIS_ENSURE;
   try {
-    await ensureRedisInstall('dev', DEV_CONTEXT, { stateRoot });
+    await ensureRedisInstall('release', CONTEXT, { stateRoot });
     assert.equal(existsSync(lock), false);
     assert.equal(existsSync(pendingPath(stateRoot)), false);
   } finally {

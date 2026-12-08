@@ -9,7 +9,7 @@ description: Choose or review persistent data models, relational versus document
 
 Naming, Drizzle and query conventions: [stack data](../../rules/stack-data.md).
 
-1. Find the accepted **product truth** and relevant [technical data contract](../../../docs/technical/platform/persistence-and-caching.md) or [canonical file owner](../../../docs/technical/storyteller/context-and-memory.md). Inspect the actual [DB schema/migration guide](../../../packages/foundation/db/README.md) only as needed. A proposed storage shape is not evidence that migration is complete.
+1. Find the accepted **product truth** and relevant [technical data contract](../../../docs/technical/platform/persistence-and-caching.md). Inspect the actual [DB schema/migration guide](../../../packages/foundation/db/README.md) only as needed. A proposed storage shape is not evidence that migration is complete.
 2. Read the relevant sections of [Data modeling and online migrations](../../knowledge/data-modeling-and-migrations.md). Identify entities, identities, lifetimes, relationships, constraints, access patterns, history and authorization before drawing tables.
 3. Compare at least two viable representation choices where the decision is consequential: normalized SQL, JSONB, immutable documents, event/receipt, derived read model, search/index. Include the credible simpler option and its future-change cost.
 4. For schema evolution, specify app-version overlap, lock/scan impact, expand/backfill/validate/contract, idempotency, rollback/roll-forward and safe target environment. Check tool/server versions for PostgreSQL DDL and Drizzle capabilities. Do not assume a migration runner supports CREATE INDEX CONCURRENTLY inside a transaction.

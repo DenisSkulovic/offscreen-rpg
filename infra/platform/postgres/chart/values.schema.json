@@ -13,7 +13,7 @@
     "bootstrap"
   ],
   "properties": {
-    "mode": { "enum": ["development", "release"] },
+    "mode": { "enum": ["release"] },
     "namespace": { "type": "string", "minLength": 1 },
     "clusterName": { "type": "string", "minLength": 1 },
     "section": { "type": "string", "minLength": 1 },

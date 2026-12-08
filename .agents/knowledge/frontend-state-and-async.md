@@ -79,7 +79,7 @@ The obvious fix is to abort A. That is useful, but **does not solve every proble
 
 **Failure B, misattributed old display:** Between T1 and T2, the UI may already show B's title but retain A's earlier state. Even if A never completes late, the UI is lying. **Pair data with its identity** and render only if the identity matches the selection; otherwise show pending or clearly labeled previous data.
 
-**Failure C, same-entity version regression:** Both replies belong to A, but a delayed version 12 arrives after version 13. Story ID alone cannot prevent regression. Compare authoritative version/revision before replacing the snapshot. In this repository, [`preferNewerSnapshot`](../../apps/web/src/lib/story-transport.ts) is an existing implementation owner; do not invent a second policy in an unrelated component.
+**Failure C, same-entity version regression:** Both replies belong to A, but a delayed version 12 arrives after version 13. Story ID alone cannot prevent regression. Compare authoritative version/revision before replacing the snapshot.
 
 **Failure D, cross-user contamination:** User 1 logs out, user 2 logs in, and the first user's response/cache remains visible. Cache ownership, auth-context partitioning and logout invalidation matter in addition to server authorization. **Client filtering is not an authorization control.**
 

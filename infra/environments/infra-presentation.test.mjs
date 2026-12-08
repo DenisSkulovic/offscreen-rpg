@@ -28,12 +28,12 @@ function assertNarrowBodyLines(text, maxCols = 40) {
 test('status formats absent cluster and absent services', () => {
   const text = formatInfraResult(
     'status',
-    'dev',
+    'release',
     {
       ok: true,
       phase: 'status',
-      profileId: 'dev',
-      contextName: 'kind-offscreen-dev',
+      profileId: 'release',
+      contextName: 'kind-offscreen-release',
       cluster: 'absent',
       selectedServices: ['postgres', 'redis'],
       services: {
@@ -52,7 +52,7 @@ test('status formats absent cluster and absent services', () => {
   assert.doesNotMatch(text, /healthy/i);
   assert.match(
     text,
-    /next: node infra\/environments\/infra-cli\.mjs status --env dev/,
+    /next: node infra\/environments\/infra-cli\.mjs status --env release/,
   );
 });
 
@@ -91,10 +91,10 @@ test('status mixed ready and not-ready counts', () => {
 });
 
 test('status with empty selection', () => {
-  const text = formatInfraResult('status', 'dev', {
+  const text = formatInfraResult('status', 'release', {
     ok: true,
     cluster: 'present',
-    contextName: 'kind-offscreen-dev',
+    contextName: 'kind-offscreen-release',
     selectedServices: [],
     services: {},
   });
@@ -103,38 +103,38 @@ test('status with empty selection', () => {
 });
 
 test('status refusal omits refusal message', () => {
-  const text = formatInfraResult('status', 'dev', {
+  const text = formatInfraResult('status', 'release', {
     ok: false,
     phase: 'selection',
     refusals: [
       {
-        id: 'unsupported-service',
+        id: 'invalid-services',
         message: `Refusing ${MALICIOUS}`,
       },
     ],
   });
   assertNoLeak(text);
   assert.match(text, /result: REFUSED/);
-  assert.match(text, /refusals: unsupported-service/);
+  assert.match(text, /refusals: invalid-services/);
 });
 
 
 test('parse-level payload never prints raw message', () => {
   const text = formatInfraResult(
     'status',
-    'dev',
+    'release',
     { ok: false, message: MALICIOUS },
-    { contextName: 'kind-offscreen-dev' },
+    { contextName: 'kind-offscreen-release' },
   );
   assertNoLeak(text);
   assert.match(text, /reason: parse-error/);
 });
 
 test('malicious phase detail in status never printed', () => {
-  const text = formatInfraResult('status', 'dev', {
+  const text = formatInfraResult('status', 'release', {
     ok: true,
     cluster: 'present',
-    contextName: 'kind-offscreen-dev',
+    contextName: 'kind-offscreen-release',
     selectedServices: ['postgres'],
     services: {
       postgres: {

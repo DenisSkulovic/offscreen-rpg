@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
 import { chunkBounds, chunkTexts } from '../bodies.js';
 import { readTexts } from '../content/content.js';
 import {
@@ -20,9 +21,7 @@ import {
 import {
   NOT_AVAILABLE,
   retryOnSerializationFailure,
-  type Db,
   type NotAvailable,
-  type Tx,
 } from '../operations.js';
 import { extractLines } from './lines.js';
 import { MAX_MASKED_DOCUMENTS, maskedOut, normalizeMaskedIds } from './mask.js';
@@ -81,20 +80,24 @@ export type SearchResult =
   | InvalidQuery
   | InvalidCursor;
 
-export interface SearchInput {
+/** What to search for; authority is the caller's (`SearchInput.authorize` or its own transaction). */
+export interface SearchRequest {
   readonly query: string;
   readonly mode: SearchMode;
   readonly limit: number;
   readonly cursor?: string | undefined;
   /** Documents excluded before ranking, limits and exposure (Story Play overlay). */
   readonly maskedDocumentIds?: ReadonlySet<string> | undefined;
+  readonly statementTimeoutMs?: number | undefined;
+}
+
+export interface SearchInput extends SearchRequest {
   /**
    * Runs first in the search's own repeatable-read transaction; a throw refuses the read.
    * It may take only `FOR SHARE` or `FOR KEY SHARE` row locks, never `lockRoot` or
    * `FOR UPDATE`: the transaction is retried once on a serialization failure.
    */
   readonly authorize: (tx: Tx) => Promise<void>;
-  readonly statementTimeoutMs?: number | undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -435,7 +438,7 @@ const setStatementTimeout = (tx: Tx, ms: number) =>
 async function searchOnDemand(
   tx: Tx,
   scope: EditionRef,
-  input: SearchInput,
+  input: SearchRequest,
   masked: ReadonlySet<string>,
   after: CursorKey | undefined,
   fetch: number,
@@ -531,95 +534,149 @@ async function searchOnDemand(
   };
 }
 
-export async function searchDocuments(
-  db: Db,
+/** A validated search, before any SQL. */
+interface SearchPlan {
+  readonly masked: ReadonlySet<string>;
+  readonly limit: number;
+  readonly binding: string;
+  readonly after: CursorKey | undefined;
+  readonly timeoutMs: number;
+}
+
+function planSearch(
   scope: EditionRef,
-  input: SearchInput,
-): Promise<SearchResult> {
+  input: SearchRequest,
+):
+  | { readonly plan: SearchPlan }
+  | { readonly refused: InvalidQuery | InvalidCursor } {
   const invalid = validateQuery(input.query, input.mode);
-  if (invalid !== undefined) return invalid;
+  if (invalid !== undefined) return { refused: invalid };
   const normalized = normalizeMaskedIds(input.maskedDocumentIds);
-  if (!normalized.ok) return { kind: 'invalid-query', reason: normalized.reason };
-  const masked = normalized.ids;
+  if (!normalized.ok)
+    return { refused: { kind: 'invalid-query', reason: normalized.reason } };
   const limit = Math.min(Math.max(Math.floor(input.limit) || 1, 1), MAX_PAGE);
   const binding = cursorBinding(scope, input.mode, input.query);
   let after: CursorKey | undefined;
   if (input.cursor !== undefined) {
     after = decodeCursor(input.cursor, binding, input.mode);
-    if (after === undefined) return { kind: 'invalid-cursor' };
+    if (after === undefined) return { refused: { kind: 'invalid-cursor' } };
   }
   const timeoutMs = Math.max(
     1,
     Math.floor(input.statementTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS),
   );
+  return { plan: { masked: normalized.ids, limit, binding, after, timeoutMs } };
+}
+
+async function rankInSnapshot(
+  tx: Tx,
+  scope: EditionRef,
+  input: SearchRequest,
+  { masked, limit, binding, after, timeoutMs }: SearchPlan,
+  startedAt: number,
+): Promise<SearchResult> {
+  if (!(await editionExists(tx, scope))) return NOT_AVAILABLE;
+  const indexed =
+    input.mode === 'metadata' || (await isIndexedEdition(tx, scope));
+  await setStatementTimeout(tx, timeoutMs);
+  const fetch = limit + 1;
+  let items: SearchItem[];
+  let keys: CursorKey[];
+  let incomplete = false;
+  try {
+    if (input.mode === 'content' && !indexed) {
+      // A savepoint: a statement timeout aborts only the savepoint, so the
+      // enclosing transaction still commits and the timeout is `incomplete`.
+      const outcome = await tx.transaction((sp) =>
+        searchOnDemand(sp, scope, input, masked, after, fetch, startedAt + timeoutMs),
+      );
+      ({ items, keys, incomplete } = outcome);
+    } else if (input.mode === 'content') {
+      const { rows } = await tx.transaction((sp) =>
+        sp.execute<ContentRow>(
+          buildContentStatement(scope, input.query, masked, after, fetch),
+        ),
+      );
+      items = rows.map((row) => ({
+        documentId: row.document_id,
+        versionId: row.version_id,
+        path: row.path,
+        line: localizeLine(input.query, row.chunk_text, Number(row.lines_before ?? 0)),
+        score: Number(row.score),
+      }));
+      keys = rows.map((row) => ({
+        score: row.score,
+        path: row.path,
+        documentId: row.document_id,
+      }));
+    } else {
+      const { rows } = await tx.transaction((sp) =>
+        sp.execute<MetadataRow>(
+          buildMetadataStatement(scope, input.query, masked, after, fetch),
+        ),
+      );
+      items = rows.map((row) => ({
+        documentId: row.document_id,
+        versionId: row.version_id,
+        path: row.path,
+        line: null,
+      }));
+      keys = rows.map((row) => ({ path: row.path, documentId: row.document_id }));
+    }
+  } catch (error) {
+    if (isStatementTimeout(error))
+      return { kind: 'ok', items: [], incomplete: true };
+    throw error;
+  }
+  const page = items.slice(0, limit);
+  const lastKey = keys[limit - 1];
+  const more = items.length > limit && lastKey !== undefined;
+  return {
+    kind: 'ok',
+    items: page,
+    ...(more ? { nextCursor: encodeCursor(binding, lastKey) } : {}),
+    ...(incomplete ? { incomplete: true as const } : {}),
+  };
+}
+
+/**
+ * `searchDocuments` inside the caller's `REPEATABLE READ` transaction, for a caller that reads
+ * other data from the same snapshot. The caller has authorized the read in that transaction.
+ * It leaves `statement_timeout` set locally to the search budget.
+ */
+export async function searchDocumentsAt(
+  tx: Tx,
+  scope: EditionRef,
+  input: SearchRequest,
+): Promise<SearchResult> {
+  const startedAt = performance.now();
+  const planned = planSearch(scope, input);
+  if ('refused' in planned) return planned.refused;
+  const { rows } = await tx.execute<{ level: string }>(
+    sql`select current_setting('transaction_isolation') as level`,
+  );
+  if (rows[0]?.level !== 'repeatable read') {
+    throw new Error(
+      `searchDocumentsAt requires a REPEATABLE READ transaction, found ${rows[0]?.level ?? 'unknown'}`,
+    );
+  }
+  return rankInSnapshot(tx, scope, input, planned.plan, startedAt);
+}
+
+export async function searchDocuments(
+  db: Db,
+  scope: EditionRef,
+  input: SearchInput,
+): Promise<SearchResult> {
+  const planned = planSearch(scope, input);
+  if ('refused' in planned) return planned.refused;
 
   const startedAt = performance.now();
   const run = (): Promise<SearchResult> =>
     db.transaction(
       async (tx): Promise<SearchResult> => {
         await input.authorize(tx);
-        if (!(await editionExists(tx, scope))) return NOT_AVAILABLE;
-        const indexed =
-          input.mode === 'metadata' || (await isIndexedEdition(tx, scope));
-        await setStatementTimeout(tx, timeoutMs);
-        const fetch = limit + 1;
-        let items: SearchItem[];
-        let keys: CursorKey[];
-        let incomplete = false;
-        try {
-          if (input.mode === 'content' && !indexed) {
-            // A savepoint: a statement timeout aborts only the savepoint, so the
-            // enclosing transaction still commits and the timeout is `incomplete`.
-            const outcome = await tx.transaction((sp) =>
-              searchOnDemand(sp, scope, input, masked, after, fetch, startedAt + timeoutMs),
-            );
-            ({ items, keys, incomplete } = outcome);
-          } else if (input.mode === 'content') {
-            const { rows } = await tx.transaction((sp) =>
-              sp.execute<ContentRow>(
-                buildContentStatement(scope, input.query, masked, after, fetch),
-              ),
-            );
-            items = rows.map((row) => ({
-              documentId: row.document_id,
-              versionId: row.version_id,
-              path: row.path,
-              line: localizeLine(input.query, row.chunk_text, Number(row.lines_before ?? 0)),
-              score: Number(row.score),
-            }));
-            keys = rows.map((row) => ({
-              score: row.score,
-              path: row.path,
-              documentId: row.document_id,
-            }));
-          } else {
-            const { rows } = await tx.transaction((sp) =>
-              sp.execute<MetadataRow>(
-                buildMetadataStatement(scope, input.query, masked, after, fetch),
-              ),
-            );
-            items = rows.map((row) => ({
-              documentId: row.document_id,
-              versionId: row.version_id,
-              path: row.path,
-              line: null,
-            }));
-            keys = rows.map((row) => ({ path: row.path, documentId: row.document_id }));
-          }
-        } catch (error) {
-          if (isStatementTimeout(error))
-            return { kind: 'ok', items: [], incomplete: true };
-          throw error;
-        }
-        const page = items.slice(0, limit);
-        const lastKey = keys[limit - 1];
-        const more = items.length > limit && lastKey !== undefined;
-        return {
-          kind: 'ok',
-          items: page,
-          ...(more ? { nextCursor: encodeCursor(binding, lastKey) } : {}),
-          ...(incomplete ? { incomplete: true as const } : {}),
-        };
+        return rankInSnapshot(tx, scope, input, planned.plan, startedAt);
       },
       { isolationLevel: 'repeatable read' },
     );

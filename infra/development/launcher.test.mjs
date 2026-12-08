@@ -23,7 +23,12 @@ import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { setupHost, setupService } from './config.mjs';
+import {
+  adminDatabaseUrl,
+  createAdminProfile,
+  setupHost,
+  setupService,
+} from './config.mjs';
 import { identityPaths } from './host-identity.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -69,6 +74,7 @@ before(async () => {
   for (const file of [
     'scripts/dev.sh',
     'scripts/dev-actions.sh',
+    'infra/development/admin-setup.mjs',
     'infra/development/config.mjs',
     'infra/development/host-identity.mjs',
     'infra/development/observability-identity.mjs',
@@ -85,6 +91,10 @@ before(async () => {
   writeFileSync(
     join(tree, 'apps/api/dist/src/main.js'),
     `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'API-MAIN cwd=' + require('node:path').basename(process.cwd()) + ' args=' + process.argv.length + ' ' + ${names} + '\\n');`,
+  );
+  writeFileSync(
+    join(tree, 'apps/api/dist/src/admin-dev-main.js'),
+    `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'ADMIN-MAIN argv=' + JSON.stringify(process.argv.slice(2)) + ' ' + ${names} + '\\n');`,
   );
   ports = { web: await freePort(), api: await freePort(), pg: '15432' };
   setupHost(tree, {
@@ -500,6 +510,131 @@ test('api-start admits the API role and identity in a clean child and runs node 
   assert.doesNotMatch(log, /pnpm/);
 });
 
+const ADMIN_PROFILE = () => join(tree, '.env.admin');
+const ADMIN_PASSWORD = 'p'.repeat(43);
+
+function activateAdmin() {
+  createAdminProfile(tree, {
+    userId: 'local-user',
+    designationId: '5a0f7c1e-2b3d-4c5e-8f90-1a2b3c4d5e6f',
+    expiresAt: '2026-12-15T10:00:00.000Z',
+    databaseUrl: adminDatabaseUrl(tree, ADMIN_PASSWORD),
+  });
+}
+
+function removeAdmin() {
+  for (const name of ['.env.admin', '.env.admin.disabled'])
+    rmSync(join(tree, name), { force: true });
+}
+
+test('with an active admin profile api-start runs the admin entry with the extra database URL only', async () => {
+  const plain = await run(['api-start']);
+  assert.match(plain.log, /^API-MAIN /m);
+  assert.ok(!mainKeys(plain.log, 'API-MAIN').has('ADMIN_DATABASE_URL'));
+
+  activateAdmin();
+  try {
+    const admin = await run(['api-start']);
+    assert.equal(admin.status, 0, admin.stderr);
+    assert.doesNotMatch(admin.log, /API-MAIN/);
+    const argv = JSON.stringify([
+      '--environment',
+      project,
+      '--profile',
+      ADMIN_PROFILE(),
+    ]);
+    assert.ok(admin.log.includes(`ADMIN-MAIN argv=${argv} `), admin.log);
+    const keys = mainKeys(admin.log, 'ADMIN-MAIN');
+    for (const name of ['DATABASE_URL', 'ADMIN_DATABASE_URL', 'NODE_ENV'])
+      assert.ok(keys.has(name), name);
+    for (const name of [...AMBIENT, 'MODELS_API_KEY', 'POSTGRES_PASSWORD'])
+      assert.ok(!keys.has(name), name);
+    assert.ok(
+      !(admin.log + admin.stdout + admin.stderr).includes(ADMIN_PASSWORD),
+    );
+
+    for (const action of ['api', 'migrate', 'web', 'dev']) {
+      const other = await run([action]);
+      assert.equal(other.status, 0, other.stderr);
+      assert.doesNotMatch(other.log, /ADMIN_DATABASE_URL|ADMIN-MAIN/, action);
+    }
+  } finally {
+    removeAdmin();
+  }
+});
+
+test('a bad admin profile stops the API; a disabled one starts it without admin', async () => {
+  for (const [name, arrange] of Object.entries({
+    'dangling link': () => symlinkSync('/nonexistent-target', ADMIN_PROFILE()),
+    'loose mode': () => {
+      activateAdmin();
+      chmodSync(ADMIN_PROFILE(), 0o644);
+    },
+    'another checkout': () =>
+      writeFileSync(ADMIN_PROFILE(), 'ADMIN_PROJECT=offscreen-0\n', {
+        mode: 0o600,
+      }),
+    'both files': () => {
+      activateAdmin();
+      writeFileSync(join(tree, '.env.admin.disabled'), 'x\n', { mode: 0o600 });
+    },
+  })) {
+    arrange();
+    try {
+      const result = await run(['api-start']);
+      assert.notEqual(result.status, 0, name);
+      assert.doesNotMatch(result.log, /API-MAIN|ADMIN-MAIN/, name);
+      assert.match(result.stderr, /\.env\.admin is invalid/, name);
+    } finally {
+      removeAdmin();
+    }
+  }
+
+  activateAdmin();
+  try {
+    const disabled = await run(['admin', 'disable']);
+    assert.equal(disabled.status, 0, disabled.stderr);
+    assert.equal(disabled.log, '', 'disable needs no Docker and no build');
+    const started = await run(['api-start']);
+    assert.match(started.log, /^API-MAIN /m);
+    assert.ok(!mainKeys(started.log, 'API-MAIN').has('ADMIN_DATABASE_URL'));
+  } finally {
+    removeAdmin();
+  }
+});
+
+test('admin accepts only its two exact forms and setup needs the owned healthy database', async () => {
+  for (const args of [
+    ['admin'],
+    ['admin', 'bogus'],
+    ['admin', 'setup'],
+    ['admin', 'setup', 'a@example.test', 'x'],
+    ['admin', 'disable', 'x'],
+  ]) {
+    const result = await run(args);
+    assert.notEqual(result.status, 0, args.join(' '));
+    assert.equal(result.log, '', args.join(' '));
+  }
+  const unhealthy = await run(
+    ['admin', 'setup', 'a@example.test'],
+    mutate((s) => {
+      s.container.health = { Status: 'starting' };
+    }),
+  );
+  assert.notEqual(unhealthy.status, 0);
+  assert.doesNotMatch(unhealthy.log, /^pnpm| exec /m);
+
+  // This temp tree has no database driver, so setup stops right after the build.
+  const stopped = await run(['admin', 'setup', 'a@example.test']);
+  assert.notEqual(stopped.status, 0);
+  assert.match(
+    stopped.log,
+    /pnpm exec turbo run build --filter=@offscreen\/db --filter=@offscreen\/authn --filter=@offscreen\/admin\.\.\. \[/,
+  );
+  assert.match(stopped.stderr, /^dev admin: /m);
+  assert.doesNotMatch(stopped.log, / exec -T postgres /);
+});
+
 test('api checks the database and identity first, then runs only the native watcher without role secrets', async () => {
   const { status, log, stderr } = await run(['api']);
   assert.equal(status, 0, log + stderr);
@@ -630,6 +765,7 @@ test('setup and host-identity forward only their exact arity; unknown actions an
     ['stop', '-v'],
     ['migrate', 'x'],
     ['dev', 'x'],
+    ['dev-scripted', 'x'],
     ['api', 'x'],
     ['api-start', 'x'],
     ['web', 'x'],

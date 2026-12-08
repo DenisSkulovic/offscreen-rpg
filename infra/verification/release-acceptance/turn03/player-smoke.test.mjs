@@ -225,7 +225,7 @@ describe('scripted player smoke preconditions', () => {
 
   it('refuses a wrong cluster, release, bucket or root with zero calls', async () => {
     const cases = [
-      { readiness: { ...READINESS, contextName: 'kind-offscreen-dev' } },
+      { readiness: { ...READINESS, contextName: 'kind-offscreen-test' } },
       { readiness: { ...READINESS, releaseSha: 'f'.repeat(40) } },
       { readiness: { ...READINESS, bucket: 'other-bucket' } },
       {

@@ -13,6 +13,7 @@ import {
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { and, asc, eq, sql } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
 import {
   collectionDocumentVersion,
   collectionEdition,
@@ -21,11 +22,7 @@ import {
 import { readTexts } from '../../content/content.js';
 import { pathViolation } from '../../documents/path.js';
 import { editionExists, liveAt, type EditionRef } from '../../editions/read.js';
-import {
-  retryOnSerializationFailure,
-  type Db,
-  type Tx,
-} from '../../operations.js';
+import { retryOnSerializationFailure } from '../../operations.js';
 import {
   GrepIncompleteError,
   grepEdition,
@@ -46,6 +43,11 @@ export interface EditionFilesystemOptions {
   readonly authorize: (tx: Tx) => Promise<void>;
   /** Scan bounds of `grep`; defaults to 64 MiB scanned and a 10 s statement timeout. */
   readonly grepLimits?: GrepLimits;
+  /** Told which document `readFile` returned, identified by the same authorized read. */
+  readonly onRead?: (read: {
+    readonly documentId: string;
+    readonly path: string;
+  }) => void;
 }
 
 interface Listed {
@@ -149,6 +151,7 @@ export function editionFilesystem(
   const findFile = async (tx: Tx, path: string) => {
     const [row] = await tx
       .select({
+        documentId: collectionDocumentVersion.documentId,
         digest: collectionDocumentVersion.bodySha256,
         utf8Bytes: collectionContent.byteLength,
         modifiedAt: collectionEdition.createdAt,
@@ -195,7 +198,7 @@ export function editionFilesystem(
 
     async readFile(path: string): Promise<string> {
       const logical = toLogicalPath(path);
-      return inReadTransaction(async (tx) => {
+      const read = await inReadTransaction(async (tx) => {
         if (logical === undefined) throw new FileNotFoundError(path);
         const file = logical === '' ? undefined : await findFile(tx, logical);
         if (file !== undefined) {
@@ -203,11 +206,13 @@ export function editionFilesystem(
             file.digest,
           );
           if (text === undefined) throw new Error('document text is missing');
-          return text;
+          return { documentId: file.documentId, path: logical, text };
         }
         if (await isDirectory(tx, logical)) throw new IsDirectoryError(path);
         throw new FileNotFoundError(path);
       });
+      options.onRead?.({ documentId: read.documentId, path: read.path });
+      return read.text;
     },
 
     async exists(path: string): Promise<boolean> {
@@ -295,7 +300,7 @@ export function editionFilesystem(
         });
         if (incomplete !== undefined)
           throw new GrepIncompleteError(incomplete, grepOptions.path);
-        return results;
+        return results.map(({ path, matches }) => ({ path, matches }));
       });
     },
 

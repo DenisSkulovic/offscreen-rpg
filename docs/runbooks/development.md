@@ -1,6 +1,6 @@
 # Development | host development with a per-checkout PostgreSQL
 
-Day-to-day development runs the API and Web on the host with hot reload. Only PostgreSQL runs in Docker (Compose), one isolated instance per checkout. There is no Kubernetes, Tilt or image build in this loop. Deployment testing is separate: [deployment testing](deployment-testing.md).
+Day-to-day development runs the API and Web on the host with hot reload. Only PostgreSQL runs in Docker (Compose), one isolated instance per checkout. There is no Kubernetes or image build in this loop. Deployment testing is separate: [deployment testing](deployment-testing.md).
 
 Requirements: Node 24.19.0, pnpm 11.19.0 (`pnpm install --frozen-lockfile`), Docker with Compose.
 
@@ -98,6 +98,84 @@ Limits you should know:
 * The migrator and runtime credentials are different roles; the Web process never receives a database, auth or TLS key secret.
 * This workflow is source-checked only; native Docker, browser and two-checkout behavior is not yet accepted (NOT RUN).
 
-## Legacy Tilt slots
+## Local story play (scripted or live transport)
 
-The Tilt/kind development environment and its recovery commands (`dev:new`, `dev:reserve`, `dev:attach`, `dev:legacy:*`, `tilt up`) were removed on 2026-12-07. Development is host processes plus Compose. A workstation that still holds a former `kind-offscreen-dev` cluster can inspect and delete it with plain `kind` and `kubectl`.
+Story play uses the same launcher and this checkout's own containers. Complete the base setup above first (including the GitHub OAuth app in `.env.api`, which is how you sign up). All ports are your choice and must differ.
+
+**Scripted transport** plays the first story with the built-in scripted model: no provider call, no money, preview off.
+
+```bash
+pnpm dev:db && pnpm dev:migrate
+pnpm dev:service redis setup <redis-port>        && pnpm dev:service redis up
+pnpm dev:service temporal setup <port> <ui-port> && pnpm dev:service temporal up
+pnpm dev:service objects setup <s3-port>         && pnpm dev:service objects up
+pnpm dev:play prepare <worker-health-port> scripted
+pnpm dev:scripted                                 # API, Web and the story-play Worker
+```
+
+Sign up in the browser, then, only if you want that account to be able to start stories:
+
+```bash
+pnpm dev:play fund <your-account-email>
+# stop `pnpm dev:scripted` and start it again
+```
+
+**Live transport** wires the API and Worker to an OpenRouter chat-completions route you supply locally. It does not by itself grant live financial activation or real provider spending; that remains a separate Change. Use `pnpm dev` (not `dev:scripted`) when `.env.play` is configured for live mode.
+
+```bash
+pnpm dev:play prepare <worker-health-port> live
+# mode 0600 private files (never commit; never log):
+# .env.play.route.json — live writer route JSON validated by Story Play (OpenRouter endpoint only)
+# .env.play.provider — MODELS_API_KEY=<OpenRouter key> (Worker only)
+# After GitHub sign-in for the player you will use:
+pnpm dev:play provision-live <your-account-email>
+# Approves a printed configuration digest (or set OFFSCREEN_LIVE_BOOT_APPROVE=<digest>).
+# Writes .env.play.authorization.json with sponsorship only (lane stays disabled; zero allowance).
+pnpm dev:play activate-live-lane
+# Approves a printed activation digest (or set OFFSCREEN_LIVE_ACTIVATE_APPROVE=<digest>).
+# Enables the live lane via protected resume_lane; does not grant allowance or spending permission.
+pnpm dev:play mission-digest begin <launch-selection.json>
+pnpm dev:play grant-mission-permission begin <launch-selection.json> [--expires <iso-utc>]
+# Approves on screen (or set OFFSCREEN_LIVE_PERMISSION_APPROVE=1 for non-interactive qualification).
+# Diagnostic and continuation: same grant command with mission-digest inputs for that kind.
+pnpm dev
+```
+
+| File | Mode | Role |
+| --- | --- | --- |
+| `.env.play` | `0600` | `WORKER_HEALTH_PORT`, codec/quote keys and required `MODELS_TRANSPORT` (`live` or `scripted`) |
+| `.env.play.route.json` | `0600` or `0400` | Live route JSON only; ignored in scripted mode |
+| `.env.play.provider` | `0600` | `MODELS_API_KEY` for the live Worker only |
+| `.env.play.authorization.json` | `0600` | Local sponsorship and optional single-mission spending permission |
+| `.env.play.live-bootstrap.json` | `0600` | Operator bootstrap receipt with stable command IDs (not spending authority) |
+| `.env.play.live-activation.json` | `0600` | Approved `resume_lane` command receipt (not spending authority) |
+
+An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically. Add one line `MODELS_TRANSPORT=scripted` (or `live`) by hand and keep every generated key unchanged.
+
+- `prepare <worker-health-port> <live|scripted>` writes `.env.play` once with the selected mode, ensures the `offscreen-dev` bucket exists (native `s3.bucket.list` on this checkout's objects container, then `s3.bucket.create` only when absent), and publishes the built-in storytellers. Reruns validate the requested mode matches the file; nothing is rewritten. A second `prepare` leaves existing bucket objects in place and `storyteller-publish` replays unchanged profiles without writing. Without `.env.play`, `pnpm dev` is auth-only (API and Web, no story Worker).
+- `prepare` also grants the Usage custody privileges in `infra/development/usage-custody-grants.sql` to `game_runtime` in this local database only. The shipped role and migration contract does not grant them. Rerun it after recreating the database.
+- `pnpm dev:play fund <email>` is synthetic-only and refuses in live mode (including before any database connection). Funding is off until `fund` names a user. It sponsors that one account with synthetic allowance and records it in `.env.play.funding`. An unfunded player is refused with "This could not be started. Nothing was sent twice." Live mode refuses if `.env.play.funding` exists.
+- `pnpm dev:play provision-live <email>` is live-only, uses the migrator role once, creates a disabled live lane and one real payer with zero sponsored-lifetime allowance, and writes sponsorship into `.env.play.authorization.json`. It never resumes the lane, never issues spending permission, and never prints credentials. Interrupted runs replay the same command IDs from `.env.play.live-bootstrap.json`.
+- `pnpm dev:play activate-live-lane` runs protected `resume_lane` with the current lane revision and live transport from the bootstrap receipt. It requires digest approval and writes `.env.play.live-activation.json`.
+- `pnpm dev:play grant-mission-permission` computes the selection digest from compiled Story Play exports, displays mission bounds and expiry, requires explicit confirmation, and writes a single `spendingPermission` into `.env.play.authorization.json` without granting account allowance.
+- The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
+- If the database is recreated, delete `.env.play.funding`.
+
+## Local Admin access
+
+Offscreen Control (`/control`) is for local development only: it shows your own account's Usage and lets you set its allowance. Nobody has access until you grant it.
+
+```bash
+pnpm dev:db && pnpm dev:migrate          # the database must be up and migrated
+# sign up in the browser first, then:
+pnpm dev:admin setup <your-account-email>
+pnpm dev                                 # or pnpm dev:scripted; restart if it was already running
+```
+
+- Setup grants access to that one signed-up user for 7 days. It does not fund the account or change what it may spend.
+- **Renew:** run the same `setup` again, then restart the API. The user and database password stay the same.
+- **Turn off:** stop the dev servers, then `pnpm dev:admin disable`. A running API keeps Admin access until it is restarted. The setting is kept as `.env.admin.disabled`; `setup` with the same email turns it back on.
+- Changing an allowance in Control needs no restart. Adding, renewing or removing Admin access does.
+- If setup refuses (half-finished role, recreated database, different user), it has changed no profile: see [Local Admin access](../../infra/development/README.md#local-admin-access).
+- End-to-end check, only in a never-configured checkout such as a fresh worktree: `pnpm exec turbo run build --filter=@offscreen/api... --filter=@offscreen/web^...` then `pnpm test:admin:e2e`. It creates its own configuration and database and removes them.
+

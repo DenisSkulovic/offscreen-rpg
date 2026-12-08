@@ -1,0 +1,116 @@
+// Child processes of the stack: own process group, explicit environment, output to a log file.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { closeSync, openSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
+import { join } from 'node:path';
+
+export interface ProcessSpec {
+  readonly name: string;
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly env: Record<string, string>;
+  /** Resolves true once the process serves; polled until the deadline. */
+  readonly ready: () => Promise<boolean>;
+}
+
+const READY_TIMEOUT_MS = 90_000;
+const POLL_MS = 200;
+
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+export function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const server = createServer();
+    server.on('error', fail);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => done(port));
+    });
+  });
+}
+
+export async function httpOk(url: string): Promise<boolean> {
+  try {
+    return (await fetch(url, { signal: AbortSignal.timeout(2_000) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+export function run(
+  spec: Omit<ProcessSpec, 'ready' | 'name'>,
+  output: 'inherit' | 'ignore' = 'inherit',
+): Promise<void> {
+  return new Promise((done, fail) => {
+    const child = spawn(spec.command, [...spec.args], {
+      cwd: spec.cwd,
+      env: spec.env as NodeJS.ProcessEnv,
+      stdio: output,
+    });
+    child.on('error', fail);
+    child.on('close', (code) =>
+      code === 0
+        ? done()
+        : fail(
+            new Error(`${spec.command} ${spec.args.join(' ')} exited ${code}`),
+          ),
+    );
+  });
+}
+
+export class ManagedProcess {
+  private child: ChildProcess | undefined;
+
+  constructor(
+    private readonly spec: ProcessSpec,
+    private readonly logDir: string,
+  ) {}
+
+  private get exited(): boolean {
+    return (
+      !this.child ||
+      this.child.exitCode !== null ||
+      this.child.signalCode !== null
+    );
+  }
+
+  async start(): Promise<void> {
+    const logPath = join(this.logDir, `${this.spec.name}.log`);
+    const log = openSync(logPath, 'a', 0o600);
+    this.child = spawn(this.spec.command, [...this.spec.args], {
+      cwd: this.spec.cwd,
+      env: this.spec.env as NodeJS.ProcessEnv,
+      detached: true,
+      stdio: ['ignore', log, log],
+    });
+    closeSync(log);
+    let spawnError: Error | undefined;
+    this.child.on('error', (error) => {
+      spawnError = error;
+    });
+    const deadline = Date.now() + READY_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      if (spawnError || this.exited) break;
+      if (await this.spec.ready()) return;
+      await pause(POLL_MS);
+    }
+    throw new Error(`${this.spec.name} did not become ready; see ${logPath}`);
+  }
+
+  /** Signals the process group and, for terminating signals, waits for the exit. */
+  async kill(signal: NodeJS.Signals, graceMs = 30_000): Promise<void> {
+    const child = this.child;
+    if (!child?.pid || this.exited) return;
+    const closed = new Promise<void>((done) =>
+      child.once('exit', () => done()),
+    );
+    process.kill(-child.pid, signal);
+    if (signal === 'SIGSTOP' || signal === 'SIGCONT') return;
+    const timer = setTimeout(() => {
+      if (child.pid && !this.exited) process.kill(-child.pid, 'SIGKILL');
+    }, graceMs);
+    await closed;
+    clearTimeout(timer);
+  }
+}

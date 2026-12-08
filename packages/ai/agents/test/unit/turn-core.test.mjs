@@ -156,7 +156,7 @@ test('stale recovery: recoverable stale-revision, re-read, edit at r2 commits on
 
 test('an early answer completes in one step with no tool call', async () => {
   const r = await run({ generate: [answer('Done early.')] });
-  assert.deepEqual(r.outcome, { ...IDS, status: 'completed', code: 'ok', answer: 'Done early.', steps: 1, toolAttempts: 0,
+  assert.deepEqual(r.outcome, { ...IDS, status: 'completed', code: 'ok', answer: 'Done early.', steps: 1, toolAttempts: 0, notInvoked: [],
     effects: { knownEffectIds: [], unresolvedEffectRefs: [] }, cleanup: 'settled' });
   assert.deepEqual(counts(r), [1, 0]);
 });
@@ -511,6 +511,7 @@ test('a mixed batch is refused whole: every call gets submission-not-alone and n
     assert.equal(part.output.value.code, 'submission-not-alone');
   }
   assert.equal(r.outcome.toolAttempts, 3);
+  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e1']);
 });
 
 test('an unknown submission outcome holds with its recovery reference and generates nothing more', async () => {
@@ -541,4 +542,45 @@ test('tool terminal admission bounds', async () => {
   for (const terminal of ['text', 'object']) {
     assert.equal(resolveTurnLimits(limits({ submissionAttempts: 2 }), ceiling, terminal).ok, false);
   }
+});
+
+// ---- W6-05 T01: reserved ordinals that never reached invokeTool ---------------------------
+
+const WIDE = { admitted: { limits: { maxCallsPerStep: 3, maxToolAttempts: 4 } } };
+const three = () => proposals(call('a', 'read_doc_v1'), call('b', 'read_doc_v1'), call('c', 'read_doc_v1'));
+
+test('notInvoked: an all-invoked batch and an answer-only turn give []', async () => {
+  const r = await run({ ...WIDE, generate: [three(), answer('x')], invoke: [ok(), ok(), ok()] });
+  assert.deepEqual([r.outcome.code, r.outcome.toolAttempts, r.outcome.notInvoked], ['ok', 3, []]);
+  const early = await run({ generate: [answer('x')] });
+  assert.deepEqual(early.outcome.notInvoked, []);
+});
+
+test('notInvoked: a mixed batch of three records every reserved key in order', async () => {
+  const r = await run({
+    tools: EDIT_TOOLS, terminal: { tool: SUBMIT },
+    admitted: { limits: { submissionAttempts: 1, maxCallsPerStep: 3 } },
+    generate: [proposals(call('a', 'read_record_v1'), call('b', SUBMIT), call('c', 'read_record_v1')), proposals(call('d', SUBMIT))],
+    invoke: [ok({ sealed: 'ref-9' })],
+  });
+  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e1', 'turn-1:e2']);
+  assert.deepEqual(r.log.invoke.map((c) => c.effectKey), ['turn-1:e3']);
+});
+
+test('notInvoked: a halt before call 2 of 3 records keys 1 and 2', async () => {
+  const r = await run({
+    ...WIDE, generate: [three(), answer('x')],
+    invoke: [(_c, control) => { control.cancel(); return ok(); }, ok(), ok()],
+  });
+  assert.deepEqual([r.outcome.code, r.outcome.toolAttempts, ...counts(r)], ['cancelled', 3, 1, 1]);
+  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e1', 'turn-1:e2']);
+});
+
+test('notInvoked: a fault on call 1 of 3 records keys 2 and 3 but not the faulted call', async () => {
+  const r = await run({
+    ...WIDE, generate: [three(), answer('x')],
+    invoke: [{ kind: 'denied', code: 'revoked', effect: 'none' }, ok(), ok()],
+  });
+  assert.deepEqual([r.outcome.code, ...counts(r)], ['effect-denied', 1, 1]);
+  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e1', 'turn-1:e2']);
 });

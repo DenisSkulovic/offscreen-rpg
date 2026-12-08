@@ -62,14 +62,14 @@ test('assertHelmAvailable accepts helm v3/v4', () => {
   assert.match(version, /^v[34]\./);
 });
 
-test('renderPlatformDocuments renders postgres fixture namespace for dev', () => {
+test('renderPlatformDocuments renders postgres fixture namespace for release', () => {
   const docs = renderPlatformDocuments(
-    { service: 'postgres', profile: 'dev', section: 'namespace' },
+    { service: 'postgres', profile: 'release', section: 'namespace' },
     { chartRoot: fixtureChartRoot, run: fixtureHelmRun },
   );
   assert.equal(docs.length, 1);
   assert.equal(docs[0].kind, 'Namespace');
-  assert.equal(docs[0].metadata.name, 'offscreen-dev-postgres');
+  assert.equal(docs[0].metadata.name, 'lab-postgres');
 });
 
 test('renderPlatformDocuments renders postgres fixture cluster for release', () => {
@@ -87,13 +87,13 @@ test('renderPlatformYaml emits JSON documents separated by ---', () => {
     {
       apiVersion: 'v1',
       kind: 'Namespace',
-      metadata: { name: 'offscreen-dev-postgres' },
+      metadata: { name: 'lab-postgres' },
     },
   ];
   const text = renderPlatformYaml(docs);
   assert.match(text, /^---\n\{/);
   assert.equal(
-    parsePlatformDocuments(text, { service: 'postgres', profile: 'dev' })
+    parsePlatformDocuments(text, { service: 'postgres', profile: 'release' })
       .length,
     1,
   );
@@ -106,14 +106,16 @@ test('lintPlatformChart succeeds for postgres fixture release profile', () => {
   );
 });
 
-test('assertPlatformRenderRequest accepts redis on dev and rejects unknown section', () => {
-  assert.doesNotThrow(() => assertPlatformRenderRequest('redis', 'dev', 'all'));
+test('assertPlatformRenderRequest accepts redis on release and rejects unknown section', () => {
+  assert.doesNotThrow(() =>
+    assertPlatformRenderRequest('redis', 'release', 'all'),
+  );
   assert.throws(
     () => assertPlatformRenderRequest('postgres', 'release', 'broker'),
     /unsupported section/,
   );
   assert.throws(
-    () => assertPlatformRenderRequest('temporal', 'dev', 'admin'),
+    () => assertPlatformRenderRequest('temporal', 'release', 'admin'),
     /unsupported service/,
   );
 });
@@ -122,18 +124,18 @@ test('parsePlatformDocuments rejects malformed, duplicate, Secret, foreign names
   const okLine = JSON.stringify({
     apiVersion: 'v1',
     kind: 'Namespace',
-    metadata: { name: 'offscreen-dev-postgres' },
+    metadata: { name: 'lab-postgres' },
   });
   const docs = parsePlatformDocuments(`${okLine}\n`, {
     service: 'postgres',
-    profile: 'dev',
+    profile: 'release',
   });
   assert.equal(docs.length, 1);
   assert.throws(
     () =>
       parsePlatformDocuments('{not-json', {
         service: 'postgres',
-        profile: 'dev',
+        profile: 'release',
       }),
     /malformed platform document/,
   );
@@ -141,20 +143,20 @@ test('parsePlatformDocuments rejects malformed, duplicate, Secret, foreign names
     () =>
       parsePlatformDocuments(`${okLine}\n${okLine}`, {
         service: 'postgres',
-        profile: 'dev',
+        profile: 'release',
       }),
     /duplicate platform identity/,
   );
   const secret = JSON.stringify({
     apiVersion: 'v1',
     kind: 'Secret',
-    metadata: { name: 's', namespace: 'offscreen-dev-postgres' },
+    metadata: { name: 's', namespace: 'lab-postgres' },
   });
   assert.throws(
     () =>
       parsePlatformDocuments(`${secret}\n`, {
         service: 'postgres',
-        profile: 'dev',
+        profile: 'release',
       }),
     /secret documents are not allowed/,
   );
@@ -167,7 +169,7 @@ test('parsePlatformDocuments rejects malformed, duplicate, Secret, foreign names
     () =>
       parsePlatformDocuments(`${foreign}\n`, {
         service: 'postgres',
-        profile: 'dev',
+        profile: 'release',
       }),
     /not allowed/,
   );
@@ -176,7 +178,7 @@ test('parsePlatformDocuments rejects malformed, duplicate, Secret, foreign names
     kind: 'ConfigMap',
     metadata: {
       name: 'c',
-      namespace: 'offscreen-dev-postgres',
+      namespace: 'lab-postgres',
       clusterName: 'x',
     },
   });
@@ -184,16 +186,16 @@ test('parsePlatformDocuments rejects malformed, duplicate, Secret, foreign names
     () =>
       parsePlatformDocuments(`${clusterMeta}\n`, {
         service: 'postgres',
-        profile: 'dev',
+        profile: 'release',
       }),
     /cluster metadata is not allowed/,
   );
   assert.equal(
     documentIdentity({
       kind: 'Deployment',
-      metadata: { namespace: 'offscreen-dev-postgres', name: 'x' },
+      metadata: { namespace: 'lab-postgres', name: 'x' },
     }),
-    'Deployment/offscreen-dev-postgres/x',
+    'Deployment/lab-postgres/x',
   );
 });
 
@@ -209,7 +211,7 @@ test('renderPlatformDocuments surfaces helm timeout via fake runner', () => {
   assert.throws(
     () =>
       renderPlatformDocuments(
-        { service: 'postgres', profile: 'dev', section: 'namespace' },
+        { service: 'postgres', profile: 'release', section: 'namespace' },
         { chartRoot: fixtureChartRoot, run },
       ),
     /helm template failed:.*timedOut=true/,
@@ -240,7 +242,7 @@ test('renderPlatformDocuments rejects malformed helm stdout from fake runner', (
   assert.throws(
     () =>
       renderPlatformDocuments(
-        { service: 'postgres', profile: 'dev', section: 'namespace' },
+        { service: 'postgres', profile: 'release', section: 'namespace' },
         { chartRoot: fixtureChartRoot, run },
       ),
     /malformed platform document/,
@@ -264,9 +266,9 @@ test('cli help exits zero without invoking helm', () => {
 
 test('cli render rejects unknown and duplicate flags before helm', () => {
   const cases = [
-    ['render', '--bogus', 'postgres', 'dev', 'all'],
+    ['render', '--bogus', 'postgres', 'release', 'all'],
     ['render', '--format'],
-    ['render', '--format', 'xml', 'postgres', 'dev', 'all'],
+    ['render', '--format', 'xml', 'postgres', 'release', 'all'],
     [
       'render',
       '--format',
@@ -274,11 +276,11 @@ test('cli render rejects unknown and duplicate flags before helm', () => {
       '--format',
       'json',
       'postgres',
-      'dev',
+      'release',
       'all',
     ],
-    ['render', 'postgres', 'dev', 'all', '--help', '--help'],
-    ['render', 'postgres', 'dev', 'all', 'extra'],
+    ['render', 'postgres', 'release', 'all', '--help', '--help'],
+    ['render', 'postgres', 'release', 'all', 'extra'],
   ];
   for (const args of cases) {
     const result = spawnCliWithoutHelm(args);
@@ -289,17 +291,17 @@ test('cli render rejects unknown and duplicate flags before helm', () => {
 });
 
 test('cli target rejects extra arguments', () => {
-  const result = spawnCliWithoutHelm(['target', 'dev', 'extra']);
+  const result = spawnCliWithoutHelm(['target', 'release', 'extra']);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /unexpected argument/);
 });
 
 test('cli render default legacy output is parsePlatformDocuments-compatible', () => {
-  const result = spawnCli(['render', 'postgres', 'dev', 'namespace']);
+  const result = spawnCli(['render', 'postgres', 'release', 'namespace']);
   assert.equal(result.status, 0, result.stderr);
   const docs = parsePlatformDocuments(result.stdout, {
     service: 'postgres',
-    profile: 'dev',
+    profile: 'release',
   });
   assert.equal(docs.length, 1);
   assert.equal(docs[0].kind, 'Namespace');
@@ -307,9 +309,9 @@ test('cli render default legacy output is parsePlatformDocuments-compatible', ()
 
 test('cli render yaml and json formats match legacy documents', () => {
   const cases = [
-    ['render', 'postgres', 'dev', 'namespace'],
-    ['render', '--format', 'yaml', 'postgres', 'dev', 'namespace'],
-    ['render', 'postgres', 'dev', 'namespace', '--format', 'json'],
+    ['render', 'postgres', 'release', 'namespace'],
+    ['render', '--format', 'yaml', 'postgres', 'release', 'namespace'],
+    ['render', 'postgres', 'release', 'namespace', '--format', 'json'],
   ];
   const outputs = cases.map((args) => {
     const result = spawnCli(args);
@@ -318,7 +320,7 @@ test('cli render yaml and json formats match legacy documents', () => {
   });
   const legacyDocs = parsePlatformDocuments(outputs[0], {
     service: 'postgres',
-    profile: 'dev',
+    profile: 'release',
   });
   const yamlDocs = parseYamlManifestDocuments(outputs[1]);
   const jsonDocs = JSON.parse(outputs[2]);
@@ -340,17 +342,13 @@ test('verifyManifestBytes used for fixture bytes sanity', () => {
 
 test('assertPlatformRenderRequest rejects legacy observability registry', () => {
   assert.throws(
-    () => assertPlatformRenderRequest('observability', 'dev', 'all'),
-    /unsupported service/,
-  );
-  assert.throws(
     () => assertPlatformRenderRequest('observability', 'release', 'all'),
     /unsupported service/,
   );
 });
 
 test('cli render observability uses native bundle on both profiles', () => {
-  for (const profile of ['dev', 'release']) {
+  for (const profile of ['release']) {
     const result = spawnCli(['render', 'observability', profile, 'all']);
     assert.equal(result.status, 0, result.stderr);
     const docs = result.stdout

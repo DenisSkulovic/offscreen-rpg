@@ -11,6 +11,8 @@ import {
   userRelations as registryUserRelations,
 } from '../src/registry/auth.js';
 import * as auth from '../src/registry/auth.js';
+import * as admin from '../src/registry/admin.js';
+import * as adminSource from '@offscreen/admin/db';
 import * as usage from '../src/registry/usage.js';
 import * as usageSource from '@offscreen/usage/db';
 import * as storyteller from '../src/registry/storyteller.js';
@@ -71,6 +73,7 @@ const STORYTELLER_TABLE_EXPORTS = [
   'storytellerProfileMember',
   'storytellerProfileReceipt',
   'storytellerProfileRevisionSkill',
+  'storytellerBuiltinRelease',
   'skillVersion',
   'skillBlob',
 ] as const;
@@ -78,6 +81,7 @@ const STORYTELLER_TABLE_EXPORTS = [
 const STORYTELLER_TERMINAL_TABLES = [
   'public.skill_blob',
   'public.skill_version',
+  'public.storyteller_builtin_release',
   'public.storyteller_profile',
   'public.storyteller_profile_member',
   'public.storyteller_profile_receipt',
@@ -117,7 +121,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0007_story_publication';
+const MIGRATION_TERMINAL_TAG = '0016_safe_maginty';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -145,6 +149,9 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'workingReceipt',
   'storyPlayWorkingRevision',
   'storyPlayToolEffect',
+  'storyPlayStep',
+  'storyDiagnosticDesignation',
+  'storyDiagnosticAccess',
   'storyPublication',
   'storyPublicationDocument',
   'storyPublicationAtHand',
@@ -152,10 +159,13 @@ const STORY_PLAY_TABLE_EXPORTS = [
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
+  'public.story_diagnostic_access',
+  'public.story_diagnostic_designation',
   'public.story_play_admission',
   'public.story_play_attempt',
   'public.story_play_command',
   'public.story_play_content',
+  'public.story_play_step',
   'public.story_play_tool_effect',
   'public.story_play_working_revision',
   'public.story_publication',
@@ -168,7 +178,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  'eb509116901d4330c0eecf6da6b2f6ef57d58fd65d41f676162a8fea46a96f55';
+  '87d2e76d3d9f7d5b0388d8fa09a123bedc40fa029162c7e0222e88278128f9f8';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -241,7 +251,15 @@ function assertRegistry(
   );
 }
 
-const partitions = [auth, usage, storyteller, collections, stories, storyPlay];
+const partitions = [
+  auth,
+  admin,
+  usage,
+  storyteller,
+  collections,
+  stories,
+  storyPlay,
+];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -265,7 +283,15 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.throws(
     () =>
       assertRegistry(
-        [withoutUser, usage, storyteller, collections, stories, storyPlay],
+        [
+          withoutUser,
+          admin,
+          usage,
+          storyteller,
+          collections,
+          stories,
+          storyPlay,
+        ],
         registry,
         expected,
       ),
@@ -274,7 +300,15 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.throws(
     () =>
       assertRegistry(
-        [withoutUser, usage, storyteller, collections, stories, storyPlay],
+        [
+          withoutUser,
+          admin,
+          usage,
+          storyteller,
+          collections,
+          stories,
+          storyPlay,
+        ],
         withoutRootUser,
         expected,
       ),
@@ -312,6 +346,18 @@ test('auth registry partition exposes exactly the five Better Auth tables', () =
   assert.deepEqual([...qualified].sort(), [...AUTH_TERMINAL_TABLES].sort());
 });
 
+test('admin registry partition exposes exactly the access audit table by object identity', () => {
+  const partitionTables = collectTables(admin);
+  assert.deepEqual([...partitionTables.keys()], ['accessAudit']);
+  assert.equal(admin.accessAudit, adminSource.accessAudit);
+  assert.equal(registry.accessAudit, adminSource.accessAudit);
+  const names = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema}.${cfg.name}`;
+  });
+  assert.deepEqual(names, ['admin.access_audit']);
+});
+
 test('usage registry partition exposes exactly the seven finance tables by object identity', () => {
   const partitionTables = collectTables(usage);
   assert.deepEqual(
@@ -337,7 +383,7 @@ test('usage registry partition exposes exactly the seven finance tables by objec
   assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
 });
 
-test('storyteller registry partition exposes exactly the seven profile and skill tables by object identity', () => {
+test('storyteller registry partition exposes exactly the eight profile and skill tables by object identity', () => {
   const partitionTables = collectTables(storyteller);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -418,7 +464,7 @@ test('stories registry partition exposes exactly the five story tables by object
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('story-play registry partition exposes exactly the thirteen story-play tables by object identity', () => {
+test('story-play registry partition exposes exactly the fifteen story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -454,7 +500,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 8);
+  assert.equal(journal.entries.length, 17);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

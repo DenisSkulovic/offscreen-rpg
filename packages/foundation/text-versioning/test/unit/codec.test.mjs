@@ -166,3 +166,115 @@ test('admission: the 65th waiter gets CodecBusyError and permits recycle', async
   assert.equal(adm.waiting, 0);
   assert.equal(await adm.run(11, async () => 'again'), 'again');
 });
+
+// ---- module admission: these share the codec's one limiter, so each drains what it starts -------
+
+const BOUND = 68; // 4 permits + 64 waiters
+const compressible = 'a'.repeat(2 * 1_048_576);
+const large = (fill) => fill.repeat(1_048_576 + 1);
+
+async function burst(count, call) {
+  const settled = await Promise.allSettled(
+    Array.from({ length: count }, (_, i) => call(i)),
+  );
+  const rejected = settled
+    .filter((r) => r.status === 'rejected')
+    .map((r) => r.reason);
+  return {
+    accepted: count - rejected.length,
+    busy: rejected.filter((e) => e instanceof CodecBusyError).length,
+    corrupt: rejected.filter(corrupt).length,
+    values: settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+  };
+}
+
+test('compressible reconstructions are metered: 68 admitted, 4 refused, then again', async () => {
+  const frame = await encodeFull(compressible);
+  assert.equal(frame.encoding, 'zstd');
+  assert.ok(
+    frame.payload.length < 1_048_576,
+    `payload ${frame.payload.length}`,
+  );
+  const digest = digestOf(compressible);
+  for (const round of ['first', 'after drain']) {
+    const out = await burst(BOUND + 4, () => decodeChain([frame], digest));
+    assert.deepEqual([out.accepted, out.busy], [BOUND, 4], round);
+    assert.ok(
+      out.values.every((text) => text === compressible),
+      round,
+    );
+  }
+});
+
+test('multi-frame chains take one permit each and do not deadlock when saturated', async () => {
+  const t0 = compressible;
+  const t1 = `${t0}1`;
+  const t2 = `${t1}2`;
+  const chain = [
+    await encodeFull(t0),
+    await encodeDelta(t1, t0),
+    await encodeDelta(t2, t1),
+  ];
+  const whole = await burst(BOUND + 4, () => decodeChain(chain, digestOf(t2)));
+  assert.deepEqual([whole.accepted, whole.busy], [BOUND, 4]);
+  assert.ok(whole.values.every((text) => text === t2));
+  const tail = await burst(BOUND + 4, () =>
+    decodeFrom(t0, chain.slice(1), digestOf(t2)),
+  );
+  assert.deepEqual([tail.accepted, tail.busy], [BOUND, 4]);
+});
+
+test('failed reconstructions release their permit and stay CorruptContentError', async () => {
+  const text = prose(20_000);
+  const root = await encodeFull(text);
+  const junk = { encoding: 'zstd', payload: Buffer.from('junk') };
+  const cases = [
+    () => decodeChain([junk], digestOf(text)),
+    () => decodeChain([root], digestOf(`${text}!`)),
+    () =>
+      decodeChain(
+        [{ encoding: 'zstd', payload: Buffer.alloc(0) }],
+        digestOf(text),
+      ),
+    () =>
+      decodeChain([{ encoding: 'lz4', payload: root.payload }], digestOf(text)),
+    () =>
+      decodeChain(
+        [root, { encoding: 'zstd-delta', payload: junk.payload }],
+        digestOf(text),
+      ),
+  ];
+  const out = await burst(BOUND, (i) => cases[i % cases.length]());
+  assert.deepEqual([out.accepted, out.busy, out.corrupt], [0, 0, BOUND]);
+  // A leaked permit would leave later calls queued for ever; a full burst proves all four returned.
+  for (let i = 0; i < 4; i += 1) {
+    const after = await burst(BOUND + 4, () =>
+      decodeChain([root], digestOf(text)),
+    );
+    assert.deepEqual([after.accepted, after.busy], [BOUND, 4]);
+  }
+});
+
+test('encodes and decodes share one budget', async () => {
+  const frame = await encodeFull(compressible);
+  const calls = [
+    () => encodeFull(large('b')),
+    () => decodeChain([frame], digestOf(compressible)),
+    () => encodeDelta(large('c'), large('d')),
+    () => decodeFrom(large('e'), [], digestOf(large('e'))),
+  ];
+  const out = await burst(BOUND + 4, (i) => calls[i % calls.length]());
+  assert.deepEqual([out.accepted, out.busy], [BOUND, 4]);
+});
+
+test('large raw inputs are metered; small raw and small encodes are not', async () => {
+  const text = large('r');
+  const raw = { encoding: 'raw', payload: Buffer.from(text) };
+  const big = await burst(BOUND + 4, () => decodeChain([raw], digestOf(text)));
+  assert.deepEqual([big.accepted, big.busy], [BOUND, 4]);
+  const small = { encoding: 'raw', payload: Buffer.from('tiny') };
+  const free = await burst(BOUND * 2, (i) =>
+    i % 2 ? decodeChain([small], digestOf('tiny')) : encodeFull('tiny'),
+  );
+  assert.deepEqual([free.accepted, free.busy], [BOUND * 2, 0]);
+});

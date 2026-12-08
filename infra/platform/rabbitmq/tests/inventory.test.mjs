@@ -182,7 +182,7 @@ test('broker chart image pin constant matches R4', () => {
 import { discoverApiVersion, rabbitmqTargetFromProfile } from '../inventory.mjs';
 
 test('discovery recognizes actual kubectl NotFound without treating process exit as HTTP status', () => {
-  const target = rabbitmqTargetFromProfile('dev');
+  const target = rabbitmqTargetFromProfile('release');
   const probe = (result) => discoverApiVersion(target, 'rabbitmq.com', 'v1beta1', (command, args) => {
     assert.equal(command, 'kubectl');
     assert.deepEqual(args, ['--context', target.contextName, '--request-timeout=10s', 'get', '--raw', '/apis/rabbitmq.com/v1beta1']);

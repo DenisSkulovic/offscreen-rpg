@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import type { Tx } from '@offscreen/db';
 import { titleSchema } from '../collections/validation.js';
 import { collectionEdition, documentCollection } from '../db/tables.js';
 import { commitEdit, type EditResult } from '../documents/edit.js';
@@ -9,7 +10,6 @@ import {
   OPERATION_CONFLICT,
   canonicalDigest,
   type OperationConflict,
-  type Tx,
 } from '../operations.js';
 
 /**

@@ -10,7 +10,8 @@ import { cpus, totalmem } from 'node:os';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
-import { searchDocuments, type Db } from '../../src/index.js';
+import type { Db } from '@offscreen/db';
+import { searchDocuments } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   commit,

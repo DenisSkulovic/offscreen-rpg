@@ -5,7 +5,7 @@ import { ensureBaseline, acknowledgeOperatorApply, inspectOperatorApply } from '
 test('unauthorized ensure refuses before every command and closes custody', () => {
   let closed = 0;
   let calls = 0;
-  const result = ensureBaseline('dev', { custody: {
+  const result = ensureBaseline('release', { custody: {
     run() { calls++; throw Error('unauthorized command'); },
     acquire() { calls++; throw Error('unauthorized lock'); },
     close() { closed++; },

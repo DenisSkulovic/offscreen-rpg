@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import type { Actor, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { storyReceipt, type ReceiptAction } from '../db/tables.js';
 
 export interface ReceiptIntent {

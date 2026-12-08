@@ -60,7 +60,7 @@ The published repository already contains code-craft and scan-first narration ru
 
 ## Now and next decision
 
-**Current focus:** D02 source ownership inventory and cutover design. **Next milestone:** complete candidate map at the integrated baseline and review deletion groups with precise evidence. D01 style candidate remains unratified; D01 source changes held behind accepted retirement. **Supervisor decisions:** ratify exact retirement boundaries and commission deletion only after evidence; no live/destructive resource authorization.
+**Current focus (2026-12-07):** [DOM-D01 E3 Story Play reconstruction](../../../designs/open/game-domain-decomposition/README.md), consolidated main `34c0418f848a2b5ce5e8d0530210a165d2c9aba8`. Unrelated development paused. Wave VI source and selective WVW-R02 are on main; custodian reported 639 affected unit tests PASS, native/browser qualification still open. Earlier programme percentages describe the pre-reset scope, not measured current completion; no fresh defensible overall estimate yet. **Next milestone:** review the [proposed complete physical map](../../../designs/open/game-domain-decomposition/E3-FILE-MAP.md) for human navigation and professional necessity, complete bounded legacy caller/native witness and external enforcement reconciliation, then independent defense. Owner confirmation and independent defense remain pending. Avoid speculative boundaries. **Supervisor decisions:** independent defense and owner ratification before commissioning Claude Code with Sonnet. DOMAIN-CRAFT-01 WIP and existing proof obligations preserved. No source reconstruction, live/destructive resource or spend authorization.
 
 **Risks:** concurrent source drift, formatter transformations that change semantics (including whitespace-sensitive content), inaccurate comments or local refactors that alter authority/failure paths, and existing qualification evidence mistaken for proof of new source. Keep each gate explicit and work proportionate.
 
@@ -72,4 +72,4 @@ HOR-ROOT-01 retires obsolete `work/` archives, backlogs, `research/` and `eviden
 
 ## Source demolition checkpoint (2026-12-02)
 
-Bulk source experiment on main `52dce7eb53d3ca8c8d5a51ba8292fb83a53f1c94` — intentionally non-buildable; recovery tags `recovery/frozen-2026-12-02/*`. HOR-D02 not accepted; freeze stands. [Session](../../sessions/entries/2026-12-02/hor--demolition-checkpoint-integration--1357ccc4ca248e7789f9d1264675fdfa.md) · D02 (deleted; recover at `a202807a1:work/designs/open/…`).
+Bulk source experiment on main `52dce7eb53d3ca8c8d5a51ba8292fb83a53f1c94` — intentionally non-buildable; recovery tags `recovery/frozen-2026-12-02/*`. HOR-D02 not accepted; freeze stands. [Session](../../../sessions/entries/2026-12-02/hor--demolition-checkpoint-integration--1357ccc4ca248e7789f9d1264675fdfa.md) · D02 (deleted; recover at `a202807a1:work/designs/open/…`).

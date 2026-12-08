@@ -92,7 +92,7 @@ test('formatTopologyResult formats owned status endpoints', () => {
     ok: true,
     readOnly: true,
     mode: 'owned',
-    env: 'dev',
+    env: 'release',
     ownerId: 'run01',
     clusterName: 'pg-repl-a',
     namespace: 'offscreen-pg-run01',

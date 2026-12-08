@@ -1,32 +1,23 @@
 # Kubernetes developer UI
 
-Loopback developer surfaces for the **kubernetes-first** local stack: Tilt for build/deploy/watch, browser for the game, and **Headlamp on Windows** for read-mostly cluster browsing. This path is separate from the [educational kind lab](kubernetes-lab.md). Compose is not a boot path. `pnpm stack:acceptance` is the read-only gate for that claim; it was unit-tested and was not run as a fresh-clone browser session.
+**Headlamp on Windows** for read-mostly browsing of the release cluster `kind-offscreen-release`. Daily development does not use Kubernetes; see [host development](development.md). Deployment testing is [deployment-testing.md](deployment-testing.md). Recovery commands for an existing release cluster are in [infra/README.md](../../infra/README.md#recovery-only-navigation).
 
-The disposable educational cluster in [kubernetes-lab.md](kubernetes-lab.md) is **not** the game application. Do not confuse `kind-offscreen-release` probe namespaces with the Tilt-managed lab edge stack.
+The disposable educational cluster in [kubernetes-lab.md](kubernetes-lab.md) is **not** the game application. Do not confuse its probe namespaces with the release lab edge stack.
 
-## Front door and loopback URLs
+## Release lab edge on loopback
 
-From the repository root:
-
-```bash
-pnpm dev
-```
-
-`pnpm dev` is the Tilt front door for the owned dev slot. It runs the stack preflight, then `tilt up` against the `kind-offscreen-dev` context. It does not create the cluster, and it does not print the URLs below until the dev-slot workloads are Available. The root Tiltfile is the dev graph only: one workspace image, `live_update` for source, and the warm release script only for lockfile, manifest, Dockerfile, and migration changes. Immutable **release** acceptance no longer uses `pnpm stack:up`; that command is retired. Deployment testing is [deployment-testing.md](deployment-testing.md). Recovery for an existing legacy cluster is [infra/README.md](../../infra/README.md#recovery-only-navigation). Operator loopback access to the release lab edge (when the cluster is already up) may use:
+When the release cluster is already up, operator loopback access to the lab edge may use:
 
 ```bash
 kubectl --context kind-offscreen-release -n lab-edge port-forward --address 127.0.0.1 svc/game-web 3000:3000
 ```
 
-Worker dev pods need about 2Gi; three `tsc-watch` processes abort below that. Kind image loads on this WSL host must be one node at a time. On 2026-11-20, release-lab `tilt ci` (historical release Tiltfile, Tilt v0.35.2) exited 0 against the existing `offscreen-release` cluster and reported all workloads healthy; that graph is retired, and `pnpm stack:up` is retired with it. Deployment testing is [deployment-testing.md](deployment-testing.md).
-
 | Surface | URL | Notes |
 | --- | --- | --- |
-| Tilt UI | http://127.0.0.1:10350/ | Build, resource, and log state |
 | Game | http://127.0.0.1:3000/ | Player loopback origin |
 | Staff | http://127.0.0.1:3000/control | Staff control loopback |
 
-All of these bind to **loopback** only. Do not publish them on `0.0.0.0` or `[::]`.
+Both bind to **loopback** only. Do not publish them on `0.0.0.0` or `[::]`.
 
 ## Headlamp (Windows desktop)
 

@@ -51,6 +51,18 @@ One coherent, independently reviewable outcome. For `documentation`, specify *wh
 - **Preserve:** [non-negotiable product, technical, accessibility, privacy, time, spending and provenance constraints].
 - **Exclude:** [all unratified decisions, unrelated rewrites/refactors, provider/DB/deployment side effects].
 
+## Replaced code and footprint
+
+- **Existing code:** replaces and deletes [paths] / builds beside [paths; why, who removes it, when] / replaces nothing.
+
+| Lines | Expected added | Expected removed | Actual added | Actual removed |
+| --- | --- | --- | --- | --- |
+| Product code and config | | | | |
+| Tests | | | | |
+| Documentation | | | | |
+
+Estimate before building. At close fill the actuals from `pnpm repo:footprint --base <ref>` and explain the [signals](../../../rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08).
+
 ## Acceptance and assigned proof
 
 - **Normal:** [the source postcondition, or a fresh reader or safe test that correctly infers the revised behavior].
@@ -96,4 +108,4 @@ Use an optional `PLAN.md` only for meaningfully multi-step work or a resumable c
 | --- | --- | --- | --- | --- | --- | --- |
 | [docs/product/...#claim / docs/technical/...#claim / related dependent] | product / technical / evidence | changed: [new precise meaning] / unchanged: [why] | [document path @ SHA; source path @ SHA if consulted; or no source behavior changed] | reviewed / source-observed / fixture-tested / blocked (never not run when Done) | [counterexample with observed result] | [inbound route or reasoned no-op] |
 
-**Closing:** compare actual files against planned P/T/C/Related; check every known reverse dependency and ambiguity, verify anchors and meaningful link routes, and challenge whether any meaning changed unintentionally. If a change needs ratification, remain Proposed/Blocked and do not promote it through prose. Run [documentation-reconciliation](../../documentation-reconciliation/SKILL.md) for changed or drifted owners. `pnpm wiki:change-guard` is structural proof only; a green status does not certify semantics. Record commands that actually ran, then archive and repair queue links.
+**Closing:** compare actual files against planned P/T/C/Related; check every known reverse dependency and ambiguity, verify anchors and meaningful link routes, and challenge whether any meaning changed unintentionally. If a change needs ratification, remain Proposed/Blocked and do not promote it through prose. Run [documentation-reconciliation](../../documentation-reconciliation/SKILL.md) for changed or drifted owners. `pnpm docs:check` proves links only, not meaning. Record commands that actually ran, then archive and repair queue links.

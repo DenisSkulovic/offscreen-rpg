@@ -6,7 +6,7 @@ import {
 } from './model.mjs';
 
 /** @typedef {'plan' | 'ensure' | 'status'} TopologyCommand */
-/** @typedef {'dev' | 'release'} TopologyEnv */
+/** @typedef {'release'} TopologyEnv */
 
 /**
  * @typedef {{
@@ -112,8 +112,8 @@ export function parseTopologyCliArgs(argv) {
     }
 
     if (token === '--env') {
-      if (next !== 'dev' && next !== 'release') {
-        throw new Error('env must be dev or release');
+      if (next !== 'release') {
+        throw new Error('env must be release');
       }
       parsed.env = next;
       index += 1;

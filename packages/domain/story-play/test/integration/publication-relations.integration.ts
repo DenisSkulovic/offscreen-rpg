@@ -1,5 +1,4 @@
-// WVW-08 T06b part 1 native suite: publication relation integrity, runtime privileges and the
-// opening-start / decision admission. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
+// WVW-08 T06b part 1 native suite: publication relation integrity and runtime privileges. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
 // Publications here are inserted as the migrator (the publication bodies are not under test).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -10,14 +9,12 @@ import {
   insertAdmission,
   insertAttempt,
   insertPublication,
-  launched,
   seedFoundation,
   seedPassage,
   digestOf,
   type Seeded,
-  type SeededPassage,
 } from '../fixtures/publication.js';
-import { admit, alice, bounded, key } from '../fixtures/rows.js';
+import { seedNextAdmission, seedStory } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
 let c: Client;
@@ -47,38 +44,7 @@ const violates = (
     return true;
   });
 
-const openingStartCommand = (storyId: string) => ({
-  kind: 'opening-start' as const,
-  actor: alice,
-  commandKey: key(),
-  storyId,
-  terms: {},
-  texts: {},
-});
-const decisionCommand = (
-  storyId: string,
-  expectedPublicationId: string,
-  optionOrdinal: number,
-  extra: Record<string, unknown> = {},
-) => ({
-  kind: 'decision' as const,
-  actor: alice,
-  commandKey: key(),
-  storyId,
-  expectedPublicationId,
-  optionOrdinal,
-  terms: {},
-  texts: {},
-  ...extra,
-});
-
-async function startOpening(s: Seeded) {
-  const r = await admit(fx.runtime, openingStartCommand(s.storyId));
-  assert.equal(r.kind, 'admitted', JSON.stringify(r));
-  if (r.kind !== 'admitted') throw new Error('unreachable');
-  return { admissionId: r.admissionId, attemptId: r.attemptId };
-}
-const passageStory = () => seedPassage(fx, c, startOpening);
+const passageStory = () => seedPassage(fx, c);
 
 // ---------------------------------------------------------------------------------------
 // Relation integrity
@@ -86,7 +52,7 @@ const passageStory = () => seedPassage(fx, c, startOpening);
 
 test('a publication whose sequence is not base_sequence + 1 is refused by the admission slot FK', async () => {
   const s = await seedFoundation(fx, c);
-  const o = await startOpening(s); // base 1 -> slot sequence 2
+  const o = await seedNextAdmission(fx, s.storyId); // base 1 -> slot sequence 2
   const bad = {
     storyId: s.storyId,
     admissionId: o.admissionId,
@@ -106,8 +72,8 @@ test('a publication whose sequence is not base_sequence + 1 is refused by the ad
 });
 
 test('an admission of another story is refused by the admission slot FK', async () => {
-  const a = await launched(fx);
-  const b = await launched(fx);
+  const a = await seedStory(fx);
+  const b = await seedStory(fx);
   await assert.rejects(
     insertPublication(c, {
       storyId: a.storyId,
@@ -168,8 +134,8 @@ test('the base FK accepts an opening over a foundation and a continuation over a
 });
 
 test('an attempt from another admission is refused by the attempt FK', async () => {
-  const a = await launched(fx);
-  const b = await launched(fx);
+  const a = await seedStory(fx);
+  const b = await seedStory(fx);
   await assert.rejects(
     insertPublication(c, {
       storyId: a.storyId,
@@ -194,7 +160,7 @@ test('an attempt from another admission is refused by the attempt FK', async () 
 
 test('a foundation with an ordinal or intentions is refused; an authored publication with an attempt is refused', async () => {
   const ref = async () => {
-    const l = await launched(fx);
+    const l = await seedStory(fx);
     return {
       storyId: l.storyId,
       admissionId: l.admissionId,
@@ -252,7 +218,7 @@ test('a foundation with an ordinal or intentions is refused; an authored publica
 
 test('the composite FK refuses a foundation on an opening admission, a passage on an initialization admission and a generated publication on a prepared-opening admission', async () => {
   const s = await seedFoundation(fx, c);
-  const o = await startOpening(s);
+  const o = await seedNextAdmission(fx, s.storyId);
   // Foundation on the opening admission (sequence 2 slot is a passage).
   await assert.rejects(
     insertPublication(c, {
@@ -270,7 +236,7 @@ test('the composite FK refuses a foundation on an opening admission, a passage o
   );
 
   // Passage on an initialization admission.
-  const l = await launched(fx);
+  const l = await seedStory(fx);
   await assert.rejects(
     insertPublication(c, {
       storyId: l.storyId,
@@ -286,10 +252,7 @@ test('the composite FK refuses a foundation on an opening admission, a passage o
   );
 
   // Generated on a prepared-opening admission (an attempt row is added so only the slot FK can fail).
-  const prep = await launched(fx, {
-    purpose: 'prepared-opening',
-    openingPolicy: undefined,
-  });
+  const prep = await seedStory(fx, { purpose: 'prepared-opening' });
   assert.equal(prep.attemptId, null);
   const attemptId = await insertAttempt(c, prep.admissionId);
   await assert.rejects(
@@ -307,10 +270,7 @@ test('the composite FK refuses a foundation on an opening admission, a passage o
     },
   );
   // Controls: authored passage without an attempt on a prepared-opening admission is accepted.
-  const prep2 = await launched(fx, {
-    purpose: 'prepared-opening',
-    openingPolicy: undefined,
-  });
+  const prep2 = await seedStory(fx, { purpose: 'prepared-opening' });
   await insertPublication(c, {
     storyId: prep2.storyId,
     admissionId: prep2.admissionId,
@@ -323,9 +283,7 @@ test('the composite FK refuses a foundation on an opening admission, a passage o
 
 test('a duplicate passage_ordinal in one story is refused; foundations (null ordinal) do not collide', async () => {
   const p = await passageStory();
-  const d = await admit(fx.runtime, decisionCommand(p.storyId, p.passageId, 0));
-  assert.equal(d.kind, 'admitted', JSON.stringify(d));
-  if (d.kind !== 'admitted') throw new Error('unreachable');
+  const d = await seedNextAdmission(fx, p.storyId, 0);
   const next = {
     storyId: p.storyId,
     admissionId: d.admissionId,
@@ -386,7 +344,7 @@ test('the admission publication columns are STORED generated columns and cannot 
     { attname: 'publication_provenance', attgenerated: 's' },
     { attname: 'publication_sequence', attgenerated: 's' },
   ]);
-  const l = await launched(fx);
+  const l = await seedStory(fx);
   await assert.rejects(
     c.query(
       'update story_play_admission set publication_sequence = 9 where id = $1',
@@ -489,186 +447,6 @@ test('game_runtime may insert but not update or delete publications, documents a
     );
   } finally {
     await rt.end();
-  }
-});
-
-// ---------------------------------------------------------------------------------------
-// Admission (T04b) against fixture-built publications
-// ---------------------------------------------------------------------------------------
-
-test('opening-start under hold is admitted over the foundation with a foundation base kind and its first attempt', async () => {
-  const s = await seedFoundation(fx, c, { openingPolicy: 'hold' });
-  const o = await startOpening(s);
-  const [adm] = await rows(
-    `select purpose, base_sequence, base_kind, publication_sequence, publication_kind, publication_provenance
-       from story_play_admission where id = $1`,
-    [o.admissionId],
-  );
-  assert.deepEqual(adm, {
-    purpose: 'opening',
-    base_sequence: 1,
-    base_kind: 'foundation',
-    publication_sequence: 2,
-    publication_kind: 'passage',
-    publication_provenance: 'generated',
-  });
-  assert.ok(o.attemptId);
-});
-
-test('opening-start under continue with no block is refused; with a block it is admitted', async () => {
-  const s = await seedFoundation(fx, c, { openingPolicy: 'continue' });
-  const before = await rows(
-    'select count(*)::int as n from story_play_admission where story_id = $1',
-    [s.storyId],
-  );
-  assert.deepEqual(await admit(fx.runtime, openingStartCommand(s.storyId)), {
-    kind: 'refused',
-    reason: 'opening-not-held',
-  });
-  assert.deepEqual(
-    await rows(
-      'select count(*)::int as n from story_play_admission where story_id = $1',
-      [s.storyId],
-    ),
-    before,
-  );
-  // The block is recorded on the initialization admission by the funding/consent path; set here as the migrator.
-  await c.query(
-    `update story_play_admission set opening_block = 'funding_unavailable' where id = $1`,
-    [s.admissionId],
-  );
-  const r = await admit(fx.runtime, openingStartCommand(s.storyId));
-  assert.equal(r.kind, 'admitted', JSON.stringify(r));
-});
-
-test('a decision with a stale expectedPublicationId is refused and writes nothing', async () => {
-  const p = await passageStory();
-  const before = (
-    await rows(
-      'select count(*)::int as n from story_play_admission where story_id = $1',
-      [p.storyId],
-    )
-  )[0].n;
-  assert.deepEqual(
-    await admit(fx.runtime, decisionCommand(p.storyId, randomUUID(), 0)),
-    { kind: 'refused', reason: 'stale-head' },
-  );
-  assert.deepEqual(
-    await admit(fx.runtime, decisionCommand(p.storyId, p.foundationId, 0)),
-    { kind: 'refused', reason: 'stale-head' },
-  );
-  assert.equal(
-    (
-      await rows(
-        'select count(*)::int as n from story_play_admission where story_id = $1',
-        [p.storyId],
-      )
-    )[0].n,
-    before,
-  );
-});
-
-test('a decision whose option is outside offered_intentions is refused; the last offered option is admitted over the passage base', async () => {
-  const p = await passageStory(); // three offered intentions
-  for (const bad of [3, 4, 99])
-    assert.deepEqual(
-      await admit(fx.runtime, decisionCommand(p.storyId, p.passageId, bad)),
-      { kind: 'refused', reason: 'option-not-offered' },
-    );
-  const r = await admit(fx.runtime, decisionCommand(p.storyId, p.passageId, 2));
-  assert.equal(r.kind, 'admitted', JSON.stringify(r));
-  if (r.kind !== 'admitted') throw new Error('unreachable');
-  const [adm] = await rows(
-    `select purpose, base_sequence, base_kind, chosen_option_ordinal, publication_sequence, publication_kind
-       from story_play_admission where id = $1`,
-    [r.admissionId],
-  );
-  assert.deepEqual(adm, {
-    purpose: 'continuation',
-    base_sequence: 2,
-    base_kind: 'passage',
-    chosen_option_ordinal: 2,
-    publication_sequence: 3,
-    publication_kind: 'passage',
-  });
-});
-
-test('two concurrent identical decisions admit once and the loser replays', async () => {
-  for (let round = 0; round < 3; round++) {
-    const p = await passageStory();
-    const cmd = decisionCommand(p.storyId, p.passageId, 1);
-    const results = await bounded(
-      Promise.all([admit(fx.runtime, cmd), admit(fx.runtime, cmd)]),
-    );
-    assert.deepEqual(results.map((r) => r.kind).sort(), [
-      'admitted',
-      'replayed',
-    ]);
-    const [w] = results.filter((r) => r.kind === 'admitted');
-    const [l] = results.filter((r) => r.kind === 'replayed');
-    assert.equal(
-      (l as { admissionId: string }).admissionId,
-      (w as { admissionId: string }).admissionId,
-    );
-    assert.equal(
-      (
-        await rows(
-          'select count(*)::int as n from story_play_admission where story_id = $1 and base_sequence = 2',
-          [p.storyId],
-        )
-      )[0].n,
-      1,
-    );
-  }
-});
-
-test('two different decisions racing one head admit one; the other is slot-taken or an operation conflict, never a constraint error', async () => {
-  for (let round = 0; round < 4; round++) {
-    const p = await passageStory();
-    // Different keys and options; and, in the second half of the rounds, one shared key with different options.
-    const sharedKey = key();
-    const a = decisionCommand(
-      p.storyId,
-      p.passageId,
-      0,
-      round >= 2 ? { commandKey: sharedKey } : {},
-    );
-    const b = decisionCommand(
-      p.storyId,
-      p.passageId,
-      1,
-      round >= 2 ? { commandKey: sharedKey } : {},
-    );
-    const settled = await bounded(
-      Promise.allSettled([admit(fx.runtime, a), admit(fx.runtime, b)]),
-    );
-    for (const s of settled)
-      assert.equal(
-        s.status,
-        'fulfilled',
-        s.status === 'rejected' ? String(s.reason) : '',
-      );
-    const values = settled.map(
-      (s) =>
-        (s as PromiseFulfilledResult<Awaited<ReturnType<typeof admit>>>).value,
-    );
-    const admittedCount = values.filter((v) => v.kind === 'admitted').length;
-    assert.equal(admittedCount, 1, JSON.stringify(values));
-    const loser = values.find((v) => v.kind !== 'admitted')!;
-    const expected =
-      round >= 2
-        ? { kind: 'operation-conflict' }
-        : { kind: 'refused', reason: 'slot-taken' };
-    assert.deepEqual(loser, expected);
-    assert.equal(
-      (
-        await rows(
-          'select count(*)::int as n from story_play_admission where story_id = $1 and base_sequence = 2',
-          [p.storyId],
-        )
-      )[0].n,
-      1,
-    );
   }
 });
 

@@ -20,11 +20,7 @@ import {
   runInfraCliArgv,
   runInfraStatus,
 } from './infra-cli.mjs';
-import {
-  DEV_API_PORT_RANGE,
-  RELEASE_API_PORT,
-} from '../clusters/kind/manager/config.mjs';
-import { DEV_CLUSTER_OWNER } from '../clusters/kind/manager/dev-bootstrap.mjs';
+import { RELEASE_API_PORT } from '../clusters/kind/manager/config.mjs';
 import { allowedNamespacesForService } from '../platform/common/render.mjs';
 import {
   GATEWAY_CLASS_NAME,
@@ -35,13 +31,9 @@ import {
   LAB_EDGE_NAMESPACE,
 } from '../platform/gateway/install.mjs';
 
-const DEV_PORT = DEV_API_PORT_RANGE.start;
-
-function kubectlConfigJson(profile, port) {
-  const clusterName =
-    profile === 'dev' ? 'kind-offscreen-dev' : 'kind-offscreen-release';
-  const contextName =
-    profile === 'dev' ? 'kind-offscreen-dev' : 'kind-offscreen-release';
+function kubectlConfigJson(port) {
+  const clusterName = 'kind-offscreen-release';
+  const contextName = 'kind-offscreen-release';
   return JSON.stringify({
     clusters: [
       { name: clusterName, cluster: { server: `https://127.0.0.1:${port}` } },
@@ -67,21 +59,17 @@ function helmOk(command, args) {
   if (args[0] === 'template' || args[0] === 'lint') {
     const chartPath = args[1] ?? args[2] ?? '';
     let service = 'postgres';
-    let profileId = 'dev';
     if (
       chartPath.includes('/platform/redis/') ||
       chartPath.includes('/redis/chart')
     ) {
       service = 'redis';
-      profileId = chartPath.includes('development.yaml') ? 'dev' : 'release';
     } else if (chartPath.includes('/temporal/')) {
       service = 'temporal';
-      profileId = 'release';
     } else if (chartPath.includes('/object-storage/')) {
       service = 'object-storage';
-      profileId = 'dev';
     }
-    const namespaces = [...allowedNamespacesForService(service, profileId)];
+    const namespaces = [...allowedNamespacesForService(service, 'release')];
     const stdout = namespaces
       .map((name) => JSON.stringify({ kind: 'Namespace', metadata: { name } }))
       .concat(
@@ -94,51 +82,6 @@ function helmOk(command, args) {
     return { ok: true, stdout: `${stdout}\n`, stderr: '' };
   }
   return { ok: true, stdout: '', stderr: '' };
-}
-
-function devWarmRun(clusterPresent = true) {
-  return (command, args) => {
-    const helm = helmOk(command, args);
-    if (helm) {
-      return helm;
-    }
-    if (command === 'kind' && args[0] === 'get') {
-      return {
-        ok: true,
-        stdout: clusterPresent ? 'offscreen-dev\n' : '',
-      };
-    }
-    if (command === 'kubectl' && args.includes('config')) {
-      return { ok: true, stdout: kubectlConfigJson('dev', DEV_PORT) };
-    }
-    if (command === 'kubectl' && args.includes('offscreen-dev-system')) {
-      return {
-        ok: true,
-        stdout: JSON.stringify({
-          metadata: {
-            name: 'offscreen-dev-system',
-            uid: 'ns-uid',
-            labels: { 'offscreen.dev/owner': DEV_CLUSTER_OWNER },
-          },
-        }),
-      };
-    }
-    if (command === 'kubectl' && args.includes('nodes')) {
-      return {
-        ok: true,
-        stdout: JSON.stringify({
-          items: [
-            {
-              status: {
-                conditions: [{ type: 'Ready', status: 'True' }],
-              },
-            },
-          ],
-        }),
-      };
-    }
-    return { ok: true, stdout: '', stderr: '' };
-  };
 }
 
 function releaseWarmRun(clusterPresent = true) {
@@ -156,7 +99,7 @@ function releaseWarmRun(clusterPresent = true) {
     if (command === 'kubectl' && args.includes('config')) {
       return {
         ok: true,
-        stdout: kubectlConfigJson('release', RELEASE_API_PORT),
+        stdout: kubectlConfigJson(RELEASE_API_PORT),
       };
     }
     if (command === 'kubectl' && args.includes('offscreen-release-system')) {
@@ -205,55 +148,41 @@ function releaseWarmRun(clusterPresent = true) {
 
 const RELEASE_LAB_OWNER = 'disposable';
 
-/**
- * @param {'dev' | 'release'} profileId
- */
-function redisNamespaceName(profileId) {
-  return profileId === 'dev' ? 'offscreen-dev-redis' : 'lab-a';
-}
+const REDIS_NAMESPACE = 'lab-a';
+const OWNER_KEY = 'offscreen.rpg/lab';
 
 /**
- * @param {'dev' | 'release'} profileId
  * @param {boolean} owned
  */
-function redisNamespaceObject(profileId, owned = true) {
-  const ownerKey =
-    profileId === 'dev' ? 'offscreen.dev/owner' : 'offscreen.rpg/lab';
-  const owner = profileId === 'dev' ? DEV_CLUSTER_OWNER : RELEASE_LAB_OWNER;
+function redisNamespaceObject(owned = true) {
   return {
     apiVersion: 'v1',
     kind: 'Namespace',
     metadata: {
-      name: redisNamespaceName(profileId),
-      uid: `${profileId}-redis-ns`,
-      labels: owned ? { [ownerKey]: owner } : { [ownerKey]: 'foreign-owner' },
+      name: REDIS_NAMESPACE,
+      uid: 'release-redis-ns',
+      labels: {
+        [OWNER_KEY]: owned ? RELEASE_LAB_OWNER : 'foreign-owner',
+      },
     },
   };
 }
 
 /**
- * @param {'dev' | 'release'} profileId
  * @param {{ staleGeneration?: boolean, foreign?: boolean }} [options]
  */
-function redisDeploymentObject(profileId, options = {}) {
-  const ownerKey =
-    profileId === 'dev' ? 'offscreen.dev/owner' : 'offscreen.rpg/lab';
-  const owner = options.foreign
-    ? 'foreign-owner'
-    : profileId === 'dev'
-      ? DEV_CLUSTER_OWNER
-      : RELEASE_LAB_OWNER;
-  const namespace = redisNamespaceName(profileId);
+function redisDeploymentObject(options = {}) {
+  const owner = options.foreign ? 'foreign-owner' : RELEASE_LAB_OWNER;
   return {
     apiVersion: 'apps/v1',
     kind: 'Deployment',
     metadata: {
       name: 'redis',
-      namespace,
+      namespace: REDIS_NAMESPACE,
       uid: 'redis-dep-uid',
       resourceVersion: 'redis-dep-rv',
       generation: options.staleGeneration ? 2 : 1,
-      labels: { app: 'redis', [ownerKey]: owner },
+      labels: { app: 'redis', [OWNER_KEY]: owner },
     },
     spec: { replicas: 1, selector: { matchLabels: { app: 'redis' } } },
     status: {
@@ -266,23 +195,16 @@ function redisDeploymentObject(profileId, options = {}) {
   };
 }
 
-/**
- * @param {'dev' | 'release'} profileId
- */
-function redisServiceObject(profileId) {
-  const ownerKey =
-    profileId === 'dev' ? 'offscreen.dev/owner' : 'offscreen.rpg/lab';
-  const owner = profileId === 'dev' ? DEV_CLUSTER_OWNER : RELEASE_LAB_OWNER;
-  const namespace = redisNamespaceName(profileId);
+function redisServiceObject() {
   return {
     apiVersion: 'v1',
     kind: 'Service',
     metadata: {
       name: 'redis',
-      namespace,
+      namespace: REDIS_NAMESPACE,
       uid: 'redis-svc-uid',
       resourceVersion: 'redis-svc-rv',
-      labels: { app: 'redis', [ownerKey]: owner },
+      labels: { app: 'redis', [OWNER_KEY]: RELEASE_LAB_OWNER },
     },
     spec: {
       type: 'ClusterIP',
@@ -295,30 +217,24 @@ function redisServiceObject(profileId) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
  * @param {{ missingData?: boolean }} [options]
  */
-function redisConfigMapObject(profileId, options = {}) {
-  const ownerKey =
-    profileId === 'dev' ? 'offscreen.dev/owner' : 'offscreen.rpg/lab';
-  const owner = profileId === 'dev' ? DEV_CLUSTER_OWNER : RELEASE_LAB_OWNER;
-  const namespace = redisNamespaceName(profileId);
+function redisConfigMapObject(options = {}) {
   return {
     apiVersion: 'v1',
     kind: 'ConfigMap',
     metadata: {
       name: 'redis-config',
-      namespace,
+      namespace: REDIS_NAMESPACE,
       uid: 'redis-cm-uid',
       resourceVersion: 'redis-cm-rv',
-      labels: { app: 'redis', [ownerKey]: owner },
+      labels: { app: 'redis', [OWNER_KEY]: RELEASE_LAB_OWNER },
     },
     data: options.missingData ? {} : { 'redis.conf': 'maxmemory 64mb\n' },
   };
 }
 
 /**
- * @param {'dev' | 'release'} profileId
  * @param {{
  *   namespace?: object | null | 'unreadable',
  *   deployment?: object | null | 'unreadable',
@@ -326,9 +242,8 @@ function redisConfigMapObject(profileId, options = {}) {
  *   configMap?: object | null | 'unreadable',
  * }} fixtures
  */
-function buildRedisObserveRun(profileId, fixtures) {
-  const warm = profileId === 'dev' ? devWarmRun(true) : releaseWarmRun(true);
-  const redisNs = redisNamespaceName(profileId);
+function buildRedisObserveRun(fixtures) {
+  const warm = releaseWarmRun(true);
 
   /**
    * @param {unknown} fixture
@@ -343,7 +258,7 @@ function buildRedisObserveRun(profileId, fixtures) {
     return { ok: true, stdout: JSON.stringify(fixture) };
   }
 
-  const target = redisTargetFromProfile(profileId);
+  const target = redisTargetFromProfile('release');
   const legacyInventory =
     fixtures.deployment != null &&
     fixtures.deployment?.spec?.selector?.matchLabels?.app === 'redis';
@@ -365,7 +280,7 @@ function buildRedisObserveRun(profileId, fixtures) {
         args[getIdx + 1] === 'namespace' &&
         args.includes('name')
       ) {
-        return cmdOk(`namespace/${redisNs}\n`);
+        return cmdOk(`namespace/${REDIS_NAMESPACE}\n`);
       }
       if (args.includes('jsonpath={.spec.selector.matchLabels}')) {
         return cmdOk(JSON.stringify({ app: 'redis' }));
@@ -403,10 +318,10 @@ function buildRedisObserveRun(profileId, fixtures) {
     }
     if (command === 'kubectl') {
       const joined = args.join(' ');
-      if (joined.includes(`namespace ${redisNs}`)) {
+      if (joined.includes(`namespace ${REDIS_NAMESPACE}`)) {
         return fixtureResponse(
           fixtures.namespace === undefined
-            ? redisNamespaceObject(profileId)
+            ? redisNamespaceObject()
             : fixtures.namespace,
         );
       }
@@ -449,24 +364,22 @@ function normalizeRedisServiceManifest(manifest) {
   return docs.map((doc) => stringify(doc)).join('---\n');
 }
 
-/** @type {Map<'dev' | 'release', { manifest: string, values: Record<string, unknown> }>} */
-const nativeInstalledByProfile = new Map();
+/** @type {{ manifest: string, values: Record<string, unknown> } | undefined} */
+let nativeInstalled;
 if (helmPinned) {
-  for (const profileId of /** @type {const} */ (['dev', 'release'])) {
-    let manifest = '';
-    const recordingRun = (command, args, options) => {
-      const result = runPlatformCommand(command, args, options);
-      if (command === 'helm' && args[0] === 'template') {
-        manifest = result.stdout;
-      }
-      return result;
-    };
-    const rendered = renderRedisChart(profileId, { run: recordingRun });
-    nativeInstalledByProfile.set(profileId, {
-      manifest: normalizeRedisServiceManifest(manifest),
-      values: rendered.values,
-    });
-  }
+  let manifest = '';
+  const recordingRun = (command, args, options) => {
+    const result = runPlatformCommand(command, args, options);
+    if (command === 'helm' && args[0] === 'template') {
+      manifest = result.stdout;
+    }
+    return result;
+  };
+  const rendered = renderRedisChart('release', { run: recordingRun });
+  nativeInstalled = {
+    manifest: normalizeRedisServiceManifest(manifest),
+    values: rendered.values,
+  };
 }
 
 /**
@@ -637,13 +550,12 @@ function nativeLiveBundle(target, installed) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
  * @param {'ready' | 'absent' | 'legacy' | 'partial' | 'drift' | 'unreadable'} scenario
  * @param {{ manifest: string, values: Record<string, unknown> }} [installed]
  */
-function createNativeRedisStatusRun(profileId, scenario, installed) {
-  const target = redisTargetFromProfile(profileId);
-  const warm = profileId === 'dev' ? devWarmRun(true) : releaseWarmRun(true);
+function createNativeRedisStatusRun(scenario, installed) {
+  const target = redisTargetFromProfile('release');
+  const warm = releaseWarmRun(true);
   const bundle =
     scenario === 'ready' && installed
       ? nativeLiveBundle(target, installed)
@@ -964,23 +876,23 @@ test('parseInfraCliArgs rejects unknown commands, missing env, and positionals',
   assert.equal(parseInfraCliArgs(['bootstrap']).ok, false);
   assert.equal(parseInfraCliArgs(['plan']).ok, false);
   assert.equal(parseInfraCliArgs(['up']).ok, false);
-  assert.equal(parseInfraCliArgs(['plan', 'dev']).ok, false);
-  assert.equal(parseInfraCliArgs(['up', '--env', 'dev', '--services', 'none']).exitCode, 2);
-  assert.equal(parseInfraCliArgs(['plan', '--env', 'dev', 'extra']).ok, false);
-  assert.equal(parseInfraCliArgs(['status', '--env', 'dev', 'extra']).ok, false);
+  assert.equal(parseInfraCliArgs(['plan', 'release']).ok, false);
+  assert.equal(parseInfraCliArgs(['up', '--env', 'release', '--services', 'none']).exitCode, 2);
+  assert.equal(parseInfraCliArgs(['plan', '--env', 'release', 'extra']).ok, false);
+  assert.equal(parseInfraCliArgs(['status', '--env', 'release', 'extra']).ok, false);
   assert.equal(parseInfraCliArgs(['plan', '--env', 'staging']).ok, false);
 });
 
 test('parseInfraCliArgs rejects duplicate, conflicting, and invalid format flags', () => {
   assert.equal(
-    parseInfraCliArgs(['status', '--env', 'dev', '--env', 'release']).message,
+    parseInfraCliArgs(['status', '--env', 'release', '--env', 'release']).message,
     'duplicate option: --env',
   );
   assert.equal(
     parseInfraCliArgs([
       'status',
       '--env',
-      'dev',
+      'release',
       '--services',
       'core',
       '--services',
@@ -989,15 +901,15 @@ test('parseInfraCliArgs rejects duplicate, conflicting, and invalid format flags
     'duplicate option: --services',
   );
   assert.match(
-    parseInfraCliArgs(['status', '--env', 'dev', '--human', '--json']).message,
+    parseInfraCliArgs(['status', '--env', 'release', '--human', '--json']).message,
     /conflicting options/,
   );
   assert.equal(
-    parseInfraCliArgs(['status', '--env', 'dev', '--no-color']).message,
+    parseInfraCliArgs(['status', '--env', 'release', '--no-color']).message,
     '--no-color requires --human',
   );
   assert.equal(
-    parseInfraCliArgs(['status', '--env', 'dev', '--human', '--human']).ok,
+    parseInfraCliArgs(['status', '--env', 'release', '--human', '--human']).ok,
     false,
   );
   assert.equal(parseInfraCliArgs(['--help']).ok, true);
@@ -1020,12 +932,12 @@ test('default and explicit --json stdout stay equivalent', () => {
   const defaultOut = [];
   /** @type {string[]} */
   const jsonOut = [];
-  const argv = ['status', '--env', 'dev', '--services', 'none'];
+  const argv = ['status', '--env', 'release', '--services', 'none'];
   const io = (buffer) => ({
     write: (chunk) => buffer.push(chunk),
     writeError: () => {},
   });
-  const run = devWarmRun(false);
+  const run = releaseWarmRun(false);
   const baseline = runInfraCliArgv(argv, { io: io(defaultOut), run });
   const explicit = runInfraCliArgv([...argv, '--json'], { io: io(jsonOut), run });
   assert.equal(baseline.exitCode, 0);
@@ -1057,26 +969,9 @@ test('--help exits zero without runner', () => {
   assert.match(out.join(''), /legacy recovery status/);
 });
 
-test('human status for dev and release avoids ANSI on stdout', () => {
+test('human status avoids ANSI on stdout', () => {
   /** @type {string[]} */
   const out = [];
-  runInfraCliArgv(
-    ['status', '--env', 'dev', '--services', 'postgres', '--human'],
-    {
-      io: {
-        write: (chunk) => out.push(chunk),
-        writeError: () => {},
-      },
-      run: devWarmRun(false),
-    },
-  );
-  const devText = out.join('');
-  assert.match(devText, /env: dev/);
-  assert.match(devText, /cluster: ABSENT/);
-  // eslint-disable-next-line no-control-regex -- assert human status output is not colorized
-  assert.equal(/\x1b\[[0-9;]*m/.test(devText), false);
-
-  out.length = 0;
   runInfraCliArgv(
     ['status', '--env', 'release', '--services', 'postgres', '--human'],
     {
@@ -1100,7 +995,7 @@ test('human refusal uses formatter stdout without dispatch stderr', () => {
   /** @type {string[]} */
   const stderr = [];
   const human = runInfraCliArgv(
-    ['status', '--env', 'dev', '--services', 'gateway', '--human'],
+    ['status', '--env', 'release', '--services', 'bogus', '--human'],
     {
       io: {
         write: (chunk) => stdout.push(chunk),
@@ -1115,7 +1010,7 @@ test('human refusal uses formatter stdout without dispatch stderr', () => {
   stdout.length = 0;
   stderr.length = 0;
   const json = runInfraCliArgv(
-    ['status', '--env', 'dev', '--services', 'gateway'],
+    ['status', '--env', 'release', '--services', 'bogus'],
     {
       io: {
         write: (chunk) => stdout.push(chunk),
@@ -1133,7 +1028,7 @@ test('malformed args leave run and runner untouched', () => {
   const runCalls = [];
   const runnerCalls = [];
   const result = dispatchInfraCli(
-    parseInfraCliArgs(['status', '--env', 'dev', 'oops']),
+    parseInfraCliArgs(['status', '--env', 'release', 'oops']),
     {
       run: () => {
         runCalls.push(1);
@@ -1157,25 +1052,7 @@ test('status performs read-only kind and kubectl observation', () => {
   const run = (command, args) => {
     commands.push([command, args]);
     if (command === 'kind') {
-      return { ok: true, stdout: 'offscreen-dev\n' };
-    }
-    if (command === 'kubectl' && args.includes('config')) {
-      return { ok: true, stdout: kubectlConfigJson('dev', DEV_PORT) };
-    }
-    if (command === 'kubectl' && args.includes('offscreen-dev-system')) {
-      return {
-        ok: true,
-        stdout: JSON.stringify({
-          metadata: {
-            name: 'offscreen-dev-system',
-            uid: 'ns-uid',
-            labels: { 'offscreen.dev/owner': DEV_CLUSTER_OWNER },
-          },
-        }),
-      };
-    }
-    if (command === 'kubectl' && args.includes('offscreen-dev-postgres')) {
-      return { ok: true, stdout: '' };
+      return { ok: true, stdout: 'offscreen-release\n' };
     }
     if (command === 'kubectl' && args.includes('cluster.postgresql.cnpg.io')) {
       return { ok: true, stdout: '' };
@@ -1184,7 +1061,7 @@ test('status performs read-only kind and kubectl observation', () => {
   };
 
   const result = runInfraStatus({
-    profileId: 'dev',
+    profileId: 'release',
     services: 'postgres',
     run,
   });
@@ -1201,23 +1078,21 @@ test('status performs read-only kind and kubectl observation', () => {
 });
 
 test('legacy redis observe fixtures never report installed', () => {
-  for (const profileId of /** @type {const} */ (['dev', 'release'])) {
-    const legacyFixtures = {
-      deployment: redisDeploymentObject(profileId),
-      service: redisServiceObject(profileId),
-      configMap: redisConfigMapObject(profileId),
-    };
-    const mapped = observeSelectedServiceState(profileId, 'redis', {
-      run: buildRedisObserveRun(profileId, legacyFixtures),
-    });
-    assert.equal(mapped.state, 'not-ready');
-    assert.notEqual(mapped.state, 'installed');
-  }
+  const legacyFixtures = {
+    deployment: redisDeploymentObject(),
+    service: redisServiceObject(),
+    configMap: redisConfigMapObject(),
+  };
+  const mapped = observeSelectedServiceState('release', 'redis', {
+    run: buildRedisObserveRun(legacyFixtures),
+  });
+  assert.equal(mapped.state, 'not-ready');
+  assert.notEqual(mapped.state, 'installed');
 });
 
 test(
-  'redis status maps native readiness for dev and release',
-  { skip: !helmPinned || nativeInstalledByProfile.size < 2 },
+  'redis status maps native readiness',
+  { skip: !helmPinned },
   () => {
     const cases = /** @type {const} */ ([
       ['ready', 'installed'],
@@ -1227,50 +1102,26 @@ test(
       ['drift', 'not-ready'],
       ['unreadable', 'unreadable'],
     ]);
+    assert.ok(nativeInstalled);
 
-    for (const profileId of /** @type {const} */ (['dev', 'release'])) {
-      const installed = nativeInstalledByProfile.get(profileId);
-      assert.ok(installed);
-
-      for (const [scenario, expected] of cases) {
-        const { run } = createNativeRedisStatusRun(
-          profileId,
-          scenario,
-          scenario === 'ready' || scenario === 'drift' ? installed : undefined,
-        );
-        const mapped = observeSelectedServiceState(profileId, 'redis', { run });
-        assert.equal(
-          mapped.state,
-          expected,
-          `${profileId} ${scenario} should map to ${expected} (${mapped.detail ?? ''})`,
-        );
-        if (scenario === 'legacy' || scenario === 'partial') {
-          assert.notEqual(mapped.state, 'installed');
-          assert.notEqual(mapped.state, 'not-installed');
-        }
+    for (const [scenario, expected] of cases) {
+      const { run } = createNativeRedisStatusRun(
+        scenario,
+        scenario === 'ready' || scenario === 'drift'
+          ? nativeInstalled
+          : undefined,
+      );
+      const mapped = observeSelectedServiceState('release', 'redis', { run });
+      assert.equal(
+        mapped.state,
+        expected,
+        `${scenario} should map to ${expected} (${mapped.detail ?? ''})`,
+      );
+      if (scenario === 'legacy' || scenario === 'partial') {
+        assert.notEqual(mapped.state, 'installed');
+        assert.notEqual(mapped.state, 'not-installed');
       }
     }
-
-    const devReady = createNativeRedisStatusRun(
-      'dev',
-      'ready',
-      nativeInstalledByProfile.get('dev'),
-    );
-    const releaseReady = createNativeRedisStatusRun(
-      'release',
-      'ready',
-      nativeInstalledByProfile.get('release'),
-    );
-    assert.equal(
-      observeSelectedServiceState('dev', 'redis', { run: devReady.run }).state,
-      'installed',
-    );
-    assert.equal(
-      observeSelectedServiceState('release', 'redis', {
-        run: releaseReady.run,
-      }).state,
-      'installed',
-    );
   },
 );
 
@@ -1278,15 +1129,13 @@ test(
   'redis status path issues no helm install or kubectl apply/delete',
   { skip: !helmPinned },
   () => {
-    const installed = nativeInstalledByProfile.get('dev');
-    assert.ok(installed);
+    assert.ok(nativeInstalled);
     const { run, commands } = createNativeRedisStatusRun(
-      'dev',
       'ready',
-      installed,
+      nativeInstalled,
     );
     const result = runInfraStatus({
-      profileId: 'dev',
+      profileId: 'release',
       services: 'redis',
       run,
     });
@@ -1305,9 +1154,9 @@ test(
   'status reports redis absent through native inventory',
   { skip: !helmPinned },
   () => {
-    const { run } = createNativeRedisStatusRun('dev', 'absent');
+    const { run } = createNativeRedisStatusRun('absent');
     const result = runInfraStatus({
-      profileId: 'dev',
+      profileId: 'release',
       services: 'redis',
       run,
     });
@@ -1316,8 +1165,8 @@ test(
   },
 );
 
-test('object-storage status maps native installer states on dev and release', () => {
-  for (const profileId of ['dev', 'release']) {
+test('object-storage status maps native installer states', () => {
+  for (const profileId of ['release']) {
     const cases = [
       ['absent', 'not-installed', 'namespace absent'],
       ['native-noop', 'installed', 'native compatible'],
@@ -1694,7 +1543,7 @@ test('release gateway status uses class, deployment, service, and gateway readin
 });
 
 test('rabbitmq observer maps unreadable inventory to unreadable service state', () => {
-  for (const profileId of ['dev', 'release']) {
+  for (const profileId of ['release']) {
     assert.equal(
       observeSelectedServiceState(profileId, 'rabbitmq', {
         run: () => ({ ok: false, stdout: '', stderr: 'Forbidden' }),
@@ -1705,12 +1554,11 @@ test('rabbitmq observer maps unreadable inventory to unreadable service state', 
 });
 
 
-test('observeSelectedServiceState routes observability on both profiles', () => {
-  for (const profileId of ['dev', 'release']) {
+test('observeSelectedServiceState routes observability', () => {
+  for (const profileId of ['release']) {
     const observed = observeSelectedServiceState(profileId, 'observability', {
       run: () => ({ ok: false, stdout: '', stderr: 'missing target' }),
     });
-    assert.notEqual(observed.state, 'unsupported');
     assert.equal(observed.state, 'unreadable');
   }
   assert.equal(
@@ -1764,7 +1612,7 @@ function stubInfraCliEnv() {
 }
 
 for (const command of ['up', 'plan']) {
-  for (const profileId of ['dev', 'release']) {
+  for (const profileId of ['release']) {
     for (const services of SERVICE_MATRIX) {
       test(`INFRA-E2-B1a T03 parse rejects ${command} ${profileId} ${services}`, () => {
         const parsed = parseInfraCliArgs([
@@ -1782,7 +1630,7 @@ for (const command of ['up', 'plan']) {
 }
 
 for (const command of ['up', 'plan']) {
-  for (const profileId of ['dev', 'release']) {
+  for (const profileId of ['release']) {
     for (const services of SERVICE_MATRIX) {
       test(`INFRA-E2-B1a T03 runInfraCliArgv rejects ${command} ${profileId} ${services}`, () => {
         let runCalls = 0;
@@ -1814,7 +1662,7 @@ for (const command of ['up', 'plan', 'bogus']) {
     let runCalls = 0;
     let runnerCalls = 0;
     const result = dispatchInfraCli(
-      { ok: true, command, profileId: 'dev', services: 'none' },
+      { ok: true, command, profileId: 'release', services: 'none' },
       {
         run: () => {
           runCalls += 1;
@@ -1841,7 +1689,7 @@ test('INFRA-E2-B1a T03 removed ensure exports stay absent', async () => {
 });
 
 for (const argvSuffix of [
-  ['up', '--env', 'dev', '--services', 'none'],
+  ['up', '--env', 'release', '--services', 'none'],
   ['plan', '--env', 'release', '--services', 'core'],
 ]) {
   test(`INFRA-E2-B1a T03 direct executable rejects ${argvSuffix[0]}`, () => {

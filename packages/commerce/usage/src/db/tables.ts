@@ -10,6 +10,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -44,6 +45,7 @@ export const usageLane = pgTable(
     id: id(),
     issuer: text('issuer').notNull(),
     billingNamespace: text('billing_namespace').notNull(),
+    transport: text('transport').notNull(),
     mode: text('mode').notNull(),
     revision: revision('revision').notNull(),
     lastResumeRevision: revision('last_resume_revision').notNull(),
@@ -58,8 +60,17 @@ export const usageLane = pgTable(
     check('usage_lane_issuer_check', textBytes('issuer', 256)),
     check('usage_lane_namespace_check', textBytes('billing_namespace', 256)),
     check(
+      'usage_lane_transport_check',
+      inList('transport', ['scripted', 'live']),
+    ),
+    check(
       'usage_lane_mode_check',
-      inList('mode', ['disabled', 'synthetic_only']),
+      inList('mode', ['disabled', 'synthetic_only', 'live_enabled']),
+    ),
+    check(
+      'usage_lane_transport_mode_check',
+      sql`(${t.transport} = 'scripted' and ${t.mode} in ('disabled', 'synthetic_only'))
+        or (${t.transport} = 'live' and ${t.mode} in ('disabled', 'live_enabled'))`,
     ),
     check('usage_lane_revision_check', sql`${t.revision} > 0`),
     check(
@@ -155,6 +166,15 @@ export const usageOperation = pgTable(
     closedToNewAt: ts('closed_to_new_at'),
     closeReason: text('close_reason'),
     closeDigest: text('close_digest'),
+    /** Write-once Durable Run binding; all five columns are null or all are set. */
+    runBindingVersion: smallint('run_binding_version'),
+    runNamespace: text('run_namespace'),
+    runWorkflowId: text('run_workflow_id'),
+    runId: text('run_id'),
+    runBoundAt: ts('run_bound_at'),
+    livePermissionId: uuid('live_permission_id'),
+    livePermissionDigest: text('live_permission_digest'),
+    liveMissionKey: text('live_mission_key'),
   },
   (t) => [
     unique('usage_operation_task_unique').on(t.taskNamespace, t.taskId),
@@ -216,6 +236,14 @@ export const usageOperation = pgTable(
         or (${t.closedToNewAt} is not null and ${t.closeReason} is not null and ${t.closeDigest} is not null)`,
     ),
     check(
+      'usage_operation_run_binding_shape_check',
+      sql`(${t.runBindingVersion} is null and ${t.runNamespace} is null and ${t.runWorkflowId} is null and ${t.runId} is null and ${t.runBoundAt} is null)
+        or (${t.runBindingVersion} = 1 and ${t.runBoundAt} is not null
+          and ${t.runNamespace} is not null and octet_length(${t.runNamespace}) between 1 and 256
+          and ${t.runWorkflowId} is not null and octet_length(${t.runWorkflowId}) between 1 and 256
+          and ${t.runId} is not null and octet_length(${t.runId}) between 1 and 256)`,
+    ),
+    check(
       'usage_operation_close_reason_check',
       sql`${t.closeReason} is null or octet_length(${t.closeReason}) between 1 and 1024`,
     ),
@@ -223,6 +251,22 @@ export const usageOperation = pgTable(
       'usage_operation_close_digest_check',
       sql`${t.closeDigest} is null or ${t.closeDigest} ~ '^[0-9a-f]{64}$'`,
     ),
+    check(
+      'usage_operation_live_permission_digest_check',
+      sql`${t.livePermissionDigest} is null or ${t.livePermissionDigest} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'usage_operation_live_mission_key_check',
+      sql`${t.liveMissionKey} is null or octet_length(${t.liveMissionKey}) between 1 and 128`,
+    ),
+    check(
+      'usage_operation_live_permission_shape_check',
+      sql`(${t.livePermissionId} is null and ${t.livePermissionDigest} is null and ${t.liveMissionKey} is null)
+        or (${t.livePermissionId} is not null and ${t.livePermissionDigest} is not null and ${t.liveMissionKey} is not null)`,
+    ),
+    uniqueIndex('usage_operation_live_permission_purpose_unique')
+      .on(t.livePermissionId, t.purpose)
+      .where(sql`${t.livePermissionId} is not null`),
   ],
 );
 

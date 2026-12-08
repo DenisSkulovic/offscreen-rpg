@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { runPlatformCommand } from '../common/commands.mjs';
 import { readPlatformProfile } from '../common/profile.mjs';
@@ -23,10 +22,7 @@ import {
 } from './inventory.mjs';
 import {
   ARTIFACT_HISTORY_ROWS,
-  E2_INTERMEDIATE_ROWS,
   HISTORY_ROLES,
-  lookupArtifactHistoryRow,
-  lookupE2IntermediateRow,
 } from './artifact-history.mjs';
 import { readPending } from './custody.mjs';
 import {
@@ -34,7 +30,6 @@ import {
   loadObservabilityVariants,
   loadOperationalArtifactSet,
 } from './artifacts.mjs';
-import { readDevKubeletTrust } from './kubelet-trust.mjs';
 import { isValidPhasePrefix } from './receipt.mjs';
 
 const IGNORED_OBJECT_KEYS = new Set([
@@ -359,66 +354,8 @@ function expectedHelmChartRef(release) {
  * @param {object} snapshot
  * @param {ReturnType<typeof loadArtifacts>} artifacts
  */
-/**
- * Dev collector revision 2 keeps the superseded revision-1 Secret beside the deployed revision.
- *
- * @param {object} snapshot
- * @param {ReturnType<typeof loadArtifacts>} artifacts
- */
-function upgradedDevCollectorRetention(snapshot, artifacts) {
-  if (artifacts.profile?.id !== 'dev') {
-    return { mode: 'none' };
-  }
-  const release = (snapshot.helmReleases ?? []).find((row) => row.name === 'obs-collector');
-  if (String(release?.revision) !== '2' || release?.status !== 'deployed') {
-    return { mode: 'none' };
-  }
-  const history = snapshot.helmHistory?.['obs-collector'];
-  if (
-    !Array.isArray(history) ||
-    history.length !== 2 ||
-    String(history[0]?.revision) !== '1' ||
-    history[0]?.status !== 'superseded' ||
-    String(history[1]?.revision) !== '2' ||
-    history[1]?.status !== 'deployed'
-  ) {
-    return { mode: 'reject', detail: 'helm-storage-history' };
-  }
-  return {
-    mode: 'retain',
-    retained: 'sh.helm.release.v1.obs-collector.v1',
-    deployed: 'sh.helm.release.v1.obs-collector.v2',
-  };
-}
-
-/**
- * @param {object} object
- * @param {string | undefined} namespace
- * @param {string} releaseName
- * @param {string} revision
- * @param {string} status
- */
-function helmStorageMetadataMatches(object, namespace, releaseName, revision, status) {
-  const labels = object.metadata?.labels ?? {};
-  return (
-    object.metadata?.namespace === namespace &&
-    typeof object.metadata?.uid === 'string' &&
-    !isTerminating(object.metadata) &&
-    object.type === 'helm.sh/release.v1' &&
-    (object.dataKeys ?? []).includes('release') &&
-    labels.owner === 'helm' &&
-    labels.name === releaseName &&
-    String(labels.version) === revision &&
-    labels.status === status
-  );
-}
-
 function verifyHelmStorageBijection(snapshot, artifacts) {
   const namespace = artifacts.profile?.namespaces?.observability;
-  const retention = upgradedDevCollectorRetention(snapshot, artifacts);
-  if (retention.mode === 'reject') {
-    return { ok: false, detail: retention.detail };
-  }
   const expected = new Map();
   for (const row of snapshot.helmReleases ?? []) {
     const revision = Number.parseInt(String(row.revision), 10);
@@ -426,9 +363,6 @@ function verifyHelmStorageBijection(snapshot, artifacts) {
       return { ok: false, detail: 'helm-storage-revision' };
     }
     expected.set(row.name, `sh.helm.release.v1.${row.name}.v${revision}`);
-  }
-  if (retention.mode === 'retain') {
-    expected.set('obs-collector-retained', retention.retained);
   }
   const observed = new Set();
   for (const object of Object.values(snapshot.objects ?? {})) {
@@ -452,16 +386,6 @@ function verifyHelmStorageBijection(snapshot, artifacts) {
     if (!(object.dataKeys ?? []).includes('release')) {
       return { ok: false, detail: 'helm-storage-data-keys' };
     }
-    if (retention.mode === 'retain' && name === retention.retained) {
-      if (!helmStorageMetadataMatches(object, namespace, 'obs-collector', '1', 'superseded')) {
-        return { ok: false, detail: 'helm-storage-metadata' };
-      }
-    }
-    if (retention.mode === 'retain' && name === retention.deployed) {
-      if (!helmStorageMetadataMatches(object, namespace, 'obs-collector', '2', 'deployed')) {
-        return { ok: false, detail: 'helm-storage-metadata' };
-      }
-    }
     observed.add(name);
   }
   for (const [release, secretName] of expected) {
@@ -480,11 +404,8 @@ function verifyHelmStorageBijection(snapshot, artifacts) {
 /**
  * @param {object} snapshot
  * @param {ReturnType<typeof loadArtifacts>} artifacts
- * @param {{ collectorVariant?: 'desired' | 'predecessor' | 'upgraded', predecessorArtifacts?: ReturnType<typeof loadArtifacts> | null }} [variant]
  */
-function verifyHelmRevisionMatrix(snapshot, artifacts, variant = {}) {
-  const collectorVariant = variant.collectorVariant ?? 'desired';
-  const predecessorArtifacts = variant.predecessorArtifacts ?? null;
+function verifyHelmRevisionMatrix(snapshot, artifacts) {
   const releases = snapshot.helmReleases ?? [];
   const history = snapshot.helmHistory ?? {};
   const manifests = snapshot.helmManifests ?? {};
@@ -547,37 +468,11 @@ function verifyHelmRevisionMatrix(snapshot, artifacts, variant = {}) {
       return { ok: false, detail: `helm-manifest-revision-${row.name}` };
     }
 
-    const role = descriptor.role;
-    if (role === 'collector') {
-      const revision = Number.parseInt(String(row.revision), 10);
-      const collectorDescriptor =
-        collectorVariant === 'predecessor'
-          ? artifacts.releases.find((entry) => entry.role === 'collector')
-          : descriptor;
-      const expectedDocs = collectorDescriptor?.documents ?? [];
-      if (!collectorDocumentsEqual(manifest.documents, expectedDocs)) {
+    if (descriptor.role === 'collector') {
+      if (!collectorDocumentsEqual(manifest.documents, descriptor.documents)) {
         return { ok: false, detail: 'collector-manifest' };
       }
-      if (revision === 2) {
-        if (!Array.isArray(manifest.previousDocuments)) {
-          return { ok: false, detail: 'collector-previous-manifest' };
-        }
-        const base =
-          predecessorArtifacts?.releases.find(
-            (entry) => entry.role === 'collector',
-          ) ?? artifacts.releases.find((entry) => entry.role === 'collector');
-        if (!base) {
-          return { ok: false, detail: 'collector-base-missing' };
-        }
-        if (
-          !collectorDocumentsEqual(manifest.previousDocuments, base.documents)
-        ) {
-          return { ok: false, detail: 'collector-previous-manifest' };
-        }
-        if (rows.length !== 2 || rows[0].status !== 'superseded') {
-          return { ok: false, detail: 'collector-history-shape' };
-        }
-      } else if (rows.length !== 1) {
+      if (rows.length !== 1) {
         return { ok: false, detail: `helm-history-length-${row.name}` };
       }
     } else if (
@@ -924,9 +819,8 @@ function findUnknownEnumerated(objects, artifacts) {
 /**
  * @param {object} snapshot
  * @param {ReturnType<typeof loadArtifacts>} artifacts
- * @param {{ collectorVariant?: 'desired' | 'predecessor' | 'upgraded', predecessorArtifacts?: ReturnType<typeof loadArtifacts> | null }} [options]
  */
-function assessShape(snapshot, artifacts, options = {}) {
+function assessShape(snapshot, artifacts) {
   if (snapshot.namespace?.absent) {
     return {
       ok: false,
@@ -955,10 +849,7 @@ function assessShape(snapshot, artifacts, options = {}) {
   if (!direct.ok) {
     return direct;
   }
-  const helmRevision = verifyHelmRevisionMatrix(snapshot, artifacts, {
-    collectorVariant: options.collectorVariant,
-    predecessorArtifacts: options.predecessorArtifacts,
-  });
+  const helmRevision = verifyHelmRevisionMatrix(snapshot, artifacts);
   if (!helmRevision.ok) {
     return {
       ok: false,
@@ -1062,10 +953,7 @@ function historyFail(detail) {
  * @param {object} row
  */
 export function resolveHistoryDescriptors(artifactSet, row) {
-  if (
-    !ARTIFACT_HISTORY_ROWS.includes(row) &&
-    !E2_INTERMEDIATE_ROWS.includes(row)
-  ) {
+  if (!ARTIFACT_HISTORY_ROWS.includes(row)) {
     return historyFail('history-row-unknown');
   }
   const bundles = new Map();
@@ -1108,19 +996,6 @@ export function resolveHistoryDescriptors(artifactSet, row) {
     return historyFail('history-namespace');
   }
   return { ok: true, roles, namespace };
-}
-
-/**
- * Select the explicit frozen row: a final row (`phase` null) or the exact
- * non-public intermediate row of an original history ID.
- * @param {string} profileId
- * @param {string} historyId
- * @param {string | null} [phase]
- */
-export function resolveHistoryRow(profileId, historyId, phase = null) {
-  return phase === null || phase === undefined
-    ? lookupArtifactHistoryRow(profileId, historyId)
-    : lookupE2IntermediateRow(historyId, phase);
 }
 
 /**
@@ -1648,10 +1523,8 @@ function detectLegacyOrphans(snapshot) {
 /**
  * @param {object} snapshot
  * @param {ReturnType<typeof loadArtifacts>} desired
- * @param {{ predecessorArtifacts?: ReturnType<typeof loadArtifacts> | null }} [options]
  */
-export function classifyInventory(snapshot, desired, options = {}) {
-  const predecessorArtifacts = options.predecessorArtifacts ?? null;
+export function classifyInventory(snapshot, desired) {
   const pendingFlag = snapshot.pending === true;
 
   if (Array.isArray(snapshot.legacy) && snapshot.legacy.length > 0) {
@@ -1711,30 +1584,7 @@ export function classifyInventory(snapshot, desired, options = {}) {
     };
   }
 
-  let ready = assessShape(snapshot, desired, {
-    collectorVariant: 'desired',
-    predecessorArtifacts,
-  });
-  if (
-    !ready.ok &&
-    predecessorArtifacts &&
-    desired.profile?.id === 'dev' &&
-    (ready.detail?.startsWith('collector') ||
-      ready.detail?.includes('obs-collector'))
-  ) {
-    const predecessorShape = assessShape(snapshot, predecessorArtifacts, {
-      collectorVariant: 'predecessor',
-      predecessorArtifacts,
-    });
-    if (predecessorShape.ok) {
-      return {
-        state: 'not-ready',
-        reasonCode: 'upgrade-required',
-        pending: pendingFlag,
-        detail: 'upgrade-required',
-      };
-    }
-  }
+  const ready = assessShape(snapshot, desired);
 
   if (!ready.ok) {
     return {
@@ -1768,8 +1618,7 @@ export function classifyInventory(snapshot, desired, options = {}) {
  * @param {{
  *   identity: { tuple?: { targetNamespaceUid?: string | null } },
  *   custody: { assertOwnPending: () => object },
- *   predecessorArtifacts?: ReturnType<typeof loadArtifacts> | null,
- *   expectedOperation: 'ensure' | 'upgrade' | 'persistence' | 'outage',
+ *   expectedOperation: 'ensure',
  *   expectedRevision: number,
  * }} params
  */
@@ -1800,14 +1649,7 @@ export function verifyOwnedFinalShape(snapshot, desired, params) {
       detail: 'namespace-uid-mismatch',
     };
   }
-  const variant =
-    params.expectedOperation === 'upgrade' || params.expectedRevision === 2
-      ? 'upgraded'
-      : 'desired';
-  const shape = assessShape(snapshot, desired, {
-    collectorVariant: variant,
-    predecessorArtifacts: params.predecessorArtifacts ?? null,
-  });
+  const shape = assessShape(snapshot, desired);
   if (!shape.ok) {
     return {
       ok: false,
@@ -1882,15 +1724,8 @@ export function verifyOwnedEnsurePrefix(snapshot, desired, params) {
       return { ok: false, detail: `unexpected-helm-${release.name}` };
     }
   }
-  // The historical subset shape describes E1 only. The exact E2 shape is
-  // verified by verifyOwnedHistoryShape at finalization, never here.
-  if (
-    completedReleasePhases.length === EXPECTED_HELM_RELEASES.length &&
-    desired.artifactId !== 'dev-e2'
-  ) {
-    const subset = assessShape(snapshot, desired, {
-      collectorVariant: 'desired',
-    });
+  if (completedReleasePhases.length === EXPECTED_HELM_RELEASES.length) {
+    const subset = assessShape(snapshot, desired);
     if (!subset.ok) {
       return { ok: false, detail: subset.detail ?? 'shape-refused' };
     }
@@ -1898,107 +1733,10 @@ export function verifyOwnedEnsurePrefix(snapshot, desired, params) {
   return { ok: true, detail: 'owned-ensure-prefix' };
 }
 
-/**
- * @param {object} snapshot
- * @param {ReturnType<typeof loadArtifacts>} desired
- * @param {{
- *   identity: { tuple?: { targetNamespaceUid?: string | null } },
- *   custody: { assertOwnPending: () => object },
- *   predecessorArtifacts?: ReturnType<typeof loadArtifacts> | null,
- *   expectedRevision: number,
- *   baseline: { tempoUid: string, generation: number },
- * }} params
- */
-export function verifyOwnedTempoDown(snapshot, desired, params) {
-  if (typeof params.custody?.assertOwnPending !== 'function') {
-    return { ok: false, configRevision: null, detail: 'missing-custody' };
-  }
-  params.custody.assertOwnPending();
-  if (
-    !pendingAdmitsPublicReadyOrAbsent(snapshot) ||
-    snapshot.pending !== true
-  ) {
-    return {
-      ok: false,
-      configRevision: null,
-      detail: 'owned-pending-required',
-    };
-  }
-  const tempo = snapshot.objects?.['StatefulSet/obs-tempo'];
-  if (!tempo || tempo.metadata?.uid !== params.baseline.tempoUid) {
-    return { ok: false, configRevision: null, detail: 'tempo-uid' };
-  }
-  if (tempo.metadata?.generation !== params.baseline.generation + 1) {
-    return { ok: false, configRevision: null, detail: 'tempo-generation' };
-  }
-  if (tempo.spec?.replicas !== 0) {
-    return { ok: false, configRevision: null, detail: 'tempo-replicas' };
-  }
-  const observed = tempo.status?.observedGeneration;
-  if (
-    observed == null ||
-    Number(observed) < Number(tempo.metadata.generation)
-  ) {
-    return {
-      ok: false,
-      configRevision: null,
-      detail: 'tempo-observed-generation',
-    };
-  }
-  for (const object of Object.values(snapshot.objects ?? {})) {
-    if (
-      object.kind === 'Pod' &&
-      object.metadata?.ownerReferences?.some(
-        (ref) => ref.kind === 'StatefulSet' && ref.name === 'obs-tempo',
-      ) &&
-      !isTerminating(object.metadata)
-    ) {
-      return { ok: false, configRevision: null, detail: 'tempo-pod-active' };
-    }
-  }
-  const collector = snapshot.helmReleases?.find(
-    (row) => row.name === 'obs-collector',
-  );
-  const revision = collector
-    ? Number.parseInt(String(collector.revision), 10)
-    : null;
-  if (revision !== params.expectedRevision) {
-    return { ok: false, configRevision: revision, detail: 'revision-mismatch' };
-  }
-  return { ok: true, configRevision: revision, detail: 'owned-tempo-down' };
-}
-
 // ---------------------------------------------------------------------------
 // OBS-E2-09 T03: operational classification, owned history phases and the
 // operational observation facade. Legacy E1 functions above keep semantics.
 // ---------------------------------------------------------------------------
-
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(value ?? null);
-}
-
-/**
- * Deterministic digest of one bundle's exact rendered release-manifest set:
- * ordered roles, documents sorted by identity, canonical JSON, no credentials.
- * @param {{ releases?: any[] }} bundle
- */
-export function manifestSetSha256(bundle) {
-  const projection = HISTORY_ROLES.map((role) => {
-    const release = (bundle?.releases ?? []).find((r) => r.role === role);
-    const documents = [...(release?.documents ?? [])]
-      .map((doc) => canonicalJson(doc))
-      .sort();
-    return { role, name: release?.name ?? null, documents };
-  });
-  return createHash('sha256').update(canonicalJson(projection)).digest('hex');
-}
 
 const STRUCTURAL_REASON_ABSENT_NAMESPACE = 'namespace-owner-label';
 
@@ -2099,17 +1837,6 @@ export function classifyOperationalInventory(snapshot, artifactSet) {
   const row = matched[0];
   const artifacts = bundles.find((b) => b.artifactId === row.artifactId) ?? null;
   const identity = { artifactId: row.artifactId, historyId: row.id, artifacts };
-  if (row.artifactId === 'dev-e1-base') {
-    return base('not-ready', 'upgrade-required', 'upgrade-required', {
-      ...identity,
-    });
-  }
-  if (row.artifactId === 'dev-e1-developer') {
-    return base('not-ready', 'upgrade-required', 'upgrade-required', {
-      ...identity,
-      structuralReady: true,
-    });
-  }
   const desiredConverged =
     artifactSet.desired != null &&
     artifactSet.desired.artifactId === row.artifactId;
@@ -2124,181 +1851,14 @@ export function classifyOperationalInventory(snapshot, artifactSet) {
   });
 }
 
-const UPGRADE_PHASE_MATRIX = Object.freeze([
-  ['prometheus-intent', 'original', null],
-  ['prometheus-intent', 'original', 'prometheus-intent'],
-  ['grafana-intent', 'original', 'grafana-intent'],
-  ['grafana-intent', 'e2-from', null],
-  ['final-verification', 'e2-from', null],
-]);
-const ORIGINAL_HISTORY_IDS = Object.freeze(['developer-fresh', 'developer-upgraded']);
-const E2_FROM_HISTORY_IDS = Object.freeze([
-  'e2-from-developer-fresh',
-  'e2-from-developer-upgraded',
-]);
-
-/**
- * Internal owned verifier (H04). Requires the actual active exclusive
- * custody handle; never a public admission and never authority acquisition.
- * @param {object | null | undefined} snapshot
- * @param {{ desired?: any, admissible?: any[] } | null} artifactSet
- * @param {{
- *   custody: { assertOwnPending: () => any },
- *   historyId: string,
- *   operationId: string,
- *   phase: string | null,
- *   namespaceUid: string,
- *   expectedOperation: 'upgrade-e2' | 'ensure',
- *   pendingPhase: string,
- * }} params
- */
-export function verifyOwnedHistoryShape(snapshot, artifactSet, params) {
-  const refuse = (detail) => ({ ok: false, detail });
-  if (snapshot == null) return refuse('missing-snapshot');
-  if (typeof params?.custody?.assertOwnPending !== 'function') {
-    return refuse('missing-custody');
-  }
-  /** @type {any} */
-  let record;
-  try {
-    record = params.custody.assertOwnPending();
-  } catch {
-    return refuse('custody-refused');
-  }
-  if (record == null || typeof record !== 'object' || Array.isArray(record)) {
-    return refuse('custody-record-invalid');
-  }
-  const { expectedOperation, pendingPhase, historyId, operationId } = params;
-  const phase = params.phase ?? null;
-  if (expectedOperation !== 'upgrade-e2' && expectedOperation !== 'ensure') {
-    return refuse('operation-unsupported');
-  }
-  if (typeof operationId !== 'string' || operationId.length === 0) {
-    return refuse('operation-id-missing');
-  }
-  if (typeof params.namespaceUid !== 'string' || params.namespaceUid.length === 0) {
-    return refuse('namespace-uid-missing');
-  }
-  if (record.schema !== 2) return refuse('record-schema');
-  if (record.operation !== expectedOperation) return refuse('operation-mismatch');
-  if (record.operationId !== operationId) return refuse('operation-id-mismatch');
-  if (typeof pendingPhase !== 'string' || record.phase !== pendingPhase) {
-    return refuse('phase-mismatch');
-  }
-  if (record.tuple?.targetNamespaceUid !== params.namespaceUid) {
-    return refuse('namespace-uid-mismatch');
-  }
-  const snapshotUid =
-    snapshot.namespace?.uid ?? snapshot.namespace?.object?.metadata?.uid;
-  if (snapshotUid !== params.namespaceUid) {
-    return refuse('snapshot-namespace-uid-mismatch');
-  }
-  if (snapshot.pending !== true || snapshot.pendingValid !== true) {
-    return refuse('owned-pending-required');
-  }
-  if (phase !== null && phase !== pendingPhase) {
-    return refuse('phase-pending-mismatch');
-  }
-  const target = artifactSet?.desired;
-  if (target == null || target.artifactId !== 'dev-e2') {
-    return refuse('e2-desired-unavailable');
-  }
-  const contextName = target.profile?.contextName;
-  if (
-    typeof contextName !== 'string' ||
-    record.context !== contextName ||
-    record.tuple?.profileId !== 'dev' ||
-    snapshot.profileId !== 'dev'
-  ) {
-    return refuse('context-mismatch');
-  }
-  if (typeof historyId !== 'string') return refuse('history-id-missing');
-
-  /** @type {object | undefined} */
-  let row;
-  if (expectedOperation === 'ensure') {
-    if (
-      pendingPhase !== 'obs-grafana' ||
-      historyId !== 'e2-fresh' ||
-      phase !== null
-    ) {
-      return refuse('phase-shape-pair');
-    }
-    if (
-      record.details == null ||
-      typeof record.details !== 'object' ||
-      Object.keys(record.details).length !== 0
-    ) {
-      return refuse('ensure-details');
-    }
-    try {
-      row = resolveHistoryRow('dev', historyId, null);
-    } catch {
-      return refuse('history-row-unknown');
-    }
-  } else {
-    const kind = ORIGINAL_HISTORY_IDS.includes(historyId)
-      ? 'original'
-      : E2_FROM_HISTORY_IDS.includes(historyId)
-        ? 'e2-from'
-        : null;
-    const permitted = UPGRADE_PHASE_MATRIX.some(
-      ([pending, k, p]) => pending === pendingPhase && k === kind && p === phase,
-    );
-    if (!permitted) return refuse('phase-shape-pair');
-    const originalId =
-      kind === 'original' ? historyId : historyId.slice('e2-from-'.length);
-    try {
-      row = resolveHistoryRow('dev', historyId, phase);
-    } catch {
-      return refuse('history-row-unknown');
-    }
-    const predecessor = (artifactSet.admissible ?? []).find(
-      (b) => b.artifactId === 'dev-e1-developer',
-    );
-    if (!predecessor) return refuse('predecessor-unavailable');
-    const original = ARTIFACT_HISTORY_ROWS.find((r) => r.id === originalId);
-    const details = record.details;
-    if (details == null || typeof details !== 'object') {
-      return refuse('upgrade-details');
-    }
-    const expectedDetails = {
-      predecessorId: 'dev-e1-developer',
-      predecessorHistoryId: originalId,
-      targetId: 'dev-e2',
-      predecessorManifestSetSha256: manifestSetSha256(predecessor),
-      targetManifestSetSha256: manifestSetSha256(target),
-      kubeletTrustBindingSha256: target.kubeletTrustBindingSha256,
-      originalCollectorRevision: original.releases.collector.length,
-      originalPrometheusRevision: 1,
-      originalGrafanaRevision: 1,
-      targetPrometheusRevision: 2,
-      targetGrafanaRevision: 2,
-    };
-    for (const [name, value] of Object.entries(expectedDetails)) {
-      if (details[name] !== value) return refuse(`details-${name}`);
-    }
-  }
-  const shape = assessHistoryShape(snapshot, artifactSet, row);
-  if (!shape.ok) return refuse(shape.detail ?? 'shape-refused');
-  return {
-    ok: true,
-    detail: 'owned-history-shape',
-    artifactId: row.artifactId ?? null,
-    historyId,
-    phase,
-  };
-}
-
 const OBSERVATION_START_BUDGET_MS =
   OBSERVABILITY_ARTIFACT_BUDGET_MS + PREFLIGHT_BUDGET_MS + 10_000 + 30_000;
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{
  *   identity?: ReturnType<typeof captureIdentity>,
  *   artifacts?: ReturnType<typeof loadArtifacts>,
- *   predecessorArtifacts?: ReturnType<typeof loadArtifacts> | null,
  *   run?: typeof runPlatformCommand,
  *   now?: () => number,
  *   deadline?: number,
@@ -2332,18 +1892,15 @@ export function observeObservability(profileId, deps = {}) {
   try {
     const profile = readPlatformProfile(profileId);
     let artifacts = deps.artifacts;
-    let predecessorArtifacts = deps.predecessorArtifacts ?? null;
 
     if (artifacts == null) {
       if (now() + OBSERVABILITY_ARTIFACT_BUDGET_MS > effectiveDeadline) {
         throw new Error('unreadable: deadline');
       }
-      const variants = loadObservabilityVariants(profileId, {
+      artifacts = loadObservabilityVariants(profileId, {
         run,
         verifyArchive: deps.verifyArchive !== false,
-      });
-      artifacts = variants.desired;
-      predecessorArtifacts = variants.predecessor;
+      }).desired;
     }
 
     if (ownsIdentity) {
@@ -2402,9 +1959,7 @@ export function observeObservability(profileId, deps = {}) {
       throw new Error(`unreadable: ${recheck.reason ?? 'identity-changed'}`);
     }
 
-    const classified = classifyInventory(snapshot, artifacts, {
-      predecessorArtifacts,
-    });
+    const classified = classifyInventory(snapshot, artifacts);
 
     if (ownsIdentity) {
       if (now() >= effectiveDeadline) {
@@ -2441,13 +1996,11 @@ export function observeObservability(profileId, deps = {}) {
  * Operational observation: one identity-bound bounded observation plus
  * recheck, classified against the exact admissible artifact set. Never
  * re-resolves desired afterwards; legacy observeObservability is unchanged.
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{
  *   identity?: ReturnType<typeof captureIdentity>,
  *   artifactSet?: ReturnType<typeof loadOperationalArtifactSet>,
- *   readKubeletTrust?: (identity: any) => unknown,
  *   run?: typeof runPlatformCommand,
- *   trustRun?: (...args: any[]) => any,
  *   now?: () => number,
  *   deadline?: number,
  *   readPending?: (contextName: string) => { pending: boolean, valid: boolean },
@@ -2502,24 +2055,9 @@ export function observeOperationalObservability(profileId, deps = {}) {
       if (now() + OBSERVABILITY_ARTIFACT_BUDGET_MS > effectiveDeadline) {
         throw new Error('unreadable: deadline');
       }
-      const trustReader =
-        profileId === 'dev'
-          ? () =>
-              deps.readKubeletTrust
-                ? deps.readKubeletTrust(identity)
-                : readDevKubeletTrust(identity, {
-                    ...(deps.trustRun ? { run: deps.trustRun } : {}),
-                    now,
-                    deadline: Math.min(
-                      now() + PREFLIGHT_BUDGET_MS,
-                      effectiveDeadline,
-                    ),
-                  })
-          : undefined;
       artifactSet = loadOperationalArtifactSet(profileId, {
         run,
         verifyArchive: deps.verifyArchive !== false,
-        ...(trustReader ? { readKubeletTrust: trustReader } : {}),
       });
     }
     const inventoryArtifacts =
@@ -2538,7 +2076,6 @@ export function observeOperationalObservability(profileId, deps = {}) {
       now,
       deadline: inventoryDeadline,
       stateRoot: deps.stateRoot,
-      staticInventory: artifactSet.staticInventory ?? undefined,
       readPending:
         deps.readPending ??
         ((contextName) =>

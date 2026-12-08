@@ -12,7 +12,6 @@ import {
 import { TURN03_MANDATORY_GATE_IDS } from './turn03/report.mjs';
 import { runTurn03ColdTrace } from './turn03/run.mjs';
 
-export const DEV_CONTEXT_NAME = 'kind-offscreen-dev';
 export const KNOWN_MIGRATION_JOB = 'game-migrate';
 export const INSTALL_SCRIPT = 'install.sh';
 export const BUILD_RELEASE_IMAGES_SCRIPT = join(
@@ -189,12 +188,6 @@ export function readActiveKubeContext(options = {}) {
 export function classifyForeignKubeContext(contextName) {
   if (contextName == null || contextName.length === 0) {
     return { foreign: true, reason: 'kubectl current-context is unset' };
-  }
-  if (contextName === DEV_CONTEXT_NAME) {
-    return {
-      foreign: true,
-      reason: `refusing dev cluster context ${DEV_CONTEXT_NAME}; release acceptance uses ${CONTEXT_NAME} only`,
-    };
   }
   if (contextName !== CONTEXT_NAME) {
     return {
@@ -397,16 +390,6 @@ export async function runReleaseAcceptancePreflightSmoke(options = {}) {
     );
   }
 
-  const planText = [
-    `context=${CONTEXT_NAME}`,
-    `cluster=${CLUSTER_NAME}`,
-    `images=${JSON.stringify({ ...RELEASE_IMAGES, pinFile: pins })}`,
-    ...plannedCommands,
-  ].join('\n');
-
-  const mentionsDevTilt =
-    /tilt\s+down|stop\s+dev\s+tilt|kind-offscreen-dev/i.test(planText);
-
   let installSpawned = false;
   if (authorizeMutating && !readOnlyRefusal) {
     const installPath = join(repoRoot, 'infra/environments/release/install.sh');
@@ -433,7 +416,6 @@ export async function runReleaseAcceptancePreflightSmoke(options = {}) {
         : 'read-only-plan',
     contextName: CONTEXT_NAME,
     clusterName: CLUSTER_NAME,
-    devContextExcluded: DEV_CONTEXT_NAME,
     refused: readOnlyRefusal,
     refusalReasons,
     identity: {
@@ -458,7 +440,6 @@ export async function runReleaseAcceptancePreflightSmoke(options = {}) {
     authorizeMutatingAcceptance: authorizeMutating,
     authorizeFaultSuite,
     installSpawned,
-    mentionsDevTilt,
   };
 }
 

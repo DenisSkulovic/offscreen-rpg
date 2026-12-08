@@ -17,7 +17,7 @@ Measure connection overhead and active-query saturation at the selected 100-conn
 
 ## Procedure (proposed; freeze exact commands and deadlines before selection)
 
-1. Review [database infrastructure](../../../../docs/technical/platform/database-infrastructure.md), [release profile](../../../../infra/platform/postgres/chart/profiles/release.yaml), [development profile](../../../../infra/platform/postgres/chart/profiles/development.yaml) and [PostgreSQL dashboard](../../../../infra/platform/observability/dashboards/postgres.json). Reuse an existing approved disposable runner when it matches the selected specimen; otherwise propose a Change for the missing harness.
+1. Review [database infrastructure](../../../../docs/technical/platform/database-infrastructure.md), [release profile](../../../../infra/platform/postgres/chart/profiles/release.yaml), [development profile](https://github.com/DenisSkulovic/offscreen-rpg/blob/cf06088f5cc434188686e40cf66eed79c130570d/infra/platform/postgres/chart/profiles/development.yaml) and [PostgreSQL dashboard](https://github.com/DenisSkulovic/offscreen-rpg/blob/cf06088f5cc434188686e40cf66eed79c130570d/infra/platform/observability/dashboards/postgres.json). Reuse an existing approved disposable runner when it matches the selected specimen; otherwise propose a Change for the missing harness.
 2. Capture no-client baseline, then staged idle connection counts (candidate 1/20/50/up to safe ordinary-slot budget) with fixed observation windows; test representative SQL separately at increasing active concurrency, not 100 expensive queries by default. Establish actual reserved/operator headroom before admission; predefine stop thresholds and timeouts.
 3. Record actual server settings, ordinary vs reserved slots, backend counts, memory/CPU, throughput, latency, errors, locks, queue saturation and cleanup. Compare identical workload and resource conditions before/after any later tuning.
 
@@ -25,7 +25,7 @@ Measure connection overhead and active-query saturation at the selected 100-conn
 
 - Positive: separate idle-connection overhead and active-work curves, measured latency/throughput and memory pressure, retained operator access, owned fixture cleanup; no arbitrary recommendation without evidence.
 - Negative/stop: unexpected identity, unavailable operator reserve, host pressure, OOM/restarts, error/latency stop threshold or unowned resource. Report unsuccessful/partial runs honestly; no automatic larger trial.
-- Durable follow-up: measured recommendations inform [DBOPS02](../../../changes/backlog/platform-operations/2026-11-22--dbops02-postgres-operational-health-and-performance/CHANGE.md); DBF G2 credential authority and VER04 correctness remain separate.
+- Durable follow-up: measured recommendations inform [DBOPS02](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/backlog/platform-operations/2026-11-22--dbops02-postgres-operational-health-and-performance/CHANGE.md); DBF G2 credential authority and VER04 correctness remain separate.
 
 ## Receipt and closure
 

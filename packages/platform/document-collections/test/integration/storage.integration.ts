@@ -6,12 +6,12 @@ import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import { CHAIN_POLICY, CorruptContentError } from '@offscreen/text-versioning';
+import type { Db } from '@offscreen/db';
 import {
   applyBatch,
   createCollection,
   editDocument,
   readDocument,
-  type Db,
   type EditResult,
 } from '../../src/index.js';
 import { writeContents } from '../../src/content/content.js';

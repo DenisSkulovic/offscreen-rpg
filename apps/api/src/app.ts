@@ -9,6 +9,8 @@ import type { Logger } from '@offscreen/observability';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
+import type { StoryRuntimeDependencies } from './modules/story-play/story-play.providers.js';
+import type { BuildAppModuleInput } from './app.module.js';
 import { configureHttp } from './bootstrap/configure-http.js';
 import { NestLogger } from './bootstrap/nest-logger.js';
 import { requestLogging } from './bootstrap/request-logging.js';
@@ -20,6 +22,14 @@ export type CreateAppOptions = Readonly<{
   onShutdown?: () => Promise<void>;
   /** Native Nest HTTPS options for the checkout-local development host; absent means plain HTTP. */
   httpsOptions?: HostTlsOptions | undefined;
+  /** The story routes; absent means they are not registered. */
+  story?: StoryRuntimeDependencies | undefined;
+  /** The archive routes; absent means they do not exist. */
+  storyArchive?: BuildAppModuleInput['storyArchive'];
+  collectionOperations?: BuildAppModuleInput['collectionOperations'];
+  /** The local staff routes; the app closes `admin` when it shuts down. */
+  admin?: BuildAppModuleInput['admin'];
+  devOperations?: BuildAppModuleInput['devOperations'];
 }>;
 
 export async function createApp(
@@ -35,9 +45,20 @@ export async function createApp(
     // Set before the router exists (the router reads these once).
     server.enable('strict routing');
     server.enable('case sensitive routing');
-    if (options.logger) server.use(requestLogging(options.logger));
+    if (options.logger) {
+      server.use(requestLogging(options.logger));
+    }
     app = await NestFactory.create<NestExpressApplication>(
-      buildAppModule({ database, auth, onShutdown: options.onShutdown }),
+      buildAppModule({
+        database,
+        auth,
+        onShutdown: options.onShutdown,
+        story: options.story,
+        storyArchive: options.storyArchive,
+        collectionOperations: options.collectionOperations,
+        devOperations: options.devOperations,
+        admin: options.admin,
+      }),
       new ExpressAdapter(server),
       {
         logger: options.logger
@@ -51,6 +72,7 @@ export async function createApp(
     configureHttp(app, {
       origin,
       auth,
+      logger: options.logger,
     });
     return app;
   } catch (error) {

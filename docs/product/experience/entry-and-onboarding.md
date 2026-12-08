@@ -70,7 +70,7 @@ What the tree does **today**, separate from the selected shallow-creation target
 | Saved drafts | Remain on the **legacy staged creator** path |
 | Published opening | May carry one server-scripted `observe` choice that is **not** live model evaluation |
 
-Routes, symbols, and form limits for drafts and launch are recorded in [client interaction contracts: Drafts and forms](../../technical/client/interaction-contracts.md#drafts-and-forms). That technical page is **evidence** for the current client; it does not extend the target product promises above.
+Routes, symbols, and form limits for drafts and launch are recorded in [client interaction contracts: Drafts and forms](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/client/interaction-contracts.md#drafts-and-forms). That technical page is **evidence** for the current client; it does not extend the target product promises above.
 
 ## Drafts vs playable stories
 

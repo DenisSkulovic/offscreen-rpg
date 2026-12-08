@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import type { Db, Executor, Tx } from '@offscreen/db';
 import {
   storytellerProfile,
   storytellerProfileMember,
@@ -6,14 +7,18 @@ import {
   type MemberRole,
   type ProfileKind,
 } from '../db/tables.js';
-import type { Db, Executor, Tx } from '../db/types.js';
 import {
   canReadCurrent,
   canReadHistory,
   type ProfileAccess,
 } from '../sharing.js';
+import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
+import { builtinRootId } from '../builtins/digest.js';
+import type { ProfilePin } from '../profile-use.js';
 import {
   accessOf,
+  contentOf,
+  creativeDefaultsOf,
   exactRevision,
   headRevision,
   lockRoot,
@@ -22,7 +27,10 @@ import {
   type ProfileRoot,
   type RevisionRow,
 } from './queries.js';
-import { PROFILE_LIMITS, uuidSchema } from './schemas.js';
+import { bodySha256, PROFILE_LIMITS, uuidSchema } from './schemas.js';
+
+/** Platform default built-in profile key (E2 §3). */
+export const DEFAULT_BUILTIN_KEY = 'novelist' as const;
 
 /** Outward projection: no provenance, receipts or collaborator data. */
 export interface RevisionView {
@@ -33,6 +41,7 @@ export interface RevisionView {
   body: string;
   presentation: Record<string, string>;
   skillVersionIds: string[];
+  creativeDefaults: WriterFacingSettingsV1 | null;
   createdAt: string;
 }
 
@@ -52,14 +61,17 @@ export type ReadResult<T> =
 const notAvailable = { status: 'not-available' } as const;
 
 async function viewOf(db: Executor, row: RevisionRow): Promise<RevisionView> {
+  const skillVersionIds = await skillIdsOf(db, row.id);
+  const content = contentOf(row, skillVersionIds);
   return {
     id: row.id,
     revision: row.revision,
     name: row.name,
     description: row.description,
     body: row.body,
-    presentation: row.presentation as Record<string, string>,
-    skillVersionIds: await skillIdsOf(db, row.id),
+    presentation: content.presentation,
+    skillVersionIds,
+    creativeDefaults: content.creativeDefaults ?? null,
     createdAt: row.createdAt,
   };
 }
@@ -287,5 +299,188 @@ export async function listProfiles(
     ...(rows.length > limit && last
       ? { nextCursor: encodeCursor(last.createdAt, last.id) }
       : {}),
+  };
+}
+
+export interface SelectableProfileListItem {
+  profileId: string;
+  headRevisionId: string;
+  kind: ProfileKind;
+  builtinKey: string | null;
+  name: string;
+  description: string;
+  presentation: Record<string, string>;
+  creativeDefaults: WriterFacingSettingsV1 | null;
+}
+
+export interface SelectableProfilePage {
+  items: SelectableProfileListItem[];
+  /** Opaque keyset cursor; undefined on the last page. */
+  nextCursor?: string;
+}
+
+/** Authorization predicate shared with `listSelectableProfiles` (unit-tested SQL shape). */
+export function selectableProfilesAuthorizationWhere() {
+  const p = storytellerProfile;
+  const m = storytellerProfileMember;
+  return and(
+    eq(p.isArchived, false),
+    or(eq(p.kind, 'builtin'), eq(m.role, 'OWNER')),
+  );
+}
+
+export type DefaultProfileResult =
+  | { status: 'unavailable' }
+  | ({
+      status: 'available';
+      pin: ProfilePin;
+    } & Pick<
+      SelectableProfileListItem,
+      | 'kind'
+      | 'builtinKey'
+      | 'name'
+      | 'description'
+      | 'presentation'
+      | 'creativeDefaults'
+    >);
+
+function headRevisionJoin(profile: typeof storytellerProfile) {
+  const r = storytellerProfileRevision;
+  return and(
+    eq(r.profileId, profile.id),
+    eq(
+      r.revision,
+      sql`(select max(h.revision) from ${r} h where h.profile_id = ${profile.id})`,
+    ),
+  );
+}
+
+/**
+ * Profiles a player may newly select: active built-ins and custom profiles they
+ * own, with exact head revision metadata in one query (E2 §3.1 step 5).
+ */
+export async function listSelectableProfiles(
+  db: Db,
+  actorId: string,
+  options: { limit?: number; cursor?: string } = {},
+): Promise<SelectableProfilePage | { status: 'invalid-cursor' }> {
+  const limit = Math.min(
+    Math.max(options.limit ?? PROFILE_LIMITS.listMax, 1),
+    PROFILE_LIMITS.listMax,
+  );
+  const after =
+    options.cursor === undefined ? undefined : decodeCursor(options.cursor);
+  if (options.cursor !== undefined && !after)
+    return { status: 'invalid-cursor' };
+
+  const p = storytellerProfile;
+  const r = storytellerProfileRevision;
+  const m = storytellerProfileMember;
+  const pageQuery = (tx: Tx) =>
+    tx
+      .select({
+        profileId: p.id,
+        headRevisionId: r.id,
+        kind: p.kind,
+        builtinKey: p.builtinKey,
+        createdAt: p.createdAt,
+        name: r.name,
+        description: r.description,
+        presentation: r.presentation,
+        creativeDefaults: r.creativeDefaults,
+      })
+      .from(p)
+      .leftJoin(m, and(eq(m.profileId, p.id), eq(m.userId, actorId)))
+      .innerJoin(r, headRevisionJoin(p))
+      .where(
+        and(
+          selectableProfilesAuthorizationWhere(),
+          after
+            ? sql`(${p.createdAt}, ${p.id}) > (${after[0]}::timestamptz, ${after[1]}::uuid)`
+            : undefined,
+        ),
+      )
+      .orderBy(asc(p.createdAt), asc(p.id))
+      .limit(limit + 1);
+  const rows = await db.transaction(async (tx) => {
+    const candidates = await pageQuery(tx);
+    if (candidates.length === 0) return candidates;
+    await tx
+      .select({ id: p.id })
+      .from(p)
+      .where(
+        inArray(
+          p.id,
+          candidates.map((row) => row.profileId),
+        ),
+      )
+      .orderBy(asc(p.id))
+      .for('share');
+    return pageQuery(tx);
+  });
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    items: page.map((row) => ({
+      profileId: row.profileId,
+      headRevisionId: row.headRevisionId,
+      kind: row.kind,
+      builtinKey: row.builtinKey,
+      name: row.name,
+      description: row.description,
+      presentation: row.presentation as Record<string, string>,
+      creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
+    })),
+    ...(rows.length > limit && last
+      ? { nextCursor: encodeCursor(last.createdAt, last.profileId) }
+      : {}),
+  };
+}
+
+/**
+ * Default selection is the active `novelist` head only; never another profile.
+ */
+export async function defaultProfile(db: Db): Promise<DefaultProfileResult> {
+  const profileId = builtinRootId(DEFAULT_BUILTIN_KEY);
+  const p = storytellerProfile;
+  const r = storytellerProfileRevision;
+  const [row] = await db
+    .select({
+      profileId: p.id,
+      kind: p.kind,
+      builtinKey: p.builtinKey,
+      isArchived: p.isArchived,
+      headRevisionId: r.id,
+      name: r.name,
+      description: r.description,
+      body: r.body,
+      bodySha256: r.bodySha256,
+      presentation: r.presentation,
+      creativeDefaults: r.creativeDefaults,
+    })
+    .from(p)
+    .innerJoin(r, headRevisionJoin(p))
+    .where(
+      and(eq(p.id, profileId), eq(p.builtinKey, DEFAULT_BUILTIN_KEY)),
+    )
+    .limit(1);
+  if (!row || row.isArchived) return { status: 'unavailable' };
+  if (bodySha256(row.body) !== row.bodySha256)
+    return { status: 'unavailable' };
+  let creativeDefaults: WriterFacingSettingsV1 | null;
+  try {
+    creativeDefaults = creativeDefaultsOf(row.creativeDefaults);
+  } catch {
+    return { status: 'unavailable' };
+  }
+  return {
+    status: 'available',
+    pin: { profileId: row.profileId, revisionId: row.headRevisionId },
+    kind: row.kind,
+    builtinKey: row.builtinKey,
+    name: row.name,
+    description: row.description,
+    presentation: row.presentation as Record<string, string>,
+    creativeDefaults,
   };
 }

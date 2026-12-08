@@ -1,0 +1,41 @@
+import 'server-only';
+
+import {
+  problemSchema,
+  type StoryView,
+  storyViewSchema,
+} from '@offscreen/story-play/schemas';
+import { requestJson } from '@offscreen/web-http/server';
+
+export type LoadStoryViewInput = {
+  /** The internal API origin, resolved by the host. */
+  apiOrigin: string;
+  /** The incoming cookie header. */
+  cookie: string;
+  ownerTag: string;
+  storyId: string;
+};
+
+/**
+ * The first render's story read. Anything but a valid 200 is `undefined`: the screen then
+ * reads for itself and tells a refusal from an outage.
+ */
+export async function loadStoryView({
+  apiOrigin,
+  cookie,
+  ownerTag,
+  storyId,
+}: LoadStoryViewInput): Promise<StoryView | undefined> {
+  try {
+    return await requestJson({
+      origin: apiOrigin,
+      cookie,
+      path: `/api/stories/${encodeURIComponent(storyId)}`,
+      ownerTag,
+      schema: storyViewSchema,
+      problemSchema,
+    });
+  } catch {
+    return undefined;
+  }
+}

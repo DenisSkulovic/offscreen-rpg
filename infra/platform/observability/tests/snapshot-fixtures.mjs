@@ -7,7 +7,7 @@ import { GRAFANA_ADMIN_SECRET, EXPECTED_HELM_RELEASES } from '../inventory.mjs';
  */
 function resolveNamespace(artifacts) {
   return (
-    artifacts.profile.namespaces.observability ?? 'offscreen-dev-observability'
+    artifacts.profile.namespaces.observability ?? 'offscreen-observability'
   );
 }
 
@@ -87,14 +87,12 @@ function objectFromDoc(doc, release, namespace, uid) {
 
 /**
  * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} artifacts
- * @param {number} collectorRevision
  * @param {{
  *   liveArtifacts?: ReturnType<typeof import('../artifacts.mjs').loadArtifacts>,
  *   collectorManifestArtifacts?: ReturnType<typeof import('../artifacts.mjs').loadArtifacts>,
- *   predecessorArtifacts?: ReturnType<typeof import('../artifacts.mjs').loadArtifacts>,
  * }} [options]
  */
-function buildHelmState(artifacts, collectorRevision, options = {}) {
+function buildHelmState(artifacts, options = {}) {
   const NS = resolveNamespace(artifacts);
   const liveArtifacts = options.liveArtifacts ?? artifacts;
   const manifestArtifacts = options.collectorManifestArtifacts ?? liveArtifacts;
@@ -106,8 +104,7 @@ function buildHelmState(artifacts, collectorRevision, options = {}) {
   const helmManifests = {};
 
   for (const release of artifacts.releases) {
-    const isCollector = release.role === 'collector';
-    const revision = isCollector ? collectorRevision : 1;
+    const revision = 1;
     const listStatus = 'deployed';
     helmReleases.push({
       name: release.name,
@@ -117,16 +114,7 @@ function buildHelmState(artifacts, collectorRevision, options = {}) {
       chart: helmChartRef(release),
       appVersion: release.appVersion,
     });
-    if (isCollector && revision === 2) {
-      helmHistory[release.name] = [
-        helmHistoryRow(release, 1, 'superseded'),
-        helmHistoryRow(release, 2, 'deployed'),
-      ];
-    } else {
-      helmHistory[release.name] = [
-        helmHistoryRow(release, revision, listStatus),
-      ];
-    }
+    helmHistory[release.name] = [helmHistoryRow(release, revision, listStatus)];
     const manifestSource = liveArtifacts.releases.find(
       (row) => row.name === release.name,
     );
@@ -139,12 +127,6 @@ function buildHelmState(artifacts, collectorRevision, options = {}) {
         manifestDocs?.documents ?? manifestSource?.documents ?? [],
       ),
     };
-    if (isCollector && revision === 2 && options.predecessorArtifacts) {
-      const base = options.predecessorArtifacts.releases.find(
-        (row) => row.role === 'collector',
-      );
-      entry.previousDocuments = structuredClone(base?.documents ?? []);
-    }
     helmManifests[release.name] = entry;
   }
 
@@ -171,14 +153,11 @@ function documentsForLive(artifacts, liveArtifacts = artifacts) {
  * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} artifacts
  * @param {{
  *   liveArtifacts?: ReturnType<typeof import('../artifacts.mjs').loadArtifacts>,
- *   collectorRevision?: number,
  *   collectorManifestArtifacts?: ReturnType<typeof import('../artifacts.mjs').loadArtifacts>,
- *   predecessorArtifacts?: ReturnType<typeof import('../artifacts.mjs').loadArtifacts>,
  * }} [options]
  */
-export function buildCompleteDevSnapshot(artifacts, options = {}) {
+export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
   const NS = resolveNamespace(artifacts);
-  const collectorRevision = options.collectorRevision ?? 1;
   const liveArtifacts = options.liveArtifacts ?? artifacts;
   const liveDocuments = documentsForLive(artifacts, liveArtifacts);
   /** @type {Record<string, object>} */
@@ -271,7 +250,6 @@ export function buildCompleteDevSnapshot(artifacts, options = {}) {
 
   const { helmReleases, helmHistory, helmManifests } = buildHelmState(
     artifacts,
-    collectorRevision,
     options,
   );
 
@@ -289,27 +267,6 @@ export function buildCompleteDevSnapshot(artifacts, options = {}) {
           name: row.name,
           status: row.status,
           version: row.revision,
-        },
-      },
-      type: 'helm.sh/release.v1',
-      dataKeys: ['release'],
-      hasValues: true,
-    };
-  }
-
-  if (collectorRevision === 2) {
-    const retainedName = 'sh.helm.release.v1.obs-collector.v1';
-    objects[`Secret/${retainedName}`] = {
-      kind: 'Secret',
-      metadata: {
-        name: retainedName,
-        namespace: NS,
-        uid: 'uid-helm-obs-collector-v1',
-        labels: {
-          owner: 'helm',
-          name: 'obs-collector',
-          status: 'superseded',
-          version: '1',
         },
       },
       type: 'helm.sh/release.v1',
@@ -448,38 +405,14 @@ export function buildCompleteDevSnapshot(artifacts, options = {}) {
 }
 
 /**
- * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} desired
- * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} predecessor
- */
-export function buildPredecessorDevSnapshot(desired, predecessor) {
-  return buildCompleteDevSnapshot(desired, {
-    liveArtifacts: predecessor,
-    collectorManifestArtifacts: predecessor,
-    predecessorArtifacts: predecessor,
-  });
-}
-
-/**
- * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} desired
- * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} predecessor
- */
-export function buildUpgradedDevSnapshot(desired, predecessor) {
-  return buildCompleteDevSnapshot(desired, {
-    collectorRevision: 2,
-    predecessorArtifacts: predecessor,
-    collectorManifestArtifacts: desired,
-  });
-}
-
-/**
- * @param {ReturnType<typeof buildCompleteDevSnapshot>} base
+ * @param {ReturnType<typeof buildCompleteReleaseSnapshot>} base
  */
 export function cloneSnapshot(base) {
   return structuredClone(base);
 }
 
 /**
- * @param {ReturnType<typeof buildCompleteDevSnapshot>} snapshot
+ * @param {ReturnType<typeof buildCompleteReleaseSnapshot>} snapshot
  * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} artifacts
  */
 export function expectHeadlessSpec(snapshot, artifacts, serviceName) {
@@ -492,13 +425,6 @@ export function expectHeadlessSpec(snapshot, artifacts, serviceName) {
     isDeepStrictEqual(live?.spec?.selector, expected?.spec?.selector) &&
     isDeepStrictEqual(live?.spec?.ports, expected?.spec?.ports)
   );
-}
-
-/**
- * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} artifacts
- */
-export function buildCompleteReleaseSnapshot(artifacts) {
-  return buildCompleteDevSnapshot(artifacts);
 }
 
 /**

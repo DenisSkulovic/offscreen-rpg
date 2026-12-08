@@ -7,16 +7,15 @@ import {
 
 test('localObjectStorageBinding returns canonical local binding', () => {
   const binding = localObjectStorageBinding({
-    bucket: 'offscreen-dev-1',
-    endpoint:
-      'http://object-store.offscreen-dev-objects.svc.cluster.local:8333',
-    secretName: 'dev-1-s3',
+    bucket: 'lab-objects',
+    endpoint: 'http://object-store.lab-objects.svc.cluster.local:8333',
+    secretName: 'game-s3',
   });
-  assert.equal(binding.bucket, 'offscreen-dev-1');
+  assert.equal(binding.bucket, 'lab-objects');
   assert.equal(binding.region, 'us-east-1');
   assert.equal(binding.forcePathStyle, true);
   assert.equal(binding.credentials.mode, 'secret');
-  assert.equal(binding.credentials.secretName, 'dev-1-s3');
+  assert.equal(binding.credentials.secretName, 'game-s3');
   assert.deepEqual(validateObjectStorageBinding(binding), binding);
 });
 

@@ -4,6 +4,7 @@ import {
   checkRuleContinuity,
   firstFailingRule,
   mandatoryRuleGap,
+  policyDigest,
   type RuleProjectionFacts,
   type ScopeRef,
 } from './budgets.js';
@@ -13,6 +14,7 @@ import {
   latestPolicy,
   lockFinance,
   projectRule,
+  readLatestPolicy,
   sampleNow,
   type Db,
   type Tx,
@@ -31,7 +33,9 @@ import {
   evidenceSchema,
   policyRulesSchema,
   quoteSchema,
+  digestSchema,
   routeApprovalsSchema,
+  type LaneTransport,
   type AdminCommand,
   type MoneyRule,
   type ScopeKind,
@@ -98,20 +102,7 @@ export type AdminResult = Recorded | Refusal | Conflict | CommitUnknown;
 
 /* ---------- Pure decisions ---------- */
 
-/** Digest the stored policy row carries and admission vectors compare against. */
-export function policyDigest(
-  scopeKind: ScopeKind,
-  scopeKey: string,
-  revision: bigint,
-  rules: readonly MoneyRule[],
-): string {
-  return canonicalDigest({
-    scopeKind,
-    scopeKey,
-    revision: revision.toString(),
-    rules,
-  });
-}
+export { policyDigest };
 
 export type PolicyRefusal =
   | 'rule_removed'
@@ -234,6 +225,31 @@ export type ResumeRefusal =
   | 'rule_headroom'
   | 'revision_exhausted';
 
+const legacyScriptedTransport = (
+  transport: LaneTransport | undefined,
+): LaneTransport => transport ?? 'scripted';
+
+function routeApprovalsValid(
+  transport: LaneTransport,
+  raw: unknown,
+): string | undefined {
+  const parsed = routeApprovalsSchema.safeParse(raw);
+  if (!parsed.success) return 'route_approvals_invalid';
+  for (const entry of parsed.data) {
+    if (transport === 'live') {
+      if (
+        entry.priceDigest === undefined ||
+        !digestSchema.safeParse(entry.priceDigest).success
+      ) {
+        return 'live_approval_incomplete';
+      }
+    } else if (entry.priceDigest !== undefined) {
+      return 'scripted_approval_shape';
+    }
+  }
+  return undefined;
+}
+
 export function resumeRefusal(facts: {
   readonly revision: bigint;
   readonly unresolvedEffect: boolean;
@@ -306,8 +322,10 @@ async function laneExposure(
 }
 
 /**
- * Platform policy complete and every latest published rule non-negative against
- * the exact sampled projection. Bounded: more than 1000 scopes is a refusal.
+ * Platform policy complete and every latest platform and account rule non-negative
+ * against the exact sampled projection. Bounded: more than 1000 scopes is a refusal.
+ * Retained story rows are not read: nobody can publish a remedy for one, and a story
+ * whose policy holds rules receives no new funding anyway.
  */
 async function policyState(
   tx: Tx,
@@ -315,6 +333,7 @@ async function policyState(
 ): Promise<{ platformComplete: boolean; headroomOk: boolean }> {
   const scopes = await tx.execute<{ scope_kind: ScopeKind; scope_key: string }>(
     sql`select distinct scope_kind, scope_key from usage_policy_revision
+        where scope_kind <> 'story'
         order by scope_kind, scope_key limit 1001`,
   );
   if (scopes.rows.length > 1000) {
@@ -411,6 +430,81 @@ const nextRevision = (current: bigint): bigint => {
   return current + 1n;
 };
 
+/* ---------- Policy publication ---------- */
+
+export interface PolicyPublication {
+  readonly command: Extract<AdminCommand, { kind: 'publish_policy' }>;
+  /** The scope's latest stored revision, read under the same finance lock. */
+  readonly latest:
+    { readonly revision: bigint; readonly rules: unknown } | undefined;
+  /** Recorded on the receipt; the generic operator command records none. */
+  readonly accountId: string | null;
+  readonly resolutionEvidence: Readonly<Record<string, string>>;
+  readonly now: string;
+}
+
+/**
+ * Write one policy revision and its receipt inside the caller's finance
+ * transaction. The caller has already authorized the command and checked the
+ * scope. A refusal throws `Rollback`.
+ *
+ * The receipt is hand-written SQL on purpose: the allowance login has no INSERT on
+ * `attempt_id` or `incident_id`, and a Drizzle insert builder names every column.
+ */
+export async function publishPolicyInTransaction(
+  tx: Tx,
+  publication: PolicyPublication,
+): Promise<bigint> {
+  const { command, latest, now } = publication;
+  const latestRevision = latest?.revision ?? 0n;
+  if (latestRevision !== BigInt(command.expectedRevision)) {
+    throw new Rollback(denied('revision_mismatch'));
+  }
+  const previous =
+    latest === undefined
+      ? undefined
+      : policyRulesSchema.safeParse(latest.rules);
+  if (previous !== undefined && !previous.success) {
+    throw new Rollback(denied('policy_integrity'));
+  }
+  const refusal = checkPolicyPublish(
+    command.scopeKind,
+    previous?.data,
+    command.rules,
+  );
+  if (refusal !== undefined) throw new Rollback(denied(refusal));
+  const revision = nextRevision(latestRevision);
+  await tx.insert(usagePolicyRevision).values({
+    scopeKind: command.scopeKind,
+    scopeKey: command.scopeKey,
+    revision,
+    rules: command.rules,
+    digest: policyDigest(
+      command.scopeKind,
+      command.scopeKey,
+      revision,
+      command.rules,
+    ),
+    actorId: command.operatorId,
+    evidenceDigest: command.evidenceDigest,
+    createdAt: now,
+  });
+  await tx.execute(sql`
+    insert into ${usageAdminAction}
+      (id, kind, operator_id, lane_id, account_id, scope_kind, scope_key,
+       expected_revision, result_revision, command_digest, evidence_digest,
+       resolution_evidence, reason, created_at)
+    values
+      (${command.commandId}::uuid, 'publish_policy', ${command.operatorId},
+       ${command.laneId}::uuid, ${publication.accountId}::uuid,
+       ${command.scopeKind}, ${command.scopeKey},
+       ${latestRevision.toString()}::bigint, ${revision.toString()}::bigint,
+       ${canonicalDigest(command)}, ${command.evidenceDigest},
+       ${JSON.stringify(publication.resolutionEvidence)}::jsonb,
+       ${command.reason}, ${now}::timestamptz)`);
+  return revision;
+}
+
 /* ---------- Command execution ---------- */
 
 /**
@@ -483,10 +577,12 @@ export async function executeAdminCommand(
           .from(usageLane)
           .limit(1);
         if (any.length > 0) return refuse('lane_exists');
+        const transport = legacyScriptedTransport(cmd.transport);
         await tx.insert(usageLane).values({
           id: cmd.commandId,
           issuer: cmd.issuer,
           billingNamespace: cmd.billingNamespace,
+          transport,
           mode: 'disabled',
           revision: 1n,
           lastResumeRevision: 0n,
@@ -507,13 +603,25 @@ export async function executeAdminCommand(
         if (lane.revision !== BigInt(cmd.expectedRevision)) {
           return refuse('revision_mismatch');
         }
+        const laneTransport = lane.transport as LaneTransport;
+        const approvalRefusal = routeApprovalsValid(
+          laneTransport,
+          cmd.routeApprovals,
+        );
+        if (approvalRefusal !== undefined) return refuse(approvalRefusal);
         const revision = nextRevision(lane.revision);
+        const approvalsChanged =
+          canonicalDigest(cmd.routeApprovals) !==
+          canonicalDigest(lane.routeApprovals);
+        let mode = cmd.disable ? 'disabled' : lane.mode;
+        // Live route binding changes require an explicit later resume.
+        if (laneTransport === 'live' && approvalsChanged) mode = 'disabled';
         // Approved routes are replaced and the lane may be disabled, never enabled.
         const moved = await tx
           .update(usageLane)
           .set({
             routeApprovals: cmd.routeApprovals,
-            mode: cmd.disable ? 'disabled' : lane.mode,
+            mode,
             revision,
             changedAt: now,
           })
@@ -590,6 +698,8 @@ export async function executeAdminCommand(
       }
 
       case 'publish_policy': {
+        // A recorded story publication still replays above; no new one is accepted.
+        if (cmd.scopeKind === 'story') return refuse('story_policy_retired');
         const scope: ScopeRef = { kind: cmd.scopeKind, key: cmd.scopeKey };
         if (
           (scope.kind === 'platform' && scope.key !== 'platform') ||
@@ -603,44 +713,13 @@ export async function executeAdminCommand(
         ) {
           return refuse('account_missing');
         }
-        const latest = await latestPolicy(tx, scope);
-        const latestRevision = latest?.revision ?? 0n;
-        if (latestRevision !== BigInt(cmd.expectedRevision)) {
-          return refuse('revision_mismatch');
-        }
-        const previous =
-          latest === undefined
-            ? undefined
-            : policyRulesSchema.safeParse(latest.rules);
-        if (previous !== undefined && !previous.success) {
-          return refuse('policy_integrity');
-        }
-        const refusal = checkPolicyPublish(
-          scope.kind,
-          previous?.data,
-          cmd.rules,
-        );
-        if (refusal !== undefined) return refuse(refusal);
-        const revision = nextRevision(latestRevision);
-        await tx.insert(usagePolicyRevision).values({
-          scopeKind: scope.kind,
-          scopeKey: scope.key,
-          revision,
-          rules: cmd.rules,
-          digest: policyDigest(scope.kind, scope.key, revision, cmd.rules),
-          actorId: cmd.operatorId,
-          evidenceDigest: cmd.evidenceDigest,
-          createdAt: now,
+        const revision = await publishPolicyInTransaction(tx, {
+          command: cmd,
+          latest: await readLatestPolicy(tx, scope),
+          accountId: null,
+          resolutionEvidence: {},
+          now,
         });
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: cmd.laneId,
-            scopeKind: scope.kind,
-            scopeKey: scope.key,
-            expectedRevision: latestRevision,
-            resultRevision: revision,
-          }),
-        );
         return applied(revision);
       }
 
@@ -780,6 +859,15 @@ export async function executeAdminCommand(
         if (lane.revision !== BigInt(cmd.expectedRevision)) {
           return refuse('revision_mismatch');
         }
+        const laneTransport = lane.transport as LaneTransport;
+        const requestedTransport = legacyScriptedTransport(cmd.transport);
+        if (requestedTransport !== laneTransport)
+          return refuse('transport_mismatch');
+        const approvalRefusal = routeApprovalsValid(
+          laneTransport,
+          lane.routeApprovals,
+        );
+        if (approvalRefusal !== undefined) return refuse(approvalRefusal);
         const exposure = await laneExposure(tx, lane.id);
         const policy = await policyState(tx, now);
         const approvals = routeApprovalsSchema.safeParse(lane.routeApprovals);
@@ -793,11 +881,13 @@ export async function executeAdminCommand(
         });
         if (refusal !== undefined) return refuse(refusal);
         const revision = nextRevision(lane.revision);
+        const enabledMode =
+          laneTransport === 'live' ? 'live_enabled' : 'synthetic_only';
         // The fence moves to the new revision; any later hold records a higher one.
         const moved = await tx
           .update(usageLane)
           .set({
-            mode: 'synthetic_only',
+            mode: enabledMode,
             revision,
             lastResumeRevision: revision,
             changedAt: now,

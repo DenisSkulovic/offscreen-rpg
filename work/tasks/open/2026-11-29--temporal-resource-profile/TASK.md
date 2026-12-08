@@ -16,7 +16,7 @@ Identify which Temporal services and auxiliaries consume memory, and whether con
 
 ## Procedure (proposed; freeze exact commands and deadlines before selection)
 
-1. Inspect actual deployed roles, replica counts, versions, resources and current pins against [Temporal values](../../../../infra/platform/temporal/values.yaml) and [Temporal dashboard](../../../../infra/platform/observability/dashboards/temporal.json).
+1. Inspect actual deployed roles, replica counts, versions, resources and current pins against [Temporal values](../../../../infra/platform/temporal/values.yaml) and [Temporal dashboard](https://github.com/DenisSkulovic/offscreen-rpg/blob/cf06088f5cc434188686e40cf66eed79c130570d/infra/platform/observability/dashboards/temporal.json).
 2. Capture per-container working set, CPU, restarts, readiness and SQL session counts where authorized; separate frontend, history, matching, worker and Web/admin auxiliaries. Compare idle with naturally observed ordinary workflow activity or a separately approved provider-free disposable workload. Freeze exact sampling recipe at selection.
 3. Record activity/throughput/latency and distinguish configured resource requests from actual use. Identify bounded candidate optimizations only if measurements support them.
 

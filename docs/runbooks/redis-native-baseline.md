@@ -1,12 +1,11 @@
 # Native Redis baseline — operator failure notes
 
-**Live proof:** isolated dev/release lifecycle, repeat ensure, fault recovery and measured preservation passed on recorded candidates. Final cleanup correction is source-tested only. See Change acceptance observations. Live mutation requires separate authorization.
+**Live proof:** isolated development and release lifecycle, repeat ensure, fault recovery and measured preservation passed on recorded candidates. Final cleanup correction is source-tested only. See Change acceptance observations. Live mutation requires separate authorization.
 
 ## Pending receipt and lock paths
 
 | Context | Pending file | Lock file |
 | --- | --- | --- |
-| `kind-offscreen-dev` | `~/.local/state/offscreen-rpg/platform-locks/kind-offscreen-dev-redis.pending` | `~/.local/state/offscreen-rpg/platform-locks/kind-offscreen-dev-redis.lock` |
 | `kind-offscreen-release` | `~/.local/state/offscreen-rpg/platform-locks/kind-offscreen-release-redis.pending` | `~/.local/state/offscreen-rpg/platform-locks/kind-offscreen-release-redis.lock` |
 
 ## Unclear Helm or kubectl outcome
@@ -19,7 +18,7 @@ Record namespace, namespace UID, operation id, and the receipt detail before any
 
 ## Disposable smoke namespace cleanup only
 
-Cleanup of a generated smoke namespace is allowed only when the name matches `offscreen-redis-proof-` plus exactly 32 hexadecimal characters, and only with that namespace UID and `resourceVersion`. Never delete `lab-a`, `offscreen-dev-redis`, or any other namespace from this procedure.
+Cleanup of a generated smoke namespace is allowed only when the name matches `offscreen-redis-proof-` plus exactly 32 hexadecimal characters, and only with that namespace UID and `resourceVersion`. Never delete `lab-a` or any other namespace from this procedure.
 
 ## Legacy objects and integration
 
@@ -31,7 +30,7 @@ There is no `install.mjs` subcommand that clears the receipt.
 
 ## Smoke-failure (expected install fault)
 
-With `OFFSCREEN_REDIS_SMOKE_DISPOSABLE=confirmed`, run the disposable smoke-failure selector (for example via `infra/verification/smoke/redis/smoke.sh failure <dev|release>`), which invokes `node infra/platform/redis/install.mjs smoke-failure <profile> <exact-context>`. This uses an internally generated `offscreen-redis-proof-…` namespace and a fault-only chart copy with the zero digest image; ordinary ensure/smoke never accept that pin.
+With `OFFSCREEN_REDIS_SMOKE_DISPOSABLE=confirmed`, run the disposable smoke-failure selector (for example via `infra/verification/smoke/redis/smoke.sh failure release`), which invokes `node infra/platform/redis/install.mjs smoke-failure release <exact-context>`. This uses an internally generated `offscreen-redis-proof-…` namespace and a fault-only chart copy with the zero digest image; ordinary ensure/smoke never accept that pin.
 
 When Helm/kubectl failure is the expected outcome, the generated namespace and pending receipt are **retained** (no automatic cleanup). The receipt records target, nonce, namespace UID when known, operation ID, and redacted fault evidence. The next ordinary `ensure` or `smoke` in the same context refuses before any write while that pending file exists.
 

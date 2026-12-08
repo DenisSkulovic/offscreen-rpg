@@ -1,5 +1,5 @@
 section: all
-mode: development
+mode: release
 namespace: placeholder-ns
 storageClass: placeholder-sc
 image: docker.io/chrislusf/seaweedfs:4.54

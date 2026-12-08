@@ -161,7 +161,6 @@ def load_records_in_window(
     *,
     clock: InjectableClock,
     prefixes: Optional[Iterable[str]] = None,
-    slot: Optional[str] = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Bounded read of owned supplemental segments intersecting the window."""
     allowed = set(prefixes) if prefixes is not None else set(OWNED_PREFIXES)
@@ -181,23 +180,9 @@ def load_records_in_window(
                 continue
             if observed < window.start_s or observed > window.end_s:
                 continue
-            if slot is not None and not _record_matches_slot(line.record, slot):
-                continue
             records.append(line.record)
     records.sort(key=lambda item: (parse_observed_at(str(item.get("observedAt", ""))) or 0.0, item.get("sequence", 0)))
     return records, gaps
-
-
-def _record_matches_slot(record: Mapping[str, Any], slot: str) -> bool:
-    operation = record.get("operation")
-    if isinstance(operation, Mapping):
-        if operation.get("devSlot") == slot or operation.get("slot") == slot:
-            return True
-    coverage = record.get("coverage")
-    if isinstance(coverage, Mapping) and coverage.get("devSlot") == slot:
-        return True
-    scope = str(record.get("scopeId", ""))
-    return slot in scope
 
 
 def metric_stats_from_block(block: Mapping[str, Any]) -> MetricStats:
@@ -794,10 +779,9 @@ def build_report_payload(
     window: QueryWindow,
     state_root: Path,
     clock: InjectableClock,
-    slot: Optional[str] = None,
     netdata: Optional[NetdataClient] = None,
 ) -> dict[str, Any]:
-    records, segment_gaps = load_records_in_window(state_root, window, clock=clock, slot=slot)
+    records, segment_gaps = load_records_in_window(state_root, window, clock=clock)
     companion = companion_service_state(state_root, clock=clock, records=records)
     host_records = [record for record in records if record.get("kind") in ("host_window", "host_rollup")]
     mem_available = merge_host_metric_stats(host_records, "MemAvailable")
@@ -830,7 +814,6 @@ def build_report_payload(
             "spanSeconds": window.span_s,
         },
         "stateRoot": str(state_root),
-        "slot": slot,
         "companion": companion,
         "recordCount": len(records),
         "gaps": segment_gaps,
@@ -889,7 +872,6 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     report.add_argument("--last", help="Relative window, e.g. 30m, 2h, 7d")
     report.add_argument("--from", dest="from_iso", help="UTC ISO start")
     report.add_argument("--to", dest="to_iso", help="UTC ISO end")
-    report.add_argument("--slot", help="Optional dev slot filter, e.g. dev-1")
     return parser
 
 
@@ -912,7 +894,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 window=window,
                 state_root=state_root,
                 clock=clock,
-                slot=args.slot,
             )
     except ReportError as exc:
         print(str(exc), file=sys.stderr)

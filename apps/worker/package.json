@@ -13,5 +13,18 @@
     "@offscreen/config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.922.0",
+    "@offscreen/cache": "workspace:*",
+    "@offscreen/db": "workspace:*",
+    "@offscreen/models": "workspace:*",
+    "@offscreen/object-storage": "workspace:*",
+    "@offscreen/observability": "workspace:*",
+    "@offscreen/story-play": "workspace:*",
+    "@offscreen/temporal-payloads": "workspace:*",
+    "@temporalio/client": "1.24.0",
+    "@temporalio/worker": "1.24.0",
+    "zod": "4.6.7"
   }
 }

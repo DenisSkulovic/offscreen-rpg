@@ -22,7 +22,6 @@ import {
   readPlatformObject,
   RELEASE_BASELINE_NAMESPACE,
 } from '../../../common/commands.mjs';
-import { DEV_BASELINE_NAMESPACE } from '../../../../clusters/kind/manager/dev-bootstrap.mjs';
 import { readPlatformProfile } from '../../../common/profile.mjs';
 import {
   resolvePlatformChartPath,
@@ -355,7 +354,7 @@ function awaitBoundedChild(child, timeoutMs, input) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {import('../../../common/commands.mjs').runPlatformCommand} run
  */
 async function defaultReadIdentity(profileId, run) {
@@ -369,10 +368,8 @@ async function defaultReadIdentity(profileId, run) {
     if (kubeSystem.state !== 'present' || !kubeSystem.object?.metadata?.uid) {
       return { state: 'unknown', reason: 'kube-system uid unreadable' };
     }
-    const baselineName =
-      profileId === 'dev' ? DEV_BASELINE_NAMESPACE : RELEASE_BASELINE_NAMESPACE;
     const baseline = readPlatformObject(
-      { profileId, resource: 'namespace', name: baselineName },
+      { profileId, resource: 'namespace', name: RELEASE_BASELINE_NAMESPACE },
       { run },
     );
     if (baseline.state !== 'present' || !baseline.object?.metadata?.uid) {
@@ -534,18 +531,18 @@ export function buildDisposableNamespaceDeleteInvocation(
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {(ctx: {
  *   runWrite: (command: string, args: string[], options?: { input?: string, timeoutMs?: number }) => Promise<object>,
  *   remaining: () => number,
  *   identity: object,
- *   profileId: 'dev' | 'release',
+ *   profileId: 'release',
  * }) => Promise<{ ok: boolean, detail?: string }>} operation
  * @param {{
  *   stateRoot?: string,
  *   now?: () => number,
  *   budgetMs?: number,
- *   readIdentity?: (profileId: 'dev' | 'release') => Promise<{ state: string, identity?: object, reason?: string }>,
+ *   readIdentity?: (profileId: 'release') => Promise<{ state: string, identity?: object, reason?: string }>,
  *   run?: import('../../../common/commands.mjs').runPlatformCommand,
  *   mutationCommands?: string[],
  * }} [deps]
@@ -785,47 +782,10 @@ export function createObjectStorageIdentityReader(deps = {}) {
   return (profileId) => defaultReadIdentity(profileId, run);
 }
 
-// --- Pending state classification and the owner metrics transition boundary ---
+// --- Pending state classification ---
 
 const PENDING_MAX_BYTES = 16 * 1024;
 const LEGACY_PENDING_KEYS = ['contextName', 'identity', 'profileId', 'startedAt'];
-const METRICS_INTENT_KEYS = [
-  'contextName',
-  'details',
-  'identity',
-  'operation',
-  'operationId',
-  'profileId',
-  'schema',
-  'startedAt',
-];
-const METRICS_STRING_DETAILS = [
-  'predecessorManifestSha256',
-  'targetManifestSha256',
-  'namespaceUid',
-  'deploymentUid',
-  'serviceUid',
-  'serviceClusterIP',
-  'secretUid',
-  'secretResourceVersion',
-  'pvcUid',
-  'pvUid',
-  'pvHostPath',
-  'oldReplicaSetUid',
-  'oldPodUid',
-  'oldHelmStorageUid',
-  'nodeName',
-  'dataDirectoryIdentity',
-  'markerSha256',
-];
-const METRICS_DETAIL_KEYS = [
-  'predecessorRevision',
-  'targetRevision',
-  'markerSize',
-  ...METRICS_STRING_DETAILS,
-].sort();
-const SHA256 = /^[0-9a-f]{64}$/;
-
 function sameKeys(value, keys) {
   return (
     value !== null &&
@@ -836,59 +796,10 @@ function sameKeys(value, keys) {
 }
 
 /**
- * Exact typed parser for the upgrade-metrics intent. Returns the parsed
- * record or null; never tolerates extra, missing or mistyped properties.
- * @param {unknown} record
- */
-export function parseMetricsIntent(record) {
-  if (!sameKeys(record, METRICS_INTENT_KEYS)) return null;
-  const r = /** @type {Record<string, any>} */ (record);
-  if (
-    r.schema !== 2 ||
-    r.operation !== 'upgrade-metrics' ||
-    r.profileId !== 'dev' ||
-    typeof r.contextName !== 'string' ||
-    r.contextName.length === 0 ||
-    typeof r.startedAt !== 'string' ||
-    Number.isNaN(Date.parse(r.startedAt)) ||
-    typeof r.operationId !== 'string' ||
-    r.operationId.length === 0 ||
-    r.identity === null ||
-    typeof r.identity !== 'object' ||
-    Array.isArray(r.identity)
-  ) {
-    return null;
-  }
-  const d = r.details;
-  if (!sameKeys(d, METRICS_DETAIL_KEYS)) return null;
-  if (
-    d.predecessorRevision !== 1 ||
-    d.targetRevision !== 2 ||
-    !Number.isInteger(d.markerSize) ||
-    d.markerSize < 32 ||
-    d.markerSize > 4096
-  ) {
-    return null;
-  }
-  for (const key of METRICS_STRING_DETAILS) {
-    if (typeof d[key] !== 'string' || d[key].length === 0) return null;
-  }
-  if (
-    !SHA256.test(d.predecessorManifestSha256) ||
-    !SHA256.test(d.targetManifestSha256) ||
-    !SHA256.test(d.markerSha256) ||
-    !/^[0-9]+:[0-9]+$/.test(d.dataDirectoryIdentity)
-  ) {
-    return null;
-  }
-  return r;
-}
-
-/**
  * Bounded private no-follow read of the canonical pending path. Reports only
- * `absent`, `legacy` (the exact old unversioned receipt), `metrics` (exact
- * typed owner intent) or `unknown` (anything else, including partial,
- * oversize, malformed, marker intents and other schemas).
+ * `absent`, `legacy` (the exact old unversioned receipt) or `unknown`
+ * (anything else, including partial, oversize, malformed and versioned
+ * records).
  * @param {string} stateRoot
  * @param {string} contextName
  */
@@ -901,11 +812,6 @@ export function readObjectStoragePendingState(stateRoot, contextName) {
     record = JSON.parse(read.text);
   } catch {
     return { kind: 'unknown' };
-  }
-  if (record !== null && typeof record === 'object' && 'schema' in record) {
-    return parseMetricsIntent(record)
-      ? { kind: 'metrics' }
-      : { kind: 'unknown' };
   }
   if (
     sameKeys(record, LEGACY_PENDING_KEYS) &&

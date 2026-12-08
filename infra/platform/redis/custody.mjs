@@ -23,7 +23,7 @@ import { assertPlatformTarget } from '../common/commands.mjs';
 import { runPlatformCommand } from '../common/commands.mjs';
 import { readPlatformProfile } from '../common/profile.mjs';
 
-/** @typedef {'dev' | 'release'} RedisProfileId */
+/** @typedef {'release'} RedisProfileId */
 
 export const DEFAULT_BUDGET_MS = 600_000;
 export const DEFAULT_SMOKE_BUDGET_MS = 900_000;

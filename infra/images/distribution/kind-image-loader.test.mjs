@@ -337,7 +337,7 @@ test('readKindImageIdentity resolves index to config distinct from target digest
   assert.notEqual(identity?.targetDigest, identity?.configId);
 });
 
-test('validateRefForProfile rejects cross-profile families', () => {
+test('validateRefForProfile rejects refs outside the release families', () => {
   assert.equal(validateRefForProfile('release', RELEASE_REF), RELEASE_REF);
   assert.throws(
     () =>
@@ -345,18 +345,7 @@ test('validateRefForProfile rejects cross-profile families', () => {
         'release',
         'offscreen-dev-workspace:union-0123456789abcdef',
       ),
-    /cross-profile/,
-  );
-  assert.throws(
-    () => validateRefForProfile('dev', RELEASE_REF),
-    /cross-profile/,
-  );
-});
-
-test('validateRefForProfile rejects retired legacy dev workspace tags', () => {
-  assert.throws(
-    () => validateRefForProfile('dev', 'offscreen-lab-dev-workspace:dxk08'),
-    /not accepted for dev profile/,
+    /not accepted for release profile/,
   );
 });
 
@@ -629,7 +618,7 @@ test('runtime import wrapper proves exact target by content hash, not alias name
   assert.equal(check([foreign]), false);
   assert.equal(check([expected, foreign]), false);
   assert.equal(check([expected], true), false);
-  assert.equal(check([expected], false, 'offscreen-dev-worker'), false);
+  assert.equal(check([expected], false, 'other-worker'), false);
 });
 
 import { releaseGenerationRef } from './kind-image-loader.mjs';
@@ -639,7 +628,6 @@ test('release generation references use full digest and preserve repository fami
   const generation = releaseGenerationRef(alias, d);
   assert.equal(generation, 'offscreen-lab-content-bootstrap:sha256-' + 'a'.repeat(64));
   assert.equal(validateRefForProfile('release', generation), generation);
-  assert.throws(() => validateRefForProfile('dev', generation));
   assert.throws(() => releaseGenerationRef(alias, 'sha256:bad'));
   assert.notEqual(generation, releaseGenerationRef(alias, 'sha256:' + 'b'.repeat(64)));
 });
@@ -678,63 +666,8 @@ test('historical import wrapper accepts identical executable config across packa
 });
 
 
-test('two missing dev nodes share one export and import sequentially with exact digest proof', () => {
-  const ref = 'offscreen-dev-workspace:union-0123456789abcdef';
-  const nodes = ['offscreen-dev-control-plane', 'offscreen-dev-worker'];
-  const loaded = new Set();
-  const calls = [];
-  const run = (command, args) => {
-    calls.push([command, ...args]);
-    const ok = stdout => ({status:0, stdout:stdout ?? '', stderr:''});
-    if (command === 'kind' && args[0] === 'get') return ok(nodes.join('\n'));
-    if (command === 'docker' && args[0] === 'inspect') return ok('offscreen-dev');
-    if (command === 'docker' && args[0] === 'image' && args[1] === 'inspect') return ok(TARGET_T);
-    if (command === 'docker' && args[0] === 'image' && args[1] === 'save') return ok();
-    if (command === 'kind' && args[0] === 'load' && args[1] === 'image-archive') {
-      loaded.add(args.at(-1)); return ok();
-    }
-    if (command === 'docker' && args[0] === 'exec' && args.includes('ls')) {
-      return ok(loaded.has(args[1]) ? 'docker.io/library/' + ref + ' x ' + TARGET_T : '');
-    }
-    if (command === 'docker' && args[0] === 'exec' && args.includes('get')) return ok(ociManifestJson(CONFIG_A));
-    throw Error('unexpected command ' + command + ' ' + args.join(' '));
-  };
-  const receipt = ensureKindImage({profileId:'dev',ref,expectedDigest:TARGET_T,run});
-  assert.deepEqual(receipt.loadedNodes,nodes);
-  const saves = calls.filter(c => c[0] === 'docker' && c[2] === 'save');
-  const imports = calls.filter(c => c[0] === 'kind' && c[1] === 'load');
-  assert.equal(saves.length,1);
-  assert.equal(imports.length,2);
-  assert.equal(imports[0][3],imports[1][3]);
-  assert.deepEqual(imports.map(c=>c.at(-1)),nodes);
-});
-
-// ---- dev ref families ----
-const AGENT_FP = 'a1'.repeat(32);
-const AGENT_REF = `offscreen-dev-workspace:agent-${AGENT_FP}`;
-
-test('agent ref is dev-only, exact and never a release or short ref', () => {
-  assert.equal(validateRefForProfile('dev', AGENT_REF), AGENT_REF);
-  assert.throws(() => validateRefForProfile('release', AGENT_REF), /cross-profile/);
-  for (const bad of [
-    'offscreen-dev-workspace:agent-' + 'a'.repeat(16),
-    'offscreen-dev-workspace:agent-' + 'A'.repeat(64),
-    'offscreen-dev-workspace:agent-' + AGENT_FP + '0',
-    'offscreen-dev-workspace:agent-dev-1',
-    'evil/offscreen-dev-workspace:agent-' + AGENT_FP,
-  ]) {
-    assert.throws(() => validateRefForProfile('dev', bad), /refusing ref/);
-  }
-});
-
-test('dev union and slot ref semantics are unchanged', () => {
-  // A union ref with a conflicting node target keeps the existing reload behavior.
-  assert.equal(validateRefForProfile('dev', 'offscreen-dev-workspace:union-0123456789abcdef'), 'offscreen-dev-workspace:union-0123456789abcdef');
-  assert.equal(validateRefForProfile('dev', 'offscreen-dev-workspace:dev-2-web'), 'offscreen-dev-workspace:dev-2-web');
-});
-
 // ---- shared runtime platform-config resolver (DER-E1 native image equivalence) ----
-function devImageWorld() {
+function releaseImageWorld() {
   const blobs = new Map();
   const blob = body => {
     const raw = JSON.stringify(body);
@@ -750,8 +683,8 @@ function devImageWorld() {
     manifests: manifests.map(digest => ({ mediaType: manifest, digest, platform })) });
   const wrap = digest => blob({ schemaVersion: 2, mediaType: index, manifests: [{ mediaType: index, digest }] });
   const run = (command, args) => {
-    if (command === 'kind') return { status: 0, stdout: 'offscreen-dev-control-plane\noffscreen-dev-worker\n' };
-    if (args[0] === 'inspect') return { status: 0, stdout: args[2].includes('architecture') ? 'amd64' : args[2].includes('.os') ? 'linux' : 'offscreen-dev' };
+    if (command === 'kind') return { status: 0, stdout: 'offscreen-release-control-plane\noffscreen-release-worker\n' };
+    if (args[0] === 'inspect') return { status: 0, stdout: args[2].includes('architecture') ? 'amd64' : args[2].includes('.os') ? 'linux' : 'offscreen-release' };
     const raw = blobs.get(args.at(-1));
     return { status: raw === undefined ? 1 : 0, stdout: raw ?? '' };
   };
@@ -759,12 +692,12 @@ function devImageWorld() {
 }
 
 test('resolveRuntimePlatformConfig resolves an import wrapper over a different packaging index to the same platform config', () => {
-  const w = devImageWorld();
+  const w = releaseImageWorld();
   const config = 'sha256:' + 'f'.repeat(64);
   const manifest = w.makeManifest(config);
   const admittedTarget = w.makeIndex('admitted', manifest);
   const wrapper = w.wrap(w.makeIndex('previous', manifest));
-  const resolve = (digest, node = 'offscreen-dev-worker') => resolveRuntimePlatformConfig({ profileId: 'dev', node, digest, run: w.run });
+  const resolve = (digest, node = 'offscreen-release-worker') => resolveRuntimePlatformConfig({ profileId: 'release', node, digest, run: w.run });
   assert.equal(resolve(wrapper), config);
   assert.equal(resolve(admittedTarget), config);
   assert.equal(resolve(manifest), config);
@@ -773,7 +706,7 @@ test('resolveRuntimePlatformConfig resolves an import wrapper over a different p
   assert.notEqual(resolve(other), config);
   assert.equal(resolve(other), 'sha256:' + 'e'.repeat(64));
   // foreign/unknown node, malformed digest, missing content
-  assert.equal(resolve(wrapper, 'offscreen-release-worker'), null);
+  assert.equal(resolve(wrapper, 'foreign-release-worker'), null);
   assert.equal(resolve(wrapper, 'other-node'), null);
   assert.equal(resolve('sha256:bad'), null);
   assert.equal(resolve('sha256:' + '1'.repeat(64)), null);
@@ -783,11 +716,11 @@ test('resolveRuntimePlatformConfig resolves an import wrapper over a different p
 });
 
 test('resolveRuntimePlatformConfig refuses an ambiguous platform and an artifact descriptor', () => {
-  const w = devImageWorld();
+  const w = releaseImageWorld();
   const m1 = w.makeManifest('sha256:' + 'a'.repeat(64));
   const m2 = w.makeManifest('sha256:' + 'b'.repeat(64));
   const ambiguous = w.makeIndex('ambiguous', m1, m2);
-  const resolve = digest => resolveRuntimePlatformConfig({ profileId: 'dev', node: 'offscreen-dev-worker', digest, run: w.run });
+  const resolve = digest => resolveRuntimePlatformConfig({ profileId: 'release', node: 'offscreen-release-worker', digest, run: w.run });
   assert.equal(resolve(ambiguous), null);
   const artifact = 'sha256:' + createHash('sha256').update('{"schemaVersion":2,"artifactType":"x"}').digest('hex');
   w.blobs.set(artifact, '{"schemaVersion":2,"artifactType":"x"}');

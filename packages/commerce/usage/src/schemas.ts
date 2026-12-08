@@ -144,29 +144,113 @@ export const attemptBindingSchema = z.strictObject({
 });
 export type AttemptBinding = z.infer<typeof attemptBindingSchema>;
 
-export const admissionSchema = z.strictObject({
-  version: z.literal(1),
-  taskNamespace: shortText,
-  taskId: textId,
-  accountId: uuidSchema,
-  laneId: uuidSchema,
-  actorId: textId,
-  beneficiaryUserId: textId,
-  purpose: shortText,
-  storyId: textId.nullable(),
-  capability: shortText,
-  routeId: textId,
-  routeVersion: textId,
-  providerId: textId,
-  modelId: textId,
-  priceDigest: digestSchema,
-  scopeRevisions: scopeRevisionVectorSchema,
-  executionInvocationId: uuidSchema,
-  capMicrousd: positiveBigint,
-  maxPhysicalDispatches: z.number().int().min(1).max(1000),
-  expiresAt: instant,
+export const livePermissionAssociationSchema = z.strictObject({
+  livePermissionId: uuidSchema,
+  livePermissionDigest: digestSchema,
+  liveMissionKey: shortText,
 });
+export type LivePermissionAssociation = z.infer<
+  typeof livePermissionAssociationSchema
+>;
+
+export const admissionSchema = z
+  .strictObject({
+    version: z.literal(1),
+    taskNamespace: shortText,
+    taskId: textId,
+    accountId: uuidSchema,
+    laneId: uuidSchema,
+    actorId: textId,
+    beneficiaryUserId: textId,
+    purpose: shortText,
+    storyId: textId.nullable(),
+    capability: shortText,
+    routeId: textId,
+    routeVersion: textId,
+    providerId: textId,
+    modelId: textId,
+    priceDigest: digestSchema,
+    scopeRevisions: scopeRevisionVectorSchema,
+    executionInvocationId: uuidSchema,
+    capMicrousd: positiveBigint,
+    maxPhysicalDispatches: z.number().int().min(1).max(1000),
+    expiresAt: instant,
+    livePermissionId: uuidSchema.optional(),
+    livePermissionDigest: digestSchema.optional(),
+    liveMissionKey: shortText.optional(),
+  })
+  .refine((value) => {
+    const parts = [
+      value.livePermissionId,
+      value.livePermissionDigest,
+      value.liveMissionKey,
+    ];
+    const present = parts.filter((part) => part !== undefined);
+    return present.length === 0 || present.length === 3;
+  }, 'live permission association is all-or-nothing');
 export type Admission = z.infer<typeof admissionSchema>;
+
+/** Optional live spending permission bound to an operation admission. */
+export function livePermissionAssociationOf(
+  admission: Pick<
+    Admission,
+    'livePermissionId' | 'livePermissionDigest' | 'liveMissionKey'
+  >,
+): LivePermissionAssociation | undefined {
+  if (
+    admission.livePermissionId === undefined &&
+    admission.livePermissionDigest === undefined &&
+    admission.liveMissionKey === undefined
+  ) {
+    return undefined;
+  }
+  const parsed = livePermissionAssociationSchema.safeParse({
+    livePermissionId: admission.livePermissionId,
+    livePermissionDigest: admission.livePermissionDigest,
+    liveMissionKey: admission.liveMissionKey,
+  });
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Canonical admission digest input; omits association fields when absent. */
+export function admissionDigestPayload(
+  admission: Admission,
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    version: admission.version,
+    taskNamespace: admission.taskNamespace,
+    taskId: admission.taskId,
+    accountId: admission.accountId,
+    laneId: admission.laneId,
+    actorId: admission.actorId,
+    beneficiaryUserId: admission.beneficiaryUserId,
+    purpose: admission.purpose,
+    storyId: admission.storyId,
+    capability: admission.capability,
+    routeId: admission.routeId,
+    routeVersion: admission.routeVersion,
+    providerId: admission.providerId,
+    modelId: admission.modelId,
+    priceDigest: admission.priceDigest,
+    scopeRevisions: admission.scopeRevisions,
+    executionInvocationId: admission.executionInvocationId,
+    capMicrousd: admission.capMicrousd,
+    maxPhysicalDispatches: admission.maxPhysicalDispatches,
+    expiresAt: admission.expiresAt,
+  };
+  const association = livePermissionAssociationOf(admission);
+  if (association !== undefined) {
+    payload.livePermissionId = association.livePermissionId;
+    payload.livePermissionDigest = association.livePermissionDigest;
+    payload.liveMissionKey = association.liveMissionKey;
+  }
+  return payload;
+}
+
+/** SHA-256 hex of the canonical admission facts (scripted history omits association). */
+export function admissionDigest(admission: Admission): string {
+  return canonicalDigest(admissionDigestPayload(admission));
+}
 
 /* ---------- Observations ---------- */
 
@@ -305,11 +389,15 @@ const commandBase = {
   evidenceDigest: digestSchema,
 };
 
+export const laneTransportSchema = z.enum(['scripted', 'live']);
+export type LaneTransport = z.infer<typeof laneTransportSchema>;
+
 export const routeApprovalSchema = z.strictObject({
   routeId: textId,
   routeVersion: textId,
   providerId: textId,
   modelId: textId,
+  priceDigest: digestSchema.optional(),
 });
 export const routeApprovalsSchema = boundedList(routeApprovalSchema, 20);
 
@@ -319,6 +407,7 @@ export const adminCommandSchema = z.discriminatedUnion('kind', [
     kind: z.literal('create_lane'),
     issuer: textId,
     billingNamespace: textId,
+    transport: laneTransportSchema.optional(),
   }),
   z.strictObject({
     ...commandBase,
@@ -372,6 +461,7 @@ export const adminCommandSchema = z.discriminatedUnion('kind', [
     kind: z.literal('resume_lane'),
     laneId: uuidSchema,
     expectedRevision: positiveBigint,
+    transport: laneTransportSchema.optional(),
   }),
 ]);
 export type AdminCommand = z.infer<typeof adminCommandSchema>;

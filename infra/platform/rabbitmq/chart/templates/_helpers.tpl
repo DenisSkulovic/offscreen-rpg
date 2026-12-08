@@ -13,7 +13,7 @@
 {{- $section := default "all" .Values.section -}}
 {{- if not (has $section (list "all" "namespace" "broker")) -}}{{- fail (printf "unsupported section %s" $section) -}}{{- end -}}
 {{- $mode := required "profile mode is required" .Values.mode -}}
-{{- if and (ne $mode "development") (ne $mode "release") -}}{{- fail (printf "unsupported profile mode %s" $mode) -}}{{- end -}}
+{{- if ne $mode "release" -}}{{- fail (printf "unsupported profile mode %s" $mode) -}}{{- end -}}
 {{- $img := required "images.broker is required" .Values.images.broker -}}
 {{- if eq $img "placeholder-broker" -}}{{- fail "images.broker must be resolved from profile" -}}{{- end -}}
 {{- $sc := required "storage.storageClass is required" .Values.storage.storageClass -}}

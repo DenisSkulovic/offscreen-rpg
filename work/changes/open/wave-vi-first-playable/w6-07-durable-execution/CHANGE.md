@@ -1,6 +1,6 @@
 # W6-07 | Durable writer execution: steps, custody, Workflow and Worker host
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-07-durable-execution`. No dispatch, paid call, namespace, deployment or Worker activation in a shared environment is authorized by this packet.
+**State: commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07).** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-07-durable-execution`. Dispatch only under the group commission; no paid call, shared namespace, deployment or Worker activation in a shared environment is authorized.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
@@ -8,14 +8,14 @@
 
 **Measurable postconditions:**
 - A scripted launch reaches a published foundation, auto-admits the opening and publishes passage 1 with zero paid calls.
-- Each DUR §12 construction case 1–3 and 6–16 passes on a local Temporal dev server and disposable PostgreSQL (cases 4 and 5, and the replay harness of 12, belong to [W6-07b](../w6-07b-temporal-payload-codec/CHANGE.md); 17 to W6-05).
+- Each DUR §12 construction case 1–3 and 6–16 passes on a local Temporal dev server and disposable PostgreSQL (cases 4 and 5, and the replay harness of 12, belong to [W6-07b](../../../archive/2026-12/other/2026-12-06--w6-07b-temporal-payload-codec/CHANGE.md); 17 to W6-05).
 - The four owner-named cases pass: input erasure between T1 and T2, fresh dispatch authority, reserved-step recovery, ambiguous commit outcomes ([TASKS T02](TASKS.md#t02--generation-step-custody--planner-ready)).
 
 ## Authority and baseline
 
 - **Design:** [DUR §4–§9, §12](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#4-placement); [shared contracts §1.3, §3.2, §3.3, §4](../../../../designs/committee/first-playable/CONVERGENCE.md#4-execution-evidence-and-retention); [LWP §8](../../../../designs/open/agent-streaming/E2-CANDIDATE.md) (preview sink, consumed only).
 - **Rules:** [architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) (the worker owns hosting, never business work); [stack server, Temporal](../../../../../.agents/rules/stack-server.md#temporal-messaging-and-background-work).
-- **Baseline:** `implementation/wave-vi-first-playable` after the predecessors join. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest main. WVW-07/08 and W6-04/05/07b source is joined. T01 and independent T02/T03 portions do not wait for the full W6-06 join; consume its exact committed interfaces at their real edges. Complete integration and migration retain the joined prerequisites. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 
@@ -25,7 +25,7 @@
 | WVW-08 | `composeWriterMission`, `runWriterTurn`, `sealProposal`, `publishGenerated` |
 | W6-04 Usage | `financeTransaction`; the caller input types (`Quote`, `AttemptBinding`, `Observation`, `TrustedEvidenceSource`, `TrustedClose`) and `consumePermit`/`DispatchPermit`; tx-scoped `reserveAttempt`, `authorizeDispatch` (permit returned only after acknowledged COMMIT, none on `commitUnknown`), `releaseReserved` for one attempt, `observeAttempt` (step module only), `closeOperation`, `inspectOperation`, `publicationClearance`; write-once Run binding (`bindRun`) |
 | W6-05 Models and Agents | production step adapter that consumes a permit on the exact wire bytes; `createTransport({kind})`; effect-id port; preview sink; Agents `notInvoked: effectKey[]` |
-| W6-06 | `admitOpeningInTransaction`; attempt `start_state`, `usage_operation_id`; admission `composition_digest`; `WRITER_POLICY`, `priceDigest`, `compositionDigest`; `storyPlayTrustedContext` (`execution/usage-binding.ts`) |
+| W6-06 | T02 financial binding and T03 binding consume committed `writerAdmissionPolicy`, `priceDigest`, `compositionDigest`, `storyPlayTrustedContext` and exact admission/attempt contract; T04/T05 auto-advance consumes `admitOpeningInTransaction`. T01 schema and independent custody helpers need no whole-Change join. T07 generation and actual runtime integration require joined W6-06. T0 and `admitOpeningInTransaction` open an operation envelope with the platform and account revisions and no reservation; the first physical reservation is T1 here. |
 | W6-07b | `@offscreen/temporal-payloads`: codec chain `[encrypt, claim]`, `failureConverterPath`, key ring |
 
 ## Scope
@@ -48,7 +48,7 @@
 ## Route
 
 - **Tasks:** [TASKS](TASKS.md), T01–T07. **Proof:** [PROOF](PROOF.md).
-- **Split.** Payload confidentiality, claim check and replay tooling are a generic Temporal concern owned by FND, built from `main` without Wave V, so they form [W6-07b](../w6-07b-temporal-payload-codec/CHANGE.md) and can run in parallel now. Step custody, Workflow and host stay together: the Workflow, its Activities and the custody transactions are one atomic financial boundary, and a partial join would leave a Workflow that can send without custody.
+- **Split.** Payload confidentiality, claim check and replay tooling are a generic Temporal concern owned by FND, built from `main` without Wave V, so they form [W6-07b](../../../archive/2026-12/other/2026-12-06--w6-07b-temporal-payload-codec/CHANGE.md) and can run in parallel now. Step custody, Workflow and host stay together: the Workflow, its Activities and the custody transactions are one atomic financial boundary, and a partial join would leave a Workflow that can send without custody.
 
 ## Design-level acceptance left open
 

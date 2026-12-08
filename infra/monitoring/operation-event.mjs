@@ -375,9 +375,6 @@ export function createOperationEventWriter(deps = {}) {
   const starttimeTicks = deps.starttimeTicks ?? readProcessStartTicks(pid, deps.readStat);
   const repoRoot = deps.repoRoot ?? process.cwd();
   const repoRef = deps.repoRef ?? stableRepoRef(repoRoot);
-  const devSlot = sanitizeBoundedLabel(deps.devSlot ?? process.env.OFFSCREEN_DEV_SLOT ?? '');
-  const devContext = sanitizeBoundedLabel(deps.devContext ?? process.env.OFFSCREEN_DEV_CONTEXT ?? '');
-  const devProfile = sanitizeBoundedLabel(deps.devProfile ?? process.env.OFFSCREEN_DEV_PROFILE ?? '');
 
   let sequence = 0;
   let lastDiagnostic = '';
@@ -471,9 +468,6 @@ export function createOperationEventWriter(deps = {}) {
         ...(operationBody.result ? { result: operationBody.result } : {}),
         repoRef,
         ...(operationBody.changeId ? { changeId: operationBody.changeId } : {}),
-        ...(devSlot ? { devSlot } : {}),
-        ...(devContext ? { devContext } : {}),
-        ...(devProfile ? { devProfile } : {}),
         ...(operationBody.git ? { git: operationBody.git } : {}),
         process: {
           pid,

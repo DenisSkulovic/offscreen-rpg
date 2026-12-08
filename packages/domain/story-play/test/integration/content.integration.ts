@@ -1,3 +1,4 @@
+import { AuthorityDenied } from '@offscreen/stories';
 // WVW-07 T06c native suite: the story content store (chain policy, class rule, corruption,
 // idempotence, large documents, erased-digest edges). Requires DB_TEST_ADMIN_URL
 // (disposable PostgreSQL only); serial.
@@ -13,30 +14,29 @@ import {
   digestOf,
   encodeFull,
 } from '@offscreen/text-versioning';
-import { lockContentScopeShared } from '../../src/admission/command.js';
+import { lockContentScopeShared } from '../../src/content/locks.js';
 import {
   ContentErasedError,
   contentFailureClass,
-  eraseContent,
+} from '../../src/content/errors.js';
+import { eraseContent } from '../../src/content/erase.js';
+import {
   prepareContent,
   putContent,
-  readContentTexts,
   referenceContent,
-} from '../../src/content/content.js';
+} from '../../src/content/write.js';
+import { readContentTexts } from '../../src/content/read.js';
 import {
   ContentCorruptRefusal,
   ContentErasedRefusal,
-} from '../../src/working/filesystem.js';
+} from '../../src/workspace/file-errors.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
-  admit,
-  alice,
-  launchCommand,
-  launchStory,
-  newProfile,
+  seedStory,
   openWorking,
   sha256,
   withSuperuser,
+  clearErasureMarker,
 } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
@@ -100,7 +100,7 @@ const row = async (storyId: string, digest: string) =>
   )[0];
 
 test('a parentless capture is one full frame; replaying a write is idempotent', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const text = prose(300);
   const started = process.hrtime.bigint();
   const digest = await put(storyId, text, 'authoritative');
@@ -138,7 +138,7 @@ test('a parentless capture is one full frame; replaying a write is idempotent', 
 });
 
 test('a delta records its base, depth and the chain bytes of its ancestors; the chain reads back exactly', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const t0 = prose(200);
   const t1 = `${t0}\nsecond`;
   const t2 = `${t1}\nthird`;
@@ -159,7 +159,7 @@ test('a delta records its base, depth and the chain bytes of its ancestors; the 
 });
 
 test('chain policy under the base lock: at most K live dependents and depth 32, else a full frame', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const base = prose(200);
   const baseDigest = await put(storyId, base, 'authoritative');
   const children: string[] = [];
@@ -204,7 +204,7 @@ test('chain policy under the base lock: at most K live dependents and depth 32, 
 });
 
 test('the class rule: an authoritative row never deltas on an optional base; an optional row may', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const optional = prose(200, 1);
   await put(storyId, optional, 'optional');
   const authoritative = await put(
@@ -226,7 +226,7 @@ test('the class rule: an authoritative row never deltas on an optional base; an 
 });
 
 test('upgrade is optional to authoritative only; a delta on an optional base becomes a full frame', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const b = prose(200, 4);
   const d = `${b}\nchild`;
   const d2 = `${b}\nsibling`;
@@ -287,7 +287,7 @@ test('upgrade is optional to authoritative only; a delta on an optional base bec
 });
 
 test('corruption reads corrupt with nothing substituted: a bad payload, a wrong digest, an erased base, a missing base', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   const b = prose(200, 5);
   const bDigest = await put(storyId, b, 'authoritative');
   const mk = async (suffix: string) => {
@@ -355,7 +355,7 @@ test('corruption reads corrupt with nothing substituted: a bad payload, a wrong 
 });
 
 test('CodecBusyError maps to busy and leaves the row alone', async () => {
-  const { storyId } = await launchStory(fx);
+  const { storyId } = await seedStory(fx);
   // Semi-compressible text whose zstd payload exceeds the codec's 1 MiB admission threshold.
   const big = randomBytes(2_400_000).toString('base64');
   const digest = await put(storyId, big, 'authoritative');
@@ -483,6 +483,8 @@ test('an erased digest stays erased: reads return content-erased, writes are ref
     assert.equal(contentFailureClass(e), 'content-erased');
     return true;
   });
+  await assert.rejects(h.mount().fs.readFile('gone.md'), AuthorityDenied);
+  await clearErasureMarker(fx, h.attemptId);
   await assert.rejects(h.mount().fs.readFile('gone.md'), ContentErasedRefusal);
 
   // Re-inserting the digest, by text or by reference, is refused and leaves the row erased.
@@ -526,45 +528,4 @@ test('an erased digest stays erased: reads return content-erased, writes are ref
   assert.deepEqual(await eraseContent(fx.runtime, h.storyId, digest), {
     kind: 'already-erased',
   });
-});
-
-test('erasing a command premise digest leaves the command receipt replay equal', async () => {
-  const pin = await newProfile(fx.runtime, alice.userId);
-  const command = launchCommand(alice, pin, {
-    texts: { premise: 'A harbour town where the tide keeps its own calendar.' },
-  });
-  const first = await admit(fx.runtime, command);
-  assert.equal(first.kind, 'admitted', JSON.stringify(first));
-  if (first.kind !== 'admitted') return;
-  const bodies = await rows(
-    'select digest from story_play_content where story_id = $1',
-    [first.storyId],
-  );
-  assert.ok(bodies.length >= 2, 'premise and direction are stored as content');
-  const receiptBefore = await rows(
-    'select intent, intent_digest from story_play_command where story_id = $1',
-    [first.storyId],
-  );
-  for (const b of bodies)
-    await eraseContent(fx.runtime, first.storyId, b.digest);
-  const gone = await rows(
-    'select count(*)::int as n from story_play_content where story_id = $1 and erased_at is not null',
-    [first.storyId],
-  );
-  assert.equal(gone[0].n, bodies.length);
-
-  const replay = await admit(fx.runtime, command);
-  assert.deepEqual(replay, {
-    kind: 'replayed',
-    storyId: first.storyId,
-    admissionId: first.admissionId,
-    attemptId: first.attemptId,
-  });
-  assert.deepEqual(
-    await rows(
-      'select intent, intent_digest from story_play_command where story_id = $1',
-      [first.storyId],
-    ),
-    receiptBefore,
-  );
 });

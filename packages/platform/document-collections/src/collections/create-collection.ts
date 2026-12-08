@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
+import type { Db } from '@offscreen/db';
 import {
   collectionEdition,
   collectionGrant,
@@ -9,7 +10,6 @@ import {
   OPERATION_CONFLICT,
   canonicalDigest,
   type Actor,
-  type Db,
   type OperationConflict,
 } from '../operations.js';
 import {

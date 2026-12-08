@@ -8,9 +8,19 @@ export {
 } from './bodies.js';
 export type { ChunkBound, PreparedBody } from './bodies.js';
 export { createCollection } from './collections/create-collection.js';
+export { listCollections } from './collections/list-collections.js';
+export type {
+  ListCollectionItem,
+  ListCollectionsOptions,
+  ListCollectionsResult,
+  ListCollectionsScope,
+} from './collections/list-collections.js';
 export { revokeGrant, setGrantRole } from './collections/grants.js';
 export { applyBatch, editDocument } from './documents/edit.js';
 export type { EditResult } from './documents/edit.js';
+// Pure edition rules, for a consumer that checks a batch before it commits one.
+export { MAX_BATCH_BYTES, MAX_BATCH_CHANGES } from './documents/changes.js';
+export { pathSetCollision } from './documents/path.js';
 export {
   getCurrentEdition,
   listDocumentHistory,
@@ -18,9 +28,12 @@ export {
   readDocument,
 } from './editions/read.js';
 export type { DocumentSummary, EditionRef } from './editions/read.js';
+export { previewDocument, previewDocuments } from './editions/preview.js';
+export { decodePathCursor, encodePathCursor } from './editions/path-cursor.js';
+export { MAX_WINDOW_UNITS, windowUtf16 } from './editions/range.js';
 export { listDocumentsAt, readDocumentAt } from './editions/read.js';
 export type { ExactAuthorize } from './editions/read.js';
-export type { Actor, Db, GrantRole } from './operations.js';
+export type { Actor, GrantRole } from './operations.js';
 export { requireAdoptableEdition } from './adoption/require-adoptable-edition.js';
 export type { AdoptableEdition } from './adoption/require-adoptable-edition.js';
 export {
@@ -34,7 +47,6 @@ export type {
 } from './managed/managed.js';
 export { editionFilesystem } from './adapters/mastra-filesystem/edition-filesystem.js';
 export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.js';
-export type { Tx } from './operations.js';
 export {
   GrepIncompleteError,
   grepEdition,
@@ -57,6 +69,7 @@ export {
   MAX_WORKING_TOTAL_BYTES,
   rankWorkingBodies,
   searchDocuments,
+  searchDocumentsAt,
 } from './search/search.js';
 export type {
   RankedWorkingBody,
@@ -64,6 +77,7 @@ export type {
   SearchInput,
   SearchItem,
   SearchMode,
+  SearchRequest,
   SearchResult,
   WorkingBody,
 } from './search/search.js';

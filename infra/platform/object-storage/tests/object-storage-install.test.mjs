@@ -12,7 +12,6 @@ import {
   renderPlatformYaml,
   resolvePlatformProfilePath,
 } from '../../common/render.mjs';
-import { DEV_S3_PVC, DEV_S3_SECRET } from '../dev-bootstrap.mjs';
 import {
   RELEASE_S3_CONTEXT,
   RELEASE_S3_NAMESPACE,
@@ -22,12 +21,14 @@ import {
   executeReleaseObjectStorageInstall,
 } from '../release-install.mjs';
 import {
+  OBJECT_STORE_ADMIN_SECRET,
   ensureObjectStorage,
   isObjectStorageMutatingInvocation,
   statusObjectStorage,
 } from '../providers/seaweedfs/install.mjs';
 
 const DEPLOYMENT_NAME = 'object-store';
+const OBJECT_STORE_PVC = 'object-store-data';
 function loadNativeProfileValuesYaml(profileId) {
   const overlay = parse(
     readFileSync(
@@ -130,7 +131,7 @@ function buildReleaseChainState(options = {}) {
     volumes: [
       {
         name: 'data',
-        persistentVolumeClaim: { claimName: DEV_S3_PVC },
+        persistentVolumeClaim: { claimName: OBJECT_STORE_PVC },
       },
     ],
   };
@@ -237,7 +238,7 @@ function buildReleaseChainState(options = {}) {
     },
     pvc: {
       metadata: {
-        name: DEV_S3_PVC,
+        name: OBJECT_STORE_PVC,
         namespace: RELEASE_S3_NAMESPACE,
         uid: uids.pvc,
         labels: { app: 'object-store', 'offscreen.rpg/lab': RELEASE_S3_OWNER },
@@ -260,7 +261,7 @@ function buildReleaseChainState(options = {}) {
         hostPath: { path: hostPath },
         claimRef: {
           namespace: RELEASE_S3_NAMESPACE,
-          name: DEV_S3_PVC,
+          name: OBJECT_STORE_PVC,
           uid: uids.pvc,
         },
       },
@@ -268,7 +269,7 @@ function buildReleaseChainState(options = {}) {
     },
     secret: {
       metadata: {
-        name: DEV_S3_SECRET,
+        name: OBJECT_STORE_ADMIN_SECRET,
         namespace: RELEASE_S3_NAMESPACE,
         labels: options.unlabeledSecret
           ? {}
@@ -352,13 +353,13 @@ function answerChainKubectl(args, chain) {
       stdout: JSON.stringify({ items: [chain.endpointSlice] }),
     };
   }
-  if (resource === 'pvc' && name === DEV_S3_PVC) {
+  if (resource === 'pvc' && name === OBJECT_STORE_PVC) {
     return { ok: true, status: 0, stdout: JSON.stringify(chain.pvc) };
   }
   if (resource === 'pv' && name === chain.pvName) {
     return { ok: true, status: 0, stdout: JSON.stringify(chain.pv) };
   }
-  if (resource === 'secret' && name === DEV_S3_SECRET) {
+  if (resource === 'secret' && name === OBJECT_STORE_ADMIN_SECRET) {
     return { ok: true, status: 0, stdout: JSON.stringify(chain.secret) };
   }
   return null;
@@ -431,7 +432,7 @@ function createReleaseObserveRun(options = {}) {
         }
         return ok('');
       }
-      if (resource === 'secret' && name === DEV_S3_SECRET) {
+      if (resource === 'secret' && name === OBJECT_STORE_ADMIN_SECRET) {
         if (options.adminSecretPresent) {
           return ok(JSON.stringify(chainState.secret));
         }
@@ -764,9 +765,9 @@ test('legacy unlabeled Secret refuses without writes or credential rotation', as
 });
 
 
-test('metrics pending refuses status and authorized ensure without any run or write', async () => {
+test('versioned pending record refuses status and authorized ensure without any run or write', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'os-install-pend-'));
-  const { pending } = resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-dev');
+  const { pending } = resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release');
   writeFileSync(pending, JSON.stringify({ schema: 2, operation: 'upgrade-metrics' }), {
     mode: 0o600,
   });
@@ -775,10 +776,10 @@ test('metrics pending refuses status and authorized ensure without any run or wr
     calls.push(args);
     throw new Error('run must not be called');
   };
-  const status = statusObjectStorage('dev', { run, stateRoot });
+  const status = statusObjectStorage('release', { run, stateRoot });
   assert.notEqual(status.state, 'native-noop');
   assert.equal(status.historyId, undefined);
-  const ensured = await ensureObjectStorage('dev', {
+  const ensured = await ensureObjectStorage('release', {
     run,
     stateRoot,
     authorize: true,

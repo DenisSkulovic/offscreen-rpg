@@ -1,6 +1,6 @@
-import type { Tx } from '@offscreen/document-collections';
 import { z } from 'zod';
 import { and, eq } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { storyMember } from './db/tables.js';
 import { lockMember } from './stories/locks.js';
 
@@ -9,6 +9,10 @@ export class AuthorityDenied extends Error {
   constructor() {
     super('authority denied');
     this.name = 'AuthorityDenied';
+    // Agents recognizes a denial by this marker without importing a domain package.
+    Object.defineProperty(this, Symbol.for('offscreen.authority-denied'), {
+      value: true,
+    });
   }
 }
 

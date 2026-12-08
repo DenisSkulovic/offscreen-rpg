@@ -5,16 +5,25 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { APIError } from 'better-auth/api';
+import { deriveOwnerTag, deriveOwnerTagKey } from '@offscreen/authn';
 import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
 
+const KEY = deriveOwnerTagKey('auth-guard-placeholder-secret-1234567890');
+
 function guardFor(getSession) {
-  return new AuthGuard({ api: { getSession } }, new AuthOperations());
+  return new AuthGuard(
+    { api: { getSession }, ownerTagKey: KEY },
+    new AuthOperations(),
+  );
 }
 
 function contextFor(headers) {
   const request = { headers };
-  return { request, context: { switchToHttp: () => ({ getRequest: () => request }) } };
+  return {
+    request,
+    context: { switchToHttp: () => ({ getRequest: () => request }) },
+  };
 }
 
 test('missing session is unauthorized and does not invent a player', async () => {
@@ -30,7 +39,12 @@ test('a Better Auth session is the authenticated user and only the cookie is for
   const guard = guardFor(async (input) => {
     seen = input;
     return {
-      user: { id: 'github-user', name: 'GitHub Player', email: 'player@example.com' },
+      user: {
+        id: 'github-user',
+        name: 'GitHub Player',
+        email: 'player@example.com',
+      },
+      session: { id: 'native-session' },
     };
   });
   const { request, context } = contextFor({
@@ -42,9 +56,13 @@ test('a Better Auth session is the authenticated user and only the cookie is for
     id: 'github-user',
     name: 'GitHub Player',
     email: 'player@example.com',
+    ownerTag: deriveOwnerTag(KEY, 'github-user', 'native-session'),
   });
   assert.deepEqual([...seen.headers.keys()], ['cookie']);
-  assert.deepEqual(seen.query, { disableCookieCache: true, disableRefresh: true });
+  assert.deepEqual(seen.query, {
+    disableCookieCache: true,
+    disableRefresh: true,
+  });
 });
 
 test('known native storage failure is a sanitized service unavailable', async () => {

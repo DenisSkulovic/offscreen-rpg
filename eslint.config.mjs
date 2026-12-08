@@ -23,6 +23,8 @@ const interfaceLeafBackendPatterns = banGroups([
       '@offscreen/admin/*',
       '@offscreen/object-storage',
       '@offscreen/object-storage/*',
+      '@offscreen/temporal-payloads',
+      '@offscreen/temporal-payloads/*',
       '@offscreen/application',
       '@offscreen/application/*',
       '@offscreen/story-engine',
@@ -42,12 +44,7 @@ const interfaceLeafBackendPatterns = banGroups([
 
 const webBackendPatterns = banGroups([
   [
-    [
-      '@offscreen/db',
-      '@offscreen/db/*',
-      '@offscreen/admin',
-      '@offscreen/admin/*',
-    ],
+    ['@offscreen/db', '@offscreen/db/*'],
     'Web must not import SQL-backed server packages.',
   ],
   [
@@ -55,8 +52,12 @@ const webBackendPatterns = banGroups([
     'Web must not import application services.',
   ],
   [
-    ['@offscreen/storyteller', '@offscreen/storyteller/*'],
-    'Web must not import Storyteller.',
+    [
+      '@offscreen/storyteller',
+      '@offscreen/storyteller/*',
+      '!@offscreen/storyteller/schemas',
+    ],
+    'Web may import only @offscreen/storyteller/schemas from Storyteller.',
   ],
   [
     ['@offscreen/workflows', '@offscreen/workflows/*'],
@@ -77,17 +78,26 @@ const webBackendPatterns = banGroups([
     ['**/apps/**', '**/packages/**'],
     'Use package names, not deep relative monorepo paths.',
   ],
-]).concat({
-  regex: '^@offscreen/authn(/db)?$',
-  message: 'Web may import only @offscreen/authn/schemas from AuthN, never its server or SQL entries.',
-});
+]).concat(
+  {
+    regex: '^@offscreen/admin(?!/schemas$)(/|$)',
+    message: 'Web may import only @offscreen/admin/schemas from Admin.',
+  },
+  {
+    regex: '^@offscreen/authn(/db)?$',
+    message:
+      'Web may import only @offscreen/authn/schemas from AuthN, never its server or SQL entries.',
+  },
+);
 
 const SERVER_ONLY_SPECIFIERS = [
   /^server-only$/,
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|stories|story-play)(\/|$)/,
+  /^@offscreen\/(db|application|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|temporal-payloads)(\/|$)/,
+  // Admin, Stories, Storyteller, Story Play and Collections publish browser-safe shapes at `./schemas`; nothing else.
+  /^@offscreen\/(admin|stories|storyteller|story-play|document-collections)(?!\/schemas$)(\/|$)/,
   /^@offscreen\/authn(\/db)?$/,
   /^node:/,
 ];
@@ -157,7 +167,7 @@ export const offscreenWebPlugin = {
         schema: [],
         messages: {
           server:
-            "'use client' module must not import server-only/backend module \"{{source}}\". Pure @offscreen/game leaves and interface entrypoints stay allowed.",
+            '\'use client\' module must not import server-only/backend module "{{source}}". Pure @offscreen/game leaves and interface entrypoints stay allowed.',
         },
       },
       create(context) {
@@ -192,6 +202,7 @@ export default ts.config(
       '**/dist/**',
       '**/build/**',
       '**/.next/**',
+      '**/storybook-static/**',
       '**/next-env.d.ts',
     ],
   },
@@ -215,6 +226,86 @@ export default ts.config(
     },
   },
   {
+    files: ['**/*.ts', '**/*.tsx'],
+    ignores: [
+      'packages/domain/story-play/**',
+      'packages/commerce/usage/**',
+      'packages/domain/admin/**',
+    ],
+    rules: {
+      // A separate rule id from the layered `no-restricted-imports` blocks, which
+      // replace each other per file; this one applies to every other package.
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: banGroups([
+            [
+              ['@offscreen/usage/composition'],
+              'Only @offscreen/story-play and Usage may import the Usage composition subpath.',
+            ],
+            [
+              ['@offscreen/usage/administration'],
+              'Only @offscreen/admin and Usage may import the Usage administration subpath.',
+            ],
+          ]),
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/domain/admin/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: banGroups([
+            [
+              ['@offscreen/usage/composition'],
+              'Only @offscreen/story-play and Usage may import the Usage composition subpath.',
+            ],
+          ]),
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/domain/story-play/src/**/*.ts'],
+    ignores: ['packages/domain/story-play/src/writing/steps/settle.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@offscreen/usage/composition',
+              importNames: ['observeAttempt'],
+              message:
+                'Only writing/steps/settle.ts (transaction B) may import observeAttempt.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Type imports too: dependency-cruiser's domain-no-nestjs sees runtime edges only.
+    files: ['packages/domain/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: banGroups([
+            [
+              ['**/apps/**', '**/packages/**'],
+              'Use package names, not deep relative monorepo paths.',
+            ],
+            [['@nestjs/*'], 'Domain packages stay framework-free.'],
+          ]),
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/commerce/entitlements/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
@@ -228,8 +319,13 @@ export default ts.config(
   {
     files: [
       'apps/web/**/*.{ts,tsx}',
+      'packages/web/admin/**/*.{ts,tsx}',
       'packages/web/authn/**/*.{ts,tsx}',
       'packages/web/design-system/**/*.{ts,tsx}',
+      'packages/web/stories/**/*.{ts,tsx}',
+      'packages/web/story-play/**/*.{ts,tsx}',
+      'packages/web/library/**/*.{ts,tsx}',
+      'packages/web/story-workbench/**/*.{ts,tsx}',
     ],
     plugins: {
       'react-hooks': reactHooks,
@@ -280,8 +376,15 @@ export default ts.config(
       'apps/web/src/lib/**/*.{ts,tsx}',
       'apps/web/src/test/**/*.{ts,tsx}',
       'apps/web/src/stories/**/*.{ts,tsx}',
+      'packages/web/admin/src/**/*.{ts,tsx}',
       'packages/web/authn/src/**/*.{ts,tsx}',
+      'packages/web/stories/src/**/*.{ts,tsx}',
+      'packages/web/story-play/src/**/*.{ts,tsx}',
+      'packages/web/library/src/**/*.{ts,tsx}',
+      'packages/web/story-workbench/src/**/*.{ts,tsx}',
     ],
+    // Server loaders are the one part of a web package outside the browser graph.
+    ignores: ['packages/web/*/src/server/**'],
     rules: {
       'no-restricted-imports': [
         'error',

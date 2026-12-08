@@ -4,7 +4,6 @@ import {
 } from '../../common/commands.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
 import {
-  DEV_CNPG_MIN_MEMORY_MIB,
   RELEASE_CNPG_MIN_MEMORY_MIB,
   baselineCnpgClusterName,
 } from '../config.mjs';
@@ -89,8 +88,8 @@ export function ensureCnpgTopology(request, observation, deps = {}) {
   const baselineName = baselineCnpgClusterName(request.env);
 
   // --confirm-context is operational authorization to mutate local topology, not
-  // proof of Kubernetes RBAC identity. Shared dev scaling is reserved for the
-  // human owner, not ordinary agent stack commands.
+  // proof of Kubernetes RBAC identity. Shared baseline scaling is reserved
+  // for the human owner, not ordinary agent stack commands.
   if (request.confirmContext !== profile.contextName) {
     return {
       command: 'ensure',
@@ -120,10 +119,7 @@ export function ensureCnpgTopology(request, observation, deps = {}) {
 
   const currentInstances = observation.cluster.spec.instances;
   const targetInstances = request.instances;
-  const minHeadroom =
-    request.env === 'dev'
-      ? DEV_CNPG_MIN_MEMORY_MIB
-      : RELEASE_CNPG_MIN_MEMORY_MIB;
+  const minHeadroom = RELEASE_CNPG_MIN_MEMORY_MIB;
 
   if (targetInstances < currentInstances && !request.allowScaleDown) {
     return {

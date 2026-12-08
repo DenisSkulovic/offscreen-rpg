@@ -7,11 +7,8 @@ import {
   FileNotFoundError,
   UnsupportedGrepPatternError,
 } from '@mastra/core/workspace';
-import {
-  GrepIncompleteError,
-  extractLines,
-  type Db,
-} from '../../src/index.js';
+import type { Db } from '@offscreen/db';
+import { GrepIncompleteError, extractLines } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   assertSameView,

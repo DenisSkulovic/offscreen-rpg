@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  readdirSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -16,14 +17,30 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { after, before, test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
+  disableAdmin,
+  localDatabase,
+  safeMessage,
+  setupAdmin,
+} from './admin-setup.mjs';
+import {
+  adminDatabaseUrl,
+  assertScriptedPlayFunding,
+  createAdminProfile,
   emit,
+  findAdminProfile,
+  readAdminProfile,
   initializeHostIdentity,
   projectName,
+  readPlayMode,
+  readPlayProviderKey,
   readRole,
   SENTINEL,
   setup,
   setupHost,
+  setupPlay,
   setupService,
 } from './config.mjs';
 import { identityPaths } from './host-identity.mjs';
@@ -476,7 +493,7 @@ test('setupService creates three private role files and a hashes-only ACL with t
     acl,
     [
       'user default off',
-      `user cache on #${sha(runtime.password)} ~* -@all +get +set +del +ping +client|setinfo`,
+      `user cache on #${sha(runtime.password)} ~* &story:*:hint -@all +get +set +del +ping +client|setinfo +publish +subscribe +unsubscribe`,
       `user probe on #${sha(probe)} -@all +ping`,
       '',
     ].join('\n'),
@@ -1047,4 +1064,551 @@ test('observability role refuses bad grammar or custody and never disturbs DB-on
   write(dir, OBS_PORTS, body(project, 14317, 13300));
   chmodSync(join(obsDir(dir), 'lock'), 0o644);
   assert.throws(() => emit(dir, 'observabilityPorts'), /lock/);
+});
+
+const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const PLAY_ROUTE_FILE = '.env.play.route.json';
+const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
+const PLAY_PROVIDER_FILE = '.env.play.provider';
+const FAKE_MODELS_API_KEY = 'OFFSCREEN_DEV_MODELS_API_KEY_SENTINEL';
+
+function emitEnv(dir, role) {
+  const parts = emit(dir, role).split('\0');
+  parts.pop();
+  assert.equal(parts.pop(), SENTINEL);
+  return Object.fromEntries(
+    parts.map((entry) => {
+      const index = entry.indexOf('=');
+      return [entry.slice(0, index), entry.slice(index + 1)];
+    }),
+  );
+}
+
+function liveRoute(overrides = {}) {
+  return {
+    transport: 'live',
+    routeId: 'live-test',
+    routeVersion: '1',
+    providerId: 'openai',
+    modelId: 'openai/gpt-4o-mini',
+    issuer: 'dev',
+    billingNamespace: 'dev',
+    endpoint: OPENROUTER_ENDPOINT,
+    priceVersion: 'dev-1',
+    unitPrices: {
+      inputMicrousdPerMillionTokens: '150000',
+      outputMicrousdPerMillionTokens: '600000',
+    },
+    maxInputTokensPerStep: 128_000,
+    maxPhysicalDispatches: 1,
+    maxOutputTokensPerStep: 8192,
+    capMicrousd: {
+      initialization: '300000',
+      opening: '250000',
+      continuation: '200000',
+    },
+    ...overrides,
+  };
+}
+
+function liveAuthorization(route = liveRoute()) {
+  const priceDigest = 'c'.repeat(64);
+  const dispatchCap = route.maxPhysicalDispatches ?? 16;
+  const phase = (capMicrousd) => ({
+    capMicrousd,
+    maxPhysicalDispatches: dispatchCap,
+  });
+  return {
+    sponsorship: {
+      actorId: 'dev-player',
+      accountId: '00000000-0000-4000-8000-000000000099',
+      laneId: '00000000-0000-4000-8000-000000000088',
+      routeId: route.routeId,
+      routeVersion: route.routeVersion,
+      priceDigest,
+      expiresAt: '2030-01-01T00:00:00.000Z',
+    },
+    spendingPermission: {
+      permissionId: '00000000-0000-4000-8000-000000000077',
+      missionKind: 'begin',
+      selectionDigest: 'd'.repeat(64),
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      phaseMaxima: {
+        initialization: phase(route.capMicrousd.initialization),
+        opening: phase(route.capMicrousd.opening),
+        continuation: phase(route.capMicrousd.continuation),
+      },
+    },
+  };
+}
+
+function playCheckout(transport, extras = {}) {
+  const dir = checkout();
+  setupHost(dir, options('4100', '4101', '15450'));
+  setupService(dir, 'redis', { port: '16479' });
+  setupService(dir, 'temporal', { port: '17433', uiPort: '18433' });
+  setupService(dir, 'objects', { port: '18533' });
+  setupPlay(dir, '19533', transport);
+  if (transport === 'live') {
+    const route = liveRoute(extras.route);
+    write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(route)}\n`);
+    write(
+      dir,
+      PLAY_AUTHORIZATION_FILE,
+      `${JSON.stringify(liveAuthorization(route))}\n`,
+    );
+    write(
+      dir,
+      PLAY_PROVIDER_FILE,
+      `MODELS_API_KEY=${extras.apiKey ?? FAKE_MODELS_API_KEY}\n`,
+    );
+  }
+  if (extras.funding)
+    write(
+      dir,
+      '.env.play.funding',
+      `FUNDING_LANE_ID=${extras.funding.laneId}\nFUNDED_ACCOUNT_IDS=${extras.funding.accountIds.join(',')}\n`,
+    );
+  return dir;
+}
+
+const CONFIG_CLI = fileURLToPath(new URL('./config.mjs', import.meta.url));
+
+function configCli(dir, ...args) {
+  return spawnSync(process.execPath, [CONFIG_CLI, ...args], {
+    cwd: dir,
+    encoding: 'utf8',
+  });
+}
+
+test('scripted story play keeps the tracked synthetic route and script module', () => {
+  const dir = playCheckout('scripted');
+  const scripted = JSON.parse(
+    readFileSync(new URL('./scripted-route.json', import.meta.url), 'utf8'),
+  );
+  const api = emitEnv(dir, 'api');
+  const worker = emitEnv(dir, 'worker');
+  assert.equal(api.MODELS_TRANSPORT, 'scripted');
+  assert.equal(worker.MODELS_TRANSPORT, 'scripted');
+  assert.equal(api.WRITER_ROUTE, JSON.stringify(scripted));
+  assert.equal(worker.WRITER_ROUTE, api.WRITER_ROUTE);
+  assert.match(worker.MODELS_SCRIPT_MODULE, /scripted-model\.mjs$/);
+  assert.ok(!('MODELS_API_KEY' in api));
+  assert.ok(!('MODELS_API_KEY' in worker));
+  assert.ok(!('MODELS_SCRIPT_MODULE' in api));
+});
+
+test('readPlayProviderKey accepts exactly the private provider key set in live mode', () => {
+  const dir = playCheckout('live');
+  assert.equal(readPlayProviderKey(dir), FAKE_MODELS_API_KEY);
+  assert.throws(
+    () => readPlayProviderKey(playCheckout('scripted')),
+    /MODELS_TRANSPORT=live/,
+  );
+  write(dir, PLAY_PROVIDER_FILE, `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\nEXTRA=1\n`);
+  assert.throws(() => readPlayProviderKey(dir), /expected keys/);
+});
+
+test('live API and Worker share route and mode; only the Worker receives the API key', () => {
+  const dir = playCheckout('live');
+  const api = emitEnv(dir, 'api');
+  const worker = emitEnv(dir, 'worker');
+  const route = liveRoute();
+  assert.equal(api.MODELS_TRANSPORT, 'live');
+  assert.equal(worker.MODELS_TRANSPORT, 'live');
+  assert.equal(api.WRITER_ROUTE, JSON.stringify(route));
+  assert.equal(worker.WRITER_ROUTE, api.WRITER_ROUTE);
+  assert.equal(api.STORY_LIVE_AUTHORIZATION, worker.STORY_LIVE_AUTHORIZATION);
+  assert.equal(worker.MODELS_API_KEY, FAKE_MODELS_API_KEY);
+  assert.ok(!('MODELS_API_KEY' in api));
+  assert.ok(!('MODELS_SCRIPT_MODULE' in worker));
+  for (const role of ['web', 'migrate']) {
+    const env = emitEnv(dir, role);
+    assert.ok(!('MODELS_API_KEY' in env), role);
+    assert.ok(!('MODELS_SCRIPT_MODULE' in env), role);
+  }
+});
+
+test('invalid live configuration and live mode with synthetic funding refuse', () => {
+  const missingMode = checkout();
+  setupHost(missingMode, options('4200', '4201', '15451'));
+  setupService(missingMode, 'redis', { port: '16480' });
+  setupService(missingMode, 'temporal', { port: '17434', uiPort: '18434' });
+  setupService(missingMode, 'objects', { port: '18534' });
+  write(
+    missingMode,
+    '.env.play',
+    'WORKER_HEALTH_PORT=19633\nPAYLOAD_CODEC_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nSTORY_QUOTE_KEY=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n',
+  );
+  assert.throws(() => readPlayMode(missingMode), /expected keys/);
+
+  const dir = playCheckout('live');
+  rmSync(join(dir, PLAY_ROUTE_FILE));
+  assert.throws(() => emit(dir, 'worker'), /readable private JSON/);
+  rmSync(join(dir, PLAY_PROVIDER_FILE));
+  rmSync(join(dir, PLAY_AUTHORIZATION_FILE));
+  write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute())}\n`);
+  write(dir, PLAY_PROVIDER_FILE, `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`);
+  const withoutAuth = emitEnv(dir, 'worker');
+  assert.ok(!('STORY_LIVE_AUTHORIZATION' in withoutAuth));
+  write(
+    dir,
+    PLAY_ROUTE_FILE,
+    `${JSON.stringify(liveRoute({ endpoint: 'https://models.e2e.invalid/v1/chat/completions' }))}\n`,
+  );
+  assert.throws(() => emit(dir, 'api'), /OpenRouter/);
+  write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute())}\n`);
+  write(
+    dir,
+    PLAY_AUTHORIZATION_FILE,
+    `${JSON.stringify(liveAuthorization())}\n`,
+  );
+  chmodSync(join(dir, PLAY_PROVIDER_FILE), 0o644);
+  assert.throws(() => emit(dir, 'worker'), /0600|group or others/);
+
+  const funded = playCheckout('live', {
+    funding: { laneId: 'lane-1', accountIds: ['acct-1'] },
+  });
+  assert.throws(() => emit(funded, 'api'), /synthetic funding metadata/);
+});
+
+test('scripted mode refuses live authorization metadata', () => {
+  const dir = playCheckout('scripted');
+  write(
+    dir,
+    PLAY_AUTHORIZATION_FILE,
+    `${JSON.stringify(liveAuthorization())}\n`,
+  );
+  assert.throws(() => emit(dir, 'api'), /not permitted in scripted mode/);
+});
+
+test('launch mode assertion refuses the wrong command before application startup', () => {
+  const scripted = playCheckout('scripted');
+  assert.equal(configCli(scripted, 'assert-play-mode', 'scripted').status, 0);
+  assert.match(
+    configCli(scripted, 'assert-play-mode', 'live').stderr,
+    /configured story play mode is scripted, not live/,
+  );
+  const live = playCheckout('live');
+  assert.throws(
+    () => assertScriptedPlayFunding(live),
+    /synthetic funding is not available in live mode/,
+  );
+});
+
+test('setup-play validates an existing mode and never overwrites keys', () => {
+  const dir = playCheckout('scripted');
+  const before = readFileSync(join(dir, '.env.play'), 'utf8');
+  assert.equal(configCli(dir, 'setup-play', '19533', 'scripted').status, 0);
+  assert.equal(readFileSync(join(dir, '.env.play'), 'utf8'), before);
+  assert.notEqual(configCli(dir, 'setup-play', '19533', 'live').status, 0);
+});
+
+/* ---------- Local Admin access (`pnpm dev:admin`) ---------- */
+
+const ADMIN_USER = 'k3Jd9QmZ2xLr7TnB4vWc8HsY1pFa6GeU';
+const NOW = new Date('2026-12-08T10:00:00.000Z');
+const WEEK_LATER = '2026-12-15T10:00:00.000Z';
+
+function adminCheckout() {
+  const dir = checkout();
+  setupHost(dir, options('4300', '4301', '15461'));
+  return dir;
+}
+
+/** Stands in for `localDatabase`: one signed-up user and a role that may or may not exist. */
+function fakeDatabase({ roleExists = false, userId = ADMIN_USER, fail } = {}) {
+  const database = {
+    calls: [],
+    roleExists,
+    passwords: [],
+    async checkMigrated() {},
+    findUserIdByEmail: async () => userId,
+    adminRoleExists: async () => database.roleExists,
+    async createAdminRole(password) {
+      database.calls.push('create');
+      database.passwords.push(password);
+      database.roleExists = true;
+    },
+    async checkAdminLogin(url) {
+      database.calls.push(`login ${new URL(url).username}`);
+      if (fail) throw new Error('rights differ');
+    },
+  };
+  return database;
+}
+
+const adminFiles = (dir) =>
+  readdirSync(dir)
+    .filter((name) => name.startsWith('.env.admin'))
+    .sort();
+
+test('first admin setup creates the role, checks the login, then writes one private profile', async () => {
+  const dir = adminCheckout();
+  const database = fakeDatabase();
+  const result = await setupAdmin(dir, 'a@example.test', database, NOW);
+  assert.deepEqual(result, { renewed: false, expiresAt: WEEK_LATER });
+  assert.deepEqual(database.calls, ['create', 'login game_admin_allowance']);
+  assert.deepEqual(adminFiles(dir), ['.env.admin']);
+  assert.equal(statSync(join(dir, '.env.admin')).mode & 0o777, 0o600);
+  const profile = readAdminProfile(dir, 'active');
+  assert.equal(profile.userId, ADMIN_USER);
+  assert.equal(
+    profile.databaseUrl,
+    adminDatabaseUrl(dir, database.passwords[0]),
+  );
+  assert.match(
+    profile.databaseUrl,
+    /^postgresql:\/\/game_admin_allowance:[A-Za-z0-9_-]{43}@127\.0\.0\.1:15461\/game$/,
+  );
+});
+
+test('renewal, disable and re-enable keep the user, designation and password', async () => {
+  const dir = adminCheckout();
+  const database = fakeDatabase();
+  await setupAdmin(dir, 'a@example.test', database, NOW);
+  const first = readAdminProfile(dir, 'active');
+
+  const later = new Date('2026-12-10T10:00:00.000Z');
+  const renewed = await setupAdmin(dir, 'a@example.test', database, later);
+  assert.deepEqual(renewed, {
+    renewed: true,
+    expiresAt: '2026-12-17T10:00:00.000Z',
+  });
+  assert.deepEqual(readAdminProfile(dir, 'active'), {
+    ...first,
+    expiresAt: renewed.expiresAt,
+  });
+
+  disableAdmin(dir);
+  assert.deepEqual(adminFiles(dir), ['.env.admin.disabled']);
+  assert.equal(statSync(join(dir, '.env.admin.disabled')).mode & 0o777, 0o600);
+  disableAdmin(dir);
+  assert.deepEqual(adminFiles(dir), ['.env.admin.disabled']);
+  assert.throws(() => emit(dir, 'admin'), /not active/);
+
+  await setupAdmin(dir, 'a@example.test', database, NOW);
+  assert.deepEqual(adminFiles(dir), ['.env.admin']);
+  assert.deepEqual(readAdminProfile(dir, 'active'), first);
+  assert.equal(database.passwords.length, 1);
+});
+
+test('admin setup changes nothing for another user, a lost or unknown role, or a failed check', async () => {
+  const dir = adminCheckout();
+  assert.throws(() => disableAdmin(dir), /never set up/);
+  for (const [database, message] of [
+    [fakeDatabase({ userId: null }), /sign up first/],
+    [fakeDatabase({ userId: 'has space' }), /cannot be written/],
+    [fakeDatabase({ roleExists: true }), /no Admin profile for it/],
+    [fakeDatabase({ fail: true }), /rights differ/],
+  ]) {
+    await assert.rejects(setupAdmin(dir, 'a@example.test', database), message);
+    assert.deepEqual(adminFiles(dir), []);
+  }
+
+  await setupAdmin(dir, 'a@example.test', fakeDatabase(), NOW);
+  const before = readFileSync(join(dir, '.env.admin'), 'utf8');
+  for (const [database, message] of [
+    [fakeDatabase({ roleExists: true, userId: 'other-user' }), /another user/],
+    [fakeDatabase({ roleExists: false }), /role does not/],
+    [fakeDatabase({ roleExists: true, fail: true }), /rights differ/],
+  ]) {
+    await assert.rejects(setupAdmin(dir, 'a@example.test', database), message);
+    assert.equal(readFileSync(join(dir, '.env.admin'), 'utf8'), before);
+    assert.ok(!database.calls.includes('create'));
+    assert.deepEqual(adminFiles(dir), ['.env.admin']);
+  }
+});
+
+/** A valid profile with one line replaced, written over `.env.admin`. */
+function withAdminLine(dir, key, value) {
+  const text = readFileSync(join(dir, '.env.admin'), 'utf8');
+  write(
+    dir,
+    '.env.admin',
+    text.replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${value}`),
+  );
+}
+
+function configuredAdmin() {
+  const dir = adminCheckout();
+  createAdminProfile(dir, {
+    userId: ADMIN_USER,
+    designationId: '5a0f7c1e-2b3d-4c5e-8f90-1a2b3c4d5e6f',
+    expiresAt: WEEK_LATER,
+    databaseUrl: adminDatabaseUrl(dir, 'p'.repeat(43)),
+  });
+  return dir;
+}
+
+const BAD_ADMIN_LINES = [
+  ['ADMIN_PROJECT', `offscreen-${'0'.repeat(16)}`],
+  ['ADMIN_USER_ID', 'a$b'],
+  ['ADMIN_USER_ID', 'u'.repeat(257)],
+  ['ADMIN_DESIGNATION_ID', '5A0F7C1E-2B3D-4C5E-8F90-1A2B3C4D5E6F'],
+  ['ADMIN_EXPIRES_AT', '2026-02-30T10:00:00Z'],
+  ['ADMIN_EXPIRES_AT', '2026-12-15T10:00:00+02:00'],
+  [
+    'ADMIN_DATABASE_URL',
+    `postgresql://game_runtime:${'p'.repeat(43)}@127.0.0.1:15461/game`,
+  ],
+  [
+    'ADMIN_DATABASE_URL',
+    `postgresql://game_admin_allowance:${'p'.repeat(43)}@127.0.0.1:15462/game`,
+  ],
+  [
+    'ADMIN_DATABASE_URL',
+    `postgresql://game_admin_allowance:${'p'.repeat(43)}@127.0.0.1:15461/game?host=elsewhere`,
+  ],
+];
+
+test('emit admin gives only the Admin database URL; no other role ever gets it', () => {
+  const dir = configuredAdmin();
+  assert.deepEqual(emitEnv(dir, 'admin'), {
+    ADMIN_DATABASE_URL: adminDatabaseUrl(dir, 'p'.repeat(43)),
+  });
+  for (const role of ['compose', 'postgres', 'api', 'migrate', 'web'])
+    assert.ok(!emit(dir, role).includes('game_admin_allowance'), role);
+  assert.throws(() => emit(dir, 'admin', { admit: true }), /no admit/);
+});
+
+test('a malformed, loose, linked, doubled or foreign admin profile is refused without its values', () => {
+  const refuses = (dir) =>
+    assert.throws(
+      () => emit(dir, 'admin'),
+      (error) => !error.message.includes('ppppp'),
+    );
+
+  for (const [key, value] of BAD_ADMIN_LINES) {
+    const dir = configuredAdmin();
+    withAdminLine(dir, key, value);
+    refuses(dir);
+  }
+  const extraKey = configuredAdmin();
+  const text = readFileSync(join(extraKey, '.env.admin'), 'utf8');
+  write(extraKey, '.env.admin', `${text}ADMIN_EXTRA=1\n`);
+  refuses(extraKey);
+
+  for (const mode of [0o400, 0o640]) {
+    const loose = configuredAdmin();
+    chmodSync(join(loose, '.env.admin'), mode);
+    refuses(loose);
+  }
+
+  const linked = configuredAdmin();
+  const elsewhere = configuredAdmin();
+  rmSync(join(linked, '.env.admin'));
+  symlinkSync(join(elsewhere, '.env.admin'), join(linked, '.env.admin'));
+  refuses(linked);
+
+  const doubled = configuredAdmin();
+  write(doubled, '.env.admin.disabled', 'x\n');
+  assert.throws(() => findAdminProfile(doubled), /both exist/);
+  assert.throws(() => disableAdmin(doubled), /both exist/);
+  refuses(doubled);
+});
+
+const SERVER_PARSER = new URL(
+  '../../packages/domain/admin/dist/src/local-profile.js',
+  import.meta.url,
+);
+
+test(
+  'the API profile reader accepts what setup writes and refuses what the launcher refuses',
+  { skip: !existsSync(SERVER_PARSER) && '@offscreen/admin is not built' },
+  async () => {
+    const { readLocalAdminProfile } = await import(SERVER_PARSER);
+    const dir = configuredAdmin();
+    const expected = {
+      environment: projectName(dir),
+      cookiePrefix: projectName(dir),
+      runtimeDatabaseUrl: readRole(dir, 'api').DATABASE_URL,
+    };
+    const path = join(dir, '.env.admin');
+    const server = readLocalAdminProfile(path, expected);
+    assert.equal(server.userId, ADMIN_USER);
+    assert.equal(server.expiresAt, WEEK_LATER);
+    assert.equal(server.databaseUrl, emitEnv(dir, 'admin').ADMIN_DATABASE_URL);
+
+    const valid = readFileSync(path, 'utf8');
+    for (const [key, value] of BAD_ADMIN_LINES) {
+      write(dir, '.env.admin', valid);
+      withAdminLine(dir, key, value);
+      assert.throws(() => readLocalAdminProfile(path, expected), `${key}`);
+    }
+  },
+);
+
+test('role creation sends the password only on stdin and enables login last', async () => {
+  const dir = adminCheckout();
+  const runs = [];
+  const password = 'p'.repeat(43);
+  await localDatabase(dir, {
+    psql: (args, input) => runs.push({ args, input }),
+  }).createAdminRole(password);
+
+  assert.equal(runs.length, 3);
+  const [create, setPassword, enable] = runs;
+  assert.match(
+    create.input,
+    /^BEGIN;\nCREATE ROLE game_admin_allowance NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2;\n/,
+  );
+  assert.ok(
+    create.input.includes(
+      readFileSync(
+        new URL('./admin-allowance-grants.sql', import.meta.url),
+        'utf8',
+      ),
+    ),
+  );
+  assert.match(create.input, /\nCOMMIT;\n$/);
+  assert.deepEqual(setPassword.args, ['-c', '\\password game_admin_allowance']);
+  assert.equal(setPassword.input, `${password}\n${password}\n`);
+  assert.equal(enable.input, 'ALTER ROLE game_admin_allowance LOGIN;\n');
+  assert.ok(!JSON.stringify(runs.map((run) => run.args)).includes(password));
+});
+
+test('setup refuses an admin login with anything missing or extra', async () => {
+  const dir = adminCheckout();
+  const check = (difference) =>
+    localDatabase(dir, {
+      connect: async () => ({
+        query: async () => ({ rows: [] }),
+        end: async () => {},
+      }),
+      compareRights: async () => difference,
+    }).checkAdminLogin(adminDatabaseUrl(dir, 'p'.repeat(43)));
+  await check({ unexpected: [], missing: [] });
+  await assert.rejects(
+    check({ unexpected: ['role membership'], missing: [] }),
+    /unexpected: \[role membership\]/,
+  );
+  await assert.rejects(
+    check({ unexpected: [], missing: ['schema public USAGE'] }),
+    /missing: \[schema public USAGE\]/,
+  );
+});
+
+test('setup stops on any problem with the ordinary API login', async () => {
+  const dir = adminCheckout();
+  const check = (problems) =>
+    localDatabase(dir, {
+      findRuntimeProblems: async () => problems,
+    }).checkMigrated();
+  await check([]);
+  await assert.rejects(
+    check(['public.usage_admin_action can be written']),
+    /not as expected: public\.usage_admin_action can be written/,
+  );
+});
+
+test('setup never prints database errors, only their code', () => {
+  const query = new Error('Failed query: select ... params: a@example.test', {
+    cause: Object.assign(new Error('permission denied'), { code: '42501' }),
+  });
+  assert.equal(
+    safeMessage(query),
+    'a database, file or process step failed (42501)',
+  );
+  assert.equal(safeMessage(new Error('sign up first')), 'sign up first');
 });

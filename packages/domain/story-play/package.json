@@ -7,9 +7,41 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
+    "./commands": {
+      "types": "./dist/src/commands/index.d.ts",
+      "default": "./dist/src/commands/index.js"
+    },
+    "./execution": {
+      "types": "./dist/src/execution/index.d.ts",
+      "default": "./dist/src/execution/index.js"
+    },
+    "./activities": {
+      "types": "./dist/src/activities/index.d.ts",
+      "default": "./dist/src/activities/index.js"
+    },
+    "./workflows": {
+      "types": "./dist/src/workflows/index.d.ts",
+      "default": "./dist/src/workflows/index.js"
+    },
     "./db": {
-      "types": "./dist/src/db/tables.d.ts",
-      "default": "./dist/src/db/tables.js"
+      "types": "./dist/src/db/tables/index.d.ts",
+      "default": "./dist/src/db/tables/index.js"
+    },
+    "./reads": {
+      "types": "./dist/src/reads/index.d.ts",
+      "default": "./dist/src/reads/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/src/schemas/index.d.ts",
+      "default": "./dist/src/schemas/index.js"
+    },
+    "./progress": {
+      "types": "./dist/src/progress/index.d.ts",
+      "default": "./dist/src/progress/index.js"
+    },
+    "./inspection": {
+      "types": "./dist/src/inspection/index.d.ts",
+      "default": "./dist/src/inspection/index.js"
     }
   },
   "scripts": {
@@ -21,11 +53,19 @@
   "dependencies": {
     "@mastra/core": "catalog:",
     "@offscreen/agents": "workspace:*",
+    "@offscreen/content-packages": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
+    "@offscreen/entitlements": "workspace:*",
+    "@offscreen/models": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/storyteller": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
+    "@offscreen/usage": "workspace:*",
+    "@temporalio/activity": "1.24.0",
+    "@temporalio/client": "1.24.0",
+    "@temporalio/common": "1.24.0",
+    "@temporalio/workflow": "1.24.0",
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },

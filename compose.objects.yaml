@@ -1,0 +1,39 @@
+# Optional local S3 (SeaweedFS) for ONE checkout's scripted story play (trusted local use only). Run it
+# only through `pnpm dev:service objects <action>`; `stop` keeps the named volume; never `down -v`.
+services:
+  objects:
+    image: chrislusf/seaweedfs@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    command:
+      - server
+      - -dir=/data
+      - -ip.bind=0.0.0.0
+      - -master.volumeSizeLimitMB=128
+      - -s3
+      - -s3.config=/etc/offscreen/s3.json
+    ports:
+      - '127.0.0.1:${OBJECT_STORAGE_PORT:?required}:8333'
+    volumes:
+      - objects-data:/data
+      - type: bind
+        source: ./.offscreen-dev-runtime/objects/s3.json
+        target: /etc/offscreen/s3.json
+        read_only: true
+    networks:
+      - objects
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1'
+    healthcheck:
+      test: ['CMD-SHELL', 'echo s3.bucket.list | weed shell >/dev/null 2>&1']
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+volumes:
+  objects-data:
+
+networks:
+  objects:

@@ -20,7 +20,7 @@ import {
   NATIVE_DESIGN_VALUE,
 } from '../vendor-bundles.mjs';
 
-const devTarget = rabbitmqTargetFromProfile('dev');
+const releaseTarget = rabbitmqTargetFromProfile('release');
 
 function ok(stdout = '', status = 0) {
   return {
@@ -49,8 +49,8 @@ function recognizedBroker(overrides = {}) {
     apiVersion: 'rabbitmq.com/v1beta1',
     kind: 'RabbitmqCluster',
     metadata: {
-      name: devTarget.brokerName,
-      namespace: devTarget.brokerNamespace,
+      name: releaseTarget.brokerName,
+      namespace: releaseTarget.brokerNamespace,
       uid: 'cr-uid-1',
       generation: 3,
       labels: { [NATIVE_DESIGN_LABEL]: NATIVE_DESIGN_VALUE },
@@ -61,7 +61,7 @@ function recognizedBroker(overrides = {}) {
       image: BROKER_IMAGE_PIN,
       service: { type: 'ClusterIP' },
       persistence: {
-        storageClassName: devTarget.storageClass,
+        storageClassName: releaseTarget.storageClass,
         storage: '5Gi',
       },
       resources: {
@@ -78,12 +78,12 @@ function recognizedBroker(overrides = {}) {
       ],
       defaultUser: {
         serviceReference: {
-          name: devTarget.brokerName,
-          namespace: devTarget.brokerNamespace,
+          name: releaseTarget.brokerName,
+          namespace: releaseTarget.brokerNamespace,
         },
         secretReference: {
           name: 'rabbitmq-default-user',
-          namespace: devTarget.brokerNamespace,
+          namespace: releaseTarget.brokerNamespace,
         },
       },
       ...overrides.status,
@@ -94,8 +94,8 @@ function recognizedBroker(overrides = {}) {
 function happyLiveObjects() {
   const service = {
     metadata: {
-      name: devTarget.brokerName,
-      namespace: devTarget.brokerNamespace,
+      name: releaseTarget.brokerName,
+      namespace: releaseTarget.brokerNamespace,
       uid: 'svc-uid-1',
     },
     spec: {
@@ -110,7 +110,7 @@ function happyLiveObjects() {
   const statefulSet = {
     metadata: {
       name: 'rabbitmq-server',
-      namespace: devTarget.brokerNamespace,
+      namespace: releaseTarget.brokerNamespace,
       uid: 'sts-uid-1',
       generation: 2,
       ownerReferences: [
@@ -130,7 +130,7 @@ function happyLiveObjects() {
   const pod = {
     metadata: {
       name: 'rabbitmq-server-0',
-      namespace: devTarget.brokerNamespace,
+      namespace: releaseTarget.brokerNamespace,
       uid: 'pod-uid-1',
       ownerReferences: [
         { kind: 'StatefulSet', uid: 'sts-uid-1', controller: true },
@@ -154,7 +154,7 @@ function happyLiveObjects() {
   const endpointSlice = {
     metadata: {
       ownerReferences: [{ kind: 'Service', uid: 'svc-uid-1' }],
-      labels: { 'kubernetes.io/service-name': devTarget.brokerName },
+      labels: { 'kubernetes.io/service-name': releaseTarget.brokerName },
     },
     endpoints: [
       {
@@ -163,7 +163,7 @@ function happyLiveObjects() {
         targetRef: {
           kind: 'Pod',
           name: 'rabbitmq-server-0',
-          namespace: devTarget.brokerNamespace,
+          namespace: releaseTarget.brokerNamespace,
           uid: 'pod-uid-1',
         },
       },
@@ -172,18 +172,18 @@ function happyLiveObjects() {
   const secret = {
     metadata: {
       name: 'rabbitmq-default-user',
-      namespace: devTarget.brokerNamespace,
+      namespace: releaseTarget.brokerNamespace,
     },
     data: { username: 'dXNlcg==', password: 'cGFzcw==' },
   };
   const pvc = {
     metadata: {
       name: 'persistence-rabbitmq-server-0',
-      namespace: devTarget.brokerNamespace,
+      namespace: releaseTarget.brokerNamespace,
       uid: 'pvc-uid-1',
     },
     spec: {
-      storageClassName: devTarget.storageClass,
+      storageClassName: releaseTarget.storageClass,
       volumeName: 'pv-1',
       resources: { requests: { storage: '5Gi' } },
     },
@@ -192,7 +192,7 @@ function happyLiveObjects() {
     metadata: { name: 'pv-1', uid: 'pv-uid-1' },
     spec: {
       claimRef: {
-        namespace: devTarget.brokerNamespace,
+        namespace: releaseTarget.brokerNamespace,
         name: 'persistence-rabbitmq-server-0',
         uid: 'pvc-uid-1',
       },
@@ -249,7 +249,7 @@ function buildRun(overrides = {}) {
       joined.includes('kind get clusters') ||
       joined.includes('config view')
     ) {
-      return ok('kind-offscreen-dev');
+      return ok('kind-offscreen-release');
     }
     return ok('');
   };
@@ -262,7 +262,7 @@ test('absent custom API via discovery classifies prerequisite absence', () => {
     }
     return ok('');
   };
-  const gate = resolveCustomApiGate('Certificate', devTarget, {
+  const gate = resolveCustomApiGate('Certificate', releaseTarget, {
     run,
     readObject: () => ({ state: 'absent' }),
   });
@@ -270,7 +270,7 @@ test('absent custom API via discovery classifies prerequisite absence', () => {
 });
 
 test('unestablished CRD refuses custom reads', () => {
-  const gate = resolveCustomApiGate('Issuer', devTarget, {
+  const gate = resolveCustomApiGate('Issuer', releaseTarget, {
     run: () => fail(1, 'Error from server (NotFound): the server could not find the requested resource'),
     readObject: () => ({
       state: 'present',
@@ -284,7 +284,7 @@ test('unestablished CRD refuses custom reads', () => {
 });
 
 test('denied discovery read returns unknown', () => {
-  const discovery = discoverApiVersion(devTarget, 'cert-manager.io', 'v1', () =>
+  const discovery = discoverApiVersion(releaseTarget, 'cert-manager.io', 'v1', () =>
     fail(1, 'Error from server (Forbidden): denied'),
   );
   assert.equal(discovery.state, 'unknown');
@@ -292,7 +292,7 @@ test('denied discovery read returns unknown', () => {
 });
 
 test('inconsistent CRD and discovery returns unknown', () => {
-  const gate = resolveCustomApiGate('RabbitmqCluster', devTarget, {
+  const gate = resolveCustomApiGate('RabbitmqCluster', releaseTarget, {
     run: () =>
       ok(
         JSON.stringify({
@@ -306,7 +306,7 @@ test('inconsistent CRD and discovery returns unknown', () => {
 });
 
 test('foreign RabbitmqCluster refuses census', () => {
-  const inventory = observeRabbitmqInventory(devTarget, {
+  const inventory = observeRabbitmqInventory(releaseTarget, {
     skipTargetAssert: true,
     readObject: ({ resource, name }) => {
       if (resource === 'namespace' && name === LEGACY_MESSAGING_NAMESPACE) {
@@ -362,7 +362,7 @@ test('foreign RabbitmqCluster refuses census', () => {
 });
 
 test('partial install refuses census', () => {
-  const inventory = observeRabbitmqInventory(devTarget, {
+  const inventory = observeRabbitmqInventory(releaseTarget, {
     skipTargetAssert: true,
     readObject: ({ resource, name }) => {
       if (resource === 'namespace' && name === 'cert-manager') {
@@ -415,7 +415,7 @@ test('partial install refuses census', () => {
 });
 
 test('legacy messaging namespace refuses census', () => {
-  const inventory = observeRabbitmqInventory(devTarget, {
+  const inventory = observeRabbitmqInventory(releaseTarget, {
     skipTargetAssert: true,
     readObject: ({ name }) => {
       if (name === LEGACY_MESSAGING_NAMESPACE) {
@@ -435,7 +435,7 @@ test('wrong endpoint refuses structural readiness', () => {
   const broker = recognizedBroker();
   const live = happyLiveObjects();
   live.endpointSlice.endpoints[0].targetRef.uid = 'other-pod';
-  const result = observeRabbitmqStructural(devTarget, broker, buildRun(live));
+  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun(live));
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'wrong-endpoint');
 });
@@ -444,7 +444,7 @@ test('missing credential key refuses structural readiness', () => {
   const broker = recognizedBroker();
   const live = happyLiveObjects();
   delete live.secret.data.password;
-  const result = observeRabbitmqStructural(devTarget, broker, buildRun(live));
+  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun(live));
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'missing-credential-key');
 });
@@ -453,7 +453,7 @@ test('wrong image refuses structural readiness', () => {
   const broker = recognizedBroker({
     spec: { image: 'docker.io/library/rabbitmq:4.0.0' },
   });
-  const result = observeRabbitmqStructural(devTarget, broker, buildRun({}));
+  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun({}));
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'wrong-image');
 });
@@ -462,7 +462,7 @@ test('wrong storage refuses structural readiness', () => {
   const broker = recognizedBroker();
   const live = happyLiveObjects();
   live.pvc.spec.storageClassName = 'wrong-class';
-  const result = observeRabbitmqStructural(devTarget, broker, buildRun(live));
+  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun(live));
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'wrong-storage');
 });
@@ -478,7 +478,7 @@ test('stale readiness refuses structural observation', () => {
       defaultUser: recognizedBroker().status.defaultUser,
     },
   });
-  const result = observeRabbitmqStructural(devTarget, broker, buildRun({}));
+  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun({}));
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'stale-readiness');
 });
@@ -495,14 +495,14 @@ test('forbidden override refuses structural observation', () => {
       override: { statefulSet: { spec: { replicas: 2 } } },
     },
   });
-  const result = observeRabbitmqStructural(devTarget, broker, buildRun({}));
+  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun({}));
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'forbidden-override');
 });
 
 test('external exposure refuses structural observation', () => {
   const broker = recognizedBroker({ spec: { service: { type: 'NodePort' } } });
-  const result = observeRabbitmqStructural(devTarget, broker, buildRun({}));
+  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun({}));
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'external-exposure');
 });
@@ -513,7 +513,7 @@ test('recognized structural fixture returns ready without secret values', () => 
     state: 'recognized',
     targetBroker: { state: 'present', object: broker },
   };
-  const ready = observeRabbitmqReady('dev', {
+  const ready = observeRabbitmqReady('release', {
     skipTargetAssert: true,
     inventory,
     run: buildRun({}),
@@ -562,13 +562,13 @@ test('complete vendor and broker census recognizes installation; missing broker 
         spec: { versions: [{ served: true }] },
       } };
     };
-    const result = observeRabbitmqInventory(devTarget, { skipTargetAssert: true, run, readObject });
+    const result = observeRabbitmqInventory(releaseTarget, { skipTargetAssert: true, run, readObject });
     assert.equal(result.state, missing === null ? 'recognized' : 'partial', JSON.stringify({ missing, reason: result.reason }));
   }
 });
 
 test('fresh census counts prerequisite absence once and recognizes empty platform', () => {
-  const result = observeRabbitmqInventory(devTarget, {
+  const result = observeRabbitmqInventory(releaseTarget, {
     skipTargetAssert: true,
     readObject: () => ({ state: 'absent' }),
     run: (command, args) => args.includes('--raw')

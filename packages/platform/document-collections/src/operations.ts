@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Database } from '@offscreen/db';
+import type { Executor, Tx } from '@offscreen/db';
 import { and, eq } from 'drizzle-orm';
 import {
   collectionGrant,
@@ -9,12 +9,6 @@ import {
   type OPERATION_ACTIONS,
   type OPERATION_RESULT_KINDS,
 } from './db/tables.js';
-
-/** The native Drizzle client and its native transaction. */
-export type Db = Database['db'];
-export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
-/** Reads run on either; writes always run on a transaction. */
-export type Executor = Db | Tx;
 
 export type GrantRole = (typeof GRANT_ROLES)[number];
 /** Receipted actions, plus the creation action whose receipt is the root itself. */

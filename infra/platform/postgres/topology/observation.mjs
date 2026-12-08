@@ -9,15 +9,10 @@ import {
 } from '../../common/commands.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
 import {
-  DEV_BASELINE_NAMESPACE,
-  DEV_CLUSTER_OWNER,
-} from '../../../clusters/kind/manager/dev-bootstrap.mjs';
-import {
   baselineCnpgClusterName,
   CNPG_CRD_NAME,
   CNPG_OPERATOR_DEPLOYMENT,
   CNPG_OPERATOR_NAMESPACE,
-  DEV_CNPG_OWNER,
   parseCnpgPin,
   RELEASE_LAB_LABEL_KEY,
   RELEASE_LAB_LABEL_VALUE,
@@ -33,7 +28,7 @@ import {
   renderOwnedPostgresCluster,
 } from './model.mjs';
 
-/** @typedef {'dev' | 'release'} TopologyEnv */
+/** @typedef {'release'} TopologyEnv */
 
 const topologyParent = dirname(fileURLToPath(import.meta.url));
 const operatorPinPath = join(topologyParent, '..', 'operator.pin');
@@ -111,14 +106,7 @@ export function assessTopologyObservation(observation) {
 
   const pgNs = observation.postgresNamespace;
   const pgLabels = pgNs?.metadata?.labels ?? {};
-  if (observation.env === 'dev') {
-    if (pgLabels['offscreen.dev/owner'] !== DEV_CNPG_OWNER) {
-      refusals.push({
-        id: 'postgres-namespace-owner-mismatch',
-        detail: 'postgres namespace is not dev-owned',
-      });
-    }
-  } else if (pgLabels[RELEASE_LAB_LABEL_KEY] !== RELEASE_LAB_LABEL_VALUE) {
+  if (pgLabels[RELEASE_LAB_LABEL_KEY] !== RELEASE_LAB_LABEL_VALUE) {
     refusals.push({
       id: 'postgres-namespace-owner-mismatch',
       detail: 'postgres namespace is not release-owned',
@@ -228,8 +216,7 @@ export function collectCnpgTopologyObservation(env, deps = {}) {
 
   const read = createPlatformObjectReader(run, unreadable);
 
-  const baselineNsName =
-    env === 'dev' ? DEV_BASELINE_NAMESPACE : RELEASE_BASELINE_NAMESPACE;
+  const baselineNsName = RELEASE_BASELINE_NAMESPACE;
   const baselineObservation = read({
     profileId: env,
     resource: 'namespace',
@@ -237,14 +224,7 @@ export function collectCnpgTopologyObservation(env, deps = {}) {
   });
   if (baselineObservation.state === 'present') {
     const labels = baselineObservation.object?.metadata?.labels ?? {};
-    if (env === 'dev') {
-      if (labels[`${profile.ownerLabel}/owner`] !== DEV_CLUSTER_OWNER) {
-        unreadable.push({
-          id: 'baseline-owner',
-          reason: 'dev baseline owner mismatch',
-        });
-      }
-    } else if (labels[`${profile.ownerLabel}/lab`] !== profile.ownerValue) {
+    if (labels[`${profile.ownerLabel}/lab`] !== profile.ownerValue) {
       unreadable.push({
         id: 'baseline-owner',
         reason: 'release baseline lab label mismatch',
@@ -388,8 +368,7 @@ export function collectOwnedCnpgTopologyObservation(
 
   const read = createPlatformObjectReader(run, unreadable);
 
-  const baselineNsName =
-    env === 'dev' ? DEV_BASELINE_NAMESPACE : RELEASE_BASELINE_NAMESPACE;
+  const baselineNsName = RELEASE_BASELINE_NAMESPACE;
   const baselineObservation = read({
     profileId: env,
     resource: 'namespace',
@@ -397,14 +376,7 @@ export function collectOwnedCnpgTopologyObservation(
   });
   if (baselineObservation.state === 'present') {
     const labels = baselineObservation.object?.metadata?.labels ?? {};
-    if (env === 'dev') {
-      if (labels[`${profile.ownerLabel}/owner`] !== DEV_CLUSTER_OWNER) {
-        unreadable.push({
-          id: 'baseline-owner',
-          reason: 'dev baseline owner mismatch',
-        });
-      }
-    } else if (labels[`${profile.ownerLabel}/lab`] !== profile.ownerValue) {
+    if (labels[`${profile.ownerLabel}/lab`] !== profile.ownerValue) {
       unreadable.push({
         id: 'baseline-owner',
         reason: 'release baseline lab label mismatch',

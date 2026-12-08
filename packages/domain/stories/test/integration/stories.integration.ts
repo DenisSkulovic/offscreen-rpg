@@ -9,7 +9,6 @@ import {
   createCollection,
   revokeGrant,
   setGrantRole,
-  type Db,
 } from '@offscreen/document-collections';
 import {
   createProfile,
@@ -17,6 +16,7 @@ import {
   setProfileMember,
   type ProfileContent,
 } from '@offscreen/storyteller';
+import type { Db } from '@offscreen/db';
 import {
   AuthorityDenied,
   StoryCreationRefused,
@@ -29,6 +29,12 @@ import {
   setCapabilities,
 } from '../../src/index.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
+import {
+  SETTINGS_COLUMNS,
+  SETTINGS_VALUES,
+  creativeSettings,
+  savedSettings,
+} from '../fixtures/settings.js';
 
 let fx: StoriesFixture;
 let db: Db;
@@ -111,6 +117,7 @@ const input = (
   profilePin: pin,
   direction: 'Begin at dawn.',
   references: [],
+  creativeSettings,
   ...extra,
 });
 async function made(actor: { userId: string }, i: Record<string, unknown>) {
@@ -131,6 +138,7 @@ const save = (
     key: key(),
     direction: 'Begin at dawn.',
     references: [],
+    creativeSettings: savedSettings,
     ...extra,
   });
 const addMember = (
@@ -298,6 +306,7 @@ test('3 replay after the source was retired or revoked succeeds without re-adopt
       key: key(),
       direction: 'x',
       references: [],
+      creativeSettings: savedSettings,
     }),
     { kind: 'not-available' },
   );
@@ -406,8 +415,8 @@ test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair
   const s = await made(alice, input(a));
   await assert.rejects(
     admin.query(
-      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction)
-       values ($1, 99, $2, $3, '""')`,
+      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS})
+       values ($1, 99, $2, $3, '""', ${SETTINGS_VALUES})`,
       [s.storyId, a.profileId, b.revisionId],
     ),
     (e: { code?: string; constraint?: string }) =>
@@ -415,8 +424,8 @@ test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair
       e.constraint === 'story_configuration_profile_revision_fkey',
   );
   await admin.query(
-    `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction)
-     values ($1, 98, $2, $3, '""')`,
+    `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS})
+     values ($1, 98, $2, $3, '""', ${SETTINGS_VALUES})`,
     [s.storyId, a.profileId, a.revisionId],
   );
 });
@@ -601,6 +610,7 @@ test('8 the same key under another action is an independent operation', async ()
     key: i.operationId,
     direction: 'x',
     references: [],
+    creativeSettings: savedSettings,
   });
   assert.equal(sameKey.kind, 'saved', JSON.stringify(sameKey));
   assert.deepEqual(await createStory(db, alice, i), { ...s, replayed: true });
@@ -610,6 +620,7 @@ test('8 the same key under another action is an independent operation', async ()
     key: i.operationId,
     direction: 'x',
     references: [],
+    creativeSettings: savedSettings,
   });
   assert.deepEqual(dup, {
     kind: 'saved',
@@ -625,6 +636,7 @@ test('8 the same key under another action is an independent operation', async ()
         key: i.operationId,
         direction: 'changed',
         references: [],
+        creativeSettings: savedSettings,
       })
     ).kind,
     'operation-conflict',
@@ -635,7 +647,10 @@ test('a createStoryInTransaction composes in a caller-owned transaction and comm
   const pin = await newProfile('alice');
   const before = await counts();
   const [a, b] = await db.transaction(async (tx) => [
-    await createStoryInTransaction(tx, alice, input(pin)),
+    await createStoryInTransaction(tx, alice, input(pin), {
+      kind: 'template',
+      pin: { key: 'bell', version: 1, digest: 'a'.repeat(64) },
+    }),
     await createStoryInTransaction(tx, alice, input(pin, { title: 'Second' })),
   ]);
   assert.ok(a?.kind === 'created' && b?.kind === 'created');
@@ -655,6 +670,10 @@ test('b a caller rollback after a successful creation leaves no rows', async () 
         tx,
         alice,
         input(pin, { references: [src] }),
+        {
+          kind: 'template',
+          pin: { key: 'bell', version: 1, digest: 'a'.repeat(64) },
+        },
       );
       assert.equal(r.kind, 'created');
       throw new Error('caller rollback');

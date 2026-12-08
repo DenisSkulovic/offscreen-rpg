@@ -1,22 +1,8 @@
 import { readKindProfile } from '../../clusters/kind/manager/config.mjs';
-import { DEV_CLUSTER_OWNER } from '../../clusters/kind/manager/dev-bootstrap.mjs';
 
-/** @typedef {'dev' | 'release'} PlatformProfileId */
+/** @typedef {'release'} PlatformProfileId */
 
 const PLATFORM_HOME = Object.freeze({
-  dev: Object.freeze({
-    storageClass: 'standard',
-    ownerLabel: 'offscreen.dev',
-    ownerValue: DEV_CLUSTER_OWNER,
-    namespaces: Object.freeze({
-      postgres: 'offscreen-dev-postgres',
-      temporal: 'offscreen-dev-temporal',
-      objectStorage: 'offscreen-dev-objects',
-      redis: 'offscreen-dev-redis',
-      rabbitmq: 'offscreen-dev-rabbitmq',
-      observability: 'offscreen-dev-observability',
-    }),
-  }),
   release: Object.freeze({
     storageClass: 'local-path',
     ownerLabel: 'offscreen.rpg',
@@ -36,7 +22,7 @@ const PLATFORM_HOME = Object.freeze({
  * @param {PlatformProfileId} profileId
  */
 export function readPlatformProfile(profileId) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   const kind = readKindProfile(profileId);

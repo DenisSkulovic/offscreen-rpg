@@ -1,4 +1,5 @@
 import { and, count, eq } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
 import { collectionGrant } from '../db/tables.js';
 import {
   FORBIDDEN,
@@ -11,7 +12,6 @@ import {
   lockRoot,
   readGrantRole,
   type Actor,
-  type Db,
   type Forbidden,
   type GrantRole,
   type NotAvailable,
@@ -19,7 +19,6 @@ import {
   type OperationConflict,
   type OperationResultKind,
   type Retired,
-  type Tx,
 } from '../operations.js';
 import {
   invalidInput,

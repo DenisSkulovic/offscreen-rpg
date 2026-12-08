@@ -1,0 +1,406 @@
+// The Story Play Activities. Each derives its executor from its own `Info`, never from input,
+// and fails with a fixed sanitized type.
+import { createHash } from 'node:crypto';
+import type {
+  OpenRouterGenerationLookupInput,
+  OpenRouterGenerationReceipt,
+  StepInvoker,
+} from '@offscreen/models/execution';
+import { AuthorityDenied } from '@offscreen/stories';
+import {
+  financeTransaction,
+  type FinanceResult,
+} from '@offscreen/usage/composition';
+import type { Db } from '@offscreen/db';
+import { admitOpeningInTransaction } from '../commands/continue-opening.js';
+import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
+import { createFence } from '../writing/attempts/fence.js';
+import {
+  closeAttempt,
+  closeUnboundAttempt,
+} from '../writing/attempts/close.js';
+import { publishAttempt } from '../publication/publish-attempt.js';
+import { recordNotInvoked } from '../writing/tool-effects/not-invoked.js';
+import { startAttempt } from '../execution/start.js';
+import {
+  reconcile,
+  type ReconcileDeps,
+} from '../execution/recovery/reconcile.js';
+import { recoverStep } from '../writing/steps/recover.js';
+import { releaseUnsentStep } from '../writing/steps/release.js';
+import {
+  composeWriterMission,
+  type WriterDeps,
+} from '../writing/compose-mission.js';
+import { baseReader, loadWriterContext } from '../writing/context.js';
+import type { PreviewPublisher } from '../writing/preview.js';
+import {
+  loadAttemptForRun,
+  requireOwnedAttempt,
+} from '../writing/attempts/execution-state.js';
+import { submitProposalOperation } from '../writing/tools/submit.js';
+import {
+  generateStep,
+  type StepCustody,
+} from '../writing/steps/generate-step.js';
+import type {
+  StoryPlayActivities,
+  ToolActivityInput,
+  ToolActivityResult,
+} from './types.js';
+import {
+  abortingAt,
+  alive,
+  currentRuntime,
+  sanitized,
+  sealCutoffAt,
+  type ActivityRuntime,
+} from './runtime.js';
+
+export interface StoryPlayActivityDeps extends ReconcileDeps {
+  readonly invoker: StepInvoker;
+  readonly generationLookup?: (
+    input: OpenRouterGenerationLookupInput,
+  ) => Promise<OpenRouterGenerationReceipt>;
+  /** Development previews; installed only by `installPreviewPublisher`. */
+  readonly preview?: PreviewPublisher | undefined;
+  /** Replaces the writer's stored-context and base reads. */
+  readonly writer?: Partial<Pick<WriterDeps, 'loadContext' | 'readBase'>>;
+  /** Replaced only by unit tests. */
+  readonly runtime?: () => ActivityRuntime;
+  readonly operations?: Partial<typeof OPERATIONS>;
+  readonly custody?: Partial<StepCustody>;
+}
+
+const OPERATIONS = {
+  bindAttempt,
+  closeAttempt,
+  closeUnboundAttempt,
+  publishAttempt,
+  recordNotInvoked,
+  recoverStep,
+  releaseUnsentStep,
+  composeWriterMission,
+  financeTransaction,
+  admitOpeningInTransaction,
+  startAttempt,
+  reconcile,
+};
+
+/** Composed writers kept in this process. Only a cache: each tool call brings its read state. */
+const MAX_MISSIONS = 64;
+
+const sha256 = (text: string): string =>
+  createHash('sha256').update(text, 'utf8').digest('hex');
+
+/** A transaction that was not acknowledged: the idempotent Activity runs again. */
+const committed = <T>(result: FinanceResult<T>): T => {
+  if (result.status !== 'committed') throw new Error('not committed');
+  return result.value;
+};
+
+export function createActivities(
+  deps: StoryPlayActivityDeps,
+): StoryPlayActivities {
+  const ops = { ...OPERATIONS, ...deps.operations };
+  const runtime = deps.runtime ?? currentRuntime;
+  const db: Db = deps.db;
+  const missions = new Map<string, ReturnType<typeof composeWriterMission>>();
+
+  const hint = async (storyId: string): Promise<void> => {
+    try {
+      await deps.hints?.storyChanged(storyId);
+    } catch {
+      // The change is committed.
+    }
+  };
+
+  const loadAttempt = (attemptId: string) =>
+    loadAttemptForRun(db, runtime().run, attemptId);
+  const requireOwned = (attemptId: string) =>
+    requireOwnedAttempt(db, runtime().run, attemptId);
+
+  type Owned = Awaited<ReturnType<typeof requireOwnedAttempt>>;
+
+  /**
+   * The check before new writer work (compose, model call, tool call): no erasure pending and a
+   * readable deadline. An early refusal only; the locked fences decide. Closing, settlement
+   * and publication use `requireOwnedAttempt`, so an erasure never blocks them.
+   */
+  function forNewWork(attempt: Owned) {
+    if (attempt.erasure_pending_at !== null) throw new AuthorityDenied();
+    const deadline = new Date(attempt.deadline ?? Number.NaN);
+    if (Number.isNaN(deadline.getTime())) throw new AuthorityDenied();
+    return { ...attempt, deadline };
+  }
+
+  type Working = ReturnType<typeof forNewWork>;
+
+  function getOrCreateWriter(attemptId: string, attempt: Working) {
+    const { set_id: setId, base_edition: baseEdition } = attempt;
+    const collectionId = attempt.collection_id;
+    if (setId === null || baseEdition === null || collectionId === null)
+      throw new Error('attempt has no working set');
+    const key = `${attempt.executorRef}|${attemptId}`;
+    let composed = missions.get(key);
+    if (composed === undefined) {
+      composed = ops.composeWriterMission(
+        db,
+        { attemptId, executorRef: attempt.executorRef },
+        {
+          loadContext: loadWriterContext,
+          readBase: baseReader({ collectionId, edition: baseEdition }),
+          ...deps.writer,
+          seal: submitProposalOperation({
+            db,
+            storyId: attempt.storyId,
+            attemptId,
+            setId,
+            purpose: attempt.purpose,
+            baseEdition,
+            deadline: attempt.deadline,
+            fence: createFence({
+              storyId: attempt.storyId,
+              userId: attempt.userId,
+              attemptId,
+              executorRef: attempt.executorRef,
+            }),
+          }),
+        },
+      );
+      missions.set(key, composed);
+      composed.catch(() => missions.delete(key));
+      if (missions.size > MAX_MISSIONS)
+        missions.delete(missions.keys().next().value!);
+    }
+    return composed;
+  }
+
+  /** One tool call, starting from exactly what the Workflow says the writer has read. */
+  async function callTool(
+    attempt: Working,
+    { attemptId, call, observations }: ToolActivityInput,
+    signal: AbortSignal,
+  ): Promise<ToolActivityResult> {
+    const writer = await getOrCreateWriter(attemptId, attempt);
+    writer.tracker.restore(observations);
+    const { outcome } = await writer.bindings.invoke(
+      call.toolName,
+      call.input,
+      { effectKey: call.effectKey, signal },
+    );
+    return { outcome, observations: writer.tracker.snapshot() };
+  }
+
+  const activities: StoryPlayActivities = {
+    async bind({ attemptId }) {
+      const { run } = runtime();
+      const bound = committed(
+        await ops.bindAttempt(db, deps, { attemptId, run }),
+      );
+      if (bound.kind === 'refused') return bound;
+      const attempt = await requireOwned(attemptId);
+      // Without a working set there is no mission, and retrying cannot make one.
+      if (attempt.set_id === null)
+        return { kind: 'refused', reason: 'working_set_missing' };
+      // Erasure may have been marked since the attempt was bound.
+      if (attempt.erasure_pending_at !== null)
+        return { kind: 'refused', reason: 'content-erased' };
+      const writer = await getOrCreateWriter(attemptId, forNewWork(attempt));
+      return {
+        kind: 'bound',
+        storyId: bound.storyId,
+        turnId: attemptId,
+        deadlineAt: Date.parse(bound.deadline),
+        admissionId: bound.admissionId,
+        purpose: bound.purpose,
+        openingPolicy: bound.openingPolicy,
+        definition: writer.definition,
+        mission: writer.mission,
+        direction: writer.direction,
+      };
+    },
+
+    async abandon({ attemptId, failureCode }) {
+      const found = await loadAttempt(attemptId);
+      // Another Run's attempt is not this one's to end.
+      if (found.bound !== null && found.bound !== found.executorRef) return;
+      const input = { attemptId, outcome: { failureCode } };
+      committed(
+        found.bound === null
+          ? await ops.closeUnboundAttempt(db, input)
+          : await ops.closeAttempt(db, {
+              ...input,
+              executorRef: found.executorRef,
+            }),
+      );
+      await hint(found.story_id);
+    },
+
+    generateStep: ({ attemptId, request, try: tryNumber }) =>
+      alive(runtime, async (signal) => {
+        const attempt = forNewWork(await requireOwned(attemptId));
+        const writer = await getOrCreateWriter(attemptId, attempt);
+        return generateStep(
+          {
+            db,
+            invoker: deps.invoker,
+            policy: deps.policy,
+            funding: deps.funding,
+            liveAuthority: deps.liveAuthority,
+            custody: deps.custody,
+            preview: deps.preview,
+            ...(deps.generationLookup !== undefined && {
+              generationLookup: deps.generationLookup,
+            }),
+          },
+          {
+            storyId: attempt.storyId,
+            attemptId,
+            userId: attempt.userId,
+            executorRef: attempt.executorRef,
+            run: attempt.run,
+            operationId: attempt.operationId,
+            request,
+            try: tryNumber,
+            tools: writer.bindings,
+            signal,
+          },
+        );
+      }),
+
+    invokeTool: (input) =>
+      alive(runtime, async (signal) => {
+        const attempt = forNewWork(await requireOwned(input.attemptId));
+        return callTool(attempt, input, signal);
+      }),
+
+    async seal(input) {
+      const activity = runtime();
+      const startedAt = Date.now();
+      const { storyId, result } = await alive(runtime, async (signal) => {
+        const attempt = forNewWork(await requireOwned(input.attemptId));
+        const result = await abortingAt(
+          sealCutoffAt(activity, startedAt, attempt.deadline),
+          signal,
+          (bounded) => callTool(attempt, input, bounded),
+        );
+        return { storyId: attempt.storyId, result };
+      });
+      if (result.outcome.kind === 'ok') await hint(storyId);
+      return result;
+    },
+
+    async recoverStep({ storyId, attemptId, stepId }) {
+      const { run } = runtime();
+      return ops.recoverStep(db, {
+        storyId,
+        attemptId,
+        stepId,
+        executorRef: executorRefOf(run),
+      });
+    },
+
+    async releaseStep(input) {
+      const { run } = runtime();
+      return committed(
+        await ops.releaseUnsentStep(db, {
+          ...input,
+          run,
+          executorRef: executorRefOf(run),
+        }),
+      );
+    },
+
+    async recordNotInvoked({ attemptId, calls }) {
+      const { run } = runtime();
+      await ops.recordNotInvoked(db, {
+        attemptId,
+        executorRef: executorRefOf(run),
+        effects: calls.map(({ effectKey, toolName, toolVersion, input }) => {
+          const digest = sha256(`${toolName}\n${JSON.stringify(input)}`);
+          return {
+            effectKey,
+            toolName,
+            toolVersion,
+            inputDigest: digest,
+            effectiveInputDigest: digest,
+          };
+        }),
+      });
+    },
+
+    async closeFinance({ attemptId, outcome }) {
+      const attempt = await requireOwned(attemptId);
+      const closed = committed(
+        await ops.closeAttempt(db, {
+          attemptId,
+          executorRef: attempt.executorRef,
+          outcome,
+        }),
+      );
+      // A refused close wrote nothing: retry rather than leave the operation open.
+      if (closed.kind === 'close_refused') throw new Error('close refused');
+      missions.delete(`${attempt.executorRef}|${attemptId}`);
+      await hint(attempt.storyId);
+      return closed;
+    },
+
+    async publish({ attemptId }) {
+      const attempt = await requireOwned(attemptId);
+      const published = await ops.publishAttempt(db, {
+        attemptId,
+        executorRef: attempt.executorRef,
+      });
+      if (
+        published.kind === 'commit_unknown' ||
+        published.kind === 'not_committed'
+      )
+        throw new Error('publication not committed');
+      if (published.kind === 'published') await hint(attempt.storyId);
+      return published;
+    },
+
+    async admitOpening({ initializationAdmissionId }) {
+      const result = committed(
+        await ops.financeTransaction(db, (tx, fin) =>
+          ops.admitOpeningInTransaction(tx, fin, deps, {
+            initializationAdmissionId,
+          }),
+        ),
+      );
+      if (result.status === 'admitted' || result.status === 'blocked')
+        await hint(result.storyId);
+      if (result.status === 'admitted' || result.status === 'exists') {
+        try {
+          await ops.startAttempt(deps, result.attemptId);
+        } catch (error) {
+          deps.log(
+            'story play opening start failed; left to the reconciler',
+            error,
+          );
+        }
+      }
+      return result;
+    },
+
+    async reconcile() {
+      await ops.reconcile(deps);
+    },
+  };
+
+  return Object.fromEntries(
+    Object.entries(activities).map(
+      ([name, run]: [string, (input: never) => Promise<unknown>]) => [
+        name,
+        async (input: never) => {
+          try {
+            return await run(input);
+          } catch (error) {
+            throw sanitized(error);
+          }
+        },
+      ],
+    ),
+  ) as unknown as StoryPlayActivities;
+}

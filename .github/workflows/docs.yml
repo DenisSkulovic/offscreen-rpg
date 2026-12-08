@@ -1,39 +1,15 @@
 name: Documentation checks
 on:
   push:
-    paths:
-      - 'docs/**'
-      - '.agents/**'
-      - '.claude/**'
-      - '.cursor/**'
-      - 'AGENTS.md'
-      - 'CLAUDE.md'
-      - 'TODO.md'
-      - 'README.md'
-      - '**/README.md'
-      - 'scripts/check_docs.py'
+    paths: &documentation
+      - '**/*.md'
+      - '**/*.mdc'
+      - '.remarkrc.json'
+      - '.remarkignore'
+      - 'scripts/repo-tools/orphan-docs.mjs'
       - '.github/workflows/docs.yml'
-      - 'work/changes/**'
-      - 'work/designs/**'
-      - 'research/**'
-      - 'evidence/**'
   pull_request:
-    paths:
-      - 'docs/**'
-      - '.agents/**'
-      - '.claude/**'
-      - '.cursor/**'
-      - 'AGENTS.md'
-      - 'CLAUDE.md'
-      - 'TODO.md'
-      - 'README.md'
-      - '**/README.md'
-      - 'scripts/check_docs.py'
-      - '.github/workflows/docs.yml'
-      - 'work/changes/**'
-      - 'work/designs/**'
-      - 'research/**'
-      - 'evidence/**'
+    paths: *documentation
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,7 +20,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check documentation links
-        run: |
-          python3 scripts/check_docs.py --self-test
-          python3 scripts/check_docs.py
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm docs:check

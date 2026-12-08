@@ -2,7 +2,7 @@
 
 **Owns:** player-facing controls that are not Storyteller creative presets, plus the accessibility obligations for reading and choosing in Play and across the ordinary app surfaces.  
 **Does not own:** Storyteller creative presets, invention ceilings, or campaign canon policy ([Storyteller profiles and settings](../storyteller/profiles-and-settings.md#storyteller-profiles-and-settings)).  
-**Companions:** engineering acceptance for operable controls, motion, and client cost lives in [client accessibility and performance](../../technical/client/accessibility-and-performance.md); visual hierarchy and user-safety override live in [Visual hierarchy and ownership](design-system-and-expression.md#visual-hierarchy-and-ownership).
+**Companions:** engineering acceptance for operable controls, motion, and client cost lives in [client accessibility and performance](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/client/accessibility-and-performance.md); visual hierarchy and user-safety override live in [Visual hierarchy and ownership](design-system-and-expression.md#visual-hierarchy-and-ownership).
 
 Players need a clear line between **what they may change for themselves** and **what a campaign may constrain for consistency**. Settings are preference and access controls: they adjust how supported play feels and sounds, not what the published world has already recorded. Accessibility is not a skin on top of fiction—it is a baseline requirement for every life, scene, and choice surface.
 

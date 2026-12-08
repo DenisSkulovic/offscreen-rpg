@@ -1,0 +1,7 @@
+# DOM-D01 E3 | Focused defense correction
+
+- **Baseline:** remote main `654d89274bc6f97a8b9a6aed2b81d9ce12964a0c`, exact reviewed candidate, 2026-12-08. Read-only planner, no source changes or local checkout visibility. Independent verdict preserved unchanged at committee/pass-01.md.
+- **Owner direction:** address the two High findings and proceed to construction planning ASAP; not explicit ratification or commission.
+- **Author correction:** H01 existing marker stops fresh writer work under existing serialized fences, blocks new T1/T2, releases unsent reserve, suppresses new result/input custody when marked, preserves late charges/unknown/readback/close and marker lifetime. H02 actual native signal and trusted stored deadline through submission, local bounded preparation and fresh-seal checkpoints, exact receipt and COMMIT handling. No schema, new state, dependency, service or package. M01–M04 and G01–G03 retained; no broader review.
+- **Evidence:** re-read actual erasure, fences, bind, T1/T2, capture, settlement, recovery, start, submit, seal, Activity and Agents invocation paths at reviewed SHA; pinned upstream Temporal 1.24.0 Info inspected. Source evidence, no native test or measured deadlines/history; selected local budgets and conservative erasure stop are author recommendations requiring ratification.
+- **Next:** publish correction and exact pass 01, focused independent confirmation H01/H02, ratify A/B/C and counterpart scope, bounded parallel construction planning, plan review and commission. No provider spending or activation.

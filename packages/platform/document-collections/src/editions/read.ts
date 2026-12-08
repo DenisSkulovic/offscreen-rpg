@@ -9,12 +9,11 @@ import {
 import {
   NOT_AVAILABLE,
   type Actor,
-  type Db,
   type GrantRole,
   type NotAvailable,
-  type Tx,
 } from '../operations.js';
 import { CorruptContentError } from '@offscreen/text-versioning';
+import type { Db, Tx } from '@offscreen/db';
 import { readTexts } from '../content/content.js';
 import { sliceUtf16 } from './range.js';
 
@@ -289,6 +288,7 @@ export function readDocument(
   input: {
     ref: EditionRef;
     documentId: string;
+    versionId?: string;
     range?: { start: number; end?: number };
   },
 ): Promise<DocumentRead> {
@@ -297,8 +297,20 @@ export function readDocument(
     if (!(await authorizeRead(tx, actor, ref.collectionId)))
       return NOT_AVAILABLE;
     if (!(await editionExists(tx, ref))) return NOT_AVAILABLE;
-    return readLive(tx, ref, input.documentId, undefined, input.range);
+    return readExact(tx, ref, input.documentId, input.versionId, input.range);
   });
+}
+
+/** `readLive` with an erased or corrupt body concealed as not available. */
+async function readExact(
+  ...args: Parameters<typeof readLive>
+): Promise<DocumentRead> {
+  try {
+    return await readLive(...args);
+  } catch (error) {
+    if (error instanceof CorruptContentError) return NOT_AVAILABLE;
+    throw error;
+  }
 }
 
 /**
@@ -320,18 +332,13 @@ export async function readDocumentAt(
 ): Promise<DocumentRead> {
   await input.authorize(tx);
   if (!(await editionExists(tx, input.ref))) return NOT_AVAILABLE;
-  try {
-    return await readLive(
-      tx,
-      input.ref,
-      input.documentId,
-      input.versionId,
-      input.range,
-    );
-  } catch (error) {
-    if (error instanceof CorruptContentError) return NOT_AVAILABLE;
-    throw error;
-  }
+  return readExact(
+    tx,
+    input.ref,
+    input.documentId,
+    input.versionId,
+    input.range,
+  );
 }
 
 export async function listDocumentsAt(

@@ -14,7 +14,7 @@
 {{- $allowed := list "all" "namespace" "workloads" -}}
 {{- if not (has $section $allowed) -}}{{- fail (printf "unsupported section %s" $section) -}}{{- end -}}
 {{- $mode := required "profile mode is required" .Values.mode -}}
-{{- if and (ne $mode "development") (ne $mode "release") -}}{{- fail (printf "unsupported profile mode %s" $mode) -}}{{- end -}}
+{{- if ne $mode "release" -}}{{- fail (printf "unsupported profile mode %s" $mode) -}}{{- end -}}
 {{- $_ := required "image is required" .Values.image -}}
 {{- end -}}
 
@@ -24,11 +24,7 @@ kind: Namespace
 metadata:
   name: {{ .Values.namespace }}
   labels:
-{{- if eq .Values.mode "development" }}
-    offscreen.dev/owner: offscreen-dev
-{{- else }}
     offscreen.rpg/lab: disposable
-{{- end }}
 {{- end -}}
 
 {{- define "platform-object-storage.doc.pvc" -}}
@@ -38,19 +34,11 @@ metadata:
   name: object-store-data
   namespace: {{ .Values.namespace }}
   labels:
-{{- if eq .Values.mode "development" }}
-    offscreen.dev/owner: offscreen-dev
-{{- else }}
     app: object-store
     offscreen.rpg/lab: disposable
-{{- end }}
 spec:
-{{- if eq .Values.mode "development" }}
-  accessModes: [ReadWriteOnce]
-{{- else }}
   accessModes:
     - ReadWriteOnce
-{{- end }}
   storageClassName: {{ .Values.storageClass }}
   resources:
     requests:
@@ -64,12 +52,8 @@ metadata:
   name: object-store
   namespace: {{ .Values.namespace }}
   labels:
-{{- if eq .Values.mode "development" }}
-    offscreen.dev/owner: offscreen-dev
-{{- else }}
     app: object-store
     offscreen.rpg/lab: disposable
-{{- end }}
 spec:
   replicas: 1
   strategy:
@@ -81,11 +65,7 @@ spec:
     metadata:
       labels:
         app: object-store
-{{- if eq .Values.mode "development" }}
-        offscreen.dev/owner: offscreen-dev
-{{- else }}
         offscreen.rpg/lab: disposable
-{{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -104,9 +84,7 @@ spec:
           ports:
             - name: s3
               containerPort: 8333
-{{- if eq .Values.mode "release" }}
               protocol: TCP
-{{- end }}
           env:
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
@@ -118,10 +96,8 @@ spec:
                 secretKeyRef:
                   name: object-store-s3
                   key: secret-access-key
-{{- if eq .Values.mode "release" }}
             - name: S3_BUCKET
               value: lab-objects
-{{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -143,7 +119,6 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 2
             failureThreshold: 36
-{{- if eq .Values.mode "release" }}
           livenessProbe:
             exec:
               command:
@@ -154,7 +129,6 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 2
             failureThreshold: 6
-{{- end }}
           volumeMounts:
             - name: data
               mountPath: /data
@@ -171,12 +145,8 @@ metadata:
   name: object-store
   namespace: {{ .Values.namespace }}
   labels:
-{{- if eq .Values.mode "development" }}
-    offscreen.dev/owner: offscreen-dev
-{{- else }}
     app: object-store
     offscreen.rpg/lab: disposable
-{{- end }}
 spec:
   type: ClusterIP
   selector:
@@ -185,7 +155,5 @@ spec:
     - name: s3
       port: 8333
       targetPort: s3
-{{- if eq .Values.mode "release" }}
       protocol: TCP
-{{- end }}
 {{- end -}}

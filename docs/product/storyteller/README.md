@@ -36,7 +36,7 @@ flowchart LR
 
 **Craft**—voice, initiative, ordinary life, falsifiable principles—is owned by [Behavior and quality](behavior-and-quality.md). **Memory**—branch truth, promotion, retrieval versus creative exploration—is owned by [Memory and continuity](memory-and-continuity.md). **Taste and permission to invent**—eight distinct control meanings, canon invention domains, changes mid-campaign—live in [Profiles and settings](profiles-and-settings.md). **Authored knowledge and private preparation**—Library shelves, prepared experiences, skills, proposal-to-publication boundaries—live in [Library and workbench](library-and-workbench.md).
 
-**Authority and spend** stay split from voice. The writer does not award mechanical results, reroll checks, spend past policy, or treat model franchise memory as supplied canon. Provider rounds and tool use are bounded by explicit policy; details sit in [Behavior and quality](behavior-and-quality.md#authority-limits) and the technical [provider and budget boundary](../../technical/storyteller/operation-and-controller.md#provider-and-budget-boundary). **Epistemic rules**—what counts as branch truth, belief, evidence, and possibility—are shared with gameplay in [Knowledge and perspective](../gameplay/knowledge-and-perspective.md#context-and-cost); the Storyteller must not collapse those distinctions when retrieving or promoting lore.
+**Authority and spend** stay split from voice. The writer does not award mechanical results, reroll checks, spend past policy, or treat model franchise memory as supplied canon. Provider rounds and tool use are bounded by explicit policy; details sit in [Behavior and quality](behavior-and-quality.md#authority-limits). **Epistemic rules**—what counts as branch truth, belief, evidence, and possibility—are shared with gameplay in [Knowledge and perspective](../gameplay/knowledge-and-perspective.md#context-and-cost); the Storyteller must not collapse those distinctions when retrieving or promoting lore.
 
 ### Illustrative positive (not demonstrated)
 
@@ -62,9 +62,7 @@ Use this table as a **question-led map**. Each row points at the owner of the an
 | What is true, believed, evidenced, or merely possible—and what does recall cost? | [Knowledge and perspective](../gameplay/knowledge-and-perspective.md) |
 | What is implemented, partial, or still unproved? | [STATUS](../../../STATUS.md) |
 
-**Technical contracts** (routes only—guarantees stay in those documents): [Storyteller operation](../../technical/storyteller/operation-and-controller.md), [generation and publication](../../technical/storyteller/generation-and-publication.md), [context and memory](../../technical/storyteller/context-and-memory.md), [canonical documents and packages](../../technical/storyteller/canonical-documents-and-packages.md), [context selection and recall](../../technical/storyteller/context-selection-and-recall.md#storyteller-facing-memory-tools).
-
-Distinguish three kinds of material you will meet across those links:
+Distinguish three kinds of material you will meet across these pages:
 
 - **Selected target** — product meaning selected for the product; may exceed what STATUS lists as realized.
 - **Illustrative specimen** — dated offline rehearsals, proposed evaluation families, or labeled examples that show a shape without certifying live play.
@@ -74,6 +72,6 @@ Distinguish three kinds of material you will meet across those links:
 
 Sustained multi-turn creative quality and long-horizon memory remain **unproved** in [STATUS](../../../STATUS.md). The Storyteller row there still describes legacy exploratory work and partial durable execution—not an accepted creative experience or a generic agent. Scoped fake-provider and replay evidence is valuable **source**; it is not a waiver of the product limits above.
 
-When you need proof boundaries rather than philosophy, read [supported behavior and evidence limits](../../technical/storyteller/operation-and-controller.md#supported-behavior-and-evidence-limits) and the evaluation section of [Behavior and quality](behavior-and-quality.md#evaluation-and-evidence). Multi-day narrative acceptance families stay **proposed and blocked**; remembered-promise and quiet-breakfast rehearsals are **dated offline specimens**, not demonstrations of production play.
+When you need proof boundaries rather than philosophy, read the evaluation section of [Behavior and quality](behavior-and-quality.md#evaluation-and-evidence). Multi-day narrative acceptance families stay **proposed and blocked**; remembered-promise and quiet-breakfast rehearsals are **dated offline specimens**, not demonstrations of production play.
 
 This hub is a **route map**. It does not introduce a new runtime, a router-as-policy, or a standing general agent. For player-facing promises—entry, play, return—use the [Experience hub](../experience/README.md). The Storyteller articles own writer craft and continuity, not the whole reader shell.

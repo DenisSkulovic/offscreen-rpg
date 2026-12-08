@@ -1,13 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import {
-  DEV_API_PORT_RANGE,
   LOOPBACK_API_ADDRESS,
   RELEASE_API_PORT,
 } from '../../clusters/kind/manager/config.mjs';
-import {
-  DEV_BASELINE_NAMESPACE,
-  DEV_CLUSTER_OWNER,
-} from '../../clusters/kind/manager/dev-bootstrap.mjs';
 import { readPlatformProfile } from './profile.mjs';
 
 export const RELEASE_BASELINE_NAMESPACE = 'offscreen-release-system';
@@ -110,7 +105,7 @@ function isClusterScopedRead(resource) {
 }
 
 /**
- * @param {{ profileId: 'dev' | 'release', resource: string, name: string, namespace?: string }} spec
+ * @param {{ profileId: 'release', resource: string, name: string, namespace?: string }} spec
  * @param {{ run?: typeof runPlatformCommand }} [deps]
  */
 export function readPlatformObject(
@@ -243,33 +238,17 @@ function readExplicitContextCluster(configView, expectedKubeconfigClusterName) {
 
 /**
  * @param {number} port
- * @param {'dev' | 'release'} profileId
  */
-function assertLoopbackPort(port, profileId) {
-  if (profileId === 'release') {
-    if (port !== RELEASE_API_PORT) {
-      throw new Error(
-        `release profile requires loopback port ${RELEASE_API_PORT}`,
-      );
-    }
-    return;
-  }
-  if (port === RELEASE_API_PORT) {
-    throw new Error('dev profile must not use release loopback port');
-  }
-  if (
-    !Number.isInteger(port) ||
-    port < DEV_API_PORT_RANGE.start ||
-    port > DEV_API_PORT_RANGE.end
-  ) {
+function assertLoopbackPort(port) {
+  if (port !== RELEASE_API_PORT) {
     throw new Error(
-      `dev loopback port ${port} is outside ${DEV_API_PORT_RANGE.start}-${DEV_API_PORT_RANGE.end}`,
+      `release profile requires loopback port ${RELEASE_API_PORT}`,
     );
   }
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ run?: typeof runPlatformCommand }} [deps]
  */
 function assertTargetIdentity(profileId, run) {
@@ -310,7 +289,7 @@ function assertTargetIdentity(profileId, run) {
     configBody,
     kindKubeconfigClusterName(profile.clusterName),
   );
-  assertLoopbackPort(port, profileId);
+  assertLoopbackPort(port);
 
   return { profile, port };
 }
@@ -321,34 +300,6 @@ export function assertPlatformTarget(
   { run = runPlatformCommand } = {},
 ) {
   const { profile, port } = assertTargetIdentity(profileId, run);
-  if (profileId === 'dev') {
-    const baseline = readPlatformObject(
-      { profileId: 'dev', resource: 'namespace', name: DEV_BASELINE_NAMESPACE },
-      { run },
-    );
-    if (baseline.state !== 'present') {
-      throw new Error('dev baseline namespace unreadable or absent');
-    }
-    const owner =
-      baseline.object?.metadata?.labels?.[`${profile.ownerLabel}/owner`];
-    const uid = baseline.object?.metadata?.uid;
-    if (
-      owner !== DEV_CLUSTER_OWNER ||
-      typeof uid !== 'string' ||
-      uid.length === 0
-    ) {
-      throw new Error('dev baseline namespace owner or uid missing');
-    }
-    return {
-      ok: true,
-      profileId,
-      clusterName: profile.clusterName,
-      contextName: profile.contextName,
-      port,
-      baselineUid: uid,
-    };
-  }
-
   const labNamespace = readPlatformObject(
     {
       profileId: 'release',

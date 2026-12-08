@@ -1,13 +1,14 @@
 import { sql } from 'drizzle-orm';
 import {
   prepareManagedEdition,
-  type Db,
   type PreparedManagedEdition,
 } from '@offscreen/document-collections';
-import { contentFailureClass, readContentTexts } from '../content/content.js';
-import type { CapturedChange } from '../working/capture.js';
-import { offeredIntentionsSchema } from '../writer/proposal.js';
-import type { SealedPassage, SealedProposal } from '../writer/seal.js';
+import type { Db } from '@offscreen/db';
+import { contentFailureClass } from '../content/errors.js';
+import { readContentTexts } from '../content/read.js';
+import type { CapturedChange } from '../workspace/capture.js';
+import { offeredIntentionsSchema } from './proposal.js';
+import type { SealedPassage, SealedProposal } from './submit-proposal.js';
 
 const MEDIA_TYPE = 'text/plain; charset=utf-8';
 
@@ -29,6 +30,7 @@ export type PublicationRefusalCode =
   | 'digest-mismatch'
   | 'unknown-draft'
   | 'invalid-release'
+  | 'selection-stale'
   | 'invalid-edition'
   | 'not-sealed';
 
@@ -238,6 +240,9 @@ interface AttemptRow {
  * Reads the sealed attempt in its own transaction and builds the edition from the sealed
  * rows and their stored bodies only (never from the working set). An erased or missing
  * sealed body refuses and publishes nothing; the attempt stays `sealed`.
+ *
+ * Codec saturation rejects with `CodecBusyError`, never a `PublicationRefusal`: it is
+ * transient, this read transaction wrote nothing, and the same call may be made again.
  */
 export async function preparePublication(
   db: Db,
@@ -337,7 +342,7 @@ function parseIntentions(
   return parsed.data;
 }
 
-/** A verified prepared release (production byte verification belongs to SCP; tests pass a fixture). */
+/** A verified prepared release: production builds it only in `publication/verify-prepared.ts`. */
 export interface PreparedRelease {
   readonly key: string;
   readonly version: string;

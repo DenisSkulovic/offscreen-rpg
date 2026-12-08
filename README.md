@@ -4,7 +4,7 @@ A medium for playing and collaboratively developing persistent stories, and the 
 
 The Storyteller investigates and writes. Game Authority decides what becomes true. The development system applies a similar distinction: product and technical contracts own intent; code and evidence show realization.
 
-**Where the project stands:** a local engineering platform with bounded native foundations and an exploratory game application, not a hosted or production-ready RPG. The [First Playable Campaign](work/undertakings/open/first-playable-campaign/OVERVIEW.md) brings those foundations toward an authenticated, continuing narrative-only campaign. It is a target, not a delivered game.
+**Where the project stands:** a local engineering platform with bounded native foundations and an exploratory game application, not a hosted or production-ready RPG. The [First Playable Campaign](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/undertakings/open/first-playable-campaign/OVERVIEW.md) brings those foundations toward an authenticated, continuing narrative-only campaign. It is a target, not a delivered game.
 
 | Start here | What you will learn |
 | --- | --- |
@@ -64,22 +64,18 @@ The current method emphasizes:
 | [Documentation wiki](docs/README.md) | Product/technical authority and discoverable topic maps |
 | [Agent entrypoint](AGENTS.md) · [ChatGPT](CHATGPT.md) · [Claude Code](CLAUDE.md) | How a coding agent loads shared rules. Client adapters do not own the roles |
 | [Work selection](work/QUEUE.md) · [Change catalog](work/changes/README.md) | Current default assignment, proposed work and execution receipts |
-| [Evidence](evidence/README.md) · [realization status](STATUS.md) | What actually ran, what exists and what remains unproven |
-| [Developer environments, illustrated](docs/architecture/10-developer-environments.md) | How several coding agents share one workstation without sharing code, tenants or active processes; current vs planned capabilities |
+| [Realization status](STATUS.md) | What actually ran, what exists and what remains unproven |
 
 ### Try the repository navigation
 
 With the [pinned local toolchain](docs/runbooks/local-development.md), from the repository root:
 
 ```bash
-pnpm repo:brief
-pnpm wiki:find "When does a completed activity earn its reward?"
-pnpm wiki:read docs/product/gameplay/time-and-autonomy.md --outline
-pnpm wiki:health
-pnpm repo:maintenance
+rg -n "^#+ .*reward" docs/
+pnpm docs:check
 ```
 
-These are **discovery and integrity tools**, not proof that the game is production-ready. For a revision-stamped, Git-ignored source/wiki snapshot suitable for analysis in ChatGPT, run `pnpm repo:snapshot:chatgpt` ([runbook](docs/runbooks/chatgpt-design-snapshot.md)); it exports committed material, not your dirty working tree.
+These check **navigation and links**, not that the game is production-ready. `pnpm repo:snapshot` writes `out/offscreen-snapshot.zip` from committed HEAD, without closed Changes and session notes.
 
 ## The game: a life that continues while you're away
 
@@ -99,12 +95,12 @@ flowchart LR
 What the repository actually contains is best read in three layers, none of which is a finished game:
 
 - **Local engineering foundation.** Native local infrastructure, developer-environment and delivery tooling (PostgreSQL, Temporal, object storage and optional native Redis, RabbitMQ and observability), with component-specific qualification. This is the most established layer; see [technical platform contracts](docs/technical/README.md) and [platform verification](docs/technical/platform/verification-programmes.md).
-- **Durable execution foundations.** [Agent Core](docs/technical/platform/agent-core.md) is an accepted generic mission-execution source foundation. [Native Temporal host E1](docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1) has bounded dev proof: plain probe 5/5 and Agent Core 29/29 at the recorded revision, not release or real campaign adoption. [Agent Worker E1](docs/technical/platform/agent-worker.md) has accepted source; native `normal` failed and the remaining matrix was not run. Ratified Next/API E1 hosts are separate from the existing product application. Follow [STATUS](STATUS.md) for actual realization rather than inferring adoption from these components.
+- **Durable execution foundations.** [Agent Core](docs/technical/platform/agent-core.md) is an accepted generic mission-execution source foundation. [Native Temporal host E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1) has bounded dev proof: plain probe 5/5 and Agent Core 29/29 at the recorded revision, not release or real campaign adoption. [Agent Worker E1](docs/technical/platform/agent-worker.md) has accepted source; native `normal` failed and the remaining matrix was not run. Ratified Next/API E1 hosts are separate from the existing product application. Follow [STATUS](STATUS.md) for actual realization rather than inferring adoption from these components.
 - **Legacy exploratory proof-of-concept application.** A Next.js player frontend and staff console, a NestJS API, a Game Authority process, a Temporal worker and domain packages under [packages/](packages/README.md) (rules in `packages/game`, Story Engine, Storyteller, documents, persistence, identity and spending). These show what was tried. They contain narrow, evidenced mechanisms (for example transactional commit and publication fences) worth retaining, but they are not a general game engine or an accepted product. The former monolithic Application package no longer exists; use the package map, not an old path.
 
 The [architecture atlas](docs/architecture/README.md) distinguishes **current source**, **selected targets** and **gaps**, including crash/replay and persistence boundaries. [Product](docs/product/README.md) and [technical contracts](docs/technical/README.md) provide the governing details.
 
-**Reality check:** The legacy application has implementation and focused tests for parts of persistent story creation, decisions, mechanical outcomes, time and publication; a narrow mechanism with its own evidence keeps that standing even though its consumer is exploratory. A coherent, generally reliable long-running campaign, arbitrary world mechanics, mature shared play and production hosting are **not established by those components**. See [STATUS.md](STATUS.md) and the dated [evidence](evidence/README.md), rather than inferring completeness from a diagram.
+**Reality check:** The legacy application has implementation and focused tests for parts of persistent story creation, decisions, mechanical outcomes, time and publication; a narrow mechanism with its own evidence keeps that standing even though its consumer is exploratory. A coherent, generally reliable long-running campaign, arbitrary world mechanics, mature shared play and production hosting are **not established by those components**. See [STATUS.md](STATUS.md), rather than inferring completeness from a diagram.
 
 ## Browse by role
 

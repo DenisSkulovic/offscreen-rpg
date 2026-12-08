@@ -1,6 +1,6 @@
 # W6-10b | Product Library first-story slice: reference catalogue, story archive and shared viewer
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10b-library`. No dispatch, deployment or integration into main is authorized by this packet.
+**State: COMMISSIONED — task releases and proof boundaries in the [group](../README.md) and [TASKS](TASKS.md).** Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10b-library`. Dispatch only under the group commission; no deployment or integration into main is authorized.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 - **Owner direction:** spoiler deferral for the POC ([shared contracts §6](../../../../designs/committee/first-playable/CONVERGENCE.md#6-developer-poc-scope-spoiler-deferral)).
@@ -17,7 +17,7 @@
 
 - **Design:** [PLIB §2–§5, §9](../../../../designs/open/product-library/E2-CANDIDATE.md#2-surfaces); [DWB §2](../../../../designs/open/story-workbench/E2-CANDIDATE.md#2-experience) viewer paragraph.
 - **Canon:** [security and trust boundaries](../../../../../docs/technical/platform/security-and-trust-boundaries.md) (named history, public head, frozen adoption).
-- **Baseline:** `implementation/wave-vi-first-playable` after the predecessors join. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest main including WVW-08 T05a. T03 deployment schema is independently released; API and web portions consume exact source contracts below, not entire W6-08/W6-09 joins. Final API/route composition and native proof retain actual prerequisites. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 
@@ -25,8 +25,8 @@
 | --- | --- |
 | WVW-01 (on main via Wave V) | `requireAdoptableEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, `authorizeRead` |
 | WVW-08 T05a, T05 | Collections `listDocumentsAt` and `readDocumentAt`; Story Play `readArchive`, `readArchiveDocument`, `readDocumentHistory`, `readPublication` |
-| W6-08 | `OwnerTagGuard`, Problem Details filter, the `/publications` read, `app.module.ts` registration |
-| W6-09 | the `(authenticated)` layout, which mounts `OwnerScope`; `@offscreen/library-web` takes `ownerTag` as a page prop, sets the header in its own `queries.ts` and never imports another capability `-web` package. The picker UI is W6-09's and consumes T03's route |
+| W6-08 | T03 controller source consumes `OwnerTagGuard` and actual archive/publication read contracts; shared registration and Problem Details/refusal-table wiring consume T02/T03 outputs. `offscreenDeploymentSchema` has no W6-08 dependency. |
+| W6-09 | T04 consumes T01 committed OwnerScope/layout contract, not all W6-09. `@offscreen/library-web` takes `ownerTag` as a page prop and sets the header in its own `queries.ts`, with no capability-package peer import. The picker UI is W6-09's and consumes T03's route. |
 
 ## Scope
 
@@ -73,6 +73,10 @@
 | Technical | unchanged | n/a |
 | Code | changed (files above). Negative: no managed root in the catalogue; no archive outside `development-poc`; no latest fallback; no working, scratch, draft, receipt or adopted-source read through the archive; no `dangerouslySetInnerHTML` | [PROOF](PROOF.md) |
 | Related | group README register | link health |
+
+## Accepted maintenance correction (RH-MAINT-01)
+
+`cacb7a4a0ada4b63c25c2f9ac6c562a333b9ac2a` on this branch makes `listCollections` accept well-formed Unicode name queries and refuse lone surrogates before SQL. Independent focused source review **ACCEPTED** it on 2026-12-07 (verdict relayed in chat); typecheck, unit 184/184, eslint and `git diff --check` PASS, integration NOT RUN. It stays here and joins with this Change. The acceptance covers that correction only, not the rest of W6-10b, and releases no task or gate.
 
 ## Reconciliation ledger (required before Done)
 

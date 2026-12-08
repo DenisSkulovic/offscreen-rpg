@@ -9,6 +9,25 @@ cd "$ROOT"
 
 refuse() { echo "dev: $*" >&2; exit 1; }
 
+# Create the development bucket only when `s3.bucket.list` does not already name it.
+ensure_object_storage_bucket() {
+  local objects_id="$1" bucket="$2" listing create_out
+  listing="$(echo 's3.bucket.list' | dk exec -i "$objects_id" weed shell 2>&1)" \
+    || refuse "object storage bucket list failed"
+  export OFFSCREEN_WEED_BUCKET_LIST="$listing" OFFSCREEN_WEED_BUCKET_NAME="$bucket"
+  if node --input-type=module -e "
+    import { bucketListed } from '$ROOT/infra/development/object-storage-bucket.mjs';
+    process.exit(bucketListed(process.env.OFFSCREEN_WEED_BUCKET_LIST ?? '', process.env.OFFSCREEN_WEED_BUCKET_NAME ?? '') ? 0 : 1);
+  "; then
+    unset OFFSCREEN_WEED_BUCKET_LIST OFFSCREEN_WEED_BUCKET_NAME
+    return 0
+  fi
+  unset OFFSCREEN_WEED_BUCKET_LIST OFFSCREEN_WEED_BUCKET_NAME
+  create_out="$(echo "s3.bucket.create -name $bucket" | dk exec -i "$objects_id" weed shell 2>&1)" && return 0
+  printf '%s\n' "$create_out" >&2
+  refuse "object storage bucket create failed"
+}
+
 # Export one validated role (requires the success sentinel from the config module). An optional second
 # argument "admit" asks the module for its start-time collision checks.
 load_role() {
@@ -20,6 +39,7 @@ load_role() {
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
       temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
       observability*) refuse "Observability configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      admin) refuse "local Admin profile .env.admin is invalid or inconsistent; see infra/development/README.md" ;;
       *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
     esac
   fi
@@ -70,6 +90,13 @@ const SPECS = {
       { Type: "bind", Source: root + "/infra/development/redis.conf", Destination: "/usr/local/etc/redis/redis.conf", RW: false },
       { Type: "bind", Source: root + "/.offscreen-dev-runtime/redis/users.acl", Destination: "/etc/offscreen/users.acl", RW: false },
       { Type: "tmpfs", Destination: "/data" },
+    ],
+  },
+  objects: {
+    what: "Object storage", containerPorts: ["8333/tcp"], volume: "objects-data", network: "objects",
+    mounts: [
+      { Type: "volume", Name: project + "_objects-data", Destination: "/data" },
+      { Type: "bind", Source: root + "/.offscreen-dev-runtime/objects/s3.json", Destination: "/etc/offscreen/s3.json", RW: false },
     ],
   },
   temporal: {
@@ -123,7 +150,11 @@ spec.containerPorts.forEach((containerPort, i) => {
   const b = ports[containerPort];
   if (!Array.isArray(b) || b.length !== 1 || b[0].HostIp !== "127.0.0.1" || b[0].HostPort !== hostPorts[i]) fail("port mapping");
 });
-const mounts = c.mounts ?? [];
+// Some engines list a tmpfs only under HostConfig.Tmpfs.
+const mounts = [...(c.mounts ?? [])];
+for (const destination of Object.keys(c.tmpfs ?? {})) {
+  if (!mounts.some((m) => m.Destination === destination)) mounts.push({ Type: "tmpfs", Destination: destination });
+}
 if (mounts.length !== spec.mounts.length) fail("mounts");
 const reported = [];
 const intended = [];
@@ -149,6 +180,7 @@ resource_state() {
     postgres) what=PostgreSQL; volume=pgdata ;;
     redis) what=Redis; network=cache ;;
     temporal) what=Temporal; volume=temporal-data; network=temporal ;;
+    objects) what='Object storage'; volume=objects-data; network=objects ;;
     *) refuse "unknown service" ;;
   esac
   local ctx_out host skip_tls ids_label ids_name id listing volume_json='null' network_json='null' container_json='null' result
@@ -186,7 +218,7 @@ resource_state() {
   fi
   if [ -n "$id" ]; then
     container_json="$(dk container inspect --format \
-      '{"labels":{{json .Config.Labels}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{json .State.Health}}}' \
+      '{"labels":{{json .Config.Labels}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"tmpfs":{{json .HostConfig.Tmpfs}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{json .State.Health}}}' \
       "$id" 2>/dev/null)" || refuse "$what container is unreadable"
   fi
   result="$(node -e "$VERIFY_JS" "$ROOT" "$COMPOSE_PROJECT_NAME" "$service" "$host_port" "$container_json" "$volume_json" "$network_json")" \
@@ -209,6 +241,7 @@ service_state() {
     case "$1" in
       redis) resource_state redis "$REDIS_PORT" ;;
       temporal) resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT" ;;
+      objects) resource_state objects "$OBJECT_STORAGE_PORT" ;;
     esac
   )
 }
@@ -220,6 +253,7 @@ service_roles() {
   case "$service" in
     redis) role=redisPorts; setup_args='<port>' ;;
     temporal) role=temporalPorts; setup_args='<port> <ui-port>' ;;
+    objects) role=objectsPorts; setup_args='<port>' ;;
   esac
   load_role compose
   [ -e "$ROOT/.env.$service.ports" ] || [ -L "$ROOT/.env.$service.ports" ] \
@@ -486,7 +520,20 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | service <redis|temporal|observability> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>"; }
+
+run_dev_apps() {
+  pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
+  if [ -e "$ROOT/.env.play" ]; then
+    pnpm exec turbo run build --filter='@offscreen/worker'
+    bash "$ROOT/scripts/dev.sh" play worker &
+    worker_pid=$!
+    trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+    pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
+  else
+    exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
+  fi
+}
 
 case "$action" in
   setup)
@@ -513,8 +560,9 @@ case "$action" in
     case "$service" in
       redis) setup_usage='setup <port>' ;;
       temporal) setup_usage='setup <port> <ui-port>' ;;
+      objects) setup_usage='setup <port>' ;;
       observability) setup_usage='setup <otlp-port> <grafana-port>' ;;
-      *) refuse "usage: dev.sh service <redis|temporal|observability> <setup|up|ps|logs|stop|restart>" ;;
+      *) refuse "usage: dev.sh service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>" ;;
     esac
     shift
     action="${1:-}"
@@ -522,7 +570,7 @@ case "$action" in
     case "$action" in
       setup)
         want=1
-        [ "$service" = redis ] || want=2
+        case "$service" in temporal|observability) want=2 ;; esac
         [ "$#" -eq "$want" ] || refuse "usage: dev.sh service $service $setup_usage"
         exec node "$ROOT/infra/development/config.mjs" setup-service "$service" "$@" ;;
       up|ps|logs|stop|restart)
@@ -561,8 +609,119 @@ case "$action" in
   dev)
     arity 0 "$@"
     check_db
-    pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
-    exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host ;;
+    if [ -e "$ROOT/.env.play" ]; then
+      node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+        || refuse "configured story play mode is not live; use pnpm dev:scripted for scripted transport"
+    fi
+    run_dev_apps ;;
+  dev-scripted)
+    arity 0 "$@"
+    check_db
+    [ -e "$ROOT/.env.play" ] || refuse "story play is not configured; run: pnpm dev:play prepare <worker-health-port> <scripted>"
+    node "$ROOT/infra/development/config.mjs" assert-play-mode scripted \
+      || refuse "configured story play mode is not scripted; use pnpm dev for live transport"
+    run_dev_apps ;;
+  play)
+    sub="${1:-}"
+    [ "$#" -gt 0 ] && shift
+    check_db
+    for service in redis temporal objects; do
+      state="$(service_state "$service")"
+      [ "$state" = "present running healthy" ] || refuse "$service is not running healthy; run: pnpm dev:service $service up"
+    done
+    load_role compose
+    case "$sub" in
+      prepare)
+        [ "$#" -eq 2 ] || refuse "usage: dev.sh play prepare <worker-health-port> <live|scripted>"
+        node "$ROOT/infra/development/config.mjs" setup-play "$1" "$2"
+        pnpm exec turbo run build --filter='@offscreen/storyteller-publish' --filter='@offscreen/usage' --filter='@offscreen/worker'
+        # Development-local only: the shipped role and migration contract does not grant these.
+        sed 's/__ROLE__/game_runtime/g' "$ROOT/infra/development/usage-custody-grants.sql" \
+          | compose exec -T postgres psql -X -q --set=ON_ERROR_STOP=1 -U postgres -d game
+        objects_ids="$(dk ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter "label=com.docker.compose.service=objects")"
+        objects_id="$(single_id "$objects_ids" 'Object storage')"
+        dev_object_bucket="$(node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.mjs'; console.log(OBJECTS_BUCKET)")"
+        ensure_object_storage_bucket "$objects_id" "$dev_object_bucket"
+        (
+          load_role api
+          node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
+        ) ;;
+      fund)
+        [ "$#" -eq 1 ] || refuse "usage: dev.sh play fund <email>"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> <scripted>"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode scripted \
+          || refuse "synthetic funding is not available in live mode"
+        pnpm exec turbo run build --filter='@offscreen/usage'
+        load_role migrate
+        exec node "$ROOT/infra/development/fund.mjs" "$1" ;;
+      provision-live)
+        [ "$#" -eq 1 ] || refuse "usage: dev.sh play provision-live <email>"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "live provisioning requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
+        load_role migrate
+        exec node "$ROOT/infra/development/provision-live.mjs" "$1" ;;
+      activate-live-lane)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh play activate-live-lane"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "live lane activation requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
+        load_role migrate
+        exec node "$ROOT/infra/development/activate-live-lane.mjs" ;;
+      reconcile-held-openrouter-generation)
+        [ "$#" -ge 1 ] || refuse "usage: dev.sh play reconcile-held-openrouter-generation --generation-id <id> [--confirm] [--command-id <uuid>]"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "held-generation reconciliation requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/models' --filter='@offscreen/usage'
+        load_role migrate
+        exec node "$ROOT/infra/development/reconcile-held-openrouter-generation.mjs" "$@" ;;
+      grant-mission-permission)
+        [ "$#" -ge 1 ] || refuse "usage: dev.sh play grant-mission-permission <begin|diagnostic|continuation> ... [--expires <iso>]"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "spending permission requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/story-play'
+        exec node "$ROOT/infra/development/grant-mission-permission.mjs" "$@" ;;
+      mission-digest)
+        [ "$#" -ge 1 ] || refuse "usage: dev.sh play mission-digest <begin|diagnostic|continuation> ..."
+        pnpm exec turbo run build --filter='@offscreen/story-play' >/dev/null
+        exec node "$ROOT/infra/development/mission-selection-digest.mjs" "$@" ;;
+      worker)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
+        load_role worker
+        temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
+        # Pinned versioning: new Runs need a current deployment version, which exists only once the
+        # Worker's pollers have registered.
+        (
+          for _ in $(seq 1 60); do
+            sleep 1
+            dk exec "$temporal_id" temporal worker deployment set-current-version \
+              --address 127.0.0.1:7233 --namespace "$TEMPORAL_NAMESPACE" \
+              --deployment-name "$WORKER_DEPLOYMENT_NAME" --build-id "$WORKER_BUILD_ID" --yes >/dev/null 2>&1 && exit 0
+          done
+          echo "dev: could not set the current Worker deployment version" >&2
+        ) &
+        cd "$ROOT/apps/worker"
+        exec node dist/main.js ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
+    esac ;;
+  admin)
+    sub="${1:-}"
+    [ "$#" -gt 0 ] && shift
+    case "$sub" in
+      setup)
+        [ "$#" -eq 1 ] || refuse "usage: dev.sh admin setup <email>"
+        check_db
+        pnpm exec turbo run build --filter='@offscreen/db' --filter='@offscreen/authn' --filter='@offscreen/admin...'
+        exec node "$ROOT/infra/development/admin-setup.mjs" setup "$1" ;;
+      disable)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh admin disable"
+        exec node "$ROOT/infra/development/admin-setup.mjs" disable ;;
+      *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
+    esac ;;
   api)
     arity 0 "$@"
     check_db
@@ -574,9 +733,17 @@ case "$action" in
     check_db
     observability_projection
     load_role api
+    # Local Admin is opt-in: only this child gets the Admin database password. -L also catches a
+    # dangling link, which load_role then refuses. The cookie prefix is the checkout's project name.
+    entry=(dist/src/main.js)
+    if [ -e "$ROOT/.env.admin" ] || [ -L "$ROOT/.env.admin" ]; then
+      load_role admin
+      export NODE_ENV=development
+      entry=(dist/src/admin-dev-main.js --environment "$BETTER_AUTH_COOKIE_PREFIX" --profile "$ROOT/.env.admin")
+    fi
     cd "$ROOT/apps/api"
     observability_export
-    exec node dist/src/main.js ;;
+    exec node "${entry[@]}" ;;
   observability-client)
     # Private child of observability_projection: stdout carries only the final projection.
     arity 0 "$@"
@@ -600,5 +767,5 @@ case "$action" in
     observability_export
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|api|web|service" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api|web|service|play|admin" ;;
 esac

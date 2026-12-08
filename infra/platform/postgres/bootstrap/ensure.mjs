@@ -8,7 +8,7 @@ import { createBaselineCustody } from './custody.mjs';
 import { loadOperatorArtifact, operatorIdentity } from './operator.mjs';
 import { collectBaselineObservation, assessBaselineObservation, observeWritablePrimary } from './observation.mjs';
 
-const manager = profileId => profileId === 'dev' ? 'offscreen-dev-cnpg' : 'offscreen-release-cnpg';
+const manager = () => 'offscreen-release-cnpg';
 
 function renderBaseline(profileId, run) {
   const profile = readPlatformProfile(profileId);
@@ -20,7 +20,7 @@ function renderBaseline(profileId, run) {
   if (namespaces.length !== 1 || clusters.length !== 1 ||
     namespace?.apiVersion !== 'v1' || namespace.kind !== 'Namespace' ||
     namespace.metadata?.name !== profile.namespaces.postgres ||
-    namespace.metadata?.labels?.[profile.ownerLabel + (profileId === 'dev' ? '/owner' : '/lab')] !== profile.ownerValue ||
+    namespace.metadata?.labels?.[profile.ownerLabel + '/lab'] !== profile.ownerValue ||
     cluster?.apiVersion !== 'postgresql.cnpg.io/v1' || cluster.kind !== 'Cluster' ||
     cluster.metadata?.name !== baselineCnpgClusterName(profileId) ||
     cluster.metadata?.namespace !== profile.namespaces.postgres)

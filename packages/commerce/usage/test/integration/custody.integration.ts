@@ -3,6 +3,8 @@
 // script and has not been run. Serial; no provider network, SDK or credential.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { sql } from 'drizzle-orm';
 import {
@@ -56,6 +58,7 @@ import {
   FX_RUNTIME,
   MIGRATOR,
   RUNTIME,
+  REAL_HISTORY,
   USAGE_TABLES,
   connectAdmin,
   createStatementsOnly,
@@ -152,6 +155,36 @@ const STATEMENTS = (t: string): string[] => [
   `TRUNCATE ${t}`,
 ];
 
+function realJournal(): { entries: { idx: number }[] } {
+  return JSON.parse(
+    readFileSync(join(REAL_HISTORY, 'meta/_journal.json'), 'utf8'),
+  ) as { entries: { idx: number }[] };
+}
+
+/** Ledger rows and public tables of the current real migration history. */
+function realLedgerCount(): number {
+  return realJournal().entries.length;
+}
+
+function realPublicTables(): string[] {
+  const journal = realJournal();
+  const idx = journal.entries[journal.entries.length - 1]?.idx ?? 0;
+  const snapshot = JSON.parse(
+    readFileSync(
+      join(
+        REAL_HISTORY,
+        'meta',
+        `${String(idx).padStart(4, '0')}_snapshot.json`,
+      ),
+      'utf8',
+    ),
+  ) as { tables: Record<string, unknown> };
+  return Object.keys(snapshot.tables)
+    .filter((name) => name.startsWith('public.'))
+    .map((name) => name.replace(/^public\./, ''))
+    .sort();
+}
+
 async function assertFinanceAcl(p: Profile): Promise<void> {
   const url = p.urlOf(RUNTIME);
   for (const t of USAGE_TABLES)
@@ -229,7 +262,7 @@ async function assertFinanceAcl(p: Profile): Promise<void> {
     p,
     'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
   );
-  assert.equal(ledger[0]?.n, 2);
+  assert.equal(ledger[0]?.n, realLedgerCount());
 }
 
 test('H01: seeded 0000 -> 0001 upgrade on the dev profile keeps AuthN rows, ledger prefix and constraints', async () => {
@@ -254,7 +287,7 @@ test('H01: seeded 0000 -> 0001 upgrade on the dev profile keeps AuthN rows, ledg
       p,
       'SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id',
     );
-    assert.equal(after.length, 2);
+    assert.equal(after.length, realLedgerCount());
     assert.deepEqual(after[0], before[0]);
     assert.equal(
       (
@@ -449,12 +482,9 @@ const sendOnce = (
 
 async function refresh(p: Profile, w: World): Promise<World> {
   const out: ScopeRevision[] = [];
-  const scopes: Array<['platform' | 'account' | 'story', string]> = [
+  const scopes: Array<['platform' | 'account', string]> = [
     ['platform', 'platform'],
     ['account', w.accountId],
-    ...(w.storyId === null
-      ? []
-      : ([['story', w.storyId]] as Array<['story', string]>)),
   ];
   for (const [kind, key] of scopes) {
     const r = await rows<{ revision: string; digest: string }>(
@@ -1316,7 +1346,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         ),
         { status: 'denied', reason: 'invalid_input' },
       );
-      // Missing story scope denies; an explicit empty story policy opens.
+      // A story needs no policy of its own, and no new one is accepted.
       const sw = await setupWorld(
         p,
         env.op,
@@ -1327,31 +1357,25 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         },
         { laneId },
       );
-      assert.deepEqual(
-        (await newOp(env, await refresh(p, sw), 'ar-story-missing', '1000')).r,
-        { status: 'denied', reason: 'missing_scope' },
-      );
       assert.equal(
-        (
-          await executeAdminCommand(
-            env.op,
-            operatorAuthority,
-            cmd({
-              kind: 'publish_policy',
-              laneId,
-              scopeKind: 'story',
-              scopeKey: 'story-1',
-              expectedRevision: '0',
-              rules: [],
-            }),
-          )
-        ).status,
-        'applied',
-      );
-      assert.equal(
-        (await newOp(env, await refresh(p, sw), 'ar-story-empty', '1000')).r
+        (await newOp(env, await refresh(p, sw), 'ar-story-none', '1000')).r
           .status,
         'opened',
+      );
+      assert.deepEqual(
+        await executeAdminCommand(
+          env.op,
+          operatorAuthority,
+          cmd({
+            kind: 'publish_policy',
+            laneId,
+            scopeKind: 'story',
+            scopeKey: 'story-1',
+            expectedRevision: '0',
+            rules: [],
+          }),
+        ),
+        { status: 'denied', reason: 'story_policy_retired' },
       );
       // The additive-rule case left wB over its one-microUSD rule, which correctly blocks lane resume.
       // Raising limits (same keys, no removal) restores a usable lane for the later subtests.
@@ -2542,14 +2566,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
       );
       assert.deepEqual(
         rels.map((r) => r.relname),
-        [
-          'account',
-          'rate_limit',
-          'session',
-          'user',
-          'verification',
-          ...USAGE_TABLES,
-        ].sort(),
+        realPublicTables(),
       );
       assert.equal(
         new Set(env.consumed).size,

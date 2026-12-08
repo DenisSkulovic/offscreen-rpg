@@ -3,7 +3,7 @@
   "type": "object",
   "required": ["mode", "namespace", "storageClass", "section", "image"],
   "properties": {
-    "mode": { "enum": ["development", "release"] },
+    "mode": { "enum": ["release"] },
     "namespace": { "type": "string", "minLength": 1 },
     "storageClass": { "type": "string", "minLength": 1 },
     "section": { "type": "string", "minLength": 1 },

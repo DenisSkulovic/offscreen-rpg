@@ -67,9 +67,9 @@ At closure complete the existing affected-claim ledger: heading, changed/unchang
 
 ## Keep the entry cheap
 
-Root README gives short orientation; STATUS Orientation describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work. [Work taxonomy](../../work/WORK-TAXONOMY.md) defines valid selection. Use repo:brief and --checkpoint when resuming/disoriented; --json reports actual local SHA/branch/dirty paths and selection. No helper grants permission. Legacy initiative docs are historical.
+Root README gives short orientation; STATUS Orientation describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work. [Work taxonomy](../../work/WORK-TAXONOMY.md) defines valid selection. When resuming, read QUEUE and `git status`. Legacy initiative docs are historical.
 
-Keep orientation around 200 words and current checkpoint around 300 as review signals, not rigid caps. repo:docs-health reports Change PLAN checkpoint size. [Submission scale](../references/planning-artifact-quality.md#4-submission-scale-and-measurement) governs entire Change/Design. A coherent permanent contract can be long if owned and selectively navigable. Do not fragment files to game sizes.
+Keep orientation around 200 words and current checkpoint around 300 as review signals, not rigid caps. [Submission scale](../references/planning-artifact-quality.md#4-submission-scale-and-measurement) governs entire Change/Design. A coherent permanent contract can be long if owned and selectively navigable. Do not fragment files to game sizes.
 
 ## Daily session continuity
 

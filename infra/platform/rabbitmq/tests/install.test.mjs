@@ -9,7 +9,7 @@ import {
 } from '../install.mjs';
 
 test('plan refuses context mismatch before inventory IO', () => {
-  const result = planRabbitmqInstall('dev', 'kind-offscreen-release', {
+  const result = planRabbitmqInstall('release', 'kind-wrong', {
     skipTargetAssert: true,
     run: () => {
       throw new Error('inventory IO should not run');
@@ -24,7 +24,7 @@ test('ensure refuses missing authorization before lock', () => {
   const prior = process.env.OFFSCREEN_RABBITMQ_ENSURE;
   delete process.env.OFFSCREEN_RABBITMQ_ENSURE;
   try {
-    const result = ensureRabbitmqInstall('dev', 'kind-offscreen-dev');
+    const result = ensureRabbitmqInstall('release', 'kind-offscreen-release');
     assert.equal(result.ok, false);
     assert.equal(result.reasonCode, 'ensure-not-authorized');
     assert.equal(result.mutation, 'none');
@@ -36,22 +36,19 @@ test('ensure refuses missing authorization before lock', () => {
 });
 
 test('lifecycle plan command stays read-only', () => {
-  const code = runRabbitmqInstallLifecycle(
-    ['plan', 'dev', 'kind-offscreen-release'],
-    {
-      skipTargetAssert: true,
-      run: () => {
-        throw new Error('plan must not touch cluster');
-      },
+  const code = runRabbitmqInstallLifecycle(['plan', 'release', 'kind-wrong'], {
+    skipTargetAssert: true,
+    run: () => {
+      throw new Error('plan must not touch cluster');
     },
-  );
+  });
   assert.equal(code, 2);
 });
 
 test('typed receipt preserves refusal versus possible mutation', () => {
   const refusal = rabbitmqInstallResult(
     false,
-    'dev',
+    'release',
     'authorization',
     'refused',
     'none',
@@ -60,7 +57,7 @@ test('typed receipt preserves refusal versus possible mutation', () => {
   assert.equal(refusal.mutation, 'none');
   const uncertain = rabbitmqInstallResult(
     false,
-    'dev',
+    'release',
     'launcher',
     'failed',
     'possible',

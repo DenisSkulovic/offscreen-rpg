@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { runDiagnostic } from './diagnostic.mjs';
-import { assertHelmAvailable as defaultAssertHelmAvailable } from '../../scripts/repo-tools/check-lab-manifests.mjs';
+import { assertHelmAvailable as defaultAssertHelmAvailable } from '../platform/common/helm-version.mjs';
 import { runTrackedEntrypoint } from '../monitoring/operation-entrypoint.mjs';
 
 export const REPO_ROOT = resolve(
@@ -74,11 +74,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     id: 'rabbitmq-render',
     requiresHelm: true,
     files: Object.freeze(['infra/platform/rabbitmq/tests/render.test.mjs']),
-  },
-  {
-    id: 'rabbitmq-proof',
-    requiresHelm: false,
-    files: Object.freeze(['infra/verification/smoke/rabbitmq/proof.test.mjs']),
   },
   {
     id: 'workloads',

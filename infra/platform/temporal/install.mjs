@@ -27,7 +27,7 @@ function resolveConfiguration(profile) {
     throw new Error('unexpected Temporal chart artifact identity');
   }
   const commonPath = join(HERE, 'values.yaml');
-  const profilePath = join(HERE, 'profiles', profile.id === 'dev' ? 'development.yaml' : 'release.yaml');
+  const profilePath = join(HERE, 'profiles', 'release.yaml');
   const desired = parse(readFileSync(commonPath, 'utf8'));
   const overlay = parse(readFileSync(profilePath, 'utf8'));
   const endpoint = `${baselineCnpgClusterName(profile.id)}-rw.${profile.namespaces.postgres}.svc:5432`;
@@ -109,7 +109,7 @@ export function renderTemporalChart(profileId, { run = runPlatformCommand } = {}
 
 function namespaceLabels(profile) {
   return {
-    [profile.id === 'dev' ? 'offscreen.dev/owner' : 'offscreen.rpg/lab']: profile.ownerValue,
+    'offscreen.rpg/lab': profile.ownerValue,
     'app.kubernetes.io/part-of': 'temporal',
   };
 }
@@ -206,7 +206,7 @@ function observeUnchanged(profile, configuration, release, run) {
 /**
  * Internal worker. The platform phase starts this under the shared flock.
  * Fresh installation only: no implicit adoption, retry, upgrade or deletion.
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ confirmContext: string }} authorization
  * @param {{ run?: typeof runPlatformCommand }} [deps]
  */

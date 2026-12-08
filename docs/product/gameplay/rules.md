@@ -1,6 +1,6 @@
 # Gameplay rules
 
-**When a choice has mechanical consequences, what rules apply—and who may settle them?** This article owns player-facing mechanical promises: authority split, campaign configuration, package pinning, the selected D&D-style subset, roll visibility, and preview compatibility. Storyteller taste, on-screen chrome, and staff investigation live elsewhere; see [Storyteller behavior and quality](../storyteller/behavior-and-quality.md), [play and decisions](../experience/play-and-decisions.md), and the technical companion [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md).
+**When a choice has mechanical consequences, what rules apply—and who may settle them?** This article owns player-facing mechanical promises: authority split, campaign configuration, package pinning, the selected D&D-style subset, roll visibility, and preview compatibility. Storyteller taste, on-screen chrome, and staff investigation live elsewhere; see [Storyteller behavior and quality](../storyteller/behavior-and-quality.md) and [play and decisions](../experience/play-and-decisions.md).
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ Immediate, accelerated and real-time pace are product directions where precise t
 
 At creation, capture the effective admitted configuration. Initially pin enabled mechanical packages and precise-clock participation for that campaign. **Ordinary settings saves cannot change those authorities**—they cannot strip a timed rule family or disable precise-clock participation while admitted work still depends on that contract. Allowed creative changes govern future uncommitted work; authorized pace changes use the existing explicit reschedule and captured-revision contract. Locked campaign restrictions remain. Ordinary admitted changes of form or capability within the existing package remain gameplay, not configuration migration. A historical fork retains the source scene's pins, independent state and fresh external authorization; it cannot bypass this boundary. Changing packages or clock participation requires a separately selected migration contract preserving applicable possessions, conditions, pending commitments, obligations, historical pins and incompatibility/refusal. No migration API or implementation is selected.
 
-Scope-only cross-references: creative and lock policy in [Free and locked campaigns](../storyteller/profiles-and-settings.md#free-and-locked-campaigns); pin and command semantics in [Data and commands](../../technical/storyteller/versioned-settings.md#data-and-commands).
+Scope-only cross-references: creative and lock policy in [Free and locked campaigns](../storyteller/profiles-and-settings.md#free-and-locked-campaigns); pin and command semantics in [Data and commands](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/versioned-settings.md#data-and-commands).
 
 **Adverse example.** Treating “instant” pace as permission to skip declared duration, checks, or ordered settlement is incorrect—pace may change how often the player acts, not whether admitted timing contracts exist.
 
@@ -52,7 +52,7 @@ Scope-only cross-references: creative and lock policy in [Free and locked campai
 
 The Storyteller proposes; the game validates and executes what the pinned package supports. Creative detail in prose does not oblige the engine to mint a parallel typed command for every beat. Neutral game authority remains the settlement layer regardless of how richly the model describes the scene.
 
-**Current realization.** The live slice records item creation and transfer (`item.create.v1`, `item.transfer.v1`) and ordered effects committing with the passage in [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#supported-mechanisms-and-the-future-kernel). Those implementation facts illustrate the product rights above; they do not redefine them.
+**Current realization.** The live slice records item creation and transfer (`item.create.v1`, `item.transfer.v1`) and ordered effects committing with the passage in [mechanics and capabilities](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/engine/mechanics-and-capabilities.md#supported-mechanisms-and-the-future-kernel). Those implementation facts illustrate the product rights above; they do not redefine them.
 
 ## Rule libraries and adapters
 
@@ -78,7 +78,7 @@ Long-running work earns **rule-defined progress** at meaningful tick boundaries 
 
 Unfinished commitments are durable life, not disposable timer slots. Starting different work should suspend conflicting activity rather than erase earned progress. **Interruption** may block further ticks while retaining what was already committed. Abandonment and lost progress require explicit player intent or process/world rules the package actually supports—never generic lifecycle invention.
 
-Aspiration toward broader D&D coverage stays distinct from what the subset guarantees today. Executable detail, fixture boundaries, and known exclusions are recorded in [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#supported-mechanisms-and-the-future-kernel) and [persistence and known limits](../../technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits); treat those sections as the technical owner for implementation claims, not this page.
+Aspiration toward broader D&D coverage stays distinct from what the subset guarantees today. Executable detail, fixture boundaries, and known exclusions are recorded in [mechanics and capabilities](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/engine/mechanics-and-capabilities.md#supported-mechanisms-and-the-future-kernel) and [persistence and known limits](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits); treat those sections as the technical owner for implementation claims, not this page.
 
 **Adverse example.** Claiming the product already implements full D&D because a fixture exercises a bounded subset misstates both licensing scope and observed implementation.
 
@@ -104,7 +104,7 @@ The menu must reflect real opportunity and commitment, not inflate a fake count 
 
 **Selected target** remains world-neutral authority with optional packages as described above. **Observed implementation** today is a bounded, largely deterministic rehearsal slice—not a promise that arbitrary worlds, live model quality, or full subset coverage already work in production.
 
-Opening mechanical rehearsal on named fixtures (pineapple, microbe, beacon) exercises the typed boundary only. Existing narrative stories are not silently assigned character sheets. Explicit abandonment, full combat, study, level progression, live-model evaluation, and several lifecycle enforcements described as product direction are **outside** the current slice or only partially realized. The exact effect vocabulary, receipt path, `clock-wait.v1` wait process, resumption gaps, and exclusions are enumerated in [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md); this page states intent, not runtime certification.
+Opening mechanical rehearsal on named fixtures (pineapple, microbe, beacon) exercises the typed boundary only. Existing narrative stories are not silently assigned character sheets. Explicit abandonment, full combat, study, level progression, live-model evaluation, and several lifecycle enforcements described as product direction are **outside** the current slice or only partially realized. The exact effect vocabulary, receipt path, `clock-wait.v1` wait process, resumption gaps, and exclusions are enumerated in [mechanics and capabilities](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/engine/mechanics-and-capabilities.md); this page states intent, not runtime certification.
 
 Related gameplay context: [actions and commitments](actions-and-commitments.md), [time and autonomy](time-and-autonomy.md), [continuity](continuity.md).
 
@@ -116,11 +116,11 @@ The Storyteller receives only the **bounded rules** relevant to the current oper
 
 Editing prose may change interpretation, examples, and campaign rulings within an overlay. Changing executable behavior requires the declared adapter path (see [Rule libraries and adapters](#rule-libraries-and-adapters)). Private or premium rule material follows the same provenance rules as shared library content.
 
-**Current realization** of compilation, topic metadata, task recipes, section reads, and cost tiers lives in [prompts and tools](../../technical/storyteller/prompts-and-tools.md#selected-compilation-and-tool-contract). The requirement above does not depend on that realization.
+**Current realization** of compilation, topic metadata, task recipes, section reads, and cost tiers lives in [prompts and tools](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/prompts-and-tools.md#selected-compilation-and-tool-contract). The requirement above does not depend on that realization.
 
 ## Resumption, hidden rolls and private fact transitions
 
-Later resumption of unfinished work must reference the **same commitment**, preserve **earned progress**, recheck **current prerequisites**, and reacquire **named capacity** where the rules require it. The generic lifecycle must not invent abandonment, decay, or lost progress. Ordered start, pause, switch, resume, block, interrupt, complete, abandon, and rule-defined failure events are specified in [Activity history and resumption](actions-and-commitments.md#activity-history-and-resumption). The current runtime retains work across interruptions but does not yet enforce every capacity and lifecycle rule named here; [mechanics and capabilities](../../technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits) records those gaps as observed limits, not as waived product requirements.
+Later resumption of unfinished work must reference the **same commitment**, preserve **earned progress**, recheck **current prerequisites**, and reacquire **named capacity** where the rules require it. The generic lifecycle must not invent abandonment, decay, or lost progress. Ordered start, pause, switch, resume, block, interrupt, complete, abandon, and rule-defined failure events are specified in [Activity history and resumption](actions-and-commitments.md#activity-history-and-resumption). The current runtime retains work across interruptions but does not yet enforce every capacity and lifecycle rule named here; [mechanics and capabilities](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/engine/mechanics-and-capabilities.md#persistence-and-known-limits) records those gaps as observed limits, not as waived product requirements.
 
 **Preview compatibility** is supported where an opening review exists, but **no rule here makes preview mandatory**. Where review is offered, it exposes **public labels** only. Private intentions, prerequisites, checks, DCs, process rules, and outcome branches stay private. **Start** copies the exact reviewed plans into the story; the browser later submits only the offer identity and selected path—not replacement mechanics.
 

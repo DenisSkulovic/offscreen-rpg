@@ -1,6 +1,6 @@
 # Workstation observability | operator runbook
 
-**Do not activate on a production workstation from this repository alone.** Source composition for [INF49](../../work/changes/archive/2026-11/platform-operations/2026-11-24--inf49-monitor-composition/CHANGE.md) is proven by staged fixture tests (real `install.sh` tree + real `collector.py --config` under unprivileged temp roots). Historical status/report/export CLIs for [INF47](../../work/changes/archive/2026-11/platform-operations/2026-11-24--inf47-historical-observability-queries/CHANGE.md) are fixture-tested against private temp state. Live native install, Netdata activation, nested runtime visibility, and live historical queries remain **separately operator-authorized**.
+**Do not activate on a production workstation from this repository alone.** Source composition for [INF49](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/platform-operations/2026-11-24--inf49-monitor-composition/CHANGE.md) is proven by staged fixture tests (real `install.sh` tree + real `collector.py --config` under unprivileged temp roots). Historical status/report/export CLIs for [INF47](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/platform-operations/2026-11-24--inf47-historical-observability-queries/CHANGE.md) are fixture-tested against private temp state. Live native install, Netdata activation, nested runtime visibility, and live historical queries remain **separately operator-authorized**.
 
 [Technical contract](../technical/platform/workstation-observability.md). Workstation collector independent of Kubernetes and game. No cloud connection, no raw process argv exports.
 
@@ -66,14 +66,14 @@ Native dashboard after authorized install: **http://127.0.0.1:19999** (loopback 
 ```sh
 pnpm infra:monitor:status
 pnpm infra:monitor:report --last 30m
-pnpm infra:monitor:report --from 2026-11-24T18:00:00Z --to 2026-11-24T19:00:00Z --slot dev-10 --json
+pnpm infra:monitor:report --from 2026-11-24T18:00:00Z --to 2026-11-24T19:00:00Z --json
 pnpm infra:monitor:export --from 2026-11-24T00:00:00Z --to 2026-11-25T00:00:00Z --out /tmp/offscreen-incident
 ```
 
 ### Query a time range
 
 1. Confirm companion coverage first: `pnpm infra:monitor:status` and note disabled streams, heartbeat age, and storage oldest/newest.
-2. Choose an absolute UTC window (90 days maximum) with `pnpm infra:monitor:report --from ISO --to ISO [--slot dev-N] [--json]`.
+2. Choose an absolute UTC window (90 days maximum) with `pnpm infra:monitor:report --from ISO --to ISO [--json]`.
 3. Read `partialRange`, segment `gaps`, source timestamps, and `correlationNote` in the JSON; treat overlap as **temporal evidence only**—do not rank causes from timestamps alone.
 
 ### Identify resource consumers (no causal ranking)

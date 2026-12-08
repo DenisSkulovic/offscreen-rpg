@@ -35,7 +35,7 @@ export function assertOrdinaryRedisImage(image) {
   }
 }
 
-/** @typedef {'dev' | 'release'} RedisProfileId */
+/** @typedef {'release'} RedisProfileId */
 
 /** @typedef {(command: string, args: string[], options?: { input?: string, timeoutMs?: number }) => ReturnType<typeof runPlatformCommand>} PlatformRun */
 
@@ -80,8 +80,8 @@ function assertHelmVersion(run) {
 }
 
 /** @param {RedisProfileId} profileId */
-function profileValuesFileName(profileId) {
-  return profileId === 'dev' ? 'development.yaml' : 'release.yaml';
+function profileValuesFileName(_profileId) {
+  return 'release.yaml';
 }
 
 /** Plain JSON clone. Chart values are YAML data, not host objects. */
@@ -459,7 +459,7 @@ function parseRenderedRedisDocuments(output) {
  * @param {PlatformRun} run
  */
 export function renderRedisChartForTarget(profileId, target, run) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   if (typeof target.namespace !== 'string' || target.namespace.length === 0) {
@@ -495,7 +495,7 @@ export function renderRedisChartForTarget(profileId, target, run) {
  * @param {{ run?: PlatformRun }} [deps]
  */
 export function lintRedisChart(profileId, { run = defaultHelmRun } = {}) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   const profile = readPlatformProfile(profileId);
@@ -517,7 +517,7 @@ export function lintRedisChart(profileId, { run = defaultHelmRun } = {}) {
  * @param {{ run?: PlatformRun }} [deps]
  */
 export function renderRedisChart(profileId, { run = defaultHelmRun } = {}) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   const profile = readPlatformProfile(profileId);

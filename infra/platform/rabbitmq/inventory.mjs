@@ -20,7 +20,7 @@ export const OPERATOR_NAMESPACE = 'rabbitmq-system';
 const KUBECTL_TIMEOUT_MS = 10_000;
 const LIST_TIMEOUT_MS = PLATFORM_COMMAND_TIMEOUT_MS;
 
-/** @typedef {'dev' | 'release'} RabbitmqProfileId */
+/** @typedef {'release'} RabbitmqProfileId */
 
 /**
  * @typedef {{
@@ -147,7 +147,7 @@ export function expectedVendorIdentities() {
  * @param {RabbitmqProfileId} profileId
  */
 export function rabbitmqTargetFromProfile(profileId) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   const profile = readPlatformProfile(profileId);
@@ -155,10 +155,7 @@ export function rabbitmqTargetFromProfile(profileId) {
   if (typeof brokerNamespace !== 'string' || brokerNamespace.length === 0) {
     throw new Error(`rabbitmq namespace missing for profile ${profileId}`);
   }
-  const ownerKey =
-    profileId === 'dev'
-      ? `${profile.ownerLabel}/owner`
-      : `${profile.ownerLabel}/lab`;
+  const ownerKey = `${profile.ownerLabel}/lab`;
   return {
     profileId,
     contextName: profile.contextName,

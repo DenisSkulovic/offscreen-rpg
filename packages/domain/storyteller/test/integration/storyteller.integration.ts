@@ -1,25 +1,37 @@
 // STO-Q1 and STO-Q2 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { Client } from 'pg';
 import { eq, sql } from 'drizzle-orm';
 import {
+  builtinReleaseDigest,
+  builtinRootId,
   cloneProfile,
   createProfile,
+  defaultProfile,
   getProfile,
   getProfileRevision,
   listProfileHistory,
   listProfiles,
+  listSelectableProfiles,
+  publishBuiltinProfile,
   publishSkill,
   readProfileRevision,
+  readRelease,
   removeProfileMember,
   requireSelectableProfileInTransaction,
+  resolveBuiltinRelease,
   restoreProfile,
   saveProfile,
+  setBuiltinAvailability,
   setProfileAvailability,
   setProfileMember,
   skillSourceFor,
   type MutationResult,
+  type PreparedBuiltinProfile,
   type ProfileContent,
+  type ProfilePin,
+  type WriterFacingSettingsV1,
 } from '../../src/index.js';
 import {
   storytellerProfile,
@@ -27,18 +39,31 @@ import {
   storytellerProfileRevisionSkill,
   skillVersion,
 } from '../../src/db/tables.js';
-import { prepareSkill } from '../../src/skills/publish.js';
+import {
+  persistPreparedSkill,
+  prepareSkill,
+} from '../../src/skills/publish.js';
+import { loadBuiltinContent, release } from '../fixtures/builtin-content.js';
+import { loseCommitAcknowledgement } from '../fixtures/lost-commit-ack.js';
 import { provision, type StorytellerFixture } from '../fixtures/postgres.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
 let fx: StorytellerFixture;
 let db: StorytellerFixture['runtime'];
+let adminDbUrl: string;
 let counter = 0;
 const key = () => `k-${++counter}`;
+
+function adminUrlForMigrator(migratorUrl: string): string {
+  const admin = new URL(process.env.DB_TEST_ADMIN_URL!);
+  admin.pathname = new URL(migratorUrl).pathname;
+  return admin.toString();
+}
 
 before(async () => {
   fx = await provision();
   db = fx.runtime;
+  adminDbUrl = adminUrlForMigrator(fx.migratorUrl);
 });
 after(async () => {
   await fx?.cleanup();
@@ -705,6 +730,56 @@ test('R01 two selected skill versions sharing one name are refused before any re
   );
 });
 
+test('T03: an intact republish reuses the version with created false', async () => {
+  const files = {
+    'verify/SKILL.md': skillMd('verify'),
+    'verify/references/note.md': '# Note\nunchanged.\n',
+  };
+  const first = await publishSkill(db, memorySource(files), 'verify');
+  assert.ok(first.status === 'published' && first.created);
+  const second = await publishSkill(db, memorySource(files), 'verify');
+  assert.ok(
+    second.status === 'published' &&
+      second.created === false &&
+      second.skillVersionId === first.skillVersionId,
+  );
+});
+
+test('T03: admin-tampered blob bytes are refused on reuse and stay unrewritten', async () => {
+  const files = {
+    'seal/SKILL.md': skillMd('seal'),
+    'seal/references/note.md': '# Seal\noriginal.\n',
+  };
+  const prepared = await prepareSkill(memorySource(files), 'seal');
+  assert.equal(prepared.status, 'prepared');
+  if (prepared.status !== 'prepared') return;
+  const first = await publishSkill(db, memorySource(files), 'seal');
+  assert.ok(first.status === 'published' && first.created);
+  const blobHash = Object.values(prepared.skill.tree.entries)[0]!.blobHash;
+  const corrupt = 'admin-tampered-bytes\n';
+  const admin = new Client({ connectionString: adminDbUrl });
+  await admin.connect();
+  try {
+    await admin.query(`update skill_blob set content = $1 where hash = $2`, [
+      corrupt,
+      blobHash,
+    ]);
+  } finally {
+    await admin.end();
+  }
+  const reuse = await publishSkill(db, memorySource(files), 'seal');
+  assert.deepEqual(reuse, { status: 'refused', code: 'integrity-mismatch' });
+  const blobs = await db.execute<{ content: string }>(
+    sql`select content from skill_blob where hash = ${blobHash}`,
+  );
+  assert.equal(blobs.rows[0]?.content, corrupt);
+  const versions = await db
+    .select()
+    .from(skillVersion)
+    .where(eq(skillVersion.digest, prepared.skill.digest));
+  assert.equal(versions.length, 1);
+});
+
 test('R01 a membership removal in flight serializes with every profile read', async () => {
   const p = await newProfile('u-own');
   await share('u-own', p.profileId, 'u-rdr', 'READER');
@@ -754,4 +829,487 @@ test('R01 a membership removal in flight serializes with every profile read', as
   assert.ok(
     'items' in page && !page.items.some((item) => item.id === p.profileId),
   );
+});
+
+/* ---------- W6-02 G02: built-in releases, selection and defaults ---------- */
+
+const operator = { operator: 'op-g02', sourceRef: null };
+
+async function asAdmin<T>(work: (admin: Client) => Promise<T>): Promise<T> {
+  const admin = new Client({ connectionString: adminDbUrl });
+  await admin.connect();
+  try {
+    return await work(admin);
+  } finally {
+    await admin.end();
+  }
+}
+
+/** Each G02 case starts from an empty Storyteller schema. */
+const emptyStoryteller = () =>
+  asAdmin((admin) =>
+    admin.query(
+      `truncate storyteller_builtin_release, storyteller_profile_receipt,
+         storyteller_profile_member, storyteller_profile_revision_skill,
+         storyteller_profile_revision, storyteller_profile, skill_version,
+         skill_blob cascade`,
+    ),
+  );
+
+async function rowCounts() {
+  const { rows } = await db.execute<Record<string, number>>(sql`select
+    (select count(*)::int from storyteller_profile) as roots,
+    (select count(*)::int from storyteller_profile_revision) as revisions,
+    (select count(*)::int from storyteller_profile_revision_skill) as links,
+    (select count(*)::int from storyteller_builtin_release) as releases,
+    (select count(*)::int from storyteller_profile_member) as members,
+    (select count(*)::int from skill_version) as skills,
+    (select count(*)::int from skill_blob) as blobs`);
+  return rows[0]!;
+}
+
+async function builtin(key: string): Promise<PreparedBuiltinProfile> {
+  const found = (await loadBuiltinContent()).find(
+    (item) => item.manifest.key === key,
+  );
+  assert.ok(found, key);
+  return found;
+}
+
+async function publish(prepared: PreparedBuiltinProfile) {
+  const result = await publishBuiltinProfile(db, operator, prepared);
+  assert.ok(
+    result.status === 'published' || result.status === 'replayed',
+    JSON.stringify(result),
+  );
+  return result;
+}
+
+const pinOf = ({ profileId, revisionId }: ProfilePin): ProfilePin => ({
+  profileId,
+  revisionId,
+});
+
+const acquire = (who: string, pin: ProfilePin) =>
+  db.transaction((tx) => requireSelectableProfileInTransaction(tx, who, pin));
+
+const isArchived = async (profileId: string) => {
+  const [root] = await db
+    .select()
+    .from(storytellerProfile)
+    .where(eq(storytellerProfile.id, profileId));
+  return root?.isArchived;
+};
+
+async function selectable(actorId: string, limit?: number) {
+  const page = await listSelectableProfiles(
+    db,
+    actorId,
+    limit === undefined ? {} : { limit },
+  );
+  assert.ok('items' in page);
+  return page;
+}
+
+test('G02 first publication: 4 roots, revisions and releases, 5 skill versions, no member; a second run replays', async () => {
+  await emptyStoryteller();
+  const content = await loadBuiltinContent();
+  assert.equal(content.length, 4);
+  const first = [];
+  for (const prepared of content) first.push(await publish(prepared));
+  assert.deepEqual(
+    first.map((result) => result.status),
+    Array(4).fill('published'),
+  );
+  const counts = await rowCounts();
+  assert.equal(counts.roots, 4);
+  assert.equal(counts.revisions, 4);
+  assert.equal(counts.skills, 5);
+  assert.equal(counts.releases, 4);
+  assert.equal(counts.members, 0);
+
+  const second = [];
+  for (const prepared of content) second.push(await publish(prepared));
+  assert.deepEqual(
+    second,
+    first.map((result) => ({ ...result, status: 'replayed' })),
+  );
+  assert.deepEqual(await rowCounts(), counts);
+});
+
+test('G02 concurrent publishers: one root, revision and release; a changed body at the same sequence conflicts', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  const results = await Promise.all([
+    publishBuiltinProfile(fx.connectRuntime(), operator, novelist),
+    publishBuiltinProfile(fx.connectRuntime(), operator, novelist),
+  ]);
+  assert.deepEqual(
+    results.map((result) => result.status).sort(),
+    ['published', 'replayed'],
+    JSON.stringify(results),
+  );
+  const counts = await rowCounts();
+  assert.equal(counts.roots, 1);
+  assert.equal(counts.revisions, 1);
+  assert.equal(counts.releases, 1);
+
+  const changed = release(novelist, 1, { body: `${novelist.body}Changed.\n` });
+  assert.deepEqual(await publishBuiltinProfile(db, operator, changed), {
+    status: 'refused',
+    code: 'conflict',
+  });
+  assert.deepEqual(await rowCounts(), counts);
+});
+
+test('G02 sequences: no-op release keeps the revision, a defaults change appends one, old replays, skipped is stale, archive is untouched', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  const one = await publish(novelist);
+  assert.equal(await isArchived(one.profileId), false);
+  assert.equal(
+    (await setBuiltinAvailability(db, 'op-g02', 'novelist', true)).status,
+    'ok',
+  );
+
+  const two = await publish(release(novelist, 2));
+  assert.equal(two.status, 'published');
+  assert.equal(two.revisionId, one.revisionId);
+  assert.equal((await rowCounts()).releases, 2);
+  assert.equal((await rowCounts()).revisions, 1);
+  assert.equal(await isArchived(one.profileId), true);
+
+  const creativeDefaults: WriterFacingSettingsV1 = {
+    dramaticRhythm: { policy: 'quiet' },
+  };
+  const three = await publish(release(novelist, 3, { creativeDefaults }));
+  assert.equal(three.status, 'published');
+  assert.notEqual(three.revisionId, one.revisionId);
+  assert.notEqual(three.manifestDigest, two.manifestDigest);
+  assert.notEqual(
+    three.manifestDigest,
+    builtinReleaseDigest(release(novelist, 3).manifest),
+  );
+  const afterThree = await rowCounts();
+  assert.equal(afterThree.releases, 3);
+  assert.equal(afterThree.revisions, 2);
+  assert.equal(await isArchived(one.profileId), true);
+
+  assert.deepEqual(await publish(novelist), { ...one, status: 'replayed' });
+  assert.deepEqual(await publish(release(novelist, 2)), {
+    ...two,
+    status: 'replayed',
+  });
+  assert.deepEqual(await rowCounts(), afterThree);
+  assert.equal(await isArchived(one.profileId), true);
+
+  // Stale is a sequence at or below the maximum that has no release row (E2 §3.1
+  // step 4), so it needs a root on which sequence 2 was never published.
+  const observer = await builtin('observer');
+  const first = await publish(observer);
+  await publish(release(observer, 3));
+  const beforeStale = await rowCounts();
+  assert.deepEqual(
+    await publishBuiltinProfile(db, operator, release(observer, 2)),
+    { status: 'refused', code: 'stale' },
+  );
+  assert.deepEqual(await rowCounts(), beforeStale);
+  assert.equal(await readRelease(db, 'observer', 2), undefined);
+  assert.equal(await isArchived(first.profileId), false);
+});
+
+test('G02 integrity: the novelist key held by another root id refuses and writes nothing', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  const rogue = crypto.randomUUID();
+  assert.notEqual(rogue, builtinRootId('novelist'));
+  await asAdmin((admin) =>
+    admin.query(
+      `insert into storyteller_profile (id, kind, builtin_key) values ($1, 'builtin', 'novelist')`,
+      [rogue],
+    ),
+  );
+  const refusal = { status: 'refused', code: 'integrity' };
+  assert.deepEqual(
+    await publishBuiltinProfile(db, operator, novelist),
+    refusal,
+  );
+  // Skill transactions finish before the profile transaction (E2 §3.1 step 2),
+  // so the first attempt may leave inert skills but nothing of the profile.
+  const counts = await rowCounts();
+  assert.equal(counts.roots, 1);
+  assert.equal(counts.revisions, 0);
+  assert.equal(counts.links, 0);
+  assert.equal(counts.releases, 0);
+  assert.equal(counts.members, 0);
+  // With the skills already stored, a refused publication writes no row at all.
+  assert.deepEqual(
+    await publishBuiltinProfile(db, operator, novelist),
+    refusal,
+  );
+  assert.deepEqual(await rowCounts(), counts);
+});
+
+test('G02 integrity: an altered blob under a reused skill refuses before any profile write and is not rewritten', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  const skill = novelist.skills[0]!;
+  assert.equal((await persistPreparedSkill(db, skill)).status, 'published');
+  const blobHash = Object.values(skill.tree.entries)[0]!.blobHash;
+  const corrupt = 'admin-tampered-builtin-skill\n';
+  await asAdmin((admin) =>
+    admin.query(`update skill_blob set content = $1 where hash = $2`, [
+      corrupt,
+      blobHash,
+    ]),
+  );
+  assert.deepEqual(await publishBuiltinProfile(db, operator, novelist), {
+    status: 'refused',
+    code: 'integrity-mismatch',
+  });
+  const counts = await rowCounts();
+  assert.equal(counts.roots, 0);
+  assert.equal(counts.revisions, 0);
+  assert.equal(counts.links, 0);
+  assert.equal(counts.releases, 0);
+  const blob = await db.execute<{ content: string }>(
+    sql`select content from skill_blob where hash = ${blobHash}`,
+  );
+  assert.equal(blob.rows[0]?.content, corrupt);
+});
+
+test('G02 unknown acknowledgement: a connection killed after COMMIT resolves by readRelease, with no second revision', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  const publisher = fx.connectRuntime();
+  const hook = loseCommitAcknowledgement(
+    publisher,
+    'insert into "storyteller_builtin_release"',
+  );
+  assert.deepEqual(await publishBuiltinProfile(publisher, operator, novelist), {
+    status: 'unknown',
+  });
+  const pid = hook.killedPid();
+  assert.ok(pid, 'the release COMMIT was never intercepted');
+  // The backend leaves only after it has handled what it was sent.
+  await asAdmin(async (admin) => {
+    const deadline = Date.now() + 5000;
+    while (
+      (
+        await admin.query(`select 1 from pg_stat_activity where pid = $1`, [
+          pid,
+        ])
+      ).rowCount
+    ) {
+      assert.ok(Date.now() < deadline, 'killed backend is still running');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  });
+
+  // The command's resolution: an exact primary read of key, sequence and digest.
+  const found = await readRelease(db, 'novelist', 1);
+  assert.equal(found?.manifestDigest, builtinReleaseDigest(novelist.manifest));
+  const retry = await publish(novelist);
+  assert.equal(retry.status, 'replayed');
+  assert.equal(retry.revisionId, found?.revisionId);
+  const counts = await rowCounts();
+  assert.equal(counts.revisions, 1);
+  assert.equal(counts.releases, 1);
+});
+
+test('G02 selection and default: an archived novelist is unavailable and unlisted; another built-in pin stays selectable', async () => {
+  await emptyStoryteller();
+  const pins = new Map<string, ProfilePin>();
+  for (const prepared of await loadBuiltinContent())
+    pins.set(prepared.manifest.key, pinOf(await publish(prepared)));
+  const available = await defaultProfile(db);
+  assert.ok(available.status === 'available');
+  assert.deepEqual(available.pin, pins.get('novelist'));
+
+  await setBuiltinAvailability(db, 'op-g02', 'novelist', true);
+  assert.deepEqual(await defaultProfile(db), { status: 'unavailable' });
+  const observer = pins.get('observer')!;
+  assert.deepEqual(await acquire('stranger', observer), {
+    status: 'selectable',
+    pin: observer,
+  });
+  assert.deepEqual(
+    (await selectable('stranger')).items.map((item) => item.builtinKey).sort(),
+    ['chronicler', 'earnest-absurdist', 'observer'],
+  );
+});
+
+test("G02 selection: an EDITOR's custom profile is not listed, the OWNER's is", async () => {
+  await emptyStoryteller();
+  const mine = await newProfile('u-g02-owner');
+  await share('u-g02-owner', mine.profileId, 'u-g02-editor', 'EDITOR');
+  assert.deepEqual((await selectable('u-g02-editor')).items, []);
+  assert.deepEqual(
+    (await selectable('u-g02-owner')).items.map((item) => item.profileId),
+    [mine.profileId],
+  );
+});
+
+test('G02 selection: filtering precedes pagination', async () => {
+  await emptyStoryteller();
+  const owner = 'u-g02-page';
+  const archived = [await newProfile(owner), await newProfile(owner)];
+  const active = await newProfile(owner);
+  for (const { profileId } of archived)
+    applied(
+      await setProfileAvailability(db, {
+        actorId: owner,
+        profileId,
+        requestKey: key(),
+        isArchived: true,
+      }),
+    );
+  const page = await selectable(owner, 1);
+  assert.deepEqual(
+    page.items.map((item) => item.profileId),
+    [active.profileId],
+  );
+  assert.equal(page.nextCursor, undefined);
+});
+
+test('G02 selection: an older exact pin of an advanced built-in is still acquired', async () => {
+  await emptyStoryteller();
+  const observer = await builtin('observer');
+  const older = pinOf(await publish(observer));
+  const newer = await publish(
+    release(observer, 2, { body: `${observer.body}Advanced.\n` }),
+  );
+  assert.notEqual(newer.revisionId, older.revisionId);
+  assert.deepEqual(await acquire('stranger', older), {
+    status: 'selectable',
+    pin: older,
+  });
+});
+
+test('G02 resolver: exact pair only, regardless of archive state', async () => {
+  await emptyStoryteller();
+  const observer = await builtin('observer');
+  const published = await publish(observer);
+  const exact = {
+    key: 'observer',
+    sourceSequence: 1,
+    digest: published.manifestDigest,
+  };
+  const check = async () => {
+    assert.deepEqual(await resolveBuiltinRelease(db, exact), pinOf(published));
+    assert.equal(
+      await resolveBuiltinRelease(db, { ...exact, digest: 'f'.repeat(64) }),
+      undefined,
+    );
+    assert.equal(
+      await resolveBuiltinRelease(db, { ...exact, sourceSequence: 2 }),
+      undefined,
+    );
+  };
+  await check();
+  await setBuiltinAvailability(db, 'op-g02', 'observer', true);
+  await check();
+});
+
+test('G02 creative defaults: a NUL in tone guidance is refused at parse on a custom save', async () => {
+  await emptyStoryteller();
+  const profile = await newProfile('u-g02-nul');
+  const counts = await rowCounts();
+  await assert.rejects(
+    saveProfile(db, {
+      actorId: 'u-g02-nul',
+      profileId: profile.profileId,
+      requestKey: key(),
+      expectedRevisionId: profile.revisionId,
+      content: {
+        ...content(),
+        creativeDefaults: { tone: { tags: [], guidance: 'dry\u0000wit' } },
+      },
+    }),
+    { name: 'ZodError' },
+  );
+  assert.deepEqual(await rowCounts(), counts);
+});
+
+test('G02 creative defaults: copy-first of a built-in carries identical canonical defaults', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  assert.ok(novelist.manifest.creativeDefaults);
+  const source = await publish(novelist);
+  const copy = applied(
+    await cloneProfile(db, {
+      actorId: 'u-g02-copy',
+      requestKey: key(),
+      sourceProfileId: source.profileId,
+      sourceRevisionId: source.revisionId,
+    }),
+  );
+  const original = await readProfileRevision(db, pinOf(source));
+  const copied = await readProfileRevision(db, {
+    profileId: copy.profileId,
+    revisionId: revisionOf(copy),
+  });
+  assert.deepEqual(
+    original.creativeDefaults,
+    novelist.manifest.creativeDefaults,
+  );
+  assert.deepEqual(copied.creativeDefaults, original.creativeDefaults);
+});
+
+test('G02 creative defaults: restoring an older revision restores its defaults', async () => {
+  await emptyStoryteller();
+  const actorId = 'u-g02-restore';
+  const older: WriterFacingSettingsV1 = {
+    tone: { tags: ['wry'], guidance: 'Keep it dry.' },
+  };
+  const created = applied(
+    await createProfile(db, {
+      actorId,
+      requestKey: key(),
+      content: { ...content(), creativeDefaults: older },
+    }),
+  );
+  const { profileId } = created;
+  const first = revisionOf(created);
+  const second = revisionOf(
+    await saveProfile(db, {
+      actorId,
+      profileId,
+      requestKey: key(),
+      expectedRevisionId: first,
+      content: {
+        ...content(),
+        creativeDefaults: { dramaticRhythm: { policy: 'eventful' } },
+      },
+    }),
+  );
+  const restored = revisionOf(
+    await restoreProfile(db, {
+      actorId,
+      profileId,
+      requestKey: key(),
+      expectedRevisionId: second,
+      sourceRevisionId: first,
+    }),
+  );
+  const captured = await readProfileRevision(db, {
+    profileId,
+    revisionId: restored,
+  });
+  assert.deepEqual(captured.creativeDefaults, older);
+});
+
+test('G02 privileges: the runtime role cannot update or delete a built-in release', async () => {
+  await emptyStoryteller();
+  await publish(await builtin('observer'));
+  for (const statement of [
+    sql`update storyteller_builtin_release set operator = 'tampered'`,
+    sql`delete from storyteller_builtin_release`,
+  ])
+    await assert.rejects(
+      db.execute(statement),
+      (error: unknown) =>
+        (error as { cause?: { code?: string } }).cause?.code === '42501',
+    );
+  assert.equal((await rowCounts()).releases, 1);
 });

@@ -7,11 +7,11 @@ import { readPlatformProfile } from '../../common/profile.mjs';
 import { observeInventory, redisTargetFromProfile } from '../inventory.mjs';
 import { renderRedisChart } from '../config.mjs';
 
-const devProfile = readPlatformProfile('dev');
-const devTarget = redisTargetFromProfile('dev');
-const OWNER_KEY = devTarget.ownerKey;
-const OWNER_VALUE = devTarget.ownerValue;
-const NAMESPACE = devTarget.namespace;
+const releaseProfile = readPlatformProfile('release');
+const releaseTarget = redisTargetFromProfile('release');
+const OWNER_KEY = releaseTarget.ownerKey;
+const OWNER_VALUE = releaseTarget.ownerValue;
+const NAMESPACE = releaseTarget.namespace;
 const RESERVED_SERVICE = 'redis';
 
 const MUTATING_HELM = new Set([
@@ -367,19 +367,19 @@ if (helmPinned) {
     }
     return result;
   };
-  const rendered = renderRedisChart('dev', { run: recordingRun });
+  const rendered = renderRedisChart('release', { run: recordingRun });
   installedFixture = {
     manifest: templateStdout,
     values: rendered.values,
   };
 }
 
-test('redisTargetFromProfile maps dev owner labels', () => {
-  const target = redisTargetFromProfile('dev');
+test('redisTargetFromProfile maps release owner labels', () => {
+  const target = redisTargetFromProfile('release');
   assert.equal(target.release, 'redis');
-  assert.equal(target.ownerKey, 'offscreen.dev/owner');
-  assert.equal(target.ownerValue, devProfile.ownerValue);
-  assert.equal(target.namespace, devProfile.namespaces.redis);
+  assert.equal(target.ownerKey, 'offscreen.rpg/lab');
+  assert.equal(target.ownerValue, releaseProfile.ownerValue);
+  assert.equal(target.namespace, releaseProfile.namespaces.redis);
 });
 
 test('unsupported configmap driver residue', () => {
@@ -388,7 +388,7 @@ test('unsupported configmap driver residue', () => {
     labelConfigmaps: ['sh.helm.release.v1.redis.v1'],
     helmList: [],
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'partial');
   assert.equal(result.reason, 'unsupported-driver');
   assertReadOnlyCommands(commands);
@@ -411,7 +411,7 @@ test('key-label mismatch on helm release secret', () => {
       },
     ],
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'partial');
   assert.equal(result.reason, 'key-label-mismatch');
   assertReadOnlyCommands(commands);
@@ -422,7 +422,7 @@ test('malformed helm list json is unreadable', () => {
     namespacePresent: true,
     malformedHelmList: '{not-json',
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'helm-list-json');
   assertReadOnlyCommands(commands);
@@ -442,7 +442,7 @@ test('unexpected helm revision', () => {
       },
     ],
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'partial');
   assert.equal(result.reason, 'unexpected-revision');
   assertReadOnlyCommands(commands);
@@ -454,7 +454,7 @@ test('kubectl list truncation line is unreadable', () => {
     secrets: ['sh.helm.release.v1.redis.v1'],
     truncation: true,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'malformed-list-line');
   assertReadOnlyCommands(commands);
@@ -466,7 +466,7 @@ test('kubectl list permission failure is unreadable', () => {
     listFail: true,
     listStderr: 'Forbidden',
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'kubectl-list-secret-stderr');
   assertReadOnlyCommands(commands);
@@ -474,7 +474,7 @@ test('kubectl list permission failure is unreadable', () => {
 
 test('missing namespace is absent namespace-missing', () => {
   const { run, commands } = createHarness({ namespacePresent: false });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'absent');
   assert.equal(result.reason, 'namespace-missing');
   assertReadOnlyCommands(commands);
@@ -487,7 +487,7 @@ test('existing empty namespace is absent empty', () => {
     configmaps: [],
     helmList: [],
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'absent');
   assert.equal(result.reason, 'empty');
   assertReadOnlyCommands(commands);
@@ -510,7 +510,7 @@ test('matching orphan when storage and live disagree', () => {
       },
     ],
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'partial');
   assert.equal(result.reason, 'matching-orphan');
   assertReadOnlyCommands(commands);
@@ -522,7 +522,7 @@ test('hidden helm record when list is empty but secret exists', () => {
     secrets: ['sh.helm.release.v1.redis.v1'],
     helmList: [],
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'partial');
   assert.equal(result.reason, 'hidden-record');
   assertReadOnlyCommands(commands);
@@ -534,7 +534,7 @@ test('malformed helm release suffix', () => {
     secrets: ['sh.helm.release.v1.redis.v2'],
     helmList: [],
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'partial');
   assert.equal(result.reason, 'malformed-record');
   assertReadOnlyCommands(commands);
@@ -545,7 +545,7 @@ test('namespace race is unreadable', () => {
     namespaceRace: true,
     namespacePresent: true,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'namespace-race');
   assertReadOnlyCommands(commands);
@@ -556,13 +556,13 @@ test('duplicate kubectl list names are unreadable', () => {
     namespacePresent: true,
     secrets: ['sh.helm.release.v1.redis.v1', 'sh.helm.release.v1.redis.v1'],
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'duplicate-name');
   assertReadOnlyCommands(commands);
 });
 
-test('installed compatible dev path', { skip: !installedFixture }, () => {
+test('installed compatible path', { skip: !installedFixture }, () => {
   assert.ok(installedFixture);
   const { run, commands } = createHarness({
     namespacePresent: true,
@@ -585,7 +585,7 @@ test('installed compatible dev path', { skip: !installedFixture }, () => {
     helmHistory: [{ revision: 1, status: 'deployed' }],
     helmTemplate: installedFixture.manifest,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'installed');
   assert.equal(result.reason, 'compatible');
   assert.ok(result.snapshot.fetchedManifest);
@@ -600,7 +600,7 @@ test('foreign owner on live deployment', () => {
     ownerOnLive: false,
     deploymentSelectors: { app: 'redis' },
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'foreign');
   assert.equal(result.reason, 'owner-mismatch');
   assertReadOnlyCommands(commands);
@@ -614,7 +614,7 @@ test('legacy old selector without exact release secret', () => {
     deploymentSelectors: { app: 'redis' },
     serviceSelectors: { app: 'redis' },
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'legacy');
   assert.equal(result.reason, 'old-selector');
   assertReadOnlyCommands(commands);
@@ -629,7 +629,7 @@ test('deployment.apps/redis json identity mismatch is unreadable', () => {
     deployment: true,
     deploymentWrongIdentity: true,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'identity-mismatch');
   assertReadOnlyCommands(commands);
@@ -643,7 +643,7 @@ test('deployment presence uses structured json get', () => {
     helmList: [],
     deployment: true,
   });
-  observeInventory(devTarget, { run });
+  observeInventory(releaseTarget, { run });
   const deploymentGet = commands.find(
     ([cmd, args]) =>
       cmd === 'kubectl' &&
@@ -662,7 +662,7 @@ test('forbidden deployment read is unreadable', () => {
     helmList: [],
     objectReadForbidden: true,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'kubectl-deployment-stderr');
   assertReadOnlyCommands(commands);
@@ -676,7 +676,7 @@ test('deployment read timeout is unreadable', () => {
     helmList: [],
     objectReadTimeout: true,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'timeout');
   assertReadOnlyCommands(commands);
@@ -687,7 +687,7 @@ test('unreadable namespace recheck', () => {
     namespacePresent: false,
     namespaceRecheckUnreadable: true,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'namespace-stderr');
   assertReadOnlyCommands(commands);
@@ -701,7 +701,7 @@ test('endpoint residue blocks fresh empty path', () => {
     helmList: [],
     endpointsPresent: true,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'partial');
   assert.equal(result.reason, 'endpoint-residue');
   assertReadOnlyCommands(commands);
@@ -715,7 +715,7 @@ test('endpoint unreadable is propagated', () => {
     helmList: [],
     endpointsUnreadable: true,
   });
-  const result = observeInventory(devTarget, { run });
+  const result = observeInventory(releaseTarget, { run });
   assert.equal(result.state, 'unreadable');
   assert.equal(result.reason, 'endpoints-stderr');
   assertReadOnlyCommands(commands);
@@ -753,7 +753,7 @@ test(
       helmHistory: [{ revision: 1, status: 'deployed' }],
       helmTemplate: installedFixture.manifest,
     });
-    const result = observeInventory(devTarget, { run });
+    const result = observeInventory(releaseTarget, { run });
     assert.equal(result.state, 'installed');
     assert.ok(isDeepStrictEqual(shuffled, installedFixture.values));
     assertReadOnlyCommands(commands);
@@ -788,7 +788,7 @@ test(
       helmHistory: [{ revision: 1, status: 'deployed' }],
       helmTemplate: installedFixture.manifest,
     });
-    const result = observeInventory(devTarget, { run });
+    const result = observeInventory(releaseTarget, { run });
     assert.equal(result.state, 'drift');
     assert.equal(result.reason, 'manifest-mismatch');
     assertReadOnlyCommands(commands);
@@ -823,7 +823,7 @@ test(
       helmHistory: [{ revision: 1, status: 'deployed' }],
       helmTemplate: installedFixture.manifest,
     });
-    observeInventory(devTarget, { run });
+    observeInventory(releaseTarget, { run });
     const manifestCall = commands.find(
       ([cmd, args]) =>
         cmd === 'helm' && args[0] === 'get' && args[1] === 'manifest',

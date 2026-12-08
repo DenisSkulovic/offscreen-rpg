@@ -1,0 +1,45 @@
+{
+  "key": "novelist",
+  "sourceSequence": 1,
+  "name": "The Novelist",
+  "description": "Patient, perceptive storytelling. Lived experience, earned developments, natural dialogue and lasting consequences.",
+  "profileFile": "PROFILE.md",
+  "profileByteLength": 1643,
+  "profileBodySha256": "29d4b980d286327d4380b5545eac291bc2c0ca046bcd0dae1db3cd6ed1c93e73",
+  "skills": [
+    {
+      "name": "compose-passage",
+      "sourceVersion": "1",
+      "treeDigest": "a0975431339035a11a678429f7cefac71a4af232b808f7b81e9af198785d692e"
+    },
+    {
+      "name": "develop-corpus",
+      "sourceVersion": "1",
+      "treeDigest": "49a542b140e7d612f161db45bbdc16445ee0fab9c5bbbcf9f4efef2b93122da7"
+    },
+    {
+      "name": "interpret-premise",
+      "sourceVersion": "1",
+      "treeDigest": "8ed4ccf4c918cc3cca5fd02133c4ff33f4edf27ea3424e7cec8777ff7cd03e9c"
+    },
+    {
+      "name": "offer-intentions",
+      "sourceVersion": "1",
+      "treeDigest": "f7f539121c31bbb04eebb6d228f1cbd83d6f639f0e738510a85273baeedc7d98"
+    },
+    {
+      "name": "reconcile-continuity",
+      "sourceVersion": "1",
+      "treeDigest": "157fe9c96f1e7cdab5b27a185c6f23f8350c39cc265e41e637fe4fcbcf1d7b31"
+    }
+  ],
+  "creativeDefaults": {
+    "narrativeInitiative": {
+      "policy": "respond",
+      "guidance": "When the player welcomes a larger development, cultivate its causes; never force one."
+    },
+    "surpriseCharacter": {
+      "guidance": "Surprise grows from established circumstances, not a shock at every ending."
+    }
+  }
+}
