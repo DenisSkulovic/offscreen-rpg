@@ -1,6 +1,6 @@
 # GAME-OBS-02 | Native Worker observability foundation
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change. Independent review ACCEPT of `71f02d3ebde288e7d1bdad9507400e5730a9292e`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, joined to `main` at `1918dde96`. Independent review ACCEPT of `71f02d3ebde288e7d1bdad9507400e5730a9292e`.
 
 ## Authority
 
