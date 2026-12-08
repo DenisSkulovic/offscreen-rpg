@@ -60,6 +60,6 @@ One scheduled run is 11 events, 1.4 KB of history: about 1,440 runs, 16,000 even
 
 - **Medium:** `dueOpeningsQuery` grows with all stories ever. Needs its own bounded access path (a schema decision), not a slower schedule.
 - **Medium:** an environment other than local development must register the four Search Attributes before running this code, or attempt starts are refused. No deployment path does so yet.
-- **Medium:** records reach the Worker's stdout; whether the new fields reach Loki depends on the Collector admitting them (GAME-OBS-04). Export is off in local development.
+- **Medium, needs the GAME-OBS-04 owner:** that candidate (`96f799698`) keeps only `activity`, `durationMs` and `failureCode` on activity records and knows no `activity settled`. Joined as it stands, the identity, outcome and settlement fields appear in the Worker's stdout but not in Loki. Whichever joins second must admit and validate them in `infra/platform/observability/dev/collector.yaml`.
 - **Low:** outcome is not updated after the execution closes.
 - **Low:** step summaries need the decoder to be readable, because the SDK encrypts them.
