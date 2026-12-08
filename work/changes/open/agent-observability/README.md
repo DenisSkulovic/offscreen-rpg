@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [OBS-01](obs-01-phoenix-service/CHANGE.md) | Optional native authenticated Phoenix host | Independent; image facts bound. T02 COMMISSIONED. T01/T03 corrected to Phoenix + HAProxy, [confirmation pending](obs-01-phoenix-service/READINESS.md) |
 | [OBS-02](obs-02-agent-tracing/CHANGE.md) | Dedicated provider, closed ordinary admission and isolated synthetic AI SDK witness | Independent of OBS-01 source; pins bound. T01 → T02 COMMISSIONED. T03 corrected to fixture middleware, [confirmation pending](obs-02-agent-tracing/READINESS.md) |
-| [OBS-03](obs-03-durable-trajectory/CHANGE.md) | Actual runtime spans, launcher binding, Temporal context and outcome correlation | Proposed planning boundary; OBS-02 API plus OBS-01 binding; native Temporal wiring still needs exact local source/fixture map, current incoming changes and final cards |
+| [OBS-03](obs-03-durable-trajectory/CHANGE.md) | One metadata span per story Activity, grouped by attempt (no connected tree in ordinary runs); launcher binding | [PROPOSED](obs-03-durable-trajectory/CHANGE.md#still-blocks-readiness): T01–T03 written, wait for predecessors; T04/T05 planner-blocked; no readiness review or commission |
 | OBS-04 | Required authorized protected inspection | PLANNER-BLOCKED: DWB per-read audit, revocation and derived-copy erasure custody; separate design, no activation |
 | OBS-05 | Historical inventory/import | Safe metadata inventory reported complete (§8.5); no protected import, no new model calls; metadata projection optional after A |
 | OBS-06 | Joint provider-free local UI acceptance | After OBS-01/02/03 source; proof obligations in dossier and packets, no new broad experiment |
