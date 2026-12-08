@@ -566,7 +566,11 @@ export async function executeGeneration<T, P>(
         if (priorStop !== undefined)
           return terminal(priorStop.reason, priorStop.code, unresolved);
         if (cleanupUnconfirmed)
-          return terminal('cleanup-unconfirmed', 'cleanup-unconfirmed', unresolved);
+          return terminal(
+            'cleanup-unconfirmed',
+            'cleanup-unconfirmed',
+            unresolved,
+          );
         return terminal('unresolved-effect', 'quantity-invalid', unresolved);
       }
       if (financial.kind === 'not-sent' && observedTerminal) {
@@ -859,12 +863,7 @@ export interface LaneAttempt extends AttemptRef {
   readonly lease: string;
 }
 export type LaneDenial =
-  | 'executor'
-  | 'sticky-stop'
-  | 'in-flight'
-  | 'duplicate'
-  | 'limit'
-  | 'closed';
+  'executor' | 'sticky-stop' | 'in-flight' | 'duplicate' | 'limit' | 'closed';
 export type LaneBinding =
   | {
       readonly kind: 'bound';
@@ -885,7 +884,8 @@ export interface LaneObservation {
   readonly sent: boolean;
   /** True when `authorizeDispatch` returned `authorized` before this settlement. */
   readonly authorized: boolean;
-  readonly result: 'accepted' | 'rejected' | 'error' | 'interrupted' | 'not-sent';
+  readonly result:
+    'accepted' | 'rejected' | 'error' | 'interrupted' | 'not-sent';
   readonly code: string;
   readonly quantity: LaneQuantity;
   readonly cost: LaneCost;
@@ -894,16 +894,15 @@ export interface LaneObservation {
   readonly stop?: string;
 }
 
-export interface ProposalLanePorts<Msg, Tools, Spec, Obj>
-  extends Pick<
-    GenerationPorts<unknown, unknown>,
-    | 'clock'
-    | 'openTask'
-    | 'inspectTask'
-    | 'reserveAttempt'
-    | 'authorizeDispatch'
-    | 'closeTask'
-  > {
+export interface ProposalLanePorts<Msg, Tools, Spec, Obj> extends Pick<
+  GenerationPorts<unknown, unknown>,
+  | 'clock'
+  | 'openTask'
+  | 'inspectTask'
+  | 'reserveAttempt'
+  | 'authorizeDispatch'
+  | 'closeTask'
+> {
   /** Frozen schema-only tool subset for the exposure names, or undefined when a name is unknown. */
   selectTools(exposure: readonly string[]): Tools | undefined;
   /** Native structured-output specification for `terminal: 'object'`. */
@@ -952,7 +951,10 @@ export type ProposalLaneOpen<Msg, Obj> =
       ): Promise<LaneStepObservation<Msg, Obj>>;
       close(): Promise<'closed' | 'conflict' | 'unknown' | 'refused'>;
     }
-  | Extract<TaskOutcome<never>, { readonly kind: 'observation-only' | 'terminal' }>;
+  | Extract<
+      TaskOutcome<never>,
+      { readonly kind: 'observation-only' | 'terminal' }
+    >;
 
 function isCompleteExecutor(executor: LaneExecutor | undefined): boolean {
   const e = executor;
@@ -1039,19 +1041,23 @@ function responseCallIds(
 
 /** Own enumerable data entries of a plain object (no accessors, symbols or exotic prototype). */
 function plainEntries(value: unknown): Record<string, unknown> | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return undefined;
   const proto: unknown = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) return undefined;
   if (Object.getOwnPropertySymbols(value).length > 0) return undefined;
   const out: Record<string, unknown> = {};
-  for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+  for (const [k, d] of Object.entries(
+    Object.getOwnPropertyDescriptors(value),
+  )) {
     if (!('value' in d) || d.enumerable !== true) return undefined;
     out[k] = d.value;
   }
   return out;
 }
 function isEmptyPlainArray(value: unknown): boolean {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false;
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype)
+    return false;
   const names = Object.getOwnPropertyNames(value);
   return (
     value.length === 0 &&
@@ -1063,7 +1069,12 @@ function isEmptyPlainArray(value: unknown): boolean {
 /** Exactly `{ openrouter: { reasoning_details: [] } }`: the only continuation state the lane qualifies. */
 function isContinuationMarker(value: unknown): boolean {
   const top = plainEntries(value);
-  if (top === undefined || Object.keys(top).length !== 1 || !('openrouter' in top)) return false;
+  if (
+    top === undefined ||
+    Object.keys(top).length !== 1 ||
+    !('openrouter' in top)
+  )
+    return false;
   const inner = plainEntries(top.openrouter);
   return (
     inner !== undefined &&
@@ -1072,7 +1083,8 @@ function isContinuationMarker(value: unknown): boolean {
     isEmptyPlainArray(inner.reasoning_details)
   );
 }
-const present = (o: object, k: string): unknown => (k in o ? (o as Record<string, unknown>)[k] : undefined);
+const present = (o: object, k: string): unknown =>
+  k in o ? (o as Record<string, unknown>)[k] : undefined;
 
 /**
  * True only when the native response carries no provider continuation state beyond the exact
@@ -1099,8 +1111,10 @@ function continuationQualified(
         if (type === 'text') {
           if (options !== undefined || metadata !== undefined) return false;
         } else if (type === 'tool-call') {
-          if (options !== undefined && !isContinuationMarker(options)) return false;
-          if (metadata !== undefined && !isContinuationMarker(metadata)) return false;
+          if (options !== undefined && !isContinuationMarker(options))
+            return false;
+          if (metadata !== undefined && !isContinuationMarker(metadata))
+            return false;
           if (options !== undefined || metadata !== undefined) {
             const id = present(part, 'toolCallId');
             if (typeof id !== 'string') return false;
@@ -1127,8 +1141,15 @@ function continuationQualified(
 }
 
 type LaneVerdict<Msg, Obj> =
-  | { readonly kind: 'accepted'; readonly observation: LaneStepObservation<Msg, Obj> }
-  | { readonly kind: 'rejected'; readonly outcome: 'failed' | 'refused'; readonly code: string };
+  | {
+      readonly kind: 'accepted';
+      readonly observation: LaneStepObservation<Msg, Obj>;
+    }
+  | {
+      readonly kind: 'rejected';
+      readonly outcome: 'failed' | 'refused';
+      readonly code: string;
+    };
 
 function classifyNative<Msg, Obj>(
   request: LaneStepRequest<Msg>,
@@ -1137,11 +1158,18 @@ function classifyNative<Msg, Obj>(
   const reject = (code: string, outcome: 'failed' | 'refused' = 'failed') =>
     ({ kind: 'rejected', outcome, code }) as const;
   const calls = native.toolCalls;
-  if (request.finalOnly && (calls.length > 0 || native.finishReason === 'tool-calls'))
+  if (
+    request.finalOnly &&
+    (calls.length > 0 || native.finishReason === 'tool-calls')
+  )
     return reject('final-only-proposal', 'refused');
   for (const part of native.content) {
     if (part.providerExecuted === true) return reject('provider-executed');
-    if (part.type !== 'text' && part.type !== 'reasoning' && part.type !== 'tool-call')
+    if (
+      part.type !== 'text' &&
+      part.type !== 'reasoning' &&
+      part.type !== 'tool-call'
+    )
       return reject('unsupported-content');
   }
   const ids = responseCallIds(native.responseMessages);
@@ -1150,7 +1178,8 @@ function classifyNative<Msg, Obj>(
     return reject('unsupported-continuation-state');
   if (native.finishReason === 'stop') {
     if (calls.length > 0 || ids.length > 0) return reject('calls-on-stop');
-    if (native.content.some((p) => p.type === 'tool-call')) return reject('calls-on-stop');
+    if (native.content.some((p) => p.type === 'tool-call'))
+      return reject('calls-on-stop');
     if (request.terminal === 'object') {
       return native.object === undefined
         ? reject('object-missing')
@@ -1171,7 +1200,11 @@ function classifyNative<Msg, Obj>(
       ? reject('empty-answer')
       : {
           kind: 'accepted',
-          observation: { kind: 'answer', text, responseMessages: native.responseMessages },
+          observation: {
+            kind: 'answer',
+            text,
+            responseMessages: native.responseMessages,
+          },
         };
   }
   if (native.finishReason !== 'tool-calls') return reject('unexpected-finish');
@@ -1181,7 +1214,8 @@ function classifyNative<Msg, Obj>(
   const proposals: LaneProposalCall[] = [];
   for (const call of calls) {
     if (call.providerExecuted === true) return reject('provider-executed');
-    if (call.dynamic === true || call.invalid === true) return reject('invalid-input');
+    if (call.dynamic === true || call.invalid === true)
+      return reject('invalid-input');
     if (typeof call.toolCallId !== 'string' || call.toolCallId === '')
       return reject('invalid-call');
     if (seen.has(call.toolCallId)) return reject('duplicate-call-id');
@@ -1229,12 +1263,16 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   signal: AbortSignal,
 ): Promise<LaneStepObservation<Msg, Obj>> {
   type Obs = LaneStepObservation<Msg, Obj>;
-  const obs = (kind: 'refused' | 'failed' | 'unknown' | 'cancelled', code: string): Obs => ({
+  const obs = (
+    kind: 'refused' | 'failed' | 'unknown' | 'cancelled',
+    code: string,
+  ): Obs => ({
     kind,
     code,
   });
   // Local checks first: zero port calls.
-  if (!isCompleteExecutor(executor)) return obs('refused', 'executor-incomplete');
+  if (!isCompleteExecutor(executor))
+    return obs('refused', 'executor-incomplete');
   if (
     typeof operationId !== 'string' ||
     operationId === '' ||
@@ -1245,7 +1283,10 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   if (signal.aborted) return obs('cancelled', 'caller-abort');
   let tools: Tools | undefined;
   if (!request.finalOnly) {
-    tools = await settled(async () => ports.selectTools(request.exposure), undefined);
+    tools = await settled(
+      async () => ports.selectTools(request.exposure),
+      undefined,
+    );
     if (tools === undefined) return obs('refused', 'exposure-unknown');
   }
   if (request.terminal === 'object' && ports.outputSpec === undefined)
@@ -1255,8 +1296,7 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     () => ports.bindStep(operationId, executor, request.logicalAttemptId),
     { kind: 'unknown' },
   );
-  if (bound.kind === 'denied')
-    return obs('refused', `bind-${bound.reason}`);
+  if (bound.kind === 'denied') return obs('refused', `bind-${bound.reason}`);
   if (
     bound.kind !== 'bound' ||
     !Number.isSafeInteger(bound.logicalOrdinal) ||
@@ -1317,29 +1357,39 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       () =>
         ports.settleAttempt(
           attempt,
-          unsent(authorized, code, authorized ? 'authorization-unreleased' : undefined),
+          unsent(
+            authorized,
+            code,
+            authorized ? 'authorization-unreleased' : undefined,
+          ),
         ),
       { kind: 'ack-unknown' },
     );
-    if (settlement.kind === 'ack-unknown') return obs('unknown', 'settlement-ack-unknown');
-    if (settlement.kind === 'unresolved') return obs('unknown', settlement.reason);
-    if (settlement.kind === 'settled-held') return obs('failed', 'settled-held');
+    if (settlement.kind === 'ack-unknown')
+      return obs('unknown', 'settlement-ack-unknown');
+    if (settlement.kind === 'unresolved')
+      return obs('unknown', settlement.reason);
+    if (settlement.kind === 'settled-held')
+      return obs('failed', 'settled-held');
     if (authorized && settlement.kind === 'not-sent')
       return obs('unknown', 'authorization-unreleased');
     if (settlement.kind === 'settled-compatible')
       return obs('unknown', 'contradictory-evidence');
     return obs(kind, code);
   };
-  const preSendBlock = (): { kind: 'refused' | 'cancelled'; code: string } | undefined => {
+  const preSendBlock = ():
+    { kind: 'refused' | 'cancelled'; code: string } | undefined => {
     if (signal.aborted) return { kind: 'cancelled', code: 'caller-abort' };
-    if (!Number.isFinite(deadlineAt)) return { kind: 'refused', code: 'policy-invalid' };
+    if (!Number.isFinite(deadlineAt))
+      return { kind: 'refused', code: 'policy-invalid' };
     if (remaining() - recorded.marginMs <= 0)
       return { kind: 'refused', code: 'deadline-exhausted' };
     return undefined;
   };
 
   // Caps from the returned record only.
-  if (!Number.isFinite(deadlineAt)) return release(false, 'refused', 'policy-invalid');
+  if (!Number.isFinite(deadlineAt))
+    return release(false, 'refused', 'policy-invalid');
   if (attempt.logicalOrdinal > recorded.maxLogicalAttempts)
     return release(false, 'refused', 'logical-cap');
   if (attempt.physicalOrdinal > recorded.maxPhysicalOrdinals)
@@ -1349,9 +1399,13 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   const early = preSendBlock();
   if (early !== undefined) return release(false, early.kind, early.code);
 
-  const reserved = await settled(() => ports.reserveAttempt(attempt), 'unknown' as const);
+  const reserved = await settled(
+    () => ports.reserveAttempt(attempt),
+    'unknown' as const,
+  );
   if (reserved === 'unknown') return obs('unknown', 'reserve-unknown');
-  if (reserved === 'denied') return release(false, 'refused', 'reservation-denied');
+  if (reserved === 'denied')
+    return release(false, 'refused', 'reservation-denied');
   const afterReserve = preSendBlock();
   if (afterReserve !== undefined)
     return release(false, afterReserve.kind, afterReserve.code);
@@ -1361,14 +1415,18 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     'unknown' as const,
   );
   if (authorized === 'unknown') return obs('unknown', 'authorization-unknown');
-  if (authorized === 'denied') return release(false, 'refused', 'authorization-denied');
+  if (authorized === 'denied')
+    return release(false, 'refused', 'authorization-denied');
   const afterAuthorize = preSendBlock();
   if (afterAuthorize !== undefined)
     return release(true, afterAuthorize.kind, afterAuthorize.code);
 
   // ---- exactly one native call ----
   const ctl = new AbortController();
-  const budgetMs = Math.min(recorded.attemptCapMs, remaining() - recorded.marginMs);
+  const budgetMs = Math.min(
+    recorded.attemptCapMs,
+    remaining() - recorded.marginMs,
+  );
   const nativeRequest: LaneNativeRequest<Msg, Tools, Spec> = {
     instructions: request.instructions,
     messages: request.messages,
@@ -1383,7 +1441,11 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     | { readonly threw: false; readonly native: LaneNativeResult<Msg, Obj> }
     | { readonly threw: true };
   const call: Promise<Sent> = (async () =>
-    ports.invokeNative(nativeRequest, { attempt, signal: ctl.signal, budgetMs }))().then(
+    ports.invokeNative(nativeRequest, {
+      attempt,
+      signal: ctl.signal,
+      budgetMs,
+    }))().then(
     (native): Sent => ({ threw: false, native }),
     (): Sent => ({ threw: true }),
   );
@@ -1396,46 +1458,51 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     }
   });
   const timer = new AbortController();
-  let cause: 'caller-abort' | 'attempt-timeout' | 'deadline-exhausted' | undefined;
+  let cause:
+    'caller-abort' | 'attempt-timeout' | 'deadline-exhausted' | undefined;
   let sent: Sent | 'hung';
   try {
-  const first = await Promise.race([
-    call,
-    callerAbort,
-    clock
-      .sleep(budgetMs, timer.signal)
-      .then((fired) => (fired ? ('timeout' as const) : NEVER)),
-  ]);
-  timer.abort();
-  if (first === 'abort' || first === 'timeout') {
-    cause =
-      first === 'abort'
-        ? 'caller-abort'
-        : remaining() - recorded.marginMs <= 0
-          ? 'deadline-exhausted'
-          : 'attempt-timeout';
-    ctl.abort();
-    const cleanup = new AbortController();
-    const raced = await Promise.race([
+    const first = await Promise.race([
       call,
+      callerAbort,
       clock
-        .sleep(recorded.cleanupMs, cleanup.signal)
-        .then((fired) => (fired ? ('cap' as const) : NEVER)),
+        .sleep(budgetMs, timer.signal)
+        .then((fired) => (fired ? ('timeout' as const) : NEVER)),
     ]);
-    cleanup.abort();
-    sent = raced === 'cap' ? 'hung' : raced;
-  } else {
-    sent = first;
-  }
+    timer.abort();
+    if (first === 'abort' || first === 'timeout') {
+      cause =
+        first === 'abort'
+          ? 'caller-abort'
+          : remaining() - recorded.marginMs <= 0
+            ? 'deadline-exhausted'
+            : 'attempt-timeout';
+      ctl.abort();
+      const cleanup = new AbortController();
+      const raced = await Promise.race([
+        call,
+        clock
+          .sleep(recorded.cleanupMs, cleanup.signal)
+          .then((fired) => (fired ? ('cap' as const) : NEVER)),
+      ]);
+      cleanup.abort();
+      sent = raced === 'cap' ? 'hung' : raced;
+    } else {
+      sent = first;
+    }
   } finally {
-    if (onCallerAbort !== undefined) signal.removeEventListener('abort', onCallerAbort);
+    if (onCallerAbort !== undefined)
+      signal.removeEventListener('abort', onCallerAbort);
   }
 
   // Observed state. A throw or a hung call is an unresolved exposure, never zero.
   let quantity: LaneQuantity = { state: 'unresolved' };
   let cost: LaneCost = { state: 'unresolved' };
   let cleanup: 'confirmed' | 'unconfirmed' = 'unconfirmed';
-  let verdict: LaneVerdict<Msg, Obj> | { kind: 'error'; code: string } | { kind: 'unknown'; code: string };
+  let verdict:
+    | LaneVerdict<Msg, Obj>
+    | { kind: 'error'; code: string }
+    | { kind: 'unknown'; code: string };
   if (sent === 'hung') {
     verdict = { kind: 'unknown', code: 'native-hung' };
   } else if (sent.threw) {
@@ -1447,7 +1514,10 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       cost = sanitizeCost(native.cost);
       cleanup = native.cleanup === 'confirmed' ? 'confirmed' : 'unconfirmed';
       if (native.kind === 'error')
-        verdict = { kind: 'error', code: native.transient ? 'transient' : 'native-error' };
+        verdict = {
+          kind: 'error',
+          code: native.transient ? 'transient' : 'native-error',
+        };
       else if (
         !Array.isArray(native.toolCalls) ||
         !Array.isArray(native.content) ||
@@ -1464,7 +1534,10 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     }
   }
   const quantityValid = quantity.state === 'known';
-  const total = quantity.state === 'known' ? bound.quantity + quantity.value : bound.quantity;
+  const total =
+    quantity.state === 'known'
+      ? bound.quantity + quantity.value
+      : bound.quantity;
   const overrun = quantityValid && total > recorded.quantityCeiling;
   const stopCode =
     cause ??
@@ -1490,7 +1563,9 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       cause ??
       (verdict.kind === 'accepted'
         ? 'accepted'
-        : verdict.kind === 'rejected' || verdict.kind === 'error' || verdict.kind === 'unknown'
+        : verdict.kind === 'rejected' ||
+            verdict.kind === 'error' ||
+            verdict.kind === 'unknown'
           ? verdict.code
           : 'unclassified'),
     quantity,
@@ -1504,8 +1579,10 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     () => ports.settleAttempt(attempt, observation),
     { kind: 'ack-unknown' },
   );
-  if (settlement.kind === 'ack-unknown') return obs('unknown', 'settlement-ack-unknown');
-  if (settlement.kind === 'unresolved') return obs('unknown', settlement.reason);
+  if (settlement.kind === 'ack-unknown')
+    return obs('unknown', 'settlement-ack-unknown');
+  if (settlement.kind === 'unresolved')
+    return obs('unknown', settlement.reason);
   if (settlement.kind === 'not-sent') {
     return obs(
       'unknown',
@@ -1556,7 +1633,11 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
     monoDeadline - clock.monoNow(),
   );
   if (signal.aborted || remaining <= 0)
-    return { kind: 'observation-only', taskId, reason: 'observation-unavailable' };
+    return {
+      kind: 'observation-only',
+      taskId,
+      reason: 'observation-unavailable',
+    };
   const opened = await settled<OpenResult>(() => ports.openTask(), {
     kind: 'open-unconfirmed',
   });
@@ -1571,7 +1652,11 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
         previewAttempted: false,
       };
     }
-    return { kind: 'observation-only', taskId, reason: 'observation-unavailable' };
+    return {
+      kind: 'observation-only',
+      taskId,
+      reason: 'observation-unavailable',
+    };
   }
   if (opened.kind !== 'opened') {
     const status =
@@ -1607,15 +1692,15 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
     kind: 'owner',
     operationId,
     step: async (request) => {
-      if (closing)
-        return { kind: 'refused', code: 'owner-closed' };
+      if (closing) return { kind: 'refused', code: 'owner-closed' };
       counter += 1;
       const running = stepOperation(
         operationId,
         executor,
         {
           ...request,
-          logicalAttemptId: request.logicalAttemptId ?? `${operationId}#${counter}`,
+          logicalAttemptId:
+            request.logicalAttemptId ?? `${operationId}#${counter}`,
         },
         ports,
         signal,
@@ -1630,9 +1715,15 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
       closing = true;
       // Never close the task while an authorized send is still unsettled in this process.
       await Promise.allSettled([...inFlight]);
-      let closed = await settled(() => ports.closeTask('closed'), 'unknown' as const);
+      let closed = await settled(
+        () => ports.closeTask('closed'),
+        'unknown' as const,
+      );
       if (closed === 'unknown')
-        closed = await settled(() => ports.closeTask('closed'), 'unknown' as const);
+        closed = await settled(
+          () => ports.closeTask('closed'),
+          'unknown' as const,
+        );
       return closed;
     },
   };

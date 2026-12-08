@@ -35,7 +35,10 @@ const MAX_REPEAT = 255;
  * `RegExp.exec`, which no SQL timeout or scan-byte bound interrupts. A NUL in the pattern is
  * refused too, since PostgreSQL cannot bind it.
  */
-export function toCandidateSql(pattern: string, caseSensitive: boolean): CandidatePredicate {
+export function toCandidateSql(
+  pattern: string,
+  caseSensitive: boolean,
+): CandidatePredicate {
   const refuse = (reason: string): never => {
     throw new UnsupportedGrepPatternError(pattern, reason);
   };
@@ -50,7 +53,8 @@ export function toCandidateSql(pattern: string, caseSensitive: boolean): Candida
     const c = pattern[i] as string;
     if (c === '\\') {
       const next = pattern[i + 1];
-      if (next === undefined || !PUNCTUATION.includes(next)) refuse('escape sequence');
+      if (next === undefined || !PUNCTUATION.includes(next))
+        refuse('escape sequence');
       i++;
     } else if (c === '[') {
       i = skipBracket(pattern, i, refuse);
@@ -62,7 +66,10 @@ export function toCandidateSql(pattern: string, caseSensitive: boolean): Candida
       if (--depth < 0) refuse('unbalanced parenthesis');
       const bodyRisky = risky.pop() === true;
       if (bodyRisky) {
-        if (isRepeatedMoreThanOnce(pattern.slice(i + 1))) refuse('nested quantifiers (quantified group containing *, +, {m,} or |)');
+        if (isRepeatedMoreThanOnce(pattern.slice(i + 1)))
+          refuse(
+            'nested quantifiers (quantified group containing *, +, {m,} or |)',
+          );
         markRisky();
       }
     } else if (c === '|') {
@@ -71,7 +78,8 @@ export function toCandidateSql(pattern: string, caseSensitive: boolean): Candida
       const quant = /^\{(\d{1,3})(?:,(\d{0,3}))?\}/.exec(pattern.slice(i));
       if (!quant) refuse('literal brace');
       const [text = '', min = '', max = ''] = quant ?? [];
-      if (Number(min) > MAX_REPEAT || Number(max) > MAX_REPEAT) refuse('repeat count');
+      if (Number(min) > MAX_REPEAT || Number(max) > MAX_REPEAT)
+        refuse('repeat count');
       i += text.length - 1;
       if (pattern[i + 1] === '?') refuse('lazy quantifier');
       if (text.includes(',') && max === '') markRisky();
@@ -87,9 +95,15 @@ export function toCandidateSql(pattern: string, caseSensitive: boolean): Candida
   try {
     regex = new RegExp(pattern, caseSensitive ? 'g' : 'gi');
   } catch (error) {
-    return refuse(error instanceof Error ? error.message : 'invalid regular expression');
+    return refuse(
+      error instanceof Error ? error.message : 'invalid regular expression',
+    );
   }
-  return { source: `(?n)${pattern}`, operator: caseSensitive ? '~' : '~*', regex };
+  return {
+    source: `(?n)${pattern}`,
+    operator: caseSensitive ? '~' : '~*',
+    regex,
+  };
 }
 
 /**

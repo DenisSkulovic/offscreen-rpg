@@ -17,7 +17,11 @@ import type { Invocation, ServedObservation } from '../tool-effects/records.js';
 import { refuseRead, settleRead } from '../tool-effects/settle-read.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../../db/tables/index.js';
 import { GrepRefusal } from '../tools/refusals.js';
-import { discardRevisions, toWorkingPath, type WorkingArea } from '../../workspace/views.js';
+import {
+  discardRevisions,
+  toWorkingPath,
+  type WorkingArea,
+} from '../../workspace/views.js';
 
 export { GrepRefusal };
 

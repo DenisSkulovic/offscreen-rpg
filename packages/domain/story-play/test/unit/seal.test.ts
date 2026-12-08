@@ -7,7 +7,10 @@ import {
 } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
 import { checkDraftCapacity } from '../../src/workspace/drafts/capacity.js';
-import { proposalSchemaFor, type Proposal } from '../../src/publication/proposal.js';
+import {
+  proposalSchemaFor,
+  type Proposal,
+} from '../../src/publication/proposal.js';
 import {
   proposalSelections,
   refusePublishedPassages,

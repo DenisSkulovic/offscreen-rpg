@@ -4,7 +4,10 @@ import {
   builtinManifestSchema,
   BUILTIN_MANIFEST_SCHEMA_ID,
 } from '../../src/builtins/manifest.js';
-import { builtinReleaseDigest, builtinRootId } from '../../src/builtins/digest.js';
+import {
+  builtinReleaseDigest,
+  builtinRootId,
+} from '../../src/builtins/digest.js';
 import { canonicalJson } from '../../src/canonical.js';
 import {
   PROFILE_ROOT_NAMESPACE,
@@ -66,10 +69,7 @@ test('release digest is stable under skill order', () => {
   const reversed = parseManifest({
     skills: [forward.skills[1], forward.skills[0]],
   });
-  assert.equal(
-    builtinReleaseDigest(forward),
-    builtinReleaseDigest(reversed),
-  );
+  assert.equal(builtinReleaseDigest(forward), builtinReleaseDigest(reversed));
 });
 
 test('release digest changes when only creativeDefaults changes', () => {

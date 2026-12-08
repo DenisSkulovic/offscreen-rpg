@@ -7,10 +7,7 @@ import {
 } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
 import type { Db, Tx } from '@offscreen/db';
-import {
-  commitPublication,
-  type PublicationResult,
-} from './commit.js';
+import { commitPublication, type PublicationResult } from './commit.js';
 import {
   preparePublication,
   PublicationRefusal,

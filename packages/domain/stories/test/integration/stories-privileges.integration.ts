@@ -158,7 +158,11 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
   if (s.kind !== 'created') throw new Error('story');
   const storyId = s.storyId;
   const observed: Record<string, Record<Priv, string>> = {};
-  const note = (t: string, p: Priv, r: { ok: boolean; code?: string | undefined }) => {
+  const note = (
+    t: string,
+    p: Priv,
+    r: { ok: boolean; code?: string | undefined },
+  ) => {
     (observed[t] ??= {} as Record<Priv, string>)[p] = r.ok
       ? 'allowed'
       : `denied ${r.code}`;

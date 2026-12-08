@@ -24,14 +24,22 @@ import {
   LocalToolRefusal,
   resolveBindings,
 } from '@offscreen/agents/composition';
-import type { AgentManifest, StepObservation, StepRequest, ToolOutcome } from '@offscreen/agents/turn';
+import type {
+  AgentManifest,
+  StepObservation,
+  StepRequest,
+  ToolOutcome,
+} from '@offscreen/agents/turn';
 import type {
   GenerationClock,
   LaneExecutor,
   ProposalLanePorts,
 } from '../../../dist/execution/execute-generation.js';
 import { stepOperation } from '../../../dist/execution/execute-generation.js';
-import { createStepInvoker, createTransport } from '../../../dist/execution/index.js';
+import {
+  createStepInvoker,
+  createTransport,
+} from '../../../dist/execution/index.js';
 import { streamedCompletion } from '../completion-sse.ts';
 import { callFixtureTool, createUsagePorts, MODEL } from './fixture-server.ts';
 
@@ -40,7 +48,12 @@ export type RunExecutor = Required<LaneExecutor>;
 /** The part of Activity `Info` the owner fence reads. The deprecated `workflowNamespace` is never read. */
 export type ExecutorInfo = {
   readonly namespace?: string | undefined;
-  readonly workflowExecution?: { readonly workflowId?: string | undefined; readonly runId?: string | undefined } | undefined;
+  readonly workflowExecution?:
+    | {
+        readonly workflowId?: string | undefined;
+        readonly runId?: string | undefined;
+      }
+    | undefined;
 };
 
 /** Refuses (throws) a missing `workflowExecution`, an empty or missing namespace, workflowId or runId. */
@@ -48,20 +61,27 @@ export function executorFromActivityInfo(info: ExecutorInfo): RunExecutor {
   const namespace = info.namespace;
   const workflowId = info.workflowExecution?.workflowId;
   const runId = info.workflowExecution?.runId;
-  if (!namespace || !workflowId || !runId) throw new Error('EXECUTOR_IDENTITY_REFUSED');
+  if (!namespace || !workflowId || !runId)
+    throw new Error('EXECUTOR_IDENTITY_REFUSED');
   return { namespace, workflowId, runId };
 }
-const currentExecutor = (): RunExecutor => executorFromActivityInfo(Context.current().info as Info);
+const currentExecutor = (): RunExecutor =>
+  executorFromActivityInfo(Context.current().info as Info);
 
 const sameExecutor = (a: LaneExecutor, b: RunExecutor): boolean =>
-  a.namespace === b.namespace && a.workflowId === b.workflowId && a.runId === b.runId;
+  a.namespace === b.namespace &&
+  a.workflowId === b.workflowId &&
+  a.runId === b.runId;
 
 // ---- DTOs (JSON through history; no executor identity, permit, credential or closure) -----------------------
 export type AgentKind = 'research' | 'editing';
 export interface AgentSpec {
   readonly kind: AgentKind;
   readonly terminal?: 'text' | 'object';
-  readonly limits?: { readonly maxSteps: number; readonly maxToolCalls: number };
+  readonly limits?: {
+    readonly maxSteps: number;
+    readonly maxToolCalls: number;
+  };
 }
 export interface OpenAgentTaskInput {
   readonly taskId: string;
@@ -94,31 +114,58 @@ export interface ReadbackAgentToolInput {
   readonly input: JSONValue;
 }
 export type ReadbackResult =
-  | { readonly state: 'applied'; readonly recordId: string; readonly revision: number; readonly label: string }
+  | {
+      readonly state: 'applied';
+      readonly recordId: string;
+      readonly revision: number;
+      readonly label: string;
+    }
   | { readonly state: 'absent' | 'unknown' };
 export interface CloseAgentOperationInput {
   readonly taskId: string;
   readonly reason: string;
 }
-export type OpenAgentTaskResult = { readonly kind: string; readonly operationId?: string };
+export type OpenAgentTaskResult = {
+  readonly kind: string;
+  readonly operationId?: string;
+};
 export type AgentActivities = ReturnType<typeof createActivities>;
 
 // ---- agent assembly (copied from the AGF-05 fixtures; editing tools are backed by the fixture server) ---------
-const SKILL_NAMES = { research: 'evidence-review', editing: 'scoped-revision' } as const;
+const SKILL_NAMES = {
+  research: 'evidence-review',
+  editing: 'scoped-revision',
+} as const;
 const idSchema = z.string().regex(/^[a-z0-9_-]{1,48}$/);
 const projection = z.strictObject({
   recordId: idSchema,
   revision: z.number().int().min(0).max(1_000_001),
   label: z.string().max(120),
 });
-const fixtureRecord = z.object({ state: z.literal('ok'), recordId: idSchema, revision: z.number(), label: z.string() });
+const fixtureRecord = z.object({
+  state: z.literal('ok'),
+  recordId: idSchema,
+  revision: z.number(),
+  label: z.string(),
+});
 const fixtureWrite = z.discriminatedUnion('state', [
-  z.object({ state: z.literal('applied'), recordId: idSchema, revision: z.number(), label: z.string() }),
+  z.object({
+    state: z.literal('applied'),
+    recordId: idSchema,
+    revision: z.number(),
+    label: z.string(),
+  }),
   z.object({ state: z.literal('rejected'), code: z.string() }),
 ]);
-const RESEARCH_RECORDS: ReadonlyMap<string, { title: string; excerpt: string }> = new Map([
+const RESEARCH_RECORDS: ReadonlyMap<
+  string,
+  { title: string; excerpt: string }
+> = new Map([
   ['rec-a', { title: 'Alpha findings', excerpt: 'Observed: alpha holds.' }],
-  ['rec-b', { title: 'Beta findings', excerpt: 'Observed: beta is inconclusive.' }],
+  [
+    'rec-b',
+    { title: 'Beta findings', excerpt: 'Observed: beta is inconclusive.' },
+  ],
 ]);
 
 /** Re-declared from the TOOL research specimen: deterministic, in-process, read-only. */
@@ -129,11 +176,16 @@ function researchBindings(): LocalToolBinding[] {
       description: 'Read one record from the actor collection.',
       kind: 'read',
       inputSchema: z.strictObject({ id: idSchema }),
-      outputSchema: z.strictObject({ id: idSchema, title: z.string().max(96), excerpt: z.string().max(512) }),
+      outputSchema: z.strictObject({
+        id: idSchema,
+        title: z.string().max(96),
+        excerpt: z.string().max(512),
+      }),
     },
     async ({ id }) => {
       const record = RESEARCH_RECORDS.get(id);
-      if (record === undefined) throw new LocalToolRefusal('recoverable', 'not-available');
+      if (record === undefined)
+        throw new LocalToolRefusal('recoverable', 'not-available');
       return { id, title: record.title, excerpt: record.excerpt };
     },
   );
@@ -142,14 +194,22 @@ function researchBindings(): LocalToolBinding[] {
       name: 'search_records_v1',
       description: 'Search visible record titles.',
       kind: 'read',
-      inputSchema: z.strictObject({ query: z.string().min(1).max(128), limit: z.number().int().min(1).max(5) }),
-      outputSchema: z.strictObject({ hits: z.array(z.strictObject({ id: idSchema, title: z.string().max(96) })).max(5) }),
+      inputSchema: z.strictObject({
+        query: z.string().min(1).max(128),
+        limit: z.number().int().min(1).max(5),
+      }),
+      outputSchema: z.strictObject({
+        hits: z
+          .array(z.strictObject({ id: idSchema, title: z.string().max(96) }))
+          .max(5),
+      }),
     },
     async ({ query, limit }) => {
       const hits: { id: string; title: string }[] = [];
       for (const [id, record] of RESEARCH_RECORDS) {
         if (hits.length >= limit) break;
-        if (record.title.includes(query)) hits.push({ id, title: record.title });
+        if (record.title.includes(query))
+          hits.push({ id, title: record.title });
       }
       return { hits };
     },
@@ -172,15 +232,23 @@ function editingBindings(fixtureUrl: string): LocalToolBinding[] {
       outputSchema: projection,
     },
     async ({ recordId }, signal) => {
-      const parsed = fixtureRecord.safeParse(await callFixtureTool(fixtureUrl, 'read', { recordId }, signal));
-      if (!parsed.success) throw new LocalToolRefusal('recoverable', 'not-available');
-      return { recordId: parsed.data.recordId, revision: parsed.data.revision, label: parsed.data.label };
+      const parsed = fixtureRecord.safeParse(
+        await callFixtureTool(fixtureUrl, 'read', { recordId }, signal),
+      );
+      if (!parsed.success)
+        throw new LocalToolRefusal('recoverable', 'not-available');
+      return {
+        recordId: parsed.data.recordId,
+        revision: parsed.data.revision,
+        label: parsed.data.label,
+      };
     },
   );
   const replace = bindLocalTool(
     {
       name: 'replace_label_v1',
-      description: 'Replace the label of an editable record at its observed revision.',
+      description:
+        'Replace the label of an editable record at its observed revision.',
       kind: 'write',
       maxInputBytes: 256,
       inputSchema: z.strictObject({
@@ -193,7 +261,12 @@ function editingBindings(fixtureUrl: string): LocalToolBinding[] {
     async (input, signal, observe) => {
       const intentId = `intent:${input.recordId}`;
       const executor = currentExecutor();
-      const raw = await callFixtureTool(fixtureUrl, 'write', { intentId, ...input, executor }, signal);
+      const raw = await callFixtureTool(
+        fixtureUrl,
+        'write',
+        { intentId, ...input, executor },
+        signal,
+      );
       const parsed = fixtureWrite.safeParse(raw);
       if (!parsed.success) throw new Error('unrecognized write reply'); // no owner fact: unknown
       if (parsed.data.state === 'rejected') {
@@ -201,7 +274,11 @@ function editingBindings(fixtureUrl: string): LocalToolBinding[] {
         throw new LocalToolRefusal('recoverable', parsed.data.code);
       }
       observe({ kind: 'known-applied', receiptRef: `receipt:${intentId}` });
-      return { recordId: parsed.data.recordId, revision: parsed.data.revision, label: parsed.data.label };
+      return {
+        recordId: parsed.data.recordId,
+        revision: parsed.data.revision,
+        label: parsed.data.label,
+      };
     },
   );
   return [read, replace];
@@ -219,14 +296,39 @@ const RESEARCH_REF = { id: 'research-env', version: '1.0.0' };
 const EDITING_REF = { id: 'editing-env', version: '1.0.0' };
 
 /** Builds one agent through `assembleAgent` then `resolveBindings`. Skills are Mastra tools over a pinned published version. */
-export async function buildAgent(spec: AgentSpec, taskId: string, fixtureUrl: string): Promise<Agent> {
+export async function buildAgent(
+  spec: AgentSpec,
+  taskId: string,
+  fixtureUrl: string,
+): Promise<Agent> {
   const skills = await publishSkill(SKILL_NAMES[spec.kind]);
-  const skill = { id: skills.id, version: skills.version, digest: skills.digest };
+  const skill = {
+    id: skills.id,
+    version: skills.version,
+    digest: skills.digest,
+  };
   const env: Contribution =
     spec.kind === 'research'
-      ? { ref: RESEARCH_REF, tools: researchBindings().map((binding) => ({ binding, version: '1.0.0' })), skills: [skill] }
-      : { ref: EDITING_REF, tools: editingBindings(fixtureUrl).map((binding) => ({ binding, version: '1.0.0' })), skills: [skill] };
-  const base: Contribution = { ref: BASE_REF, tools: skills.bindings.map((binding) => ({ binding, version: '1.0.0' })) };
+      ? {
+          ref: RESEARCH_REF,
+          tools: researchBindings().map((binding) => ({
+            binding,
+            version: '1.0.0',
+          })),
+          skills: [skill],
+        }
+      : {
+          ref: EDITING_REF,
+          tools: editingBindings(fixtureUrl).map((binding) => ({
+            binding,
+            version: '1.0.0',
+          })),
+          skills: [skill],
+        };
+  const base: Contribution = {
+    ref: BASE_REF,
+    tools: skills.bindings.map((binding) => ({ binding, version: '1.0.0' })),
+  };
   const input: AssembleInput = {
     definition: {
       ref: { id: `${spec.kind}-agent`, version: '1.0.0' },
@@ -239,10 +341,15 @@ export async function buildAgent(spec: AgentSpec, taskId: string, fixtureUrl: st
     contributions: [base, env],
   };
   const assembled = assembleAgent(input);
-  if (!assembled.ok) throw new Error(`assemble: ${assembled.code} ${assembled.detail}`);
+  if (!assembled.ok)
+    throw new Error(`assemble: ${assembled.code} ${assembled.detail}`);
   const resolved = resolveBindings(assembled.manifest, input);
-  if (!resolved.ok) throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
-  const role = spec.kind === 'research' ? 'a bounded research agent' : 'a bounded record-editing agent';
+  if (!resolved.ok)
+    throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
+  const role =
+    spec.kind === 'research'
+      ? 'a bounded research agent'
+      : 'a bounded record-editing agent';
   const summaries = skills.summary;
   return {
     spec,
@@ -257,8 +364,15 @@ export async function buildAgent(spec: AgentSpec, taskId: string, fixtureUrl: st
 export async function describeAgent(
   spec: AgentSpec,
   taskId: string,
-): Promise<{ readonly manifest: AgentManifest; readonly instructions: string }> {
-  const { manifest, instructions } = await buildAgent(spec, taskId, 'http://127.0.0.1:0');
+): Promise<{
+  readonly manifest: AgentManifest;
+  readonly instructions: string;
+}> {
+  const { manifest, instructions } = await buildAgent(
+    spec,
+    taskId,
+    'http://127.0.0.1:0',
+  );
   return { manifest, instructions };
 }
 
@@ -280,14 +394,27 @@ const clock: GenerationClock = {
       signal.addEventListener('abort', onAbort, { once: true });
     }),
 };
-const ROUTING = { only: ['openai'], allow_fallbacks: false, require_parameters: true, data_collection: 'deny' as const, zdr: true };
+const ROUTING = {
+  only: ['openai'],
+  allow_fallbacks: false,
+  require_parameters: true,
+  data_collection: 'deny' as const,
+  zdr: true,
+};
 const LabelSchema = z.strictObject({ label: z.string().min(1).max(120) });
 const labelOutput: OutputInterface = Output.object({ schema: LabelSchema });
-const STEP_CAPS = { events: 8192, textUnits: 16384, metadataBytes: 512 * 1024, rawBytes: 2 * 1024 * 1024 };
+const STEP_CAPS = {
+  events: 8192,
+  textUnits: 16384,
+  metadataBytes: 512 * 1024,
+  rawBytes: 2 * 1024 * 1024,
+};
 
 const HEARTBEAT_MS = 500;
 /** Heartbeats while `body` runs so a cancellation request reaches `signal` (and a dead Worker is detected). */
-async function heartbeating<T>(body: (signal: AbortSignal) => Promise<T>): Promise<T> {
+async function heartbeating<T>(
+  body: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
   const context = Context.current();
   context.heartbeat();
   const timer = setInterval(() => context.heartbeat(), HEARTBEAT_MS);
@@ -309,7 +436,12 @@ export interface ActivityConfig {
 export function createActivities(config: ActivityConfig) {
   const baseURL = `${config.fixtureUrl}/api/v1`;
   const agents = new Map<string, Promise<Agent>>();
-  const agentFor = (spec: AgentSpec, taskId: string, operationRef: string, executor: RunExecutor): Promise<Agent> => {
+  const agentFor = (
+    spec: AgentSpec,
+    taskId: string,
+    operationRef: string,
+    executor: RunExecutor,
+  ): Promise<Agent> => {
     const key = `${executor.runId}|${operationRef}|${spec.kind}|${spec.terminal ?? 'text'}`;
     let agent = agents.get(key);
     if (agent === undefined) {
@@ -319,23 +451,39 @@ export function createActivities(config: ActivityConfig) {
     return agent;
   };
   /** Info is authoritative; a planted identity that differs is refused (D7e). */
-  const refusedPlant = (planted: LaneExecutor | undefined, executor: RunExecutor): boolean =>
-    planted !== undefined && !sameExecutor(planted, executor);
+  const refusedPlant = (
+    planted: LaneExecutor | undefined,
+    executor: RunExecutor,
+  ): boolean => planted !== undefined && !sameExecutor(planted, executor);
 
   return {
     /** Opens (or finds) the task; the open Activity's Info identity is what the fixture records as the owner. */
-    async openAgentTask(input: OpenAgentTaskInput): Promise<OpenAgentTaskResult> {
+    async openAgentTask(
+      input: OpenAgentTaskInput,
+    ): Promise<OpenAgentTaskResult> {
       const executor = currentExecutor();
-      const result = await createUsagePorts(config.fixtureUrl, input.taskId, executor).openTask();
+      const result = await createUsagePorts(
+        config.fixtureUrl,
+        input.taskId,
+        executor,
+      ).openTask();
       return 'operationId' in result && result.operationId !== undefined
         ? { kind: result.kind, operationId: result.operationId }
         : { kind: result.kind };
     },
 
-    async generateAgentStep(input: GenerateAgentStepInput): Promise<StepObservation> {
+    async generateAgentStep(
+      input: GenerateAgentStepInput,
+    ): Promise<StepObservation> {
       const executor = currentExecutor();
-      if (refusedPlant(input.executor, executor)) return { kind: 'refused', code: 'executor-mismatch' };
-      const agent = await agentFor(input.agent, input.taskId, input.request.operationRef, executor);
+      if (refusedPlant(input.executor, executor))
+        return { kind: 'refused', code: 'executor-mismatch' };
+      const agent = await agentFor(
+        input.agent,
+        input.taskId,
+        input.request.operationRef,
+        executor,
+      );
       return heartbeating(async (signal) => {
         // The scripted transport forwards the exact permitted bytes to the loopback fixture server and re-frames its
         // JSON completion as the SSE stream the production step path requests.
@@ -357,8 +505,18 @@ export function createActivities(config: ActivityConfig) {
               }),
             ),
         });
-        const invoker = createStepInvoker({ transport, model: MODEL, routing: ROUTING, caps: STEP_CAPS });
-        const ports: ProposalLanePorts<ModelMessage, ToolSet, OutputInterface, unknown> = {
+        const invoker = createStepInvoker({
+          transport,
+          model: MODEL,
+          routing: ROUTING,
+          caps: STEP_CAPS,
+        });
+        const ports: ProposalLanePorts<
+          ModelMessage,
+          ToolSet,
+          OutputInterface,
+          unknown
+        > = {
           ...createUsagePorts(config.fixtureUrl, input.taskId, executor),
           clock,
           outputSpec: labelOutput,
@@ -369,9 +527,19 @@ export function createActivities(config: ActivityConfig) {
               return undefined;
             }
           },
-          invokeNative: (request) => invoker.invokeNative(request, { consume: () => true, onEffectId: () => undefined }),
+          invokeNative: (request) =>
+            invoker.invokeNative(request, {
+              consume: () => true,
+              onEffectId: () => undefined,
+            }),
         };
-        const observed = await stepOperation(input.operationId, executor, input.request, ports, signal);
+        const observed = await stepOperation(
+          input.operationId,
+          executor,
+          input.request,
+          ports,
+          signal,
+        );
         return observed as unknown as StepObservation;
       });
     },
@@ -380,36 +548,62 @@ export function createActivities(config: ActivityConfig) {
       const executor = currentExecutor();
       if (refusedPlant(input.executor, executor))
         return { kind: 'denied', code: 'executor-mismatch', effect: 'none' };
-      const agent = await agentFor(input.agent, input.taskId, input.operationRef, executor);
+      const agent = await agentFor(
+        input.agent,
+        input.taskId,
+        input.operationRef,
+        executor,
+      );
       const { call } = input;
       return heartbeating(async (signal) => {
         const invocation = { effectKey: call.effectKey, signal };
-        const result: InvocationResult = await agent.bindings.invoke(call.toolName, call.input, invocation);
+        const result: InvocationResult = await agent.bindings.invoke(
+          call.toolName,
+          call.input,
+          invocation,
+        );
         return result.outcome;
       });
     },
 
     /** Reads the fixture's commit evidence for the tool's intent. Transport failure is `unknown`, never `absent`. */
-    async readbackAgentTool(input: ReadbackAgentToolInput): Promise<ReadbackResult> {
+    async readbackAgentTool(
+      input: ReadbackAgentToolInput,
+    ): Promise<ReadbackResult> {
       if (config.failReadback === true) throw new Error('READBACK_FAILED');
       const recordId = (input.input as { recordId?: unknown } | null)?.recordId;
       if (typeof recordId !== 'string') return { state: 'unknown' };
       try {
         const raw = z
           .discriminatedUnion('state', [
-            z.object({ state: z.literal('applied'), recordId: idSchema, revision: z.number(), label: z.string() }),
+            z.object({
+              state: z.literal('applied'),
+              recordId: idSchema,
+              revision: z.number(),
+              label: z.string(),
+            }),
             z.object({ state: z.enum(['absent', 'unknown']) }),
           ])
-          .safeParse(await callFixtureTool(config.fixtureUrl, 'readback', { intentId: `intent:${recordId}` }));
+          .safeParse(
+            await callFixtureTool(config.fixtureUrl, 'readback', {
+              intentId: `intent:${recordId}`,
+            }),
+          );
         return raw.success ? raw.data : { state: 'unknown' };
       } catch {
         return { state: 'unknown' };
       }
     },
 
-    async closeAgentOperation(input: CloseAgentOperationInput): Promise<'closed' | 'conflict' | 'unknown'> {
+    async closeAgentOperation(
+      input: CloseAgentOperationInput,
+    ): Promise<'closed' | 'conflict' | 'unknown'> {
       const executor = currentExecutor();
-      return createUsagePorts(config.fixtureUrl, input.taskId, executor).closeTask(input.reason);
+      return createUsagePorts(
+        config.fixtureUrl,
+        input.taskId,
+        executor,
+      ).closeTask(input.reason);
     },
   };
 }

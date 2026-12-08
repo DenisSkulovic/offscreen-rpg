@@ -936,13 +936,16 @@ test('early effect-id observation records Usage but leaves the step dispatched',
 });
 
 test('recoverStep treats settled-held and financial-unresolved rows as non-recoverable success', async () => {
-  assert.deepEqual(await recover({ status: 'failed', reason: 'settled-held' }), {
-    kind: 'terminal',
-    try: 2,
-    status: 'failed',
-    reason: 'settled-held',
-    usageSummary: null,
-  });
+  assert.deepEqual(
+    await recover({ status: 'failed', reason: 'settled-held' }),
+    {
+      kind: 'terminal',
+      try: 2,
+      status: 'failed',
+      reason: 'settled-held',
+      usageSummary: null,
+    },
+  );
   assert.deepEqual(
     await recover({
       status: 'unknown',

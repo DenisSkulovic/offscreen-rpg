@@ -184,8 +184,7 @@ export async function persistPreparedSkill(
         existing.tree as SkillVersionTree,
         skill.digest,
       );
-      if (!intact)
-        return { status: 'refused', code: 'integrity-mismatch' };
+      if (!intact) return { status: 'refused', code: 'integrity-mismatch' };
       return {
         status: 'published',
         skillVersionId: existing.id,

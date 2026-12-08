@@ -14,7 +14,11 @@ import {
 import { financeTransaction } from '@offscreen/usage/composition';
 import type { LaunchDeps, LaunchResult } from '../../src/commands/launch.js';
 import { launchStory } from '../../src/commands/launch.js';
-import { quoteLaunch, selectionDigest, type LaunchSelection } from '../../src/commands/quotes.js';
+import {
+  quoteLaunch,
+  selectionDigest,
+  type LaunchSelection,
+} from '../../src/commands/quotes.js';
 import {
   composeStoryPlayAuthority,
   storyLiveAuthorizationSchema,
@@ -82,7 +86,11 @@ export const LIVE_ROUTE: WriterRouteConfiguration = {
   maxInputTokensPerStep: 128_000,
   maxOutputTokensPerStep: 8192,
   maxPhysicalDispatches: 4,
-  capMicrousd: { initialization: '500000', opening: '500000', continuation: '500000' },
+  capMicrousd: {
+    initialization: '500000',
+    opening: '500000',
+    continuation: '500000',
+  },
 };
 export const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
 
@@ -112,7 +120,10 @@ const open = (url: string, max: number): Database =>
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
-async function createRole(admin: Client, tables: readonly string[]): Promise<void> {
+async function createRole(
+  admin: Client,
+  tables: readonly string[],
+): Promise<void> {
   const mirrored = await admin.query<{ grant: string }>(
     `select format('grant %s on table public.%I to ${ROLE}', privilege_type, table_name) as "grant"
        from information_schema.role_table_grants
@@ -151,7 +162,10 @@ export interface LiveActivateHarness {
   readonly laneId: string;
   readonly release: Awaited<ReturnType<typeof bell>>['release'];
   readonly errors: string[];
-  rows<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>;
+  rows<T = Record<string, unknown>>(
+    text: string,
+    params?: unknown[],
+  ): Promise<T[]>;
   counts(): Promise<Record<string, number>>;
   player(allowanceMicrousd?: string): Promise<Player>;
   quote(player: Player, selection?: Partial<LaunchSelection>): Promise<Quoted>;
@@ -386,7 +400,10 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
     ): LaunchDeps => {
       assert.equal(quoted.selection.kind, 'custom');
       const digest = selectionDigest(
-        quoted.selection as Extract<typeof quoted.selection, { kind: 'custom' }>,
+        quoted.selection as Extract<
+          typeof quoted.selection,
+          { kind: 'custom' }
+        >,
       );
       const auth =
         authorization ??
@@ -398,7 +415,8 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
           phaseMaxima: {
             initialization: {
               capMicrousd: LIVE_POLICY.initialization.capMicrousd,
-              maxPhysicalDispatches: LIVE_POLICY.initialization.maxPhysicalDispatches,
+              maxPhysicalDispatches:
+                LIVE_POLICY.initialization.maxPhysicalDispatches,
             },
             opening: {
               capMicrousd: LIVE_POLICY.opening.capMicrousd,

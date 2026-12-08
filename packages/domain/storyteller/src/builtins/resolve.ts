@@ -1,9 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
-import {
-  storytellerBuiltinRelease,
-  storytellerProfile,
-} from '../db/tables.js';
+import { storytellerBuiltinRelease, storytellerProfile } from '../db/tables.js';
 
 export interface BuiltinReleasePin {
   profileId: string;

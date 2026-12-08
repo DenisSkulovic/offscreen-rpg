@@ -1,9 +1,7 @@
 import { readdir, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { readSourceFile } from '../shared/source-files.js';
-import {
-  experienceDescriptorSchema,
-} from '../narrative-start/schema.js';
+import { experienceDescriptorSchema } from '../narrative-start/schema.js';
 import {
   validateNarrativeStart,
   type PreparedNarrativeStart,
@@ -22,9 +20,7 @@ import {
 export const maximumStarterDescriptorBytes = 64 * 1024;
 export const maximumStarterBodyBytes = 256 * 1024;
 
-export type PinResolution<T> =
-  | { status: 'ok'; value: T }
-  | { status: 'stale' };
+export type PinResolution<T> = { status: 'ok'; value: T } | { status: 'stale' };
 
 export interface TemplateSummary {
   key: string;
@@ -91,7 +87,10 @@ export async function readStarterRelease(
 
   const catalogue = templateCatalogueSchema.parse(
     parseJson(
-      await readBytes('templates/templates.json', maximumStarterDescriptorBytes),
+      await readBytes(
+        'templates/templates.json',
+        maximumStarterDescriptorBytes,
+      ),
       'templates/templates.json',
     ),
   );
@@ -141,7 +140,10 @@ export async function readStarterRelease(
       ...descriptor.documents.map((document) => document.path),
       descriptor.opening.file,
     ]) {
-      files.set(path, await readBytes(`${base}/${path}`, maximumStarterBodyBytes));
+      files.set(
+        path,
+        await readBytes(`${base}/${path}`, maximumStarterBodyBytes),
+      );
     }
     const prepared = validateNarrativeStart(descriptor, files);
     experienceListed.set(
