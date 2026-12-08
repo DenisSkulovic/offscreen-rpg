@@ -74,7 +74,7 @@ as a record.
 | Record | When | Fields |
 | --- | --- | --- |
 | `activity started` | before the Activity runs | `activity` |
-| `activity completed` | it returned | `activity`, `durationMs` |
+| `activity completed` | it returned | `activity`, `durationMs`, and what the result said (below) |
 | `activity cancelled` | it threw Temporal's `CancelledFailure` | `activity`, `durationMs` |
 | `activity failed` | it threw anything else | `activity`, `durationMs`, `failureCode` |
 
@@ -83,9 +83,30 @@ as a record.
 - `durationMs`: whole milliseconds from a monotonic clock.
 - `failureCode`: `story_play_authority_denied` or `story_play_activity_failed`.
 
+What a completed record adds, picked by name from the result:
+
+| `activity` | Fields |
+| --- | --- |
+| `bind` | `outcome`: `bound`, `refused` |
+| `closeFinance` | `outcome`: `sealed`, `published`, `held`, `failed_known`. With `held`, `reason`: `unsettled_attempt`, `open_incident`, `finance_not_cleared`, `unresolved_tool_effect` |
+| `publish` | `outcome`: `published`, `blocked`, `refused` |
+| `admitOpening` | `outcome`: `admitted`, `exists`, `blocked`, `not_due`, `refused` |
+| `reconcile` | the pass's `ReconcileReport` counts: `started`, `openingsAdmitted`, `holdsResolved`, `attemptsClosed`, `sealsPublished`, `executionsDeleted`, `failed` |
+| any other | nothing |
+
+No other part of a result is reported: no id, failure code, block or refusal reason. The
+`reconcile` Activity still returns nothing to its Workflow.
+
 **Completed is not success.** An Activity that returns a refusal or a held financial outcome
-completed; the record says nothing about money or publication. A cancellation that surfaces as
-some other error is recorded as failed. A callback that throws is ignored.
+completed; read `outcome` for what it decided. A cancellation that surfaces as some other error
+is recorded as failed. A callback that throws is ignored.
+
+**Limits.**
+
+- A hold that stays held is reported once, by the `closeFinance` that returned it; later
+  reconcile passes do not report it again. No record does not mean nothing is held.
+- A hold the reconciler classifies itself appears only in `attemptsClosed`, without its reason.
+- Records carry no attempt, story or execution identifier, so they cannot be tied to one attempt.
 
 ## Development inspection
 

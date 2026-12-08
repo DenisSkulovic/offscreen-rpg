@@ -84,7 +84,7 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
 | Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
 
-The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
 Two API warnings concern story play (`{service_name="game-api"} | severity_text="warn"`; neither carries a story, request or error field):
 
@@ -92,6 +92,23 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 | ----------- | ------- |
 | `story play attempt start failed; left to the reconciler` | The command was admitted, but the request could not start its Workflow. The Worker's reconciler retries; look for the Worker's `activity` records, and for `story play reconciliation of a row failed`. |
 | `redis connection error` | An API Redis connection failed. It repeats on every reconnect attempt, so count it as an outage in progress, not as separate faults. Live progress hints and previews may stop; reload to read the current state. |
+
+Held settlements and reconciliation, in Explore with Loki. **Not verified:** neither these queries against a running Loki nor delivery of the outcome, reason and count fields from a running Worker.
+
+```logql
+{service_name="game-worker"} |= "activity completed" | activity="closeFinance" | outcome="held"
+sum by (reason) (count_over_time({service_name="game-worker"} |= "activity completed" | activity="closeFinance" | outcome="held" [1h]))
+{service_name="game-worker"} |= "activity completed" | outcome=~"refused|blocked"
+{service_name="game-worker"} |= "activity completed" | activity="reconcile" | failed>0
+sum(sum_over_time({service_name="game-worker"} |= "activity completed" | activity="reconcile" | unwrap failed [1h]))
+{service_name="game-worker"} |~ "story play reconciliation of a row failed|activity failed"
+```
+
+- A hold is reported when `closeFinance` returns it. A hold that stays held is not reported again: reconcile counts only `holdsResolved`. No data therefore does not mean nothing is held.
+- A hold the reconciler classifies itself has no record or reason of its own; it is part of `attemptsClosed`, which mixes `held` with `failed_known`.
+- `failed` counts rows that threw in one pass; the same row can fail again in the next pass, so a sum is not a number of broken rows.
+- There is no per-attempt correlation yet: no record names the story or attempt. To investigate one, use the database or Temporal history.
+- A pass that cannot run at all is `activity failed` with `activity="reconcile"` and no counts.
 
 ## Stale, absent, zero and off
 

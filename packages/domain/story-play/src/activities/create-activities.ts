@@ -26,6 +26,7 @@ import { startAttempt } from '../execution/start.js';
 import {
   reconcile,
   type ReconcileDeps,
+  type ReconcileReport,
 } from '../execution/recovery/reconcile.js';
 import { recoverStep } from '../writing/steps/recover.js';
 import { releaseUnsentStep } from '../writing/steps/release.js';
@@ -46,6 +47,7 @@ import {
 } from '../writing/steps/generate-step.js';
 import type {
   ActivityReport,
+  CompletedDetail,
   StoryPlayActivities,
   ToolActivityInput,
   ToolActivityResult,
@@ -89,6 +91,48 @@ const OPERATIONS = {
   admitOpeningInTransaction,
   startAttempt,
   reconcile,
+};
+
+/** `reconcile` hands its report to the diagnostic below; the Workflow still receives nothing. */
+type Implementations = Omit<StoryPlayActivities, 'reconcile'> & {
+  reconcile(): Promise<ReconcileReport>;
+};
+
+type Result<N extends keyof Implementations> = Awaited<
+  ReturnType<Implementations[N]>
+>;
+
+/**
+ * The only parts of a result that are reported. Each field is picked by name, so a result's
+ * ids, free-text reasons and failure codes never reach a report.
+ */
+const COMPLETED_DETAIL: {
+  readonly [N in keyof Implementations]?: (
+    result: Result<N>,
+  ) => CompletedDetail;
+} = {
+  bind: (bound) => ({ outcome: bound.kind }),
+  closeFinance: (closed) => {
+    // A refused close is thrown by the Activity and so never gets here.
+    if (closed.kind === 'close_refused') return {};
+    if (closed.kind === 'held')
+      return { outcome: closed.kind, reason: closed.reason };
+    return { outcome: closed.kind };
+  },
+  publish: (published) =>
+    published.kind === 'not_committed' || published.kind === 'commit_unknown'
+      ? {}
+      : { outcome: published.kind },
+  admitOpening: (admitted) => ({ outcome: admitted.status }),
+  reconcile: (pass) => ({
+    started: pass.started,
+    openingsAdmitted: pass.openingsAdmitted,
+    holdsResolved: pass.holdsResolved,
+    attemptsClosed: pass.attemptsClosed,
+    sealsPublished: pass.sealsPublished,
+    executionsDeleted: pass.executionsDeleted,
+    failed: pass.failed,
+  }),
 };
 
 /** Composed writers kept in this process. Only a cache: each tool call brings its read state. */
@@ -196,7 +240,7 @@ export function createActivities(
     return { outcome, observations: writer.tracker.snapshot() };
   }
 
-  const activities: StoryPlayActivities = {
+  const activities: Implementations = {
     async bind({ attemptId }) {
       const { run } = runtime();
       const bound = committed(
@@ -388,9 +432,7 @@ export function createActivities(
       return result;
     },
 
-    async reconcile() {
-      await ops.reconcile(deps);
-    },
+    reconcile: () => ops.reconcile(deps),
   };
 
   const report = (entry: ActivityReport): void => {
@@ -398,6 +440,18 @@ export function createActivities(
       deps.reportActivity?.(entry);
     } catch {
       // Diagnostics never change what the Activity does.
+    }
+  };
+
+  /** A result that cannot be read reports no detail; the Activity is unaffected. */
+  const detailOf = (
+    activity: keyof StoryPlayActivities,
+    result: unknown,
+  ): CompletedDetail => {
+    try {
+      return COMPLETED_DETAIL[activity]?.(result as never) ?? {};
+    } catch {
+      return {};
     }
   };
 
@@ -412,8 +466,13 @@ export function createActivities(
           report({ activity, event: 'started' });
           try {
             const result = await run(input);
-            report({ activity, event: 'completed', durationMs: durationMs() });
-            return result;
+            report({
+              activity,
+              event: 'completed',
+              durationMs: durationMs(),
+              ...detailOf(activity, result),
+            });
+            return activity === 'reconcile' ? undefined : result;
           } catch (error) {
             const failure = sanitized(error);
             report(

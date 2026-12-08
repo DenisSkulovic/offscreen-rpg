@@ -44,6 +44,35 @@ const activityNames = [
 ].map((m) => m[1]);
 const failureCodes = quoted(only(types, /type ActivityFailureCode =([^;]*);/));
 
+const heldReasons = quoted(
+  only(
+    read('packages/domain/story-play/src/writing/attempts/close.ts'),
+    /type HeldReason =([^;]*);/,
+  ),
+);
+const reconcileSource = read(
+  'packages/domain/story-play/src/execution/recovery/reconcile.ts',
+);
+const counters = [
+  ...only(
+    reconcileSource,
+    /interface ReconcileReport \{([\s\S]*?)\n\}/,
+  ).matchAll(/readonly (\w+): number;/g),
+].map((m) => m[1]);
+const batch = Number(
+  only(
+    read('packages/domain/story-play/src/execution/recovery/queries.ts'),
+    /RECONCILE_BATCH = (\d+);/,
+  ),
+);
+/** The words each Activity may report as its outcome. */
+const OUTCOMES = {
+  bind: ['bound', 'refused'],
+  closeFinance: ['sealed', 'published', 'held', 'failed_known'],
+  publish: ['published', 'blocked', 'refused'],
+  admitOpening: ['admitted', 'exists', 'blocked', 'not_due', 'refused'],
+};
+
 const refusals = [
   ...only(
     read('apps/api/src/http/refusal-codes.ts'),
@@ -270,7 +299,8 @@ test('only the listed attributes survive each message', () => {
     'keep_keys(log.attributes, ["port"]) where log.body == "api listening"',
     'keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"',
     'keep_keys(log.attributes, ["activity"]) where log.body == "activity started"',
-    'keep_keys(log.attributes, ["activity", "durationMs"]) where (log.body == "activity completed" or log.body == "activity cancelled")',
+    `keep_keys(log.attributes, ${JSON.stringify(['activity', 'durationMs', 'outcome', 'reason', ...counters]).replaceAll(',', ', ')}) where log.body == "activity completed"`,
+    'keep_keys(log.attributes, ["activity", "durationMs"]) where log.body == "activity cancelled"',
     'keep_keys(log.attributes, ["activity", "durationMs", "failureCode"]) where log.body == "activity failed"',
   ]);
   // Everything else, including every worker lifecycle and role message, keeps nothing.
@@ -289,6 +319,74 @@ test('only the listed attributes survive each message', () => {
     ],
     ['worker failed', 'worker diagnostic', ...roleMessages, 'nest error'],
   );
+});
+
+const deletes = (key) =>
+  statements.filter((line) =>
+    line.startsWith(`delete_key(log.attributes, "${key}") where `),
+  );
+const present = (key) =>
+  `delete_key(log.attributes, "${key}") where log.attributes["${key}"] != nil and `;
+
+test('an outcome survives only on the Activity that can report it', () => {
+  const [byActivity, ...byValue] = deletes('outcome');
+  assert.ok(
+    byActivity.startsWith(
+      `${present('outcome')}(not IsString(log.attributes["outcome"]) or `,
+    ),
+  );
+  admitsExactly(patterns(byActivity)[0], Object.keys(OUTCOMES), [
+    'abandon',
+    'reconcile',
+    'generateStep',
+  ]);
+  const every = [...new Set(Object.values(OUTCOMES).flat())];
+  assert.equal(byValue.length, Object.keys(OUTCOMES).length);
+  for (const [activity, outcomes] of Object.entries(OUTCOMES)) {
+    const line = entry(
+      byValue,
+      `${present('outcome')}log.attributes["activity"] == "${activity}" and not IsMatch(`,
+    );
+    admitsExactly(patterns(line)[0], outcomes, [
+      ...every.filter((word) => !outcomes.includes(word)),
+      'close_refused',
+      'commit_unknown',
+      'secret-canary',
+    ]);
+  }
+});
+
+test('a reason survives only on a held close, as one of the four', () => {
+  assert.equal(heldReasons.length, 4);
+  const [line, ...others] = deletes('reason');
+  assert.equal(others.length, 0);
+  assert.ok(
+    line.startsWith(
+      `${present('reason')}(log.attributes["activity"] != "closeFinance" or log.attributes["outcome"] != "held" or not IsString(log.attributes["reason"]) or not IsMatch(`,
+    ),
+  );
+  admitsExactly(patterns(line)[0], heldReasons, [
+    'content-erased',
+    'working_set_missing',
+    'secret-canary',
+  ]);
+  // The outcome it depends on is validated first.
+  assert.ok(
+    statements.indexOf(line) > statements.indexOf(deletes('outcome').at(-1)),
+  );
+});
+
+test('reconcile counts survive only on reconcile, as integers in range', () => {
+  assert.equal(counters.length, 7);
+  // Five classes of at most one batch each: no count of one pass can exceed this.
+  const limit = 5 * batch;
+  assert.equal(limit, 250);
+  for (const name of counters) {
+    const key = `log.attributes["${name}"]`;
+    assert.deepEqual(deletes(name), [
+      `${present(name)}(log.attributes["activity"] != "reconcile" or not IsInt(${key}) or ${key} < 0 or ${key} > ${limit})`,
+    ]);
+  }
 });
 
 test('request exception keeps only a 5xx status and a 5xx refusal code', () => {
@@ -320,9 +418,9 @@ test('request exception keeps only a 5xx status and a 5xx refusal code', () => {
   assert.ok(
     statements.every(
       (line) =>
-        !/^set\(log\.attributes\["(status|code|activity|durationMs|failureCode)"/.test(
-          line,
-        ),
+        !new RegExp(
+          `^set\\(log\\.attributes\\["(status|code|activity|durationMs|failureCode|outcome|reason|${counters.join('|')})"`,
+        ).test(line),
     ),
   );
 });
