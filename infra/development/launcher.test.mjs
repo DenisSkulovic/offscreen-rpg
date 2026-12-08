@@ -20,7 +20,7 @@ import { createServer as createTcp } from 'node:net';
 import { tmpdir } from 'node:os';
 import process from 'node:process';
 import { dirname, join } from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { setupHost, setupService } from './config.mjs';
@@ -1770,8 +1770,19 @@ const APPS = [
   ['api-start', (log) => mainKeys(log, 'API-MAIN')],
   ['web', (log) => keysOf(log, 'pnpm exec next')],
 ];
-const DIAGNOSTIC =
-  'dev: observability export is off (optional telemetry was not admitted); starting without it\n';
+const REASON = {
+  childFailed: 'projection child failed',
+  invalid: 'invalid projection',
+  timedOut: 'projection timed out',
+  forceTerminated: 'projection force-terminated',
+};
+
+function diagnostic(reason) {
+  if (!reason) {
+    return 'dev: observability export is off (optional telemetry was not admitted); starting without it\n';
+  }
+  return `dev: observability export is off (optional telemetry was not admitted: ${reason}); starting without it\n`;
+}
 
 /** Launches one application with scripted custody and a private TMPDIR that must be left empty. */
 async function appRun(action, answers) {
@@ -1792,9 +1803,9 @@ async function appRun(action, answers) {
   };
 }
 
-function assertDisabled(result, keys, name) {
+function assertDisabled(result, keys, name, reason) {
   assert.equal(result.status, 0, `${name}: ${result.stderr}`);
-  assert.equal(result.stderr, DIAGNOSTIC, name);
+  assert.equal(result.stderr, diagnostic(reason), name);
   assert.equal(result.stdout, '', name);
   const got = keys(result.log);
   for (const key of [...TELEMETRY, 'OTEL_EXPORTER_OTLP_HEADERS'])
@@ -1825,7 +1836,7 @@ test('without any observability configuration the applications start with no opt
 test('a running owned Collector adds exactly six fields; its child sees no application secret', async () => {
   for (const [action, keys] of APPS) {
     const off = await appRun(action, [null]);
-    assertDisabled(off, keys, `${action}: refused`);
+    assertDisabled(off, keys, `${action}: refused`, REASON.invalid);
     const on = await appRun(action, [obsAnswer(all('running'))]);
     assert.equal(on.status, 0, on.stderr);
     assert.equal(on.stderr, '');
@@ -1873,12 +1884,17 @@ test('absent, stopped, foreign or invalid groups leave the base launch working w
       ['foreign', null],
       ['truncated', obsAnswer(all('running')).replace('ok\n', '')],
     ])
-      assertDisabled(await appRun(action, [answer]), keys, name);
+      assertDisabled(
+        await appRun(action, [answer]),
+        keys,
+        name,
+        REASON.invalid,
+      );
     const original = readFileSync(key);
     writeFileSync(key, 'broken');
     try {
       const result = await appRun(action, [obsAnswer(all('running'))]);
-      assertDisabled(result, keys, 'invalid identity');
+      assertDisabled(result, keys, 'invalid identity', REASON.invalid);
       assert.doesNotMatch(result.log, /custody/);
     } finally {
       writeFileSync(key, original);
@@ -1897,11 +1913,17 @@ test('a partial, altered, failed, oversized or stalled projection is discarded w
 import { fileURLToPath } from 'node:url';
 const fixture = ${JSON.stringify(fixture)};
 if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
-  const { text, status, stall } = JSON.parse(readFileSync(fixture));
+  const payload = JSON.parse(readFileSync(fixture));
+  const { text, stall, ignoreTerm, exitCode } = payload;
   writeFileSync(fixture + '.mode', (fstatSync(1).mode & 0o777).toString(8));
   process.stdout.write(text);
   if (stall) setInterval(() => {}, 1000);
-  else process.exitCode = status;
+  else if (ignoreTerm) {
+    process.on('SIGTERM', () => {});
+    setInterval(() => {}, 1000);
+  }
+  else if (exitCode) process.exit(Number(exitCode));
+  else process.exit(0);
 } else {
   process.argv[1] = fileURLToPath(new URL('./config-real.mjs', import.meta.url));
   await import('./config-real.mjs');
@@ -1922,7 +1944,9 @@ if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
       [...entries, 'OFFSCREEN_CONFIG_OK'].map((e) => `${e}\0`).join('');
     const swap = (i, value) => fields.map((e, j) => (i === j ? value : e));
     const launch = (reply) => {
-      writeFileSync(fixture, JSON.stringify({ status: 0, ...reply }));
+      const encoded = JSON.stringify(reply);
+      writeFileSync(fixture, encoded);
+      assert.equal(readFileSync(fixture, 'utf8'), encoded);
       return appRun('api-start', [obsAnswer(all('running'))]);
     };
     const umask = process.umask(0o022);
@@ -1932,6 +1956,7 @@ if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
     assert.equal(readFileSync(`${fixture}.mode`, 'utf8'), '600');
     assert.equal(accepted.stderr, '');
     assert.ok(mainKeys(accepted.log, 'API-MAIN').has('OTEL_SDK_DISABLED'));
+    const projectionReason = () => REASON.invalid;
     for (const [name, reply] of Object.entries({
       empty: { text: '' },
       partial: { text: frame(fields.slice(1)) },
@@ -1948,15 +1973,72 @@ if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
       'foreign path': {
         text: frame(swap(5, 'OTEL_EXPORTER_OTLP_CLIENT_KEY=/tmp/client.key')),
       },
-      'nonzero after a good sentinel': { text: frame(fields), status: 1 },
       oversized: { text: `${frame(fields)}${'x'.repeat(20000)}` },
-      stalled: { text: frame(fields), stall: true },
-    }))
-      assertDisabled(
-        await launch(reply),
-        (log) => mainKeys(log, 'API-MAIN'),
-        name,
-      );
+    })) {
+      const result = await launch(reply);
+      assertDisabled(result, (log) => mainKeys(log, 'API-MAIN'), name, projectionReason(name));
+    }
+    writeFileSync(
+      fixture,
+      JSON.stringify({ text: frame(fields), exitCode: 1 }),
+    );
+    writeFileSync(join(bin, 'custody.json'), JSON.stringify([obsAnswer(all('running'))]));
+    const capOut = join(bin, 'capture.out');
+    const childExit = spawnSync(
+      'bash',
+      [
+        '-c',
+        `set +e; ( umask 077; ulimit -f 16; exec timeout --signal=TERM --kill-after=1s 9s bash ${JSON.stringify(join(tree, 'scripts/dev.sh'))} observability-client ) </dev/null >${JSON.stringify(capOut)} 2>/dev/null; printf '%s' $?`,
+      ],
+      {
+        env: {
+          PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+          HOME: tree,
+          OFFSCREEN_DEV_CLEAN: '1',
+        },
+      },
+    );
+    assert.equal(childExit.stdout.toString(), '1', childExit.stderr.toString());
+    writeFileSync(
+      fixture,
+      JSON.stringify({ text: frame(fields), stall: true }),
+    );
+    writeFileSync(join(bin, 'custody.json'), JSON.stringify([obsAnswer(all('running'))]));
+    const stallExit = spawnSync(
+      'bash',
+      [
+        '-c',
+        `set +e; ( umask 077; ulimit -f 16; exec timeout --signal=TERM --kill-after=1s 9s bash ${JSON.stringify(join(tree, 'scripts/dev.sh'))} observability-client ) </dev/null >${JSON.stringify(capOut)} 2>/dev/null; printf '%s' $?`,
+      ],
+      {
+        env: {
+          PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+          HOME: tree,
+          OFFSCREEN_DEV_CLEAN: '1',
+        },
+      },
+    );
+    assert.equal(stallExit.stdout.toString(), '124', stallExit.stderr.toString());
+    writeFileSync(
+      fixture,
+      JSON.stringify({ text: frame(fields), ignoreTerm: true }),
+    );
+    writeFileSync(join(bin, 'custody.json'), JSON.stringify([obsAnswer(all('running'))]));
+    const termExit = spawnSync(
+      'bash',
+      [
+        '-c',
+        `set +e; ( umask 077; ulimit -f 16; exec timeout --signal=TERM --kill-after=1s 9s bash ${JSON.stringify(join(tree, 'scripts/dev.sh'))} observability-client ) </dev/null >${JSON.stringify(capOut)} 2>/dev/null; printf '%s' $?`,
+      ],
+      {
+        env: {
+          PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+          HOME: tree,
+          OFFSCREEN_DEV_CLEAN: '1',
+        },
+      },
+    );
+    assert.equal(termExit.stdout.toString(), '137', termExit.stderr.toString());
   } finally {
     rmSync(fixture, { force: true });
     rmSync(`${fixture}.mode`, { force: true });

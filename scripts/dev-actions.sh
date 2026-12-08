@@ -382,6 +382,7 @@ observability_action() {
 # failure leaves export off and never stops the application.
 OBS_PROJECTION=()
 OBS_SCRATCH=''
+OBS_CAPTURE_REASON=''
 
 observability_scratch_remove() {
   [ -n "$OBS_SCRATCH" ] || return 0
@@ -391,18 +392,36 @@ observability_scratch_remove() {
 }
 
 # Runs in a condition context (no errexit): every step returns explicitly.
+observability_capture_fail() {
+  OBS_CAPTURE_REASON="$1"
+  return 1
+}
+
+# Runs in a condition context (no errexit): every step returns explicitly.
 observability_capture() {
-  local file port dir entries=() want found entry expected=()
+  local file port dir entries=() want found entry expected=() capture_status=0
+  OBS_CAPTURE_REASON=''
   OBS_SCRATCH="$(mktemp -d 2>/dev/null)" || return 1
   file="$OBS_SCRATCH/projection"
   (umask 077; : >"$file") || return 1
   # dev.sh re-scrubs the environment. The child writes to a file capped at 16 KiB, never to a pipe.
+  set +e
   (
     umask 077
     ulimit -f 16
     exec timeout --signal=TERM --kill-after=1s 9s bash "$ROOT/scripts/dev.sh" observability-client
-  ) </dev/null >"$file" 2>/dev/null || return 1
-  port="$(load_role observabilityPorts && printf '%s' "$OTLP_PORT")" 2>/dev/null || return 1
+  ) </dev/null >"$file" 2>/dev/null
+  capture_status=$?
+  set -e
+  if [ "$capture_status" -ne 0 ]; then
+    case "$capture_status" in
+      124|143) observability_capture_fail 'projection timed out' && return 1 ;;
+      137) observability_capture_fail 'projection force-terminated' && return 1 ;;
+      *) observability_capture_fail 'projection child failed' && return 1 ;;
+    esac
+  fi
+  port="$(load_role observabilityPorts && printf '%s' "$OTLP_PORT")" 2>/dev/null \
+    || { observability_capture_fail 'invalid projection'; return 1; }
   dir="$ROOT/.offscreen-dev-runtime/observability"
   expected=(
     OTEL_SDK_DISABLED=false
@@ -412,16 +431,28 @@ observability_capture() {
     "OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE=$dir/client.crt"
     "OTEL_EXPORTER_OTLP_CLIENT_KEY=$dir/client.key"
   )
-  mapfile -d '' -t entries <"$file" || return 1
-  [ "${#entries[@]}" -eq 7 ] && [ "${entries[6]}" = OFFSCREEN_CONFIG_OK ] || return 1
+  mapfile -d '' -t entries <"$file" || {
+    observability_capture_fail 'invalid projection'
+    return 1
+  }
+  [ "${#entries[@]}" -eq 7 ] && [ "${entries[6]}" = OFFSCREEN_CONFIG_OK ] || {
+    observability_capture_fail 'invalid projection'
+    return 1
+  }
   # Byte equality rejects an unterminated last field.
-  printf '%s\0' "${entries[@]}" | cmp -s - "$file" || return 1
+  printf '%s\0' "${entries[@]}" | cmp -s - "$file" || {
+    observability_capture_fail 'invalid projection'
+    return 1
+  }
   unset 'entries[6]'
   # Six entries containing each of six distinct literals once: nothing extra, duplicate or altered.
   for want in "${expected[@]}"; do
     found=0
     for entry in "${entries[@]}"; do [ "$entry" != "$want" ] || found=$((found + 1)); done
-    [ "$found" -eq 1 ] || return 1
+    [ "$found" -eq 1 ] || {
+      observability_capture_fail 'invalid projection'
+      return 1
+    }
   done
   OBS_PROJECTION=("${entries[@]}")
 }
@@ -434,8 +465,13 @@ observability_projection() {
   done
   [ "$selected" -eq 1 ] || return 0
   trap observability_scratch_remove EXIT
-  observability_capture \
-    || echo "dev: observability export is off (optional telemetry was not admitted); starting without it" >&2
+  observability_capture || {
+    if [ -n "$OBS_CAPTURE_REASON" ]; then
+      echo "dev: observability export is off (optional telemetry was not admitted: $OBS_CAPTURE_REASON); starting without it" >&2
+    else
+      echo "dev: observability export is off (optional telemetry was not admitted); starting without it" >&2
+    fi
+  }
   # Removed here: the final exec would never run the trap.
   observability_scratch_remove
   trap - EXIT
