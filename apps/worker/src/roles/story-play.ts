@@ -155,6 +155,7 @@ export async function createStoryPlayRole(
       log,
       policy: writerAdmissionPolicy(route),
       funding: config.funding,
+      liveAuthority: config.liveAuthority,
       invoker,
       ...(hints && {
         hints: { storyChanged: (storyId) => hints.publish(storyId) },

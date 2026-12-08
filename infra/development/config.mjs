@@ -88,6 +88,7 @@ const PLAY_KEYS = [
 ];
 const PLAY_MODES = new Set(['live', 'scripted']);
 const PLAY_ROUTE_FILE = '.env.play.route.json';
+const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
 const PLAY_PROVIDER_FILE = '.env.play.provider';
 const PLAY_PROVIDER_KEYS = ['MODELS_API_KEY'];
 const LIVE_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -483,6 +484,34 @@ function readPlayRoute(root, mode) {
   return readLiveRoute(root);
 }
 
+function readPlayAuthorization(root, mode) {
+  const path = join(root, PLAY_AUTHORIZATION_FILE);
+  const present = exists(path);
+  if (mode === 'scripted') {
+    if (present) {
+      throw new Error(
+        `${PLAY_AUTHORIZATION_FILE} is not permitted in scripted mode`,
+      );
+    }
+    return undefined;
+  }
+  if (!present) {
+    throw new Error(`${PLAY_AUTHORIZATION_FILE} is required for live mode`);
+  }
+  const label = PLAY_AUTHORIZATION_FILE;
+  let text;
+  try {
+    text = readPrivateFile(path, label);
+  } catch {
+    throw new Error(`${label} must be a readable private JSON file`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${label} must be valid JSON`);
+  }
+}
+
 /** Creates the story-play secrets once; the redis, temporal and objects services must be configured. */
 export function setupPlay(root, healthPort, transport) {
   if (!PLAY_MODES.has(transport))
@@ -542,6 +571,7 @@ function playShared(root) {
   const keys = readPrivateNamed(root, OBJECTS_FILE, [OBJECTS_KEYS]);
   const funding = mode === 'scripted' ? readFunding(root) : undefined;
   const route = readPlayRoute(root, mode);
+  const authorization = readPlayAuthorization(root, mode);
   return {
     play,
     mode,
@@ -566,6 +596,9 @@ function playShared(root) {
       ...(funding && {
         STORY_SYNTHETIC_FUNDING: 'enabled',
         STORY_SYNTHETIC_FUNDING_ACCOUNTS: funding.accountIds.join(','),
+      }),
+      ...(authorization !== undefined && {
+        STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization),
       }),
     },
   };

@@ -4,7 +4,7 @@ import { readStarterRelease } from '@offscreen/content-packages';
 import { S3ObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import {
-  readSyntheticFunding,
+  composeStoryPlayAuthority,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
 import { createHintPublisher } from '@offscreen/story-play/progress';
@@ -30,17 +30,26 @@ export async function createStoryRuntime(
   // Parsed first: a refused inspection setting stops startup with or without story settings.
   const inspection = readInspectionConfig(env);
   const previewUrl = readPreviewSubscriberUrl(env);
-  const funding = readSyntheticFunding(env);
   const config = readStoryConfig(env);
   if (!config) {
-    if (funding) {
-      throw new Error('Synthetic funding requires story settings');
+    if (env.STORY_LIVE_AUTHORIZATION?.trim() || env.STORY_SYNTHETIC_FUNDING) {
+      throw new Error('Story funding requires story settings');
     }
     return {};
   }
   const release = await readStarterRelease(config.starterContentDir);
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
   const policy = writerAdmissionPolicy(config.writerRoute);
+  let funding;
+  let liveAuthority;
+  try {
+    ({ funding, liveAuthority } = composeStoryPlayAuthority(env, policy));
+  } catch (error) {
+    throw new Error((error as Error).message);
+  }
+  if (config.writerRoute.transport === 'live' && liveAuthority === undefined) {
+    throw new Error('Live writer route requires STORY_LIVE_AUTHORIZATION');
+  }
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
     config.objectStorage;
@@ -85,7 +94,7 @@ export async function createStoryRuntime(
     subscriber,
     previewSubscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
-    writer: { policy, funding },
+    writer: { policy, funding, liveAuthority },
     inspection,
     execution: { client, taskQueue },
     close: () =>

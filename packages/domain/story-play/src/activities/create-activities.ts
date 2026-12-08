@@ -240,6 +240,7 @@ export function createActivities(
             invoker: deps.invoker,
             policy: deps.policy,
             funding: deps.funding,
+            liveAuthority: deps.liveAuthority,
             custody: deps.custody,
             preview: deps.preview,
           },

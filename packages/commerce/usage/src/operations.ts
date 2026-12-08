@@ -48,9 +48,18 @@ import {
 import { requireRun, type RunRef } from './composition/run.js';
 import { usageAttempt, usageObservation, usageOperation } from './db/tables.js';
 import {
+  checkLivePermissionAdmission,
+  associationFromOperationRow,
+  associationsEqual,
+  livePermissionColumns,
+} from './live-permission.js';
+import {
+  admissionDigest,
   admissionSchema,
   attemptBindingSchema,
   canonicalDigest,
+  livePermissionAssociationOf,
+  livePermissionAssociationSchema,
   evidenceSchema,
   operationInspectionSchema,
   operationLocatorSchema,
@@ -99,6 +108,7 @@ export const currentAdmissionSchema = z.strictObject({
   modelId: textId,
   priceDigest: digestSchema,
   scopeRevisions: z.array(scopeRevisionSchema).max(100),
+  livePermissionAssociation: livePermissionAssociationSchema.optional(),
   /** Latest instant at which the underlying authority is still valid. */
   validUntil: z.iso.datetime(),
   evidenceDigest: digestSchema,
@@ -169,7 +179,14 @@ export type DenyReason =
   | 'dispatch_limit'
   | 'not_owner'
   | 'run_unbound'
-  | 'run_mismatch';
+  | 'run_mismatch'
+  | 'live_permission_association_required'
+  | 'live_permission_association_forbidden'
+  | 'live_permission_association_mismatch'
+  | 'live_permission_consumed'
+  | 'live_permission_opening_consumed'
+  | 'live_permission_opening_unavailable'
+  | 'live_permission_initialization_uncleared';
 
 interface Refusal {
   readonly status: 'denied';
@@ -250,6 +267,8 @@ function admissionOf(row: OperationRow): Admission | undefined {
     .max(100)
     .safeParse(row.scopeRevisions);
   if (!binding.success || !vector.success) return undefined;
+  const rowAssociation = associationFromOperationRow(row);
+  if (rowAssociation === 'corrupt') return undefined;
   const parsed = admissionSchema.safeParse({
     version: 1,
     taskNamespace: row.taskNamespace,
@@ -271,9 +290,16 @@ function admissionOf(row: OperationRow): Admission | undefined {
     capMicrousd: row.capMicrousd.toString(),
     maxPhysicalDispatches: row.maxPhysicalDispatches,
     expiresAt: toIso(row.expiresAt),
+    ...(rowAssociation === undefined
+      ? {}
+      : {
+          livePermissionId: rowAssociation.livePermissionId,
+          livePermissionDigest: rowAssociation.livePermissionDigest,
+          liveMissionKey: rowAssociation.liveMissionKey,
+        }),
   });
   if (!parsed.success) return undefined;
-  return canonicalDigest(parsed.data) === row.admissionDigest
+  return admissionDigest(parsed.data) === row.admissionDigest
     ? parsed.data
     : undefined;
 }
@@ -342,6 +368,14 @@ async function checkAuthority(
   }
   if (Date.parse(current.validUntil) < Date.parse(wanted.expiresAt)) {
     return { ok: false, reason: 'authority_expired' };
+  }
+  if (
+    !associationsEqual(
+      current.livePermissionAssociation,
+      livePermissionAssociationOf(admission),
+    )
+  ) {
+    return { ok: false, reason: 'authority_drift' };
   }
   return { ok: true, current };
 }
@@ -539,7 +573,7 @@ export function parseOpen(input: Admission): ParsedOpen | Refusal {
   const admission: Admission = { ...parsed.data, expiresAt };
   return {
     admission,
-    admissionDigest: canonicalDigest(admission),
+    admissionDigest: admissionDigest(admission),
     operationId: randomUUID(),
   };
 }
@@ -598,6 +632,17 @@ export async function openIn(
   );
   if ('refusal' in rules) return denied(rules.refusal);
 
+  const permission = await checkLivePermissionAdmission(tx, fin, admission, {
+    transport: authority.current.transport,
+    ...(authority.current.livePermissionAssociation === undefined
+      ? {}
+      : {
+          livePermissionAssociation:
+            authority.current.livePermissionAssociation,
+        }),
+  });
+  if (permission !== undefined) return denied(permission);
+
   await tx.insert(usageOperation).values({
     id: operationId,
     taskNamespace: admission.taskNamespace,
@@ -623,6 +668,7 @@ export async function openIn(
     maxPhysicalDispatches: admission.maxPhysicalDispatches,
     expiresAt: admission.expiresAt,
     createdAt: now,
+    ...livePermissionColumns(admission),
   });
   return { status: 'opened', operationId };
 }

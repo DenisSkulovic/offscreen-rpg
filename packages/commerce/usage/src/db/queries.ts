@@ -104,6 +104,48 @@ export async function findOperationById(
   return row;
 }
 
+export async function findOperationsByLivePermissionId(
+  tx: Tx,
+  livePermissionId: string,
+): Promise<OperationRow[]> {
+  return tx
+    .select()
+    .from(usageOperation)
+    .where(eq(usageOperation.livePermissionId, livePermissionId));
+}
+
+export async function findInitializationByLivePermissionId(
+  tx: Tx,
+  livePermissionId: string,
+): Promise<OperationRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageOperation)
+    .where(
+      and(
+        eq(usageOperation.livePermissionId, livePermissionId),
+        eq(usageOperation.purpose, 'initialization'),
+      ),
+    );
+  return row;
+}
+
+export async function findOpeningByLivePermissionId(
+  tx: Tx,
+  livePermissionId: string,
+): Promise<OperationRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageOperation)
+    .where(
+      and(
+        eq(usageOperation.livePermissionId, livePermissionId),
+        eq(usageOperation.purpose, 'opening'),
+      ),
+    );
+  return row;
+}
+
 export async function findLane(
   tx: Tx,
   laneId: string,

@@ -19,12 +19,20 @@ import {
   readOpeningHold,
   slotTaken,
 } from './eligibility.js';
-import { openingAfter } from './records.js';
+import {
+  isLiveAuthority,
+  liveBindingFromInitializationOperation,
+} from './live-binding.js';
+import { openAttemptOperation } from './funding.js';
 import { createFundedAdmission } from './run-command.js';
+import { insertFundedAttempt, openingAfter, persistAdmission } from './records.js';
+import { admissionCompositionDigest } from '../writing/composition-digest.js';
+import { randomUUID } from 'node:crypto';
 import { requireReadCommitted } from './transaction.js';
 import { canonicalIntentJson, type JsonValue } from './intent.js';
 import { currentTerms, readConsent, type QuotedConsent } from './consent.js';
-import { AdmissionRefused } from './refusals.js';
+import { AdmissionRefused, refuse } from './refusals.js';
+import { readCaptureForAdmission } from '@offscreen/stories';
 
 /** The Begin consent lasts as long as the initialization attempt's deadline. */
 const CONSENT_HOURS = 24;
@@ -184,26 +192,75 @@ export async function admitOpeningInTransaction(
   const unfunded = () =>
     blockOpening(tx, storyId, initializationAdmissionId, 'funding_unavailable');
   if (payer.status === 'denied') return unfunded();
+  const intent = canonicalIntentJson({
+    v: 1,
+    kind: 'opening-advance',
+    actor: actorId,
+    storyId,
+    initializationAdmissionId,
+    consent: consent as JsonValue,
+  });
   try {
-    const admitted = await createFundedAdmission(
-      deps,
-      {
-        tx,
-        fin,
-        actorId,
-        accountId: payer.accountId,
-        memberId: participant.memberId,
-        intent: canonicalIntentJson({
-          v: 1,
-          kind: 'opening-advance',
-          actor: actorId,
-          storyId,
-          initializationAdmissionId,
-          consent: consent as JsonValue,
-        }),
-      },
-      { storyId, admission: openingAfter(head) },
-    );
+    const admitted = isLiveAuthority(deps)
+      ? await (async () => {
+          const [initAttempt] = await tx
+            .select({
+              usageOperationId: storyPlayAttempt.usageOperationId,
+            })
+            .from(storyPlayAttempt)
+            .where(eq(storyPlayAttempt.id, beginAttemptId));
+          if (!initAttempt?.usageOperationId) {
+            return refuse('live_permission_missing');
+          }
+          const livePermission = await liveBindingFromInitializationOperation(
+            tx,
+            fin,
+            deps.liveAuthority,
+            initAttempt.usageOperationId,
+          );
+          const attemptId = randomUUID();
+          const usageOperationId = await openAttemptOperation(tx, fin, deps, {
+            purpose: 'opening',
+            affordable: ['opening'],
+            attemptId,
+            actorId,
+            accountId: payer.accountId,
+            storyId,
+            livePermission,
+          });
+          const capture = await readCaptureForAdmission(tx, storyId);
+          const admissionId = await persistAdmission(tx, {
+            storyId,
+            admission: openingAfter(head),
+            memberId: participant.memberId,
+            configurationRevision: capture.configurationRevision,
+            intent,
+            compositionDigest: admissionCompositionDigest(
+              deps.policy,
+              'opening',
+              capture,
+            ),
+          });
+          await insertFundedAttempt(tx, {
+            attemptId,
+            admissionId,
+            ordinal: 1,
+            usageOperationId,
+          });
+          return { admissionId, attemptId };
+        })()
+      : await createFundedAdmission(
+          deps,
+          {
+            tx,
+            fin,
+            actorId,
+            accountId: payer.accountId,
+            memberId: participant.memberId,
+            intent,
+          },
+          { storyId, admission: openingAfter(head) },
+        );
     return { status: 'admitted', storyId, ...admitted };
   } catch (error) {
     // A funding refusal is raised before the first Usage or Story Play write.

@@ -14,6 +14,7 @@ import { WRITER_PURPOSES, type WriterPurpose } from '../writing/policy.js';
 import { isRetryablePredecessor } from './eligibility.js';
 import { openAttemptOperation } from './funding.js';
 import { insertFundedAttempt } from './records.js';
+import { isLiveAuthority } from './live-binding.js';
 import { refuse } from './refusals.js';
 import {
   acceptStoryCommand,
@@ -151,6 +152,9 @@ export async function admitRetry(
 ): Promise<CommandResult> {
   const parsed = retryInputSchema.safeParse(request);
   if (!parsed.success) return { status: 'refused', code: 'invalid_input' };
+  if (isLiveAuthority(deps)) {
+    return { status: 'refused', code: 'retry_not_eligible' };
+  }
   const { storyId, operationId, quoteToken, ...tuple } = parsed.data;
   return acceptStoryCommand(db, deps, {
     purpose: 'retry',
