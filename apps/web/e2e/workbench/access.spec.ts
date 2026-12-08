@@ -265,6 +265,8 @@ test('an older attempt stays selected, and the panels never remount the player s
   // Too narrow for columns: opening one panel closes the other.
   const wide = page.viewportSize() as { width: number; height: number };
   await page.setViewportSize({ width: 800, height: wide.height });
+  // The narrow layout has no separators. A press before it applies would open both.
+  await expect(page.getByRole('separator')).toHaveCount(0);
   await toggle(page, 'Documents').press('Enter');
   await expect(panel(page, 'Documents')).toBeVisible();
   await expect(panel(page, 'Agent execution')).toHaveCount(0);
