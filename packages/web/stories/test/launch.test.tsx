@@ -432,6 +432,25 @@ describe('launch status', () => {
     expect(screen.getByText('Fish')).toBeInTheDocument();
   });
 
+  it('shows held initialization without claiming foundations are ready', async () => {
+    server.use(
+      http.get('*/api/stories/launches/:launchId', () =>
+        HttpResponse.json({
+          launchId: id(9),
+          storyId: id(3),
+          phase: 'held',
+          foundationReady: false,
+          firstPublicationId: null,
+          updatedAt: '2030-01-01T00:00:00.000Z',
+          actions: { checkStatus: true },
+        }),
+      ),
+    );
+    status();
+    await screen.findByText(/foundations is on hold/i);
+    expect(screen.queryByText(/Foundations ready/)).toBeNull();
+  });
+
   it('shows a held launch with only the offered action', async () => {
     server.use(
       http.get('*/api/stories/launches/:launchId', () =>

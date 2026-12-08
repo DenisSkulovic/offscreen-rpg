@@ -13,6 +13,13 @@ const LABELS: Record<LaunchViewDto['phase'], string> = {
   failed_known: 'This story could not be prepared.',
 };
 
+function statusLabel(view: LaunchViewDto): string {
+  if (view.phase === 'held' && !view.foundationReady) {
+    return "Establishing the story's foundations is on hold.";
+  }
+  return LABELS[view.phase];
+}
+
 /** Only the actions the server offers are rendered. */
 export function LaunchStatus({ view }: Readonly<{ view: LaunchViewDto }>) {
   const story = `/stories/${view.storyId}`;
@@ -20,7 +27,7 @@ export function LaunchStatus({ view }: Readonly<{ view: LaunchViewDto }>) {
   return (
     <section className="space-y-3">
       <p role="status" className="text-lg">
-        {LABELS[view.phase]}
+        {statusLabel(view)}
       </p>
       {openFirstScene ? (
         <Link className={PRIMARY_LINK} href={story}>

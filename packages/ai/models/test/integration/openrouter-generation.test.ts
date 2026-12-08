@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   lookupOpenRouterGeneration,
+  openRouterMetadataProviderMatchesRoute,
   OPENROUTER_GENERATION_ENDPOINT,
   parseOpenRouterGenerationBody,
   validateUsdDecimalLexeme,
@@ -11,15 +12,17 @@ import {
 const EXPECT = {
   generationId: 'gen-test-abc',
   modelId: 'openai/gpt-4o-mini',
-  providerId: 'OpenAI',
+  providerId: 'openai',
 } as const;
+
+const METADATA_PROVIDER_NAME = 'OpenAI';
 
 const okBody = (overrides: Record<string, unknown> = {}) =>
   JSON.stringify({
     data: {
       id: EXPECT.generationId,
       model: EXPECT.modelId,
-      provider_name: EXPECT.providerId,
+      provider_name: METADATA_PROVIDER_NAME,
       is_byok: false,
       native_tokens_prompt: 10,
       native_tokens_completion: 5,
@@ -88,10 +91,36 @@ test('refuses missing, malformed and truncated responses', async () => {
   );
 });
 
+test('matches verified openai route slug to OpenAI metadata name', () => {
+  assert.equal(openRouterMetadataProviderMatchesRoute('openai', 'OpenAI'), true);
+  assert.equal(openRouterMetadataProviderMatchesRoute('openai', 'openai'), false);
+  assert.equal(openRouterMetadataProviderMatchesRoute('openai', 'Anthropic'), false);
+  assert.equal(
+    openRouterMetadataProviderMatchesRoute('same-slug', 'same-slug'),
+    true,
+  );
+});
+
+test('preserves total_cost JSON numeric lexeme from qualified lookup', async () => {
+  const body = JSON.stringify({
+    data: {
+      id: EXPECT.generationId,
+      model: EXPECT.modelId,
+      provider_name: METADATA_PROVIDER_NAME,
+      is_byok: false,
+      total_cost: 0.00046365,
+    },
+  });
+  const result = await lookup(async () => new Response(body, { status: 200 }));
+  assert.equal(result.kind, 'ok');
+  if (result.kind === 'ok') assert.equal(result.totalCostLexeme, '0.00046365');
+});
+
 test('refuses wrong model, provider, id and BYOK', async () => {
   for (const body of [
     okBody({ model: 'other' }),
     okBody({ provider_name: 'Other' }),
+    okBody({ provider_name: 'openai' }),
     okBody({ id: 'gen-other' }),
     okBody({ is_byok: true }),
   ]) {
