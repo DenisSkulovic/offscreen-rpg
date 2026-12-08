@@ -5,7 +5,6 @@ import type { Database } from '@offscreen/db';
 import { financeTransaction } from '../../src/composition/finance.js';
 import { checkLivePermissionAdmission } from '../../src/live-permission.js';
 import { openOperation, type CurrentAdmission } from '../../src/operations.js';
-import { liveSpendingAuthorityReady } from '../../src/live-admission.js';
 import { livePermissionAssociationOf } from '../../src/schemas.js';
 import {
   admissionFor,
@@ -45,10 +44,6 @@ async function devEnv(t: {
   await p.grantSynthetic();
   return { p, op: p.open(FX_OPERATOR, 'fx-op', 3).db };
 }
-
-test('live spending authority is ready after LIVE-ACTIVATE-01 fence retirement', () => {
-  assert.equal(liveSpendingAuthorityReady(), true);
-});
 
 test('scripted open rejects a forbidden permission association', async (t) => {
   const { p, op } = await devEnv(t);

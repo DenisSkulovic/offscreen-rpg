@@ -5,7 +5,6 @@ import {
   type ScopeRef,
   type SelectorFacts,
 } from '../budgets.js';
-import { liveSpendingAuthorityReady } from '../live-admission.js';
 import { routeApprovalsSchema, type MoneyRule } from '../schemas.js';
 import {
   usageAccount,
@@ -379,7 +378,6 @@ export type LaneRefusal =
   | 'lane_not_live_enabled'
   | 'lane_transport_mismatch'
   | 'live_price_digest_mismatch'
-  | 'live_spending_authority_missing'
   | 'route_not_approved'
   | 'unresolved_effect'
   | 'unacknowledged_hold'
@@ -449,9 +447,6 @@ export function decideLane(
     facts.lastResumeRevision <= facts.maxHoldRevision
   ) {
     return 'resume_required';
-  }
-  if (facts.transport === 'live' && !liveSpendingAuthorityReady()) {
-    return 'live_spending_authority_missing';
   }
   return undefined;
 }

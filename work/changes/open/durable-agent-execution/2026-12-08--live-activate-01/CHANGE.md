@@ -15,12 +15,12 @@
 - Operator commands: `pnpm dev:play activate-live-lane`, `pnpm dev:play grant-mission-permission`
 - Independent sponsorship and permission expiry validation; short-lived permissions allowed
 - Disposable PostgreSQL 18 qualification via `scripts/run-live-activate-qualification.sh` (no owner DB)
-- Live spending fence retired in `live-admission.ts` on this branch pending review (not merged)
+- Temporary live spending fence removed (`live-admission.ts` deleted; permission and lane checks unchanged)
+- T1/T2 provider-free dispatch qualification (reserve, authorize, duplicate refusal, unresolved custody without supplier finality)
 
 ## Exclusions
 
 - Actual provider requests, positive allowance, owner database mutation
-- Joining `liveSpendingAuthorityReady()` production retirement (ChatGPT review gate)
 - Supplier finality / paid diagnostic readiness
 
 ## Proof

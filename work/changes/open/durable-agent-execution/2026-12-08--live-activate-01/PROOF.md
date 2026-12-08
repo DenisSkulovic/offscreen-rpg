@@ -18,11 +18,13 @@ Private receipts: `.env.play.live-bootstrap.json`, `.env.play.live-activation.js
 
 | Layer | Meaning | This Change |
 | --- | --- | --- |
-| Zero-allowance | Sponsored lifetime `0`; Story Play `insufficient_allowance`; API `REFUSAL_STATUS.insufficient_allowance` → HTTP 402 | PASS integrated qualification (below) |
-| Provider-free dispatch | Live transport admit binds `live_permission_id` on `usage_operation`; no `usage_attempt` until a physical send | PASS `funded admit…` case (supplier network not used) |
+| T0 admission | Sponsored lifetime `0` → `insufficient_allowance` / HTTP 402; funded begin binds `live_permission_*` on `usage_operation`; no `usage_attempt` until reserve | PASS Story Play integration (zero allowance, mismatch, concurrency, T0 row) |
+| T1/T2 dispatch | One deterministic reserve + `authorizeDispatch` through live `storyPlayTrustedContext`; bounded `boundMicrousd`; duplicate T2 `not_reserved`; `dispatch_committed` without final observation (supplier finality not qualified) | PASS Story Play integration (`T1/T2 provider-free dispatch…`) |
 | Paid diagnostic readiness | Real OpenRouter send + receipt finality | NOT RUN; not claimed |
 
 Short-lived permission refusal at launch surfaces as `authority_refused` because Usage `openIn` maps trusted-composer refusals to that deny reason; the composer still evaluates permission lifetime before open.
+
+Initialization clearance before opening reuse: Usage `live-permission.integration.ts` (`live_permission_opening_unavailable`).
 
 ## Native proof commands
 
@@ -34,33 +36,33 @@ bash scripts/run-live-activate-qualification.sh
 
 Disposable database: `infra/development/disposable-postgres-18.mjs` (`docker run postgres:18.7-trixie`).
 
-Supporting unit check (expiry cap independence):
+Supporting checks:
 
 ```bash
+pnpm --filter @offscreen/usage build
+pnpm --filter @offscreen/usage test -- build/test/unit/lane-transport.test.js
 pnpm --filter @offscreen/story-play build
 node --test --test-name-pattern='short-lived permission' \
   packages/domain/story-play/dist/test/unit/local-live-funding.test.js
 node --test infra/development/live-funding.test.mjs
 ```
 
-## Fence (T04)
+## Live authority (fence removed)
 
-`packages/commerce/usage/src/live-admission.ts` retires the fence on this branch (`liveSpendingAuthorityReady()` always `true`). No `USAGE_TEST_LIVE_FENCE_OPEN` or other env financial bypass in production source.
+The temporary `liveSpendingAuthorityReady()` gate and `live_spending_authority_missing` refusal are **deleted**. Live lanes are admitted when lane transport, mode, route approval and permission association checks pass. No `USAGE_TEST_LIVE_FENCE_OPEN` or other env financial bypass in production source.
 
 ## Qualification transcript (2026-12-08)
 
 ```
 === Usage live-bootstrap integration ===
-ℹ pass 3 / fail 0
+ℹ pass 2 / fail 0
 === Usage live-permission integration ===
-ℹ pass 3 / fail 0
+ℹ pass 2 / fail 0
 === Story Play live-activate qualification ===
-ℹ pass 7 / fail 0
+ℹ pass 8 / fail 0
 LIVE-ACTIVATE-01 qualification PASS
 ```
 
-Integrated cases: zero allowance without custody; HTTP 402 mapping; permission mismatch without consumption; short-lived permission refusal; concurrent single permission; initialization clearance (`live_permission_opening_unavailable` in Usage live-permission suite); funded live admit without `usage_attempt`; exact launch replay without second operation for the same permission.
-
 ## Candidate SHA
 
-Branch `change/live-activate-01` (tip tracks on GitHub). Qualification implementation commit: `fb9ee95dd5cbe29f72d0e53895fd64b04a54a92a`. Not merged to `main` until reviewed.
+Branch `change/live-activate-01` on GitHub (tip updated on push). Not merged to `main` until reviewed.
