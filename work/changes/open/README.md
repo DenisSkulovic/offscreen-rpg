@@ -54,6 +54,8 @@
 
 **GAME-OBS-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md), owner source join 2026-12-09; accepted candidate `7248589ca`. Log-derived HTTP and gameplay panels on the Overview dashboard; Grafana rendering, real application delivery and query cost NOT RUN.
 
+**DEV-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06a-typescript-sourcemaps/CHANGE.md), owner source join 2026-12-09; accepted candidate `d7cf7e6ea`. Node TypeScript source maps in dev/CI; API production image strips first-party dist maps.
+
 **DEV-05B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-05b-typescript-web/CHANGE.md), owner source join 2026-12-09; accepted candidate `4a3fdba22`. Shared web TypeScript preset and ten frontend production `tsconfig.json` migrations.
 
 **GAME-OBS-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06b-aborted-requests/CHANGE.md), owner source join 2026-12-09; accepted candidate `693693c06`. Aborted HTTP requests logged as `request aborted`; Loki query and Grafana panel NOT RUN.
