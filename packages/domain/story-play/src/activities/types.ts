@@ -65,6 +65,29 @@ export interface SkippedCall {
   readonly input: unknown;
 }
 
+export type ActivityFailureCode =
+  'story_play_authority_denied' | 'story_play_activity_failed';
+
+/**
+ * What a host may record about one Activity execution: names and numbers only, never input,
+ * result or error. `completed` means the Activity returned, which includes a refusal or a held
+ * outcome; it does not say the business operation succeeded.
+ */
+export type ActivityReport = {
+  readonly activity: keyof StoryPlayActivities;
+} & (
+  | { readonly event: 'started' }
+  | {
+      readonly event: 'completed' | 'cancelled';
+      readonly durationMs: number;
+    }
+  | {
+      readonly event: 'failed';
+      readonly durationMs: number;
+      readonly failureCode: ActivityFailureCode;
+    }
+);
+
 export interface StoryPlayActivities {
   bind(input: { readonly attemptId: string }): Promise<BoundMission>;
   /** Closes an attempt whose turn never started, bound to this Run or to none. */

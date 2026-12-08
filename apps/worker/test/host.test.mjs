@@ -68,3 +68,55 @@ test('a configuration refusal is printed locally and not logged', async (t) => {
   assert.deepEqual(stderr, [['Invalid Worker configuration: WORKER_ROLE']]);
   assert.doesNotMatch(JSON.stringify(records), /WORKER_ROLE/);
 });
+
+test('known role messages keep their text and nothing else is forwarded', async (t) => {
+  const known = [
+    'database connection error',
+    'redis error',
+    'redis connection error',
+    'story play opening start failed; left to the reconciler',
+    'story play reconciliation of a row failed',
+    'story play attempt start failed; left to the reconciler',
+  ];
+  const { records } = await host(t, async (log) => {
+    for (const message of known) log(message, new Error('secret-error'));
+    log('redis error: secret-suffix');
+  });
+  assert.deepEqual(levelsAndMessages(records.slice(1, -1)), [
+    ...known.map((message) => ['error', message]),
+    ['error', 'worker diagnostic'],
+  ]);
+  assert.doesNotMatch(JSON.stringify(records), /secret-/);
+});
+
+test('activity reports become records with their level and fields', async (t) => {
+  const failed = {
+    activity: 'publish',
+    durationMs: 3,
+    failureCode: 'story_play_activity_failed',
+  };
+  const { records } = await host(t, async (_log, reportActivity) => {
+    reportActivity({ activity: 'publish', event: 'started' });
+    reportActivity({ activity: 'publish', event: 'completed', durationMs: 1 });
+    reportActivity({ activity: 'publish', event: 'cancelled', durationMs: 2 });
+    reportActivity({ ...failed, event: 'failed' });
+  });
+  const written = records.slice(1, -1).map((record) => {
+    const kept = { ...record };
+    delete kept.service;
+    delete kept.time;
+    return kept;
+  });
+  const info = (msg, fields) => ({
+    level: 'info',
+    msg,
+    activity: 'publish',
+    ...fields,
+  });
+  assert.deepEqual(written, [
+    info('activity started'),
+    info('activity completed', { durationMs: 1 }),
+    info('activity cancelled', { durationMs: 2 }),
+    { level: 'error', msg: 'activity failed', ...failed },
+  ]);
+});

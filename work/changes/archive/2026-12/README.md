@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [GAME-OBS-03](other/2026-12-08--game-obs-03-activity-diagnostics/CHANGE.md) — SOURCE JOINED (2026-12-08); Worker and Story Play activity diagnostics; candidate ACCEPT `39594bb91`; Temporal and Collector delivery NOT RUN.
 - [ADM-D01 A](other/2026-12-08--adm-d01-a-local-control/CHANGE.md) — Done (2026-12-08), owner-accepted; local-development Offscreen Control; tested `08c1ce878`; no production authorization or provider spending.
 - [GAME-OBS-02](other/2026-12-08--game-obs-02-worker-observability/CHANGE.md) — SOURCE JOINED at `1918dde96` (2026-12-08); Worker telemetry and fixed lifecycle records; candidate ACCEPT `71f02d3eb`; Temporal signal drain and Collector delivery NOT RUN.
 - [GAME-OBS-01](other/2026-12-08--game-obs-01-api-failure-diagnostics/CHANGE.md) — SOURCE JOINED at `a6179dd42` (2026-12-08); structured API 5xx diagnostics; candidate ACCEPT `18566a182`; Collector delivery NOT RUN.
