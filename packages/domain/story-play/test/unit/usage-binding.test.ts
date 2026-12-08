@@ -16,6 +16,8 @@ import {
 import { canonicalIntentJson, sha256Hex } from '../../src/commands/intent.js';
 import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
+  LIVE_ROUTE_DIGEST_RESTRICTIONS,
+  LIVE_ROUTE_FINANCIAL_POLICY,
   microusdPerMillionTokensToUsd,
   openRouterProviderRouting,
   writerAdmissionPolicy,
@@ -341,13 +343,38 @@ test('live quote uses native input ceiling and reduces for lower output caps', (
   );
 });
 
-test('openRouter routing carries exact serialized native prices', () => {
+test('live route digest restrictions retain financial policy separate from native wire routing', () => {
+  assert.deepEqual(
+    { ...LIVE_ROUTE_DIGEST_RESTRICTIONS },
+    {
+      ...LIVE_ROUTE_FINANCIAL_POLICY,
+      allow_fallbacks: false,
+      require_parameters: true,
+      data_collection: 'deny',
+      zdr: true,
+    },
+  );
+});
+
+test('openRouter routing carries exact serialized native prices only', () => {
   const routing = openRouterProviderRouting(LIVE_ROUTE);
-  assert.deepEqual(routing.max_price, {
-    prompt: 0.15,
-    completion: 0.6,
-    request: 0,
+  assert.deepEqual(routing, {
+    only: ['openai'],
+    allow_fallbacks: false,
+    require_parameters: true,
+    data_collection: 'deny',
+    zdr: true,
+    max_price: { prompt: 0.15, completion: 0.6, request: 0 },
   });
+  for (const key of [
+    'text_prompt_completion_billing_only',
+    'no_request_priced_features',
+    'no_paid_plugins',
+    'no_server_tools',
+    'no_byok',
+  ]) {
+    assert.equal(key in routing, false, `financial policy leaked onto routing: ${key}`);
+  }
   assert.equal(
     microusdPerMillionTokensToUsd(
       LIVE_ROUTE.unitPrices.inputMicrousdPerMillionTokens,

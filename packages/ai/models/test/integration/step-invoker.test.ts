@@ -747,6 +747,24 @@ test('live max_price routing is serialized on the prepared and sent wire', async
   const sent = JSON.parse(Buffer.from(wires[0]!).toString('utf8'));
   assert.deepEqual(sent.provider, routing);
   assert.deepEqual(Buffer.from(wires[0]!), Buffer.from(prepared.bytes));
+  for (const key of [
+    'text_prompt_completion_billing_only',
+    'no_request_priced_features',
+    'no_paid_plugins',
+    'no_server_tools',
+    'no_byok',
+  ]) {
+    assert.equal(
+      key in body.provider,
+      false,
+      `financial policy descriptor leaked onto wire: ${key}`,
+    );
+    assert.equal(
+      key in sent.provider,
+      false,
+      `financial policy descriptor leaked onto sent wire: ${key}`,
+    );
+  }
 });
 
 test('createStepInvoker refuses routing that could fall back or retain data', async () => {

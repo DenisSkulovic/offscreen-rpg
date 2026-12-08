@@ -34,6 +34,8 @@
 
 **DEV-LIVE-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--dev-live-01-configurable-runtime/CHANGE.md), commissioned 2026-12-08 from `main` `5c1b1a090`. Configurable live and scripted story-play transport in the development launcher; owner directed join to `main` 2026-12-08. Independent focused review was not performed. Not qualified or architecturally accepted.
 
+**LIVE-PRICE-01:** [compact Change](live-price-01/CHANGE.md), commissioned 2026-12-08 from `main` `29f3df99`. Scripted/live writer route configuration, live `priceDigest`, conservative quotes, OpenRouter `max_price` derivation, transport/route startup match; provider-free proof on branch `change/live-price-01-route-configuration`. Independent focused review not performed. Not merged; not qualified or architecturally accepted.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 

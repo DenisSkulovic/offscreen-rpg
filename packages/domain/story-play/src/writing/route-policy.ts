@@ -22,18 +22,38 @@ const MILLION_MICROUSD = 1_000_000n;
 export const LIVE_OPENROUTER_CHAT_ENDPOINT =
   'https://openrouter.ai/api/v1/chat/completions';
 
-/** Fixed OpenRouter routing and billing restrictions for live transport (not configurable). */
-export const LIVE_PROVIDER_ROUTING_RESTRICTIONS = Object.freeze({
+/** Native OpenRouter `provider` routing fields supported by the pinned SDK (sent on the wire). */
+export const LIVE_OPENROUTER_NATIVE_ROUTING = Object.freeze({
   allow_fallbacks: false,
   require_parameters: true,
   data_collection: 'deny' as const,
   zdr: true,
+});
+
+/**
+ * Financial billing policy for the live route (validated and digested; not OpenRouter parameters).
+ */
+export const LIVE_ROUTE_FINANCIAL_POLICY = Object.freeze({
   text_prompt_completion_billing_only: true,
   no_request_priced_features: true,
   no_paid_plugins: true,
   no_server_tools: true,
   no_byok: true,
 });
+
+/** Canonical live-route restrictions stored in `priceDigest` (native routing plus financial policy). */
+export const LIVE_ROUTE_DIGEST_RESTRICTIONS = Object.freeze({
+  ...LIVE_OPENROUTER_NATIVE_ROUTING,
+  ...LIVE_ROUTE_FINANCIAL_POLICY,
+});
+
+/** @deprecated Use {@link LIVE_ROUTE_DIGEST_RESTRICTIONS} for digests and {@link LIVE_OPENROUTER_NATIVE_ROUTING} for wire. */
+export const LIVE_PROVIDER_ROUTING_RESTRICTIONS = LIVE_ROUTE_DIGEST_RESTRICTIONS;
+
+/** Internal financial-policy keys that must never appear on the serialized OpenRouter `provider` object. */
+export const LIVE_ROUTE_FINANCIAL_POLICY_KEYS = Object.freeze(
+  Object.keys(LIVE_ROUTE_FINANCIAL_POLICY),
+);
 
 const text = z.string().refine((value) => {
   const bytes = Buffer.byteLength(value, 'utf8');
@@ -161,7 +181,7 @@ export function openRouterProviderRouting(
 ): Readonly<Record<string, unknown>> {
   return Object.freeze({
     only: Object.freeze([route.providerId]),
-    ...LIVE_PROVIDER_ROUTING_RESTRICTIONS,
+    ...LIVE_OPENROUTER_NATIVE_ROUTING,
     max_price: Object.freeze({
       prompt: microusdPerMillionTokensToUsd(
         route.unitPrices.inputMicrousdPerMillionTokens,
@@ -207,7 +227,7 @@ function livePriceDigest(route: LiveWriterRouteConfiguration): string {
       maxOutputTokensPerStep: route.maxOutputTokensPerStep,
       maxPhysicalDispatches: route.maxPhysicalDispatches,
       capMicrousd: route.capMicrousd,
-      routingRestrictions: LIVE_PROVIDER_ROUTING_RESTRICTIONS,
+      routingRestrictions: LIVE_ROUTE_DIGEST_RESTRICTIONS,
     }),
   );
 }
