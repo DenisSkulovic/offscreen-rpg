@@ -1,13 +1,17 @@
 {
   "$schema": "https://unpkg.com/knip@6.53.0/schema.json",
   "ignoreBinaries": ["openssl", "kind", "flock", "helm", "kubectl"],
-  "ignoreFiles": ["work/designs/committee/**"],
   "workspaces": {
     ".": {
       "entry": [
         "{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
         "src/{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "infra/development/activate-live-lane.mjs"
+        "infra/development/activate-live-lane.mjs",
+        "!work/designs/**"
+      ],
+      "project": [
+        "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
+        "!work/designs/**"
       ]
     },
     "apps/api": {
