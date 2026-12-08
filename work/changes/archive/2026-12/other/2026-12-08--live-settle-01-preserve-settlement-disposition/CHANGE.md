@@ -2,8 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Branch | `change/live-settle-01-preserve-settlement-disposition` |
-| Worktree | `/home/dskul/projects/offscreen-rpg-live-settle-01` |
+| Branch | `change/live-settle-01-preserve-settlement-disposition` (retired) |
+| Joined `main` | `30065de17` (squash, 2026-12-08) |
+| Worktree | `/home/dskul/projects/offscreen-rpg-live-settle-01` (retired) |
 | Base | `a2792b60217f3c5621f8bc0de3bb06638d70d661` |
 | Route | compact direct PATCH |
 
