@@ -4,7 +4,7 @@ import express, {
   type Request,
   type Response,
 } from 'express';
-import { toNodeHandler } from 'better-auth/node';
+import { toNodeHandler } from '@offscreen/authn';
 import type { Auth } from '@offscreen/authn';
 import type { AuthOperations } from './auth-operations.js';
 

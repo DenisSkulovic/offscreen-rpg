@@ -1,5 +1,15 @@
 # OBS-01 | readiness review 2026-12-09
 
+**Current verdict: READY** (OBS01-H1 closed by the focused confirmation below). Not a commission for the remaining tasks.
+
+## Focused confirmation 2026-12-09
+
+A fresh reviewer checked only OBS01-H1, at `af9ba3e8e`, and found it **CLOSED** with no new Critical or High. Its own disposable build of T01 on Docker Desktop 29.9.3: version 22.1.0 on loopback only, anonymous read and ingest 401; from Phoenix no name resolution, internet, raw DNS, host or Docker VM listener, or default route, while a control container reached them; `CONNECT` and absolute-URI requests got Phoenix's 404, and the same probe against a deliberate forward proxy relayed; isolation held after restart, stop/up and down/up. NOT RUN: Change source, login, API key, accepted ingest, browser, expiry, saturation, daemon restart.
+
+Its two Medium points are now in the cards: the `internal: true`-only fallback is removed (the Docker VM stayed reachable at the bridge gateway), and T03's ownership check covers the isolated gateway option, privilege, capabilities and forwarding.
+
+## Original review
+
 **Verdict: PLANNER-BLOCKED** (OBS01-H1). T02 is separately eligible. Not a commission. Reviewed packet at `b14adaf63` on main `340b10e3ab932e94dba4aca1bef8eb4c26576991`; reviewer did not author it (reviewer also wrote design pass 03). Evidence and limits: [SOURCE-MAP](SOURCE-MAP.md#bound-image).
 
 | Gate | Result | Evidence |
