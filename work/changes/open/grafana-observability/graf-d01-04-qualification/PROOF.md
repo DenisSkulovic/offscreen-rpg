@@ -1,5 +1,11 @@
 # GRAF-D01-04 | joint qualification (unfinished; N3 and N4 proven, G1–G4 incomplete on host capacity)
 
+## Standing | 2026-12-08
+
+The source is on `main` and the owner authorized **provisional local development use**: "Owner authorizes integration and provisional local development use of the demonstrated Grafana functionality, while retaining unfinished qualification requirements." This is not G1–G4 acceptance. Every obligation below not recorded as passed is still owed by this Change; none is waived. No release or production use.
+
+Known limits for that use: O1 and O3 below; `worker stopped` was missing after one stop that signalled every process at once (a single SIGTERM delivers it; cause not established); live model mode has not run with export on.
+
 ## Native receipt | 2026-12-08, GAME-OBS-04
 
 Windows-wrapper route (`desktop-linux`), synthetic credentials, scripted model, nothing pulled. Two fresh trials; private evidence in `/home/dskul/projects/.graf-obs4-evidence-2LKEodQ6` (source `96f7996981649a2793032137f8b438b8f47044bd`) and `.graf-obs4b-evidence-rh4GMcOq` (source `9b72ad1d09a6700a413745c398ef53da82c4683d`).

@@ -1,16 +1,21 @@
 # Development observability | optional per-checkout Grafana stack
 
-**Qualification-only draft. This is not a supported route.**
+**Provisional local development use** (owner authorized 2026-12-08). Not a release or production route, and not fully qualified.
 
-- The `pnpm dev:service observability ...` launcher commands below are built by [GRAF-D01-03](../../work/changes/archive/2026-12/other/2026-12-07--graf-d01-03-dev-binding/CHANGE.md) but are not on `main`. Native qualification is unfinished. On 2026-12-08 a scripted story's Worker records and all three applications' runtime metrics were observed in Grafana. Group start, stop, restart and recovery cases ran on real Docker. Authenticated Grafana `/metrics`, disabled plugin downloads, application signals, outage tolerance and data persistence were observed natively. Shutdown ordering, wire trust negatives, the browser walkthrough and resource measurements have not run.
-- Joint G1-G4 proof has not passed ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
-- Do not advertise or rely on ordinary activation. Qualification runs follow the [joint proof route](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md), in disposable checkouts under its own admission rules. This page grants no operational authority.
+- **Seen working** (2026-12-08, scripted model): a story played in the browser, the Worker's activity records in Loki, and runtime metrics for API, Web and Worker in Grafana. Group start, stop, restart, several recovery cases and the client certificate checks ran on real Docker.
+- **Not yet qualified:** shutdown ordering, backend outages with the Worker, the remaining dashboard checks, resource measurements over time, and any run with a live model. Joint G1-G4 has not passed ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07), [results](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md)).
+- **Known quirks:** the launcher may occasionally refuse with `docker-command` (a WSL to Docker connection fault; run the command again). On a busy machine an application may start with export off even though the group is healthy (restart that application). The Worker's last `worker stopped` record may not arrive.
 
 The platform guarantees are owned by [native local observability](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API, Web and Worker stay on the host. Nothing here starts or needs Kubernetes.
 
-## Setup
+## Before the first start
 
-The checkout must already be set up for [host development](development.md#first-time-in-a-checkout).
+- The checkout is already set up for [host development](development.md#first-time-in-a-checkout).
+- Memory: at least 4 GiB available beyond what is already running, in Windows, WSL and Docker (see [resources](#resources-disk-and-retention)). Disk: at least 5 GiB free.
+- The five pinned images in `compose.observability.yaml` are present locally; `up` never pulls them.
+- Docker has a free network subnet. `all predefined address pools have been fully subnetted` means it has none. `docker network ls` shows what holds them; remove only networks you know are yours and unused. Nothing here removes them for you.
+
+## Setup
 
 ```sh
 pnpm dev:service observability setup <otlp-port> <grafana-port>   # once per checkout; no Docker action
@@ -42,7 +47,7 @@ pnpm dev:service observability restart
 
 - `up`, `stop` and `restart` hold one group lock; a concurrent mutating command is refused.
 - A failed or timed-out start leaves the partial group in place. Use `ps` and `logs`, correct the cause, then run `up` again. Nothing is cleaned up for you.
-- `up` never pulls (`--pull never`). Provision the pinned images named in `compose.observability.yaml` yourself, as a separate step, before the first `up`.
+- `up` never pulls (`--pull never`). If an image is missing, pull the exact digest named in `compose.observability.yaml` yourself.
 - Before a `git pull`, checkout or merge that can replace mounted configuration, dashboard or rule files, run `stop` while the group is still verifiably yours.
 
 ## Signing in to Grafana
@@ -97,7 +102,7 @@ After an application restart, the new process has a new instance ID and the old 
 | Item                     | Value                                                                                                                                  |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Memory ceilings          | Collector 512, Prometheus 384, Loki 384, Tempo 512, Grafana 512 MiB (2304 MiB total)                                                   |
-| Steady memory target     | At most 1.25 GiB sampled total; a target, not a measurement                                                                            |
+| Steady memory target     | At most 1.25 GiB sampled total; a target, not a qualified measurement. Grafana was once seen at 467 of its 512 MiB.                    |
 | Headroom before starting | One group: 2304 + 1536 MiB, plus the database, applications and anything else running. Two groups: 2 x 2304 + 1536 MiB, plus the same. |
 | Disk                     | At least 5 GiB free before starting; stop below 2 GiB                                                                                  |
 | Available memory floor   | Stop when WSL or the Docker engine has less than 1536 MiB available (available, not total)                                             |
@@ -135,6 +140,6 @@ What identifies a mounted file depends on how Docker reports it; see [bind-sourc
 - Local development only. A same-user or Docker-authorized operator can read the credentials; traffic inside the private Compose network is plain HTTP with Basic auth for the Grafana scrape.
 - Loopback ports do not isolate checkouts from each other as browser trust domains.
 - No release, production or capacity claim, and no alerting.
-- Native image permissions, health, data retention, outage recovery and two-checkout isolation are **NOT RUN**.
+- Retention over days, backend outage recovery and behavior under sustained load are **not qualified**.
 
 The older Kubernetes stack is a separate system with its own [Kubernetes observability runbook](kubernetes-observability.md), retained for its authorized recovery scope. It is not part of this route, and nothing on this page applies to it.

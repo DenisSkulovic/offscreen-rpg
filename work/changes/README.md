@@ -6,7 +6,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [DOM-D01 E3 construction draft](open/story-play-reconstruction/README.md): corrected author candidate under focused review; parallel planning only, no ratification, Ready status or commission.
 
-[GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability; 01, 02 and 03 done at source scope (03 on the isolated target only); 04 commissioned for offline proof construction, native execution and operational activation held; all G1–G4 joint proof NOT RUN; D2/R separate.
+[GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability, on `main` for provisional local development use (2026-12-08); 01–03 and GAME-OBS-04 done at source scope; 04 open, joint G1–G4 not passed; D2/R separate.
 
 [Wave III portfolio handoff](../designs/committee/foundation-wave-iii/portfolio-handoff.md): one committee, serial schedule. [LLM-D01 group](open/llm-execution/README.md): E1 DEFENDED, ratification pending; LLM-D01-01 draft, ratification-gated.
 
