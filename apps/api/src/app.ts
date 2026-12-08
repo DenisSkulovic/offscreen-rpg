@@ -27,6 +27,8 @@ export type CreateAppOptions = Readonly<{
   /** The archive routes; absent means they do not exist. */
   storyArchive?: BuildAppModuleInput['storyArchive'];
   collectionOperations?: BuildAppModuleInput['collectionOperations'];
+  /** The local staff routes; the app closes `admin` when it shuts down. */
+  admin?: BuildAppModuleInput['admin'];
   devOperations?: BuildAppModuleInput['devOperations'];
 }>;
 
@@ -55,6 +57,7 @@ export async function createApp(
         storyArchive: options.storyArchive,
         collectionOperations: options.collectionOperations,
         devOperations: options.devOperations,
+        admin: options.admin,
       }),
       new ExpressAdapter(server),
       {

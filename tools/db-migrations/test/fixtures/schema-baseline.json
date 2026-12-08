@@ -1,6 +1,6 @@
 {
-  "id": "6c0ce903-0aa9-4067-b387-7d58f5655fcd",
-  "prevId": "6897143e-d13a-463f-9b82-0773abc198d6",
+  "id": "33d767cc-9c1b-421e-9456-1d97014d455e",
+  "prevId": "660de1db-7f23-4d61-a40e-e36cf46063ff",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1111,6 +1111,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "transport": {
+          "name": "transport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "mode": {
           "name": "mode",
           "type": "text",
@@ -1165,9 +1171,17 @@
           "name": "usage_lane_namespace_check",
           "value": "octet_length(billing_namespace) between 1 and 256"
         },
+        "usage_lane_transport_check": {
+          "name": "usage_lane_transport_check",
+          "value": "transport in ('scripted', 'live')"
+        },
         "usage_lane_mode_check": {
           "name": "usage_lane_mode_check",
-          "value": "mode in ('disabled', 'synthetic_only')"
+          "value": "mode in ('disabled', 'synthetic_only', 'live_enabled')"
+        },
+        "usage_lane_transport_mode_check": {
+          "name": "usage_lane_transport_mode_check",
+          "value": "(\"usage_lane\".\"transport\" = 'scripted' and \"usage_lane\".\"mode\" in ('disabled', 'synthetic_only'))\n        or (\"usage_lane\".\"transport\" = 'live' and \"usage_lane\".\"mode\" in ('disabled', 'live_enabled'))"
         },
         "usage_lane_revision_check": {
           "name": "usage_lane_revision_check",
@@ -1488,6 +1502,24 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "live_permission_id": {
+          "name": "live_permission_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "live_permission_digest": {
+          "name": "live_permission_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "live_mission_key": {
+          "name": "live_mission_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1520,6 +1552,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_operation_live_permission_purpose_unique": {
+          "name": "usage_operation_live_permission_purpose_unique",
+          "columns": [
+            {
+              "expression": "live_permission_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "purpose",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"usage_operation\".\"live_permission_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1653,6 +1707,18 @@
         "usage_operation_close_digest_check": {
           "name": "usage_operation_close_digest_check",
           "value": "\"usage_operation\".\"close_digest\" is null or \"usage_operation\".\"close_digest\" ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_operation_live_permission_digest_check": {
+          "name": "usage_operation_live_permission_digest_check",
+          "value": "\"usage_operation\".\"live_permission_digest\" is null or \"usage_operation\".\"live_permission_digest\" ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_operation_live_mission_key_check": {
+          "name": "usage_operation_live_mission_key_check",
+          "value": "\"usage_operation\".\"live_mission_key\" is null or octet_length(\"usage_operation\".\"live_mission_key\") between 1 and 128"
+        },
+        "usage_operation_live_permission_shape_check": {
+          "name": "usage_operation_live_permission_shape_check",
+          "value": "(\"usage_operation\".\"live_permission_id\" is null and \"usage_operation\".\"live_permission_digest\" is null and \"usage_operation\".\"live_mission_key\" is null)\n        or (\"usage_operation\".\"live_permission_id\" is not null and \"usage_operation\".\"live_permission_digest\" is not null and \"usage_operation\".\"live_mission_key\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -6672,10 +6738,154 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "admin.access_audit": {
+      "name": "access_audit",
+      "schema": "admin",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "observed_at": {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "designation_id": {
+          "name": "designation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_user_id": {
+          "name": "subject_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "coverage": {
+          "name": "coverage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "access_audit_actor_time_index": {
+          "name": "access_audit_actor_time_index",
+          "columns": [
+            {
+              "expression": "actor_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "observed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "access_audit_time_index": {
+          "name": "access_audit_time_index",
+          "columns": [
+            {
+              "expression": "observed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "access_audit_actor_check": {
+          "name": "access_audit_actor_check",
+          "value": "octet_length(\"admin\".\"access_audit\".\"actor_user_id\") between 1 and 256"
+        },
+        "access_audit_subject_check": {
+          "name": "access_audit_subject_check",
+          "value": "\"admin\".\"access_audit\".\"subject_user_id\" is null or octet_length(\"admin\".\"access_audit\".\"subject_user_id\") between 1 and 256"
+        },
+        "access_audit_environment_check": {
+          "name": "access_audit_environment_check",
+          "value": "\"admin\".\"access_audit\".\"environment\" ~ '^offscreen-[0-9a-f]{16}$'"
+        },
+        "access_audit_purpose_check": {
+          "name": "access_audit_purpose_check",
+          "value": "\"admin\".\"access_audit\".\"purpose\" = 'local-development-administration'"
+        },
+        "access_audit_action_check": {
+          "name": "access_audit_action_check",
+          "value": "\"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read', 'account.allowance.set')"
+        },
+        "access_audit_shape_check": {
+          "name": "access_audit_shape_check",
+          "value": "(\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null\n          and \"admin\".\"access_audit\".\"action\" in ('account.summary.read', 'account.usage.read'))\n        or (\"admin\".\"access_audit\".\"outcome\" = 'disclosure-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'empty-list'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null and \"admin\".\"access_audit\".\"action\" = 'account.summary.read')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'mutation-authorized' and \"admin\".\"access_audit\".\"coverage\" = 'subject'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is not null and \"admin\".\"access_audit\".\"action\" = 'account.allowance.set')\n        or (\"admin\".\"access_audit\".\"outcome\" = 'denied' and \"admin\".\"access_audit\".\"coverage\" = 'denial'\n          and \"admin\".\"access_audit\".\"subject_user_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
     }
   },
   "enums": {},
-  "schemas": {},
+  "schemas": {
+    "admin": "admin"
+  },
   "sequences": {},
   "roles": {},
   "policies": {},

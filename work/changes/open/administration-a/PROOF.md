@@ -1,6 +1,6 @@
 # ADM-D01 A | Assigned proof
 
-**All new proofs NOT RUN at planning.** Build authorizes provider-free owned disposable resources under repository authority, not actual owner DB, real grants, live inference, production or other agents' resources. Keep expensive qualification with the parent/acceptance owner; children author focused tests and return source receipts. One built-result review, not six duplicate audits. Actual independent design confirmation was declined by owner; do not claim independent H01 PASS. Native H01 controls mandatory before activation and final acceptance. Exact test command, revision, fixture identity, output/count and cleanup receipt; absence or reported PASS without matching code not proof.
+**Standing is in [Observed results](#observed-results); the rows below define the obligations.** Build authorizes provider-free owned disposable resources under repository authority, not actual owner DB, real grants, live inference, production or other agents' resources. Keep expensive qualification with the parent/acceptance owner; children author focused tests and return source receipts. One built-result review, not six duplicate audits. Actual independent design confirmation was declined by owner; do not claim independent H01 PASS. Native H01 controls mandatory before activation and final acceptance. Exact test command, revision, fixture identity, output/count and cleanup receipt; absence or reported PASS without matching code not proof.
 
 ## Source checks, after all child edits and serial integration
 
@@ -31,3 +31,60 @@ Use existing package scripts; for new server package T01 mirrors AuthN/Usage bui
 **N06 actual local bootstrap and launcher (disposable owned checkout/profile only).** Use source from joined DEV-LIVE-01 with synthetic credentials and uniquely owned local lab. Setup resolves exact existing AuthN user, role/ACL/identity verified, secrets not emitted/logged, profile atomic owner mode, no funding change, expired denies; disable after stop -> normal `main.js`, disabled profile retained, same-user setup verifies and re-enables/renews, wrong identity/partial/malformed/symlink/dangling/mismatch/overgrant refuses, no implicit adoption. Both transport-configured branches enter identical Admin registration; live-shaped config no provider requests, key remains Worker-only. Verify native actual role grant path and pool identity, no ordinary release opt-in. Cleanup only owned resources. M02 DEV. No actual developer checkout setup/migration/grant from this proof.
 
 **Release:** preserve exact native evidence on actual built revision; if proof blocked by capacity or external dependency, record specific remaining owner and prevent local activation. Source join alone does not release paid or staff runtime exposure. Built independent review assesses H01 ACL/SQL/tests, security/financial correctness, convention/footprint, current-state docs and remaining proof; no broader design re-review. Owner separately authorizes actual local grant/migration/activation and paid lane remains separate.
+
+## Source checkpoint
+
+On 2026-12-08 the owner wrote: "ADM-D01 A corrected source at 5749983a9291d471b81201caa048a60e29c61b33 is accepted for a non-final main source checkpoint." The owner's message also asked for a focused confirmation receipt to be persisted; no receipt document was supplied to the integrating agent, so none is recorded here and this paragraph claims no independent verdict.
+
+The accepted source was merged into main `680a87cf9` (after LIVE-ACTIVATE-01). One conflict, the usage line in `scripts/dev-actions.sh`; both commands kept. No migration collision: the audit migration stays `0016`. This is not final acceptance, activation or closure.
+
+## Observed results
+
+Coordinator runs on 2026-12-08 on the merged tree. Not an independent qualification. PostgreSQL 18.7 containers and one Compose project owned by this Change, removed afterwards; no developer database, real grant or provider call.
+
+| Check | Result |
+| --- | --- |
+| Tests: db 45, usage 97, authn 12, admin 31, admin-web 37, authn-web 41, API 79, web 93, story-play 348, worker 12, models 143, db-migrations 13 and 11, infra 167 | PASS |
+| Build and typecheck of every package | 54 of 54 tasks PASS |
+| Migration `check:history`, `check:schema`; `lint:deps` (0 errors), `lint:web` | PASS |
+| Usage native suite (`test:integration`), includes N01, N02 and part of N03 | 91 of 91 |
+| `pnpm test:admin:e2e`: real `dev.sh` setup, db, migrate, admin setup/disable, api-start and web on a never-configured checkout, Compose PostgreSQL, real session, Chromium | 9 of 9 |
+
+Net hand-written size of the Change, excluding migration metadata, the schema baseline and the lockfile: about 4,170 lines of code and configuration and 4,280 of tests, against 800–1400 estimated. `repo:footprint` reports more because it counts migration snapshots and the `.e2e.mjs` file as code.
+
+The end-to-end test covers: audit INSERT-only for `game_runtime`; setup, renew, disable and re-enable; refusal of an extra allowance-login grant; refusal to start when the ordinary login can read the audit, can write a receipt column or is a member of `game_migrate`; the ordinary entry having no Admin route; reads, zero and positive allowance, replay and both 409 codes; audit failure withholding figures and logging only step and code; browser save, lost-response retry with the same command ID, stale submit refusal, one request per submit and nothing for a signed-out visitor; a revoked session; shutdown. It fills the empty GitHub OAuth values with placeholders, without which the API does not start.
+
+ESLint reports on infra scripts (missing Node globals), on injected Nest imports (`consistent-type-imports`) and one unused constant in `launcher.test.mjs` exist on main.
+
+## Built-result review corrections
+
+Review of `d366255a5`: REVISE, retain the implementation. Corrected in `5749983a9`.
+
+| Finding | Correction |
+| --- | --- |
+| ADM-BR-H01 (High): ordinary runtime login not verified at startup | The profile reader requires the `game_runtime` URL user; startup and setup run `runtime-login-check.ts` on that pool; the Admin entry requires `NODE_ENV=development`, which `api-start` sets |
+| M01: editable form over figures from before a failed refresh | Figures are labelled as old and no new change starts; an unconfirmed command can still be retried |
+| M02: profile rules differ between launcher and API; raw setup errors | Nil designation IDs and timestamps without seconds are now refused by both; setup prints only an error code for database failures and psql prints only the SQLSTATE. The reported uppercase-UUID gap did not exist: the API already refused it |
+| M03: unexpected failures not logged | The API logs the failed step and error code |
+| Spending contract still said no real role was provisioned | Names the local allowance login as the one exception |
+
+M04 (large-history reads) is under N03 below. M05 (two Drizzle type assertions) is left as it is. M06 is `pnpm test:admin:e2e`.
+
+### Still to qualify
+
+Owned by this Change (ADM-D01 A) and its coordinator; the repository owner gives final acceptance. The packet stays open until then. Nobody is running these now.
+
+- N03/M04: read timings and query plans on larger history, a consistent read during concurrent settlement, the 5 s transaction timeout.
+- N04: with native AuthN, grant expiry mid-request, session lost after commit, the four-request limit, drain with work in flight.
+- N05: negative headroom, disabled, held and missing states in the browser, a live-shaped configuration.
+- N06: the README's manual role recovery.
+- PostgreSQL 17.
+- Activation, a real local grant or migration, and paid execution each need their own owner authorization.
+
+## Standing differences from the packet
+
+- Grants: `usage_lane.transport` added (design §8, the field has landed); `usage_operation.lane_id` removed because nothing reads it.
+- `adminSchema` is exported beside `accessAudit` so the migration creates the schema.
+- The screen treats 503 `unavailable` on a change as unconfirmed, not as definitely unsaved.
+- `@offscreen/admin-web` uses `authn-web` only in tests; routes compose the owner scope.
+- The `0016` snapshot also records the current Usage table source, which the `0015` snapshot missed; its SQL changes only `admin`.

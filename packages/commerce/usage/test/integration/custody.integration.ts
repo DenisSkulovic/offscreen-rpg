@@ -171,11 +171,16 @@ function realPublicTables(): string[] {
   const idx = journal.entries[journal.entries.length - 1]?.idx ?? 0;
   const snapshot = JSON.parse(
     readFileSync(
-      join(REAL_HISTORY, 'meta', `${String(idx).padStart(4, '0')}_snapshot.json`),
+      join(
+        REAL_HISTORY,
+        'meta',
+        `${String(idx).padStart(4, '0')}_snapshot.json`,
+      ),
       'utf8',
     ),
   ) as { tables: Record<string, unknown> };
   return Object.keys(snapshot.tables)
+    .filter((name) => name.startsWith('public.'))
     .map((name) => name.replace(/^public\./, ''))
     .sort();
 }
@@ -2559,7 +2564,10 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         p,
         `SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY 1`,
       );
-      assert.deepEqual(rels.map((r) => r.relname), realPublicTables());
+      assert.deepEqual(
+        rels.map((r) => r.relname),
+        realPublicTables(),
+      );
       assert.equal(
         new Set(env.consumed).size,
         env.consumed.length,

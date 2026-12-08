@@ -12,6 +12,7 @@
     "generate": "node scripts/check-history.mjs && drizzle-kit generate"
   },
   "dependencies": {
+    "@offscreen/admin": "workspace:*",
     "@offscreen/authn": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
     "@offscreen/stories": "workspace:*",

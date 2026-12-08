@@ -1,5 +1,5 @@
 // GRAF-D01-04 G1-S: test-only child forked by the acceptance lead's shutdown phase. It composes the
-// real compiled API as src/main.ts and src/server.ts do and observes existing seams over private IPC.
+// real compiled API as src/start-api.ts and src/server.ts do and observes existing seams over private IPC.
 // Not an application entrypoint. Deliberately outside the `test/*.test.mjs` glob.
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
@@ -197,7 +197,7 @@ async function run(telemetryConfig, shutdownTelemetry) {
 if (typeof process.send !== 'function') {
   process.exitCode = 2;
 } else {
-  // Telemetry starts before anything that imports Pino or a framework, as in src/main.ts.
+  // Telemetry starts before anything that imports Pino or a framework, as in src/start-api.ts.
   const telemetryConfig = readTelemetryConfig(process.env);
   const telemetry = startTelemetry({
     serviceName: 'game-api',

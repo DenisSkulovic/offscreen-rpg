@@ -9,9 +9,18 @@ Provider-expense custody component for Usage E1: whole-task cost envelopes, rese
 | Path | Content |
 | --- | --- |
 | `@offscreen/usage` | `inspectOperation` (read-only) and the types `OperationLocator`, `ReadScope`, `OperationInspection`, `FinancialDisposition` only |
+| `@offscreen/usage/administration` | Server only, for local Admin: `createAccountAdministration(db, { environment, grants })` with `readAccountUsage` and `setAccountAllowance` |
 | `@offscreen/usage/db` | Exactly the seven Drizzle table objects, consumed by `tools/db-migrations` for schema generation |
 
-Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consumePermit`, `observeAttempt`, `executeAdminCommand`, `closeOperation`) is a **private API** in package-local modules under `src/`. There is no public mutation, permit, operator command or credentialed factory.
+Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consumePermit`, `observeAttempt`, `executeAdminCommand`, `closeOperation`) is a **private API** in package-local modules under `src/`. There is no public permit or operator command.
+
+## Local account administration
+
+`readAccountUsage` reads one user's account in a single read-only repeatable-read snapshot without the finance lock. `setAccountAllowance` publishes the `sponsored-lifetime` rule of that account's policy as an absolute amount, leaving every other rule as it was. It does not enable a payer, resume a lane or touch recorded expense. Both check the caller's shell and exact-target grants at database time.
+
+`db` must be the `game_admin_allowance` login. Its column grants are [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql); a query that needs another column fails until the file changes. That login cannot write acknowledgment or reconciliation receipts. Holding its password still allows inserting any policy row, so it is for a trusted local process only.
+
+Time limits (M03, not yet measured): each transaction sets `transaction_timeout = 5s`; a write waits at most 1s for the finance lock before that 5s starts. A read projects up to 40 rules plus one lifetime sum over raw history and returns `unavailable` rather than partial totals. Lock wait, transaction and request durations, pool and connection use, drain and large-history query plans still need native measurement.
 
 ## Scripts
 

@@ -101,6 +101,7 @@ describe('next config rewrites', () => {
     vi.stubEnv('API_INTERNAL_URL', DEV);
     const config = nextConfig('phase-development-server');
     expect(config.transpilePackages).toEqual([
+      '@offscreen/admin-web',
       '@offscreen/authn-web',
       '@offscreen/design-system',
       '@offscreen/document-viewer',

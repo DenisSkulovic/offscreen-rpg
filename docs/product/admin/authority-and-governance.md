@@ -16,7 +16,7 @@ Composition is the union of intact applicable grants, subject to global prohibit
 
 Illustration: package A lets Support grant small compensation only to accounts tied to their assigned cases. Package B lets Analytics view aggregate billing across the company. Holding both must not yield "grant compensation to every account." "Can see a record" plus "can edit a different class of record" never becomes "can edit this record."
 
-Global restrictions, privacy boundaries, separation of duty, explicit account restrictions and resource ownership do not disappear because an employee has a second role. If case assignment is a condition for compensation or sensitive investigation, staff cannot self-assign an arbitrary protected case to manufacture that condition.
+Global restrictions, privacy boundaries, separation of duty, explicit account restrictions and resource ownership do not disappear because an employee has a second role. If case assignment is a condition for compensation or sensitive investigation, staff cannot self-assign an arbitrary protected case to manufacture that condition. The one exception is local development: the owner of a checkout may explicitly designate their own account for the few selected local actions. It grants no self-elevation and does not apply to production.
 
 Production authority is not inherited from a laboratory permission. Metadata and private narrative are not equivalent. View, request, approve, execute, repair and export are different verbs. Exceptional access does not silently become permanent.
 

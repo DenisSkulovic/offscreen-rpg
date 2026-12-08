@@ -11,6 +11,8 @@ import {
   userRelations as registryUserRelations,
 } from '../src/registry/auth.js';
 import * as auth from '../src/registry/auth.js';
+import * as admin from '../src/registry/admin.js';
+import * as adminSource from '@offscreen/admin/db';
 import * as usage from '../src/registry/usage.js';
 import * as usageSource from '@offscreen/usage/db';
 import * as storyteller from '../src/registry/storyteller.js';
@@ -119,7 +121,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0013_opposite_santa_claus';
+const MIGRATION_TERMINAL_TAG = '0016_safe_maginty';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -176,7 +178,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  'df0abafbfca2de479c537740375d49ed45636ae900671f57fdcbe73fbd692ee2';
+  '87d2e76d3d9f7d5b0388d8fa09a123bedc40fa029162c7e0222e88278128f9f8';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -249,7 +251,15 @@ function assertRegistry(
   );
 }
 
-const partitions = [auth, usage, storyteller, collections, stories, storyPlay];
+const partitions = [
+  auth,
+  admin,
+  usage,
+  storyteller,
+  collections,
+  stories,
+  storyPlay,
+];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -273,7 +283,15 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.throws(
     () =>
       assertRegistry(
-        [withoutUser, usage, storyteller, collections, stories, storyPlay],
+        [
+          withoutUser,
+          admin,
+          usage,
+          storyteller,
+          collections,
+          stories,
+          storyPlay,
+        ],
         registry,
         expected,
       ),
@@ -282,7 +300,15 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.throws(
     () =>
       assertRegistry(
-        [withoutUser, usage, storyteller, collections, stories, storyPlay],
+        [
+          withoutUser,
+          admin,
+          usage,
+          storyteller,
+          collections,
+          stories,
+          storyPlay,
+        ],
         withoutRootUser,
         expected,
       ),
@@ -318,6 +344,18 @@ test('auth registry partition exposes exactly the five Better Auth tables', () =
     return `${cfg.schema ?? 'public'}.${cfg.name}`;
   });
   assert.deepEqual([...qualified].sort(), [...AUTH_TERMINAL_TABLES].sort());
+});
+
+test('admin registry partition exposes exactly the access audit table by object identity', () => {
+  const partitionTables = collectTables(admin);
+  assert.deepEqual([...partitionTables.keys()], ['accessAudit']);
+  assert.equal(admin.accessAudit, adminSource.accessAudit);
+  assert.equal(registry.accessAudit, adminSource.accessAudit);
+  const names = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema}.${cfg.name}`;
+  });
+  assert.deepEqual(names, ['admin.access_audit']);
 });
 
 test('usage registry partition exposes exactly the seven finance tables by object identity', () => {
@@ -462,7 +500,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 14);
+  assert.equal(journal.entries.length, 17);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

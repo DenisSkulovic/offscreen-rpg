@@ -27,6 +27,7 @@ export default function nextConfig(phase: string): NextConfig {
     outputFileTracingRoot: repoRoot,
     poweredByHeader: false,
     transpilePackages: [
+      '@offscreen/admin-web',
       '@offscreen/authn-web',
       '@offscreen/design-system',
       '@offscreen/document-viewer',

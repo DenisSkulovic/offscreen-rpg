@@ -12,6 +12,7 @@
     "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test"
   },
   "dependencies": {
+    "@offscreen/admin-web": "workspace:*",
     "@offscreen/authn": "workspace:*",
     "@offscreen/authn-web": "workspace:*",
     "@offscreen/design-system": "workspace:*",

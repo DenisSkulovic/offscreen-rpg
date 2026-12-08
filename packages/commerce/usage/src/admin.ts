@@ -14,6 +14,7 @@ import {
   latestPolicy,
   lockFinance,
   projectRule,
+  readLatestPolicy,
   sampleNow,
   type Db,
   type Tx,
@@ -33,7 +34,6 @@ import {
   policyRulesSchema,
   quoteSchema,
   digestSchema,
-  laneTransportSchema,
   routeApprovalsSchema,
   type LaneTransport,
   type AdminCommand,
@@ -237,7 +237,10 @@ function routeApprovalsValid(
   if (!parsed.success) return 'route_approvals_invalid';
   for (const entry of parsed.data) {
     if (transport === 'live') {
-      if (entry.priceDigest === undefined || !digestSchema.safeParse(entry.priceDigest).success) {
+      if (
+        entry.priceDigest === undefined ||
+        !digestSchema.safeParse(entry.priceDigest).success
+      ) {
         return 'live_approval_incomplete';
       }
     } else if (entry.priceDigest !== undefined) {
@@ -426,6 +429,81 @@ const nextRevision = (current: bigint): bigint => {
   if (current >= MAX_BIGINT) throw new Rollback(denied('revision_exhausted'));
   return current + 1n;
 };
+
+/* ---------- Policy publication ---------- */
+
+export interface PolicyPublication {
+  readonly command: Extract<AdminCommand, { kind: 'publish_policy' }>;
+  /** The scope's latest stored revision, read under the same finance lock. */
+  readonly latest:
+    { readonly revision: bigint; readonly rules: unknown } | undefined;
+  /** Recorded on the receipt; the generic operator command records none. */
+  readonly accountId: string | null;
+  readonly resolutionEvidence: Readonly<Record<string, string>>;
+  readonly now: string;
+}
+
+/**
+ * Write one policy revision and its receipt inside the caller's finance
+ * transaction. The caller has already authorized the command and checked the
+ * scope. A refusal throws `Rollback`.
+ *
+ * The receipt is hand-written SQL on purpose: the allowance login has no INSERT on
+ * `attempt_id` or `incident_id`, and a Drizzle insert builder names every column.
+ */
+export async function publishPolicyInTransaction(
+  tx: Tx,
+  publication: PolicyPublication,
+): Promise<bigint> {
+  const { command, latest, now } = publication;
+  const latestRevision = latest?.revision ?? 0n;
+  if (latestRevision !== BigInt(command.expectedRevision)) {
+    throw new Rollback(denied('revision_mismatch'));
+  }
+  const previous =
+    latest === undefined
+      ? undefined
+      : policyRulesSchema.safeParse(latest.rules);
+  if (previous !== undefined && !previous.success) {
+    throw new Rollback(denied('policy_integrity'));
+  }
+  const refusal = checkPolicyPublish(
+    command.scopeKind,
+    previous?.data,
+    command.rules,
+  );
+  if (refusal !== undefined) throw new Rollback(denied(refusal));
+  const revision = nextRevision(latestRevision);
+  await tx.insert(usagePolicyRevision).values({
+    scopeKind: command.scopeKind,
+    scopeKey: command.scopeKey,
+    revision,
+    rules: command.rules,
+    digest: policyDigest(
+      command.scopeKind,
+      command.scopeKey,
+      revision,
+      command.rules,
+    ),
+    actorId: command.operatorId,
+    evidenceDigest: command.evidenceDigest,
+    createdAt: now,
+  });
+  await tx.execute(sql`
+    insert into ${usageAdminAction}
+      (id, kind, operator_id, lane_id, account_id, scope_kind, scope_key,
+       expected_revision, result_revision, command_digest, evidence_digest,
+       resolution_evidence, reason, created_at)
+    values
+      (${command.commandId}::uuid, 'publish_policy', ${command.operatorId},
+       ${command.laneId}::uuid, ${publication.accountId}::uuid,
+       ${command.scopeKind}, ${command.scopeKey},
+       ${latestRevision.toString()}::bigint, ${revision.toString()}::bigint,
+       ${canonicalDigest(command)}, ${command.evidenceDigest},
+       ${JSON.stringify(publication.resolutionEvidence)}::jsonb,
+       ${command.reason}, ${now}::timestamptz)`);
+  return revision;
+}
 
 /* ---------- Command execution ---------- */
 
@@ -635,44 +713,13 @@ export async function executeAdminCommand(
         ) {
           return refuse('account_missing');
         }
-        const latest = await latestPolicy(tx, scope);
-        const latestRevision = latest?.revision ?? 0n;
-        if (latestRevision !== BigInt(cmd.expectedRevision)) {
-          return refuse('revision_mismatch');
-        }
-        const previous =
-          latest === undefined
-            ? undefined
-            : policyRulesSchema.safeParse(latest.rules);
-        if (previous !== undefined && !previous.success) {
-          return refuse('policy_integrity');
-        }
-        const refusal = checkPolicyPublish(
-          scope.kind,
-          previous?.data,
-          cmd.rules,
-        );
-        if (refusal !== undefined) return refuse(refusal);
-        const revision = nextRevision(latestRevision);
-        await tx.insert(usagePolicyRevision).values({
-          scopeKind: scope.kind,
-          scopeKey: scope.key,
-          revision,
-          rules: cmd.rules,
-          digest: policyDigest(scope.kind, scope.key, revision, cmd.rules),
-          actorId: cmd.operatorId,
-          evidenceDigest: cmd.evidenceDigest,
-          createdAt: now,
+        const revision = await publishPolicyInTransaction(tx, {
+          command: cmd,
+          latest: await readLatestPolicy(tx, scope),
+          accountId: null,
+          resolutionEvidence: {},
+          now,
         });
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: cmd.laneId,
-            scopeKind: scope.kind,
-            scopeKey: scope.key,
-            expectedRevision: latestRevision,
-            resultRevision: revision,
-          }),
-        );
         return applied(revision);
       }
 
@@ -814,7 +861,8 @@ export async function executeAdminCommand(
         }
         const laneTransport = lane.transport as LaneTransport;
         const requestedTransport = legacyScriptedTransport(cmd.transport);
-        if (requestedTransport !== laneTransport) return refuse('transport_mismatch');
+        if (requestedTransport !== laneTransport)
+          return refuse('transport_mismatch');
         const approvalRefusal = routeApprovalsValid(
           laneTransport,
           lane.routeApprovals,

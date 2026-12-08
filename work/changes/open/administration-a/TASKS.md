@@ -1,6 +1,6 @@
 # ADM-D01 A | Construction tasks
 
-Parent only: [CHANGE](CHANGE.md) authority first. Each child reads only its card, named source anchors and named design sections; no whole design/packet preload. Construction base `0735bfaf93de1c2deb1f59bfa29b8c7d27f10acf`; refresh actual paths at dispatch. New files named below are planned, not existing. Children author focused tests, no heavy native runs, installation, generated migration/lockfile work, commits, branch changes or child agents. Parent batches checks in [PROOF](PROOF.md). Design references below mean [corrected E1](../../../designs/open/administration/E1-DRAFT.md) at the frozen substantive target; no change to the selected guarantees.
+Parent only: [CHANGE](CHANGE.md) authority first. Each child reads only its card, named source anchors and named design sections; no whole design/packet preload. Construction base `0735bfaf93de1c2deb1f59bfa29b8c7d27f10acf`; refresh actual paths at dispatch. All six tasks are built; the cards below are the contract the built result is reviewed against. Children author focused tests, no heavy native runs, installation, generated migration/lockfile work, commits, branch changes or child agents. Parent batches checks in [PROOF](PROOF.md). Design references below mean [corrected E1](../../../designs/open/administration/E1-DRAFT.md) at the frozen substantive target; no change to the selected guarantees.
 
 ## Dispatch index
 
