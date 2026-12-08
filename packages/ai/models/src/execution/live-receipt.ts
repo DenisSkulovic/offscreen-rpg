@@ -1,4 +1,4 @@
-// Immutable exchange-bound receipt for one live physical send.
+// Immutable exchange-bound receipt for one live physical send; qualified supplier metadata may establish finality.
 
 import type { OpenRouterGenerationReceipt } from './openrouter-generation.js';
 
@@ -22,8 +22,7 @@ export type LiveExchangeBinding = {
   readonly wireSize: number;
 };
 
-/** Supplier operational finality is not established by this implementation. */
-export type LiveSupplierFinality = 'unqualified';
+export type LiveSupplierFinality = 'qualified' | 'unqualified';
 
 export type LiveIdentityConflict = {
   readonly first: string;
@@ -87,26 +86,23 @@ export function createLiveExchangeReceipt(
     },
     withMetadata(metadata) {
       const measurements: LiveReceiptMeasurement[] = [];
-      if (metadata.tokens.prompt !== undefined) {
-        measurements.push({
-          state: 'known',
-          name: 'input_tokens',
-          value: String(metadata.tokens.prompt),
-        });
-      }
-      if (metadata.tokens.completion !== undefined) {
-        measurements.push({
-          state: 'known',
-          name: 'output_tokens',
-          value: String(metadata.tokens.completion),
-        });
-      }
+      measurements.push({
+        state: 'known',
+        name: 'input_tokens',
+        value: String(metadata.tokens.prompt),
+      });
+      measurements.push({
+        state: 'known',
+        name: 'output_tokens',
+        value: String(metadata.tokens.completion),
+      });
       classification = {
         stage: 'metadata',
         providerEffectId: metadata.generationId,
         amountLexeme: metadata.totalCostLexeme,
         measurements,
-        finality: 'unqualified',
+        finality:
+          metadata.operationalFinality === 'qualified' ? 'qualified' : 'unqualified',
       };
       return api;
     },

@@ -49,6 +49,7 @@ export {
   openRouterMetadataProviderMatchesRoute,
   OPENROUTER_GENERATION_ENDPOINT,
   parseOpenRouterGenerationBody,
+  RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS,
 } from './openrouter-generation.js';
 export type {
   NativeTokenCounts,
@@ -56,6 +57,7 @@ export type {
   OpenRouterGenerationLookupConfig,
   OpenRouterGenerationLookupInput,
   OpenRouterGenerationReceipt,
+  RecognizedOpenRouterTerminalFinishReason,
 } from './openrouter-generation.js';
 export { createLiveExchangeReceipt } from './live-receipt.js';
 export type {
