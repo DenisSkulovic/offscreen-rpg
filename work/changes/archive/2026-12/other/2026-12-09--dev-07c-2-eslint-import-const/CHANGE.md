@@ -1,6 +1,6 @@
 # DEV-07C-2 | ESLint type imports and prefer-const (safe subset)
 
-**State: candidate ready for ChatGPT review.** Compact direct Change on `change/DEV-07C-2-eslint-import-const`. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-2-eslint-import-const`. Base `main` after DEV-07C-1 join (`f49014eca`).
+Compact direct Change on `change/DEV-07C-2-eslint-import-const`. **Done at source scope.** Candidate `08e6a370585168d19042fe63561d97b480759c61` independently accepted by ChatGPT on 2026-12-09. Safe `consistent-type-imports` and `prefer-const` only; six Nest/DI and Usage `typeof` findings deferred to DEV-07C-3.
 
 ## Outcome
 
