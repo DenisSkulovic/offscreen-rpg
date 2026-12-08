@@ -1,12 +1,12 @@
 # DOM-D01 E3 | Proposed reconstruction map
 
-**Standing:** planner proposal, not ratified, not construction-ready. Inspected main `97f3b9f10bbbafa6a539ac74726fc608f849a178`; historical measured baseline `34c0418f848a2b5ce5e8d0530210a165d2c9aba8`. DOMAIN-CRAFT-01 has integrated type ownership; current source paths remain 117 and test/support paths 73. Use current `@offscreen/db` Db/Tx imports, not the historical Document Collections aliases. [E3](E3-STORY-PLAY-RECONSTRUCTION.md) · [Measured source evidence](STORY-PLAY-SOURCE-MAP.md). All 117 current production source paths and 73 test/support paths allocated below. This is a provisional destination proposal, revised in place as operation-level necessity, legacy and ownership are established; it is not permission to move every existing mechanism unchanged. Detailed external caller reachability, legacy native test refit and compiled/registry proof remain outstanding. No commission or qualification waiver.
+**Standing:** planner proposal, not ratified, not construction-ready. Inspected main `7b2f782123c8f1fec3f2fab401dbcc9ec5f20dbe`; historical measured baseline `34c0418f848a2b5ce5e8d0530210a165d2c9aba8`. DOMAIN-CRAFT-01 has integrated type ownership; current source paths remain 117 and test/support paths 73. Use current `@offscreen/db` Db/Tx imports, not the historical Document Collections aliases. [E3](E3-STORY-PLAY-RECONSTRUCTION.md) · [Measured source evidence](STORY-PLAY-SOURCE-MAP.md). All 117 current production source paths and 73 test/support paths allocated below. This is a provisional destination proposal, revised in place as operation-level necessity, legacy and ownership are established; it is not permission to move every existing mechanism unchanged. Detailed external caller reachability, legacy native test refit and compiled/registry proof remain outstanding. No commission or qualification waiver.
 
 ## 1. What we are trying to fix
 
-Story Play is not a generic game engine. It owns the state and rules of playing a story and the work needed to produce the next published result. The current 665 KiB is partly real product work: funded actions, writer tools, private editing, published history, recovery, authorization and evidence. The avoidable cost is that common operations live under one particular action, similarly named files do different things, substantial factories masquerade as indexes, and the earlier non-funded admission body is still shipped for old tests. Physical extraction alone removes only about 7% of the current bytes (before new exports and table movement); it is not the goal.
+Story Play is not a generic game engine. It owns the state and rules of playing a story and the work needed to produce the next published result. The current 665 KiB is partly real product work: funded actions, writer tools, private editing, published history, recovery, authorization and evidence. The avoidable cost is that common operations live under one particular action, similarly named files do different things, substantial factories masquerade as indexes, and the earlier non-funded admission body is still shipped for old tests. The examined Inspection extraction would move only about 7% of the current bytes (before new exports and table movement), not eliminate complexity; it is not selected.
 
-The working allocation retains Play, writing and private workspace together and compares extracting Inspection for distinct developer permissions, audit and metadata projections using the existing narrow launch/preview connections. Extraction must earn its dependency/ownership boundary against an internal module; neither is ratified. Existing Stories, Storyteller, Collections, Agents, Models, Usage and Text Versioning remain the owners of their real capabilities. No separate generation, workspace, core, contract or engine package. Keep the actual product, SQL and recovery behavior. Use simple names, and keep precise financial/locking terminology where it carries a guarantee. A new file needs a recognizable job; not a new interface for every helper. No general simplification of product scope.
+The working allocation retains one Play package, with writing, private workspace, publication and internal Inspection. Its distinct permissions, audit and metadata projections use existing narrow launch/preview connections and the dedicated `/inspection` entrypoint. No new package earns its boundary at this scope; owner approval and defense pending. Existing Stories, Storyteller, Collections, Agents, Models, Usage and Text Versioning remain the owners of their real capabilities. No separate generation, workspace, core, contract or engine package. Keep the actual product, SQL and recovery behavior. Use simple names, and keep precise financial/locking terminology where it carries a guarantee. A new file needs a recognizable job; not a new interface for every helper. No general simplification of product scope.
 
 ## 2. Destination a developer can navigate
 
@@ -14,7 +14,7 @@ The working allocation retains Play, writing and private workspace together and 
 packages/domain/story-play/src/
   commands/          request, quote, accept/replay, eligibility, status
   writing/           writer composition, context, policy, attempts and tools
-    attempts/        bind, close, publish, executor checks, execution state
+    attempts/        bind, close, executor checks, execution state
     steps/           financially authorized model calls and results
     tool-effects/    recorded tool actions and settled reads
     tools/           actual writer-facing bindings
@@ -25,6 +25,8 @@ packages/domain/story-play/src/
   publication/       submit and publish; prepared releases; writer references
   reads/             story view, home, lists, publications and archive
   progress/          player phase, hints and stream
+  inspection/        developer config, grant, audit, queries, workbench, events
+    live/            developer stream and preview publisher
   execution/         native Temporal start and recovery
     recovery/       schedule, bounded scan, history erasure
   workflows/         native deterministic Temporal workflows
@@ -34,17 +36,6 @@ packages/domain/story-play/src/
   deployment.ts
   index.ts
 
-packages/domain/story-inspection/src/
-  config.ts          deployment and inspector allowlist
-  designation.ts     current inspection authorization and launch grant
-  audit.ts           append-only safe access records
-  launch.ts          existing optional launch dependency
-  workbench.ts       authorized metadata view
-  events.ts          authorized execution records
-  live/              developer stream and preview publisher
-  schemas/           browser-safe diagnostic contracts
-  db/tables.ts       designation and access audit
-  index.ts
 ```
 
 Root `src/workflows/` and `src/activities/` are the fixed native paths in [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md#packages--standard-internal-shape). Keep them and the native registered names. Do not introduce nested framework conventions and adjust enforcement just to make a diagram symmetrical. Ordinary domain functions (including the paid `generateStep` operation) do not depend on Temporal; Activities adapt to the actual executor, and call domain functions. `execution/` has a real native integration purpose: start the job and recover it. The proposed root `writing/` is the story-specific work, not a second runtime abstraction.
@@ -53,7 +44,7 @@ A human should be able to trace a decision: `commands/decision.ts` → `commands
 
 ### Complete physical source allocation
 
-All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, meaning `packages/domain/story-inspection/src/`. Multiple destinations are deliberate responsibility splits, not duplicated code. Braced names denote the listed actual files. Preserve names of externally observable functions, registered Workflows/Activities, tools, persisted identifiers, routes and DTOs unless an explicitly listed TypeScript import changes. These are source destinations, not line-count quotas.
+All paths relative to `packages/domain/story-play/src/`. Multiple destinations are deliberate responsibility splits, not duplicated code. Braced names denote the listed actual files. Preserve names of externally observable functions, registered Workflows/Activities, tools, persisted identifiers, routes and DTOs unless an explicitly listed TypeScript import changes. These are source destinations, not line-count quotas.
 
 | Current | Proposed destination |
 | --- | --- |
@@ -64,7 +55,7 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 | `admission/command.ts` | commands/receipts.ts + commands/records.ts + content/locks.ts; old request schemas test-only during transition |
 | `admission/decision.ts` | commands/decision.ts + commands/run-command.ts |
 | `admission/head.ts` | commands/eligibility.ts; old request schemas test-only during transition |
-| `admission/index.ts` | commands/index.ts + execution/index.ts; inspection exports move to I:index.ts |
+| `admission/index.ts` | commands/index.ts + execution/index.ts; diagnostic exports move to inspection/index.ts |
 | `admission/intent.ts` | commands/intent.ts |
 | `admission/launch.ts` | commands/launch.ts + commands/consent.ts + commands/transaction.ts + commands/funding.ts + commands/refusals.ts + writing/composition-digest.ts |
 | `admission/opening-start.ts` | commands/start-opening.ts |
@@ -83,7 +74,7 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 | `attempts/tools.ts` | writing/tool-effects/not-invoked.ts |
 | `content/content.ts` | content/read.ts + content/write.ts + content/erase.ts + content/errors.ts |
 | `content/policy.ts` | content/policy.ts |
-| `db/tables.ts` | db/tables/{gameplay,workspace,execution-records,content,columns,index}.ts + I:db/tables.ts |
+| `db/tables.ts` | db/tables/{gameplay,workspace,execution-records,content,inspection,columns,index}.ts |
 | `deployment.ts` | deployment.ts |
 | `drafts/active.ts` | workspace/drafts/active.ts |
 | `drafts/capacity.ts` | workspace/drafts/capacity.ts |
@@ -99,20 +90,20 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 | `execution/usage-binding.ts` | writing/usage.ts |
 | `execution/writer-policy.ts` | writing/route-policy.ts |
 | `index.ts` | index.ts |
-| `inspection/audit.ts` | I:audit.ts |
-| `inspection/config.ts` | I:config.ts |
-| `inspection/designation.ts` | I:designation.ts |
-| `inspection/events.ts` | I:events.ts |
-| `inspection/index.ts` | I:index.ts |
-| `inspection/manifest.ts` | I:workbench.ts |
-| `inspection/providers.ts` | I:launch.ts |
+| `inspection/audit.ts` | inspection/audit.ts |
+| `inspection/config.ts` | inspection/config.ts |
+| `inspection/designation.ts` | inspection/designation.ts |
+| `inspection/events.ts` | inspection/events.ts |
+| `inspection/index.ts` | inspection/index.ts |
+| `inspection/manifest.ts` | inspection/workbench.ts + inspection/audit.ts + inspection/attempt-queries.ts + inspection/event-cursor.ts |
+| `inspection/providers.ts` | inspection/launch.ts |
 | `prepared/verify.ts` | publication/verify-prepared.ts |
-| `progress/dev-stream.ts` | I:live/stream.ts |
+| `progress/dev-stream.ts` | inspection/live/stream.ts |
 | `progress/hints.ts` | progress/hints.ts |
-| `progress/index.ts` | progress/index.ts + I:index.ts |
+| `progress/index.ts` | progress/index.ts + inspection/index.ts |
 | `progress/player-phase.ts` | progress/player-phase.ts |
 | `progress/player-stream.ts` | progress/player-stream.ts |
-| `progress/preview-publisher.ts` | I:live/preview.ts + writing/preview.ts (existing port types only) |
+| `progress/preview-publisher.ts` | inspection/live/preview.ts + writing/preview.ts (existing port types only) |
 | `publication/commit.ts` | publication/commit.ts |
 | `publication/generated.ts` | publication/publish-attempt.ts (fold internal generated guard/delegation; retire forwarding file after caller/test reconciliation) |
 | `publication/prepare.ts` | publication/prepare.ts |
@@ -128,9 +119,9 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 | `schemas/archive.ts` | schemas/archive.ts |
 | `schemas/catalogue.ts` | schemas/catalogue.ts |
 | `schemas/commands.ts` | schemas/commands.ts |
-| `schemas/dev-stream.ts` | I:schemas/dev-stream.ts |
-| `schemas/index.ts` | schemas/index.ts + I:schemas/index.ts |
-| `schemas/inspection.ts` | I:schemas/inspection.ts |
+| `schemas/dev-stream.ts` | schemas/dev-stream.ts |
+| `schemas/index.ts` | schemas/index.ts |
+| `schemas/inspection.ts` | schemas/inspection.ts |
 | `schemas/progress.ts` | schemas/progress.ts |
 | `schemas/publications.ts` | schemas/publications.ts |
 | `schemas/receipts.ts` | schemas/receipts.ts |
@@ -192,7 +183,7 @@ All paths relative to `packages/domain/story-play/src/` unless prefixed `I:`, me
 
 ### Tables (no SQL change)
 
-`gameplay.ts`: storyPlayAdmission, storyPlayAttempt, storyPlayCommand, storyPublication, storyPublicationDocument, storyPublicationAtHand. Keep the mutual admission/publication FK declarations in this one module. `workspace.ts`: workingSet, workingFile, workingReceipt, storyPlayWorkingRevision, storyRetainedDraft. `execution-records.ts`: storyPlayToolEffect, storyPlayStep. `content.ts`: storyPlayContent. `columns.ts`: existing local `ts`, `hex64`, `inList`, `cText`, `bytea` definition(s) used by multiple table modules. Move existing enum/constraint constants with their table owners; explicitly re-export existing table symbols and constants from `db/tables/index.ts`. Direct module imports, not an internal barrel loop; gameplay is referenced by workspace/execution, content by workspace/execution. Inspection gets storyDiagnosticDesignation and storyDiagnosticAccess; its designation FK points to Stories, not Play. Preserve exactly the current lack of FK on workingFile.currentRevisionSeq and audit's lack of a story FK. Inline the trivial inspection timestamp column helper locally rather than import Play's private columns or make a new generic DB module. Registry identity and migration diff must prove all 16 declarations once and zero schema change. DB type convergence WIP is a separate owner; reconcile before refactor rather than revert it.
+`gameplay.ts`: storyPlayAdmission, storyPlayAttempt, storyPlayCommand, storyPublication, storyPublicationDocument, storyPublicationAtHand. Keep the mutual admission/publication FK declarations in this one module. `workspace.ts`: workingSet, workingFile, workingReceipt, storyPlayWorkingRevision, storyRetainedDraft. `execution-records.ts`: storyPlayToolEffect, storyPlayStep. `content.ts`: storyPlayContent. `columns.ts`: existing local `ts`, `hex64`, `inList`, `cText`, `bytea` definition(s) used by multiple table modules. Move existing enum/constraint constants with their table owners; explicitly re-export existing table symbols and constants from `db/tables/index.ts`. Direct module imports, not an internal barrel loop; gameplay is referenced by workspace/execution, content by workspace/execution. `inspection.ts`: storyDiagnosticDesignation and storyDiagnosticAccess; designation FK points to Stories. Preserve exactly the current lack of FK on workingFile.currentRevisionSeq and audit's lack of a story FK. Reuse existing local column helpers, no new generic DB module. Registry identity and migration diff must prove all 16 declarations once and zero schema change. DOMAIN-CRAFT-01 type convergence is integrated; use current `@offscreen/db` Db/Tx types, preserve unrelated local WIP.
 
 ## 3. Older admission path: retirement plan, not an unsafe deletion
 
@@ -216,13 +207,13 @@ The reason the older path remains is test setup: `test/fixtures/rows.ts` calls i
 
 ## 4. Public imports and enforcement
 
-Keep ordinary native modules and explicit `exports`. New Play `/commands` replaces `/admission`; commands index contains existing quote/selection, launch, decision, opening, retry, status and refusal exports (including existing schema/type re-exports needed by hosts). Preserve existing `admitOpeningInTransaction` signature for any actual maintained caller; internal call remains private to Play when inventory permits. Do not broaden public transaction writes. New `/execution` is the existing host runtime configuration and native start/schedule: `startAdmitted`, `StartAdmittedDeps`, `ensureReconcileSchedule`, `writerAdmissionPolicy`, `writerRouteConfigurationSchema` and types, `compositionDigest`, `storyPlayTrustedContext`, `StoryPlayAuthorityDeps`, `readSyntheticFunding`, `FundingPolicyProvider`, `QuoteKeyRing`, `WRITER_EXECUTION` (same definitions, no duplicate policy). `/activities` replaces `/worker` with `createActivities`, `StoryPlayActivityDeps`, `StoryPlayActivities` and the existing structural `PreviewPublisher`/`PreviewTarget` types. Inspection consumes only those types. Retain `./workflows`, `./db`, `./reads`, `./schemas`, `./progress`, root. Root remains the existing archive/prepared/deployment API; no broad export. Play `/progress` keeps existing player operations/types, plus existing `playerPhaseOf` and `StoryState`. Move old `/inspection`, inspection config, launch, developer stream, preview publisher and diagnostic DTO exports to Inspection root and `/schemas`; add Inspection `/db`. No compatibility path merely for a rename; atomic import migration. This is a package import change, not an HTTP, Workflow or database protocol change.
+Keep ordinary native modules and explicit `exports`. New Play `/commands` replaces `/admission`; commands index contains existing quote/selection, launch, decision, opening, retry, status and refusal exports (including existing schema/type re-exports needed by hosts). Preserve existing `admitOpeningInTransaction` signature for any actual maintained caller; internal call remains private to Play when inventory permits. Do not broaden public transaction writes. New `/execution` is the existing host runtime configuration and native start/schedule: `startAdmitted`, `StartAdmittedDeps`, `ensureReconcileSchedule`, `writerAdmissionPolicy`, `writerRouteConfigurationSchema` and types, `compositionDigest`, `storyPlayTrustedContext`, `StoryPlayAuthorityDeps`, `readSyntheticFunding`, `FundingPolicyProvider`, `QuoteKeyRing`, `WRITER_EXECUTION` (same definitions, no duplicate policy). `/activities` replaces `/worker` with `createActivities`, `StoryPlayActivityDeps`, `StoryPlayActivities` and the existing structural `PreviewPublisher`/`PreviewTarget` types. Inspection uses the private writing preview types internally. Retain `./workflows`, `./db`, `./reads`, `./schemas`, `./progress`, `./inspection`, root. Root remains the existing archive/prepared/deployment API (subject to verified legacy retirement); no broad export. Play `/progress` keeps existing player operations/types, including limits/hints. `playerPhaseOf` and `StoryState` remain private shared code. `/inspection` collects existing server-only diagnostic config, launch hooks, audited reads, developer stream and preview publisher host exports; no unchecked queries or grant writes. Diagnostic DTOs remain at existing `/schemas`. No compatibility path merely for a rename; atomic import migration. This is a package import change, not an HTTP, Workflow or database protocol change.
 
-Actual caller anchors: API `bootstrap/story-runtime.ts`, `config/env.schema.ts`, `modules/story-play/{command-dependencies,story-play.providers,commands.controller,quotes.controller,reads.controller,events.controller}.ts`, Dev Stories module and providers/controllers; Worker `config/env.schema.ts`, `roles/story-play.ts`, `transports/temporal.ts` (check native path and options). Keep Worker registration `import.meta.resolve('@offscreen/story-play/workflows')` and native SDK options. Workbench web `queries.ts`, `live/use-dev-events.ts`, schemas imports; inspect actual app/web feature imports including browser-safe ordinary Play schemas, preserve accepted owner scope behavior. `tools/db-migrations/src/registry/story-play.ts` becomes Play 14-table registry plus `story-inspection.ts` two-table registry, included exactly once by aggregate registry. Preserve schema identity tests, manifest/lockfile/tsconfigs/build graph, actual build/runtime paths and dependency enforcement. Retain current Play-only trusted Usage import rule; no reverse Play→Inspection dependency, including test dependency. Native workflow path rules remain valid; update emitted import closure test's negative witness from `writer/compose.js` to `writing/compose.js`. Update table and export assertions in place. Inspection schema closure follows allowed Play `/schemas` and its actual safe transitive schema dependencies; no SQL, Node or server entry import. Do not weaken existing graph checks. Full external caller and tooling inventory is a pre-commission obligation, not established by this map.
+Actual caller anchors: API `bootstrap/story-runtime.ts`, `config/env.schema.ts`, `modules/story-play/{command-dependencies,story-play.providers,commands.controller,quotes.controller,reads.controller,events.controller}.ts`, Dev Stories module and providers/controllers; Worker `config/env.schema.ts`, `roles/story-play.ts`, `transports/temporal.ts` (check native path and options). Keep Worker registration `import.meta.resolve('@offscreen/story-play/workflows')` and native SDK options. Workbench web `queries.ts`, `live/use-dev-events.ts`, schemas imports; inspect actual app/web feature imports including browser-safe ordinary Play schemas, preserve accepted owner scope behavior. `tools/db-migrations/src/registry/story-play.ts` retains all sixteen tables; the internal table declaration split leaves registry ownership and public symbols unchanged. Preserve schema identity tests, manifest/lockfile/tsconfigs/build graph, actual build/runtime paths and dependency enforcement. Retain current Play-only trusted Usage import rule. Ordinary command/writing/workflow code does not import diagnostic implementation; only existing optional hooks and consumer-owned preview contract. No package or test dependency change. Native workflow path rules remain valid; update emitted import closure test's negative witness from `writer/compose.js` to `writing/compose.js`. Update table and export assertions in place. Inspection DTOs retain the existing safe Play `/schemas` closure; no SQL, Node or server entry import. Do not weaken existing graph checks. Full external caller and tooling inventory is a pre-commission obligation, not established by this map.
 
 ## 5. All current test and fixture paths
 
-Preserve test bodies and existing suite commands (`test/unit/*.test.js`, `test/integration/*.integration.js`, nested durable commands as currently owned). Don't invent folders that break test discovery. Paths below are relative to Play `test/`. All stay in Play unless stated otherwise. New Inspection package owns three diagnostic unit files. No Play test imports Inspection, which would introduce reverse workspace dependency. `execution-activities.test.ts` currently imports `installPreviewPublisher`; move its deployment/installation/no-inspector check to Inspection `dev-stream.test.ts` (publisher called with the same target, no authorized output); keep an absent-preview generation check and the existing injected-preview test in Play. If a combined installation+generation witness remains necessary, place it with existing Worker host test owner, not a cyclic package devDependency. Preserve diagnostic table/value-list tests in the moved unit files using new own declarations plus Play `/db`. Keep actual API Dev Stories/HTTP and web workbench tests. Legacy fixtures/tests have the extra disposition in §3; no test-only path is shipped in the production export graph.
+Preserve test bodies and existing suite commands (`test/unit/*.test.js`, `test/integration/*.integration.js`, nested durable commands as currently owned). Don't invent folders that break test discovery. Paths below are relative to Play `test/`. All stay in Play. Keep existing diagnostic unit files and their deployment/installation/no-inspector, absent-preview and injected-preview generation witnesses; update relative imports as needed. Preserve diagnostic table/value-list tests against the same declarations and browser-safe schemas. No package split or new test runner. Keep actual API Dev Stories/HTTP and web workbench tests. Legacy fixtures/tests have the extra disposition in §3; no test-only path is shipped in the production export graph.
 
 | Existing test/support file | Proposed owner/destination |
 | --- | --- |
@@ -272,10 +263,10 @@ Preserve test bodies and existing suite commands (`test/unit/*.test.js`, `test/i
 | `unit/composition-digest.test.ts` | Play, same path; update imports |
 | `unit/content.test.ts` | Play, same path; update imports |
 | `unit/deployment.test.ts` | Play, same path; update imports |
-| `unit/dev-stream.test.ts` | Inspection, same test-relative path; owner declarations and public Play dependencies |
-| `unit/execution-activities.test.ts` | Play; move installation-specific assertion to Inspection, retain step port witness |
-| `unit/inspection-authority.test.ts` | Inspection, same test-relative path; owner declarations and public Play dependencies |
-| `unit/inspection-reads.test.ts` | Inspection, same test-relative path; owner declarations and public Play dependencies |
+| `unit/dev-stream.test.ts` | Play, same path; update imports |
+| `unit/execution-activities.test.ts` | Play; retain installation and step port witnesses |
+| `unit/inspection-authority.test.ts` | Play, same path; update imports |
+| `unit/inspection-reads.test.ts` | Play, same path; update imports |
 | `unit/intent.test.ts` | Play, same path; update imports |
 | `unit/launch.test.ts` | Play, same path; update imports |
 | `unit/prepared.test.ts` | Play, same path; update imports |
@@ -285,7 +276,7 @@ Preserve test bodies and existing suite commands (`test/unit/*.test.js`, `test/i
 | `unit/quote.test.ts` | Play, same path; update imports |
 | `unit/read-observations.test.ts` | Play, same path; update imports |
 | `unit/reads-publications.test.ts` | Play, same path; update imports |
-| `unit/reads-schemas-closure.test.ts` | Play; retain existing closure test, equivalent Inspection closure test with exact safe cross-package schema edges |
+| `unit/reads-schemas-closure.test.ts` | Play; retain existing closure test for player and inspection schemas |
 | `unit/reads-schemas.test.ts` | Play, same path; update imports |
 | `unit/reads-story.test.ts` | Play, same path; update imports |
 | `unit/reconcile.test.ts` | Play, same path; update imports |
@@ -302,6 +293,6 @@ Preserve test bodies and existing suite commands (`test/unit/*.test.js`, `test/i
 
 ## 6. Proof and sequence before implementation commission
 
-Source-level map is complete at path level, not a compiler-tested relocation, not a verified exhaustive external caller graph or proof that every old test is equivalent. Before freezing the candidate, complete the operation-level investigation in E3 §8 and revise this map accordingly; do not treat path allocation as mechanism acceptance. Complete actual Git-aware caller searches for old dispatcher, old request schemas and public import subpaths; compare each old admission assertion with current funded/fixture witness; inventory schema registry/build/dependency consumers against integrated DOMAIN-CRAFT-01 and preserve the separate unused WIP. Resolve material alternative/necessity and inspection-boundary questions and self-defend the resulting single candidate for independent architecture defense. Do not ask Sonnet to decide package or transaction architecture. No full repo redesign.
+Source-level map is complete at path level, not a compiler-tested relocation, not a verified exhaustive external caller graph or proof that every old test is equivalent. The five operation-level investigations are complete. Before freezing the candidate, close or explicitly gate material questions in E3 §8 and reconcile this map; do not treat path allocation as mechanism acceptance. Complete actual Git-aware caller searches for old dispatcher, old request schemas and public import subpaths; compare each old admission assertion with current funded/fixture witness; inventory schema registry/build/dependency consumers against integrated DOMAIN-CRAFT-01 and preserve the separate unused WIP. Resolve material alternative/necessity questions and estimate the net replacement footprint; self-defend the resulting single candidate for independent architecture defense. Do not ask Sonnet to decide package or transaction architecture. No full repo redesign.
 
-Implementation sequence after ratification and commission: (1) preserve exact baseline and tests, remove obsolete production dispatch only under the verified legacy plan; (2) move common command/funding/receipt logic, content lock and writing/working/retrieval responsibilities within Play; (3) split table declaration files without altering schema; (4) extract Inspection and atomically migrate actual public imports/registry; (5) update docs and focused checks. No independent competing work on the same files. Keep each checkpoint coherent, no partial live activation. Run existing scoped build/typecheck, unit, native PostgreSQL admission/authority/step/effect/working/erasure/publication/receipt/retrieval tests and relevant W6 synthetic-funded durable Workflow bundle/replay, API, Workbench schema/stream and role tests. Prove aggregate migration/table identity and unchanged SQL/grants, no new runtime packages, no cycles and no browser or Workflow forbidden imports. Preserve current authored release, exact pins, one accepted slot, financial and replay behavior. No funded provider calls or deployment. Existing combined native/browser proof owners remain open; source move does not complete their unrelated qualification. Compare before/after source and navigation, not a target LOC count. Independent focused diff review after implementation; independent architecture defense and owner ratification before it.
+Implementation sequence after ratification and commission: (1) preserve exact baseline and tests, remove obsolete production dispatch only under the verified legacy plan; (2) move common command/funding/receipt logic, content lock and writing/working/retrieval responsibilities within Play; (3) split table declaration files without altering schema; (4) group internal Inspection and atomically migrate its actual host imports; registry owner remains Play; (5) update docs and focused checks. No independent competing work on the same files. Keep each checkpoint coherent, no partial live activation. Run existing scoped build/typecheck, unit, native PostgreSQL admission/authority/step/effect/working/erasure/publication/receipt/retrieval tests and relevant W6 synthetic-funded durable Workflow bundle/replay, API, Workbench schema/stream and role tests. Prove aggregate migration/table identity and unchanged SQL/grants, no new runtime packages, no cycles and no browser or Workflow forbidden imports. Preserve current authored release, exact pins, one accepted slot, financial and replay behavior. No funded provider calls or deployment. Existing combined native/browser proof owners remain open; source move does not complete their unrelated qualification. Compare before/after source and navigation, not a target LOC count. Independent focused diff review after implementation; independent architecture defense and owner ratification before it.
