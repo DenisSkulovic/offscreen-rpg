@@ -22,7 +22,7 @@ The Worker starts the shared telemetry SDK (`game-worker`, no traces, off by def
 | ------------------------------------------------------------------------------------ | --------------------------------------------- |
 | `turbo run build` for Worker, API and their dependencies                             | PASS                                          |
 | `@offscreen/observability` tests                                                     | PASS (12/12)                                  |
-| `@offscreen/worker` tests                                                            | PASS (16/16)                                  |
+| `@offscreen/worker` tests                                                            | PASS (16/16), twice at normal load; see below |
 | `@offscreen/api` tests                                                               | PASS (80/80)                                  |
 | Typecheck: observability, Worker, API                                                | PASS                                          |
 | `pnpm lint:deps`                                                                     | PASS (exit 0; warnings only)                  |
@@ -30,6 +30,8 @@ The Worker starts the shared telemetry SDK (`game-worker`, no traces, off by def
 | ESLint on changed source and tests except `start.test.mjs`                           | PASS                                          |
 | ESLint on `apps/worker/test/start.test.mjs`                                          | FAIL, 7 errors, the same count as on the base |
 | Built entry with export enabled toward a closed port and an incomplete configuration | refused and exited 1 in 2.5 s                 |
+
+One run of the Worker tests on this source failed 4 of 16 while the machine's load average was about 100 on 12 cores: spawned processes in `start.test.mjs` have a 30 s timeout. The message of commit `66ed47e49` was written before that run was read; the re-runs on the same source passed.
 
 **Remaining:** independent diff review before the join. NOT RUN: a Worker running against Temporal, signal drain followed by telemetry shutdown, and record or metric delivery to a Collector.
 
