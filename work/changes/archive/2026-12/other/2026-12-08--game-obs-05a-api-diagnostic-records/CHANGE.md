@@ -1,6 +1,6 @@
 # GAME-OBS-05A | Missing API diagnostic records
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main`. Independent source review ACCEPT of `3551f9825b502940b078619a1719bf6d63b0fcf0`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main` at `9c842488a`. Independent source review ACCEPT of `3551f9825b502940b078619a1719bf6d63b0fcf0`.
 
 ## Authority
 
