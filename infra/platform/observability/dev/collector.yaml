@@ -44,8 +44,17 @@ processors:
     - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
     - resource.attributes["deployment.environment.name"] != "development"
     - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-    - scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0"
-    - not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
+    # Two meters are admitted: Node runtime from every service and the request duration of game-api.
+    - (scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0") and scope.name != "offscreen.http"
+    - scope.name == "offscreen.http" and (resource.attributes["service.name"] != "game-api" or metric.name != "http.server.request.duration")
+    - scope.name == "offscreen.http" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_HISTOGRAM or metric.aggregation_temporality != AGGREGATION_TEMPORALITY_CUMULATIVE)
+    # A request duration point has a method, an outcome and, if the headers were sent, a status, and nothing else.
+    - scope.name == "offscreen.http" and (not IsString(datapoint.attributes["http.request.method"]) or not IsMatch(datapoint.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$"))
+    - scope.name == "offscreen.http" and (not IsString(datapoint.attributes["offscreen.http.outcome"]) or not IsMatch(datapoint.attributes["offscreen.http.outcome"], "^(completed|aborted)$"))
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and (not IsInt(datapoint.attributes["http.response.status_code"]) or datapoint.attributes["http.response.status_code"] < 100 or datapoint.attributes["http.response.status_code"] > 599)
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and (datapoint.attributes["offscreen.http.outcome"] == "completed" or Len(datapoint.attributes) != 2)
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and Len(datapoint.attributes) != 3
+    - scope.name != "offscreen.http" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
     - metric.name == "nodejs.eventloop.time" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
       != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != true)
     - metric.name == "nodejs.eventloop.time" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["nodejs.eventloop.state"])

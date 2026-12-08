@@ -62,6 +62,8 @@
 
 **GAME-OBS-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06b-aborted-requests/CHANGE.md), owner source join 2026-12-09; accepted candidate `693693c06`. Aborted HTTP requests logged as `request aborted`; Loki query and Grafana panel NOT RUN.
 
+**GAME-OBS-07A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-07a-http-request-metrics/CHANGE.md), owner source join 2026-12-09; accepted candidate `9a1b3b1d3`. Native API request duration histogram and Prometheus HTTP panels; Grafana rendering and the running API NOT RUN.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 
