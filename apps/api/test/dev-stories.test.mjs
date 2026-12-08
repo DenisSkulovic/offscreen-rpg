@@ -239,7 +239,7 @@ test('a heartbeat is a typed frame that repeats the last timeline id', async () 
       },
     }),
   };
-  await withApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
+  await withLocalApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
     const text = await (await raw(streamPath(owner))).text();
     const heartbeat = text
       .split('\n\n')
