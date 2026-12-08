@@ -1,50 +1,35 @@
-import type { discoverMonetaryPolicy } from '@offscreen/usage/composition';
-import type { PlayRefusalReason } from './eligibility.js';
-import type { LaunchQuoteResult } from './quotes.js';
+import type { AdmissionRefusalCode } from './admission-refusal-codes.js';
 
-type Underscored<S extends string> = S extends `${infer Head}-${infer Tail}`
-  ? `${Head}_${Underscored<Tail>}`
-  : S;
-
-type FundingReason = Extract<
-  Awaited<ReturnType<typeof discoverMonetaryPolicy>>,
-  { status: 'denied' }
->['reason'];
-
-/** Every `code` a quote or command composer can refuse with, for the host's closed table. */
-export type AdmissionRefusalCode =
-  | Extract<LaunchQuoteResult, { status: 'refused' }>['code']
-  | Underscored<PlayRefusalReason>
-  | FundingReason
-  | 'insufficient_allowance'
-  | 'quote_invalid'
-  | 'quote_expired'
-  | 'operation_conflict'
-  | 'not_available'
-  | 'retry_not_eligible'
-  | 'invalid_input'
-  | 'hold_not_permitted'
-  | 'inspection_not_permitted'
-  | 'copy_first';
+export type {
+  AdmissionRefusalCode,
+  StoryPlayLiveAdmissionRefusalCode,
+} from './admission-refusal-codes.js';
+export {
+  STORY_PLAY_LIVE_ADMISSION_REFUSALS,
+  eligibilityRefusalCode,
+  fundingRefusalCode,
+  storyCreationRefusalCode,
+  usageRefusalCode,
+} from './admission-refusal-codes.js';
 
 /** Thrown inside a transaction body so that every write rolls back. Has no `code` member:
  * `financeTransaction` would take that for a database failure. */
 export class AdmissionRefused extends Error {
-  constructor(readonly refusal: string) {
+  constructor(readonly refusal: AdmissionRefusalCode) {
     super(`admission refused: ${refusal}`);
     this.name = 'AdmissionRefused';
   }
 }
 
 /** Refuses the command in progress; the transaction rolls back. */
-export const refuse = (code: string): never => {
+export const refuse = (code: AdmissionRefusalCode): never => {
   throw new AdmissionRefused(code);
 };
 
 export interface Refused {
   readonly status: 'refused';
   /** A launch code, or the funding refusal's own reason. */
-  readonly code: string;
+  readonly code: AdmissionRefusalCode;
 }
 
 export interface Unknown {
@@ -52,4 +37,7 @@ export interface Unknown {
   readonly status: 'commitUnknown';
 }
 
-export const refused = (code: string): Refused => ({ status: 'refused', code });
+export const refused = (code: AdmissionRefusalCode): Refused => ({
+  status: 'refused',
+  code,
+});

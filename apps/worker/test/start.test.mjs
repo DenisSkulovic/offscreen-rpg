@@ -213,6 +213,34 @@ test('health endpoints follow the probes', async () => {
   }
 });
 
+test('live development transport parses without STORY_LIVE_AUTHORIZATION', () => {
+  const live = {
+    ...valid,
+    ...database,
+    MODELS_TRANSPORT: 'live',
+    MODELS_API_KEY: 'k',
+    WRITER_ROUTE: LIVE_WRITER_ROUTE,
+  };
+  delete live.MODELS_SCRIPT_MODULE;
+  const config = readWorkerConfig(live);
+  assert.equal(config.liveAuthority, undefined);
+  assert.equal(config.funding, undefined);
+  assert.equal(config.MODELS_TRANSPORT, 'live');
+});
+
+test('invalid STORY_LIVE_AUTHORIZATION is refused without provider calls', () => {
+  const live = {
+    ...valid,
+    ...database,
+    MODELS_TRANSPORT: 'live',
+    MODELS_API_KEY: 'k',
+    WRITER_ROUTE: LIVE_WRITER_ROUTE,
+    STORY_LIVE_AUTHORIZATION: 'not-json',
+  };
+  delete live.MODELS_SCRIPT_MODULE;
+  assert.throws(() => readWorkerConfig(live), /STORY_LIVE_AUTHORIZATION/);
+});
+
 test('synthetic funding refuses a live transport or another deployment', () => {
   const funded = {
     ...valid,

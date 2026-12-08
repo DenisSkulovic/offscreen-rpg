@@ -12,7 +12,7 @@ import {
   type CommandResult,
 } from './run-command.js';
 import { isLiveAuthority } from './live-binding.js';
-import { refuse } from './refusals.js';
+import { eligibilityRefusalCode, refuse } from './refusals.js';
 
 export const openingStartInputSchema = z.strictObject({
   ...commandFields,
@@ -50,7 +50,7 @@ export async function admitOpeningStart(
           context.tx,
           storyId,
         );
-        if (refusal) return refuse(refusal.reason.replaceAll('-', '_'));
+        if (refusal) return refuse(eligibilityRefusalCode(refusal.reason));
         if (!head) throw new Error('head check passed without a head');
         if (head.id !== tuple.expectedFoundationId) return refuse('stale_head');
         return createFundedAdmission(

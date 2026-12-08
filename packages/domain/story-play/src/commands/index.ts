@@ -7,7 +7,11 @@ export type { CommandQuoteRequest } from '../schemas/commands.js';
 export { launchInputSchema, launchStory } from './launch.js';
 export type { LaunchDeps, LaunchInput, LaunchResult } from './launch.js';
 export { AdmissionRefused } from './refusals.js';
-export type { AdmissionRefusalCode } from './refusals.js';
+export type {
+  AdmissionRefusalCode,
+  StoryPlayLiveAdmissionRefusalCode,
+} from './refusals.js';
+export { STORY_PLAY_LIVE_ADMISSION_REFUSALS } from './refusals.js';
 export { admitDecision } from './decision.js';
 export type { CommandDeps, CommandResult } from './run-command.js';
 export { admitOpeningStart } from './start-opening.js';

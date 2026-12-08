@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { StoryCreationRefused } from '@offscreen/stories';
+import type { DenyReason } from '@offscreen/usage';
 import type {
   financeTransaction,
   FinanceLock,
@@ -9,6 +10,8 @@ import { PublicationRefusal } from '../publication/prepare.js';
 import {
   AdmissionRefused,
   refused,
+  storyCreationRefusalCode,
+  usageRefusalCode,
   type Refused,
   type Unknown,
 } from './refusals.js';
@@ -38,7 +41,7 @@ export async function requireReadCommitted(tx: Tx): Promise<void> {
 function thrownRefusal(error: unknown): Refused {
   if (error instanceof AdmissionRefused) return refused(error.refusal);
   if (error instanceof StoryCreationRefused)
-    return refused(error.outcome.kind.replace('-', '_'));
+    return refused(storyCreationRefusalCode(error.outcome.kind));
   if (error instanceof PublicationRefusal && error.code === 'selection-stale')
     return refused('selection_stale');
   throw error;
@@ -62,7 +65,7 @@ export async function runFundedAdmission<T>(
     case 'commitUnknown':
       return { status: 'commitUnknown' };
     case 'denied':
-      return refused(result.reason);
+      return refused(usageRefusalCode(result.reason as DenyReason));
     case 'conflict':
       return refused('operation_conflict');
   }

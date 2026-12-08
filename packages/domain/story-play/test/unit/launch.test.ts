@@ -4,7 +4,10 @@ import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { prepareIntent, sha256Hex } from '../../src/commands/intent.js';
 import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
-import { fundingRefusalCode } from '../../src/commands/funding.js';
+import {
+  fundingRefusalCode,
+  usageRefusalCode,
+} from '../../src/commands/refusals.js';
 import { currentTerms, readConsent } from '../../src/commands/consent.js';
 import {
   effectiveSelectionSchema,
@@ -231,8 +234,8 @@ test('the finance result maps to the launch result, and only an admission hints'
 
 test('only exhausted headroom is an insufficient allowance', () => {
   assert.equal(fundingRefusalCode('rule_headroom'), 'insufficient_allowance');
-  for (const reason of ['lane_missing', 'story_policy_cutover'])
-    assert.equal(fundingRefusalCode(reason), reason);
+  for (const reason of ['lane_missing', 'story_policy_cutover'] as const)
+    assert.equal(usageRefusalCode(reason), reason);
 });
 
 test('a replay precedes expiry and payer state, in the shared lock order', async () => {

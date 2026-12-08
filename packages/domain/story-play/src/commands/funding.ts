@@ -15,7 +15,7 @@ import {
   storyPlayTrustedContext,
   type StoryPlayAuthorityDeps,
 } from '../writing/usage.js';
-import { refuse } from './refusals.js';
+import { fundingRefusalCode, refuse } from './refusals.js';
 
 const ATTEMPT_DEADLINE_HOURS = 24;
 
@@ -28,10 +28,6 @@ async function attemptDeadline(tx: Tx): Promise<string> {
   if (!row) throw new Error('the database clock returned no row');
   return new Date(Number(row.deadlineMs)).toISOString();
 }
-
-/** Only exhausted headroom is the player's allowance; the rest is funding configuration. */
-export const fundingRefusalCode = (reason: string): string =>
-  reason === 'rule_headroom' ? 'insufficient_allowance' : reason;
 
 /**
  * Step 6: affordability of `affordable` (one or two phases), then the whole-task envelope of
