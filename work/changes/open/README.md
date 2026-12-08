@@ -58,7 +58,7 @@
 
 **DEV-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06b-node-debugger/CHANGE.md), owner source join 2026-12-09; accepted candidate `10788f00f`. Shared Node attach `launch.json`; Cursor process-picker attach and TypeScript breakpoints NOT RUN.
 
-**DEV-07A:** [open compact Change](monorepo-engineering/dev-07a-package-formatting/CHANGE.md), batch **3/4** on `change/DEV-07A-package-formatting`; mechanical Prettier on tracked `apps/` + `packages/` sources; baseline inventory accepted at `c4cd69451`.
+**DEV-07A:** [open compact Change](monorepo-engineering/dev-07a-package-formatting/CHANGE.md), **4/4 qualification complete** on `change/DEV-07A-package-formatting`; mechanical Prettier on tracked `apps/` + `packages/` sources; full-scope `--list-different` PASS; baseline `c4cd69451`.
 
 **DEV-05B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-05b-typescript-web/CHANGE.md), owner source join 2026-12-09; accepted candidate `4a3fdba22`. Shared web TypeScript preset and ten frontend production `tsconfig.json` migrations.
 
