@@ -157,7 +157,6 @@ export type DenyReason =
   | 'lane_not_live_enabled'
   | 'lane_transport_mismatch'
   | 'live_price_digest_mismatch'
-  | 'live_spending_authority_missing'
   | 'lane_active_operation'
   | 'route_not_approved'
   | 'unresolved_effect'

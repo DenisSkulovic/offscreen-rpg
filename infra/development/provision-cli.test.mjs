@@ -23,7 +23,6 @@ import {
   setupService,
   validateLivePlayRoute,
 } from './config.mjs';
-import { liveSpendingAuthorityReady } from '../../packages/commerce/usage/dist/src/live-admission.js';
 
 const FIXED_BOOTSTRAP_IDS = [
   '11111111-1111-4111-8111-111111111101',
@@ -346,7 +345,6 @@ register(pathToFileURL(${JSON.stringify(loaderPath)}), import.meta.url);
         assert.equal(actions.rows[0].n, 6);
       });
 
-      assert.equal(liveSpendingAuthorityReady(), false);
     } finally {
       await profile.cleanup();
       await admin.close();

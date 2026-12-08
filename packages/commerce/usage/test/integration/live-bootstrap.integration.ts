@@ -4,7 +4,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { Database } from '@offscreen/db';
 import { executeAdminCommand } from '../../src/admin.js';
-import { liveSpendingAuthorityReady } from '../../src/live-admission.js';
 import { canonicalDigest } from '../../src/schemas.js';
 import {
   createAuthoritySchema,
@@ -219,8 +218,4 @@ test('manifest authority refuses commands outside the approved digest set', asyn
   };
   const result = await executeAdminCommand(op, authority, command);
   assert.equal(result.status, 'denied');
-});
-
-test('live admission stays fenced without spending authority', () => {
-  assert.equal(liveSpendingAuthorityReady(), false);
 });

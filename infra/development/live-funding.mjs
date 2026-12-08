@@ -11,6 +11,21 @@ const LIFETIME = (key, limitMicrousd) => ({
 
 export const LIVE_OPERATOR_ID = 'operator-live-bootstrap';
 export const LIVE_OPERATOR_REASON = 'local live bootstrap';
+export const LIVE_ACTIVATE_OPERATOR_ID = 'operator-live-activate';
+export const LIVE_ACTIVATE_REASON = 'local live lane activation';
+export const LIVE_PERMISSION_OPERATOR_ID = 'operator-live-permission';
+export const LIVE_PERMISSION_REASON = 'local live mission permission';
+
+/** Protected `resume_lane` for an already provisioned live lane. */
+export function buildResumeLaneCommand({ commandId, laneId, expectedRevision }) {
+  return {
+    kind: 'resume_lane',
+    commandId,
+    laneId,
+    expectedRevision: String(expectedRevision),
+    transport: 'live',
+  };
+}
 
 export function evidenceDigest(commandId, kind) {
   return createHash('sha256').update(`${commandId}:${kind}`).digest('hex');

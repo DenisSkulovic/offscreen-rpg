@@ -177,13 +177,9 @@ function buildAuthority(
   if (spendingPermission !== undefined) {
     const permissionExpires = Date.parse(spendingPermission.expiresAt);
     const sponsorshipExpires = Date.parse(sponsorship.expiresAt);
-    if (
-      Number.isNaN(permissionExpires) ||
-      Number.isNaN(sponsorshipExpires) ||
-      permissionExpires < sponsorshipExpires
-    ) {
+    if (Number.isNaN(permissionExpires) || Number.isNaN(sponsorshipExpires)) {
       throw new Error(
-        'Invalid live authorization: permission expiry must not precede sponsorship',
+        'Invalid live authorization: permission or sponsorship expiry',
       );
     }
   }

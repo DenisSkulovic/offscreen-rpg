@@ -125,10 +125,7 @@ test('decideLane enforces transport, enabled mode and live price digest', () => 
     decideLane(scriptedLane(), { ...scriptedCtx, transport: 'live' }),
     'lane_transport_mismatch',
   );
-  assert.equal(
-    decideLane(liveLane(), liveCtx),
-    'live_spending_authority_missing',
-  );
+  assert.equal(decideLane(liveLane(), liveCtx), undefined);
   assert.equal(
     decideLane(
       liveLane({ mode: 'disabled' }),

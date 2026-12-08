@@ -124,7 +124,6 @@ const COMPOSER_REFUSALS = {
   live_permission_opening_unavailable: 'forbidden',
   live_permission_initialization_uncleared: 'forbidden',
   live_price_digest_mismatch: 'forbidden',
-  live_spending_authority_missing: 'forbidden',
   live_permission_mismatch: 'forbidden',
   live_permission_missing: 'forbidden',
   live_sponsorship_mismatch: 'forbidden',

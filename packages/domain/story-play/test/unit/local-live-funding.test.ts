@@ -88,6 +88,21 @@ test('live authorization digest covers sponsorship and permission together', () 
   );
 });
 
+test('short-lived permission is valid while sponsorship expires later', () => {
+  const shortPermission = storyLiveAuthorizationSchema.parse({
+    sponsorship: { ...sponsorship, expiresAt: '2099-01-01T00:00:00.000Z' },
+    spendingPermission: {
+      ...spendingPermission,
+      expiresAt: '2030-06-01T12:00:00.000Z',
+    },
+  });
+  const env = {
+    ...liveEnv,
+    STORY_LIVE_AUTHORIZATION: JSON.stringify(shortPermission),
+  };
+  assert.ok(readLocalLiveAuthority(env, POLICY));
+});
+
 test('readLocalLiveAuthority loads sponsorship without spending permission', () => {
   const sponsorshipOnly = storyLiveAuthorizationSchema.parse({ sponsorship });
   const env = {
