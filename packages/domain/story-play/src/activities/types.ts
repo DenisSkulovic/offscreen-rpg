@@ -10,7 +10,8 @@ import type {
   TurnPorts,
 } from '@offscreen/agents/turn';
 import type { OpeningAdvanceResult } from '../commands/continue-opening.js';
-import type { ClosedAttempt } from '../writing/attempts/close.js';
+import type { ReconcileReport } from '../execution/recovery/reconcile.js';
+import type { ClosedAttempt, HeldReason } from '../writing/attempts/close.js';
 import type { PublishedAttempt } from '../publication/publish-attempt.js';
 import type { RecoveredStep } from '../writing/steps/recover.js';
 import type { ReleasedStep } from '../writing/steps/release.js';
@@ -69,18 +70,33 @@ export type ActivityFailureCode =
   'story_play_authority_denied' | 'story_play_activity_failed';
 
 /**
- * What a host may record about one Activity execution: names and numbers only, never input,
- * result or error. `completed` means the Activity returned, which includes a refusal or a held
- * outcome; it does not say the business operation succeeded.
+ * What a completed Activity's own result said. `bind`, `closeFinance`, `publish` and
+ * `admitOpening` give `outcome`; a held `closeFinance` adds `reason`; `reconcile` gives the
+ * counts of its pass. Other Activities give nothing.
+ */
+export type CompletedDetail = Partial<ReconcileReport> & {
+  readonly outcome?:
+    | BoundMission['kind']
+    | Exclude<ClosedAttempt['kind'], 'close_refused'>
+    | Exclude<PublishedAttempt['kind'], 'not_committed' | 'commit_unknown'>
+    | OpeningAdvanceResult['status'];
+  readonly reason?: HeldReason;
+};
+
+/**
+ * What a host may record about one Activity execution: names, fixed words and counts only,
+ * never input, result or error. `completed` means the Activity returned, which includes a
+ * refusal or a held outcome; it does not say the business operation succeeded.
  */
 export type ActivityReport = {
   readonly activity: keyof StoryPlayActivities;
 } & (
   | { readonly event: 'started' }
-  | {
-      readonly event: 'completed' | 'cancelled';
+  | ({
+      readonly event: 'completed';
       readonly durationMs: number;
-    }
+    } & CompletedDetail)
+  | { readonly event: 'cancelled'; readonly durationMs: number }
   | {
       readonly event: 'failed';
       readonly durationMs: number;

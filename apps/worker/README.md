@@ -23,7 +23,7 @@ stdout carries these fixed records, none holding an error's name, message, stack
 
 - Lifecycle: `worker starting`, `worker stopped`, `worker failed`.
 - Role diagnostics, at error level: `database connection error`, `redis error`, `redis connection error`, `story play opening start failed; left to the reconciler`, `story play reconciliation of a row failed`, `story play attempt start failed; left to the reconciler`. Any other message from the role is written as `worker diagnostic`.
-- Activities: `activity started`, `activity completed`, `activity cancelled` (info) and `activity failed` (error), with the fields listed under [Story Play activity diagnostics](../../packages/domain/story-play/README.md#activity-diagnostics).
+- Activities: `activity started`, `activity completed`, `activity cancelled` (info) and `activity failed` (error), with the fields listed under [Story Play activity diagnostics](../../packages/domain/story-play/README.md#activity-diagnostics). Severity follows only whether the Activity returned: a held settlement, a refusal or a reconcile pass with failed rows is `activity completed` at info, told apart by its `outcome`, `reason` and counts.
 
 Not done yet: activity records carry no per-execution identifier, so concurrent runs of one Activity cannot be told apart. A Collector that admits the activity fields must validate them itself rather than trust the sender.
 

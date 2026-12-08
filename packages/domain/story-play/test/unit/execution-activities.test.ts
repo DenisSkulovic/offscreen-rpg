@@ -867,3 +867,177 @@ test('every Activity reports under its own name', async () => {
     ]),
   );
 });
+
+/** What `requireOwned` reads: a funded attempt bound to `RUN`. */
+const ownedDb = (row: object) => ({
+  execute: async () => ({
+    rows: [
+      {
+        story_id: 'secret-story',
+        executor_ref: '["n","w","r"]',
+        usage_operation_id: 'op',
+        erasure_pending_at: null,
+        deadline: '2030-01-01T00:00:00Z',
+        ...row,
+      },
+    ],
+  }),
+  select: () => ({
+    from: () => ({ where: async () => [{ userId: 'secret-user' }] }),
+  }),
+});
+
+/** One Activity whose operation returns `result`; what it returned and what it reported. */
+async function completing(
+  activity: 'bind' | 'closeFinance' | 'publish' | 'admitOpening' | 'reconcile',
+  result: object,
+  reportActivity?: StoryPlayActivityDeps['reportActivity'],
+) {
+  const reports: ActivityReport[] = [];
+  const committed = async () => ({ status: 'committed', value: result });
+  const activities = createActivities({
+    // No working set ends `bind` before it composes a writer.
+    db: ownedDb({ set_id: null }),
+    log: () => assert.fail('nothing to log'),
+    runtime: () => ({ run: RUN }),
+    reportActivity:
+      reportActivity ?? ((report: ActivityReport) => reports.push(report)),
+    operations: {
+      bindAttempt: committed,
+      closeAttempt: committed,
+      publishAttempt: async () => result,
+      financeTransaction: committed,
+      startAttempt: async () => 'started',
+      reconcile: async () => result,
+    },
+  } as unknown as StoryPlayActivityDeps);
+  const returned = await (
+    activities[activity] as (input: object) => Promise<unknown>
+  )({
+    attemptId: 'secret-attempt',
+    outcome: { failureCode: 'secret-input' },
+    initializationAdmissionId: 'secret-admission',
+  });
+  const [, completed] = withoutDurations(reports);
+  return { returned, completed };
+}
+
+const SECRETS = {
+  storyId: 'secret-story',
+  attemptId: 'secret-attempt',
+  admissionId: 'secret-admission',
+  publicationId: 'secret-publication',
+  failureCode: 'secret-code',
+  row: 'secret-row',
+};
+
+test('a completed Activity reports its own outcome and nothing else from the result', async () => {
+  const cases = [
+    ['bind', { kind: 'refused', reason: 'secret-reason' }, 'refused'],
+    ['closeFinance', { kind: 'sealed' }, 'sealed'],
+    ['closeFinance', { kind: 'published' }, 'published'],
+    ['closeFinance', { kind: 'failed_known' }, 'failed_known'],
+    ['publish', { kind: 'published', sequence: 1 }, 'published'],
+    ['publish', { kind: 'blocked', reason: 'secret-block' }, 'blocked'],
+    ['publish', { kind: 'refused', code: 'secret-refusal' }, 'refused'],
+    ['admitOpening', { status: 'admitted' }, 'admitted'],
+    ['admitOpening', { status: 'exists' }, 'exists'],
+    ['admitOpening', { status: 'blocked', block: 'secret-block' }, 'blocked'],
+    ['admitOpening', { status: 'not_due', reason: 'secret-why' }, 'not_due'],
+    ['admitOpening', { status: 'refused', code: 'secret-code' }, 'refused'],
+  ] as const;
+  for (const [activity, shape, outcome] of cases) {
+    const result = { ...SECRETS, ...shape };
+    const { returned, completed } = await completing(activity, result);
+    assert.equal(returned, result);
+    assert.deepEqual(completed, { activity, event: 'completed', outcome });
+  }
+});
+
+test('a held close reports its exact reason', async () => {
+  for (const reason of [
+    'unsettled_attempt',
+    'open_incident',
+    'finance_not_cleared',
+    'unresolved_tool_effect',
+  ]) {
+    const result = { ...SECRETS, kind: 'held', reason };
+    const { returned, completed } = await completing('closeFinance', result);
+    assert.equal(returned, result);
+    assert.deepEqual(completed, {
+      activity: 'closeFinance',
+      event: 'completed',
+      outcome: 'held',
+      reason,
+    });
+  }
+});
+
+test('a bound mission reports only that it was bound', async () => {
+  const reports: ActivityReport[] = [];
+  const activities = createActivities({
+    db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
+    runtime: () => ({ run: RUN }),
+    reportActivity: (report: ActivityReport) => reports.push(report),
+    operations: {
+      bindAttempt: async () => ({
+        status: 'committed',
+        value: { kind: 'bound', deadline: '2030-01-01T00:00:00Z' },
+      }),
+      composeWriterMission: async () => ({ mission: 'secret-prompt' }),
+    },
+  } as unknown as StoryPlayActivityDeps);
+  const bound = await activities.bind({ attemptId: 'secret-attempt' });
+  assert.equal(bound.kind, 'bound');
+  assert.deepEqual(withoutDurations(reports)[1], {
+    activity: 'bind',
+    event: 'completed',
+    outcome: 'bound',
+  });
+  assert.doesNotMatch(JSON.stringify(reports), /secret-/);
+});
+
+test('reconcile reports the seven counts of its pass and returns nothing', async () => {
+  const counts = {
+    started: 1,
+    openingsAdmitted: 2,
+    holdsResolved: 3,
+    attemptsClosed: 4,
+    sealsPublished: 5,
+    executionsDeleted: 6,
+    failed: 7,
+  };
+  const { returned, completed } = await completing('reconcile', {
+    ...SECRETS,
+    ...counts,
+  });
+  assert.equal(returned, undefined);
+  assert.deepEqual(completed, {
+    activity: 'reconcile',
+    event: 'completed',
+    ...counts,
+  });
+});
+
+test('a result that cannot be read, or a failing reporter, changes nothing', async () => {
+  // The Activity reads only `kind`; `reason` is read by the diagnostic alone.
+  const unreadable = {
+    kind: 'held',
+    get reason(): string {
+      throw new Error('secret-getter');
+    },
+  };
+  const { returned, completed } = await completing('closeFinance', unreadable);
+  assert.equal(returned, unreadable);
+  assert.deepEqual(completed, { activity: 'closeFinance', event: 'completed' });
+
+  const broken = () => {
+    throw new Error('reporter');
+  };
+  const held = { kind: 'held', reason: 'open_incident' };
+  assert.equal((await completing('closeFinance', held, broken)).returned, held);
+  assert.equal(
+    (await completing('reconcile', { failed: 1 }, broken)).returned,
+    undefined,
+  );
+});

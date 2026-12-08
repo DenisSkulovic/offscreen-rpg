@@ -83,7 +83,8 @@ processors:
     - keep_keys(log.attributes, ["port"]) where log.body == "api listening"
     - keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"
     - keep_keys(log.attributes, ["activity"]) where log.body == "activity started"
-    - keep_keys(log.attributes, ["activity", "durationMs"]) where (log.body == "activity completed" or log.body == "activity cancelled")
+    - keep_keys(log.attributes, ["activity", "durationMs", "outcome", "reason", "started", "openingsAdmitted", "holdsResolved", "attemptsClosed", "sealsPublished", "executionsDeleted", "failed"]) where log.body == "activity completed"
+    - keep_keys(log.attributes, ["activity", "durationMs"]) where log.body == "activity cancelled"
     - keep_keys(log.attributes, ["activity", "durationMs", "failureCode"]) where log.body == "activity failed"
     - keep_keys(log.attributes, []) where not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|activity started|activity completed|activity cancelled|activity failed)$")
     - delete_key(log.attributes, "requestId") where log.attributes["requestId"] != nil and (not IsString(log.attributes["requestId"]) or not IsMatch(log.attributes["requestId"],
@@ -96,6 +97,22 @@ processors:
     - delete_key(log.attributes, "status") where log.body == "request exception" and IsInt(log.attributes["status"]) and log.attributes["status"] < 500
     # The 503 codes of the API's refusal table, and internal_error.
     - delete_key(log.attributes, "code") where log.attributes["code"] != nil and (not IsString(log.attributes["code"]) or not IsMatch(log.attributes["code"], "^(internal_error|unavailable|outcome_unknown|content_unavailable|content_busy|default_profile_unavailable)$"))
+    # Business outcome and reconcile counts, which only `activity completed` kept above. Each is
+    # optional (an older Worker sends none) and is removed, not repaired, unless it fits its
+    # activity. Type checks come first so that no comparison can raise.
+    - delete_key(log.attributes, "outcome") where log.attributes["outcome"] != nil and (not IsString(log.attributes["outcome"]) or not IsMatch(log.attributes["activity"], "^(bind|closeFinance|publish|admitOpening)$"))
+    - delete_key(log.attributes, "outcome") where log.attributes["outcome"] != nil and log.attributes["activity"] == "bind" and not IsMatch(log.attributes["outcome"], "^(bound|refused)$")
+    - delete_key(log.attributes, "outcome") where log.attributes["outcome"] != nil and log.attributes["activity"] == "closeFinance" and not IsMatch(log.attributes["outcome"], "^(sealed|published|held|failed_known)$")
+    - delete_key(log.attributes, "outcome") where log.attributes["outcome"] != nil and log.attributes["activity"] == "publish" and not IsMatch(log.attributes["outcome"], "^(published|blocked|refused)$")
+    - delete_key(log.attributes, "outcome") where log.attributes["outcome"] != nil and log.attributes["activity"] == "admitOpening" and not IsMatch(log.attributes["outcome"], "^(admitted|exists|blocked|not_due|refused)$")
+    - delete_key(log.attributes, "reason") where log.attributes["reason"] != nil and (log.attributes["activity"] != "closeFinance" or log.attributes["outcome"] != "held" or not IsString(log.attributes["reason"]) or not IsMatch(log.attributes["reason"], "^(unsettled_attempt|open_incident|finance_not_cleared|unresolved_tool_effect)$"))
+    - delete_key(log.attributes, "started") where log.attributes["started"] != nil and (log.attributes["activity"] != "reconcile" or not IsInt(log.attributes["started"]) or log.attributes["started"] < 0 or log.attributes["started"] > 250)
+    - delete_key(log.attributes, "openingsAdmitted") where log.attributes["openingsAdmitted"] != nil and (log.attributes["activity"] != "reconcile" or not IsInt(log.attributes["openingsAdmitted"]) or log.attributes["openingsAdmitted"] < 0 or log.attributes["openingsAdmitted"] > 250)
+    - delete_key(log.attributes, "holdsResolved") where log.attributes["holdsResolved"] != nil and (log.attributes["activity"] != "reconcile" or not IsInt(log.attributes["holdsResolved"]) or log.attributes["holdsResolved"] < 0 or log.attributes["holdsResolved"] > 250)
+    - delete_key(log.attributes, "attemptsClosed") where log.attributes["attemptsClosed"] != nil and (log.attributes["activity"] != "reconcile" or not IsInt(log.attributes["attemptsClosed"]) or log.attributes["attemptsClosed"] < 0 or log.attributes["attemptsClosed"] > 250)
+    - delete_key(log.attributes, "sealsPublished") where log.attributes["sealsPublished"] != nil and (log.attributes["activity"] != "reconcile" or not IsInt(log.attributes["sealsPublished"]) or log.attributes["sealsPublished"] < 0 or log.attributes["sealsPublished"] > 250)
+    - delete_key(log.attributes, "executionsDeleted") where log.attributes["executionsDeleted"] != nil and (log.attributes["activity"] != "reconcile" or not IsInt(log.attributes["executionsDeleted"]) or log.attributes["executionsDeleted"] < 0 or log.attributes["executionsDeleted"] > 250)
+    - delete_key(log.attributes, "failed") where log.attributes["failed"] != nil and (log.attributes["activity"] != "reconcile" or not IsInt(log.attributes["failed"]) or log.attributes["failed"] < 0 or log.attributes["failed"] > 250)
     - delete_key(log.attributes, "port") where log.attributes["port"] != nil and not IsInt(log.attributes["port"])
     - delete_key(log.attributes, "port") where log.attributes["port"] != nil and (log.attributes["port"] < 1 or log.attributes["port"] > 65535)
     - delete_key(log.attributes, "responseTime") where log.attributes["responseTime"] != nil and not IsInt(log.attributes["responseTime"]) and

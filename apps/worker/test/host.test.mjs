@@ -120,3 +120,27 @@ test('activity reports become records with their level and fields', async (t) =>
     { level: 'error', msg: 'activity failed', ...failed },
   ]);
 });
+
+test('outcome and count fields are written as they are, at info', async (t) => {
+  const held = {
+    activity: 'closeFinance',
+    durationMs: 4,
+    outcome: 'held',
+    reason: 'open_incident',
+  };
+  const pass = { activity: 'reconcile', durationMs: 5, failed: 2, started: 0 };
+  const { records } = await host(t, async (_log, reportActivity) => {
+    reportActivity({ ...held, event: 'completed' });
+    reportActivity({ ...pass, event: 'completed' });
+  });
+  const written = records.slice(1, -1).map((record) => {
+    const kept = { ...record };
+    delete kept.service;
+    delete kept.time;
+    return kept;
+  });
+  assert.deepEqual(written, [
+    { level: 'info', msg: 'activity completed', ...held },
+    { level: 'info', msg: 'activity completed', ...pass },
+  ]);
+});
