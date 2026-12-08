@@ -1,6 +1,7 @@
 // The Story Play Activities. Each derives its executor from its own `Info`, never from input,
 // and fails with a fixed sanitized type.
 import { createHash } from 'node:crypto';
+import { CancelledFailure } from '@temporalio/common';
 import type {
   OpenRouterGenerationLookupInput,
   OpenRouterGenerationReceipt,
@@ -44,6 +45,7 @@ import {
   type StepCustody,
 } from '../writing/steps/generate-step.js';
 import type {
+  ActivityReport,
   StoryPlayActivities,
   ToolActivityInput,
   ToolActivityResult,
@@ -66,6 +68,8 @@ export interface StoryPlayActivityDeps extends ReconcileDeps {
   readonly preview?: PreviewPublisher | undefined;
   /** Replaces the writer's stored-context and base reads. */
   readonly writer?: Partial<Pick<WriterDeps, 'loadContext' | 'readBase'>>;
+  /** Told when each Activity starts and how it ends. */
+  readonly reportActivity?: (report: ActivityReport) => void;
   /** Replaced only by unit tests. */
   readonly runtime?: () => ActivityRuntime;
   readonly operations?: Partial<typeof OPERATIONS>;
@@ -389,15 +393,40 @@ export function createActivities(
     },
   };
 
+  const report = (entry: ActivityReport): void => {
+    try {
+      deps.reportActivity?.(entry);
+    } catch {
+      // Diagnostics never change what the Activity does.
+    }
+  };
+
   return Object.fromEntries(
     Object.entries(activities).map(
       ([name, run]: [string, (input: never) => Promise<unknown>]) => [
         name,
         async (input: never) => {
+          const activity = name as keyof StoryPlayActivities;
+          const startedAt = performance.now();
+          const durationMs = () => Math.round(performance.now() - startedAt);
+          report({ activity, event: 'started' });
           try {
-            return await run(input);
+            const result = await run(input);
+            report({ activity, event: 'completed', durationMs: durationMs() });
+            return result;
           } catch (error) {
-            throw sanitized(error);
+            const failure = sanitized(error);
+            report(
+              failure instanceof CancelledFailure
+                ? { activity, event: 'cancelled', durationMs: durationMs() }
+                : {
+                    activity,
+                    event: 'failed',
+                    durationMs: durationMs(),
+                    failureCode: failure.type,
+                  },
+            );
+            throw failure;
           }
         },
       ],

@@ -65,6 +65,28 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
 - Stored story text is written, read and erased in `content/`. No app calls `eraseContent`
   yet. An attempt marked for erasure gets no new writer work but can still settle and close.
 
+## Activity diagnostics
+
+`createActivities` takes an optional `reportActivity` callback and tells it when each Activity
+execution starts and ends. The package logs nothing itself; the Worker host writes each report
+as a record.
+
+| Record | When | Fields |
+| --- | --- | --- |
+| `activity started` | before the Activity runs | `activity` |
+| `activity completed` | it returned | `activity`, `durationMs` |
+| `activity cancelled` | it threw Temporal's `CancelledFailure` | `activity`, `durationMs` |
+| `activity failed` | it threw anything else | `activity`, `durationMs`, `failureCode` |
+
+- `activity`: `bind`, `abandon`, `generateStep`, `invokeTool`, `seal`, `recoverStep`,
+  `releaseStep`, `recordNotInvoked`, `closeFinance`, `publish`, `admitOpening`, `reconcile`.
+- `durationMs`: whole milliseconds from a monotonic clock.
+- `failureCode`: `story_play_authority_denied` or `story_play_activity_failed`.
+
+**Completed is not success.** An Activity that returns a refusal or a held financial outcome
+completed; the record says nothing about money or publication. A cancellation that surfaces as
+some other error is recorded as failed. A callback that throws is ignored.
+
 ## Development inspection
 
 `inspection/` is server only and for designated developers. `inspection/launch.ts` hooks into

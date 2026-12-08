@@ -1,17 +1,32 @@
 // Runs this process's one role and records its lifecycle. Loaded after telemetry has started.
 import { createLogger, type Logger } from '@offscreen/observability';
+import type { ActivityReport } from '@offscreen/story-play/activities';
 import { ConfigurationError, readWorkerConfig } from './config/env.schema.js';
 import { createStoryPlayRole } from './roles/story-play.js';
 import { runTemporalWorker } from './transports/temporal.js';
 
 type RoleLog = (message: string, error?: unknown) => void;
+type ReportActivity = (report: ActivityReport) => void;
 
-async function runRole(log: RoleLog): Promise<void> {
+/** The role's own messages that are logged as written. Any other becomes `worker diagnostic`. */
+const ROLE_DIAGNOSTICS: ReadonlySet<string> = new Set([
+  'database connection error',
+  'redis error',
+  'redis connection error',
+  'story play opening start failed; left to the reconciler',
+  'story play reconciliation of a row failed',
+  'story play attempt start failed; left to the reconciler',
+]);
+
+async function runRole(
+  log: RoleLog,
+  reportActivity: ReportActivity,
+): Promise<void> {
   const config = readWorkerConfig(process.env);
 
   switch (config.WORKER_ROLE) {
     case 'story-play': {
-      const role = await createStoryPlayRole(config, log);
+      const role = await createStoryPlayRole(config, log, reportActivity);
       await runTemporalWorker(config, role);
       break;
     }
@@ -19,16 +34,26 @@ async function runRole(log: RoleLog): Promise<void> {
 }
 
 /**
- * Resolves to whether the workload succeeded. Log records are exported, so they are
- * fixed text: nothing from an error or a role.
+ * Resolves to whether the workload succeeded. Log records are exported, so they hold only
+ * fixed text and the fields of an `ActivityReport`: nothing from an error.
  */
 export async function hostWorker(
   logger: Logger,
-  work: (log: RoleLog) => Promise<void>,
+  work: (log: RoleLog, reportActivity: ReportActivity) => Promise<void>,
 ): Promise<boolean> {
   logger.info('worker starting');
   try {
-    await work(() => logger.error('worker diagnostic'));
+    await work(
+      (message) =>
+        logger.error(
+          ROLE_DIAGNOSTICS.has(message) ? message : 'worker diagnostic',
+        ),
+      ({ event, ...fields }) =>
+        logger[event === 'failed' ? 'error' : 'info'](
+          fields,
+          `activity ${event}`,
+        ),
+    );
     logger.info('worker stopped');
     return true;
   } catch (error) {
