@@ -84,7 +84,7 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
 | Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
 
-The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo is provisioned but empty: there are no application traces, per-route HTTP metrics or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo is provisioned but empty: there are no application traces or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
 Every request ends in exactly one of `request completed`, `request failed` or `request aborted`. An aborted record means the response did not finish: usually the client left, but a server that drops its own response, or shuts down with it open, looks the same. Without a `status`, no response headers were sent; with one, the response had started. It does not say whether the work behind the request was done: check the current state before retrying a command.
 
@@ -104,16 +104,21 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 
 ### HTTP and gameplay panels
 
-**HTTP panels** read the API's request duration histogram in Prometheus (`http_server_request_duration_seconds_count`, `_sum` and `_bucket`; labels `http_request_method`, `http_response_status_code`, `offscreen_http_outcome`). There is no route label yet, so health probes, streams and ordinary requests are counted together.
+**HTTP panels** read the API's request duration histogram in Prometheus (`http_server_request_duration_seconds_count`, `_sum` and `_bucket`; labels `http_request_method`, `http_response_status_code`, `offscreen_http_outcome` and, for a listed route, `http_route`). The aggregate panels count health probes, streams and ordinary requests together.
+
+The Collector reads its configuration when it starts. After pulling a change to `dev/collector.yaml`, run `pnpm dev:service observability restart` before restarting the API: an older Collector drops every request metric that has a route.
 
 | Panel | What it shows |
 | ----- | ------------- |
 | API completed requests per second | Responses that finished, whatever their status. |
 | API 5xx responses per second | Completed responses with status 500 or higher. |
-| API completed response duration p50 / p95 | Estimated from buckets. A completed stream counts its whole lifetime. Above 10 s reads as 10 s. |
+| API duration of all completed responses p50 / p95 | Every route together. Estimated from buckets. A completed stream counts its whole lifetime. Above 10 s reads as 10 s. |
 | API aborted requests per second | Responses that never finished. A browser closing a live story stream is one, so this is not a fault count. |
+| API requests per second by method and route | Completed and aborted together. `unclassified` had no listed route. |
+| API response duration p95 by method and route | Completed responses of listed routes, without the two health routes and the two event streams (`/api/stories/:storyId/events`, `/api/dev/stories/:storyId/events`). |
+| Recent API 5xx diagnostic records | From Loki, newest first, at most 100 of each: terminal request records with status 500 or higher, and `request exception` records with their code. One failure usually appears as both, with one request ID. |
 
-- Rates miss the first observations of each new method, status and outcome combination after an API start, so a single rare event may not appear. To see that it happened, query the `_count` series itself, or the request log.
+- Rates miss the first observations of each new method, route, status and outcome combination after an API start, so a single rare event may read as zero or not appear. The 5xx diagnostic records show it, as does the `_count` series itself.
 - With export off, or after an outage, there is no data. That is unknown, not zero.
 
 **Gameplay panels** count and summarize the log records in Loki. These are estimates: export is best-effort and Loki keeps 72 hours. They describe events that were observed, not what a story or settlement is now. **No data is unknown, not zero**, including on the failure panels. Time buckets are at least one minute.
@@ -126,7 +131,7 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 | Reconcile failed-row observations per interval | The sum of `failed` over reconcile passes, not a number of distinct rows. |
 | Recent held, refused, blocked and failed reconciliation records | The newest such records, at most 100 of each of the four kinds. |
 
-**Seen** (2026-12-09): the HTTP queries against a throwaway pinned Collector and Prometheus fed by the built API code; the gameplay queries against a throwaway pinned Loki holding synthetic records. **Not verified:** the panels drawn in a running Grafana, and any of these queries over data from the running applications.
+**Seen** (2026-12-09): the HTTP queries and both 5xx record queries against a throwaway pinned Collector, Prometheus and Loki fed by the built API code; the gameplay queries against a throwaway pinned Loki holding synthetic records. **Not verified:** the panels drawn in a running Grafana, and any of these queries over data from the running applications.
 
 Further queries for held settlements and reconciliation, in Explore with Loki. **Not verified:** neither these queries against a running Loki nor delivery of the outcome, reason and count fields from a running Worker.
 
