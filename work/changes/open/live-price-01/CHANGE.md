@@ -43,5 +43,5 @@ Wire proof: prepared and sent request bodies match; `provider` carries only nati
 
 Update after each publish push to `change/live-price-01-route-configuration`:
 
-- **Published candidate SHA:** `f7bc7c21f70a099f9e2069f47d5741514df28907` on `change/live-price-01-route-configuration`.
+- **Published candidate SHA:** `e0c5f627870a099f9e2069f47d5741514df28907` on `change/live-price-01-route-configuration`.
 - **Selected live fixture `priceDigest` and native `provider` object:** recorded in join handoff / review message from `openRouterProviderRouting` on the qualified live route fixture.
