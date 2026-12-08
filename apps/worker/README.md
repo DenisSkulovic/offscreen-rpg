@@ -4,7 +4,7 @@
 
 ## Source layout
 
-- **`src/main.ts`** — process entry: starts telemetry, then loads the host.
+- **`src/main.ts`** — process entry: starts telemetry, loads and runs the host, shuts telemetry down and sets the exit status.
 - **`src/host.ts`** — explicit role selection and lifecycle records. `WORKER_ROLE=story-play` is the only valid role. Unknown roles are refused by the configuration parser before any connection.
 - **`src/roles/story-play.ts`** — Story Play workload composition (database, Redis, object storage, models transport, Temporal Client, codec, activities, reconciliation schedule, funding policy, preview and hint publishing, cleanup).
 - **`src/transports/temporal.ts`** — native Temporal Worker hosting (connection, `Worker.create`, versioning, slots, bundle vs workflows path, health projection, `run`, cleanup).
@@ -19,7 +19,7 @@ Variables are defined in [`src/config/env.schema.ts`](src/config/env.schema.ts) 
 
 ## Logs and telemetry
 
-stdout carries the fixed records `worker starting`, `worker stopped`, `worker failed` and `worker diagnostic` (any report from the role); none holds a message or error detail. A configuration refusal also prints its variable names to stderr, which is not exported. Export is off by default and takes the settings of [`@offscreen/observability/config`](../../packages/foundation/observability/src/config.ts), with service name `game-worker` and no traces. Telemetry shuts down after the Temporal host settles; Temporal alone handles signals and draining.
+stdout carries the fixed records `worker starting`, `worker stopped`, `worker failed` and `worker diagnostic` (any report from the role); none holds a message or error detail. A configuration refusal also prints its variable names to stderr, which is not exported. Export is off by default and takes the settings of [`@offscreen/observability/config`](../../packages/foundation/observability/src/config.ts), with service name `game-worker` and no traces. `main.ts` shuts telemetry down after the host settles, including when the host fails to load (reported on stderr as `Worker host could not start`), and only then exits 1 on a failure. Temporal alone handles signals and draining.
 
 Health listens on `HEALTH_HOST:HEALTH_PORT`: `/livez`, `/startupz`, `/readyz`.
 

@@ -20,7 +20,7 @@ function startup() {
       deployment: config.deployment,
       traces: false,
     });
-    return { level: config.level, shutdownTelemetry: telemetry.shutdown };
+    return { level: config.level, telemetry };
   } catch {
     // The SDK's own errors are arbitrary text.
     console.error('Worker telemetry could not start');
@@ -28,7 +28,17 @@ function startup() {
   }
 }
 
-const { level, shutdownTelemetry } = startup();
-// Loaded only now, so the telemetry hooks see Pino, Temporal and the role.
-const { run } = await import('./host.js');
-await run(level, shutdownTelemetry);
+const { level, telemetry } = startup();
+let succeeded = false;
+try {
+  // Loaded only now, so the telemetry hooks see Pino, Temporal and the role.
+  const { run } = await import('./host.js');
+  succeeded = await run(level);
+} catch {
+  // The workload records its own failures; this one has arbitrary text and maybe no logger.
+  console.error('Worker host could not start');
+} finally {
+  await telemetry.shutdown();
+}
+// A failed start can leave connections open that would keep the process alive.
+if (!succeeded) process.exit(1);
