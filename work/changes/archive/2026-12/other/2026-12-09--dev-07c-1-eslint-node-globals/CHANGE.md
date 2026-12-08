@@ -1,6 +1,6 @@
 # DEV-07C-1 | ESLint Node runtime globals (correction)
 
-Compact direct Change, commissioned as a correction on `change/DEV-07C-1-eslint-node-globals`. **Done at source scope.** Candidate `cda559be15219f21a1e422c107325b1335742065` independently accepted by ChatGPT on 2026-12-09. Prior candidate `54beed53a` retained `globals` and Node ESM/CommonJS `languageOptions`; this correction removes the rejected `no-redeclare` `builtinGlobals: false` overrides, drops redundant legacy `/* global */` comments, and fixes `qualify.mjs` environment (Node runner plus browser-only globals for in-page helpers).
+Compact direct Change, commissioned as a correction on `change/DEV-07C-1-eslint-node-globals`. **Done at source scope.** Candidate `cda559be15219f21a1e422c107325b1335742065` independently accepted by ChatGPT on 2026-12-09. Joined `main` at `6b557648d180bdb3af25fdd7152f5494863a1319`. Prior candidate `54beed53a` retained `globals` and Node ESM/CommonJS `languageOptions`; this correction removes the rejected `no-redeclare` `builtinGlobals: false` overrides, drops redundant legacy `/* global */` comments, and fixes `qualify.mjs` environment (Node runner plus browser-only globals for in-page helpers).
 
 ## Outcome
 
@@ -31,6 +31,8 @@ Compact direct Change, commissioned as a correction on `change/DEV-07C-1-eslint-
 | `require("node:fs")` in `infra/fixture/require-esm.mjs` | `require` not defined in ESM | `no-undef` on `require` |
 | `document.body` in `scripts/fixture/node-only.mjs` | `document` not defined | `no-undef` on `document` |
 | `/* global process */` in `infra/fixture/redeclare.mjs` | `no-redeclare` | `no-redeclare` built-in global |
+
+**Joined-tree proof (main at `6b557648d`):** root `eslint . -f json` **127** errors, **0** `no-undef`; `pnpm lint:web` PASS.
 
 NOT RUN: full root `pnpm lint` clean baseline (pre-existing TypeScript and quality findings remain).
 
