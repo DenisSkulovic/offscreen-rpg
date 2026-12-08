@@ -1,6 +1,6 @@
 # DEV-02B | Simplify ESLint frontend package coverage
 
-Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `ba140774e0ff00e985ae6c35b04d8e66b79fd8ed` independently accepted by ChatGPT on 2026-12-08. Squash-joined to `main` at `JOIN_SHA_PLACEHOLDER` (candidate ba140774).
+Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `ba140774e0ff00e985ae6c35b04d8e66b79fd8ed` independently accepted by ChatGPT on 2026-12-08. Squash-joined to `main` at `83c54e8f3d8885fe57170f4d7deac1b30653ad8c` (candidate ba140774).
 
 ## Outcome
 
