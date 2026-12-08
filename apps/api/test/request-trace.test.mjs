@@ -1,7 +1,6 @@
 // The request span and its place in the logs, over the built application with the real
 // telemetry startup. The Collector address answers nothing, so export is lost: spans are
 // read where the application hands them to the export queue.
-/* global fetch, AbortController, setTimeout */
 // Own process (node --test runs each file separately): telemetry is process-global.
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
