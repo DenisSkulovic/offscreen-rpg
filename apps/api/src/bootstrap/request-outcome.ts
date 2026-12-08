@@ -1,5 +1,5 @@
-// How a finished or abandoned request is described, shared by the request log and the
-// request metric so that the two cannot disagree.
+// How a finished or abandoned request is described, shared by the request log, metric and
+// span so that they cannot disagree.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const METHODS = new Set([
@@ -65,6 +65,16 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
 };
 
+/** Whether telemetry may name this route for this method. */
+export const isListedRoute = (method: string, route: string) =>
+  ROUTES[method]?.has(route) ?? false;
+
+/** A request span's name: the method, then the route template if there is one. */
+export const requestSpanName = (method: string, route?: string) => {
+  const name = method === '_OTHER' ? 'HTTP' : method;
+  return route === undefined ? name : `${name} ${route}`;
+};
+
 /**
  * The template of the route Express matched, if it is a listed one for this method. Read it
  * when the response ends: nothing is matched yet when the middleware runs. It is never built
@@ -73,7 +83,7 @@ const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
 export function knownRoute(req: IncomingMessage): string | undefined {
   const { route } = req as { route?: { path?: unknown } };
   const path = route?.path;
-  return typeof path === 'string' && ROUTES[req.method ?? '']?.has(path)
+  return typeof path === 'string' && isListedRoute(req.method ?? '', path)
     ? path
     : undefined;
 }

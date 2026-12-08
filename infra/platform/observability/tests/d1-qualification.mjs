@@ -2257,6 +2257,10 @@ function checkScope(scope, name, version) {
 }
 
 function checkLogRecord({ scope, record, body }) {
+  // An API record made inside a request carries both of its IDs; any other carries neither.
+  const traced =
+    /^[0-9a-f]{32}$/.test(record.traceId) &&
+    /^[0-9a-f]{16}$/.test(record.spanId);
   checkScope(scope, '@opentelemetry/instrumentation-pino', '0.69.0');
   need(
     onlyKeys(record, [
@@ -2272,10 +2276,10 @@ function checkLogRecord({ scope, record, body }) {
       'spanId',
       'eventName',
     ]) &&
-      !record.traceId &&
-      !record.spanId &&
+      (traced
+        ? (record.flags ?? 0) <= 1
+        : !record.traceId && !record.spanId && !record.flags) &&
       !record.eventName &&
-      !record.flags &&
       !record.droppedAttributesCount,
     'capture-log-record',
   );
