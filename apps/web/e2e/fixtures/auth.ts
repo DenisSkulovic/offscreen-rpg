@@ -20,12 +20,17 @@ export interface TestUser {
 }
 
 export interface Sessions {
+  createUser(name: string): Promise<TestUser>;
+  /** Puts a new session cookie of an already saved user into the page's context. */
+  signInKnown(page: Page, user: TestUser): Promise<void>;
   /** Saves a new user and puts its session cookie into the page's context. */
   signIn(page: Page, options?: { name?: string }): Promise<TestUser>;
   close(): Promise<void>;
 }
 
-export function createSessions(state: StackState): Sessions {
+export function createSessions(
+  state: Pick<StackState, 'origin' | 'authSecret' | 'fixtureDatabaseUrl'>,
+): Sessions {
   const authn = 'packages/platform/authn';
   const { authOptions } = loadFrom<{
     authOptions(
@@ -54,19 +59,29 @@ export function createSessions(state: StackState): Sessions {
     plugins: [testUtils()],
   });
 
-  return {
-    async signIn(page, options = {}) {
-      const { test } = await auth.$context;
-      const name = options.name ?? 'E2E Player';
-      const user = await test.saveUser(
-        test.createUser({ name, email: `${randomUUID()}@e2e.invalid` }),
+  async function createUser(name: string): Promise<TestUser> {
+    const { test } = await auth.$context;
+    const user = await test.saveUser(
+      test.createUser({ name, email: `${randomUUID()}@e2e.invalid` }),
+    );
+    return { userId: user.id, name };
+  }
+  async function signInKnown(page: Page, user: TestUser): Promise<void> {
+    const { test } = await auth.$context;
+    await page
+      .context()
+      .addCookies(
+        await test.getCookies({ userId: user.userId, domain: '127.0.0.1' }),
       );
-      await page
-        .context()
-        .addCookies(
-          await test.getCookies({ userId: user.id, domain: '127.0.0.1' }),
-        );
-      return { userId: user.id, name };
+  }
+
+  return {
+    createUser,
+    signInKnown,
+    async signIn(page, options = {}) {
+      const user = await createUser(options.name ?? 'E2E Player');
+      await signInKnown(page, user);
+      return user;
     },
     close: () => database.close(),
   };

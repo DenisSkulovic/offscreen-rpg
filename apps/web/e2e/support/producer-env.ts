@@ -8,6 +8,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { FundingRoute } from './funding';
+import {
+  toWorkbenchEnvs,
+  type ServiceEnvs,
+  type WorkbenchEnvInput,
+} from './workbench-profile';
 import { REPO_ROOT } from './workspace';
 
 export const TASK_QUEUE = 'story-play-e2e';
@@ -39,6 +44,8 @@ export interface EnvInput {
   readonly fundedAccountIds: readonly string[];
   /** Extra settled settings for a case, for example DEV_INSPECTORS; `undefined` removes a default. */
   readonly overrides?: Record<string, string | undefined>;
+  /** Present only for the workbench profile. */
+  readonly workbench?: WorkbenchEnvInput;
 }
 
 export function baseEnv(): Record<string, string> {
@@ -77,7 +84,7 @@ export const WRITER_ROUTE = JSON.parse(
   ),
 ) as FundingRoute;
 
-export function serviceEnvs(input: EnvInput) {
+export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const codecKeys = JSON.stringify({
     current: { id: 'e2e', key: key() },
     previous: [],
@@ -153,7 +160,8 @@ export function serviceEnvs(input: EnvInput) {
     OFFSCREEN_E2E_HOST_ALIAS: `game-api:3001=127.0.0.1:${input.apiPort}`,
     APP_ORIGIN: input.origin,
   });
-  return { api, worker, web };
+  const envs = { api, worker, web };
+  return input.workbench ? toWorkbenchEnvs(envs, input.workbench) : envs;
 }
 
 export const newSecret = () => randomBytes(32).toString('hex');
