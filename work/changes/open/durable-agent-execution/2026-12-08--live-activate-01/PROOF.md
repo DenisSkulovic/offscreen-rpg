@@ -65,4 +65,4 @@ LIVE-ACTIVATE-01 qualification PASS
 
 ## Candidate SHA
 
-Branch `change/live-activate-01` on GitHub (tip updated on push). Not merged to `main` until reviewed.
+`51764ca4cdee5b47a7e8ec5ec5b9a8d76f791f12` on branch `change/live-activate-01`. Not merged to `main` until reviewed.
