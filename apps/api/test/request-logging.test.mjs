@@ -65,11 +65,17 @@ test('completion logs carry only safe fields, for success, 404, refusal and othe
       'msg',
       'requestId',
       'responseTime',
+      // Only a matched, listed route is named.
+      ...(record.route ? ['route'] : []),
       'service',
       'status',
       'time',
     ]);
   }
+  assert.deepEqual(
+    completions.map((l) => l.route),
+    ['/healthz/live', undefined, undefined, undefined],
+  );
   const text = JSON.stringify(lines);
   for (const secret of [
     'SECRET-QUERY',
