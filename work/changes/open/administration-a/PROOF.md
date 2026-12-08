@@ -34,27 +34,71 @@ Use existing package scripts; for new server package T01 mirrors AuthN/Usage bui
 
 ## Source checkpoint
 
-On 2026-12-08 the owner wrote: "ADM-D01 A corrected source at 5749983a9291d471b81201caa048a60e29c61b33 is accepted for a non-final main source checkpoint." The owner's message also asked for a focused confirmation receipt to be persisted; no receipt document was supplied to the integrating agent, so none is recorded here and this paragraph claims no independent verdict.
+On 2026-12-08 the owner wrote: "ADM-D01 A corrected source at 5749983a9291d471b81201caa048a60e29c61b33 is accepted for a non-final main source checkpoint." The accepted source was merged into main `680a87cf9` (after LIVE-ACTIVATE-01) as `03d12e8f9`. One conflict, the usage line in `scripts/dev-actions.sh`; both commands kept. No migration collision: the audit migration stays `0016`.
 
-The accepted source was merged into main `680a87cf9` (after LIVE-ACTIVATE-01). One conflict, the usage line in `scripts/dev-actions.sh`; both commands kept. No migration collision: the audit migration stays `0016`. This is not final acceptance, activation or closure.
+The owner twice asked for the focused corrective confirmation receipt of `5749983a9` to be persisted. No file reached the agent either time, so none is recorded here and this packet claims no independent verdict.
+
+## Owner-reported operational smoke
+
+On 2026-12-08 the owner reported using the local Control UI on their own developer stack to set their own account's allowance to $0.55. Local Admin is therefore in use. This is the owner's report, not an agent's observation, and one successful save is not qualification.
 
 ## Observed results
 
-Coordinator runs on 2026-12-08 on the merged tree. Not an independent qualification. PostgreSQL 18.7 containers and one Compose project owned by this Change, removed afterwards; no developer database, real grant or provider call.
+Coordinator and one delegated worker, 2026-12-08. Not an independent qualification. **Tested revision `08c1ce8780f1daacbef4b23fdadf256bee04da79`** (Change branch: main `82bd4f8ab` plus Admin tests). Disposable PostgreSQL containers and Compose projects owned by this Change, removed afterwards; the developer stack, its database, allowance and Admin profile were not touched; no provider call. Qualification changed no production source.
 
-| Check | Result |
+| Check | Revision | Result |
+| --- | --- | --- |
+| `pnpm test:admin:e2e`: real launcher actions, Compose PostgreSQL, real sessions, Chromium | `08c1ce878` | 19 of 19 |
+| Usage native suite (`test:integration`), PostgreSQL 18.7 | `08c1ce878` | 97 of 97 |
+| Usage native suite, PostgreSQL 17.12 | `03d12e8f9` source with the new Admin tests | 96 of 96; main has since added one unrelated Usage case |
+| Unit tests: Admin 31, Usage 97, AuthN 12, admin-web 37, API 80, infra 168 and 1 skip | `08c1ce878` | PASS |
+| Build and typecheck | `08c1ce878` | PASS |
+| Runtime and allowance login checks on PostgreSQL 17.11: clean on correct roles, each injected extra or missing right reported | `03d12e8f9` | PASS |
+| db 45, authn-web 41, web 93, story-play 348, worker 12, models 143, db-migrations 13 and 11; `check:history`, `check:schema`, `lint:deps`, `lint:web` | `03d12e8f9` | PASS, not rerun |
+
+One end-to-end repeat failed 16 of 19 while other sessions held the machine at a load average near 80 and WSL lost its Docker connection (`UtilAcceptVsock: accept4 failed`). It is not counted as evidence either way; the suite passed on the quiet machine.
+
+| Obligation | What now shows it |
 | --- | --- |
-| Tests: db 45, usage 97, authn 12, admin 31, admin-web 37, authn-web 41, API 79, web 93, story-play 348, worker 12, models 143, db-migrations 13 and 11, infra 167 | PASS |
-| Build and typecheck of every package | 54 of 54 tasks PASS |
-| Migration `check:history`, `check:schema`; `lint:deps` (0 errors), `lint:web` | PASS |
-| Usage native suite (`test:integration`), includes N01, N02 and part of N03 | 91 of 91 |
-| `pnpm test:admin:e2e`: real `dev.sh` setup, db, migrate, admin setup/disable, api-start and web on a never-configured checkout, Compose PostgreSQL, real session, Chromium | 9 of 9 |
+| N01, N02 money, privileges, replay | Usage native suite on both versions |
+| N03 reads | Usage native: no finance lock for a read; a settlement and a publish committed mid-read are not in that read; the 5 s transaction timeout ends stuck reads and the pool recovers; a busy finance lock saves nothing and the command can be resent. Measurements below |
+| N04 authorization and audit | End to end: player and ungranted target get nothing; fifth request refused with four running; session ended during a read; session lost while a change is saved; grant expiring after the change committed; shutdown with a change in flight; audit failure |
+| N05 screen | Browser: save, lost response, stale change, disabled, unresolved and unacknowledged hold, over-spent with confirmation, zero, missing allowance, missing account, session ending under an open page, no private content behind the ordinary API |
+| N06 setup and recovery | End to end: renew, disable, re-enable, wrong user, extra grant, profile without role and role without profile recovered by the README's manual steps, live story play configured with the API holding no model key |
 
-Net hand-written size of the Change, excluding migration metadata, the schema baseline and the lockfile: about 4,170 lines of code and configuration and 4,280 of tests, against 800–1400 estimated. `repo:footprint` reports more because it counts migration snapshots and the `.e2e.mjs` file as code.
+Shown by unit or source tests only: an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files, two payer accounts in the browser.
 
-The end-to-end test covers: audit INSERT-only for `game_runtime`; setup, renew, disable and re-enable; refusal of an extra allowance-login grant; refusal to start when the ordinary login can read the audit, can write a receipt column or is a member of `game_migrate`; the ordinary entry having no Admin route; reads, zero and positive allowance, replay and both 409 codes; audit failure withholding figures and logging only step and code; browser save, lost-response retry with the same command ID, stale submit refusal, one request per submit and nothing for a signed-out visitor; a revoked session; shutdown. It fills the empty GitHub OAuth values with placeholders, without which the API does not start.
+The end-to-end test fills the empty GitHub OAuth values with placeholders, without which the API does not start. ESLint reports on infra scripts (missing Node globals), on injected Nest imports (`consistent-type-imports`) and one unused constant in `launcher.test.mjs` exist on main.
 
-ESLint reports on infra scripts (missing Node globals), on injected Nest imports (`consistent-type-imports`) and one unused constant in `launcher.test.mjs` exist on main.
+Net hand-written size of the Change, excluding migration metadata, the schema baseline and the lockfile: about 4,170 lines of code and configuration and 5,100 of tests, against 800–1400 estimated. `repo:footprint` reports more because it counts migration snapshots and the `.e2e.mjs` file as code.
+
+### Read measurements (N03)
+
+Synthetic history, 2 attempts and 2 observations per operation, 2 account rules and 1 platform rule, medians on this machine. Not a capacity claim.
+
+| Operations | Usage read, PostgreSQL 18 |
+| --- | --- |
+| 1,000 | 15–17 ms |
+| 10,000 | 85 ms |
+| 100,000 | 1.2 s (1.0 s on 17) |
+| 300,000 | 3.1 s |
+| 500,000 | `unavailable` at the 5 s timeout |
+
+The platform rule and the lane hold facts scan all history sequentially; account rules use indexes and grow with that account. More rules reach the timeout sooner. The allowance write stayed at 6–9 ms uncontended up to 300,000.
+
+## Open findings
+
+No Critical or High. None was corrected; each needs the owner or the named lane.
+
+| Severity | Finding | Owner |
+| --- | --- | --- |
+| Medium | Usage read time grows with total platform history and returns `unavailable` between 300,000 and 500,000 operations. It fails safe. A partial index on `usage_observation(attempt_id) where requires_hold` might help the hold facts; untested, and it would not help the platform sum | Usage / DB |
+| Medium, existing Usage behaviour, not introduced by Admin | Gameplay admission runs the same sums while holding the finance lock, about 1.0–1.2 s at 100,000 operations, longer than the 1 s lock timeout other finance work waits. Durations measured; contention not reproduced | Usage |
+| Low | A change in flight at shutdown is saved but answered `outcome_unknown`: once shutdown starts, the shared auth drain refuses the final session check. Resending the same command returns the receipt | ADM / API |
+| Low | With no free Admin connection for 2 s the write throws and is reported as unconfirmed although nothing was sent. Resending is safe. A fix belongs in the finance runner shared with gameplay | Usage |
+| Low | A timeout between two statements is logged with code `unknown` | ADM |
+| Low, tests | `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10 | Usage |
+| Low, tests | WSL2 steps the wall clock back by seconds; the existing "grant expires while waiting for the finance lock" test depends on a 600 ms sleep and can flake | Usage |
 
 ## Built-result review corrections
 
@@ -68,18 +112,7 @@ Review of `d366255a5`: REVISE, retain the implementation. Corrected in `5749983a
 | M03: unexpected failures not logged | The API logs the failed step and error code |
 | Spending contract still said no real role was provisioned | Names the local allowance login as the one exception |
 
-M04 (large-history reads) is under N03 below. M05 (two Drizzle type assertions) is left as it is. M06 is `pnpm test:admin:e2e`.
-
-### Still to qualify
-
-Owned by this Change (ADM-D01 A) and its coordinator; the repository owner gives final acceptance. The packet stays open until then. Nobody is running these now.
-
-- N03/M04: read timings and query plans on larger history, a consistent read during concurrent settlement, the 5 s transaction timeout.
-- N04: with native AuthN, grant expiry mid-request, session lost after commit, the four-request limit, drain with work in flight.
-- N05: negative headroom, disabled, held and missing states in the browser, a live-shaped configuration.
-- N06: the README's manual role recovery.
-- PostgreSQL 17.
-- Activation, a real local grant or migration, and paid execution each need their own owner authorization.
+M04 (large-history reads) is measured under N03 above. M05 (two Drizzle type assertions) is left as it is. M06 is `pnpm test:admin:e2e`.
 
 ## Standing differences from the packet
 

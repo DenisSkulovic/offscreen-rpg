@@ -32,7 +32,7 @@
 
 **WORKER-CRAFT-01:** [compact Change](worker-craft-01/CHANGE.md), commissioned 2026-12-07 from local `main` `0a50790a5efc28fa12c3a0ea509eb739eea02e35`. Behavior-preserving extraction of Temporal hosting into `apps/worker/src/transports/temporal.ts`. Owner directed the `main` join; independent focused review was not performed. W6-07 native Worker qualification (T06/T07) still owed. Not qualified or architecturally accepted.
 
-**ADM-D01 A:** [packet](administration-a/CHANGE.md), owner-commissioned 2026-12-08 with the design and readiness reviews waived; source on main as a non-final checkpoint of accepted `5749983a9`. [Final qualification](administration-a/PROOF.md#still-to-qualify) outstanding; not activated.
+**ADM-D01 A:** [packet](administration-a/CHANGE.md), owner-commissioned 2026-12-08 with the design and readiness reviews waived; source on main as a non-final checkpoint of accepted `5749983a9`. [Qualification has run](administration-a/PROOF.md#observed-results) with [open findings](administration-a/PROOF.md#open-findings); awaiting owner acceptance. The owner reports using local Control.
 
 **DEV-LIVE-01:** [archived compact Change](../archive/2026-12/other/2026-12-08--dev-live-01-configurable-runtime/CHANGE.md), commissioned 2026-12-08 from `main` `5c1b1a090`. Configurable live and scripted story-play transport in the development launcher; owner directed join to `main` 2026-12-08. Independent focused review was not performed. Not qualified or architecturally accepted.
 
