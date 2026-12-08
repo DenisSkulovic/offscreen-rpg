@@ -36,7 +36,7 @@ The following retained infrastructure owners remain useful, but their older real
 | Concern | Document |
 | --- | --- |
 | Database maintenance | [Database operations](platform/database-operations.md) |
-| Local development platform | [Local platform](platform/local-developer-platform.md), [operator experience](platform/infrastructure-operator-experience.md) |
+| Release platform (previous estate) | [Release platform](platform/local-developer-platform.md), [operator experience](platform/infrastructure-operator-experience.md) |
 | S3-compatible storage | [Object storage infrastructure](platform/object-storage-infrastructure.md) |
 | Redis | [Native Redis](platform/redis-native-infrastructure.md) |
 | RabbitMQ | [Native RabbitMQ](platform/rabbitmq-native-infrastructure.md) |

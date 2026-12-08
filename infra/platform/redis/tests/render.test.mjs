@@ -195,7 +195,7 @@ function assertFixedContract(docs, namespace, ownerKey, ownerValue) {
     selectorBlock[1],
     /app\.kubernetes\.io\/name: redis\s*\n\s*app\.kubernetes\.io\/instance: redis/,
   );
-  assert.doesNotMatch(selectorBlock[1], /offscreen\.(dev\/owner|rpg\/lab):/);
+  assert.doesNotMatch(selectorBlock[1], /offscreen\.rpg\/lab:/);
 
   const service = docByKind(docs, 'Service');
   assert.equal(service.name, 'redis');
@@ -268,7 +268,7 @@ function recordingHelmRun(calls) {
   };
 }
 
-function assertHelmTemplateArgv(args, profileId, namespace) {
+function assertHelmTemplateArgv(args, namespace) {
   assert.equal(args[0], 'template');
   assert.equal(args[1], 'redis');
   assert.match(args[2], /offscreen-redis-chart-/);
@@ -278,19 +278,17 @@ function assertHelmTemplateArgv(args, profileId, namespace) {
   assert.equal(args[5], '-f');
   assert.match(args[6], /values\.yaml$/);
   assert.equal(args[7], '-f');
-  const profileFile = profileId === 'dev' ? 'development.yaml' : 'release.yaml';
-  assert.match(args[8], new RegExp(`profiles/${profileFile}$`));
+  assert.match(args[8], new RegExp(`profiles/release\\.yaml$`));
 }
 
-function assertHelmLintArgv(args, profileId, namespace) {
+function assertHelmLintArgv(args, namespace) {
   assert.equal(args[0], 'lint');
   assert.match(args[1], /offscreen-redis-chart-/);
   assert.notEqual(args[1], chartRoot);
   assert.equal(args[2], '-f');
   assert.match(args[3], /values\.yaml$/);
   assert.equal(args[4], '-f');
-  const profileFile = profileId === 'dev' ? 'development.yaml' : 'release.yaml';
-  assert.match(args[5], new RegExp(`profiles/${profileFile}$`));
+  assert.match(args[5], new RegExp(`profiles/release\\.yaml$`));
   assert.equal(args[6], '--namespace');
   assert.equal(args[7], namespace);
 }
@@ -316,20 +314,18 @@ function assertRenderedObjects(rendered, namespace, ownerKey, ownerValue) {
 }
 
 test(
-  'helm lint succeeds for development and release profiles',
+  'helm lint succeeds for the release profile',
   { skip: helmMissing },
   () => {
-    for (const profileId of ['development', 'release']) {
-      const result = helm([
-        'lint',
-        chartRoot,
-        '-f',
-        join(chartRoot, 'values.yaml'),
-        '-f',
-        mergedValuesPath(profileId),
-      ]);
-      assert.equal(result.ok, true, `lint ${profileId}: ${result.stderr}`);
-    }
+    const result = helm([
+      'lint',
+      chartRoot,
+      '-f',
+      join(chartRoot, 'values.yaml'),
+      '-f',
+      mergedValuesPath('release'),
+    ]);
+    assert.equal(result.ok, true, result.stderr);
   },
 );
 
@@ -341,22 +337,6 @@ test(
   () => {
     const docs = renderProfile('release', 'lab-a');
     assertFixedContract(docs, 'lab-a', 'offscreen.rpg/lab', 'disposable');
-  },
-);
-
-test(
-  'development profile renders owner labels and Release.Namespace',
-  {
-    skip: helmMissing,
-  },
-  () => {
-    const docs = renderProfile('development', 'offscreen-dev-redis');
-    assertFixedContract(
-      docs,
-      'offscreen-dev-redis',
-      'offscreen.dev/owner',
-      'offscreen-dev',
-    );
   },
 );
 
@@ -474,12 +454,12 @@ test(
   () => {
     const calls = [];
     const run = recordingHelmRun(calls);
-    const profile = readPlatformProfile('dev');
-    const result = lintRedisChart('dev', { run });
+    const profile = readPlatformProfile('release');
+    const result = lintRedisChart('release', { run });
     assert.equal(result.ok, true);
     assert.equal(calls.length, 2);
     assert.deepEqual(calls[0], ['version', '--short']);
-    assertHelmLintArgv(calls[1], 'dev', profile.namespaces.redis);
+    assertHelmLintArgv(calls[1], profile.namespaces.redis);
   },
 );
 
@@ -493,19 +473,19 @@ test(
     const run = recordingHelmRun(calls);
     const distinct = 'offscreen-redis-proof-target-render';
     const rendered = renderRedisChartForTarget(
-      'dev',
+      'release',
       { namespace: distinct },
       run,
     );
     assertRenderedObjects(
       rendered,
       distinct,
-      'offscreen.dev/owner',
-      'offscreen-dev',
+      'offscreen.rpg/lab',
+      'disposable',
     );
     assert.equal(calls.length, 3);
-    assertHelmLintArgv(calls[1], 'dev', distinct);
-    assertHelmTemplateArgv(calls[2], 'dev', distinct);
+    assertHelmLintArgv(calls[1], distinct);
+    assertHelmTemplateArgv(calls[2], distinct);
   },
 );
 
@@ -515,21 +495,15 @@ test(
     skip: helmMissing || !helmPinned,
   },
   () => {
-    for (const [profileId, ownerKey, ownerValue] of [
-      ['dev', 'offscreen.dev/owner', 'offscreen-dev'],
-      ['release', 'offscreen.rpg/lab', 'disposable'],
-    ]) {
-      const calls = [];
-      const run = recordingHelmRun(calls);
-      const profile = readPlatformProfile(profileId);
-      const namespace = profile.namespaces.redis;
-      const rendered = renderRedisChart(profileId, { run });
-      assertRenderedObjects(rendered, namespace, ownerKey, ownerValue);
-      assert.equal(calls.length, 3);
-      assert.deepEqual(calls[0], ['version', '--short']);
-      assertHelmLintArgv(calls[1], profileId, namespace);
-      assertHelmTemplateArgv(calls[2], profileId, namespace);
-    }
+    const calls = [];
+    const run = recordingHelmRun(calls);
+    const namespace = readPlatformProfile('release').namespaces.redis;
+    const rendered = renderRedisChart('release', { run });
+    assertRenderedObjects(rendered, namespace, 'offscreen.rpg/lab', 'disposable');
+    assert.equal(calls.length, 3);
+    assert.deepEqual(calls[0], ['version', '--short']);
+    assertHelmLintArgv(calls[1], namespace);
+    assertHelmTemplateArgv(calls[2], namespace);
   },
 );
 
@@ -548,7 +522,7 @@ test('negative: renderRedisChart refuses unsupported helm version', () => {
     throw new Error(`unexpected command: ${command} ${args.join(' ')}`);
   };
   assert.throws(
-    () => renderRedisChart('dev', { run }),
+    () => renderRedisChart('release', { run }),
     /unsupported helm version: v3\.23\.0/,
   );
 });
@@ -598,7 +572,7 @@ test('negative: lintRedisChart refuses HELM_DRIVER override in runner env', () =
   process.env.HELM_DRIVER = 'configmap';
   try {
     assert.throws(
-      () => lintRedisChart('dev', { run: recordingHelmRun([]) }),
+      () => lintRedisChart('release', { run: recordingHelmRun([]) }),
       /redis helm runner env refused: HELM_DRIVER/,
     );
   } finally {
@@ -612,14 +586,12 @@ test('negative: lintRedisChart refuses HELM_DRIVER override in runner env', () =
 
 test('real Helm validates isolated fault chart while production rejects zero digest', () => {
   const namespace = 'offscreen-redis-proof-0123456789abcdef0123456789abcdef';
-  for (const profile of ['dev', 'release']) {
-    const fault = prepareFaultValidatedChartCopy(runPlatformCommand, profile, namespace);
-    try {
-      const result = helm(['template', 'redis', fault.chartRoot, '--namespace', namespace,
-        '-f', join(fault.chartRoot, 'values.yaml'), '-f', join(fault.chartRoot, 'profiles', profile === 'dev' ? 'development.yaml' : 'release.yaml')]);
-      assert.equal(result.ok, true, result.stderr || result.stdout);
-      assert.ok(result.stdout.includes(FAULT_ONLY_REDIS_IMAGE));
-    } finally { fault.dispose(); }
-  }
+  const fault = prepareFaultValidatedChartCopy(runPlatformCommand, 'release', namespace);
+  try {
+    const result = helm(['template', 'redis', fault.chartRoot, '--namespace', namespace,
+      '-f', join(fault.chartRoot, 'values.yaml'), '-f', join(fault.chartRoot, 'profiles', 'release.yaml')]);
+    assert.equal(result.ok, true, result.stderr || result.stdout);
+    assert.ok(result.stdout.includes(FAULT_ONLY_REDIS_IMAGE));
+  } finally { fault.dispose(); }
   assert.equal(renderWithValuesOverlay('image: ' + FAULT_ONLY_REDIS_IMAGE + '\n').ok, false);
 });

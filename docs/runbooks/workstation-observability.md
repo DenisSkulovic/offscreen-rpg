@@ -66,14 +66,14 @@ Native dashboard after authorized install: **http://127.0.0.1:19999** (loopback 
 ```sh
 pnpm infra:monitor:status
 pnpm infra:monitor:report --last 30m
-pnpm infra:monitor:report --from 2026-11-24T18:00:00Z --to 2026-11-24T19:00:00Z --slot dev-10 --json
+pnpm infra:monitor:report --from 2026-11-24T18:00:00Z --to 2026-11-24T19:00:00Z --json
 pnpm infra:monitor:export --from 2026-11-24T00:00:00Z --to 2026-11-25T00:00:00Z --out /tmp/offscreen-incident
 ```
 
 ### Query a time range
 
 1. Confirm companion coverage first: `pnpm infra:monitor:status` and note disabled streams, heartbeat age, and storage oldest/newest.
-2. Choose an absolute UTC window (90 days maximum) with `pnpm infra:monitor:report --from ISO --to ISO [--slot dev-N] [--json]`.
+2. Choose an absolute UTC window (90 days maximum) with `pnpm infra:monitor:report --from ISO --to ISO [--json]`.
 3. Read `partialRange`, segment `gaps`, source timestamps, and `correlationNote` in the JSON; treat overlap as **temporal evidence only**—do not rank causes from timestamps alone.
 
 ### Identify resource consumers (no causal ranking)

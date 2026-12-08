@@ -13,8 +13,8 @@ const ACCEPTED_FORMATS = new Set(['yaml', 'json', 'legacy']);
 
 function usage() {
   process.stderr.write(
-    'usage: node infra/platform/common/cli.mjs render <service> <dev|release> [section]\n' +
-      '       node infra/platform/common/cli.mjs target <dev|release>\n' +
+    'usage: node infra/platform/common/cli.mjs render <service> release [section]\n' +
+      '       node infra/platform/common/cli.mjs target release\n' +
       '       node infra/platform/common/cli.mjs --help\n',
   );
 }
@@ -26,9 +26,9 @@ function printTopHelp() {
       '  render  Render Helm platform manifests to stdout\n' +
       '  target  Verify kubectl context for a profile\n\n' +
       'Examples:\n' +
-      '  node infra/platform/common/cli.mjs render postgres dev namespace\n' +
+      '  node infra/platform/common/cli.mjs render postgres release namespace\n' +
       '  node infra/platform/common/cli.mjs render --format yaml redis release all\n' +
-      '  node infra/platform/common/cli.mjs target dev\n' +
+      '  node infra/platform/common/cli.mjs target release\n' +
       '  node infra/platform/common/cli.mjs render --help\n',
   );
 }
@@ -36,13 +36,13 @@ function printTopHelp() {
 function printRenderHelp() {
   process.stdout.write(
     'Render platform manifests\n\n' +
-      'usage: node infra/platform/common/cli.mjs render [options] <service> <dev|release> [section]\n\n' +
+      'usage: node infra/platform/common/cli.mjs render [options] <service> release [section]\n\n' +
       'Options:\n' +
       '  --format <yaml|json|legacy>  output format (default: legacy)\n' +
       '  --help                       show this help\n\n' +
       'Examples:\n' +
-      '  node infra/platform/common/cli.mjs render postgres dev\n' +
-      '  node infra/platform/common/cli.mjs render postgres dev namespace --format yaml\n' +
+      '  node infra/platform/common/cli.mjs render postgres release\n' +
+      '  node infra/platform/common/cli.mjs render postgres release namespace --format yaml\n' +
       '  node infra/platform/common/cli.mjs render --format json redis release all\n',
   );
 }
@@ -50,11 +50,10 @@ function printRenderHelp() {
 function printTargetHelp() {
   process.stdout.write(
     'Verify platform target context\n\n' +
-      'usage: node infra/platform/common/cli.mjs target <dev|release>\n\n' +
+      'usage: node infra/platform/common/cli.mjs target release\n\n' +
       'Options:\n' +
       '  --help  show this help\n\n' +
       'Examples:\n' +
-      '  node infra/platform/common/cli.mjs target dev\n' +
       '  node infra/platform/common/cli.mjs target release\n',
   );
 }
@@ -108,12 +107,12 @@ function parseRenderArgv(args) {
 
   if (positionals.length < 2 || positionals.length > 3) {
     throw new Error(
-      'render requires <service> <dev|release> and an optional [section]',
+      'render requires <service> release and an optional [section]',
     );
   }
 
   const [service, profile, section = 'all'] = positionals;
-  if (profile !== 'dev' && profile !== 'release') {
+  if (profile !== 'release') {
     throw new Error(`unsupported profile: ${profile}`);
   }
 
@@ -122,7 +121,7 @@ function parseRenderArgv(args) {
 
 /**
  * @param {string[]} args arguments after the target subcommand
- * @returns {{ kind: 'help' } | { kind: 'target', profile: 'dev' | 'release' }}
+ * @returns {{ kind: 'help' } | { kind: 'target', profile: 'release' }}
  */
 function parseTargetArgv(args) {
   const seen = new Set();
@@ -144,14 +143,14 @@ function parseTargetArgv(args) {
   }
 
   if (args.length === 0) {
-    throw new Error('target requires <dev|release>');
+    throw new Error('target requires release');
   }
   if (args.length > 1) {
     throw new Error(`unexpected argument: ${args[1]}`);
   }
 
   const profile = args[0];
-  if (profile !== 'dev' && profile !== 'release') {
+  if (profile !== 'release') {
     throw new Error(`unsupported profile: ${profile}`);
   }
 
@@ -199,7 +198,7 @@ function runRenderCli(service, profile, section, format) {
       if (section !== 'all') {
         throw new Error('Observability supports only the all section');
       }
-      if (profile !== 'dev' && profile !== 'release') {
+      if (profile !== 'release') {
         throw new Error(`unsupported profile: ${profile}`);
       }
       documents = renderObservabilityDocuments(profile);

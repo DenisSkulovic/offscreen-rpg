@@ -203,7 +203,7 @@ class PssSelectionTest(unittest.TestCase):
 
 class RecordEncodingTest(unittest.TestCase):
     def test_process_records_encode_under_limit(self) -> None:
-        proc = FakeProcRoot({500: _proc_bundle(500, "tilt")})
+        proc = FakeProcRoot({500: _proc_bundle(500, "kubectl")})
         records, _, _ = collect_process_cycle_records(
             proc,
             clock=_clock(),

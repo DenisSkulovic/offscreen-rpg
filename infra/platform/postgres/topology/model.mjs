@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { runPlatformCommand } from '../../common/commands.mjs';
 import { renderPlatformDocuments } from '../../common/render.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
-import { DEV_CNPG_OWNER, baselineCnpgClusterName } from '../config.mjs';
+import { baselineCnpgClusterName } from '../config.mjs';
 import { assertPositiveCnpgInstances } from '../cluster-readiness.mjs';
 
-/** @typedef {'dev' | 'release'} TopologyEnv */
+/** @typedef {'release'} TopologyEnv */
 
 /**
  * @param {string} text
@@ -91,12 +91,6 @@ export function assessLiveClusterIdentity(live, expected, profileId) {
     live.spec?.bootstrap?.initdb?.localeCollate === initdb?.localeCollate;
   if (!matches) {
     return 'foreign';
-  }
-  if (profileId === 'dev') {
-    const owner = live.metadata?.labels?.['offscreen.dev/owner'];
-    if (owner !== DEV_CNPG_OWNER) {
-      return 'foreign';
-    }
   }
   return 'compatible';
 }
@@ -210,8 +204,8 @@ export function renderOwnedPostgresCluster(
   { profileId, ownerId, clusterName, instances },
   deps = {},
 ) {
-  if (profileId !== 'dev' && profileId !== 'release') {
-    throw new Error('profileId must be dev or release');
+  if (profileId !== 'release') {
+    throw new Error('profileId must be release');
   }
   for (const key of Object.keys(deps)) {
     if (!ALLOWED_OWNED_RENDER_DEPS.has(key)) {

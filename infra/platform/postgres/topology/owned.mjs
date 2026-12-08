@@ -3,10 +3,7 @@ import {
   runPlatformCommand,
 } from '../../common/commands.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
-import {
-  DEV_CNPG_MIN_MEMORY_MIB,
-  RELEASE_CNPG_MIN_MEMORY_MIB,
-} from '../config.mjs';
+import { RELEASE_CNPG_MIN_MEMORY_MIB } from '../config.mjs';
 import {
   assessCnpgClusterTopologyReadiness,
   waitForCnpgClusterReadiness,
@@ -113,10 +110,7 @@ export function statusOwnedCnpgTopology(request, observation) {
 function assessOwnedEnsurePreflight(request, observation, renderOwned, run) {
   const currentInstances = observation.cluster?.spec?.instances ?? 0;
   const targetInstances = request.instances;
-  const minHeadroom =
-    request.env === 'dev'
-      ? DEV_CNPG_MIN_MEMORY_MIB
-      : RELEASE_CNPG_MIN_MEMORY_MIB;
+  const minHeadroom = RELEASE_CNPG_MIN_MEMORY_MIB;
 
   const { namespace: namespaceManifest, cluster: expectedCluster } =
     renderOwned(

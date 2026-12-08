@@ -19,14 +19,9 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { parse as parseYaml } from 'yaml';
 import {
-  DEV_API_PORT_RANGE,
   LOOPBACK_API_ADDRESS,
   RELEASE_API_PORT,
 } from '../../clusters/kind/manager/config.mjs';
-import {
-  DEV_BASELINE_NAMESPACE,
-  DEV_CLUSTER_OWNER,
-} from '../../clusters/kind/manager/dev-bootstrap.mjs';
 import {
   assertPlatformTarget,
   kindKubeconfigClusterName,
@@ -247,27 +242,13 @@ function assertSnapshotConfigBinding(
 }
 
 /**
- * @param {'dev' | 'release'} profileId
  * @param {number} port
  */
-function assertLoopbackPortForProfile(profileId, port) {
-  if (profileId === 'release') {
-    if (port !== RELEASE_API_PORT) {
-      throw new Error(
-        `release profile requires loopback port ${RELEASE_API_PORT}`,
-      );
-    }
-    return;
-  }
-  if (port === RELEASE_API_PORT) {
-    throw new Error('dev profile must not use release loopback port');
-  }
-  if (
-    !Number.isInteger(port) ||
-    port < DEV_API_PORT_RANGE.start ||
-    port > DEV_API_PORT_RANGE.end
-  ) {
-    throw new Error('dev loopback port out of range');
+function assertReleaseLoopbackPort(port) {
+  if (port !== RELEASE_API_PORT) {
+    throw new Error(
+      `release profile requires loopback port ${RELEASE_API_PORT}`,
+    );
   }
 }
 
@@ -575,7 +556,7 @@ function tryRemoveOwnedSnapshot(snapshotPath, meta) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {string} contextName
  * @param {{
  *   run?: ObservabilityRun,
@@ -639,7 +620,7 @@ export function captureIdentity(profileId, contextName, deps = {}) {
   );
   const match = /^https:\/\/127\.0\.0\.1:(\d+)$/.exec(server);
   const port = Number(match?.[1]);
-  assertLoopbackPortForProfile(profileId, port);
+  assertReleaseLoopbackPort(port);
   if (port !== target.port) {
     throw new Error('port binding mismatch');
   }
@@ -694,8 +675,7 @@ export function captureIdentity(profileId, contextName, deps = {}) {
       throw new Error('kube-system namespace absent');
     }
 
-    const baselineName =
-      profileId === 'dev' ? DEV_BASELINE_NAMESPACE : RELEASE_BASELINE_NAMESPACE;
+    const baselineName = RELEASE_BASELINE_NAMESPACE;
     const baselineObject = run('kubectl', [
       '--kubeconfig',
       snapshotPath,
@@ -723,14 +703,9 @@ export function captureIdentity(profileId, contextName, deps = {}) {
     if (baselineUid !== target.baselineUid) {
       throw new Error('baseline uid mismatch');
     }
-    const baselineOwnerKey =
-      profileId === 'dev'
-        ? `${profile.ownerLabel}/owner`
-        : `${profile.ownerLabel}/lab`;
+    const baselineOwnerKey = `${profile.ownerLabel}/lab`;
     const baselineOwner = baselineBody.metadata?.labels?.[baselineOwnerKey];
-    const expectedOwner =
-      profileId === 'dev' ? DEV_CLUSTER_OWNER : profile.ownerValue;
-    if (baselineOwner !== expectedOwner) {
+    if (baselineOwner !== profile.ownerValue) {
       throw new Error('baseline owner mismatch');
     }
 
@@ -975,10 +950,7 @@ export function recheckIdentity(identity, deps = {}) {
     return { ok: false, reason: 'kube-system-uid-changed' };
   }
 
-  const baselineName =
-    identity.profileId === 'dev'
-      ? DEV_BASELINE_NAMESPACE
-      : RELEASE_BASELINE_NAMESPACE;
+  const baselineName = RELEASE_BASELINE_NAMESPACE;
   const baseline = run('kubectl', [
     '--kubeconfig',
     identity.snapshotPath,
@@ -1001,15 +973,11 @@ export function recheckIdentity(identity, deps = {}) {
     if (uid !== identity.tuple.baselineUid) {
       return { ok: false, reason: 'baseline-uid-changed' };
     }
-    const baselineOwnerKey =
-      identity.profileId === 'dev'
-        ? `${identity.profile.ownerLabel}/owner`
-        : `${identity.profile.ownerLabel}/lab`;
-    const expectedOwner =
-      identity.profileId === 'dev'
-        ? DEV_CLUSTER_OWNER
-        : identity.profile.ownerValue;
-    if (baselineBody.metadata?.labels?.[baselineOwnerKey] !== expectedOwner) {
+    const baselineOwnerKey = `${identity.profile.ownerLabel}/lab`;
+    if (
+      baselineBody.metadata?.labels?.[baselineOwnerKey] !==
+      identity.profile.ownerValue
+    ) {
       return { ok: false, reason: 'baseline-owner-changed' };
     }
   } catch {

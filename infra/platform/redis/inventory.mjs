@@ -66,7 +66,7 @@ const RESOURCE_IDENTITY = {
   },
 };
 
-/** @typedef {'dev' | 'release'} RedisProfileId */
+/** @typedef {'release'} RedisProfileId */
 
 /**
  * @typedef {{
@@ -109,7 +109,7 @@ function assertHelmVersion(run) {
  * @param {RedisProfileId} profileId
  */
 export function redisTargetFromProfile(profileId) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   const profile = readPlatformProfile(profileId);
@@ -119,10 +119,7 @@ export function redisTargetFromProfile(profileId) {
       `redis namespace is not configured for profile ${profileId}`,
     );
   }
-  const ownerKey =
-    profileId === 'dev'
-      ? `${profile.ownerLabel}/owner`
-      : `${profile.ownerLabel}/lab`;
+  const ownerKey = `${profile.ownerLabel}/lab`;
   return {
     profileId,
     contextName: profile.contextName,
@@ -142,7 +139,7 @@ function validateTarget(target) {
     throw new Error('inventory target is required');
   }
   const t = /** @type {Record<string, unknown>} */ (target);
-  if (t.profileId !== 'dev' && t.profileId !== 'release') {
+  if (t.profileId !== 'release') {
     throw new Error('inventory target profileId is invalid');
   }
   if (typeof t.contextName !== 'string' || t.contextName.length === 0) {

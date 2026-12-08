@@ -6,18 +6,14 @@ import {
   verifyExistingTemporalPersistence,
 } from '../temporal-persistence/prepare.mjs';
 
-const context = 'kind-offscreen-dev';
-const namespace = 'offscreen-dev-postgres';
+const context = 'kind-offscreen-release';
+const namespace = 'lab-postgres';
 const roleType = 'databaserole.postgresql.cnpg.io';
 const databaseType = 'database.postgresql.cnpg.io';
 
-const EXPORTER = 'cnpg_metrics_exporter';
-
-// monitor: 'absent' | 'safe' | 'unsafe' is the collector role state PostgreSQL
-// would report. ACL rows per store are modelled explicitly; GRANT/REVOKE update them.
-function fixture({ collision = false, publicConnect = false, failSchema = false, monitor = 'absent', grantFault = null } = {}) {
+// ACL rows per store are modelled explicitly; REVOKE updates them.
+function fixture({ collision = false, publicConnect = false, failSchema = false } = {}) {
   const calls = [];
-  const grants = [];
   const acl = { temporal: ['PUBLIC'], temporal_visibility: ['PUBLIC'] };
   const resources = new Map();
   let revision = 100;
@@ -25,28 +21,27 @@ function fixture({ collision = false, publicConnect = false, failSchema = false,
     resources.set(type + '/' + body.metadata.name, body);
   };
   const namespaceBody = (name) => ({
-    metadata: { name, uid: name + '-uid', labels: { 'offscreen.dev/owner': 'offscreen-dev' } },
+    metadata: { name, uid: name + '-uid', labels: { 'offscreen.rpg/lab': 'disposable' } },
   });
-  put('namespace', namespaceBody('offscreen-dev-system'));
+  put('namespace', namespaceBody('offscreen-release-system'));
   put('namespace', namespaceBody(namespace));
   put('cluster.postgresql.cnpg.io', {
     metadata: {
-      name: 'dev-pg', namespace, uid: 'pg-uid',
-      labels: { 'offscreen.dev/owner': 'offscreen-dev' },
+      name: 'lab-pg', namespace, uid: 'pg-uid',
     },
     spec: {
       instances: 1, imageName: 'ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie',
-      bootstrap: { initdb: { database: 'dev', owner: 'dev' } },
+      bootstrap: { initdb: { database: 'lab', owner: 'lab' } },
     },
     status: {
       instances: 1, readyInstances: 1, phase: 'Cluster in healthy state',
-      conditions: [{ type: 'Ready', status: 'True' }], currentPrimary: 'dev-pg-2',
+      conditions: [{ type: 'Ready', status: 'True' }], currentPrimary: 'lab-pg-2',
     },
   });
   put('pod', {
     metadata: {
-      name: 'dev-pg-2', namespace,
-      labels: { 'cnpg.io/cluster': 'dev-pg', 'cnpg.io/instanceRole': 'primary' },
+      name: 'lab-pg-2', namespace,
+      labels: { 'cnpg.io/cluster': 'lab-pg', 'cnpg.io/instanceRole': 'primary' },
     },
   });
   if (collision) put('secret', { metadata: { name: 'temporal-db', namespace } });
@@ -65,12 +60,12 @@ function fixture({ collision = false, publicConnect = false, failSchema = false,
 
   const run = (command, args, options = {}) => {
     calls.push({ command, args, options });
-    if (command === 'kind') return ok('offscreen-dev\n');
+    if (command === 'kind') return ok('offscreen-release\n');
     assert.equal(args[1], context);
     if (args.includes('config')) {
       return ok({
         contexts: [{ name: context, context: { cluster: context } }],
-        clusters: [{ name: context, cluster: { server: 'https://127.0.0.1:24443' } }],
+        clusters: [{ name: context, cluster: { server: 'https://127.0.0.1:6443' } }],
       });
     }
     const verb = args.find((arg) => ['get', 'create', 'patch', 'exec'].includes(arg));
@@ -108,34 +103,24 @@ function fixture({ collision = false, publicConnect = false, failSchema = false,
       return ok(reconcile(body));
     }
     if (verb === 'exec') {
-      assert.ok(args.includes('dev-pg-2'));
+      assert.ok(args.includes('lab-pg-2'));
       const statement = args.at(-1);
       const store = /datname = '(temporal(?:_visibility)?)'|DATABASE "(temporal(?:_visibility)?)"/.exec(statement);
       const name = store?.[1] ?? store?.[2];
-      if (statement.includes("'absent'")) return ok(monitor);
       if (statement.includes('a.grantee = 0')) return ok(publicConnect ? 'f' : 't');
       if (statement.startsWith('REVOKE')) {
         acl[name] = acl[name].filter((entry) => entry !== 'PUBLIC');
         return ok('REVOKE');
       }
-      if (statement.startsWith('GRANT')) {
-        assert.equal(statement, `GRANT CONNECT ON DATABASE "${name}" TO "${EXPORTER}"`);
-        grants.push(name);
-        acl[name].push(grantFault ?? 'exporter');
-        return ok('GRANT');
-      }
       if (statement.includes('a.grantee <> d.datdba')) {
-        // Owner-only unless the exception is part of the predicate (dev).
-        const permitted = statement.includes(EXPORTER) && monitor === 'safe';
-        return ok(acl[name].every((entry) => entry === 'exporter' && permitted) ? 't' : 'f');
+        return ok(acl[name].length === 0 ? 't' : 'f');
       }
-      if (statement.includes('pg_database d, aclexplode')) return ok(acl[name].includes('exporter') ? 't' : 'f');
       if (failSchema && statement.includes('has_schema_privilege')) return ok('f');
       return ok('t');
     }
     throw new Error('unexpected mocked command');
   };
-  return { run, calls, grants, acl };
+  return { run, calls, acl };
 }
 
 function mutations(calls) {
@@ -145,26 +130,26 @@ function mutations(calls) {
 
 test('wrong context is rejected without invoking commands', () => {
   const { run, calls } = fixture();
-  assert.throws(() => prepareFreshTemporalPersistence('dev', { confirmContext: 'wrong' }, { run }), /confirmation/);
+  assert.throws(() => prepareFreshTemporalPersistence('release', { confirmContext: 'wrong' }, { run }), /confirmation/);
   assert.equal(calls.length, 0);
 });
 
 test('existing credential refuses without mutation', () => {
   const { run, calls } = fixture({ collision: true });
-  assert.throws(() => prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run }), /already exists/);
+  assert.throws(() => prepareFreshTemporalPersistence('release', { confirmContext: context }, { run }), /already exists/);
   assert.equal(mutations(calls).length, 0);
 });
 
 test('PUBLIC CONNECT refuses before creating any credentials', () => {
   const { run, calls } = fixture({ publicConnect: true });
-  assert.throws(() => prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run }), /PUBLIC CONNECT/);
+  assert.throws(() => prepareFreshTemporalPersistence('release', { confirmContext: context }, { run }), /PUBLIC CONNECT/);
   assert.equal(mutations(calls).length, 0);
 });
 
 test('fresh preparation orders closed stores and ACLs before login; credentials only via stdin', () => {
   const { run, calls } = fixture();
-  const result = prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run });
-  assert.deepEqual(result, { namespace, secretName: 'temporal-db', secretVersion: '100', monitoring: 'not-ready-role-absent' });
+  const result = prepareFreshTemporalPersistence('release', { confirmContext: context }, { run });
+  assert.deepEqual(result, { namespace, secretName: 'temporal-db', secretVersion: '100', monitoring: 'not-applicable' });
   const writes = mutations(calls);
   const creates = writes.filter(({ args }) => args.includes('create')).map(({ options }) => JSON.parse(options.input));
   assert.equal(creates.length, 4);
@@ -181,80 +166,26 @@ test('fresh preparation orders closed stores and ACLs before login; credentials 
 
 test('failed schema verification preserves resources and never enables login', () => {
   const { run, calls } = fixture({ failSchema: true });
-  assert.throws(() => prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run }), /empty owner-writable/);
+  assert.throws(() => prepareFreshTemporalPersistence('release', { confirmContext: context }, { run }), /empty owner-writable/);
   assert.ok(!calls.some(({ args }) => args.includes('patch') &&
     args.includes(roleType)));
   assert.ok(calls.every(({ args }) => !args.includes('delete')));
 });
 
-const grantIndex = (calls) => calls.findIndex(({ args }) => args.at(-1)?.startsWith('GRANT'));
-
-test('fresh dev grants exact exporter CONNECT after the PUBLIC revoke and before opening', () => {
-  const { run, calls, grants, acl } = fixture({ monitor: 'safe' });
-  const result = prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run });
-  assert.equal(result.monitoring, 'ready');
-  assert.deepEqual(grants, ['temporal', 'temporal_visibility']);
-  assert.deepEqual(acl.temporal, ['exporter']);
-  const sequence = calls.map(({ args }) => args.at(-1)).filter((sql) => /^(REVOKE|GRANT)/.test(sql) ||
-    sql.startsWith('{"metadata"'));
-  assert.deepEqual(sequence.filter((sql) => /^(REVOKE|GRANT)/.test(sql)), [
-    'REVOKE CONNECT, TEMPORARY ON DATABASE "temporal" FROM PUBLIC',
-    `GRANT CONNECT ON DATABASE "temporal" TO "${EXPORTER}"`,
-    'REVOKE CONNECT, TEMPORARY ON DATABASE "temporal_visibility" FROM PUBLIC',
-    `GRANT CONNECT ON DATABASE "temporal_visibility" TO "${EXPORTER}"`,
-  ]);
-  const firstOpen = calls.findIndex(({ args }) => args.includes('patch') &&
-    args.includes(databaseType));
-  assert.ok(grantIndex(calls) < firstOpen);
-});
-
-test('absent collector role leaves owner-only creation and issues no grant', () => {
-  const { run, calls, grants } = fixture({ monitor: 'absent' });
-  assert.equal(prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run }).monitoring,
-    'not-ready-role-absent');
-  assert.deepEqual(grants, []);
-  assert.equal(grantIndex(calls), -1);
-});
-
-test('unsafe collector role refuses the grant, reports it and keeps owner-only stores', () => {
-  const { run, calls, grants, acl } = fixture({ monitor: 'unsafe' });
-  assert.equal(prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run }).monitoring,
-    'refused-role-unsafe');
-  assert.deepEqual(grants, []);
-  assert.equal(grantIndex(calls), -1);
-  assert.deepEqual(acl.temporal, []);
-});
-
-test('a grant that does not read back as the exact exporter ACL aborts before opening', () => {
-  const { run, calls } = fixture({ monitor: 'safe', grantFault: 'unrelated' });
-  assert.throws(() => prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run }),
-    /monitoring grant mismatch/);
-  assert.ok(!calls.some(({ args }) => args.includes('patch') && args.includes(databaseType)));
-});
-
-test('existing-store verifier admits owner-only and exact successor, refuses everything else', () => {
-  const { run, acl } = fixture({ monitor: 'safe' });
-  prepareFreshTemporalPersistence('dev', { confirmContext: context }, { run });
-  assert.deepEqual(verifyExistingTemporalPersistence('dev', { run }), { ok: true });
-  acl.temporal = [];
-  assert.deepEqual(verifyExistingTemporalPersistence('dev', { run }), { ok: true });
-  for (const entry of ['PUBLIC', 'unrelated', 'exporter-grantable', 'exporter-create']) {
+test('existing-store verifier admits owner-only and refuses any other grant', () => {
+  const { run, acl } = fixture();
+  prepareFreshTemporalPersistence('release', { confirmContext: context }, { run });
+  assert.deepEqual(verifyExistingTemporalPersistence('release', { run }), { ok: true });
+  for (const entry of ['PUBLIC', 'unrelated']) {
     acl.temporal = [entry];
-    assert.equal(verifyExistingTemporalPersistence('dev', { run }).ok, false, entry);
+    assert.equal(verifyExistingTemporalPersistence('release', { run }).ok, false, entry);
   }
 });
 
-test('release ACL predicate stays owner-only and carries no exporter exception', () => {
+test('ACL predicate is owner-only and unknown profiles are refused', () => {
   const seen = [];
   const access = { sql: (statement) => { seen.push(statement); return 't'; } };
   verifyDatabase(access, 'temporal', true, 'release');
-  verifyDatabase(access, 'temporal', true, 'dev');
-  assert.ok(!seen[0].includes(EXPORTER));
   assert.match(seen[0], /WHERE a\.grantee <> d\.datdba\s*\)/);
-  for (const needle of [EXPORTER, 'NOT a.is_grantable', "a.privilege_type = 'CONNECT'",
-    'a.grantor = d.datdba', "pg_has_role(r.oid, 'pg_monitor', 'MEMBER')",
-    'pg_has_role(o.oid, r.oid', 'NOT o.rolsuper', 'r.rolcanlogin']) {
-    assert.ok(seen[1].includes(needle), needle);
-  }
   assert.throws(() => verifyDatabase(access, 'temporal', true, 'staging'), /unknown Temporal/);
 });

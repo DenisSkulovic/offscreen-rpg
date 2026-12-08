@@ -6,8 +6,6 @@
     "node": ">=24.19.0 <25"
   },
   "scripts": {
-    "obs:connect": "node infra/platform/observability/connect.mjs",
-    "obs:upgrade": "node infra/platform/observability/upgrade.mjs",
     "offscreen": "node scripts/repo-tools/offscreen.mjs",
     "dev": "bash scripts/dev.sh dev",
     "dev:setup": "bash scripts/dev.sh setup",

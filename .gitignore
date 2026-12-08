@@ -57,16 +57,8 @@ saves/
 *.log
 # Local semantic-search trial index. Not a project dependency.
 .grepai/
-.offscreen/dev-session.json
-.offscreen/dev-startup-timing.json
-# Per-run child phase receipts use .<operationId>.phases.jsonl; keep the bare .phases.jsonl too.
-.offscreen/dev-startup-timing.json*.phases.jsonl
-.offscreen/tilt-image-refs/
 .offscreen-dev-runtime/
 
 # Private autonomous infrastructure verification receipts
 .offscreen/verification/
 .offscreen/qualification/
-
-# Observability E2 coverage declarations are source, not test coverage output.
-!infra/platform/observability/coverage/

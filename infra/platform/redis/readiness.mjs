@@ -1029,7 +1029,7 @@ export function observeTargetReady(target, desired, deps = {}) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ run?: typeof runPlatformCommand }} [deps]
  */
 export function observeRedisReady(profileId, deps = {}) {

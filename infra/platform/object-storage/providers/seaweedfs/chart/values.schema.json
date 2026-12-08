@@ -3,13 +3,10 @@
   "type": "object",
   "required": ["mode", "namespace", "storageClass", "image"],
   "properties": {
-    "mode": { "enum": ["development", "release"] },
+    "mode": { "enum": ["release"] },
     "namespace": { "type": "string", "minLength": 1 },
     "storageClass": { "type": "string", "minLength": 1 },
-    "image": { "type": "string", "minLength": 1 },
-    "metricsEnabled": { "type": "boolean", "default": false }
+    "image": { "type": "string", "minLength": 1 }
   },
-  "if": { "properties": { "mode": { "const": "release" } } },
-  "then": { "properties": { "metricsEnabled": { "const": false } } },
   "additionalProperties": false
 }

@@ -68,7 +68,7 @@ export function observeResources(run=runPlatformCommand) {
   if(!active.ok || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name)) throw new Error('Docker context unavailable');
   const endpoint=json(run,'docker',['context','inspect',name,'--format','{{json .Endpoints.docker.Host}}']);
   if(typeof endpoint!=='string'||! /^(unix:\/\/\/|npipe:\/\/\/\/\.\/pipe\/)/.test(endpoint)) throw new Error('Docker context is not local');
-  for(const profile of ['dev','release']) {
+  for(const profile of ['release']) {
     const entry={profile,status:'unavailable'};out.clusters.push(entry);
     try {
       const kind=readKindProfile(profile);

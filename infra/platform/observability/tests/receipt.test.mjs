@@ -118,31 +118,6 @@ test('lost stdout is possible mutation', () => {
   assert.equal(parsed.pending, true);
 });
 
-test('predecessor refusal parses as coherent no-mutation failure', () => {
-  const stdout = `${JSON.stringify({
-    schema: 1,
-    operation: 'ensure',
-    profile: 'dev',
-    ok: false,
-    state: 'not-ready',
-    reasonCode: 'upgrade-required',
-    mutation: 'none',
-    completedPhases: [],
-    pending: false,
-  })}\n`;
-  const parsed = parseEnsureReceipt({
-    ok: true,
-    exitCode: 1,
-    stdout,
-    signal: null,
-    timedOut: false,
-  });
-  assert.equal(parsed.ok, false);
-  assert.equal(parsed.reasonCode, 'upgrade-required');
-  assert.equal(parsed.mutation, 'none');
-  assert.equal(parsed.pending, false);
-});
-
 test('upgrade ensure receipts are never parsed as ensure success', () => {
   const stdout = `${JSON.stringify({
     schema: 1,
@@ -166,29 +141,24 @@ test('upgrade ensure receipts are never parsed as ensure success', () => {
   assert.equal(parsed.pending, true);
 });
 
-test('status observation fails upgrade-required and pending distinctly', () => {
-  for (const [reasonCode, expectedReason] of [
-    ['upgrade-required', 'upgrade-required'],
-    ['pending', 'pending'],
-  ]) {
-    const stdout = `${JSON.stringify({
-      schema: 1,
-      operation: 'status',
-      profile: 'dev',
-      ok: true,
-      state: 'not-ready',
-      reasonCode,
-      mutation: 'none',
-      completedPhases: [],
-      pending: true,
-    })}\n`;
-    const receipt = evaluateObservationReceipt(
-      { code: 0, signal: null, stdout, stderr: '' },
-      { expectedProfile: 'dev' },
-    );
-    assert.equal(receipt.status, 'FAIL');
-    assert.equal(receipt.reason, expectedReason);
-  }
+test('status observation fails pending distinctly', () => {
+  const stdout = `${JSON.stringify({
+    schema: 1,
+    operation: 'status',
+    profile: 'release',
+    ok: true,
+    state: 'not-ready',
+    reasonCode: 'pending',
+    mutation: 'none',
+    completedPhases: [],
+    pending: true,
+  })}\n`;
+  const receipt = evaluateObservationReceipt(
+    { code: 0, signal: null, stdout, stderr: '' },
+    { expectedProfile: 'release' },
+  );
+  assert.equal(receipt.status, 'FAIL');
+  assert.equal(receipt.reason, 'pending');
 });
 
 test('duplicate or non-prefix phases are rejected', () => {

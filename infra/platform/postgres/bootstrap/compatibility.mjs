@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 
 const references = Object.freeze({
-  dev: JSON.parse(readFileSync(new URL('./reference/dev.json', import.meta.url), 'utf8')),
   release: JSON.parse(readFileSync(new URL('./reference/release.json', import.meta.url), 'utf8')),
 });
 
@@ -75,9 +74,7 @@ export function expectedClusterSpec(profileId, { historical = false } = {}) {
   if (!historical) {
     const initdb = spec.bootstrap.initdb;
     initdb.postInitSQL = ['REVOKE CONNECT, TEMPORARY ON DATABASE "postgres" FROM PUBLIC;'];
-    initdb.postInitApplicationSQL = [profileId === 'dev'
-      ? 'REVOKE CONNECT, TEMPORARY ON DATABASE "dev" FROM PUBLIC;'
-      : 'REVOKE CONNECT, TEMPORARY ON DATABASE "lab" FROM PUBLIC;'];
+    initdb.postInitApplicationSQL = ['REVOKE CONNECT, TEMPORARY ON DATABASE "lab" FROM PUBLIC;'];
   }
   return spec;
 }

@@ -1,9 +1,5 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { writeSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { isatty } from 'node:tty';
 import { createHash } from 'node:crypto';
 import { readKindProfile } from '../../clusters/kind/manager/config.mjs';
 
@@ -22,13 +18,6 @@ const INDEX_MEDIA_TYPES = new Set([
   'application/vnd.docker.distribution.manifest.list.v2+json',
 ]);
 
-const DEV_CANONICAL_RE = /^offscreen-dev-workspace:union-[0-9a-f]{16}$/;
-// Optional agent artifact: exact full 64-hex fingerprint tag, dev only, no alias.
-const DEV_AGENT_RE = /^offscreen-dev-workspace:agent-[0-9a-f]{64}$/;
-// API foundation artifact: exact full 64-hex fingerprint tag, dev only, no alias.
-const DEV_API_FOUNDATION_RE = /^offscreen-dev-workspace:api-foundation-[0-9a-f]{64}$/;
-const DEV_SLOT_RE =
-  /^offscreen-dev-workspace:dev-[1-9][0-9]*-(web|api|authority|worker)$/;
 const RELEASE_PINNED = new Set([
   'offscreen-lab-content-bootstrap:boot02',
   'offscreen-lab-game-web:turn02',
@@ -66,7 +55,7 @@ export function normalizeCtrRef(ref) {
  * @param {string} profileId
  */
 function assertProfileId(profileId) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unknown kind profile ${profileId}`);
   }
 }
@@ -84,28 +73,7 @@ export function validateRefForProfile(profileId, ref) {
   ) {
     throw new Error('refusing ref: malformed or unsafe ref');
   }
-  const isDevFamily =
-    DEV_CANONICAL_RE.test(ref) ||
-    DEV_SLOT_RE.test(ref) ||
-    DEV_AGENT_RE.test(ref) ||
-    DEV_API_FOUNDATION_RE.test(ref);
-  const isReleaseFamily =
-    RELEASE_PINNED.has(ref) || RELEASE_REPO_RES.some((re) => re.test(ref));
-
-  if (profileId === 'dev') {
-    if (isDevFamily) {
-      return ref;
-    }
-    if (isReleaseFamily) {
-      throw new Error('refusing ref: cross-profile ref family');
-    }
-    throw new Error(`refusing ref: ${ref} is not accepted for dev profile`);
-  }
-
-  if (isDevFamily) {
-    throw new Error('refusing ref: cross-profile ref family');
-  }
-  if (isReleaseFamily) {
+  if (RELEASE_PINNED.has(ref) || RELEASE_REPO_RES.some((re) => re.test(ref))) {
     return ref;
   }
   throw new Error(`refusing ref: ${ref} is not accepted for release profile`);
@@ -424,10 +392,6 @@ export function parseCtrDigest(stdout, normalizedRef) {
  */
 function logKindLoad(node, result) {
   console.error(`phase=kind-load node=${node} result=${result}`);
-  // FD3 is opened by the interactive dev image loader; no raw subprocess data.
-  if (process.env.OFFSCREEN_DEV_PROGRESS !== 'quiet' && /^offscreen-dev-(control-plane|worker)$/.test(node)) {
-    try { if (isatty(3)) writeSync(3, '[dev] images / ' + node + ': ' + result + '\n'); } catch { /* no terminal */ }
-  }
 }
 
 /**
@@ -530,7 +494,7 @@ function loadImageToNode(clusterName, ref, node, run) {
 
 /**
  * @param {{
- *   profileId: 'dev' | 'release';
+ *   profileId: 'release';
  *   ref: string;
  *   expectedDigest?: string;
  *   run?: CommandRunner;
@@ -553,27 +517,10 @@ export function ensureKindImage(opts) {
   }
 
   const nodes = discoverKindNodes(profile, run);
-  const strictAgent =
-    profileId === 'dev' &&
-    (DEV_AGENT_RE.test(validatedRef) || DEV_API_FOUNDATION_RE.test(validatedRef));
-
   /** @type {Map<string, { configId: string, manifestDigest: string, targetDigest: string } | null>} */
   const snapshot = new Map();
   for (const node of nodes) {
     snapshot.set(node, readKindImageIdentity({ node, ref: validatedRef, run }));
-  }
-
-  if (strictAgent) {
-    // Strict all-node gate before any export/import/tag: every node mapping is
-    // either truly absent or has targetDigest === the admitted host digest.
-    // Unreadable, malformed, duplicate or missing-node inventory already threw
-    // above. A matching configId with a different target is a conflict.
-    for (const node of nodes) {
-      const identity = snapshot.get(node);
-      if (identity !== null && identity?.targetDigest !== hostDigest) {
-        throw new Error(`agent-node-target-conflict node=${node}`);
-      }
-    }
   }
 
   /** @type {string[]} */
@@ -589,52 +536,18 @@ export function ensureKindImage(opts) {
     }
   }
 
-  // Kind exports a Docker archive once per invocation. When both dev nodes
-  // need the same immutable generation, export once ourselves and import
-  // sequentially: no concurrent containerd transfers over WSL.
-  let archiveDir = null;
-  try {
-    if (profileId === 'dev' && missing.length > 1) {
-      archiveDir = mkdtempSync(join(tmpdir(), 'offscreen-kind-image-'));
-      const archive = join(archiveDir, 'image.tar');
-      if (inspectHostDigest(validatedRef, run) !== hostDigest) {
-        throw new Error('host image digest changed before export');
-      }
-      const exported = run('docker', ['image', 'save', '--output', archive, validatedRef], { timeout: 300_000 });
-      if (exported.status !== 0) throw new Error('dev image archive export failed');
+  for (const node of missing) {
+    logKindLoad(node, 'miss');
+    if (inspectHostDigest(validatedRef, run) !== hostDigest) {
+      throw new Error('host image digest changed before load');
     }
-    for (const node of missing) {
-      logKindLoad(node, 'miss');
-      if (inspectHostDigest(validatedRef, run) !== hostDigest) {
-        throw new Error('host image digest changed before load');
-      }
-      if (strictAgent) {
-        // Never import over an existing mapping; exact target reuse only.
-        const current = readKindImageIdentity({ node, ref: validatedRef, run });
-        if (current !== null) {
-          if (current.targetDigest !== hostDigest) {
-            throw new Error(`agent-node-target-conflict node=${node}`);
-          }
-          logKindLoad(node, 'reused');
-          reusedNodes.push(node);
-          continue;
-        }
-      }
-      if (archiveDir) {
-        const imported = run('kind', ['load', 'image-archive', join(archiveDir, 'image.tar'), '--name', profile.clusterName, '--nodes', node], { timeout: 300_000 });
-        if (imported.status !== 0) throw new Error('kind archive load failed for ' + node);
-      } else {
-        loadImageToNode(profile.clusterName, validatedRef, node, run);
-      }
-      loadedNodes.push(node);
-      logKindLoad(node, 'loaded');
-      const afterLoad = readKindImageIdentity({ node, ref: validatedRef, run });
-      if (!afterLoad || afterLoad.targetDigest !== hostDigest) {
-        throw new Error(`post-load-mismatch node=${node}`);
-      }
+    loadImageToNode(profile.clusterName, validatedRef, node, run);
+    loadedNodes.push(node);
+    logKindLoad(node, 'loaded');
+    const afterLoad = readKindImageIdentity({ node, ref: validatedRef, run });
+    if (!afterLoad || afterLoad.targetDigest !== hostDigest) {
+      throw new Error(`post-load-mismatch node=${node}`);
     }
-  } finally {
-    if (archiveDir) rmSync(archiveDir, { recursive: true, force: true });
   }
 
   const receiptHost = inspectHostDigest(validatedRef, run);

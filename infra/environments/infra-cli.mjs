@@ -9,7 +9,6 @@ import {
 } from '../platform/common/commands.mjs';
 import { readPlatformProfile } from '../platform/common/profile.mjs';
 import { statusObjectStorage } from '../platform/object-storage/providers/seaweedfs/install.mjs';
-import { observeDevPostgresReady } from '../platform/postgres/readiness.mjs';
 import { RELEASE_CNPG_CLUSTER } from '../platform/postgres/config.mjs';
 import { assessCnpgClusterTopologyReadiness } from '../platform/postgres/cluster-readiness.mjs';
 import {
@@ -25,7 +24,7 @@ import { formatInfraResult } from './infra-presentation.mjs';
 
 /** @typedef {'status'} InfraCommand */
 /** @typedef {'json' | 'human'} InfraOutputMode */
-/** @typedef {'dev' | 'release'} InfraProfileId */
+/** @typedef {'release'} InfraProfileId */
 
 const INFRA_COMMANDS = ['status'];
 
@@ -47,7 +46,7 @@ export function buildInfraCliHelp(focusedCommand) {
     '  See docs/runbooks/deployment-testing.md for supported activation routes.',
     '',
     'options:',
-    '  --env dev|release           target profile (required except --help)',
+    '  --env release             target profile (required except --help)',
     '  --services <selection>    none, core, all, or comma-separated ids',
     '  --human                     plain multi-line summary on stdout',
     '  --json                      single JSON object on stdout (default)',
@@ -55,7 +54,6 @@ export function buildInfraCliHelp(focusedCommand) {
     '  --help                      show this help and exit',
     '',
     'profiles:',
-    '  dev      context kind-offscreen-dev',
     '  release  context kind-offscreen-release',
     '',
     'service examples:',
@@ -64,13 +62,13 @@ export function buildInfraCliHelp(focusedCommand) {
     '  --services postgres,redis',
     '',
     'output examples:',
-    '  node infra/environments/infra-cli.mjs status --env dev --json',
+    '  node infra/environments/infra-cli.mjs status --env release --json',
     '    {"ok":true,"phase":"status",...}',
-    '  node infra/environments/infra-cli.mjs status --env dev --human',
+    '  node infra/environments/infra-cli.mjs status --env release --human',
     '    OFFSCREEN',
     '    PLATFORM',
     '    cmd: status',
-    '    env: dev',
+    '    env: release',
     '',
     'examples:',
     '  node infra/environments/infra-cli.mjs status --env release --services postgres',
@@ -199,7 +197,7 @@ export function parseInfraCliArgs(argv) {
       }
       index += 1;
       const env = argv[index];
-      if (env !== 'dev' && env !== 'release') {
+      if (env !== 'release') {
         return { ok: false, exitCode: 2, message: `unsupported --env: ${env}` };
       }
       envSeen = true;
@@ -465,23 +463,6 @@ function redisReadinessToServiceState(observation) {
 }
 
 /**
- * @param {{ ok: boolean, detail?: string }} observation
- */
-function devReadinessToServiceState(observation) {
-  if (observation.ok) {
-    return { state: 'installed' };
-  }
-  const detail = observation.detail ?? '';
-  if (/absent/i.test(detail)) {
-    return { state: 'not-installed', detail };
-  }
-  if (/unreadable/i.test(detail)) {
-    return { state: 'unreadable', detail };
-  }
-  return { state: 'not-ready', detail };
-}
-
-/**
  * @param {string} serviceId
  * @param {{ run?: typeof runPlatformCommand }} deps
  */
@@ -553,14 +534,9 @@ function observeReleaseServiceState(serviceId, deps = {}) {
  * @param {{ run?: typeof runPlatformCommand }} deps
  */
 export function observeSelectedServiceState(profileId, serviceId, deps = {}) {
+  readPlatformProfile(profileId);
   const supported = parsePlatformServiceSelection(profileId, serviceId);
   if (!supported.ok) {
-    if (supported.refusal.id === 'unsupported-service') {
-      return {
-        state: 'unsupported',
-        detail: supported.refusal.message,
-      };
-    }
     return { state: 'unreadable', detail: supported.refusal.message };
   }
 
@@ -579,38 +555,6 @@ export function observeSelectedServiceState(profileId, serviceId, deps = {}) {
     return {
       state: stateByNative[native.state] ?? 'unreadable',
       detail: native.reason,
-    };
-  }
-
-  if (profileId === 'dev') {
-    if (serviceId === 'postgres') {
-      return devReadinessToServiceState(observeDevPostgresReady(deps));
-    }
-    if (serviceId === 'temporal') {
-      const release = observeTemporalRelease('dev', deps);
-      if (release.state === 'absent')
-        return { state: 'not-installed', detail: release.detail };
-      if (release.state === 'unreadable')
-        return { state: 'unreadable', detail: release.detail };
-      return devReadinessToServiceState(observeTemporalReady('dev', deps));
-    }
-    if (serviceId === 'redis') {
-      return redisReadinessToServiceState(observeRedisReady('dev', deps));
-    }
-    if (serviceId === 'rabbitmq') {
-      return rabbitmqReadinessToServiceState(observeRabbitmqReady('dev', deps));
-    }
-    if (serviceId === 'observability') {
-      return observabilityReadinessToServiceState(
-        observeOperationalObservability('dev', {
-          run: deps.run,
-          ...deps.observability,
-        }),
-      );
-    }
-    return {
-      state: 'unsupported',
-      detail: `${serviceId} is not supported on profile dev`,
     };
   }
 
@@ -737,7 +681,7 @@ export function dispatchInfraCli(parsed, deps = {}) {
  */
 function usage(writeError) {
   writeError(
-    'usage: node infra/environments/infra-cli.mjs status --env dev|release [--services none|core|all|service,...]\n',
+    'usage: node infra/environments/infra-cli.mjs status --env release [--services none|core|all|service,...]\n',
   );
 }
 

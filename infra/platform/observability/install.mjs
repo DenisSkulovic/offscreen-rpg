@@ -25,14 +25,12 @@ import {
   findAbsentNamespaceRbacCollisions,
   GRAFANA_ADMIN_SECRET,
 } from './inventory.mjs';
-import { readDevKubeletTrust } from './kubelet-trust.mjs';
 import {
   classifyOperationalInventory,
   observeObservability,
   observeOperationalObservability,
   verifyOwnedEnsurePrefix,
   verifyOwnedFinalShape,
-  verifyOwnedHistoryShape,
 } from './readiness.mjs';
 import { OBSERVABILITY_MUTATION_PHASES } from './receipt.mjs';
 
@@ -40,7 +38,7 @@ export const WORKER_BUDGET_MS = OBSERVABILITY_ENSURE_WORKER_MS;
 export const FINAL_OBSERVATION_RESERVE_MS = INVENTORY_BUDGET_MS;
 export const HELM_WAIT_TIMEOUT = '180s';
 
-/** @typedef {'dev' | 'release'} ObservabilityProfileId */
+/** @typedef {'release'} ObservabilityProfileId */
 /** @typedef {'none' | 'confirmed' | 'possible'} MutationState */
 
 /** @type {Record<string, number>} */
@@ -52,8 +50,6 @@ export const PHASE_TIMEOUT_MS = Object.freeze({
   'obs-tempo': 210_000,
   'obs-collector': 210_000,
   'obs-grafana': 210_000,
-  upgrade: 240_000,
-  disruption: 30_000,
 });
 
 const OPERATIONAL_GROUP_KEYS = Object.freeze([
@@ -136,7 +132,7 @@ export function buildWorkerReceipt(fields) {
  * @param {string} contextName
  */
 function assertInstallContext(profileId, contextName) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   const profile = readPlatformProfile(profileId);
@@ -299,8 +295,6 @@ export async function runObservabilityPlan(profileId, contextName, deps = {}) {
   )(profileId, {
     run: deps.run,
     artifactSet: deps.artifactSet,
-    readKubeletTrust: deps.readKubeletTrust,
-    trustRun: deps.trustRun,
     readPending: deps.readPending,
     stateRoot: deps.stateRoot,
     now: deps.now,
@@ -526,23 +520,11 @@ export async function runObservabilityEnsure(
       return fail('refused', 'refused', 'none', false);
     }
 
-    // One validated G2 binding, read once under the exclusive custody. The
-    // exact desired descriptor (never an E1 fallback) is bound from it.
-    const readBinding = (currentIdentity) =>
-      deps.readKubeletTrust
-        ? deps.readKubeletTrust(currentIdentity)
-        : readDevKubeletTrust(
-            currentIdentity,
-            deps.trustRun ? { run: deps.trustRun } : {},
-          );
     try {
       artifactSet =
         deps.artifactSet ??
         loadOperationalArtifactSet(profileId, {
           verifyArchive: deps.verifyArchive !== false,
-          ...(profileId === 'dev'
-            ? { readKubeletTrust: () => readBinding(identity) }
-            : {}),
         });
     } catch {
       return fail('refused', 'artifact-invalid', 'none', false);
@@ -553,24 +535,6 @@ export async function runObservabilityEnsure(
     if (inventoryArtifacts == null) {
       return fail('refused', 'artifact-invalid', 'none', false);
     }
-    const boundBindingSha256 = artifacts?.kubeletTrustBindingSha256 ?? null;
-
-    /** Recheck the live G2 binding digest equals the bound descriptor's. */
-    const assertBinding = () => {
-      if (boundBindingSha256 == null) {
-        return;
-      }
-      let current;
-      try {
-        current = readBinding(identity);
-      } catch {
-        throw new Error('binding-changed');
-      }
-      if (current?.bindingSha256 !== boundBindingSha256) {
-        throw new Error('binding-changed');
-      }
-    };
-
     const rawCollect =
       deps.collectInventorySnapshot ??
       ((currentIdentity) =>
@@ -580,7 +544,6 @@ export async function runObservabilityEnsure(
           deadline: now() + FINAL_OBSERVATION_RESERVE_MS,
           readPending: deps.readPending,
           stateRoot: deps.stateRoot,
-          staticInventory: artifactSet.staticInventory ?? undefined,
         }));
     const collect = (currentIdentity) => ({
       ...rawCollect(currentIdentity),
@@ -599,11 +562,6 @@ export async function runObservabilityEnsure(
 
     // Union admission over every admissible bundle plus the desired one.
     const admission = classifyOperationalInventory(snapshot, artifactSet);
-
-    if (admission.reasonCode === 'upgrade-required') {
-      reportGroup = operationalGroup(admission);
-      return fail('not-ready', 'upgrade-required', 'none', false);
-    }
 
     if (admission.state === 'ready' && admission.pending !== true) {
       return buildWorkerReceipt({
@@ -639,7 +597,6 @@ export async function runObservabilityEnsure(
 
     const runWrite = async (phaseId, command, args) => {
       assertPhaseBudget(remainingMs(), phaseId);
-      assertBinding();
 
       const recheck = (deps.recheckIdentity ?? recheckIdentity)(identity, {
         run,
@@ -809,10 +766,7 @@ export async function runObservabilityEnsure(
       if (message.includes('rbac-collision')) {
         return 'not-ready';
       }
-      if (
-        message.includes('identity-changed') ||
-        message.includes('binding-changed')
-      ) {
+      if (message.includes('identity-changed')) {
         return 'identity-changed';
       }
       if (
@@ -912,107 +866,41 @@ export async function runObservabilityEnsure(
       return fail('not-ready', 'pending', 'confirmed', true);
     }
 
-    /** Recheck identity and binding right before an owned clear. */
-    const recheckForClear = () => {
-      assertBinding();
-      const check = (deps.recheckIdentity ?? recheckIdentity)(identity, {
-        run,
-        now,
-        deadline: workerDeadline,
-        expectedNamespaceUid: identity.tuple.targetNamespaceUid,
-      });
-      if (!check.ok) {
-        throw new Error('identity-changed');
-      }
-    };
-
-    if (artifacts.artifactId === 'dev-e2') {
-      // Fresh E2 finalization: the real pending snapshot is verified against
-      // the exact owned e2-fresh row. No state-only or public-ready shortcut.
-      try {
-        assertBinding();
-        const finalObservation = deps.finalObservation
-          ? deps.finalObservation()
-          : { snapshot: collect(identity) };
-        const finalSnapshot = finalObservation?.snapshot;
-        if (finalSnapshot == null) {
-          return fail('not-ready', 'not-ready', 'confirmed', true);
-        }
-        const prefix = verifyCompletedPhasePrefix(
-          finalSnapshot,
+    const finalObservation = deps.finalObservation
+      ? deps.finalObservation()
+      : observeObservability(profileId, {
+          run,
+          identity,
           artifacts,
-          completedPhases,
-          { identity, custody, profile },
-        );
-        if (!prefix.ok) {
-          return fail('not-ready', 'not-ready', 'confirmed', true);
-        }
-        const owned = custody.assertOwnPending();
-        const shape = verifyOwnedHistoryShape(finalSnapshot, artifactSet, {
-          custody,
-          historyId: 'e2-fresh',
-          operationId: owned?.operationId,
-          phase: null,
-          namespaceUid: identity.tuple.targetNamespaceUid,
-          expectedOperation: 'ensure',
-          pendingPhase: 'obs-grafana',
+          now,
+          deadline: now() + FINAL_OBSERVATION_RESERVE_MS,
+          readPending:
+            deps.readPending ??
+            ((ctx) => readPending(ctx, { stateRoot: deps.stateRoot })),
         });
-        if (!shape.ok) {
-          return fail('not-ready', 'not-ready', 'confirmed', true);
-        }
-        recheckForClear();
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return fail(
-          'not-ready',
-          message.includes('binding-changed') ||
-            message.includes('identity-changed')
-            ? 'identity-changed'
-            : 'not-ready',
-          'confirmed',
-          true,
-        );
-      }
+    let shapeReady = false;
+    if (finalObservation.snapshot != null) {
+      const ownedShape = verifyOwnedFinalShape(
+        { ...finalObservation.snapshot, pending: true, pendingValid: true },
+        artifacts,
+        {
+          identity,
+          custody,
+          expectedOperation: 'ensure',
+          expectedRevision: 1,
+        },
+      );
+      shapeReady = ownedShape.ok;
     } else {
-      // Legacy release finalization is unchanged.
-      const finalObservation = deps.finalObservation
-        ? deps.finalObservation()
-        : observeObservability(profileId, {
-            run,
-            identity,
-            artifacts,
-            predecessorArtifacts: null,
-            now,
-            deadline: now() + FINAL_OBSERVATION_RESERVE_MS,
-            readPending:
-              deps.readPending ??
-              ((ctx) => readPending(ctx, { stateRoot: deps.stateRoot })),
-          });
-      let shapeReady = false;
-      if (finalObservation.snapshot != null) {
-        const ownedShape = verifyOwnedFinalShape(
-          { ...finalObservation.snapshot, pending: true, pendingValid: true },
-          artifacts,
-          {
-            identity,
-            custody,
-            predecessorArtifacts: null,
-            expectedOperation: 'ensure',
-            expectedRevision: 1,
-          },
-        );
-        shapeReady = ownedShape.ok;
-      } else {
-        shapeReady = finalObservation.state === 'ready';
-      }
-      if (!shapeReady) {
-        return fail(
-          finalObservation.state ?? 'not-ready',
-          finalObservation.reasonCode ?? 'not-ready',
-          'confirmed',
-          true,
-        );
-      }
+      shapeReady = finalObservation.state === 'ready';
+    }
+    if (!shapeReady) {
+      return fail(
+        finalObservation.state ?? 'not-ready',
+        finalObservation.reasonCode ?? 'not-ready',
+        'confirmed',
+        true,
+      );
     }
 
     try {
@@ -1037,19 +925,10 @@ export async function runObservabilityEnsure(
       mutation: 'confirmed',
       completedPhases: OBSERVABILITY_MUTATION_PHASES.slice(),
       pending: false,
-      ...(artifacts.artifactId === 'dev-e2'
-        ? {
-            artifactId: 'dev-e2',
-            historyId: 'e2-fresh',
-            structuralReady: true,
-            desiredConverged: true,
-          }
-        : {
-            artifactId: artifacts.artifactId,
-            historyId: artifacts.artifactId,
-            structuralReady: true,
-            desiredConverged: true,
-          }),
+      artifactId: artifacts.artifactId,
+      historyId: artifacts.artifactId,
+      structuralReady: true,
+      desiredConverged: true,
     });
   } finally {
     adminPassword = null;
@@ -1111,13 +990,13 @@ export async function runObservabilityCli(argv, deps = {}) {
     (operation !== 'plan' &&
       operation !== 'ensure' &&
       operation !== 'status') ||
-    (profileId !== 'dev' && profileId !== 'release') ||
+    profileId !== 'release' ||
     typeof contextName !== 'string' ||
     contextName.length === 0
   ) {
     const invalid = buildWorkerReceipt({
       ok: false,
-      profile: /** @type {ObservabilityProfileId} */ (profileId ?? 'dev'),
+      profile: /** @type {ObservabilityProfileId} */ (profileId ?? 'release'),
       operation: operation ?? 'invalid',
       state: 'refused',
       reasonCode: 'invalid-invocation',
@@ -1146,7 +1025,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     .catch((error) => {
       const fallback = buildWorkerReceipt({
         ok: false,
-        profile: 'dev',
+        profile: 'release',
         operation: 'ensure',
         state: 'unreadable',
         reasonCode: 'unreadable',

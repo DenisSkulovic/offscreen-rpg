@@ -6,7 +6,7 @@ export const CNPG_HEALTHY_PHASE = 'Cluster in healthy state';
 export const TOPOLOGY_READINESS_TIMEOUT_MS = 600_000;
 export const TOPOLOGY_READINESS_POLL_MS = 5_000;
 
-/** @typedef {'dev' | 'release'} TopologyEnv */
+/** @typedef {'release'} TopologyEnv */
 
 /**
  * @param {unknown} value

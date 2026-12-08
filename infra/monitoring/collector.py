@@ -426,7 +426,7 @@ class MonitoringCollector:
         primary_config = RuntimeConfig(
             docker_context=docker_context,
             kubeconfig_path=kubeconfig_path,
-            kube_context=profiles[0].kube_context if profiles else "kind-offscreen-dev",
+            kube_context=profiles[0].kube_context if profiles else "kind-offscreen-release",
             installation_id=self._config.installation_id,
             boot_id=boot_id,
         )

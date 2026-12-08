@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readKindProfile, renderKindConfig, RELEASE_API_PORT, DEV_API_PORT_RANGE } from './config.mjs';
+import { readKindProfile, renderKindConfig, RELEASE_API_PORT } from './config.mjs';
 import { createKindCluster } from './lifecycle.mjs';
 import {
   assessReleaseCreateInventory,
@@ -12,9 +12,7 @@ import {
   MIN_MEM_AVAILABLE_KIB,
   readInfraPinFiles,
 } from '../../../../scripts/repo-tools/stack-preflight.mjs';
-import { executeAuthorizedDevCluster, ensureDevCluster } from './dev-bootstrap.mjs';
 
-const devProfile = readKindProfile('dev');
 const releaseProfile = readKindProfile('release');
 
 function healthyReleaseProbes(overrides = {}) {
@@ -33,28 +31,8 @@ function healthyReleaseProbes(overrides = {}) {
   };
 }
 
-test('shared create uses exact cluster names for both profiles', () => {
-  const devPort = DEV_API_PORT_RANGE.start;
+test('shared create uses the exact cluster name', () => {
   const calls = [];
-  const dev = createKindCluster(
-    {
-      profile: 'dev',
-      port: devPort,
-      previousContext: 'kind-offscreen-release',
-      config: renderKindConfig(devProfile, devPort),
-    },
-    {
-      run(command, args, options = {}) {
-        calls.push({ command, args, input: options.input ?? null });
-        return { ok: true };
-      },
-    },
-  );
-  assert.equal(dev.ok, true);
-  assert.deepEqual(calls[0].args, ['create', 'cluster', '--name', devProfile.clusterName, '--config', '-']);
-  assert.match(calls[0].input, new RegExp(`apiServerPort: ${devPort}`));
-
-  calls.length = 0;
   const release = createKindCluster(
     {
       profile: 'release',
@@ -142,45 +120,5 @@ test('foreign or stale release inventory refuses without kind mutations', async 
 
   const inventory = assessReleaseCreateInventory({ kindInventoryOk: false, ownedClusterExists: false });
   assert.ok(inventory.some((refusal) => refusal.id === 'kind-inventory-failed'));
-  assert.equal(calls.length, 0);
-});
-
-test('owned dev ensure stays a no-op without kind calls', () => {
-  const readyProbe = {
-    dockerAvailable: true,
-    kindAvailable: true,
-    memoryMiB: 4096,
-    clusters: [
-      { name: CLUSTER_NAME, owner: 'release', uid: 'lab' },
-      { name: devProfile.clusterName, owner: 'offscreen-dev', uid: 'dev' },
-    ],
-    contexts: [
-      { name: CONTEXT_NAME, cluster: CLUSTER_NAME, owner: 'release', uid: 'lab' },
-      { name: devProfile.contextName, cluster: devProfile.clusterName, owner: 'offscreen-dev', uid: 'dev' },
-    ],
-    namespaces: [
-      {
-        cluster: devProfile.clusterName,
-        name: 'offscreen-dev-system',
-        owner: 'offscreen-dev',
-        uid: 'ns',
-      },
-    ],
-    listeningPorts: [RELEASE_API_PORT],
-    currentContext: CONTEXT_NAME,
-  };
-  const plan = ensureDevCluster(readyProbe, { authorize: true });
-  assert.deepEqual(plan.actions.map((action) => action.op), ['noop']);
-  const calls = [];
-  const result = executeAuthorizedDevCluster({
-    collect: () => readyProbe,
-    run(command, args) {
-      calls.push({ command, args });
-      return { ok: true };
-    },
-  });
-  assert.equal(result.ok, true);
-  assert.equal(result.mutated, false);
-  assert.deepEqual(plan.actions, [{ op: 'noop', cluster: devProfile.clusterName }]);
   assert.equal(calls.length, 0);
 });

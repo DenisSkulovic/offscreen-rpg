@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  DEV_CONTEXT_NAME,
   KNOWN_MIGRATION_JOB,
   RELEASE_ACCEPTANCE_PLAN_STAGES,
   parseReleaseImageSelection,
@@ -138,11 +137,6 @@ describe('DXK09 T06a release acceptance preflight smoke (read-only)', () => {
     assert.equal(faultStage?.linkedGates['recovery-negative-matrix'], 'NOT-RUN');
     assert.equal(result.turn03.gateIds.length, 8);
     assert.ok(result.plannedCommands.some((line) => line.includes(CONTEXT_NAME)));
-    assert.equal(result.mentionsDevTilt, false);
-
-    const planBlob = result.plannedCommands.join('\n');
-    assert.ok(!/stop.*tilt|tilt\s+down|kind-offscreen-dev/i.test(planBlob));
-    assert.ok(!planBlob.includes(DEV_CONTEXT_NAME));
   });
 
   it('dirty source refuses read-only release acceptance', async () => {
@@ -177,7 +171,7 @@ describe('DXK09 T06a release acceptance preflight smoke (read-only)', () => {
     assert.equal(harness.spawns.length, 0);
   });
 
-  it('plan names kind-offscreen-release and never references stopping dev Tilt', async () => {
+  it('plan names kind-offscreen-release', async () => {
     const harness = makeHarness();
 
     const result = await runReleaseAcceptancePreflightSmoke({
@@ -189,9 +183,6 @@ describe('DXK09 T06a release acceptance preflight smoke (read-only)', () => {
 
     const serialized = JSON.stringify(result);
     assert.ok(serialized.includes('kind-offscreen-release'));
-    assert.equal(result.mentionsDevTilt, false);
-    assert.ok(!/stop\s+dev\s+tilt/i.test(serialized));
-    assert.equal(result.devContextExcluded, DEV_CONTEXT_NAME);
   });
 
   it('missing oauth env returns read-only refusal and does not spawn install.sh', async () => {

@@ -17,10 +17,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
   { file: 'infra/platform/common/tests/pins.test.mjs', requiresHelm: false },
   { file: 'infra/platform/common/tests/render.test.mjs', requiresHelm: true },
   {
-    file: 'infra/platform/postgres/tests/readiness.test.mjs',
-    requiresHelm: false,
-  },
-  {
     file: 'infra/platform/object-storage/tests/readiness.test.mjs',
     requiresHelm: false,
   },
@@ -54,10 +50,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
   },
   {
     file: 'infra/platform/rabbitmq/tests/lifecycle.test.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/verification/smoke/rabbitmq/proof.test.mjs',
     requiresHelm: false,
   },
   {
@@ -112,7 +104,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
 ]);
 
 const SERVICES = {
-  dev: ['postgres', 'object-storage', 'temporal', 'redis'],
   release: [
     'postgres',
     'object-storage',
@@ -124,20 +115,13 @@ const SERVICES = {
 };
 
 /**
- * @param {'dev' | 'release'} profile
+ * @param {'release'} profile
  * @param {{ rabbitmq?: boolean, observability?: boolean }} [options]
  */
 export function diagnosticServices(profile, options = {}) {
   const list = [...SERVICES[profile]];
   if (options.rabbitmq) {
     list.push('rabbitmq');
-  }
-  if (
-    profile === 'dev' &&
-    options.observability &&
-    !list.includes('observability')
-  ) {
-    list.push('observability');
   }
   return list;
 }
@@ -339,61 +323,43 @@ export function buildDiagnosticChecks({
       },
     },
   );
-  for (const profile of ['dev', 'release']) {
-    const cluster = 'live:' + profile + ':cluster';
-    for (const service of [
-      'cluster',
-      ...diagnosticServices(profile, { rabbitmq, observability }),
-    ]) {
-      const liveArgs = [
-        'infra/verification/diagnostic-live.mjs',
-        profile,
-        service,
-      ];
-      if (
-        service === 'observability' &&
-        profile === 'release' &&
-        !observability
-      ) {
-        liveArgs.push('--allow-absent');
-      }
-      const timeoutMs =
-        service === 'observability' ? OBSERVABILITY_SUPERVISOR_MS : 180000;
-      const explicitObservability =
-        observability && (profile === 'dev' || profile === 'release');
-      add(
-        'live:' + profile + ':' + service,
-        'LIVE-OBSERVATION',
-        node,
-        liveArgs,
-        {
-          requires: service === 'cluster' ? [] : [cluster],
-          capability:
-            service === 'cluster'
-              ? profile === 'dev'
-                ? 'CL-01'
-                : 'CL-02'
-              : SERVICE_IDS[service],
-          timeoutMs,
-          evaluate: (result) => {
-            if (service === 'observability') {
-              return evaluateObservabilityDiagnosticResult(result, {
-                profile,
-                explicitObservability,
-              });
-            }
-            const observation = JSON.parse(result.stdout);
-            const optional = OPTIONAL_EXCLUDED_SERVICES.includes(service);
-            return {
-              status: observation.status,
-              reason: diagnosticExcerpt(observation.reason),
-              detail: diagnosticExcerpt(observation.detail),
-              optional,
-            };
-          },
-        },
-      );
+  const profile = 'release';
+  const cluster = 'live:' + profile + ':cluster';
+  for (const service of [
+    'cluster',
+    ...diagnosticServices(profile, { rabbitmq, observability }),
+  ]) {
+    const liveArgs = [
+      'infra/verification/diagnostic-live.mjs',
+      profile,
+      service,
+    ];
+    if (service === 'observability' && !observability) {
+      liveArgs.push('--allow-absent');
     }
+    const timeoutMs =
+      service === 'observability' ? OBSERVABILITY_SUPERVISOR_MS : 180000;
+    add('live:' + profile + ':' + service, 'LIVE-OBSERVATION', node, liveArgs, {
+      requires: service === 'cluster' ? [] : [cluster],
+      capability: service === 'cluster' ? 'CL-02' : SERVICE_IDS[service],
+      timeoutMs,
+      evaluate: (result) => {
+        if (service === 'observability') {
+          return evaluateObservabilityDiagnosticResult(result, {
+            profile,
+            explicitObservability: observability,
+          });
+        }
+        const observation = JSON.parse(result.stdout);
+        const optional = OPTIONAL_EXCLUDED_SERVICES.includes(service);
+        return {
+          status: observation.status,
+          reason: diagnosticExcerpt(observation.reason),
+          detail: diagnosticExcerpt(observation.detail),
+          optional,
+        };
+      },
+    });
   }
   return checks;
 }

@@ -1,6 +1,6 @@
-# Local developer platform | permanent capability acceptance catalog
+# Infrastructure | permanent capability acceptance catalog
 
-Canonical repeatable scenario catalog for developer infrastructure, 2026-11-24. Selected target: [local developer platform](../../docs/technical/platform/local-developer-platform.md). [Current operator entry](../../docs/runbooks/local-development-platform.md). Baseline 91bc2af40a94cdf9a95ee7db31a846d60f3abd0c; INF01–INF28 and INF30–INF36 source Done; current integrated live suite NOT-RUN. This catalog is durable; dated run receipts belong in evidence, not this document. No live permission is granted by a checklist.
+Canonical repeatable scenario catalog for repository infrastructure, 2026-11-24. Selected target: [release platform](../../docs/technical/platform/local-developer-platform.md). [Current operator entry](../../docs/runbooks/local-development-platform.md). Baseline 91bc2af40a94cdf9a95ee7db31a846d60f3abd0c; INF01–INF28 and INF30–INF36 source Done; current integrated live suite NOT-RUN. This catalog is durable; dated run receipts belong in evidence, not this document. No live permission is granted by a checklist.
 
 ## Automated diagnostic entry (INF51)
 
@@ -8,7 +8,7 @@ Run `pnpm infra:verify --suite diagnostic` from the repository root. It executes
 
 ## How to run
 
-Agent reads this catalog and current operator entry, verifies HEAD, checkout, host and tools; runs source checks first. Cases marked target-only cannot pass until implementation exists. Select source, smoke (one owned disposable dev slot + explicitly allowed platform probes), or full (all applicable rows, serialized scarce-resource experiments). Reuse existing test/proof scripts. No speculative cluster recreation, destructive reset, paid providers, prod connection, foreign slot or test credentials. Run only explicitly authorized live rows; preserve existing data. Use actual host commands, not invented target CLI. Stop on capacity/refusal or incomplete park; continue independent read-only cases if safe. Report each ID PASS/FAIL/BLOCKED/NOT-RUN, tier SOURCE/FIXTURE/LIVE, HEAD, host, command, duration, observed result and cleanup state. PASS must satisfy observable oracle, not merely exit zero. Historical proof is not current proof.
+Agent reads this catalog and current operator entry, verifies HEAD, checkout, host and tools; runs source checks first. Cases marked target-only cannot pass until implementation exists. Select source, smoke (explicitly allowed platform probes on an owned disposable target), or full (all applicable rows, serialized scarce-resource experiments). Reuse existing test/proof scripts. No speculative cluster recreation, destructive reset, paid providers, prod connection, foreign resources or test credentials. Run only explicitly authorized live rows; preserve existing data. Use actual host commands, not invented target CLI. Stop on capacity/refusal or incomplete cleanup; continue independent read-only cases if safe. Report each ID PASS/FAIL/BLOCKED/NOT-RUN, tier SOURCE/FIXTURE/LIVE, HEAD, host, command, duration, observed result and cleanup state. PASS must satisfy observable oracle, not merely exit zero. Historical proof is not current proof.
 
 ## Capability matrix
 
@@ -17,15 +17,15 @@ Agent reads this catalog and current operator entry, verifies HEAD, checkout, ho
 | HOST-02 | macOS/ARM64 developer | /proc, flock, image pins and host adapters | same supported commands on documented host, no Linux-only unexplained refusal | target-only |
 | CL-02 | release cluster only | infra/clusters/kind/release/up.sh | intended nodes Ready; storage ready; no app | live NOT-RUN |
 | CL-03 | repeat ensure and independent contexts | cluster manager/profile | existing cluster reused, other context unchanged | source mapping retired with the generic ensure (INFRA-E2-B1a); live NOT-RUN |
-| PL-01 | PostgreSQL alone (both envs) | postgres service installers | SQL SELECT 1; other services absent on clean target | source mapping retired with the generic ensure (INFRA-E2-B1a); live NOT-RUN |
+| PL-01 | PostgreSQL alone | postgres service installers | SQL SELECT 1; other services absent on clean target | source mapping retired with the generic ensure (INFRA-E2-B1a); live NOT-RUN |
 | PL-02 | object storage alone | object-storage installers/readiness | endpoint ready; disposable authenticated PUT/GET optional | source mapping retired with the generic ensure (INFRA-E2-B1a); live NOT-RUN |
-| PL-03 | Temporal alone | Temporal installer/readiness source tests (`platform-plan` suite) | both dedicated stores prepared, server SERVING; no application SQL schema dependency | dev component live-observed; release/cold cluster NOT-RUN |
-| PL-04 | Redis alone in either env | redis chart supports dev and release | PING/SET/GET/TTL on disposable key; no app or other service | dev/release diagnostic observation supported; authenticated acceptance NOT-RUN |
-| PL-05 | RabbitMQ alone in either env | `infra/platform/rabbitmq/install.mjs` plan/ensure/status | structural census + authorized AMQP protocol fixture; no app consumer | individual source (`rabbitmq`, `rabbitmq-render`, `rabbitmq-proof` suites); live install, fresh release runtime, migration, fault proof **NOT-RUN** |
-| PL-06 | Observability alone (optional) | native five-release installer (`infra/platform/observability/install.mjs`); diagnostic `--observability` selects native source tests | bounded synthetic query proof via `proof.mjs` only when explicitly authorized; no app wiring; historical disruptive routes E1-only | dev E2 occupied transition/repeat and bounded native coverage accepted at `9526c86bdc9df044f5e2c0ce29da0b66dfd50aee`; fresh/full retained-store/release qualification NOT RUN; see [technical owner](../../docs/technical/platform/observability-native-infrastructure.md) |
-| PL-07 | Gateway selection | gateway release installer | loopback route fixture passes; no app inferred | release live NOT-RUN; dev gateway only if selected use case |
+| PL-03 | Temporal alone | Temporal installer/readiness source tests (`platform-plan` suite) | both dedicated stores prepared, server SERVING; no application SQL schema dependency | release and cold cluster NOT-RUN |
+| PL-04 | Redis alone | redis chart (release profile) | PING/SET/GET/TTL on disposable key; no app or other service | diagnostic observation supported; authenticated acceptance NOT-RUN |
+| PL-05 | RabbitMQ alone | `infra/platform/rabbitmq/install.mjs` plan/ensure/status | structural census; no app consumer; no protocol fixture in the repository | individual source (`rabbitmq`, `rabbitmq-render` suites); live install, migration, fault proof **NOT-RUN** |
+| PL-06 | Observability alone (optional) | native five-release installer (`infra/platform/observability/install.mjs`); diagnostic `--observability` selects native source tests | structural readiness only; no synthetic query proof harness; no app wiring | release qualification NOT RUN; see [technical owner](../../docs/technical/platform/observability-native-infrastructure.md) |
+| PL-07 | Gateway selection | gateway release installer | loopback route fixture passes; no app inferred | release live NOT-RUN |
 | PL-08 | arbitrary supported combination; none/core/all | selection parsing only; no generic ensure planner | exact selected dependency plan; omission never removes existing service | target-only |
-| PL-09 | warm backing ensure | existing platform installers | existing DB/PVC/credential identities retained, no schema replay | Temporal dev repeat ensure observed (2s); complete backing proof NOT-RUN |
+| PL-09 | warm backing ensure | existing platform installers | existing DB/PVC/credential identities retained, no schema replay | complete backing proof NOT-RUN |
 | DATA-02 | sanitized snapshot restore | DB restore/runbook owner | compatible schema, local-only copy, no prod write | target design / explicit data permission |
 | DATA-03 | external isolated staging binding | target binding contract | compatible schema; no implicit migration or shared queue; explicit test identity | target-only |
 | DATA-04 | production read-only diagnostic | target diagnostic contract | write/migration/app activation refused; no actual prod access in routine suite | target-only |
@@ -35,7 +35,7 @@ Agent reads this catalog and current operator entry, verifies HEAD, checkout, ho
 | REL-02 | warm release config-only change | INF32 rollout | same image + changed spec applies, correct replicas | source + live NOT-RUN |
 | REL-03 | partial release application | target profile, existing image-family installer | selected roles current, unselected parked, no unrelated build/tenant changes | target-only |
 | REL-04 | multiple replicas per selected role | target values overlay | every expected Pod ready and current, service distributes requests | target-only; release rollout fixture-tested |
-| REL-05 | queue/workflow duplicate handling | infra/verification/faults and chaos | repeat delivery/worker loss, authoritative effect exactly once per existing oracle | live NOT-RUN; product proof independent |
+| REL-05 | queue/workflow duplicate handling | infra/verification/chaos | repeat delivery/worker loss, authoritative effect exactly once per existing oracle | live NOT-RUN; product proof independent |
 | REL-06 | application park/down | pnpm stack:down | owned application removed, platform and fixture/tenant state retained | live NOT-RUN |
 | UX-01 | weak-agent command discoverability | quick reference | agent can select valid command with no source archaeology, clear errors and next step | target docs; human/agent exercise |
 | UX-02 | unified verification | target infra:verify | per-ID result/evidence, skips never green, bounded suite, cleanup receipt | target-only |
@@ -56,13 +56,11 @@ pnpm infra:verify --suite source --json
 - `node --test infra/environments/release/test/*.test.mjs`.
 - `node --test infra/platform/rabbitmq/tests/install.test.mjs infra/platform/rabbitmq/tests/inventory.test.mjs infra/platform/rabbitmq/tests/readiness.test.mjs infra/platform/rabbitmq/tests/lifecycle.test.mjs` (`rabbitmq` source group).
 - `node --test infra/platform/rabbitmq/tests/render.test.mjs` (`rabbitmq-render`; Helm required).
-- `node --test infra/verification/smoke/rabbitmq/proof.test.mjs` (`rabbitmq-proof`; host trace fixture, not live cluster proof).
-- `python3 -m unittest discover -s infra/verification/smoke/rabbitmq -p 'test_*.py'` (AMQP wire unittest; diagnostic suite does not schedule this; run directly for PL-05 wire negatives; live smoke **NOT-RUN**).
-- Service-specific live probes under smoke/{postgres,object-storage,redis,gateway}; native observability synthetic proof via `infra/verification/smoke/observability/proof.mjs` only when explicitly authorized; RabbitMQ live proof via `proof.mjs` under the same authorization pattern; use linked runbooks.
-- Native observability source proof: `node --test infra/platform/observability/tests/*.test.mjs` (Helm required for render) and `infra/verification/smoke/observability/tests/proof.test.mjs`; diagnostic suite adds rows when `pnpm infra:verify --suite diagnostic --observability` is used.
+- Service-specific live probes under smoke/{postgres,object-storage,redis,gateway}; use linked runbooks.
+- Native observability source proof: `node --test infra/platform/observability/tests/*.test.mjs` (Helm required for render); diagnostic suite adds rows when `pnpm infra:verify --suite diagnostic --observability` is used.
 - Release acceptance under release-acceptance/; fault/chaos scenarios have independent authorization and oracles.
 
-Measure cold/warm wall time and source-edit latency; report actual seconds, not arbitrary SLA. First smoke is one owned full slot cold/start/status/edit/failure/recovery/stop/resume; then selective profiles and multi-replica cases only when implemented. Do not require four full stacks on a limited workstation. Stop polishing when ordinary supported flows are proven; record failures as bounded corrective Changes.
+Measure cold/warm wall time; report actual seconds, not arbitrary SLA. Run multi-replica cases only when implemented. Stop polishing when ordinary supported flows are proven; record failures as bounded corrective Changes.
 
 
 ## Workstation observability (INF44–47)
@@ -78,11 +76,8 @@ Python `unittest` discovery under `infra/monitoring/tests/test_*.py` and the Nod
 | MON-05 | Resource failure evidence | OOM/restart/event/counter reset; no inferred OOM from capacity guard | `source:monitoring-python`; `test_host.py`, `test_kube.py`, `test_storage.py`; live OOM NOT RUN |
 | MON-06 | Retention and fidelity | Min/max/sum/count rollups, partial coverage, cap/rotation, restart gap, actual oldest retained | `source:monitoring-python`; `test_storage.py`, `test_host.py`, `test_report.py`; live disk span NOT RUN |
 | MON-07 | Operation correlation | Unique attempt/phase spans, overlaps, incomplete crash, rollback events, no secret fields | `source:infra/monitoring/tests/operation-event.test.mjs` (MON-07) plus report span readers in `test_report.py`; live host correlation NOT RUN |
-| MON-08 | Historical queries/export | Time/slot report with explicit coverage, bounded sanitized export, no raw argv | `source:monitoring-python`; `test_report.py`, `test_export.py`; live Netdata/historical query NOT RUN |
+| MON-08 | Historical queries/export | Time-window report with explicit coverage, bounded sanitized export, no raw argv | `source:monitoring-python`; `test_report.py`, `test_export.py`; live Netdata/historical query NOT RUN |
 | MON-09 | Observer overhead | Comparable measured idle before/after, private memory/CPU/disk budget; reduced cadence reported | `source:monitoring-python`; `test_collector.py` cadence/scheduling bounds only; measured idle before/after separately authorized, NOT RUN |
-
-## Residual developer assurance (DXK09 / INF29 retirement, 2026-11-26)
-
 
 ## Real application browser and edge acceptance (K8S11 retirement, 2026-11-26)
 
@@ -108,7 +103,7 @@ TURN03 cancelled by owner 2026-11-27 because the monorepo and agent runtime will
 
 **Production/developer isolation (MA12 closure, 2026-11-27):** Developer/experimental tooling may depend on production packages; production runtime must not depend on developer/experimental tooling or implicitly enable its capabilities. Enforce through the redesigned source graph, runtime dependency closure, artifact composition and authorized route/capability exposure. Preserve tenant/actor isolation; test production exclusion and explicitly authorized development composition according to new architecture. Legacy artifact-specific acceptance retired. Current direct manifest direction observed, not transitive closure or artifact certification. [Historical MA12](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/other/2026-11-22--ma12-production-api-lab-isolation/CHANGE.md).
 
-**DXK programme retirement (2026-11-27):** The legacy one-command scripted game/GUI acceptance and DXK-FINAL Task are retired, not passed. The Tilt/Kind development slots, their DEV-01–15 and DATA-01 scenarios, and their verification programmes were removed on 2026-12-07; development is host processes plus Compose (see [development](../../docs/runbooks/development.md)).
+**DXK programme retirement (2026-11-27):** The legacy one-command scripted game/GUI acceptance and DXK-FINAL Task are retired, not passed.
 
 **DISTURN design retirement (2026-11-27):** Preserve architecture-independent invariants for redesign: one authoritative mutation owner; authenticated actor/service and tenant scope; committed state, accepted transition and published immutable historical state/canon pair consistent, with no half-visible commit; no future-state substitution or cross-branch leakage in historical read/fork where supported; retries/competing delivery cannot duplicate effects, publication or provider charges; uncertain provider outcome remains accounted for and must not cause blind resend; credentials and private content never leak in logs, client or unauthorized worker; notification is a hint, not committed truth; recovery is bounded and uncertain outcomes honestly represented. Select mechanisms and tests from the new accepted design. Legacy topology, particular transport, schema, fixture and acceptance ladder are historical, not pending requirements or permission. Canonical owners: [authority](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/engine/authority-and-transitions.md), [data](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/platform/data-and-persistence.md), [delivery](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/platform/execution-and-delivery.md), [spending](../../docs/technical/platform/spending-and-entitlements.md), [publication](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/storyteller/generation-and-publication.md). [Archived design](https://github.com/DenisSkulovic/offscreen-rpg/blob/a26839bfc1985cf477e38b1fcb2247c2a0c37ecc/work/designs/archive/distributed-turn-poc/README.md).
 

@@ -71,7 +71,7 @@ function matchedFields(decision) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ run?: import('../../../common/commands.mjs').runPlatformCommand, stateRoot?: string }} [deps]
  */
 function decideObjectStorageInstall(profileId, deps = {}) {
@@ -136,7 +136,7 @@ function decideObjectStorageInstall(profileId, deps = {}) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ run?: import('../../../common/commands.mjs').runPlatformCommand }} [deps]
  */
 export function planObjectStorage(profileId, deps = {}) {
@@ -154,7 +154,7 @@ export function planObjectStorage(profileId, deps = {}) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ run?: import('../../../common/commands.mjs').runPlatformCommand }} [deps]
  */
 export function statusObjectStorage(profileId, deps = {}) {
@@ -172,13 +172,13 @@ export function statusObjectStorage(profileId, deps = {}) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{
  *   authorize?: boolean,
  *   run?: import('../../../common/commands.mjs').runPlatformCommand,
  *   generateCredentials?: () => { accessKeyId: string, secretAccessKey: string },
  *   stateRoot?: string,
- *   readIdentity?: (profileId: 'dev' | 'release') => Promise<{ state: string, identity?: object, reason?: string }>,
+ *   readIdentity?: (profileId: 'release') => Promise<{ state: string, identity?: object, reason?: string }>,
  *   now?: () => number,
  *   budgetMs?: number,
  *   mutationCommands?: string[],
@@ -279,9 +279,7 @@ export async function ensureObjectStorage(profileId, deps = {}) {
           metadata: {
             name: OBJECT_STORE_ADMIN_SECRET,
             namespace,
-            labels: profileId === 'dev'
-              ? { 'offscreen.dev/owner': profile.ownerValue }
-              : { app: 'object-store', 'offscreen.rpg/lab': profile.ownerValue },
+            labels: { app: 'object-store', 'offscreen.rpg/lab': profile.ownerValue },
           },
           stringData: {
             'access-key-id': credentials.accessKeyId,
@@ -404,7 +402,7 @@ async function objectStorageCliMain(args) {
   if (
     extra ||
     !['plan', 'ensure', 'status'].includes(command) ||
-    (profileId !== 'dev' && profileId !== 'release')
+    profileId !== 'release'
   ) {
     process.exitCode = 2;
     return;

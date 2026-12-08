@@ -50,15 +50,15 @@ test('no args: exit 2 and no dependency callbacks', async () => {
   assert.equal(cleanup.length, 0);
 });
 
-test('--profile dev --plan: plan called once, ensure not called', async () => {
+test('--profile release --plan: plan called once, ensure not called', async () => {
   const { deps, plan, ensure } = trackDeps();
   const result = await runObjectStorageProof(
-    ['--profile', 'dev', '--plan'],
+    ['--profile', 'release', '--plan'],
     deps,
   );
   assert.equal(result.exitCode, 0);
   assert.equal(result.wrote, false);
-  assert.deepEqual(plan, ['dev']);
+  assert.deepEqual(plan, ['release']);
   assert.equal(ensure.length, 0);
 });
 
@@ -74,23 +74,23 @@ test('--profile release --live without confirm: exit 2 and ensure not called', a
   assert.equal(ensure.length, 0);
 });
 
-test('--profile dev --live --confirm-disposable: ensure once, cleanup not called', async () => {
+test('--profile release --live --confirm-disposable: ensure once, cleanup not called', async () => {
   const { deps, ensure, cleanup } = trackDeps();
   const result = await runObjectStorageProof(
-    ['--profile', 'dev', '--live', '--confirm-disposable'],
+    ['--profile', 'release', '--live', '--confirm-disposable'],
     deps,
   );
   assert.equal(result.exitCode, 0);
   assert.equal(ensure.length, 1);
   assert.match(ensure[0].namespace, PROOF_NAMESPACE_PATTERN);
-  assert.equal(ensure[0].profile, 'dev');
+  assert.equal(ensure[0].profile, 'release');
   assert.equal(cleanup.length, 0);
 });
 
-test('--profile dev --live --confirm-disposable --cleanup: cleanup receives namespace', async () => {
+test('--profile release --live --confirm-disposable --cleanup: cleanup receives namespace', async () => {
   const { deps, ensure, cleanup } = trackDeps();
   const result = await runObjectStorageProof(
-    ['--profile', 'dev', '--live', '--confirm-disposable', '--cleanup'],
+    ['--profile', 'release', '--live', '--confirm-disposable', '--cleanup'],
     deps,
   );
   assert.equal(result.exitCode, 0);
@@ -102,7 +102,7 @@ test('--profile dev --live --confirm-disposable --cleanup: cleanup receives name
 test('ensure throw: cleanup not called, exitCode 1, wrote true', async () => {
   const cleanup = [];
   const result = await runObjectStorageProof(
-    ['--profile', 'dev', '--live', '--confirm-disposable', '--cleanup'],
+    ['--profile', 'release', '--live', '--confirm-disposable', '--cleanup'],
     {
       ensure: async () => {
         throw new Error('ensure failed');
@@ -124,7 +124,7 @@ test('two successful live calls generate different namespaces', async () => {
       namespaces.push(namespace);
     },
   };
-  const flags = ['--profile', 'dev', '--live', '--confirm-disposable'];
+  const flags = ['--profile', 'release', '--live', '--confirm-disposable'];
   assert.equal((await runObjectStorageProof(flags, deps)).exitCode, 0);
   assert.equal((await runObjectStorageProof(flags, deps)).exitCode, 0);
   assert.equal(namespaces.length, 2);
@@ -247,12 +247,12 @@ test('decideProofNamespaceCleanup: valid proof namespace and matching uids retur
   assert.equal(result.request.body.kind, 'DeleteOptions');
 });
 
-test('--profile dev --plan with platformRun: native plan JSON, no mutation verbs', async () => {
+test('--profile release --plan with platformRun: native plan JSON, no mutation verbs', async () => {
   /** @type {string[][]} */
   const recorded = [];
   const ensure = [];
   const result = await runObjectStorageProof(
-    ['--profile', 'dev', '--plan'],
+    ['--profile', 'release', '--plan'],
     {
       plan: undefined,
       platformRun: (command, ...args) => {

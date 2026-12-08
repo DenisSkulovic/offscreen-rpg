@@ -80,7 +80,7 @@ The nine-Design foundation batch (DB, OBS, AUTHN, API, WEB, DEV, INFRA, WRK, TMP
 - **AuthN source correction:** `packages/platform/authn/src/auth.ts` does not configure the selected Better Auth `transaction: true`. Fix before any external activation.
 - **AuthN outstanding:** Better Auth stays at 1.7.5 (upgrade to 1.7.29, provider deadline and `onAPIError.throw` open); native transaction, authoritative revocation, provider settlement and real OAuth proof NOT RUN. External activation must not be certified until these hold.
 - **Native proof NOT RUN for the final integrated baseline:** Docker image build, Compose, PostgreSQL, Kind/CNPG, migration Job, Helm install, browser, DB-backed tests and repeatable N→N+1 release.
-- **Later retirement (coordinate with MONO-D01):** legacy `web-e1-artifact-{fixture,qualification}` files, legacy stack paths, `infra/images/{development,distribution}` and release-acceptance remnants. The Tilt/Kind development estate (`tools/dev-environments`, `Tiltfile`, `infra/images/development`) was removed 2026-12-07; clusters on workstations were not touched.
+- **Later retirement (coordinate with MONO-D01):** legacy `web-e1-artifact-{fixture,qualification}` files, legacy stack paths, `infra/images/distribution` and release-acceptance remnants.
 - **Development limit (current E1 source):** the dev API port is fixed at 3001 by WEB A1, so two checkouts cannot run their APIs concurrently. Ratified DEV-D01 E2 owns the correction; no new native proof implied.
 - **Documentation (coordinate with WIKI-D01):** `local-development.md` and Temporal/worker pages that still describe retired machinery need reconciliation.
 

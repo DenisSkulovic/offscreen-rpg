@@ -95,7 +95,7 @@ export function createObservabilityDiagnosticBudget(deps = {}) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{ allowAbsent?: boolean, onStdout?: (stdout: string) => void }} [options]
  * @param {{
  *   now?: () => number,
@@ -111,7 +111,7 @@ export function runObservabilityDiagnosticWorker(
   options = {},
   deps = {},
 ) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error('invalid profile');
   }
   const budget = createObservabilityDiagnosticBudget(deps);
@@ -162,12 +162,12 @@ export function runObservabilityDiagnosticWorker(
 }
 
 /**
- * @param {'dev' | 'release'} profile
+ * @param {'release'} profile
  * @param {{ run?: typeof runPlatformCommand }} [deps]
  */
 function observeGeneric(profile, service, deps = {}) {
   const run = deps.run ?? runPlatformCommand;
-  if (!['dev', 'release'].includes(profile)) {
+  if (profile !== 'release') {
     throw new Error('invalid profile');
   }
   const kind = readKindProfile(profile);
@@ -219,9 +219,7 @@ function observeGeneric(profile, service, deps = {}) {
   assertPlatformTarget(profile);
   if (service === 'cluster') {
     verifyClusterNodesReady(profile, run);
-    if (profile === 'release') {
-      verifyReleaseLocalPathProvisioner(run, kind.contextName);
-    }
+    verifyReleaseLocalPathProvisioner(run, kind.contextName);
     const nodes = run('kind', ['get', 'nodes', '--name', kind.clusterName]);
     if (!nodes.ok || nodes.stdout.trim().split(/\s+/).length !== 2) {
       throw new Error('expected two Kind nodes');
@@ -236,12 +234,7 @@ function observeGeneric(profile, service, deps = {}) {
   }
   const observed = observeSelectedServiceState(profile, service, { run });
   return {
-    status:
-      observed.state === 'installed'
-        ? 'PASS'
-        : observed.state === 'unsupported'
-          ? 'NOT-RUN'
-          : 'FAIL',
+    status: observed.state === 'installed' ? 'PASS' : 'FAIL',
     reason: observed.state,
     detail: observed.detail ?? '',
   };
@@ -272,7 +265,7 @@ export function observe(argv, deps = {}) {
   const { profile, service, allowAbsent } = parsed;
   if (service === 'observability') {
     const worker = runObservabilityDiagnosticWorker(
-      /** @type {'dev' | 'release'} */ (profile),
+      /** @type {'release'} */ (profile),
       { allowAbsent },
       deps,
     );
@@ -292,11 +285,7 @@ export function observe(argv, deps = {}) {
       receipt: worker.receipt,
     };
   }
-  return observeGeneric(
-    /** @type {'dev' | 'release'} */ (profile),
-    service,
-    deps,
-  );
+  return observeGeneric(/** @type {'release'} */ (profile), service, deps);
 }
 
 /**
@@ -334,7 +323,7 @@ if (IS_CLI_MAIN) {
     const parsed = parseArgv(process.argv.slice(2));
     if (parsed.service === 'observability') {
       const worker = runObservabilityDiagnosticWorker(
-        /** @type {'dev' | 'release'} */ (parsed.profile),
+        /** @type {'release'} */ (parsed.profile),
         {
           allowAbsent: parsed.allowAbsent,
           onStdout: (stdout) => process.stdout.write(stdout),

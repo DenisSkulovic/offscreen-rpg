@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assertBaselineKubeconfig } from '../bootstrap/observation.mjs';
 
-const profile = { contextName: 'kind-offscreen-dev' };
+const profile = { contextName: 'kind-offscreen-release' };
 const config = () => ({
   contexts: [{ name: profile.contextName, context: { user: 'user', cluster: 'cluster' } }],
   users: [{ name: 'user', user: {} }],

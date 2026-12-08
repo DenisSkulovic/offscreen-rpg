@@ -135,7 +135,7 @@ export function assessBaselineObservation(observation) {
   let namespaceState = namespace.state;
   if (namespace.state === 'present') {
     const object = namespace.object;
-    const label = profile.ownerLabel + (profile.id === 'dev' ? '/owner' : '/lab');
+    const label = profile.ownerLabel + '/lab';
     namespaceState = validIdentity(object, 'v1', 'Namespace', profile.namespaces.postgres, undefined) &&
       object.metadata.labels?.[label] === profile.ownerValue && object.status?.phase === 'Active'
       ? 'compatible' : 'incompatible';
@@ -145,8 +145,7 @@ export function assessBaselineObservation(observation) {
   let observedInstances;
   if (cluster.state === 'present') {
     const object = cluster.object;
-    const valid = validIdentity(object, clusterApi, 'Cluster', baselineCnpgClusterName(profile.id), profile.namespaces.postgres) &&
-      (profile.id !== 'dev' || object.metadata.labels?.['offscreen.dev/owner'] === profile.ownerValue);
+    const valid = validIdentity(object, clusterApi, 'Cluster', baselineCnpgClusterName(profile.id), profile.namespaces.postgres);
     const spec = valid ? assessClusterSpec(profile.id, object.spec) : { ok: false, path: '/metadata' };
     if (!spec.ok) {
       clusterState = 'incompatible';

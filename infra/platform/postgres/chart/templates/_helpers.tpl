@@ -14,7 +14,7 @@
 {{- $allowed := list "all" "namespace" "cluster" -}}
 {{- if not (has $section $allowed) -}}{{- fail (printf "unsupported section %s" $section) -}}{{- end -}}
 {{- $mode := required "profile mode is required" .Values.mode -}}
-{{- if and (ne $mode "development") (ne $mode "release") -}}{{- fail "invalid mode" -}}{{- end -}}
+{{- if ne $mode "release" -}}{{- fail "invalid mode" -}}{{- end -}}
 {{- $img := required "images.postgres overlay is required" .Values.images.postgres -}}
 {{- if eq $img "placeholder-postgres" -}}{{- fail "images.postgres must be resolved from pin overlay" -}}{{- end -}}
 {{- end -}}

@@ -15,10 +15,10 @@ import {
   runReadinessProtocol,
 } from '../readiness.mjs';
 
-const devTarget = redisTargetFromProfile('dev');
-const OWNER_KEY = devTarget.ownerKey;
-const OWNER_VALUE = devTarget.ownerValue;
-const NAMESPACE = devTarget.namespace;
+const releaseTarget = redisTargetFromProfile('release');
+const OWNER_KEY = releaseTarget.ownerKey;
+const OWNER_VALUE = releaseTarget.ownerValue;
+const NAMESPACE = releaseTarget.namespace;
 const RUN_ID = 'a'.repeat(40);
 const EXPECTED_IMAGE =
   'docker.io/library/redis@sha256:987c376c727652f99625c7d205a1cba3cb2c53b92b0b62aade2bd48ee1593232';
@@ -493,7 +493,7 @@ test('protocol parsers accept canonical replies and refuse false success', () =>
 
 test('ready path with identical snapshots and strict protocol succeeds', () => {
   const { run, desired } = createObserverRun();
-  const result = observeTargetReady(devTarget, desired, {
+  const result = observeTargetReady(releaseTarget, desired, {
     run,
     deadline: Date.now() + 60_000,
   });
@@ -503,7 +503,7 @@ test('ready path with identical snapshots and strict protocol succeeds', () => {
 
 test('resourceVersion churn with same UID yields unstable', () => {
   const { run, desired } = createObserverRun({ afterRv: 'dep-rv-2' });
-  const result = observeTargetReady(devTarget, desired, {
+  const result = observeTargetReady(releaseTarget, desired, {
     run,
     deadline: Date.now() + 60_000,
   });
@@ -514,7 +514,7 @@ test('containerID change across snapshots is not ready', () => {
   const { run, desired } = createObserverRun({
     afterContainerId: 'docker://cid-2',
   });
-  const result = observeTargetReady(devTarget, desired, {
+  const result = observeTargetReady(releaseTarget, desired, {
     run,
     deadline: Date.now() + 60_000,
   });
@@ -523,7 +523,7 @@ test('containerID change across snapshots is not ready', () => {
 
 test('extra endpoint refuses readiness', () => {
   const { run, desired } = createObserverRun({ extraEndpoint: true });
-  const result = observeTargetReady(devTarget, desired, {
+  const result = observeTargetReady(releaseTarget, desired, {
     run,
     deadline: Date.now() + 60_000,
   });
@@ -532,7 +532,7 @@ test('extra endpoint refuses readiness', () => {
 
 test('false PONG refuses readiness', () => {
   const { run, desired } = createObserverRun({ pingResponse: 'PONG extra\n' });
-  const result = observeTargetReady(devTarget, desired, {
+  const result = observeTargetReady(releaseTarget, desired, {
     run,
     deadline: Date.now() + 60_000,
   });
@@ -541,14 +541,14 @@ test('false PONG refuses readiness', () => {
 
 test('wrong redis version and maxmemory refuse readiness', () => {
   const harness = createObserverRun({ infoVersion: '7.0.0' });
-  const versionResult = observeTargetReady(devTarget, harness.desired, {
+  const versionResult = observeTargetReady(releaseTarget, harness.desired, {
     run: harness.run,
     deadline: Date.now() + 60_000,
   });
   assert.equal(versionResult.state, 'unready');
 
   const badMem = createObserverRun({ maxmemory: '1' });
-  const memResult = observeTargetReady(devTarget, badMem.desired, {
+  const memResult = observeTargetReady(releaseTarget, badMem.desired, {
     run: badMem.run,
     deadline: Date.now() + 60_000,
   });
@@ -557,14 +557,14 @@ test('wrong redis version and maxmemory refuse readiness', () => {
 
 test('probe stderr and timeout are unreadable', () => {
   const stderrCase = createObserverRun({ probeStderr: 'exec failed' });
-  const stderrResult = observeTargetReady(devTarget, stderrCase.desired, {
+  const stderrResult = observeTargetReady(releaseTarget, stderrCase.desired, {
     run: stderrCase.run,
     deadline: Date.now() + 60_000,
   });
   assert.equal(stderrResult.state, 'unreadable');
 
   const timeoutCase = createObserverRun({ probeTimedOut: true });
-  const timeoutResult = observeTargetReady(devTarget, timeoutCase.desired, {
+  const timeoutResult = observeTargetReady(releaseTarget, timeoutCase.desired, {
     run: timeoutCase.run,
     deadline: Date.now() + 60_000,
   });
@@ -653,7 +653,7 @@ test('inventory absent does not exec redis probes', () => {
     }
     return ok('');
   };
-  const result = observeRedisReady('dev', { run });
+  const result = observeRedisReady('release', { run });
   assert.equal(result.state, 'absent');
   assert.equal(
     commands.some(([cmd, args]) => cmd === 'kubectl' && args.includes('exec')),
@@ -689,7 +689,7 @@ test('runReadinessProtocol enforces identical run_id across four INFO replies', 
     return ok(infoBody({ runId }));
   };
   const result = runReadinessProtocol(
-    devTarget,
+    releaseTarget,
     'redis-pod-1',
     NAMESPACE,
     run,

@@ -1,6 +1,6 @@
 # Development | host development with a per-checkout PostgreSQL
 
-Day-to-day development runs the API and Web on the host with hot reload. Only PostgreSQL runs in Docker (Compose), one isolated instance per checkout. There is no Kubernetes, Tilt or image build in this loop. Deployment testing is separate: [deployment testing](deployment-testing.md).
+Day-to-day development runs the API and Web on the host with hot reload. Only PostgreSQL runs in Docker (Compose), one isolated instance per checkout. There is no Kubernetes or image build in this loop. Deployment testing is separate: [deployment testing](deployment-testing.md).
 
 Requirements: Node 24.19.0, pnpm 11.19.0 (`pnpm install --frozen-lockfile`), Docker with Compose.
 
@@ -97,10 +97,6 @@ Limits you should know:
 * A migration that reports an unknown outcome is never replayed automatically; inspect the `drizzle` ledger first.
 * The migrator and runtime credentials are different roles; the Web process never receives a database, auth or TLS key secret.
 * This workflow is source-checked only; native Docker, browser and two-checkout behavior is not yet accepted (NOT RUN).
-
-## Legacy Tilt slots
-
-The Tilt/kind development environment and its recovery commands (`dev:new`, `dev:reserve`, `dev:attach`, `dev:legacy:*`, `tilt up`) were removed on 2026-12-07. Development is host processes plus Compose. A workstation that still holds a former `kind-offscreen-dev` cluster can inspect and delete it with plain `kind` and `kubectl`.
 
 ## Local scripted story play
 

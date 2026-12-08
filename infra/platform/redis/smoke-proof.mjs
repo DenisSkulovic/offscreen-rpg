@@ -42,7 +42,6 @@ const ENDPOINT_RECOVERY_MS = 180_000;
 /** @type {Set<string>} */
 export const CANONICAL_FLUSH_REFUSED_NAMESPACES = new Set([
   'lab-a',
-  'offscreen-dev-redis',
 ]);
 
 const DOCUMENTED_NAMESPACE_DEFAULTS = new Set([
@@ -237,12 +236,10 @@ export function validateCleanupInventory(listed, fixture = undefined) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  */
-export function proofNonceLabelKey(profileId) {
-  return profileId === 'dev'
-    ? 'offscreen.dev/redis-proof'
-    : 'offscreen.rpg/redis-proof';
+export function proofNonceLabelKey(_profileId) {
+  return 'offscreen.rpg/redis-proof';
 }
 
 /**
@@ -368,7 +365,7 @@ async function verifyCleanupDescendants(run, target, lines) {
  * @param {import('./inventory.mjs').RedisInventoryTarget} target
  * @param {{ uid: string }} identity
  * @param {string} proofNonce
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  */
 async function readAndVerifyNamespaceIdentity(
   runner,
@@ -745,7 +742,7 @@ async function verifyNamespaceAbsent(runner, target, budgetMs) {
  * Verified disposable-namespace cleanup (T08c); also used by refusal fixtures (T08d).
  *
  * @param {import('./inventory.mjs').RedisInventoryTarget} target
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{
  *   run: (command: string, args: string[], options?: object) => ReturnType<typeof runPlatformCommand>,
  *   runWrite: (command: 'helm' | 'kubectl', args: string[], options?: object) => Promise<unknown>,
@@ -768,7 +765,7 @@ export async function runVerifiedSmokeNamespaceCleanup(
 
   if (!SMOKE_NAMESPACE_PATTERN.test(target.namespace) ||
       target.namespace !== `offscreen-redis-proof-${proofNonce}` ||
-      target.contextName !== `kind-offscreen-${profileId}` || !['dev', 'release'].includes(profileId)) {
+      target.contextName !== `kind-offscreen-${profileId}` || profileId !== 'release') {
     return { ok: false, detail: 'cleanup-target-refused', retainReceipt: true };
   }
 
@@ -1158,7 +1155,7 @@ async function readHelmRevision(runner, target) {
 
 /**
  * @param {import('./inventory.mjs').RedisInventoryTarget} target
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{
  *   run?: (command: string, args: string[], options?: object) => ReturnType<typeof runPlatformCommand>,
  *   runWrite?: (command: 'helm' | 'kubectl', args: string[], options?: object) => Promise<ReturnType<typeof runPlatformCommand>> | ReturnType<typeof runPlatformCommand>,

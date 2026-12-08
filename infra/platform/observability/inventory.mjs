@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { parseAllDocuments } from 'yaml';
 import { runPlatformCommand } from '../common/commands.mjs';
 import {
@@ -181,116 +180,6 @@ const E2_CLUSTER_BINDING_SUBJECT = Object.freeze({
   'obs-kube-state-metrics': 'obs-kube-state-metrics',
   'obs-prometheus-kubelet': 'obs-prometheus',
 });
-
-/**
- * Exact known named E2 cluster RBAC identities: the union of the supplied
- * descriptor rows and the static E2 inventory. Never enumerates the cluster.
- * @param {{ expectedInventory?: { direct?: unknown[] } }} artifacts
- * @param {{ staticInventory?: { direct?: unknown[] } }} deps
- * @param {string} profileId
- * @returns {{ kind: string, name: string }[]}
- */
-function knownClusterRbacIdentities(artifacts, deps, profileId) {
-  if (profileId !== 'dev') return [];
-  let staticDirect = deps.staticInventory?.direct;
-  if (!staticDirect) {
-    try {
-      staticDirect = JSON.parse(
-        readFileSync(new URL('./expected-inventory.json', import.meta.url), 'utf8'),
-      )['dev-e2']?.direct;
-    } catch {
-      throwUnreadable('e2-static-inventory');
-    }
-  }
-  const rows = [
-    ...(Array.isArray(staticDirect) ? staticDirect : []),
-    ...(Array.isArray(artifacts?.expectedInventory?.direct)
-      ? artifacts.expectedInventory.direct
-      : []),
-  ];
-  /** @type {Map<string, { kind: string, name: string }>} */
-  const found = new Map();
-  for (const row of rows) {
-    if (!Array.isArray(row) || row.length < 4) throwUnreadable('e2-static-inventory');
-    const [, kind, namespace, name] = row;
-    if (!CLUSTER_RBAC_KINDS.includes(kind)) continue;
-    const key = scopedObjectKey(namespace, kind, name);
-    found.set(key, { kind, name });
-  }
-  return [...found.values()].sort((a, b) =>
-    `${a.kind}/${a.name}`.localeCompare(`${b.kind}/${b.name}`),
-  );
-}
-
-/**
- * Read one exact named cluster role or binding. No list, no adoption.
- * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
- * @param {{ kind: string, name: string }} spec
- * @param {typeof runPlatformCommand} run
- * @param {number} deadline
- * @param {() => number} now
- */
-function readClusterRbacObservation(identity, spec, run, deadline, now) {
-  assertDeadline(deadline, now);
-  const result = run(
-    'kubectl',
-    [
-      '--kubeconfig',
-      identity.snapshotPath,
-      '--context',
-      identity.contextName,
-      '--request-timeout=10s',
-      'get',
-      spec.kind.toLowerCase(),
-      spec.name,
-      '--ignore-not-found',
-      '-o',
-      'json',
-    ],
-    { timeoutMs: remainingMs(deadline, now) },
-  );
-  assertDeadline(deadline, now);
-  refuseRead(result, `rbac-${spec.name}`);
-  const trimmed = (result.stdout ?? '').trim();
-  if (trimmed.length === 0) return { absent: true };
-  let object;
-  try {
-    object = JSON.parse(trimmed);
-  } catch {
-    throwUnreadable('rbac-json');
-  }
-  if (
-    !object ||
-    object.kind !== spec.kind ||
-    object.metadata?.name !== spec.name ||
-    (typeof object.metadata?.namespace === 'string' &&
-      object.metadata.namespace.length > 0)
-  ) {
-    throwUnreadable('rbac-shape');
-  }
-  const observed = {
-    apiVersion: object.apiVersion,
-    kind: object.kind,
-    metadata: {
-      name: object.metadata.name,
-      namespace: '',
-      uid: object.metadata.uid,
-      resourceVersion: object.metadata.resourceVersion,
-      labels: object.metadata.labels,
-      annotations: object.metadata.annotations,
-      ownerReferences: object.metadata.ownerReferences,
-      deletionTimestamp: object.metadata.deletionTimestamp,
-    },
-  };
-  if (spec.kind === 'ClusterRole') {
-    observed.rules = object.rules;
-    observed.aggregationRule = object.aggregationRule;
-  } else {
-    observed.roleRef = object.roleRef;
-    observed.subjects = object.subjects;
-  }
-  return { absent: false, object: observed };
-}
 
 /**
  * Exact ownership assessment of one observed cluster RBAC binding. Pure.
@@ -776,30 +665,6 @@ const CLUSTER_SCOPED_MANIFEST_KINDS = new Set([
   'StorageClass',
 ]);
 
-const COLLECTOR_RELEASE_NAME = 'obs-collector';
-/** Prometheus and Grafana retain revision 1 only after the E2 upgrade. */
-const RETAINED_PG_RELEASES = new Set(['obs-prometheus', 'obs-grafana']);
-
-/**
- * @param {{ revision: string }[]} history
- */
-function historyIndicatesRevisionTwo(history) {
-  return history.some((row) => row.revision === '2');
-}
-
-/**
- * Revision 1 must be present and superseded; never inferred.
- * @param {{ revision: string, status: string }[]} history
- */
-function historyRetainsRevisionOne(history) {
-  return history.some(
-    (row) => row.revision === '1' && row.status === 'superseded',
-  );
-}
-
-/**
- * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
- */
 export function buildHelmListArgv(identity) {
   return [
     '--kubeconfig',
@@ -1204,24 +1069,6 @@ export function collectInventory(identity, artifacts, deps = {}) {
     }
   }
 
-  for (const spec of knownClusterRbacIdentities(
-    artifacts,
-    deps,
-    identity.profileId,
-  )) {
-    const key = scopedObjectKey('', spec.kind, spec.name);
-    const observation = readClusterRbacObservation(
-      identity,
-      spec,
-      run,
-      deadline,
-      now,
-    );
-    addScopedObject(clusterRbac, key, observation);
-    if (!observation.absent) {
-      addScopedObject(scopedObjects, key, observation.object);
-    }
-  }
 
   /** @type {object[]} */
   let helmReleases = [];
@@ -1261,45 +1108,6 @@ export function collectInventory(identity, artifacts, deps = {}) {
         revision: row.revision,
         documents: parseHelmManifestDocuments(manifest, identity.namespace),
       };
-      if (
-        row.name === COLLECTOR_RELEASE_NAME &&
-        row.revision === '2' &&
-        identity.profileId === 'dev'
-      ) {
-        const previousManifest = fetchHelmManifest(
-          identity,
-          row.name,
-          '1',
-          run,
-          deadline,
-          now,
-        );
-        entry.previousDocuments = parseHelmManifestDocuments(
-          previousManifest,
-          identity.namespace,
-        );
-      }
-      if (
-        RETAINED_PG_RELEASES.has(row.name) &&
-        identity.profileId === 'dev' &&
-        historyIndicatesRevisionTwo(helmHistory[row.name])
-      ) {
-        if (row.revision !== '2' || !historyRetainsRevisionOne(helmHistory[row.name])) {
-          throwUnreadable('helm-retained-revision-missing');
-        }
-        const previousManifest = fetchHelmManifest(
-          identity,
-          row.name,
-          '1',
-          run,
-          deadline,
-          now,
-        );
-        entry.previousDocuments = parseHelmManifestDocuments(
-          previousManifest,
-          identity.namespace,
-        );
-      }
       helmManifests[row.name] = entry;
     }
   }

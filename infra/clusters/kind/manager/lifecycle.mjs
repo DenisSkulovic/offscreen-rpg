@@ -3,7 +3,7 @@ import { RELEASE_API_PORT, readKindProfile } from './config.mjs';
 const CREATE_TIMEOUT_MS = 300000;
 const RESTORE_TIMEOUT_MS = 15000;
 
-/** @typedef {'dev' | 'release'} KindProfileId */
+/** @typedef {'release'} KindProfileId */
 
 /**
  * Creates a Kind cluster for an allowed profile and restores the prior kubectl context.
@@ -22,7 +22,7 @@ const RESTORE_TIMEOUT_MS = 15000;
  * }} deps
  */
 export function createKindCluster({ profile, port, previousContext, config }, deps) {
-  if (profile !== 'dev' && profile !== 'release') {
+  if (profile !== 'release') {
     return {
       ok: false,
       mutated: false,
@@ -35,7 +35,7 @@ export function createKindCluster({ profile, port, previousContext, config }, de
   const kindProfile = readKindProfile(profile);
   const clusterName = kindProfile.clusterName;
 
-  if (profile === 'release' && port !== RELEASE_API_PORT) {
+  if (port !== RELEASE_API_PORT) {
     return {
       ok: false,
       mutated: false,

@@ -43,7 +43,6 @@ export function collectProjectedBaseline(profileId, deps = {}) {
     const object = ns.object;
     resources.push({
       kind: 'Namespace', name: object.metadata.name, uid: object.metadata.uid,
-      owner: object.metadata.labels?.['offscreen.dev/owner'] ?? null,
       labLabel: object.metadata.labels?.['offscreen.rpg/lab'] ?? null,
     });
   }
@@ -59,7 +58,7 @@ export function collectProjectedBaseline(profileId, deps = {}) {
     const initdb = object.spec?.bootstrap?.initdb ?? {};
     resources.push({
       kind: 'Cluster', name: object.metadata.name, namespace: object.metadata.namespace,
-      uid: object.metadata.uid, owner: object.metadata.labels?.['offscreen.dev/owner'] ?? null,
+      uid: object.metadata.uid,
       image: object.spec?.imageName ?? null, instances: object.spec?.instances ?? null,
       storageClass: object.spec?.storage?.storageClass ?? null, storageSize: object.spec?.storage?.size ?? null,
       bootstrap: { database: initdb.database ?? null, owner: initdb.owner ?? null,

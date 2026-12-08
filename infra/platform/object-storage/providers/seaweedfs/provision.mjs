@@ -1,11 +1,5 @@
 import { readPlatformProfile } from '../../../common/profile.mjs';
-import {
-  DEV_S3_CONTEXT,
-  DEV_S3_NAMESPACE,
-  DEV_S3_OWNER,
-} from '../../dev-bootstrap.mjs';
 
-const SLOT_ID = /^dev-([1-9][0-9]*)$/;
 const POLICY_VERSION = '2012-10-17';
 const OBJECT_ACTIONS = Object.freeze([
   's3:GetObject',
@@ -15,33 +9,10 @@ const OBJECT_ACTIONS = Object.freeze([
 const LIST_ACTION = 's3:ListBucket';
 
 /**
- * @param {'dev' | 'release'} profileId
- * @param {string | undefined} slotId
+ * @param {'release'} profileId
  */
-export function deriveObjectStorageTenant(profileId, slotId) {
+export function deriveObjectStorageTenant(profileId) {
   const profile = readPlatformProfile(profileId);
-  if (profileId === 'dev') {
-    const match = SLOT_ID.exec(slotId ?? '');
-    if (!match) {
-      throw new Error(`slot id ${slotId} is not dev-<positive integer>`);
-    }
-    const digits = match[1];
-    const bucket = `offscreen-dev-${digits}`;
-    const user = `dev-${digits}`;
-    const secret = `dev-${digits}-s3`;
-    return {
-      profileId,
-      slotId: `dev-${digits}`,
-      bucket,
-      user,
-      secret,
-      policyName: `${bucket}-${user}-readwrite`,
-      context: DEV_S3_CONTEXT,
-      namespace: DEV_S3_NAMESPACE,
-      owner: DEV_S3_OWNER,
-      role: 'readwrite',
-    };
-  }
   const bucket = 'lab-objects';
   const user = 'release-game';
   return {
@@ -422,10 +393,9 @@ export function classifyTenantObservation(tenant, observation) {
 }
 
 /**
- * @param {'dev' | 'release'} profileId
+ * @param {'release'} profileId
  * @param {{
  *   authorize?: boolean,
- *   slotId?: string,
  *   readObservation: (tenant: ReturnType<typeof deriveObjectStorageTenant>) => Promise<TenantObservation> | TenantObservation,
  *   writeFresh: (tenant: ReturnType<typeof deriveObjectStorageTenant>) => Promise<{ ok?: boolean, ambiguous?: boolean, mutated?: boolean } | void>,
  *   s3?: unknown,
@@ -435,7 +405,7 @@ export async function ensureObjectStorageTenant(profileId, deps) {
   if (deps.authorize !== true) {
     return { ok: false, mutated: false, reason: 'not-authorized' };
   }
-  const tenant = deriveObjectStorageTenant(profileId, deps.slotId);
+  const tenant = deriveObjectStorageTenant(profileId);
   const observation = await deps.readObservation(tenant);
   const classified = classifyTenantObservation(tenant, observation);
 
@@ -501,14 +471,7 @@ export function buildFreshTenantWrites(tenant, credentials) {
       name: tenant.secret,
       namespace: tenant.namespace,
       labels: {
-        ...(tenant.profileId === 'dev'
-          ? {
-              'offscreen.dev/owner': tenant.owner,
-              'offscreen.dev/slot': tenant.slotId,
-            }
-          : {
-              'offscreen.rpg/owner': tenant.owner,
-            }),
+        'offscreen.rpg/owner': tenant.owner,
       },
     },
     type: 'Opaque',

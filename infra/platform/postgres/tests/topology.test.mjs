@@ -22,8 +22,6 @@ import {
   waitForCnpgTopologyReadiness,
 } from '../topology.mjs';
 import {
-  DEV_CNPG_CLUSTER,
-  DEV_CNPG_OWNER,
   RELEASE_CNPG_CLUSTER,
   parseCnpgPin,
 } from '../config.mjs';
@@ -156,8 +154,6 @@ function operatorObject() {
 
 function buildObservation(profile, instances, overrides = {}) {
   const expected = renderedCluster(profile);
-  const baselineName =
-    profile === 'dev' ? DEV_CNPG_CLUSTER : RELEASE_CNPG_CLUSTER;
   const cluster = {
     ...expected,
     metadata: {
@@ -170,22 +166,18 @@ function buildObservation(profile, instances, overrides = {}) {
   };
   return {
     env: profile,
-    kindClusterName: profile === 'dev' ? 'offscreen-dev' : 'offscreen-release',
+    kindClusterName: 'offscreen-release',
     target: {
       ok: true,
       profileId: profile,
-      clusterName: profile === 'dev' ? 'offscreen-dev' : 'offscreen-release',
-      contextName:
-        profile === 'dev' ? 'kind-offscreen-dev' : RELEASE_CNPG_CONTEXT,
+      clusterName: 'offscreen-release',
+      contextName: RELEASE_CNPG_CONTEXT,
     },
     targetError: null,
     postgresNamespace: {
       metadata: {
         uid: 'postgres-ns-1',
-        labels:
-          profile === 'dev'
-            ? { 'offscreen.dev/owner': DEV_CNPG_OWNER }
-            : { 'offscreen.rpg/lab': 'disposable' },
+        labels: { 'offscreen.rpg/lab': 'disposable' },
       },
     },
     crdPresent: true,
@@ -230,9 +222,9 @@ test('parseTopologyCliArgs defaults to human and accepts --json', () => {
     'cli.mjs',
     'status',
     '--env',
-    'dev',
+    'release',
     '--cluster',
-    DEV_CNPG_CLUSTER,
+    RELEASE_CNPG_CLUSTER,
     '--instances',
     '1',
     '--human',
@@ -244,9 +236,9 @@ test('parseTopologyCliArgs defaults to human and accepts --json', () => {
     'cli.mjs',
     'status',
     '--env',
-    'dev',
+    'release',
     '--cluster',
-    DEV_CNPG_CLUSTER,
+    RELEASE_CNPG_CLUSTER,
     '--instances',
     '1',
     '--json',
@@ -260,9 +252,9 @@ test('parseTopologyCliArgs defaults to human and accepts --json', () => {
         'cli.mjs',
         'status',
         '--env',
-        'dev',
+        'release',
         '--cluster',
-        DEV_CNPG_CLUSTER,
+        RELEASE_CNPG_CLUSTER,
         '--instances',
         '1',
         '--human',
@@ -277,9 +269,9 @@ test('parseTopologyCliArgs defaults to human and accepts --json', () => {
         'cli.mjs',
         'status',
         '--env',
-        'dev',
+        'release',
         '--cluster',
-        DEV_CNPG_CLUSTER,
+        RELEASE_CNPG_CLUSTER,
         '--instances',
         '1',
         '--json',
@@ -310,9 +302,9 @@ test('parseTopologyCliArgs rejects unknown and duplicate flags', () => {
         'cli.mjs',
         'plan',
         '--env',
-        'dev',
+        'release',
         '--cluster',
-        DEV_CNPG_CLUSTER,
+        RELEASE_CNPG_CLUSTER,
         '--instances',
         '2',
         '--unexpected',
@@ -327,11 +319,11 @@ test('parseTopologyCliArgs rejects unknown and duplicate flags', () => {
         'cli.mjs',
         'plan',
         '--env',
-        'dev',
+        'release',
         '--env',
-        'dev',
+        'release',
         '--cluster',
-        DEV_CNPG_CLUSTER,
+        RELEASE_CNPG_CLUSTER,
         '--instances',
         '2',
       ]),
@@ -344,9 +336,9 @@ test('parseTopologyCliArgs rejects unknown and duplicate flags', () => {
         'cli.mjs',
         'plan',
         '--env',
-        'dev',
+        'release',
         '--cluster',
-        DEV_CNPG_CLUSTER,
+        RELEASE_CNPG_CLUSTER,
         '--instances',
         '01',
       ]),
@@ -359,9 +351,9 @@ test('parseTopologyCliArgs rejects unknown and duplicate flags', () => {
         'cli.mjs',
         'ensure',
         '--env',
-        'dev',
+        'release',
         '--cluster',
-        DEV_CNPG_CLUSTER,
+        RELEASE_CNPG_CLUSTER,
         '--instances',
         '2',
       ]),
@@ -389,21 +381,19 @@ test('buildInstancesCasPatch includes uid, resourceVersion, and current count', 
   });
 });
 
-test('planCnpgTopology reports release and dev baselines', () => {
-  for (const profile of ['release', 'dev']) {
-    const request = {
-      command: 'plan',
-      env: profile,
-      clusterName: profile === 'dev' ? DEV_CNPG_CLUSTER : RELEASE_CNPG_CLUSTER,
-      instances: 2,
-      allowScaleDown: false,
-    };
-    const plan = planCnpgTopology(request, buildObservation(profile, 1));
-    assert.equal(plan.ok, true, profile);
-    assert.equal(plan.currentInstances, 1);
-    assert.equal(plan.targetInstances, 2);
-    assert.equal(plan.resources?.delta.instances, 1);
-  }
+test('planCnpgTopology reports the release baseline', () => {
+  const request = {
+    command: 'plan',
+    env: 'release',
+    clusterName: RELEASE_CNPG_CLUSTER,
+    instances: 2,
+    allowScaleDown: false,
+  };
+  const plan = planCnpgTopology(request, buildObservation('release', 1));
+  assert.equal(plan.ok, true);
+  assert.equal(plan.currentInstances, 1);
+  assert.equal(plan.targetInstances, 2);
+  assert.equal(plan.resources?.delta.instances, 1);
 });
 
 test('planCnpgTopology refuses postgres namespace owner mismatch', () => {
@@ -442,7 +432,7 @@ test('parseTopologyCliArgs requires owner for non-baseline clusters', () => {
         'cli.mjs',
         'plan',
         '--env',
-        'dev',
+        'release',
         '--cluster',
         'pg-agent01',
         '--instances',
@@ -457,9 +447,9 @@ test('parseTopologyCliArgs requires owner for non-baseline clusters', () => {
         'cli.mjs',
         'plan',
         '--env',
-        'dev',
+        'release',
         '--cluster',
-        DEV_CNPG_CLUSTER,
+        RELEASE_CNPG_CLUSTER,
         '--instances',
         '2',
         '--owner',
@@ -504,13 +494,12 @@ function buildOwnedObservation(
     ownerId,
     clusterName,
     namespaceName,
-    kindClusterName: profile === 'dev' ? 'offscreen-dev' : 'offscreen-release',
+    kindClusterName: 'offscreen-release',
     target: {
       ok: true,
       profileId: profile,
-      clusterName: profile === 'dev' ? 'offscreen-dev' : 'offscreen-release',
-      contextName:
-        profile === 'dev' ? 'kind-offscreen-dev' : RELEASE_CNPG_CONTEXT,
+      clusterName: 'offscreen-release',
+      contextName: RELEASE_CNPG_CONTEXT,
     },
     targetError: null,
     ownedNamespace: {
@@ -743,10 +732,10 @@ test('ensureCnpgTopology allows explicit downscale and polls readiness', () => {
 });
 
 test('waitForCnpgTopologyReadiness fails on bounded timeout', () => {
-  const stale = buildObservation('dev', 2).cluster;
+  const stale = buildObservation('release', 2).cluster;
   stale.status.readyInstances = 1;
   let clock = 0;
-  const result = waitForCnpgTopologyReadiness('dev', 2, {
+  const result = waitForCnpgTopologyReadiness('release', 2, {
     run: () => ({
       ok: true,
       status: 0,
@@ -764,31 +753,28 @@ test('waitForCnpgTopologyReadiness fails on bounded timeout', () => {
   assert.equal(result.ok, false);
 });
 
-test('runCnpgTopologyControl uses injected collect for both envs', () => {
-  for (const profile of ['dev', 'release']) {
-    const receipt = runCnpgTopologyControl(
-      {
-        command: 'status',
-        env: profile,
-        clusterName:
-          profile === 'dev' ? DEV_CNPG_CLUSTER : RELEASE_CNPG_CLUSTER,
-        instances: 2,
-        allowScaleDown: false,
-      },
-      { collect: () => buildObservation(profile, 1) },
-    );
-    assert.equal(receipt.command, 'status');
-    assert.equal(receipt.ok, true);
-  }
+test('runCnpgTopologyControl uses injected collect', () => {
+  const receipt = runCnpgTopologyControl(
+    {
+      command: 'status',
+      env: 'release',
+      clusterName: RELEASE_CNPG_CLUSTER,
+      instances: 2,
+      allowScaleDown: false,
+    },
+    { collect: () => buildObservation('release', 1) },
+  );
+  assert.equal(receipt.command, 'status');
+  assert.equal(receipt.ok, true);
 });
 
 test('owned plan and status report endpoints without secrets', () => {
   const ownerId = 'agent01';
   const clusterName = 'pg-agent01';
-  const observation = buildOwnedObservation('dev', ownerId, clusterName, 2);
+  const observation = buildOwnedObservation('release', ownerId, clusterName, 2);
   const request = {
     command: 'plan',
-    env: 'dev',
+    env: 'release',
     ownerId,
     clusterName,
     instances: 4,
@@ -929,14 +915,14 @@ test('owned ensure refuses wrong context operator conflict and partial create', 
   const clusterName = 'pg-run02';
   const request = {
     command: 'ensure',
-    env: 'dev',
+    env: 'release',
     ownerId,
     clusterName,
     instances: 2,
     confirmContext: 'kind-wrong',
     allowScaleDown: false,
   };
-  const obs = buildOwnedObservation('dev', ownerId, clusterName, 1, {
+  const obs = buildOwnedObservation('release', ownerId, clusterName, 1, {
     namespaceOwnership: 'absent',
     ownedNamespace: null,
     cluster: null,
@@ -948,13 +934,13 @@ test('owned ensure refuses wrong context operator conflict and partial create', 
   const noOperator = planOwnedCnpgTopology(
     {
       command: 'plan',
-      env: 'dev',
+      env: 'release',
       ownerId,
       clusterName,
       instances: 2,
       allowScaleDown: false,
     },
-    buildOwnedObservation('dev', ownerId, clusterName, 1, {
+    buildOwnedObservation('release', ownerId, clusterName, 1, {
       operator: null,
     }),
   );
@@ -964,18 +950,18 @@ test('owned ensure refuses wrong context operator conflict and partial create', 
   const foreignNs = planOwnedCnpgTopology(
     {
       command: 'plan',
-      env: 'dev',
+      env: 'release',
       ownerId,
       clusterName,
       instances: 2,
       allowScaleDown: false,
     },
-    buildOwnedObservation('dev', ownerId, clusterName, 1, {
+    buildOwnedObservation('release', ownerId, clusterName, 1, {
       namespaceOwnership: 'foreign',
       ownedNamespace: {
         metadata: {
           uid: 'foreign-uid',
-          labels: { 'offscreen.dev/owner': 'foreign' },
+          labels: { 'offscreen.rpg/lab': 'foreign' },
         },
       },
     }),

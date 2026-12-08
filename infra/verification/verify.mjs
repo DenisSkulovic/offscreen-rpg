@@ -76,11 +76,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     files: Object.freeze(['infra/platform/rabbitmq/tests/render.test.mjs']),
   },
   {
-    id: 'rabbitmq-proof',
-    requiresHelm: false,
-    files: Object.freeze(['infra/verification/smoke/rabbitmq/proof.test.mjs']),
-  },
-  {
     id: 'workloads',
     requiresHelm: true,
     globDir: 'infra/workloads/tests',

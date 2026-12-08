@@ -1,10 +1,6 @@
 # Local development | choose the right test tier
 
-> **Current development flow:** [host development](development.md) (`pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`). The Tilt/kind slot, `stack:up` and `db:migrate` instructions below are historical until this page is reconciled.
-
-**Start with the smallest valid test.** A component/unit test does not need Docker, a Kind cluster or an allocated dev environment. For an isolated implementation Change that needs actual game services, use the host development route in [development.md](development.md); the Tilt slots are removed, and historical release-lab startup commands are not a fallback.
-
-**Ordinary development route (origin: 2026-11-23 correction):** root `pnpm dev` is the host development launcher (`scripts/dev.sh dev`). It does not start Tilt or use the release lab; native proof is partial, see [development.md](development.md). The existing `kind-offscreen-release`/release procedures elsewhere on this page are retained for their historically distinct purpose, not as a worktree-development fallback.
+**Start with the smallest valid test.** A component or unit test does not need Docker or a Kubernetes cluster. When you need the actual game services, use [host development](development.md) (`pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`): host processes plus Docker Compose. `pnpm dev` is `scripts/dev.sh dev`; native proof is partial, see that page. The `kind-offscreen-release` procedures further down are for the release cluster only, not a development fallback.
 
 **Explore by task:** [toolchain](#requirements-and-startup) · [source-only frontend](#fast-frontend-workflow) · [local dependencies](#local-dependencies) · [focused checks](#checks-and-boundaries) · [disposable integration](local-integration-tests.md). Paid model tests require separate explicit authorization; ordinary startup never grants it.
 
@@ -12,7 +8,7 @@
 
 | Job | What it touches | Where |
 | --- | --- | --- |
-| Safe initial boot | Host processes and the local kind lab cluster. No model credentials | [Requirements and startup](#requirements-and-startup) |
+| Safe initial boot | Host processes and local Docker Compose services. No model credentials | [Requirements and startup](#requirements-and-startup) |
 | Frontend only | Next or Vitest on the host. Docker is not required | [Fast frontend workflow](#fast-frontend-workflow) |
 | Ordinary no-spend checks | Format, lint, typecheck, `pnpm test`, and build. Live inference stays disabled | [Checks and boundaries](#checks-and-boundaries) |
 | Provider-free integration | Identity: offline/ephemeral HTTP; DB: explicitly assigned isolated disposable PostgreSQL instance; fixture-owned random databases and roles | [Local integration tests](local-integration-tests.md) |
@@ -32,29 +28,28 @@ Use Node **24.19.0** (also recorded in `.node-version`) and pnpm **11.19.0**. Th
 
 **For a full isolated development session**, follow [development.md](development.md) and its stated native-proof limits before running `pnpm dev`. Do not copy release-lab Secrets into a development environment.
 
-**For recovery on an existing legacy release cluster only**, the kind release lab is retired. Use [deployment testing](deployment-testing.md) for the native acceptance path and [Recovery-only navigation](../../infra/README.md#recovery-only-navigation) for read-only status and owned allowlist down. `pnpm stack:acceptance` remains a read-only gate on an existing cluster. The lab's historical local OAuth callback used `http://127.0.0.1:3000/api/auth/callback/github`, credentials in an ignored root `.env`, and a release Secret `game-runtime`. Those values must **never** be transplanted to another agent's dev slot. Neither release-lab recovery nor `pnpm db:migrate` should be casually combined with `pnpm dev` as one universal bootstrap sequence.
+**For recovery on an existing legacy release cluster only**, the kind release lab is retired. Use [deployment testing](deployment-testing.md) for the native acceptance path and [Recovery-only navigation](../../infra/README.md#recovery-only-navigation) for read-only status and owned allowlist down. `pnpm stack:acceptance` remains a read-only gate on an existing cluster. The lab's historical local OAuth callback used `http://127.0.0.1:3000/api/auth/callback/github`, credentials in an ignored root `.env`, and a release Secret `game-runtime`. Those values must **never** be copied into a development environment. Release-lab recovery and `pnpm dev` are separate workflows; do not combine them into one bootstrap sequence.
 
 `pnpm stack:acceptance` is the read-only clean-clone gate. It refuses a foreign kubectl context, a non-loopback API bind, a port held by something other than this cluster, a failed `game-migrate` Job, a missing game Pod, an active Compose boot path, and a green health check that never saw a signed-in player. It does not reset the cluster. `--execute` and `reset` are refused. On the existing `kind-offscreen-release` the command exited 1 because it had no signed-in player, while anonymous `/api/me` was 401. A browser session on that origin could still read the saved story. That read is not a fresh-clone timing.
 
-**Historical release-lab origin:** `http://127.0.0.1:3000`, with API on `127.0.0.1:3001` and `/api` proxied through the web server. **The dev-slot ports differ and are allocated per environment.** Entering the application sends anonymous users to sign-in and signed-in users to their saved drafts. Sign-in is Better Auth GitHub OAuth. Anonymous `/api/me` is unauthorized. There is no open-access player and no email/password sign-in. The older shared/lab Tilt development instructions in historical receipts do not describe the current root `pnpm dev` contract. Dev-slot Tilt sync/image ownership is undergoing DXK09 acceptance; [technical contract](../technical/platform/developer-environments.md#image-authority-and-source-sync). `pnpm stack:up` is retired. Deployment testing is [deployment-testing.md](deployment-testing.md), not a release Tiltfile. Neither environment authorizes paid model calls.
+**Historical release-lab origin:** `http://127.0.0.1:3000`, with API on `127.0.0.1:3001` and `/api` proxied through the web server. Entering the application sends anonymous users to sign-in and signed-in users to their saved drafts. Sign-in is Better Auth GitHub OAuth. Anonymous `/api/me` is unauthorized. There is no open-access player and no email/password sign-in. `pnpm stack:up` is retired. Deployment testing is [deployment-testing.md](deployment-testing.md). Neither environment authorizes paid model calls.
 
 Inspection commands from the repository root:
 
 ```sh
 git status -sb
-pnpm dev:status        # owned dev environment, read-only
-pnpm stack:status      # separate release/shared-stack status
+pnpm stack:status      # release cluster status, read-only
 ```
 
 The old baseline, test-database reset and focused integration commands are retired; do not execute them and do not use them as startup or frontend verification. See [disposable database checks](local-integration-tests.md#disposable-database-checks).
 
 API, worker and migration commands read the root `.env`; existing process variables take precedence. The API validates database and auth configuration and checks PostgreSQL before listening. `APP_ORIGIN` must be an exact HTTPS origin or HTTP localhost origin. `API_HOST` and `API_PORT` default to `127.0.0.1` and `3001`. Keep these defaults locally; the web proxy targets that address. `API_INTERNAL_ORIGIN` is an optional server-only Next setting for authenticated page reads and must point to a trusted API. `API_PROXY_ORIGIN` is the optional Node-only Nest origin for Next's same-origin `/api` rewrite (defaults to the same loopback address); do not expose either via `NEXT_PUBLIC_*`. `OFFSCREEN_DOCUMENT_ROOT` enables the local immutable campaign-document store and should identify the same ignored private `data/` directory for every API instance that can serve a campaign. When enabled, `OFFSCREEN_DEFAULT_RULE_SOURCE` selects the checked-in/default rule-package source directory; startup validates and seeds its immutable objects before accepting stories. Without document storage, document operations return unavailable while existing SQL-owned stories continue to work. Deployment ingress/proxy configuration remains separate work.
 
-In a manual **host-only** worker invocation, `TEMPORAL_ADDRESS` defaults to `127.0.0.1:7233`, `TEMPORAL_NAMESPACE` to `default`, and `TEMPORAL_TASK_QUEUE` to `offscreen-local`. This is **not** a dev-slot worker configuration: a slot is bound to its dedicated Temporal namespace and projected credentials. Run the worker separately only when a specific focused test requires it, not as a fallback after a failed owned `pnpm dev`. Requests remain saved while it is stopped. The preview page checks status briefly, then offers reloading; closing it does not cancel work. These plaintext local connection settings are not a hosted deployment configuration.
+In a manual **host-only** worker invocation, `TEMPORAL_ADDRESS` defaults to `127.0.0.1:7233`, `TEMPORAL_NAMESPACE` to `default`, and `TEMPORAL_TASK_QUEUE` to `offscreen-local`. Run the worker separately only when a specific focused test requires it, not as a fallback after a failed `pnpm dev`. Requests remain saved while it is stopped. The preview page checks status briefly, then offers reloading; closing it does not cancel work. These plaintext local connection settings are not a hosted deployment configuration.
 
 ## Fast frontend workflow
 
-For React/Next portfolio work, use [.agents/skills/frontend-engineering/SKILL.md](../../.agents/skills/frontend-engineering/SKILL.md) and the [client architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/client/architecture.md), plus the **one** selected Change. The [2026-11 frontend execution playbook](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/legacy-engineering/frontend-execution-playbook.md) is dated evidence, not the current executor. Root `pnpm dev` starts the owned Kind development lifecycle, **not** the release lab. It is unnecessary for a pure selector, Query/RHF component, Vitest or Storybook state.
+For React/Next portfolio work, use [.agents/skills/frontend-engineering/SKILL.md](../../.agents/skills/frontend-engineering/SKILL.md) and the [client architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/client/architecture.md), plus the **one** selected Change. The [2026-11 frontend execution playbook](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/legacy-engineering/frontend-execution-playbook.md) is dated evidence, not the current executor. Root `pnpm dev` starts host development. It is unnecessary for a pure selector, Query/RHF component, Vitest or Storybook state.
 
 Existing direct commands after dependency setup (use only when relevant):
 
@@ -87,7 +82,7 @@ restart creates another socket that becomes stale before the second repair.
 `wsl --update` confirms that this workstation's Store WSL is current, and its
 kernel, DNS and outbound HTTPS are healthy. Docker Engine may also be installed
 directly in `Ubuntu-24.04` as a recovery option. Docker Desktop remains the
-normal development runtime for the kind lab.
+normal development runtime.
 
 On a legacy release cluster that still exists, loopback port-forwards may expose application PostgreSQL on localhost:5432, Temporal on localhost:7233, and optional Redis on localhost:6379 when the release provides them. `stack:down` removes app workloads while keeping cluster data policies described in [deployment and compatibility](https://github.com/DenisSkulovic/offscreen-rpg/blob/c22c0f4140955ed575e6301829c4ddd285e29def/docs/technical/platform/deployment-and-compatibility.md#local-development). The PostgreSQL database/user are `offscreen`; the checked-in password `local-development-only` is only for this loopback-bound development service. The API admits requests in PostgreSQL; the application worker relays their outbox notices and executes scripted preview workflows in Temporal. `REDIS_URL` enables version-addressed public snapshot caching; omitting it keeps the same application behavior without a cache.
 

@@ -47,31 +47,9 @@
       "additionalProperties": false,
       "required": ["key", "value"],
       "properties": {
-        "key": {
-          "type": "string",
-          "enum": ["offscreen.dev/owner", "offscreen.rpg/lab"]
-        },
-        "value": {
-          "type": "string",
-          "enum": ["offscreen-dev", "disposable"]
-        }
-      },
-      "oneOf": [
-        {
-          "properties": {
-            "key": { "const": "offscreen.dev/owner" },
-            "value": { "const": "offscreen-dev" }
-          },
-          "required": ["key", "value"]
-        },
-        {
-          "properties": {
-            "key": { "const": "offscreen.rpg/lab" },
-            "value": { "const": "disposable" }
-          },
-          "required": ["key", "value"]
-        }
-      ]
+        "key": { "type": "string", "const": "offscreen.rpg/lab" },
+        "value": { "type": "string", "const": "disposable" }
+      }
     }
   }
 }

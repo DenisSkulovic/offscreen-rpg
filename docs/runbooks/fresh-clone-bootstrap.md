@@ -22,10 +22,6 @@ Follow [development.md](development.md#first-time-in-a-checkout). The steps are 
 
 Build, migration and rollout on the dedicated Kind cluster are in [deployment-testing.md](deployment-testing.md) and [infra/clusters/README.md](../../infra/clusters/README.md). They need separate authorization and are native NOT RUN.
 
-## Legacy Kind bootstrap
-
-The former Kind bootstrap (direct `infra-cli.mjs up|status` steps, readiness assertion and optional Redis and RabbitMQ platform services) is legacy and is not a setup route. Its text is at [the planning-base revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a23a33037b8d5906a6ca857305ff316bca10c31/docs/runbooks/fresh-clone-bootstrap.md). Recovery commands for existing legacy clusters are in [infra/README.md](../../infra/README.md#recovery-only-navigation).
-
 ## Failure and acceptance boundaries
 
-Stop on an unexpected nonzero exit, refusal or partial state; preserve receipts and do not retry blindly. Acceptance is separate from routine bootstrap: see [bootstrap acceptance](fresh-clone-bootstrap-acceptance.md) for the owner-operated proof and deferred items. The 26 November 2026 acceptance receipts for the former Kind bootstrap stay in Git at the revision linked above.
+Stop on an unexpected nonzero exit, refusal or partial state; preserve receipts and do not retry blindly. Acceptance is separate from routine bootstrap. The 26 November 2026 receipts for an earlier Kind bootstrap are historical evidence: [acceptance record](https://github.com/DenisSkulovic/offscreen-rpg/blob/cf06088f5cc434188686e40cf66eed79c130570d/docs/runbooks/fresh-clone-bootstrap-acceptance.md). Recovery commands for an existing release cluster are in [infra/README.md](../../infra/README.md#recovery-only-navigation).

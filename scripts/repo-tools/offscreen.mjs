@@ -16,11 +16,10 @@ export const ENTRYPOINTS = Object.freeze({
   infra: script('infra', 'environments', 'infra-cli.mjs'),
   stack: script('scripts', 'repo-tools', 'stack.mjs'),
   postgres: script('infra', 'platform', 'postgres', 'topology-cli.mjs'),
-  obs: script('infra', 'platform', 'observability', 'connect.mjs'),
   verify: script('infra', 'verification', 'verify.mjs'),
 });
 
-const PROFILES = ['dev', 'release'];
+const PROFILES = ['release'];
 
 const HELP = {
   root: `Offscreen operator entry point (adapter over existing commands)
@@ -29,10 +28,9 @@ Usage: pnpm offscreen <command> [options]
 
   status                          Overview of local Kind clusters (read-only)
   cluster list|status             Inspect clusters (read-only)
-  platform status <env>           Platform services (dev|release), human output
+  platform status <env>           Release platform services, human output
   release status|down             Release application lifecycle (recovery)
   postgres plan|ensure|status     PostgreSQL topology (existing options)
-  obs connect [--queries]         Dev observability connection
   verify --suite <suite>          Infrastructure verification
 
 Run "pnpm offscreen <command> --help" for details. Native docker, kind, kubectl
@@ -40,14 +38,14 @@ and helm remain your inspection tools.
 `,
   status: `Usage: pnpm offscreen status [--json]
 
-Read-only overview of the dev and release Kind clusters from Docker and Kind
+Read-only overview of the release Kind cluster from Docker and Kind
 inventory. Reports container state only, not Kubernetes readiness.
 `,
   cluster: `Usage:
   pnpm offscreen cluster list [--json]
-  pnpm offscreen cluster status [dev|release] [--json]
+  pnpm offscreen cluster status [release] [--json]
 `,
-  platform: `Usage: pnpm offscreen platform status <dev|release> [--services SELECTION] [--json]
+  platform: `Usage: pnpm offscreen platform status release [--services SELECTION] [--json]
 
 SELECTION is core (default), none, all or a comma-separated service list. Human
 output by default; --json prints the existing machine report. Omitted services are
@@ -59,13 +57,9 @@ status prints READY / NOT READY for cluster, service and playable separately
 (--json prints the legacy report). down removes application resources, not
 cluster nodes.
 `,
-  postgres: `Usage: pnpm offscreen postgres <plan|ensure|status> --env <dev|release> [options]
+  postgres: `Usage: pnpm offscreen postgres <plan|ensure|status> --env release [options]
 
 Delegates to "pnpm infra:postgres"; run "pnpm infra:postgres --help" for options.
-`,
-  obs: `Usage: pnpm offscreen obs connect [--queries]
-
-Foreground dev observability connection (existing behavior and credential custody).
 `,
   verify: `Usage: pnpm offscreen verify --suite <suite> [options]
 
@@ -331,10 +325,6 @@ export function runOffscreenCli(argv, injected = {}) {
       if (!['plan', 'ensure', 'status'].includes(rest[0])) return refuse(deps, 'usage: postgres <plan|ensure|status> --env ...', group);
       if (!rest.includes('--env')) return refuse(deps, 'postgres requires an explicit --env target', group);
       return delegate(deps, ENTRYPOINTS.postgres, rest);
-    }
-    case 'obs': {
-      if (rest[0] !== 'connect') return refuse(deps, 'usage: obs connect [--queries]', group);
-      return delegate(deps, ENTRYPOINTS.obs, rest.slice(1));
     }
     case 'verify': {
       if (!rest.includes('--suite')) return refuse(deps, 'verify requires --suite', group);

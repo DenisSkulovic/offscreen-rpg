@@ -56,7 +56,7 @@ test('worker deadline exhaustion fails before observation', () => {
 
 test('readable pending observation uses exit0 with mapped FAIL', () => {
   const worker = runObservabilityDiagnosticWorker(
-    'dev',
+    'release',
     {},
     {
       observe: () => ({
@@ -77,7 +77,7 @@ test('readable pending observation uses exit0 with mapped FAIL', () => {
       reason: null,
       signal: null,
     },
-    { expectedProfile: 'dev' },
+    { expectedProfile: 'release' },
   );
   assert.equal(mapped.status, 'FAIL');
   assert.equal(mapped.reason, 'pending');
@@ -85,7 +85,7 @@ test('readable pending observation uses exit0 with mapped FAIL', () => {
 
 test('cleanup failure in worker observation yields unreadable receipt', () => {
   const worker = runObservabilityDiagnosticWorker(
-    'dev',
+    'release',
     {},
     {
       observe: () => ({

@@ -57,30 +57,15 @@ test('release tenant names match frozen contract', () => {
   assert.equal(tenant.namespace, 'lab-objects');
 });
 
-test('dev-1 and dev-10 policy names do not prefix-collide', () => {
-  const dev1 = deriveObjectStorageTenant('dev', 'dev-1');
-  const dev10 = deriveObjectStorageTenant('dev', 'dev-10');
-  assert.equal(dev1.policyName, 'offscreen-dev-1-dev-1-readwrite');
-  assert.equal(dev10.policyName, 'offscreen-dev-10-dev-10-readwrite');
-  assert.equal(
-    policyMatchesExpected(expectedTenantPolicy(dev1.bucket), dev1.bucket),
-    true,
-  );
-  assert.equal(
-    policyMatchesExpected(expectedTenantPolicy(dev1.bucket), dev10.bucket),
-    false,
-  );
-});
-
 test('expectedTenantPolicy matches strict validator', () => {
-  const bucket = 'offscreen-dev-1';
+  const bucket = 'lab-objects';
   const doc = expectedTenantPolicy(bucket);
   assert.equal(policyMatchesExpected(doc, bucket), true);
 });
 
 test('wildcard resource document refuses', () => {
-  const bucket = 'offscreen-dev-1';
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const bucket = 'lab-objects';
+  const tenant = deriveObjectStorageTenant('release');
   const wildcard = {
     Version: '2012-10-17',
     Statement: [
@@ -103,7 +88,7 @@ test('wildcard resource document refuses', () => {
 });
 
 test('all absent classifies absent', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   assert.deepEqual(
     classifyTenantObservation(tenant, absentObservation(tenant)),
     {
@@ -114,7 +99,7 @@ test('all absent classifies absent', () => {
 });
 
 test('complete exact tuple classifies reuse', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   assert.deepEqual(
     classifyTenantObservation(tenant, completeObservation(tenant)),
     { state: 'reuse', reason: 'tuple-exact' },
@@ -122,14 +107,14 @@ test('complete exact tuple classifies reuse', () => {
 });
 
 test('wrong access key refuses reuse', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   const observation = completeObservation(tenant, 'AK-EXPECTED');
   observation.secret.accessKeyId = 'AK-OTHER';
   assert.equal(classifyTenantObservation(tenant, observation).state, 'refused');
 });
 
 test('orphan policy inventory refuses', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   const observation = absentObservation(tenant, {
     policyInventory: [tenant.policyName],
     policyDocument: expectedTenantPolicy(tenant.bucket),
@@ -138,7 +123,7 @@ test('orphan policy inventory refuses', () => {
 });
 
 test('disabled user, groups, and service accounts refuse', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   const base = completeObservation(tenant);
   assert.equal(
     classifyTenantObservation(tenant, {
@@ -169,7 +154,7 @@ test('malformed and duplicate-key policy JSON', () => {
 });
 
 test('filtered bucket list unknown refuses writes', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   const observation = absentObservation(tenant, {
     policyInventory: [],
     bucketPolicies: [{ name: 'other-bucket', state: 'unknown' }],
@@ -178,18 +163,17 @@ test('filtered bucket list unknown refuses writes', () => {
 });
 
 test('headBucket denied refuses reuse', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   const observation = completeObservation(tenant);
   observation.headBucket = 'denied';
   assert.equal(classifyTenantObservation(tenant, observation).state, 'refused');
 });
 
 test('ensureObjectStorageTenant all absent calls writeFresh once', async () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   let writes = 0;
-  const result = await ensureObjectStorageTenant('dev', {
+  const result = await ensureObjectStorageTenant('release', {
     authorize: true,
-    slotId: 'dev-1',
     readObservation: async () => writes === 0 ? absentObservation(tenant) : completeObservation(tenant),
     writeFresh: async () => {
       writes += 1;
@@ -202,11 +186,10 @@ test('ensureObjectStorageTenant all absent calls writeFresh once', async () => {
 });
 
 test('ensureObjectStorageTenant complete tuple reuses without writeFresh', async () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   let writes = 0;
-  const result = await ensureObjectStorageTenant('dev', {
+  const result = await ensureObjectStorageTenant('release', {
     authorize: true,
-    slotId: 'dev-1',
     readObservation: async () => completeObservation(tenant),
     writeFresh: async () => {
       writes += 1;
@@ -219,11 +202,10 @@ test('ensureObjectStorageTenant complete tuple reuses without writeFresh', async
 });
 
 test('ensureObjectStorageTenant refused and unknown do not write', async () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   let writes = 0;
-  const refused = await ensureObjectStorageTenant('dev', {
+  const refused = await ensureObjectStorageTenant('release', {
     authorize: true,
-    slotId: 'dev-1',
     readObservation: async () =>
       absentObservation(tenant, {
         policyInventory: [tenant.policyName],
@@ -234,9 +216,8 @@ test('ensureObjectStorageTenant refused and unknown do not write', async () => {
     },
   });
   assert.equal(refused.ok, false);
-  const unknown = await ensureObjectStorageTenant('dev', {
+  const unknown = await ensureObjectStorageTenant('release', {
     authorize: true,
-    slotId: 'dev-1',
     readObservation: async () =>
       absentObservation(tenant, { policyInventory: null }),
     writeFresh: async () => {
@@ -250,11 +231,10 @@ test('ensureObjectStorageTenant refused and unknown do not write', async () => {
 
 test('ensureObjectStorageTenant authorize false does not write', async () => {
   let writes = 0;
-  const result = await ensureObjectStorageTenant('dev', {
+  const result = await ensureObjectStorageTenant('release', {
     authorize: false,
-    slotId: 'dev-1',
     readObservation: async () =>
-      absentObservation(deriveObjectStorageTenant('dev', 'dev-1')),
+      absentObservation(deriveObjectStorageTenant('release')),
     writeFresh: async () => {
       writes += 1;
     },
@@ -265,11 +245,10 @@ test('ensureObjectStorageTenant authorize false does not write', async () => {
 });
 
 test('writeFresh ambiguous does not retry', async () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   let writes = 0;
-  const result = await ensureObjectStorageTenant('dev', {
+  const result = await ensureObjectStorageTenant('release', {
     authorize: true,
-    slotId: 'dev-1',
     readObservation: async () => absentObservation(tenant),
     writeFresh: async () => {
       writes += 1;
@@ -282,7 +261,7 @@ test('writeFresh ambiguous does not retry', async () => {
 });
 
 test('buildFreshTenantWrites plans create commands without secret bytes in argv', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   const planned = buildFreshTenantWrites(tenant, {
     accessKeyId: 'AK',
     secretAccessKey: 'SK',
@@ -297,14 +276,14 @@ test('buildFreshTenantWrites plans create commands without secret bytes in argv'
 });
 
 test('present bucket policy on inventory entry refuses reuse', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   const observation = completeObservation(tenant);
   observation.bucketPolicies = [{ name: 'other', state: 'present' }];
   assert.equal(classifyTenantObservation(tenant, observation).state, 'refused');
 });
 
 test('unreadable observation is unknown', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   assert.equal(
     classifyTenantObservation(tenant, {
       ...absentObservation(tenant),
@@ -320,7 +299,7 @@ test('escaped duplicate JSON keys refuse', () => {
 });
 
 test('malformed inventories refuse as unknown', () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
+  const tenant = deriveObjectStorageTenant('release');
   for (const overrides of [
     { policyInventory: ['x', 'x'] },
     { bucketPolicies: [{ name: 'x', state: 'unexpected' }] },
@@ -330,9 +309,9 @@ test('malformed inventories refuse as unknown', () => {
 });
 
 test('fresh write without exact readback cannot succeed', async () => {
-  const tenant = deriveObjectStorageTenant('dev', 'dev-1');
-  const result = await ensureObjectStorageTenant('dev', {
-    authorize: true, slotId: 'dev-1',
+  const tenant = deriveObjectStorageTenant('release');
+  const result = await ensureObjectStorageTenant('release', {
+    authorize: true,
     readObservation: async () => absentObservation(tenant),
     writeFresh: async () => ({ ok: true, mutated: true }),
   });

@@ -39,7 +39,7 @@ import {
   NATIVE_DESIGN_VALUE,
 } from './vendor-bundles.mjs';
 
-/** @typedef {'dev' | 'release'} RabbitmqProfileId */
+/** @typedef {'release'} RabbitmqProfileId */
 /** @typedef {'none' | 'confirmed' | 'possible'} MutationState */
 
 const moduleDir = dirname(fileURLToPath(import.meta.url));
@@ -87,7 +87,7 @@ export function rabbitmqInstallResult(
  * @param {string} contextName
  */
 function assertInstallContext(profileId, contextName) {
-  if (profileId !== 'dev' && profileId !== 'release') {
+  if (profileId !== 'release') {
     throw new Error(`unsupported platform profile: ${profileId}`);
   }
   const profile = readPlatformProfile(profileId);
@@ -1022,13 +1022,13 @@ export function runRabbitmqInstallLifecycle(argv, deps = {}) {
   if (
     extra !== undefined ||
     (command !== 'plan' && command !== 'ensure' && command !== 'status') ||
-    (profileId !== 'dev' && profileId !== 'release') ||
+    profileId !== 'release' ||
     typeof contextName !== 'string' ||
     contextName.length === 0
   ) {
     const invalid = rabbitmqInstallResult(
       false,
-      /** @type {RabbitmqProfileId} */ (profileId ?? 'dev'),
+      /** @type {RabbitmqProfileId} */ (profileId ?? 'release'),
       'invocation',
       'refused',
       'none',
@@ -1074,7 +1074,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       error instanceof Error ? error.message : 'rabbitmq install failed';
     const fallback = rabbitmqInstallResult(
       false,
-      'dev',
+      'release',
       'invocation',
       'refused',
       'none',

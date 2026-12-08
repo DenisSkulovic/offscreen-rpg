@@ -13,22 +13,21 @@ import {
   EXPECTED_HELM_RELEASES,
   LEGACY_DIRECT_OBJECTS,
   assessClusterBindingOwnership,
-  findAbsentNamespaceRbacCollisions,
   lookupLegacyNamespacedObject,
   scopedObjectKey,
 } from '../inventory.mjs';
 import { classifyInventory } from '../readiness.mjs';
 import { loadArtifacts } from '../artifacts.mjs';
 
-const devKind = readKindProfile('dev');
+const releaseKind = readKindProfile('release');
 
 function fakeIdentity() {
   return {
-    profileId: 'dev',
-    profile: { id: 'dev' },
-    contextName: devKind.contextName,
-    clusterName: devKind.clusterName,
-    namespace: 'offscreen-dev-observability',
+    profileId: 'release',
+    profile: { id: 'release' },
+    contextName: releaseKind.contextName,
+    clusterName: releaseKind.clusterName,
+    namespace: 'offscreen-observability',
     snapshotPath: '/tmp/fake-kubeconfig',
     tuple: { targetNamespaceUid: null },
     cleanup: () => ({ ok: true }),
@@ -49,7 +48,7 @@ function okJson(body) {
 test('defaultReadPending reports real absence when pending file missing', () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'obs-pending-read-'));
   try {
-    const pending = defaultReadPending(devKind.contextName, { stateRoot });
+    const pending = defaultReadPending(releaseKind.contextName, { stateRoot });
     assert.equal(pending.pending, false);
     assert.equal(pending.valid, true);
   } finally {
@@ -59,7 +58,7 @@ test('defaultReadPending reports real absence when pending file missing', () => 
 
 test('collectInventory records explicit namespace absence', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const { run } = {
     run(command, args) {
       const joined = args.join(' ');
@@ -104,7 +103,7 @@ test('collectInventory records explicit namespace absence', () => {
   });
   assert.equal(snapshot.namespace.absent, true);
   const classified = classifyInventory(
-    { ...snapshot, profileId: 'dev', pending: false, pendingValid: true },
+    { ...snapshot, profileId: 'release', pending: false, pendingValid: true },
     artifacts,
   );
   assert.equal(classified.state, 'absent');
@@ -112,7 +111,7 @@ test('collectInventory records explicit namespace absence', () => {
 
 test('collectInventory throws unreadable on pagination overflow', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const huge = Array.from({ length: 100 }, (_, index) => ({
     kind: 'ConfigMap',
     metadata: {
@@ -194,13 +193,13 @@ test('collectInventory throws unreadable on pagination overflow', () => {
 });
 
 test('classifyInventory refuses lone legacy configmap', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const legacy = LEGACY_DIRECT_OBJECTS[0];
   const classified = classifyInventory(
     {
-      profileId: 'dev',
+      profileId: 'release',
       namespace: { absent: false, uid: 'ns' },
-      legacy: [{ ...legacy, namespace: 'offscreen-dev-observability' }],
+      legacy: [{ ...legacy, namespace: 'offscreen-observability' }],
       objects: {},
       helmReleases: [],
       pending: false,
@@ -212,7 +211,7 @@ test('classifyInventory refuses lone legacy configmap', () => {
 
 test('collectInventory forbidden list read throws unreadable', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   assert.throws(
     () =>
       collectInventory(identity, artifacts, {
@@ -233,7 +232,7 @@ test('collectInventory forbidden list read throws unreadable', () => {
 
 test('collectInventory deadline after first read throws unreadable', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   let reads = 0;
   assert.throws(
     () =>
@@ -265,10 +264,10 @@ test('collectInventory deadline after first read throws unreadable', () => {
 });
 
 test('pending blocks absence even when namespace is missing', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const classified = classifyInventory(
     {
-      profileId: 'dev',
+      profileId: 'release',
       namespace: { absent: true },
       legacy: [],
       objects: {},
@@ -286,7 +285,7 @@ test('failed namespace read with empty streams never proves absence', () => {
     () =>
       collectInventory(
         fakeIdentity(),
-        loadArtifacts('dev', { verifyArchive: false }),
+        loadArtifacts('release', { verifyArchive: false }),
         {
           run: () => ({
             ok: false,
@@ -306,7 +305,7 @@ test('failed namespace read with empty streams never proves absence', () => {
 
 test('collectInventory follows encoded continuation and retains both pages', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const token = 'page+/= &';
   const calls = [];
   const snapshot = collectInventory(identity, artifacts, {
@@ -486,7 +485,7 @@ function namespacePresentHarness(identity, artifacts, helmHandler) {
 
 test('collectInventory traces list history and manifest argv for known releases', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const helmCalls = [];
   const snapshot = collectInventory(identity, artifacts, {
     now: () => 0,
@@ -552,7 +551,7 @@ function deepStrictEqual(left, right) {
 
 test('collectInventory rejects duplicate helm list rows', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const rows = helmRowsFromArtifacts(artifacts, identity).slice(0, 1);
   rows.push({ ...rows[0] });
   assert.throws(
@@ -572,7 +571,7 @@ test('collectInventory rejects duplicate helm list rows', () => {
 
 test('collectInventory rejects helm list wrong namespace', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const rows = helmRowsFromArtifacts(artifacts, identity);
   rows[0] = { ...rows[0], namespace: 'foreign-ns' };
   assert.throws(
@@ -592,7 +591,7 @@ test('collectInventory rejects helm list wrong namespace', () => {
 
 test('collectInventory rejects helm list overflow and malformed response', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const rows = helmRowsFromArtifacts(artifacts, identity);
   rows.push({
     name: 'extra-release',
@@ -635,7 +634,7 @@ test('collectInventory rejects helm list overflow and malformed response', () =>
 
 test('collectInventory rejects empty or overflowing helm history', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const listRows = helmRowsFromArtifacts(artifacts, identity).slice(0, 1);
   assert.throws(
     () =>
@@ -685,69 +684,9 @@ test('collectInventory rejects empty or overflowing helm history', () => {
   );
 });
 
-test('collectInventory fetches collector rev1 manifest when latest is rev2 on dev', () => {
-  const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const listRows = helmRowsFromArtifacts(artifacts, identity).map((row) =>
-    row.name === 'obs-collector' ? { ...row, revision: '2' } : row,
-  );
-  const manifestRevisions = [];
-  const snapshot = collectInventory(identity, artifacts, {
-    now: () => 0,
-    deadline: 60_000,
-    readPending: () => ({ pending: false, valid: true }),
-    run: namespacePresentHarness(identity, artifacts, (_c, args) => {
-      if (args.includes('list')) return okJson(listRows);
-      if (args.includes('history')) {
-        const releaseName = args[args.indexOf('history') + 1];
-        const release = artifacts.releases.find(
-          (row) => row.name === releaseName,
-        );
-        if (releaseName === 'obs-collector') {
-          return okJson([
-            helmHistoryRow(release, 1),
-            helmHistoryRow(release, 2),
-          ]);
-        }
-        return okJson([helmHistoryRow(release)]);
-      }
-      if (args.includes('manifest')) {
-        manifestRevisions.push(args[args.indexOf('--revision') + 1]);
-        return {
-          ok: true,
-          status: 0,
-          stdout: MIN_MANIFEST,
-          stderr: '',
-          timedOut: false,
-          missing: false,
-        };
-      }
-      return {
-        ok: false,
-        status: 1,
-        stdout: '',
-        stderr: 'x',
-        timedOut: false,
-        missing: false,
-      };
-    }),
-  });
-  assert.deepEqual(
-    manifestRevisions.filter(
-      (revision, index, all) =>
-        all.indexOf(revision) === index && revision === '1',
-    ),
-    ['1'],
-  );
-  assert.ok(manifestRevisions.includes('2'));
-  assert.ok(
-    Array.isArray(snapshot.helmManifests['obs-collector'].previousDocuments),
-  );
-});
-
 test('collectInventory rejects late deadline after successful helm read', () => {
   const identity = fakeIdentity();
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   let helmReads = 0;
   assert.throws(
     () =>
@@ -762,10 +701,6 @@ test('collectInventory rejects late deadline after successful helm read', () => 
     /unreadable: deadline/,
   );
 });
-
-// ---- OBS-E2-09 T01: scoped identity, cluster RBAC, retained P/G history ----
-
-const RBAC_NAMES = ['obs-kube-state-metrics', 'obs-prometheus-kubelet'];
 const BINDING_SA = {
   'obs-kube-state-metrics': 'obs-kube-state-metrics',
   'obs-prometheus-kubelet': 'obs-prometheus',
@@ -789,7 +724,7 @@ function rbacObject(kind, name, overrides = {}) {
       {
         kind: 'ServiceAccount',
         name: BINDING_SA[name],
-        namespace: 'offscreen-dev-observability',
+        namespace: 'offscreen-observability',
       },
     ];
   }
@@ -805,8 +740,8 @@ const NOT_FOUND = {
   missing: false,
 };
 
-/** Namespace-aware fake: rbac maps `Kind/name` to an object or a raw result. */
-function scopedHarness({ namespaceAbsent = true, rbac = {}, helm, calls }) {
+/** Namespace-aware fake. */
+function scopedHarness({ namespaceAbsent = true, helm, calls }) {
   const identity = fakeIdentity();
   return (command, args) => {
     calls?.push([command, ...args]);
@@ -820,17 +755,6 @@ function scopedHarness({ namespaceAbsent = true, rbac = {}, helm, calls }) {
             metadata: { name: identity.namespace, uid: 'ns-uid' },
           });
     }
-    if (
-      command === 'kubectl' &&
-      (resource === 'clusterrole' || resource === 'clusterrolebinding')
-    ) {
-      const name = args[args.indexOf('get') + 2];
-      const kind = resource === 'clusterrole' ? 'ClusterRole' : 'ClusterRoleBinding';
-      const hit = rbac[`${kind}/${name}`];
-      if (hit === undefined) return NOT_FOUND;
-      if (hit.ok === false) return hit;
-      return okJson(hit);
-    }
     if (command === 'kubectl' && resource === '--raw') {
       return okJson({ items: [], metadata: {} });
     }
@@ -843,7 +767,7 @@ function scopedHarness({ namespaceAbsent = true, rbac = {}, helm, calls }) {
 }
 
 function collectScoped(run, identity = fakeIdentity()) {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   return collectInventory(identity, artifacts, {
     run,
     now: () => 0,
@@ -880,66 +804,8 @@ test('legacy namespaced lookup adapter is retained alongside scoped keys', () =>
   });
 });
 
-test('collectInventory observes exact named cluster RBAC even when the namespace is absent', () => {
-  const calls = [];
-  const rbac = {};
-  for (const name of RBAC_NAMES) {
-    rbac[`ClusterRole/${name}`] = rbacObject('ClusterRole', name);
-  }
-  const snapshot = collectScoped(
-    scopedHarness({ namespaceAbsent: true, rbac, calls }),
-  );
-  assert.equal(snapshot.namespace.absent, true);
-  const roleKey = scopedObjectKey('', 'ClusterRole', 'obs-prometheus-kubelet');
-  assert.equal(snapshot.clusterRbac[roleKey].absent, false);
-  assert.equal(snapshot.clusterRbac[roleKey].object.metadata.uid.length > 0, true);
-  assert.ok(Array.isArray(snapshot.clusterRbac[roleKey].object.rules));
-  assert.equal(
-    snapshot.clusterRbac[scopedObjectKey('', 'ClusterRoleBinding', 'obs-prometheus-kubelet')].absent,
-    true,
-  );
-  assert.deepEqual(
-    Object.keys(snapshot.clusterRbac).sort(),
-    [
-      '/ClusterRole/obs-kube-state-metrics',
-      '/ClusterRole/obs-prometheus-kubelet',
-      '/ClusterRoleBinding/obs-kube-state-metrics',
-      '/ClusterRoleBinding/obs-prometheus-kubelet',
-    ],
-  );
-  // exact named reads only, never an enumeration
-  const rbacCalls = calls.filter(
-    (c) => c.includes('clusterrole') || c.includes('clusterrolebinding'),
-  );
-  assert.equal(rbacCalls.length, 4);
-  assert.ok(rbacCalls.every((c) => c.includes('--ignore-not-found')));
-  assert.ok(!calls.some((c) => c.includes('clusterroles') || c.includes('--all-namespaces')));
-});
-
-test('RBAC collision on absent namespace is reported, not adopted', () => {
-  const rbac = {
-    'ClusterRole/obs-prometheus-kubelet': rbacObject(
-      'ClusterRole',
-      'obs-prometheus-kubelet',
-    ),
-  };
-  const snapshot = collectScoped(scopedHarness({ rbac }));
-  assert.deepEqual(findAbsentNamespaceRbacCollisions(snapshot), [
-    '/ClusterRole/obs-prometheus-kubelet',
-  ]);
-  const clean = collectScoped(scopedHarness({}));
-  assert.deepEqual(findAbsentNamespaceRbacCollisions(clean), []);
-  assert.deepEqual(
-    findAbsentNamespaceRbacCollisions({
-      namespace: { absent: false },
-      clusterRbac: snapshot.clusterRbac,
-    }),
-    [],
-  );
-});
-
 test('binding ownership assessment accepts exact and refuses foreign roleRef, subject and terminating', () => {
-  const ns = 'offscreen-dev-observability';
+  const ns = 'offscreen-observability';
   const name = 'obs-prometheus-kubelet';
   const wrap = (object) => ({ absent: false, object });
   assert.deepEqual(
@@ -977,53 +843,6 @@ test('binding ownership assessment accepts exact and refuses foreign roleRef, su
   assert.equal(assessClusterBindingOwnership(wrap(foreignRef), 'someone-else', ns).reason, 'rbac-unknown-identity');
 });
 
-test('forbidden or malformed cluster RBAC read refuses as unreadable', () => {
-  const forbidden = {
-    ok: false,
-    status: 1,
-    stdout: '',
-    stderr: 'Error from server (Forbidden): clusterroles is forbidden',
-    timedOut: false,
-    missing: false,
-  };
-  assert.throws(
-    () =>
-      collectScoped(
-        scopedHarness({ rbac: { 'ClusterRole/obs-kube-state-metrics': forbidden } }),
-      ),
-    /unreadable: rbac-obs-kube-state-metrics/,
-  );
-  assert.throws(
-    () =>
-      collectScoped(
-        scopedHarness({
-          rbac: {
-            'ClusterRole/obs-kube-state-metrics': rbacObject(
-              'ClusterRoleBinding',
-              'obs-kube-state-metrics',
-            ),
-          },
-        }),
-      ),
-    /unreadable: rbac-shape/,
-  );
-  assert.throws(
-    () =>
-      collectScoped(
-        scopedHarness({
-          rbac: {
-            'ClusterRole/obs-kube-state-metrics': rbacObject(
-              'ClusterRole',
-              'obs-kube-state-metrics',
-              { metadata: { name: 'obs-kube-state-metrics', namespace: 'x' } },
-            ),
-          },
-        }),
-      ),
-    /unreadable: rbac-shape/,
-  );
-});
-
 test('wrong context refuses before any read', () => {
   const calls = [];
   const identity = { ...fakeIdentity(), contextName: 'kind-someone-else' };
@@ -1037,7 +856,7 @@ test('wrong context refuses before any read', () => {
 test('duplicate scoped identity refuses', () => {
   const dup = {
     kind: 'ConfigMap',
-    metadata: { name: 'same', uid: 'u', namespace: 'offscreen-dev-observability' },
+    metadata: { name: 'same', uid: 'u', namespace: 'offscreen-observability' },
   };
   const identity = fakeIdentity();
   const base = scopedHarness({ namespaceAbsent: false });
@@ -1050,116 +869,5 @@ test('duplicate scoped identity refuses', () => {
         return base(command, args);
       }, identity),
     /unreadable: duplicate-object/,
-  );
-});
-
-function pgHistoryRow(release, revision) {
-  return {
-    ...helmHistoryRow(release, revision),
-    status: revision === 1 ? 'superseded' : 'deployed',
-  };
-}
-
-function pgHarness({ revisionOne = true, failRevisionOne = false, manifestCalls }) {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const identity = fakeIdentity();
-  const rows = helmRowsFromArtifacts(artifacts, identity).map((row) =>
-    row.name === 'obs-prometheus' || row.name === 'obs-grafana'
-      ? { ...row, revision: '2' }
-      : row,
-  );
-  const run = scopedHarness({
-    namespaceAbsent: false,
-    helm: (_c, args) => {
-      if (args.includes('list')) return okJson(rows);
-      if (args.includes('history')) {
-        const name = args[args.indexOf('history') + 1];
-        const release = artifacts.releases.find((r) => r.name === name);
-        if (name === 'obs-prometheus' || name === 'obs-grafana') {
-          return okJson(
-            revisionOne
-              ? [pgHistoryRow(release, 1), pgHistoryRow(release, 2)]
-              : [pgHistoryRow(release, 2)],
-          );
-        }
-        return okJson([helmHistoryRow(release)]);
-      }
-      if (args.includes('manifest')) {
-        const name = args[args.indexOf('manifest') + 1];
-        const revision = args[args.indexOf('--revision') + 1];
-        manifestCalls?.push(`${name}@${revision}`);
-        if (failRevisionOne && revision === '1' && name === 'obs-grafana') {
-          return {
-            ok: false,
-            status: 1,
-            stdout: '',
-            stderr: 'Error: release: not found',
-            timedOut: false,
-            missing: false,
-          };
-        }
-        return {
-          ok: true,
-          status: 0,
-          stdout: MIN_MANIFEST,
-          stderr: '',
-          timedOut: false,
-          missing: false,
-        };
-      }
-      return okJson([]);
-    },
-  });
-  return { run, identity };
-}
-
-test('retained revision 1 manifests are fetched for P/G only when history indicates revision 2', () => {
-  const manifestCalls = [];
-  const { run, identity } = pgHarness({ manifestCalls });
-  const snapshot = collectScoped(run, identity);
-  for (const name of ['obs-prometheus', 'obs-grafana']) {
-    assert.ok(manifestCalls.includes(`${name}@2`));
-    assert.ok(manifestCalls.includes(`${name}@1`));
-    assert.equal(snapshot.helmManifests[name].revision, '2');
-    assert.ok(Array.isArray(snapshot.helmManifests[name].previousDocuments));
-  }
-  // no inference or fetch for single-revision releases
-  assert.ok(!manifestCalls.includes('obs-loki@1') || manifestCalls.filter((c) => c === 'obs-loki@1').length === 1);
-  assert.equal(snapshot.helmManifests['obs-loki'].previousDocuments, undefined);
-  assert.equal(snapshot.helmManifests['obs-tempo'].previousDocuments, undefined);
-  assert.equal(snapshot.helmReleases.length, EXPECTED_HELM_RELEASES.length);
-});
-
-test('single-revision P/G history fetches no retained manifest', () => {
-  const manifestCalls = [];
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const identity = fakeIdentity();
-  const run = scopedHarness({
-    namespaceAbsent: false,
-    helm: (_c, args) => {
-      if (args.includes('list')) return okJson(helmRowsFromArtifacts(artifacts, identity));
-      if (args.includes('history')) {
-        const name = args[args.indexOf('history') + 1];
-        return okJson([helmHistoryRow(artifacts.releases.find((r) => r.name === name))]);
-      }
-      manifestCalls.push(args[args.indexOf('--revision') + 1]);
-      return { ok: true, status: 0, stdout: MIN_MANIFEST, stderr: '', timedOut: false, missing: false };
-    },
-  });
-  const snapshot = collectScoped(run, identity);
-  assert.ok(manifestCalls.every((r) => r === '1'));
-  assert.equal(snapshot.helmManifests['obs-prometheus'].previousDocuments, undefined);
-});
-
-test('missing retained P/G revision refuses', () => {
-  const missingHistory = pgHarness({ revisionOne: false });
-  assert.throws(
-    () => collectScoped(missingHistory.run, missingHistory.identity),
-    /unreadable: helm-retained-revision-missing/,
-  );
-  const failedFetch = pgHarness({ failRevisionOne: true });
-  assert.throws(
-    () => collectScoped(failedFetch.run, failedFetch.identity),
-    /unreadable: helm-manifest-obs-grafana/,
   );
 });

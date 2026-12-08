@@ -9,8 +9,8 @@ REPO_ROOT="$(cd "$REDIS_DIR/../../../.." && pwd)"
 INSTALL="$REDIS_DIR/../../../platform/redis/install.mjs"
 
 usage() {
-  echo "usage: smoke.sh [dev|release]" >&2
-  echo "       smoke.sh failure <dev|release>" >&2
+  echo "usage: smoke.sh [release]" >&2
+  echo "       smoke.sh failure release" >&2
 }
 
 if [[ $# -eq 0 ]]; then
@@ -21,12 +21,12 @@ elif [[ "$1" == "failure" ]]; then
     exit 2
   fi
   profile="$2"
-  if [[ "$profile" != "dev" && "$profile" != "release" ]]; then
+  if [[ "$profile" != "release" ]]; then
     usage
     exit 2
   fi
 elif [[ $# -eq 1 ]]; then
-  if [[ "$1" != "dev" && "$1" != "release" ]]; then
+  if [[ "$1" != "release" ]]; then
     usage
     exit 2
   fi

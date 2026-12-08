@@ -28,7 +28,6 @@ EXECUTABLE_CATEGORY_BASENAMES: dict[str, str] = {
     "npm": "pnpm",
     "npx": "pnpm",
     "tsc": "tsc",
-    "tilt": "tilt",
     "dockerd": "dockerd",
     "buildkitd": "buildkit",
     "containerd": "containerd",
@@ -42,7 +41,6 @@ KNOWN_TOOL_ARGV_TOKENS = frozenset(
     {
         "node",
         "pnpm",
-        "tilt",
         "docker",
         "kubectl",
         "kind",

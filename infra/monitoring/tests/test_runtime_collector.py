@@ -24,7 +24,6 @@ from host import build_meminfo_text  # noqa: E402
 from processes import FakeProcRoot  # noqa: E402
 from records import InjectableClock, build_scope_id  # noqa: E402
 from runtime import (  # noqa: E402
-    DEV_API_PORT_RANGE,
     RELEASE_API_PORT,
     CommandOutcome,
 )
@@ -124,25 +123,13 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
     return RecordingRunner(
         {
             ("kind", ("get", "clusters")): CommandOutcome(
-                ok=True, status=0, stdout="offscreen-dev\noffscreen-release\n", stderr=""
-            ),
-            ("kind", ("get", "nodes", "--name", "offscreen-dev")): CommandOutcome(
-                ok=True,
-                status=0,
-                stdout="offscreen-dev-control-plane\noffscreen-dev-worker\n",
-                stderr="",
+                ok=True, status=0, stdout="offscreen-release\n", stderr=""
             ),
             ("kind", ("get", "nodes", "--name", "offscreen-release")): CommandOutcome(
                 ok=True,
                 status=0,
                 stdout="offscreen-release-control-plane\noffscreen-release-worker\n",
                 stderr="",
-            ),
-            (
-                "docker",
-                ("--context", "fixture", "inspect", "--format", "{{.Id}}", "offscreen-dev-control-plane"),
-            ): CommandOutcome(
-                ok=False, status=1, stdout="", stderr="not used in verify"
             ),
         }
         | {
@@ -159,12 +146,10 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
             ): CommandOutcome(
                 ok=True,
                 status=0,
-                stdout="offscreen-dev\n" if "offscreen-dev" in node else "offscreen-release\n",
+                stdout="offscreen-release\n",
                 stderr="",
             )
             for node in (
-                "offscreen-dev-control-plane",
-                "offscreen-dev-worker",
                 "offscreen-release-control-plane",
                 "offscreen-release-worker",
             )
@@ -188,15 +173,12 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
                 status=0,
                 stdout=_kubeconfig_view(
                     context,
-                    f"kind-offscreen-{profile}",
-                    DEV_API_PORT_RANGE[0] if profile == "dev" else RELEASE_API_PORT,
+                    "kind-offscreen-release",
+                    RELEASE_API_PORT,
                 ),
                 stderr="",
             )
-            for context, profile in (
-                ("kind-offscreen-dev", "dev"),
-                ("kind-offscreen-release", "release"),
-            )
+            for context in ("kind-offscreen-release",)
         }
         | {
             (
@@ -219,8 +201,6 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
                 stderr="",
             )
             for context, node in (
-                ("kind-offscreen-dev", "offscreen-dev-control-plane"),
-                ("kind-offscreen-dev", "offscreen-dev-worker"),
                 ("kind-offscreen-release", "offscreen-release-control-plane"),
                 ("kind-offscreen-release", "offscreen-release-worker"),
             )
@@ -251,15 +231,6 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
                     {
                         "items": [
                             _pod_item(
-                                "offscreen-dev-control-plane",
-                                context_marker="dev",
-                            )
-                        ]
-                    }
-                    if context == "kind-offscreen-dev"
-                    else {
-                        "items": [
-                            _pod_item(
                                 "offscreen-release-control-plane",
                                 context_marker="release",
                             )
@@ -268,7 +239,7 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
                 ),
                 stderr="",
             )
-            for context in ("kind-offscreen-dev", "kind-offscreen-release")
+            for context in ("kind-offscreen-release",)
         }
         | {
             (
@@ -292,7 +263,7 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
                 stdout=json.dumps({"items": [], "metadata": {"resourceVersion": "1"}}),
                 stderr="",
             )
-            for context in ("kind-offscreen-dev", "kind-offscreen-release")
+            for context in ("kind-offscreen-release",)
         }
         | {
             (
@@ -376,7 +347,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertEqual(collector.state.runtime_status, RuntimeExtensionStatus.UNSUPPORTED)
         self.assertFalse(list(self.state_root.glob("runtime-*.jsonl")))
 
-    def test_fixture_emits_runtime_records_across_contexts(self) -> None:
+    def test_fixture_emits_runtime_records_for_release(self) -> None:
         _, state_root = self._collector()
         runtime_paths = list(state_root.glob("runtime-*.jsonl"))
         self.assertTrue(runtime_paths)
@@ -386,9 +357,6 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             for record in read_all_complete_records(path)
         ]
         scope_ids = {record.get("scopeId") for record in records}
-        self.assertTrue(
-            any("kind-offscreen-dev" in sid for sid in scope_ids if isinstance(sid, str))
-        )
         self.assertTrue(
             any("kind-offscreen-release" in sid for sid in scope_ids if isinstance(sid, str))
         )
@@ -401,7 +369,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         bad_path = self.state_root / "kube-bad.json"
         bad_path.write_text("{}", encoding="utf-8")
         runner = _bootstrap_runner(bad_path)
-        # Release context on wrong loopback port for dev profile verification path.
+        # Release context on a non-release loopback port.
         runner.responses[
             (
                 "kubectl",
@@ -409,7 +377,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
                     "--kubeconfig",
                     str(bad_path.resolve()),
                     "--context",
-                    "kind-offscreen-dev",
+                    "kind-offscreen-release",
                     "config",
                     "view",
                     "--minify",
@@ -421,7 +389,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             ok=True,
             status=0,
             stdout=_kubeconfig_view(
-                "kind-offscreen-dev", "kind-offscreen-dev", RELEASE_API_PORT
+                "kind-offscreen-release", "kind-offscreen-release", RELEASE_API_PORT + 1
             ),
             stderr="",
         )

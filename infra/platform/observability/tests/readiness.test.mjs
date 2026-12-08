@@ -14,9 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { readKindProfile } from '../../../clusters/kind/manager/config.mjs';
-import { DEV_CLUSTER_OWNER } from '../../../clusters/kind/manager/dev-bootstrap.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
-import { runPlatformCommand } from '../../common/commands.mjs';
 import {
   classifyInventory,
   observeObservability,
@@ -26,33 +24,16 @@ import {
 } from '../readiness.mjs';
 import { loadArtifacts } from '../artifacts.mjs';
 import {
-  buildCompleteDevSnapshot,
-  buildPredecessorDevSnapshot,
-  buildUpgradedDevSnapshot,
+  buildCompleteReleaseSnapshot,
   cloneSnapshot,
   expectHeadlessSpec,
 } from './snapshot-fixtures.mjs';
-import { loadObservabilityVariants } from '../artifacts.mjs';
 
 const locksRoot = join(dirname(fileURLToPath(import.meta.url)), '..', 'locks');
 const LOCK_PATH = join(locksRoot, 'images.tsv');
 
-function helmRun(command, args, options) {
-  if (command !== 'helm') {
-    return {
-      ok: false,
-      status: 1,
-      stdout: '',
-      stderr: 'unexpected command',
-      timedOut: false,
-      missing: false,
-    };
-  }
-  return runPlatformCommand(command, args, options);
-}
-
-const devKindProfile = readKindProfile('dev');
-const CA_MATERIAL = Buffer.from('dev-cluster-ca-material');
+const releaseKindProfile = readKindProfile('release');
+const CA_MATERIAL = Buffer.from('cluster-ca-material');
 const CA_B64 = CA_MATERIAL.toString('base64');
 const CERT_B64 = Buffer.from('client-cert-material').toString('base64');
 const KEY_B64 = Buffer.from('client-key-material').toString('base64');
@@ -61,25 +42,25 @@ const OFFLINE_CA_SHA256 = createHash('sha256')
   .digest('hex');
 
 /**
- * @param {ReturnType<typeof readKindProfile>} devKind
+ * @param {ReturnType<typeof readKindProfile>} releaseKind
  */
-function validMinifiedKubeconfig(devKind) {
-  const cluster = `kind-${devKind.clusterName}`;
+function validMinifiedKubeconfig(releaseKind) {
+  const cluster = `kind-${releaseKind.clusterName}`;
   return {
     apiVersion: 'v1',
     kind: 'Config',
-    'current-context': devKind.contextName,
+    'current-context': releaseKind.contextName,
     clusters: [
       {
         name: cluster,
         cluster: {
-          server: 'https://127.0.0.1:24443',
+          server: 'https://127.0.0.1:6443',
           'certificate-authority-data': CA_B64,
         },
       },
     ],
     contexts: [
-      { name: devKind.contextName, context: { cluster, user: cluster } },
+      { name: releaseKind.contextName, context: { cluster, user: cluster } },
     ],
     users: [
       {
@@ -96,10 +77,10 @@ function validMinifiedKubeconfig(devKind) {
 /** @param {{ targetNamespaceUid?: string | null, dockerContext?: string, dockerControlPlaneId?: string }} [overrides] */
 function offlineIdentityTuple(overrides = {}) {
   return {
-    profileId: 'dev',
-    contextName: devKindProfile.contextName,
-    clusterName: devKindProfile.clusterName,
-    port: 24_443,
+    profileId: 'release',
+    contextName: releaseKindProfile.contextName,
+    clusterName: releaseKindProfile.clusterName,
+    port: 6443,
     dockerContext: overrides.dockerContext ?? 'readiness-fixture-ctx',
     dockerControlPlaneId: overrides.dockerControlPlaneId ?? 'readiness-cp-id',
     dockerEndpointHost: 'unix:///var/run/docker.sock',
@@ -129,12 +110,12 @@ function attachSnapshotMetadata(identity, snapshotPath) {
 }
 
 /**
- * @param {ReturnType<typeof readKindProfile>} devKind
+ * @param {ReturnType<typeof readKindProfile>} releaseKind
  * @param {string} snapshotPath
  * @param {(command: string, args: string[]) => object} baseRun
  * @param {{ wrongContext?: boolean, targetNamespaceUid?: string | null }} [options]
  */
-function withRecheckFixtureRun(devKind, snapshotPath, baseRun, options = {}) {
+function withRecheckFixtureRun(releaseKind, snapshotPath, baseRun, options = {}) {
   const raw = readFileSync(snapshotPath, 'utf8').trim();
   const tuple = offlineIdentityTuple({
     dockerContext: 'readiness-fixture-ctx',
@@ -146,7 +127,7 @@ function withRecheckFixtureRun(devKind, snapshotPath, baseRun, options = {}) {
       return {
         ok: true,
         status: 0,
-        stdout: `${options.wrongContext ? 'wrong-context' : devKind.contextName}\n`,
+        stdout: `${options.wrongContext ? 'wrong-context' : releaseKind.contextName}\n`,
         stderr: '',
         timedOut: false,
         missing: false,
@@ -211,13 +192,13 @@ function withRecheckFixtureRun(devKind, snapshotPath, baseRun, options = {}) {
             State: { Running: true },
             Config: {
               Labels: {
-                'io.x-k8s.kind.cluster': devKind.clusterName,
+                'io.x-k8s.kind.cluster': releaseKind.clusterName,
                 'io.x-k8s.kind.role': 'control-plane',
               },
             },
             NetworkSettings: {
               Ports: {
-                '6443/tcp': [{ HostIp: '127.0.0.1', HostPort: '24443' }],
+                '6443/tcp': [{ HostIp: '127.0.0.1', HostPort: '6443' }],
               },
             },
           },
@@ -242,16 +223,16 @@ function withRecheckFixtureRun(devKind, snapshotPath, baseRun, options = {}) {
           missing: false,
         };
       }
-      if (args.includes('offscreen-dev-system')) {
+      if (args.includes('offscreen-release-system')) {
         return {
           ok: true,
           status: 0,
           stdout: JSON.stringify({
             kind: 'Namespace',
             metadata: {
-              name: 'offscreen-dev-system',
+              name: 'offscreen-release-system',
               uid: tuple.baselineUid,
-              labels: { 'offscreen.dev/owner': DEV_CLUSTER_OWNER },
+              labels: { 'offscreen.rpg/lab': 'disposable' },
             },
             status: { phase: 'Active' },
           }),
@@ -260,7 +241,7 @@ function withRecheckFixtureRun(devKind, snapshotPath, baseRun, options = {}) {
           missing: false,
         };
       }
-      if (args.includes('offscreen-dev-observability')) {
+      if (args.includes('offscreen-observability')) {
         const targetUid = tuple.targetNamespaceUid;
         return {
           ok: true,
@@ -271,7 +252,7 @@ function withRecheckFixtureRun(devKind, snapshotPath, baseRun, options = {}) {
               : JSON.stringify({
                   kind: 'Namespace',
                   metadata: {
-                    name: 'offscreen-dev-observability',
+                    name: 'offscreen-observability',
                     uid: targetUid,
                   },
                   status: { phase: 'Active' },
@@ -480,42 +461,42 @@ test('pod spec rejects extra containers and tag-only spec', () => {
 });
 
 test('observeObservability with default pending reports absent when namespace missing', () => {
-  const devKind = readKindProfile('dev');
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const releaseKind = readKindProfile('release');
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const root = mkdtempSync(join(tmpdir(), 'obs-default-pending-'));
   const snapshotPath = join(root, 'snapshot.json');
   writeFileSync(
     snapshotPath,
-    `${JSON.stringify(validMinifiedKubeconfig(devKind))}\n`,
+    `${JSON.stringify(validMinifiedKubeconfig(releaseKind))}\n`,
     { mode: 0o600 },
   );
   chmodSync(snapshotPath, 0o600);
   const baseIdentity = attachSnapshotMetadata(
     {
-      profileId: 'dev',
-      profile: readPlatformProfile('dev'),
-      contextName: devKind.contextName,
-      clusterName: devKind.clusterName,
-      namespace: 'offscreen-dev-observability',
+      profileId: 'release',
+      profile: readPlatformProfile('release'),
+      contextName: releaseKind.contextName,
+      clusterName: releaseKind.clusterName,
+      namespace: 'offscreen-observability',
       snapshotPath,
       tuple: offlineIdentityTuple(),
       cleanup: () => ({ ok: true }),
     },
     snapshotPath,
   );
-  const result = observeObservability('dev', {
+  const result = observeObservability('release', {
     verifyArchive: false,
     artifacts,
     stateRoot: root,
     now: () => 0,
     deadline: 500_000,
     identity: baseIdentity,
-    run: withRecheckFixtureRun(devKind, snapshotPath, (command, args) => {
+    run: withRecheckFixtureRun(releaseKind, snapshotPath, (command, args) => {
       const resource = args[args.indexOf('get') + 1];
       if (
         command === 'kubectl' &&
         resource === 'namespace' &&
-        args.includes('offscreen-dev-observability')
+        args.includes('offscreen-observability')
       ) {
         return {
           ok: true,
@@ -581,7 +562,7 @@ test('observeObservability with default pending reports absent when namespace mi
         return {
           ok: true,
           status: 0,
-          stdout: `${devKind.contextName}\n`,
+          stdout: `${releaseKind.contextName}\n`,
           stderr: '',
           timedOut: false,
           missing: false,
@@ -598,24 +579,24 @@ test('observeObservability with default pending reports absent when namespace mi
           stdout: JSON.stringify({
             contexts: [
               {
-                name: devKind.contextName,
+                name: releaseKind.contextName,
                 context: {
-                  cluster: `kind-${devKind.clusterName}`,
-                  user: `kind-${devKind.clusterName}`,
+                  cluster: `kind-${releaseKind.clusterName}`,
+                  user: `kind-${releaseKind.clusterName}`,
                 },
               },
             ],
             clusters: [
               {
-                name: `kind-${devKind.clusterName}`,
+                name: `kind-${releaseKind.clusterName}`,
                 cluster: {
-                  server: 'https://127.0.0.1:24443',
+                  server: 'https://127.0.0.1:6443',
                   'certificate-authority-data': 'Y2E=',
                 },
               },
             ],
-            users: [{ name: `kind-${devKind.clusterName}`, user: {} }],
-            'current-context': devKind.contextName,
+            users: [{ name: `kind-${releaseKind.clusterName}`, user: {} }],
+            'current-context': releaseKind.contextName,
           }),
           stderr: '',
           timedOut: false,
@@ -638,27 +619,27 @@ test('observeObservability with default pending reports absent when namespace mi
 });
 
 test('observeObservability recheck failure forces unreadable', () => {
-  const devKind = readKindProfile('dev');
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const releaseKind = readKindProfile('release');
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const root = mkdtempSync(join(tmpdir(), 'obs-recheck-'));
   const snapshotPath = join(root, 'snapshot.json');
   writeFileSync(
     snapshotPath,
-    `${JSON.stringify(validMinifiedKubeconfig(devKind))}\n`,
+    `${JSON.stringify(validMinifiedKubeconfig(releaseKind))}\n`,
     { mode: 0o600 },
   );
   chmodSync(snapshotPath, 0o600);
-  const result = observeObservability('dev', {
+  const result = observeObservability('release', {
     artifacts,
     now: () => 0,
     deadline: 500_000,
     identity: attachSnapshotMetadata(
       {
-        profileId: 'dev',
-        profile: readPlatformProfile('dev'),
-        contextName: devKind.contextName,
-        clusterName: devKind.clusterName,
-        namespace: 'offscreen-dev-observability',
+        profileId: 'release',
+        profile: readPlatformProfile('release'),
+        contextName: releaseKind.contextName,
+        clusterName: releaseKind.clusterName,
+        namespace: 'offscreen-observability',
         snapshotPath,
         tuple: offlineIdentityTuple(),
         cleanup: () => ({ ok: true }),
@@ -666,14 +647,14 @@ test('observeObservability recheck failure forces unreadable', () => {
       snapshotPath,
     ),
     run: withRecheckFixtureRun(
-      devKind,
+      releaseKind,
       snapshotPath,
       (command, args) => {
         const resource = args[args.indexOf('get') + 1];
         if (
           command === 'kubectl' &&
           resource === 'namespace' &&
-          args.includes('offscreen-dev-observability')
+          args.includes('offscreen-observability')
         ) {
           return {
             ok: true,
@@ -681,7 +662,7 @@ test('observeObservability recheck failure forces unreadable', () => {
             stdout: JSON.stringify({
               apiVersion: 'v1',
               kind: 'Namespace',
-              metadata: { name: 'offscreen-dev-observability', uid: 'ns-uid' },
+              metadata: { name: 'offscreen-observability', uid: 'ns-uid' },
             }),
             stderr: '',
             timedOut: false,
@@ -722,9 +703,9 @@ test('observeObservability recheck failure forces unreadable', () => {
   assert.match(result.detail, /context-changed/);
 });
 
-test('classifyInventory complete dev snapshot is ready with headless services', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = buildCompleteDevSnapshot(artifacts);
+test('classifyInventory complete release snapshot is ready with headless services', () => {
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = buildCompleteReleaseSnapshot(artifacts);
   const classified = classifyInventory(snapshot, artifacts);
   assert.deepEqual(classified, {
     state: 'ready',
@@ -742,45 +723,10 @@ test('classifyInventory complete dev snapshot is ready with headless services', 
   );
 });
 
-test('classifyInventory dev predecessor lane is upgrade-required', () => {
-  const { desired, predecessor } = loadObservabilityVariants('dev', {
-    run: helmRun,
-    verifyArchive: false,
-  });
-  assert.ok(predecessor);
-  const snapshot = buildPredecessorDevSnapshot(desired, predecessor);
-  const classified = classifyInventory(snapshot, desired, {
-    predecessorArtifacts: predecessor,
-  });
-  assert.equal(classified.state, 'not-ready');
-  assert.equal(classified.reasonCode, 'upgrade-required');
-});
-
-test('classifyInventory dev upgraded collector rev2 is ready', () => {
-  const { desired, predecessor } = loadObservabilityVariants('dev', {
-    run: helmRun,
-    verifyArchive: false,
-  });
-  assert.ok(predecessor);
-  const snapshot = buildUpgradedDevSnapshot(desired, predecessor);
-  const classified = classifyInventory(snapshot, desired, {
-    predecessorArtifacts: predecessor,
-  });
-  assert.equal(classified.state, 'ready');
-  assert.equal(classified.reasonCode, 'ready');
-});
-
-test('classifyInventory release desired rev1 is ready', () => {
-  const artifacts = loadArtifacts('release', { verifyArchive: false });
-  const snapshot = buildCompleteDevSnapshot(artifacts);
-  const classified = classifyInventory(snapshot, artifacts);
-  assert.equal(classified.state, 'ready');
-});
-
 test('classifyInventory missing pendingValid refuses ready', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const snapshot = {
-    ...buildCompleteDevSnapshot(artifacts),
+    ...buildCompleteReleaseSnapshot(artifacts),
     pending: false,
     pendingValid: false,
   };
@@ -790,9 +736,9 @@ test('classifyInventory missing pendingValid refuses ready', () => {
 });
 
 test('classifyInventory pending complete shape is not-ready with pending reason', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const snapshot = {
-    ...buildCompleteDevSnapshot(artifacts),
+    ...buildCompleteReleaseSnapshot(artifacts),
     pending: true,
     pendingValid: true,
   };
@@ -804,8 +750,8 @@ test('classifyInventory pending complete shape is not-ready with pending reason'
 });
 
 test('classifyInventory missing headless service is not-ready', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = cloneSnapshot(buildCompleteDevSnapshot(artifacts));
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   delete snapshot.objects['Service/obs-loki-headless'];
   const classified = classifyInventory(snapshot, artifacts);
   assert.equal(classified.state, 'not-ready');
@@ -813,8 +759,8 @@ test('classifyInventory missing headless service is not-ready', () => {
 });
 
 test('classifyInventory wrong headless ports refuse', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = cloneSnapshot(buildCompleteDevSnapshot(artifacts));
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   snapshot.objects['Service/obs-tempo-headless'].spec.ports = [];
   const classified = classifyInventory(snapshot, artifacts);
   assert.equal(classified.state, 'not-ready');
@@ -822,13 +768,13 @@ test('classifyInventory wrong headless ports refuse', () => {
 });
 
 test('classifyInventory legacy orphan replica set refuses', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = buildCompleteDevSnapshot(artifacts);
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = buildCompleteReleaseSnapshot(artifacts);
   snapshot.objects['ReplicaSet/orphan-otel'] = {
     kind: 'ReplicaSet',
     metadata: {
       name: 'orphan-otel',
-      namespace: 'offscreen-dev-observability',
+      namespace: 'offscreen-observability',
       uid: 'uid-orphan',
       labels: { 'app.kubernetes.io/name': 'otel-collector' },
     },
@@ -839,8 +785,8 @@ test('classifyInventory legacy orphan replica set refuses', () => {
 });
 
 test('classifyInventory wrong runtime image refuses', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = cloneSnapshot(buildCompleteDevSnapshot(artifacts));
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   Object.values(snapshot.objects).find(
     (object) => object.kind === 'Pod' && object.metadata?.name?.startsWith('obs-collector-'),
   ).status.containerStatuses[0].imageID =
@@ -851,8 +797,8 @@ test('classifyInventory wrong runtime image refuses', () => {
 });
 
 test('classifyInventory wrong pv claimRef uid refuses', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = cloneSnapshot(buildCompleteDevSnapshot(artifacts));
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   snapshot.persistentVolumes[0].spec.claimRef.uid = 'foreign-uid';
   const classified = classifyInventory(snapshot, artifacts);
   assert.equal(classified.state, 'not-ready');
@@ -860,8 +806,8 @@ test('classifyInventory wrong pv claimRef uid refuses', () => {
 });
 
 test('classifyInventory stale deployment generation refuses', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = cloneSnapshot(buildCompleteDevSnapshot(artifacts));
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   snapshot.objects['Deployment/obs-prometheus'].status.observedGeneration = 0;
   const classified = classifyInventory(snapshot, artifacts);
   assert.equal(classified.state, 'not-ready');
@@ -869,8 +815,8 @@ test('classifyInventory stale deployment generation refuses', () => {
 });
 
 test('classifyInventory foreign child controller uid refuses', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = cloneSnapshot(buildCompleteDevSnapshot(artifacts));
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   Object.values(snapshot.objects).find(
     (object) => object.kind === 'Pod' && object.metadata?.name?.startsWith('obs-prometheus-'),
   ).metadata.ownerReferences[0].uid =
@@ -881,8 +827,8 @@ test('classifyInventory foreign child controller uid refuses', () => {
 });
 
 test('classifyInventory extra helm revision refuses', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = cloneSnapshot(buildCompleteDevSnapshot(artifacts));
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   snapshot.helmReleases.push({ ...snapshot.helmReleases[0], revision: '2' });
   const classified = classifyInventory(snapshot, artifacts);
   assert.equal(classified.state, 'not-ready');
@@ -890,8 +836,8 @@ test('classifyInventory extra helm revision refuses', () => {
 });
 
 test('classifyInventory terminating resource refuses', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const snapshot = cloneSnapshot(buildCompleteDevSnapshot(artifacts));
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   snapshot.objects['Deployment/obs-grafana'].metadata.deletionTimestamp =
     '2026-01-01T00:00:00Z';
   const classified = classifyInventory(snapshot, artifacts);
@@ -900,10 +846,10 @@ test('classifyInventory terminating resource refuses', () => {
 });
 
 test('classifyInventory empty present namespace is not fresh', () => {
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
   const classified = classifyInventory(
     {
-      profileId: 'dev',
+      profileId: 'release',
       namespace: { absent: false, uid: 'ns' },
       legacy: [],
       objects: {},
@@ -917,10 +863,10 @@ test('classifyInventory empty present namespace is not fresh', () => {
 });
 
 test('observeObservability standalone cleanup failure forces unreadable', () => {
-  const devKind = readKindProfile('dev');
-  const artifacts = loadArtifacts('dev', { verifyArchive: false });
-  const capturedKube = JSON.stringify(validMinifiedKubeconfig(devKind));
-  const result = observeObservability('dev', {
+  const releaseKind = readKindProfile('release');
+  const artifacts = loadArtifacts('release', { verifyArchive: false });
+  const capturedKube = JSON.stringify(validMinifiedKubeconfig(releaseKind));
+  const result = observeObservability('release', {
     artifacts,
     verifyArchive: false,
     now: () => 0,
@@ -943,7 +889,7 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
         return {
           ok: true,
           status: 0,
-          stdout: `${devKind.clusterName}\n`,
+          stdout: `${releaseKind.clusterName}\n`,
           stderr: '',
           timedOut: false,
           missing: false,
@@ -983,13 +929,13 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
               State: { Running: true },
               Config: {
                 Labels: {
-                  'io.x-k8s.kind.cluster': 'offscreen-dev',
+                  'io.x-k8s.kind.cluster': 'offscreen-release',
                   'io.x-k8s.kind.role': 'control-plane',
                 },
               },
               NetworkSettings: {
                 Ports: {
-                  '6443/tcp': [{ HostIp: '127.0.0.1', HostPort: '24443' }],
+                  '6443/tcp': [{ HostIp: '127.0.0.1', HostPort: '6443' }],
                 },
               },
             },
@@ -999,7 +945,7 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
           missing: false,
         };
       }
-      if (command === 'kubectl' && args.includes('offscreen-dev-system')) {
+      if (command === 'kubectl' && args.includes('offscreen-release-system')) {
         return {
           ok: true,
           status: 0,
@@ -1007,9 +953,9 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
             apiVersion: 'v1',
             kind: 'Namespace',
             metadata: {
-              name: 'offscreen-dev-system',
+              name: 'offscreen-release-system',
               uid: 'baseline-uid',
-              labels: { 'offscreen.dev/owner': DEV_CLUSTER_OWNER },
+              labels: { 'offscreen.rpg/lab': 'disposable' },
             },
           }),
           stderr: '',
@@ -1034,7 +980,7 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
       if (
         command === 'kubectl' &&
         resource === 'namespace' &&
-        args.includes('offscreen-dev-observability')
+        args.includes('offscreen-observability')
       ) {
         return {
           ok: true,
@@ -1044,7 +990,7 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
             : JSON.stringify({
                 apiVersion: 'v1',
                 kind: 'Namespace',
-                metadata: { name: 'offscreen-dev-observability', uid: 'ns' },
+                metadata: { name: 'offscreen-observability', uid: 'ns' },
               }),
           stderr: '',
           timedOut: false,
@@ -1081,7 +1027,7 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
         return {
           ok: true,
           status: 0,
-          stdout: `${devKind.contextName}\n`,
+          stdout: `${releaseKind.contextName}\n`,
           stderr: '',
           timedOut: false,
           missing: false,
@@ -1118,7 +1064,7 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
       if (
         command === 'kubectl' &&
         args.includes('--kubeconfig') &&
-        args.includes('offscreen-dev-system')
+        args.includes('offscreen-release-system')
       ) {
         return {
           ok: true,
@@ -1126,9 +1072,9 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
           stdout: JSON.stringify({
             kind: 'Namespace',
             metadata: {
-              name: 'offscreen-dev-system',
+              name: 'offscreen-release-system',
               uid: 'baseline-uid',
-              labels: { 'offscreen.dev/owner': DEV_CLUSTER_OWNER },
+              labels: { 'offscreen.rpg/lab': 'disposable' },
             },
             status: { phase: 'Active' },
           }),
@@ -1140,7 +1086,7 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
       if (
         command === 'kubectl' &&
         args.includes('--kubeconfig') &&
-        args.includes('offscreen-dev-observability')
+        args.includes('offscreen-observability')
       ) {
         return {
           ok: true,
@@ -1183,42 +1129,4 @@ test('observeObservability standalone cleanup failure forces unreadable', () => 
   });
   assert.equal(result.state, 'unreadable');
   assert.match(result.detail, /cleanup-failed/);
-});
-
-test('upgraded dev admits only the retained collector revision 1 secret', () => {
-  const { desired, predecessor } = loadObservabilityVariants('dev', {
-    run: helmRun,
-    verifyArchive: false,
-  });
-  const snapshot = buildUpgradedDevSnapshot(desired, predecessor);
-  assert.equal(
-    snapshot.objects['Secret/sh.helm.release.v1.obs-collector.v1'].metadata.labels.status,
-    'superseded',
-  );
-  assert.equal(classifyInventory(snapshot, desired, { predecessorArtifacts: predecessor }).reasonCode, 'ready');
-
-  const unexpected = cloneSnapshot(snapshot);
-  unexpected.objects['Secret/sh.helm.release.v1.obs-collector.v3'] = {
-    kind: 'Secret',
-    metadata: {
-      name: 'sh.helm.release.v1.obs-collector.v3',
-      namespace: snapshot.namespace.object.metadata.name,
-      uid: 'uid-unexpected',
-      labels: { owner: 'helm', name: 'obs-collector', status: 'superseded', version: '3' },
-    },
-    type: 'helm.sh/release.v1',
-    dataKeys: ['release'],
-  };
-  const extra = classifyInventory(unexpected, desired, { predecessorArtifacts: predecessor });
-  assert.equal(extra.reasonCode, 'not-ready');
-  assert.match(extra.detail, /helm-storage-extra/);
-
-  const foreign = cloneSnapshot(snapshot);
-  foreign.objects['Secret/sh.helm.release.v1.other.v1'] = structuredClone(
-    snapshot.objects['Secret/sh.helm.release.v1.obs-collector.v1'],
-  );
-  foreign.objects['Secret/sh.helm.release.v1.other.v1'].metadata.name = 'sh.helm.release.v1.other.v1';
-  const unrelated = classifyInventory(foreign, desired, { predecessorArtifacts: predecessor });
-  assert.equal(unrelated.reasonCode, 'not-ready');
-  assert.match(unrelated.detail, /helm-storage-extra/);
 });
