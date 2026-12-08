@@ -1,6 +1,6 @@
 # GAME-OBS-01 | Structured API failure diagnostics
 
-**State: COMMISSIONED — IMPLEMENTING.** Compact direct Change.
+**State: IMPLEMENTED — REVIEW PENDING.** Compact direct Change.
 
 ## Authority
 
@@ -18,4 +18,14 @@ Every `/api` failure classified as HTTP 5xx writes one `request exception` error
 
 ## Proof
 
-API build, `problem-details.test.mjs`, focused API logging tests, API typecheck, changed-file formatting. Results: pending.
+| Check | Result |
+| --- | --- |
+| `pnpm exec turbo run build --filter=@offscreen/api...` | PASS (18 tasks) |
+| `node --test` on `problem-details`, `request-logging` and `nest-logger` tests | PASS (8/8) |
+| `pnpm --filter @offscreen/api test` | PASS (80/80) |
+| `pnpm --filter @offscreen/api typecheck` | PASS |
+| Prettier and ESLint on the changed source and test files | PASS |
+
+**Remaining:** independent focused diff review before the join. Records reaching a Collector or Grafana from a running process: NOT RUN.
+
+The request id pattern in the filter repeats the one in `bootstrap/request-logging.ts`, which is outside this scope.

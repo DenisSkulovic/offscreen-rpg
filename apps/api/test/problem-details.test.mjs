@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HttpException, NotFoundException } from '@nestjs/common';
 import { createAuth } from '@offscreen/authn';
+import { createLogger } from '@offscreen/observability';
 import { AuthorityDenied } from '@offscreen/stories';
 import { createApp } from '../dist/src/app.js';
 import { readStoryConfig } from '../dist/src/config/env.schema.js';
@@ -16,7 +17,7 @@ const { fetch } = globalThis;
 const ORIGIN = 'http://localhost:3000';
 
 /** One probe route that throws whatever the case provides, through the real global filter. */
-async function withThrowing(run) {
+async function withThrowing(run, { logger } = {}) {
   const database = { close: async () => {}, db: {} };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
@@ -24,12 +25,13 @@ async function withThrowing(run) {
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  const app = await createApp(database, auth, ORIGIN);
+  const app = await createApp(database, auth, ORIGIN, { logger });
   let thrown;
   app
     .getHttpAdapter()
     .getInstance()
-    .get('/api/probe', () => {
+    .get('/api/probe', (request, response) => {
+      if (request.query.stream) response.write('partial');
       throw thrown;
     });
   await app.listen(0, '127.0.0.1');
@@ -128,6 +130,86 @@ test('nothing from an error reaches the body', async () => {
     assertProblem(framework, 409, 'invalid_request');
     assert.ok(!framework.text.includes('secret-canary'));
   });
+});
+
+test('each 5xx writes one diagnostic of its classification and request id only', async () => {
+  const lines = [];
+  const logger = createLogger(
+    { serviceName: 'game-api' },
+    { write: (line) => lines.push(JSON.parse(line)) },
+  );
+  const unknown = Object.assign(new Error('secret-message'), {
+    name: 'secret-name',
+    stack: 'secret-stack',
+    code: 'secret-code',
+    cause: new Error('secret-cause'),
+    detail: 'secret-property',
+  });
+  const cases = [
+    { thrown: unknown, status: 500, code: 'internal_error' },
+    {
+      thrown: { status: 'commitUnknown' },
+      status: 503,
+      code: 'outcome_unknown',
+    },
+    { thrown: contentRefusal('busy'), status: 503, code: 'content_busy' },
+    { thrown: new AuthorityDenied(), status: 404, code: 'not_available' },
+    {
+      thrown: new HttpException({ code: 'secret-code' }, 409),
+      status: 409,
+      code: 'invalid_request',
+    },
+    // The headers are already out as 200 when this one fails.
+    { thrown: unknown, status: 500, code: 'internal_error', stream: true },
+  ];
+  await withThrowing(
+    async (get) => {
+      for (const { thrown, status, code, stream } of cases) {
+        const query = `token=secret-url${stream ? '&stream=1' : ''}`;
+        const response = await get(thrown, `/api/probe?${query}`);
+        if (stream) {
+          assert.equal(response.status, 200);
+          assert.equal(response.text, 'partial');
+        } else {
+          assertProblem(response, status, code);
+        }
+      }
+    },
+    { logger },
+  );
+
+  const completions = lines.filter((line) =>
+    ['request completed', 'request failed'].includes(line.msg),
+  );
+  assert.equal(completions.length, cases.length);
+  const expected = cases.flatMap(({ status, code }, index) =>
+    status >= 500
+      ? [{ code, status, requestId: completions[index].requestId }]
+      : [],
+  );
+  const diagnostics = lines.filter((line) => line.msg === 'request exception');
+  assert.deepEqual(
+    diagnostics.map(({ code, status, requestId }) => ({
+      code,
+      status,
+      requestId,
+    })),
+    expected,
+  );
+  for (const record of diagnostics) {
+    assert.equal(record.level, 'error');
+    assert.match(record.requestId, /^[0-9a-f-]{36}$/);
+    assert.deepEqual(Object.keys(record).sort(), [
+      'code',
+      'level',
+      'msg',
+      'requestId',
+      'service',
+      'status',
+      'time',
+    ]);
+  }
+  assert.ok(!JSON.stringify(lines).includes('secret-'));
 });
 
 const STORY_ENV = {

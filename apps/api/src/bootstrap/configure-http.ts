@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Application, Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
 import type { Auth } from '@offscreen/authn';
+import type { Logger } from '@offscreen/observability';
 import { AuthOperations } from '../modules/auth/auth-operations.js';
 import { mountAuthRoutes } from '../modules/auth/auth-http.js';
 import { mountLaunchBodyParser } from '../http/launch-body-parser.js';
@@ -10,6 +11,7 @@ import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 export type ConfigureHttpInput = Readonly<{
   origin: string;
   auth: Auth;
+  logger?: Logger | undefined;
 }>;
 
 export function configureHttp(
@@ -43,6 +45,8 @@ export function configureHttp(
   mountAuthRoutes(express, input.auth, app.get(AuthOperations));
   mountLaunchBodyParser(express);
   app.useBodyParser('json', { limit: '64kb' });
-  app.useGlobalFilters(new ProblemDetailsFilter(app.getHttpAdapter()));
+  app.useGlobalFilters(
+    new ProblemDetailsFilter(app.getHttpAdapter(), input.logger),
+  );
   app.setGlobalPrefix('api', { exclude: ['healthz/live', 'healthz/ready'] });
 }
