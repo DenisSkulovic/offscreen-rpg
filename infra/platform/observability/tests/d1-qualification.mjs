@@ -2189,6 +2189,7 @@ const COMPLETION_FIELDS = {
 const LOG_BODIES = {
   'request completed': COMPLETION_FIELDS,
   'request failed': COMPLETION_FIELDS,
+  'request aborted': COMPLETION_FIELDS,
   // The producer omits requestId when the request never got one; a capture request always has one.
   'request exception': {
     requestId: typed(isUuid, 'stringValue'),
@@ -2291,7 +2292,48 @@ function checkLogRecord({ scope, record, body }) {
   );
 }
 
-function checkMetric({ scope, metric, kind, name }) {
+/** The API's own request duration, whose scope has a name and no version. */
+function checkRequestDuration({ metric, kind, name }) {
+  need(
+    name === 'http.server.request.duration' &&
+      kind === 'histogram' &&
+      metric.unit === 's' &&
+      metric.histogram.aggregationTemporality === CUMULATIVE,
+    'capture-metric-type',
+  );
+  for (const point of metric.histogram.dataPoints) {
+    const status = point.attributes?.some(
+      (a) => a.key === 'http.response.status_code',
+    );
+    checkTyped(
+      point.attributes,
+      {
+        'http.request.method': typed(
+          (v) => /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$/.test(v),
+          'stringValue',
+        ),
+        'offscreen.http.outcome': typed(
+          (v) => v === 'aborted' || (v === 'completed' && status),
+          'stringValue',
+        ),
+        ...(status && {
+          'http.response.status_code': typed(
+            (v) => Number(v) >= 100 && Number(v) <= 599,
+            'intValue',
+          ),
+        }),
+      },
+      'capture-metric-attributes',
+    );
+  }
+}
+
+function checkMetric(item) {
+  const { scope, metric, kind, name } = item;
+  if (scope?.name === 'offscreen.http') {
+    checkRequestDuration(item);
+    return;
+  }
   checkScope(scope, '@opentelemetry/instrumentation-runtime-node', '0.36.0');
   const dropped = DROPPED_FAMILIES.test(name);
   need(
@@ -2357,6 +2399,11 @@ export function checkCaptureContract(logs, metrics) {
   const seen = new Map();
   const families = new Set();
   for (const { service, instance, items } of metrics) {
+    need(
+      service === 'game-api' ||
+        items.every((item) => item.scope?.name !== 'offscreen.http'),
+      'capture-scope',
+    );
     items.forEach(checkMetric);
     const id = `${service} ${instance}`;
     if (!seen.has(id)) seen.set(id, new Set());

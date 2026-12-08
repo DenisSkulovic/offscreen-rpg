@@ -1,19 +1,72 @@
 # OBS-03 | Ordinary durable agent trajectory
 
-**Standing:** PROPOSED planning boundary, not Ready. Baseline `009a4b7d8a4cb6b62b72cda2b0c65c595b70767c`; target `implementation/agent-observability`, branch `change/obs-03-durable-trajectory`. Dependencies: OBS-01 native service contract and OBS-02 closed tracer API; coordinate actual current TEMPORAL-OPS-01, DOM-E3 and DWB sources, separate locks. [Parent](../README.md). No direct paid work, raw content, protected import, new data persistence, recovery policy or provider architecture.
+**Standing:** PROPOSED, not commissioned, not Ready. No independent readiness review yet. T01–T03 are written to be built once their predecessors join; T04 and T05 are planner-blocked. Source inspected at `main` `d4f3271df78c2a686c1c0366084499462db6f716`; reconciled with the packet-only commit `af9ba3e8e`; target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory` (not before commission). [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
 
-Outcome: ordinary `pnpm dev` Worker/API use only owned admitted optional metadata endpoint/key, default off and fail-open for application. Safe actual activity/generation/tool/settlement/outcome spans, with native Temporal lineage where qualified; explicit partial coverage when source unsafe or parent omitted. Native AI SDK registration stays absent in ordinary launch. Native full synthetic tree only in isolated fixture. Existing Pino/Grafana unchanged. Source composition map below is verified at main, but exact installed native Temporal v2 plugin interceptor/context signatures and original local fixture sources cannot be read in this ChatGPT runtime; final T-cards and integration-specific allowlist source mapping remain planner work, not an implementation subagent's design assignment. Do not mark this Change Ready before those are bound. Independent OBS-01/02 do not wait.
+## Outcome
 
-## Actual seams and planned ownership
+With the optional local Phoenix running and its key supplied, an ordinary `pnpm dev` or `pnpm dev:scripted` Worker records one metadata-only span for each story Activity it runs. In Phoenix the operator sees, for one attempt: which model steps and tools ran, in what order, how long each took, how each ended, whether a request was sent, how its money settled, token counts and the settled charge. No story text, prompts, tool input or output, or error text.
 
-| Path | Selected edit |
+Off by default. Missing, wrong or unreachable tracing never changes what the story does.
+
+## What the operator will not see
+
+- **No connected tree.** Each span is its own trace. They are grouped by attempt (`session.id`, `offscreen.attempt_id`).
+- **No workflow spans and no API spans.**
+- No span for `recordNotInvoked`, or for a reconcile pass that changed nothing.
+- Lost spans are possible and are not retried. The database and Usage stay the record of what happened.
+
+## Decided
+
+| Decision | Why |
 | --- | --- |
-| `scripts/dev-actions.sh::run_worker`, API startup branches; `infra/development/config.mjs::emit`, `playWorker`, `playApi` | Pass optional Phoenix metadata endpoint + native ingestion key only after owned service/port/private config/retention admission. Reuse scrubbed launcher; one native key private file, do not emit admin credentials, no ambient config. OBS-01 owns lifecycle, OBS-03 binding after join. Invalid/absent/foreign -> no activation, fixed diagnostic. |
-| `apps/worker/src/host.ts::runRole`, `main.ts`, `roles/story-play.ts::createStoryPlayRole` | compose optional dedicated tracer, existing SDK untouched; close after Worker activities drained. Pass native tracer into domain activities explicitly, no request/content-mode switch. |
-| `apps/worker/src/transports/temporal.ts::runTemporalWorker`, `TemporalWorkload`; `roles/story-play.ts` Client | Native plugin where entire producer/surface and trace-only propagation qualified. Preserve converter/namespace/queue/versioned bundle/workflow replay; omitted unsafe producer does not claim connected tree. |
-| `apps/api/src/bootstrap/story-runtime.ts::createStoryRuntime` | other actual `new Client({ connection, namespace, dataConverter })` start owner; optional separate native provider lifecycle, not global SDK; coordinate exact plugin and API config. No change to routes/permissions. |
-| `packages/domain/story-play/src/activities/create-activities.ts` `createActivities` wrapper and `COMPLETED_DETAIL`; `activities/runtime.ts::currentRuntime` | actual activity span around existing `run(input)`, derive safe correlation from owner-validated attempt binding and native run info, end in finally, no raw result/errors, no domain retry; preserve `report` and sanitized exception. Actual `generateStep` and `invokeTool` typed branches map only fixed outcome kind, never proposed calls as execution. |
-| `packages/domain/story-play/src/writing/steps/generate-step.ts` `ports.invokeNative`, settlement callback; `packages/ai/models/src/execution/transport.ts::fetchFor` | owner observations permit vs actual local send vs provider response observed vs authoritative settlement; no external generation ID, no raw evidence, no cost invented; add narrow safe attributes only when exact owner trust and typed bounds established. Distinguish scripted exchange and paid physical dispatch. Never change permit, reservation, result or retry contracts. |
-| `packages/ai/agents/src/turn/run-turn.ts` | generates `${admitted.turnId}:s${stepNumber}` (step ordinal), internal effect key; read only, do not alter agent core. |
+| The Temporal OpenTelemetry plugin is **not** registered in ordinary runs | Its spans cannot pass the closed admission: other names, scopes and attributes; workflow spans copy the whole `WorkflowInfo` into attributes; failures carry the error message and an exception event. Without its workflow spans, activity spans point at parents that were never sent. Details in [SOURCE-MAP](SOURCE-MAP.md#temporal-plugin-1240). This follows §8.2 (omit a producer that is not safe, label coverage partial) |
+| So no context propagation, no context manager, no workflow bundle change, no Client change, no API change | Nothing is left to propagate. Every span is started with `root: true`, so ordinary tracing behaves the same with general telemetry on or off. No AI SDK integration is registered, so there is nothing to suppress. OBS-06 still runs it with general telemetry off |
+| No new dependency and no lockfile change in T01–T04 | Story Play stays free of OpenTelemetry: it hands the host a plain record |
+| Story Play says **what happened**; Observability **writes the span** and drops anything not on its list; the Worker only connects them | One place owns the attribute list |
+| A separate `traceActivity` callback, not extra fields on `ActivityReport` | Every `ActivityReport` field is written to the logs |
+| The operator creates the Phoenix system key in the Phoenix UI and saves it in an ignored private file | No script handles the admin password and no admin bearer is added. Phoenix storage is lost on stop or restart, so the key must be made again each time. Automating this is a later convenience |
+| Tracing is enabled by `OFFSCREEN_DEPLOYMENT=development-poc` | Not `DEPLOYMENT_ENVIRONMENT`, which belongs to the Grafana export |
 
-Before final packet: bind retained native plugin example from independently verified specimen and exact v2 package source; inspect incoming Workbench/DOM/Temporal target and package-lock closure; settle actual header-only propagation and separate native context manager ownership when general SDK disabled; specify allowed safe span identity/keys/value provenance and complete typed outcome, dispatch and measurement mapping in OBS-02 admission, no raw provider/tool IDs or generic attributes. No ordinary native AI SDK registration; do not export native Temporal spans until complete emitted surface qualifies, with missing-parent/partial coverage explicit. If native producer omitted, domain-owned activity spans and canonical attempt/run/step identity remain independently useful, no synthetic parent IDs, no new custom propagation framework. Plan exact writes and focused tests with source anchors, assign lockfile/launcher/Worker/API collisions explicitly. This is the one remaining A planning seam; source mapping is not a readiness receipt. M02/M04 transfer to Worker/Models/Story Play owner READMEs. Joint OBS-06 proof: actual provider-free scripted story, connected synthetic native trace, ordinary safe metadata, no content sent anywhere; exact activity/effect/receipt coverage, failure/refusal/cancel/unknown, bundle/replay/restart, general-disabled, native browser/readback, safe metrics, span loss and resource bounds. No paid calls or protected data.
+A connected tree in ordinary runs would need the closed admission rule of §8.2 to be changed. That is an owner decision and is not proposed here. The connected native tree with synthetic content stays a fixture-only result (T05).
+
+## Spans
+
+| Activity | Span | `offscreen.outcome` |
+| --- | --- | --- |
+| `bind` | `story.bind` | `bound`, `refused` |
+| `generateStep` | `story.generate` | `answer`, `proposals`, `refused`, `failed`, `unknown`, `cancelled` |
+| `invokeTool`, `seal` | `story.tool`, `story.seal` | `ok`, `recoverable`, `denied`, `failed`, `cancelled`, `unknown` |
+| `recoverStep` | `story.recover` | a `terminal` step's status; `unknown`; otherwise `completed` |
+| `releaseStep` | `story.release` | `released` → `ok`; `dispatched` → `unknown` |
+| `closeFinance` | `story.close` | `sealed`, `published`, `failed_known`, `held` (with the hold reason) |
+| `publish` | `story.publish` | `published`, `refused`; `blocked` → `held` |
+| `abandon` | `story.abandon` | the close result's kind when the Activity returns one, else `completed` |
+| `admitOpening` | `story.opening` | `blocked` → `held`; `refused`; otherwise `completed` |
+| `reconcile` | `story.reconcile` | `completed`, only when a count is above zero |
+
+A thrown Activity: cancellation is `cancelled`; `generateStep`, `invokeTool` and `seal` are `unknown` (the effect may have happened); the others are `failed`. A thrown span has error status with no description.
+
+Token counts use `llm.token_count.*` so Phoenix counts them. Phoenix may then show its own price estimate; the settled charge is `offscreen.cost_usd`, set only for a `compatible` settlement. `offscreen.transport` tells a scripted send from a paid one.
+
+## Coordination
+
+| Other work | Shared files | Rule |
+| --- | --- | --- |
+| OBS-02 T01–T02 | `agent-tracing.ts` | T01 starts after they join |
+| OBS-01 | `config.mjs`, `dev-actions.sh` | T04 starts after OBS-01's service lifecycle joins |
+| TEMPORAL-OPS-01 (unjoined, already conflicts with `main`) | `create-activities.ts`, `types.ts`, `generate-step.ts`, `dev-actions.sh`, Story Play and Worker READMEs | Not a prerequisite. Whichever joins second reconciles. If it joins first, reuse its step-number parser and its settlement disposition |
+| DWB-E3-01 (unjoined) | `config.mjs`, `dev-actions.sh` | T04 rechecks both |
+
+## Proof left to OBS-06 (NOT RUN)
+
+A provider-free scripted story with a held and a published attempt: spans in Phoenix match the stored steps, effects and settlement; no sentinel text anywhere; Phoenix stopped, hung or refusing changes no story result; worker restart and shutdown; span loss under load; whether the Phoenix 22.1.0 Sessions view groups these spans usefully.
+
+## Still blocks readiness
+
+1. OBS-02 T01–T02 not joined (blocks T01; seen uncommitted in its worktree).
+2. OBS-01 T03 is not built (its network correction awaits independent confirmation). It blocks T04: the owned-and-running check T04 needs does not exist yet.
+3. Not checked on a real Phoenix: creating a system key in the UI of the planned service, including any forced first password change (T04).
+4. T05 waits on OBS-02 T03 (correction awaiting confirmation), a separate fixture Phoenix and a settled fixture design.
+5. Independent readiness review and a named owner commission.
+
+Estimate: ~150–250 source lines, ~150–250 test lines, ~40 documentation lines. Replaces only the two unused `offscreen.*_tokens` attributes. Notes M02 and M04 go into the Worker and Story Play READMEs with T02 and T03.

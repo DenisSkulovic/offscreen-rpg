@@ -28,9 +28,10 @@ processors:
     - not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)
     - log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR
     # Each service has its own fixed messages, and some are admitted at one severity only.
-    - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
+    - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
     - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|worker failed|worker diagnostic|database connection error|redis error|redis connection error|story play opening start failed; left to the reconciler|story play reconciliation of a row failed|story play attempt start failed; left to the reconciler|activity started|activity completed|activity cancelled|activity failed)$")
     - log.body == "request exception" and log.severity_number != SEVERITY_NUMBER_ERROR
+    - log.body == "request aborted" and log.severity_number != SEVERITY_NUMBER_INFO
     - resource.attributes["service.name"] == "game-api" and IsMatch(log.body, "^(redis connection error|story play attempt start failed; left to the reconciler)$") and log.severity_number != SEVERITY_NUMBER_WARN
     - resource.attributes["service.name"] == "game-worker" and IsMatch(log.body, "^(worker starting|worker stopped|activity started|activity completed|activity cancelled)$") and log.severity_number != SEVERITY_NUMBER_INFO
     - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|activity started|activity completed|activity cancelled)$") and log.severity_number != SEVERITY_NUMBER_ERROR
@@ -43,8 +44,17 @@ processors:
     - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
     - resource.attributes["deployment.environment.name"] != "development"
     - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-    - scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0"
-    - not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
+    # Two meters are admitted: Node runtime from every service and the request duration of game-api.
+    - (scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0") and scope.name != "offscreen.http"
+    - scope.name == "offscreen.http" and (resource.attributes["service.name"] != "game-api" or metric.name != "http.server.request.duration")
+    - scope.name == "offscreen.http" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_HISTOGRAM or metric.aggregation_temporality != AGGREGATION_TEMPORALITY_CUMULATIVE)
+    # A request duration point has a method, an outcome and, if the headers were sent, a status, and nothing else.
+    - scope.name == "offscreen.http" and (not IsString(datapoint.attributes["http.request.method"]) or not IsMatch(datapoint.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$"))
+    - scope.name == "offscreen.http" and (not IsString(datapoint.attributes["offscreen.http.outcome"]) or not IsMatch(datapoint.attributes["offscreen.http.outcome"], "^(completed|aborted)$"))
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and (not IsInt(datapoint.attributes["http.response.status_code"]) or datapoint.attributes["http.response.status_code"] < 100 or datapoint.attributes["http.response.status_code"] > 599)
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and (datapoint.attributes["offscreen.http.outcome"] == "completed" or Len(datapoint.attributes) != 2)
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and Len(datapoint.attributes) != 3
+    - scope.name != "offscreen.http" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
     - metric.name == "nodejs.eventloop.time" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
       != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != true)
     - metric.name == "nodejs.eventloop.time" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["nodejs.eventloop.state"])
@@ -79,14 +89,14 @@ processors:
     - set(scope.version, "")
     - set(log.event_name, "")
     - keep_keys(log.attributes, ["requestId", "responseTime", "method", "status"]) where (log.body == "request completed" or log.body == "request
-      failed")
+      failed" or log.body == "request aborted")
     - keep_keys(log.attributes, ["port"]) where log.body == "api listening"
     - keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"
     - keep_keys(log.attributes, ["activity"]) where log.body == "activity started"
     - keep_keys(log.attributes, ["activity", "durationMs", "outcome", "reason", "started", "openingsAdmitted", "holdsResolved", "attemptsClosed", "sealsPublished", "executionsDeleted", "failed"]) where log.body == "activity completed"
     - keep_keys(log.attributes, ["activity", "durationMs"]) where log.body == "activity cancelled"
     - keep_keys(log.attributes, ["activity", "durationMs", "failureCode"]) where log.body == "activity failed"
-    - keep_keys(log.attributes, []) where not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|activity started|activity completed|activity cancelled|activity failed)$")
+    - keep_keys(log.attributes, []) where not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|activity started|activity completed|activity cancelled|activity failed)$")
     - delete_key(log.attributes, "requestId") where log.attributes["requestId"] != nil and (not IsString(log.attributes["requestId"]) or not IsMatch(log.attributes["requestId"],
       "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
     - set(log.attributes["method"], "OTHER") where log.attributes["method"] != nil and (not IsString(log.attributes["method"]) or not IsMatch(log.attributes["method"],

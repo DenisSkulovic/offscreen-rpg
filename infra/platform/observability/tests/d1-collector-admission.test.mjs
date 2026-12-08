@@ -96,6 +96,7 @@ const WORKER_ERROR = [
 const API_MESSAGES = [
   'request completed',
   'request failed',
+  'request aborted',
   'request exception',
   'api listening',
   'database connection error outside a request',
@@ -162,6 +163,10 @@ test('the producer source was read', () => {
     /'request exception'/,
   );
   assert.match(
+    read('apps/api/src/bootstrap/request-logging.ts'),
+    /'request aborted'/,
+  );
+  assert.match(
     read('apps/api/src/bootstrap/story-runtime.ts'),
     /logger\.warn\('redis connection error'\)/,
   );
@@ -187,11 +192,38 @@ test('logs and metrics admit the three services; web logs stay dropped', () => {
       'resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"',
     ),
   );
-  assert.equal(
-    admission.metric_conditions.filter((line) => line.includes('service.name'))
-      .length,
-    1,
-    'metric rules do not differ between services',
+  const byService = admission.metric_conditions.filter((line) =>
+    line.includes('service.name'),
+  );
+  assert.equal(byService.length, 2);
+  assert.match(
+    byService[1],
+    /^scope\.name == "offscreen\.http" and \(resource\.attributes\["service\.name"\] != "game-api"/,
+    'only the request duration differs between services',
+  );
+});
+
+test('request duration values are bounded to what the API records', () => {
+  const source = read('apps/api/src/bootstrap/request-outcome.ts');
+  const methods = quoted(
+    only(source, /const METHODS = new Set\(\[([\s\S]*?)\]\)/),
+  );
+  const pattern = (key) =>
+    patterns(
+      entry(
+        admission.metric_conditions,
+        `scope.name == "offscreen.http" and (not IsString(datapoint.attributes["${key}"])`,
+      ),
+    )[0];
+  admitsExactly(
+    pattern('http.request.method'),
+    [...methods, '_OTHER'],
+    ['OTHER', 'PROPFIND', 'get'],
+  );
+  admitsExactly(
+    pattern('offscreen.http.outcome'),
+    ['completed', 'aborted'],
+    ['failed', ''],
   );
 });
 
@@ -239,6 +271,14 @@ test('the API warnings are admitted at WARN only', () => {
   const warn = entry(logConditions, `${API} and IsMatch(`);
   assert.ok(warn.endsWith('and log.severity_number != SEVERITY_NUMBER_WARN'));
   admitsExactly(patterns(warn)[0], API_WARN, API_MESSAGES);
+});
+
+test('an aborted request is admitted at INFO only', () => {
+  assert.ok(
+    logConditions.includes(
+      'log.body == "request aborted" and log.severity_number != SEVERITY_NUMBER_INFO',
+    ),
+  );
 });
 
 test('request exception and every worker message are bound to their severity', () => {
@@ -295,7 +335,7 @@ test('only the listed attributes survive each message', () => {
   );
   const completion = '["requestId", "responseTime", "method", "status"]';
   assert.deepEqual(kept.slice(0, -1), [
-    `keep_keys(log.attributes, ${completion}) where (log.body == "request completed" or log.body == "request failed")`,
+    `keep_keys(log.attributes, ${completion}) where (log.body == "request completed" or log.body == "request failed" or log.body == "request aborted")`,
     'keep_keys(log.attributes, ["port"]) where log.body == "api listening"',
     'keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"',
     'keep_keys(log.attributes, ["activity"]) where log.body == "activity started"',
@@ -310,6 +350,7 @@ test('only the listed attributes survive each message', () => {
     [
       'request completed',
       'request failed',
+      'request aborted',
       'request exception',
       'api listening',
       'activity started',

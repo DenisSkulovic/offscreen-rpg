@@ -54,7 +54,15 @@
 
 **GAME-OBS-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md), owner source join 2026-12-09; accepted candidate `7248589ca`. Log-derived HTTP and gameplay panels on the Overview dashboard; Grafana rendering, real application delivery and query cost NOT RUN.
 
+**DEV-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06a-typescript-sourcemaps/CHANGE.md), owner source join 2026-12-09; accepted candidate `d7cf7e6ea`. Node TypeScript source maps in dev/CI; API production image strips first-party dist maps.
+
+**DEV-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06b-node-debugger/CHANGE.md), owner source join 2026-12-09; accepted candidate `10788f00f`. Shared Node attach `launch.json`; Cursor process-picker attach and TypeScript breakpoints NOT RUN.
+
 **DEV-05B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-05b-typescript-web/CHANGE.md), owner source join 2026-12-09; accepted candidate `4a3fdba22`. Shared web TypeScript preset and ten frontend production `tsconfig.json` migrations.
+
+**GAME-OBS-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06b-aborted-requests/CHANGE.md), owner source join 2026-12-09; accepted candidate `693693c06`. Aborted HTTP requests logged as `request aborted`; Loki query and Grafana panel NOT RUN.
+
+**GAME-OBS-07A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-07a-http-request-metrics/CHANGE.md), owner source join 2026-12-09; accepted candidate `9a1b3b1d3`. Native API request duration histogram and Prometheus HTTP panels; Grafana rendering and the running API NOT RUN.
 
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 

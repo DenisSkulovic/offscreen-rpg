@@ -433,11 +433,17 @@ const dashboards = () =>
 
 const isLogPanel = (panel) => panel.datasource?.type === 'loki';
 
-// The dashboards with only their Prometheus panels.
+const REQUEST_DURATION = 'http_server_request_duration_seconds';
+const isRequestPanel = (panel) =>
+  panel.targets?.some((t) => t.expr.includes(REQUEST_DURATION));
+
+// The dashboards with only their runtime and pipeline metric panels.
 const metricDashboards = () =>
   dashboards().map((d) => ({
     ...d,
-    panels: d.panels.filter((p) => p.type !== 'row' && !isLogPanel(p)),
+    panels: d.panels.filter(
+      (p) => p.type !== 'row' && !isLogPanel(p) && !isRequestPanel(p),
+    ),
   }));
 
 test('provisioning, UIDs, panel inventory, datasource references and links are stable', () => {
@@ -474,10 +480,11 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
     [
       ['timeseries', 'Last runtime sample age'],
       ['timeseries', 'Backend scrape success'],
-      ['row', 'HTTP | log-derived estimates'],
-      ['timeseries', 'API request completions per interval'],
-      ['timeseries', 'API 5xx completions per interval'],
-      ['timeseries', 'Observed request log latency p50 / p95'],
+      ['row', 'HTTP | API request metrics'],
+      ['timeseries', 'API completed requests per second'],
+      ['timeseries', 'API 5xx responses per second'],
+      ['timeseries', 'API completed response duration p50 / p95'],
+      ['timeseries', 'API aborted requests per second'],
       ['row', 'Gameplay | observed log events, not current story state'],
       ['timeseries', 'Worker activity duration p95 by activity'],
       ['timeseries', 'Worker technical failures by activity'],
@@ -597,7 +604,7 @@ test('log queries count each request once, use admitted names and invent no valu
     .processors['transform/sanitize'];
 
   for (const query of queries) {
-    assert.match(query, /^[^{]*\{service_name="game-(api|worker)"\}/);
+    assert.match(query, /^[^{]*\{service_name="game-worker"\}/);
     // `or vector(0)` would draw a zero where there is no telemetry.
     assert.doesNotMatch(query, /vector\(|request exception/);
     for (const [, field] of query.matchAll(
@@ -609,11 +616,26 @@ test('log queries count each request once, use admitted names and invent no valu
       );
     }
   }
-  const api = queries.filter((q) => q.includes('game-api'));
-  assert.equal(api.length, 4);
-  for (const query of api) {
-    assert.ok(query.includes('|~ "^request (completed|failed)$"'), query);
+});
+
+test('request queries keep abandoned requests apart and invent no values', () => {
+  const [overview] = dashboards();
+  const queries = overview.panels
+    .filter(isRequestPanel)
+    .flatMap((p) => p.targets.map((t) => t.expr));
+  assert.equal(queries.length, 5);
+  for (const query of queries) {
+    assert.match(query, /\{service_name="game-api",offscreen_http_outcome="/);
+    assert.match(query, /\[\$__rate_interval\]/);
+    assert.doesNotMatch(query, /vector\(/);
   }
+  // Only the aborted panel reads abandoned requests; counts, 5xx and duration exclude them.
+  assert.deepEqual(
+    queries.filter((q) => !q.includes('offscreen_http_outcome="completed"')),
+    [
+      `sum(rate(${REQUEST_DURATION}_count{service_name="game-api",offscreen_http_outcome="aborted"}[$__rate_interval]))`,
+    ],
+  );
 });
 
 test('the PromQL fixture keeps nine assertions over the actual runtime queries', () => {

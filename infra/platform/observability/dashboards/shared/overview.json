@@ -111,7 +111,7 @@
     {
       "id": 3,
       "type": "row",
-      "title": "HTTP | log-derived estimates",
+      "title": "HTTP | API request metrics",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -124,13 +124,12 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "API request completions per interval",
-      "description": "Estimated from delivered logs; export is best-effort. Counts `request completed` and `request failed` records, one per request. No data is unknown, not zero.",
+      "title": "API completed requests per second",
+      "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero.",
       "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
       },
-      "interval": "1m",
       "gridPos": {
         "x": 0,
         "y": 9,
@@ -140,22 +139,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({service_name=\"game-api\"} |~ \"^request (completed|failed)$\" [$__auto]))",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval]))",
           "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
           },
-          "queryType": "range",
-          "legendFormat": "completions"
+          "legendFormat": "completed"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "reqps",
           "custom": {
-            "spanNulls": false,
-            "drawStyle": "bars",
-            "fillOpacity": 60
+            "spanNulls": false
           }
         },
         "overrides": []
@@ -165,13 +161,12 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "API 5xx completions per interval",
-      "description": "Estimated from delivered logs; export is best-effort. The same records with status 500 or higher. No data can mean no 5xx or no telemetry: compare with completions.",
+      "title": "API 5xx responses per second",
+      "description": "From the API's request duration histogram; export is best-effort. Completed responses with status 500 or higher; abandoned requests are not counted. No data can mean none or no telemetry: compare with completed requests.",
       "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
       },
-      "interval": "1m",
       "gridPos": {
         "x": 12,
         "y": 9,
@@ -181,22 +176,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({service_name=\"game-api\"} |~ \"^request (completed|failed)$\" | status >= 500 [$__auto]))",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_response_status_code=~\"5..\"}[$__rate_interval]))",
           "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
           },
-          "queryType": "range",
           "legendFormat": "5xx"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "reqps",
           "custom": {
-            "spanNulls": false,
-            "drawStyle": "bars",
-            "fillOpacity": 60
+            "spanNulls": false
           }
         },
         "overrides": []
@@ -206,47 +198,80 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Observed request log latency p50 / p95",
-      "description": "Estimated from delivered logs; export is best-effort. `responseTime` of the completion records, including long-lived connections such as streams, so high values need not be slow requests. Records without a valid value are left out.",
+      "title": "API completed response duration p50 / p95",
+      "description": "From the API's request duration histogram; export is best-effort. Time until a response finished, estimated from histogram buckets. A stream that completed counts its whole lifetime, so high values need not be slow requests. Abandoned requests are left out; anything above 10 s reads as 10 s.",
       "datasource": {
-        "type": "loki",
-        "uid": "offscreen-logs"
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
       },
-      "interval": "1m",
       "gridPos": {
         "x": 0,
         "y": 17,
-        "w": 24,
+        "w": 12,
         "h": 8
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "quantile_over_time(0.5, {service_name=\"game-api\"} |~ \"^request (completed|failed)$\" | responseTime >= 0 | responseTime <= 86400000 | __error__=\"\" | unwrap responseTime [$__auto]) by (service_name)",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval])))",
           "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
           },
-          "queryType": "range",
           "legendFormat": "p50"
         },
         {
           "refId": "B",
-          "expr": "quantile_over_time(0.95, {service_name=\"game-api\"} |~ \"^request (completed|failed)$\" | responseTime >= 0 | responseTime <= 86400000 | __error__=\"\" | unwrap responseTime [$__auto]) by (service_name)",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\"}[$__rate_interval])))",
           "datasource": {
-            "type": "loki",
-            "uid": "offscreen-logs"
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
           },
-          "queryType": "range",
           "legendFormat": "p95"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ms",
+          "unit": "s",
           "custom": {
-            "spanNulls": false,
-            "showPoints": "always"
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "API aborted requests per second",
+      "description": "From the API's request duration histogram; export is best-effort. Responses that never finished, including streams the client closed, so a nonzero value is not by itself a fault. No data can mean none or no telemetry: compare with completed requests.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"game-api\",offscreen_http_outcome=\"aborted\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "aborted"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "spanNulls": false
           }
         },
         "overrides": []

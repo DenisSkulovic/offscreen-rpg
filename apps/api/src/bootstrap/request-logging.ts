@@ -2,18 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Logger } from '@offscreen/observability';
 import { pinoHttp } from 'pino-http';
+import { isAborted, knownMethod, sentStatus } from './request-outcome.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const METHODS = new Set([
-  'GET',
-  'HEAD',
-  'POST',
-  'PUT',
-  'PATCH',
-  'DELETE',
-  'OPTIONS',
-]);
-
 /** The only fields of a completion record; a value outside its bounds is omitted. */
 function completionFields(
   req: IncomingMessage,
@@ -21,7 +12,6 @@ function completionFields(
   value: { responseTime?: unknown },
 ) {
   const { id } = req;
-  const { statusCode } = res;
   const { responseTime } = value;
   return {
     requestId: typeof id === 'string' && UUID.test(id) ? id : undefined,
@@ -31,17 +21,16 @@ function completionFields(
       responseTime >= 0
         ? responseTime
         : undefined,
-    method: METHODS.has(req.method ?? '') ? req.method : 'OTHER',
-    status:
-      Number.isInteger(statusCode) && statusCode >= 100 && statusCode <= 599
-        ? statusCode
-        : undefined,
+    method: knownMethod(req) ?? 'OTHER',
+    status: sentStatus(res),
   };
 }
 
 /**
- * One safe completion record per request: server-generated id, method, status and
- * duration. Never the URL, query, headers, body, cookies or error detail.
+ * One safe terminal record per request: server-generated id, method, status and
+ * duration. A response that never finished is `request aborted` at info, because a
+ * client leaving is not by itself a server fault. Never the URL, query, headers,
+ * body, cookies or error detail.
  * Installed on the Express instance before Nest's own middleware so early refusals,
  * 404s and aborted requests are covered.
  */
@@ -54,9 +43,12 @@ export function requestLogging(logger: Logger) {
       res: () => undefined,
       err: () => undefined,
     },
-    customLogLevel: (_req, res) => (res.statusCode >= 500 ? 'error' : 'info'),
-    customSuccessMessage: () => 'request completed',
-    customErrorMessage: () => 'request failed',
+    customLogLevel: (_req, res) =>
+      !isAborted(res) && res.statusCode >= 500 ? 'error' : 'info',
+    customSuccessMessage: (_req, res) =>
+      isAborted(res) ? 'request aborted' : 'request completed',
+    customErrorMessage: (_req, res) =>
+      isAborted(res) ? 'request aborted' : 'request failed',
     customSuccessObject: (req, res, value) => completionFields(req, res, value),
     customErrorObject: (req, res, _error, value) =>
       completionFields(req, res, value),

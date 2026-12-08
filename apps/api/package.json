@@ -41,8 +41,8 @@
     "@offscreen/storyteller": "workspace:*",
     "@offscreen/temporal-payloads": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
+    "@opentelemetry/api": "1.9.1",
     "@temporalio/client": "1.24.0",
-    "better-auth": "catalog:",
     "express": "5.2.1",
     "helmet": "8.3.0",
     "pino-http": "11.0.0",
@@ -52,6 +52,7 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@opentelemetry/sdk-metrics": "2.12.1",
     "@types/express": "5.0.6",
     "@types/node": "catalog:",
     "typescript": "catalog:"

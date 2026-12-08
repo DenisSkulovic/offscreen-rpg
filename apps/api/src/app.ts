@@ -14,6 +14,7 @@ import type { BuildAppModuleInput } from './app.module.js';
 import { configureHttp } from './bootstrap/configure-http.js';
 import { NestLogger } from './bootstrap/nest-logger.js';
 import { requestLogging } from './bootstrap/request-logging.js';
+import { requestMetrics } from './bootstrap/request-metrics.js';
 
 export type CreateAppOptions = Readonly<{
   /** Process logger; absent in tests that need no logging. */
@@ -46,6 +47,7 @@ export async function createApp(
     // Set before the router exists (the router reads these once).
     server.enable('strict routing');
     server.enable('case sensitive routing');
+    server.use(requestMetrics());
     if (options.logger) {
       server.use(requestLogging(options.logger));
     }
