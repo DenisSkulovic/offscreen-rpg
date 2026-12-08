@@ -1,6 +1,6 @@
 # GAME-OBS-03 | Worker and Story Play activity diagnostics
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main`. Independent source review ACCEPT of `39594bb913b42212c2b8f6130c9cb60da34e201c`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main` at `cb35cdfbe`. Independent source review ACCEPT of `39594bb913b42212c2b8f6130c9cb60da34e201c`.
 
 ## Authority
 
