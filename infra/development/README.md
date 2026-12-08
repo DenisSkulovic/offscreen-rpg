@@ -28,14 +28,14 @@ Shell variables win over the env file, so a launcher must neutralize ambient `CO
 
 ## Local Admin access
 
-`pnpm dev:admin setup <email> | disable` ([`admin-setup.mjs`](admin-setup.mjs); how to use it: [runbook](../../docs/runbooks/development.md#local-admin-access)) turns on account administration for one signed-up user of this checkout. Setup creates the database login `game_admin_allowance` (no inheritance or special attributes, two connections, only the column grants in [`admin-allowance-grants.sql`](admin-allowance-grants.sql)), enables it after its password is set, then logs in with it and requires exactly those rights.
+`pnpm dev:admin setup <email> | disable` ([`admin-setup.mjs`](admin-setup.mjs); how to use it: [runbook](../../docs/runbooks/development.md#local-admin-access)) turns on account administration for one signed-up user of this checkout. Setup creates the database login `game_admin_allowance` (no inheritance or special attributes, two connections, only the column grants in [`admin-allowance-grants.sql`](admin-allowance-grants.sql)), enables it after its password is set, then logs in with it and requires exactly those rights. It also refuses an ordinary API login that has more than it should (see [`@offscreen/admin`](../../packages/domain/admin/README.md)).
 
 | File (mode `0600`) | Meaning |
 | --- | --- |
 | `.env.admin` | Admin is on. `ADMIN_PROJECT`, `ADMIN_USER_ID`, `ADMIN_DESIGNATION_ID`, `ADMIN_EXPIRES_AT`, `ADMIN_DATABASE_URL` |
 | `.env.admin.disabled` | The same file renamed by `disable`; the API ignores it |
 
-While `.env.admin` exists, `api-start` runs `dist/src/admin-dev-main.js` instead of `main.js` and gives that one process `ADMIN_DATABASE_URL`; no other role or process receives it. An invalid, linked or loose-mode file, or both files at once, stops the API rather than starting it without Admin.
+While `.env.admin` exists, `api-start` runs `dist/src/admin-dev-main.js` instead of `main.js` and gives that one process `ADMIN_DATABASE_URL` and `NODE_ENV=development`; no other role or process receives it. An invalid, linked or loose-mode file, or both files at once, stops the API rather than starting it without Admin.
 
 Nothing repairs or recreates anything. Setup stops and changes no profile when the role exists without a profile (for example after a failed or interrupted first setup), the profile exists without the role (recreated database), the login's rights differ, or the email belongs to another user than the profile's. Recovering, or giving Admin to a different user, is deliberate manual maintenance: move the old profile aside and, as the bootstrap superuser, remove the role's grants and the role (`DROP OWNED BY game_admin_allowance; DROP ROLE game_admin_allowance;` in database `game`), then run setup again. `disable` removes neither the role nor any data.
 
@@ -51,7 +51,7 @@ Nothing repairs or recreates anything. Setup stops and changes no profile when t
 
 ## Source checks (no daemon contact)
 
-`node --test infra/development/compose.test.mjs`, `node --test infra/development/config.test.mjs infra/development/host-identity.test.mjs infra/development/launcher.test.mjs` (stubbed Docker, pnpm and Admin database; one test compares the Admin profile with the API's reader and is skipped until `@offscreen/admin` is built) and `bash -n infra/development/postgres-init.sh`. The test renders configuration from throwaway fixtures only and needs Docker Compose installed; without it the test fails explicitly (reported NOT RUN locally, never PASS).
+`node --test infra/development/compose.test.mjs`, `node --test infra/development/config.test.mjs infra/development/host-identity.test.mjs infra/development/launcher.test.mjs` (stubbed Docker, pnpm and Admin database; one test compares the Admin profile with the API's reader and is skipped until `@offscreen/admin` is built) and `bash -n infra/development/postgres-init.sh`. [`local-admin.e2e.mjs`](local-admin.e2e.mjs) (`pnpm test:admin:e2e`) is separate: it needs real Docker, a built API and a never-configured checkout. The test renders configuration from throwaway fixtures only and needs Docker Compose installed; without it the test fails explicitly (reported NOT RUN locally, never PASS).
 
 ## Engine and bind-source identity
 

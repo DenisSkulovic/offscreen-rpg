@@ -6,6 +6,7 @@ import type {
   SetAccountAllowanceResult,
 } from '@offscreen/usage/administration';
 import type { AdminCaller, SessionCheck } from '../src/access.js';
+import { errorCode } from '../src/failures.js';
 import { createAdminOperations } from '../src/operations.js';
 import type { AdminAction, AdminGrant } from '../src/schemas.js';
 
@@ -76,7 +77,9 @@ function setup({
     select: reader.select.bind(reader),
     insert: () => ({
       values: async (rows: AuditRow[]) => {
-        if (auditFails) throw new Error('connection lost');
+        if (auditFails) {
+          throw Object.assign(new Error('secret SQL'), { code: '57014' });
+        }
         events.push('audit');
         audit.push(rows);
       },
@@ -94,7 +97,10 @@ function setup({
       return write();
     },
   };
+  const failures: string[] = [];
   const operations = createAdminOperations({
+    reportFailure: (step, error) =>
+      failures.push(`${step} ${errorCode(error)}`),
     db,
     accountAdministration,
     environment: ENVIRONMENT,
@@ -108,7 +114,7 @@ function setup({
       return sessions.shift() ?? 'current';
     },
   };
-  return { operations, caller, events, audit, queried, written };
+  return { operations, caller, events, audit, queried, written, failures };
 }
 
 const code = (result: { ok: boolean; code?: string }) =>
@@ -235,7 +241,7 @@ test('a read is audited before it is released', async () => {
 });
 
 test('a failed audit withholds reads and stops a change before Usage', async () => {
-  const { operations, caller, events } = setup({ auditFails: true });
+  const { operations, caller, events, failures } = setup({ auditFails: true });
   for (const result of [
     await operations.listAccounts(caller),
     await operations.readAccount(caller, 'player'),
@@ -245,6 +251,7 @@ test('a failed audit withholds reads and stops a change before Usage', async () 
     assert.deepEqual(result, { ok: false, code: 'unavailable' });
   }
   assert.ok(!events.includes('usage-write'));
+  assert.deepEqual(failures, Array(4).fill('audit 57014'));
 });
 
 test('a session that ended or changed releases nothing', async () => {

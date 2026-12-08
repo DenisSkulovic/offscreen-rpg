@@ -16,6 +16,7 @@ import {
   type Permission,
 } from './access.js';
 import { writeAccessAudit, type AuditEntry } from './audit.js';
+import { inStep } from './failures.js';
 import {
   accountUsageSchema,
   adminAccountSchema,
@@ -112,9 +113,12 @@ export async function listAccounts(
       .filter((grant) => grant.action === 'account.summary.read')
       .map((grant) => [grant.resourceUserId, grant]),
   );
-  const accounts = await readAdminAccounts(
-    db,
-    [...summaryGrants.keys()].filter((userId) => userId !== null),
+  const accounts = await inStep(
+    'account-lookup',
+    readAdminAccounts(
+      db,
+      [...summaryGrants.keys()].filter((userId) => userId !== null),
+    ),
   );
   const response = adminAccountsSchema.parse({
     accounts,
@@ -167,7 +171,10 @@ export async function readAccount(
   const action = 'account.summary.read';
   const allowed = await checkTarget(dependencies, caller, action, targetUserId);
   if (!allowed.ok) return allowed;
-  const account = await readAdminAccount(db, targetUserId);
+  const account = await inStep(
+    'account-lookup',
+    readAdminAccount(db, targetUserId),
+  );
   if (!account) {
     return refuseTarget(dependencies, caller, action, allowed.shell);
   }
@@ -194,7 +201,7 @@ export async function readUsage(
   const action = 'account.usage.read';
   const allowed = await checkTarget(dependencies, caller, action, targetUserId);
   if (!allowed.ok) return allowed;
-  if (!(await readAdminAccount(db, targetUserId))) {
+  if (!(await inStep('account-lookup', readAdminAccount(db, targetUserId)))) {
     return refuseTarget(dependencies, caller, action, allowed.shell);
   }
   const usage = await accountAdministration.readAccountUsage({

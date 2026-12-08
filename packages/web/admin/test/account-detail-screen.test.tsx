@@ -174,6 +174,47 @@ describe('reading an account', () => {
 });
 
 describe('setting the allowance', () => {
+  const failNextReads = () =>
+    server.use(
+      http.get('*/api/admin/accounts/:userId/usage', () =>
+        problem(503, 'unavailable'),
+      ),
+    );
+  const refresh = () =>
+    userEvent.click(screen.getByRole('button', { name: 'Refresh figures' }));
+
+  it('marks old figures and starts no change after a failed refresh', async () => {
+    onWrite(saved);
+    show();
+    await userEvent.type(
+      await screen.findByLabelText('New total allowance (USD)'),
+      '12',
+    );
+    failNextReads();
+    await refresh();
+
+    expect(await screen.findByText(/may be out of date/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Set allowance' }),
+    ).toBeDisabled();
+    expect(writes).toHaveLength(0);
+  });
+
+  it('keeps the unconfirmed change retryable when the figures cannot be read', async () => {
+    onWrite(() => problem(503, 'outcome_unknown'), saved);
+    show();
+    await submit('12');
+    failNextReads();
+    await refresh();
+    await screen.findByText(/may be out of date/);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry the same change' }),
+    );
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toEqual(writes[0]);
+  });
+
   it('sends the exact amount and revision, then reads the figures again', async () => {
     onWrite(saved);
     show();

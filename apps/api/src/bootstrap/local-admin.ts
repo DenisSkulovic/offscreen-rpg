@@ -7,6 +7,8 @@ import {
   compareAllowanceRights,
   createAccountAdministration,
   createAdminOperations,
+  errorCode,
+  findRuntimeLoginProblems,
   readLocalAdminProfile,
 } from '@offscreen/admin';
 import {
@@ -35,8 +37,9 @@ const THIS_CHECKOUT = fileURLToPath(
 );
 
 /**
- * Checks that this is a local development process of this checkout, then opens the
- * dedicated allowance pool. Throws, with the pool closed, before anything listens.
+ * Checks that this is a local development process of this checkout and that both
+ * database logins are what they should be. Opens the dedicated allowance pool; throws,
+ * with that pool closed, before anything listens.
  */
 export async function openLocalAdmin(
   argv: string[],
@@ -51,7 +54,7 @@ export async function openLocalAdmin(
   };
 
   if (
-    env.NODE_ENV === 'production' ||
+    env.NODE_ENV !== 'development' ||
     !['development-poc', undefined].includes(env.OFFSCREEN_DEPLOYMENT)
   ) {
     refuse('only for local development');
@@ -93,6 +96,17 @@ export async function openLocalAdmin(
     );
   }
 
+  const checkFailed = (error: unknown) =>
+    refuse(`could not check a database login (${errorCode(error)})`);
+  const runtimeProblems = await findRuntimeLoginProblems(
+    async (text) => (await runtimeDb.execute(text)).rows,
+  ).catch(checkFailed);
+  if (runtimeProblems.length > 0) {
+    refuse(
+      `the API database login is not as expected: [${runtimeProblems.join('; ')}]`,
+    );
+  }
+
   const pool = openDatabase(
     readDatabaseConfig({
       DATABASE_URL: profile.databaseUrl,
@@ -110,22 +124,26 @@ export async function openLocalAdmin(
         join(root, 'infra/development/admin-allowance-grants.sql'),
         'utf8',
       ),
-    );
+    ).catch(checkFailed);
     if (unexpected.length > 0 || missing.length > 0) {
       refuse(
         `the database login is not as expected; unexpected: [${unexpected.join('; ')}] missing: [${missing.join('; ')}]`,
       );
     }
     const { grants } = profile;
+    const reportFailure = (step: string, error: unknown) =>
+      logger.error(`local admin: ${step} failed (${errorCode(error)})`);
     return {
       operations: createAdminOperations({
         db: runtimeDb,
-        accountAdministration: createAccountAdministration(pool.db, {
-          environment,
-          grants,
-        }),
+        accountAdministration: createAccountAdministration(
+          pool.db,
+          { environment, grants },
+          reportFailure,
+        ),
         environment,
         grants,
+        reportFailure,
       }),
       close: () => pool.close(),
     };

@@ -78,12 +78,19 @@ export function AccountDetailScreen({
             )}
             {usage.data ? (
               <>
+                {usage.isError && (
+                  <p>
+                    The figures below were read at {usage.data.observedAt} and
+                    may be out of date.
+                  </p>
+                )}
                 <UsageView usage={usage.data} />
                 {canSetAllowance && usage.data.status === 'account' && (
                   <AllowanceForm
                     ownerTag={ownerTag}
                     targetUserId={targetUserId}
                     usage={usage.data}
+                    figuresAreCurrent={!usage.isError && !usage.isFetching}
                   />
                 )}
               </>

@@ -468,6 +468,7 @@ case "$action" in
     entry=(dist/src/main.js)
     if [ -e "$ROOT/.env.admin" ] || [ -L "$ROOT/.env.admin" ]; then
       load_role admin
+      export NODE_ENV=development
       entry=(dist/src/admin-dev-main.js --environment "$BETTER_AUTH_COOKIE_PREFIX" --profile "$ROOT/.env.admin")
     fi
     cd "$ROOT/apps/api"

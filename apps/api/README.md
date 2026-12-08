@@ -54,7 +54,7 @@ Same pattern elsewhere: authorize → parse → delegate to owning package → m
 | **Collections** | `GET /collections/...` previews | Always (operations may refuse when data unavailable) |
 | **Story Archive** | `GET /stories/:storyId/archive/...` | When `readStoryArchiveEnabled` env is set |
 | **Developer Workbench** | `GET /dev/capabilities`, `GET /dev/stories/...` | Only when `OFFSCREEN_DEPLOYMENT=development-poc` and inspection config allows |
-| **Local Admin** | `GET /admin/me`, `GET /admin/accounts`, `GET /admin/accounts/:userId`, `GET /admin/accounts/:userId/usage`, `PUT /admin/accounts/:userId/usage/allowance/:commandId` | Only through `admin-dev-main.ts`, which `scripts/dev.sh api-start` picks when the checkout has `.env.admin`. A second pool (2 connections, `game_admin_allowance`) opens only after its grants match `infra/development/admin-allowance-grants.sql`. Decisions live in `@offscreen/admin`. Not for production. |
+| **Local Admin** | `GET /admin/me`, `GET /admin/accounts`, `GET /admin/accounts/:userId`, `GET /admin/accounts/:userId/usage`, `PUT /admin/accounts/:userId/usage/allowance/:commandId` | Only through `admin-dev-main.ts`, which `scripts/dev.sh api-start` picks when the checkout has `.env.admin`. Startup requires `NODE_ENV=development` and checks that the ordinary pool is an unprivileged `game_runtime`. A second pool (2 connections, `game_admin_allowance`) must match `infra/development/admin-allowance-grants.sql`. Decisions live in `@offscreen/admin`. Not for production. |
 
 Held or synthetic capabilities (synthetic funding, unfunded writer routes, missing Temporal/Redis) are refused at runtime with `503` / domain refusals — not production-qualified merely because routes exist.
 

@@ -4,7 +4,7 @@ Local-development administration: which staff member may see or change which acc
 
 | Entry | Contents |
 | --- | --- |
-| `@offscreen/admin` | `createAdminOperations`, `createAccountAdministration` (from Usage), `parseLocalAdminProfile`, `readLocalAdminProfile` |
+| `@offscreen/admin` | `createAdminOperations`, `createAccountAdministration` (from Usage), the profile readers, the two database login checks, `errorCode` |
 | `@offscreen/admin/schemas` | Browser-safe request, response and grant shapes |
 | `@offscreen/admin/db` | The `admin.access_audit` table |
 
@@ -15,7 +15,11 @@ Local-development administration: which staff member may see or change which acc
 | `src/operations.ts` | Allowance change, request limit (four at once) and shutdown |
 | `src/audit.ts` | Audit insert |
 | `src/local-profile.ts` | The private `.env.admin` file and its four grants |
-| `src/allowance-login-check.ts` | Compares the database login's real rights with the grant file; used by local setup and API startup |
+| `src/allowance-login-check.ts` | Compares the allowance login's real rights with the grant file |
+| `src/runtime-login-check.ts` | Refuses an ordinary API login that is not `game_runtime`, can read or change the audit, can write financial policy or receipts, or belongs to another role |
+| `src/failures.ts` | Names the step and error code of an unexpected failure |
+
+Local setup and API startup both run the two login checks.
 
 Every read is audited and then rechecked before it is returned. A change is audited and rechecked before Usage is called, and rechecked again before the receipt is returned.
 
@@ -24,7 +28,7 @@ Every read is audited and then rechecked before it is returned. A change is audi
 - A lost response or an ended session can hide the receipt of a change that was saved (`outcome_unknown`). Read the account again; nothing is undone or retried automatically.
 - A logout that happens while Usage is already writing does not cancel that write.
 - Grants are fixed when the process starts. Removing or renewing one needs a restart.
-- Unexpected failures answer `unavailable` or `outcome_unknown` without logging the cause, so diagnosing one needs a debugger or database logs.
+- Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
 
 ```bash
 pnpm --filter @offscreen/admin... build

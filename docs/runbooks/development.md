@@ -171,5 +171,5 @@ pnpm dev                                 # or pnpm dev:scripted; restart if it w
 - **Turn off:** stop the dev servers, then `pnpm dev:admin disable`. A running API keeps Admin access until it is restarted. The setting is kept as `.env.admin.disabled`; `setup` with the same email turns it back on.
 - Changing an allowance in Control needs no restart. Adding, renewing or removing Admin access does.
 - If setup refuses (half-finished role, recreated database, different user), it has changed no profile: see [Local Admin access](../../infra/development/README.md#local-admin-access).
-- The real database behaviour of this command is not yet proven (NOT RUN).
+- End-to-end check, only in a never-configured checkout such as a fresh worktree: `pnpm exec turbo run build --filter=@offscreen/api... --filter=@offscreen/web^...` then `pnpm test:admin:e2e`. It creates its own configuration and database and removes them.
 

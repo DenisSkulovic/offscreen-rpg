@@ -22,3 +22,11 @@ can commit and then withhold the receipt because its final session or grant chec
 - After a reload the screen reads the current policy again. It does not say whether the
   earlier command caused what it shows. Any further change is a new command against the
   revision just read.
+
+## What the figures allow
+
+- While a Usage read is running or has failed, no new change can start. Figures that survived a
+  failed refresh are labelled with the time they were read. An unconfirmed change can still be
+  retried, because that command is already fixed.
+- The form appears when the operator may set some account's allowance. Whether they may set
+  this one is decided by the server.

@@ -51,6 +51,7 @@ writeProfile();
 
 const ARGV = ['--environment', project, '--profile', profilePath];
 const ENV = {
+  NODE_ENV: 'development',
   DATABASE_URL: 'postgresql://game_runtime:x@127.0.0.1:5432/game',
   ADMIN_DATABASE_URL: adminUrl,
 };
@@ -66,6 +67,7 @@ async function open({
   env = ENV,
   cookiePrefix = project,
   rights = RIGHTS,
+  runtimeProblems = [],
 } = {}) {
   const pool = { configs: [], closed: false, logs: [] };
   const openDatabase = (config) => {
@@ -79,7 +81,16 @@ async function open({
   try {
     pool.admin = await openLocalAdmin(
       argv,
-      { env, runtimeDb: {}, cookiePrefix, logger: { error: log, warn: log } },
+      {
+        env,
+        runtimeDb: {
+          execute: async () => ({
+            rows: runtimeProblems.map((problem) => ({ problem })),
+          }),
+        },
+        cookiePrefix,
+        logger: { error: log, warn: log },
+      },
       { checkout, openDatabase },
     );
   } catch (error) {
@@ -111,6 +122,13 @@ test('anything that is not this local checkout is refused before a pool exists',
   const other = 'offscreen-0000000000000000';
   for (const [name, options] of Object.entries({
     production: { env: { ...ENV, NODE_ENV: 'production' } },
+    'no NODE_ENV': { env: { ...ENV, NODE_ENV: undefined } },
+    'migrator on the right port': {
+      env: {
+        ...ENV,
+        DATABASE_URL: 'postgresql://game_migrate:x@127.0.0.1:5432/game',
+      },
+    },
     staging: { env: { ...ENV, OFFSCREEN_DEPLOYMENT: 'staging' } },
     'public address': { env: { ...ENV, API_HOST: '0.0.0.0' } },
     'no arguments': { argv: [] },
@@ -120,7 +138,10 @@ test('anything that is not this local checkout is refused before a pool exists',
     },
     'other cookie prefix': { cookiePrefix: other },
     'other database port': {
-      env: { ...ENV, DATABASE_URL: 'postgresql://r:x@127.0.0.1:6543/game' },
+      env: {
+        ...ENV,
+        DATABASE_URL: 'postgresql://game_runtime:x@127.0.0.1:6543/game',
+      },
     },
     'other admin URL': { env: { ...ENV, ADMIN_DATABASE_URL: undefined } },
   })) {
@@ -132,6 +153,14 @@ test('anything that is not this local checkout is refused before a pool exists',
   writeProfile(0o644);
   assert.match((await open()).error.message, /mode 0600/);
   writeProfile();
+});
+
+test('an ordinary login that is not as expected stops startup before the admin pool', async () => {
+  const pool = await open({
+    runtimeProblems: ['public.usage_admin_action can be written'],
+  });
+  assert.match(pool.error.message, /API database login is not as expected/);
+  assert.deepEqual(pool.configs, []);
 });
 
 test('a login that can do less or more than the grant file is refused and closed', async () => {

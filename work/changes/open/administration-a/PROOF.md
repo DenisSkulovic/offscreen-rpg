@@ -34,43 +34,54 @@ Use existing package scripts; for new server package T01 mirrors AuthN/Usage bui
 
 ## Observed results
 
-Implementation worker and coordinator runs on 2026-12-08, on `change/administration-a` after merging main `b0dfa2623`. Not an independent qualification. PostgreSQL 18.7 containers owned by this Change, removed afterwards; no developer database, real grant or provider call.
+Coordinator runs on 2026-12-08, on `change/administration-a` after merging main `d2f043c48` and correcting the built-result review. Not an independent qualification. PostgreSQL 18.7 containers and one Compose project owned by this Change, removed afterwards; no developer database, real grant or provider call.
 
 | Check | Result |
 | --- | --- |
-| Unit and component tests: db 45, usage 97, authn 12, admin 31, admin-web 35, authn-web 41, web 93, story-play 347, models 143, infra 160 | PASS |
-| API tests | 74 of 75; `startup refuses incompatible synthetic funding` fails |
-| Worker tests | 8 of 10 |
-| Typecheck of the touched dependency graph | one failing package: `@offscreen/api`, `src/http/refusal-codes.ts` lacks codes added on main |
-| Migration `check:history`, `check:schema`, tests, `review:change -- --base b0dfa2623` | PASS |
-| `lint:deps` (0 errors), `lint:web` | PASS |
-| Usage native suite (`test:integration`), includes N01, N02 and part of N03 | 92 of 93; `scripted open rejects a forbidden permission association` fails |
-| Disposable end-to-end smoke (36 checks): bootstrap roles, migrations through `0016`, audit INSERT-only, setup, renew, disable, re-enable, over-grant refusal, ordinary entry has no Admin route, HTTP reads, set zero and positive, replay, two 409 codes, audit rows, revoked session | PASS |
-| Same smoke, browser (Chromium, `next dev`, real API): open the account, save a positive cap, stale submit refused, one request per submit, signed-out and ordinary-API visitors see no account data | PASS |
+| Tests: admin 31, admin-web 37, authn 12, usage 97, API 79, web 93, db-migrations 13 and 11, infra 166 | PASS |
+| Build and typecheck of the API, Admin, Admin web, web and migration graphs | PASS |
+| Migration `check:history`, `check:schema`; `lint:deps` (0 errors), `lint:web` | PASS |
+| Usage native suite (`test:integration`), includes N01, N02 and part of N03 | 92 of 93; `scripted open rejects a forbidden permission association` fails, as it did on clean main `b0dfa2623` |
+| `pnpm test:admin:e2e`: real `dev.sh` setup, db, migrate, admin setup/disable, api-start and web on a never-configured checkout, Compose PostgreSQL, real session, Chromium | 9 of 9 |
+| `repo:footprint -- --base main`, net lines | code and config 11,571; tests 3,991; docs 115; work records 45; generated 110 |
 
-The API, worker and Usage failures above and the API typecheck error also occur on clean main (`b0dfa2623`, or `82977369e` for the API funding test). `check:schema` fails on clean `b0dfa2623` because the `0015` snapshot differs from the Usage table source; the `0016` snapshot records the current source and its SQL changes only `admin`. ESLint `consistent-type-imports` reports on injected Nest imports also exist on the base.
+`repo:footprint` counts the migration snapshot metadata and the new `.e2e.mjs` file as code. Excluding migration metadata, the schema baseline and the lockfile, the whole Change is about 4,170 net lines of hand-written code and configuration and 4,280 of tests; this correction is about 200 and 610.
 
-The smoke harness was a throwaway script and is not in the repository. It created the role with `docker exec` where local setup uses `docker compose exec`.
+The end-to-end test covers: audit INSERT-only for `game_runtime`; setup, renew, disable and re-enable; refusal of an extra allowance-login grant; refusal to start when the ordinary login can read the audit, can write a receipt column or is a member of `game_migrate`; the ordinary entry having no Admin route; reads, zero and positive allowance, replay and both 409 codes; audit failure withholding figures and logging only step and code; browser save, lost-response retry with the same command ID, stale submit refusal, one request per submit and nothing for a signed-out visitor; a revoked session; shutdown. It fills the empty GitHub OAuth values with placeholders, without which the API does not start.
+
+ESLint reports on infra scripts (missing Node globals), on injected Nest imports (`consistent-type-imports`) and one unused constant in `launcher.test.mjs` exist on main.
+
+## Built-result review corrections
+
+Review of `d366255a5`: REVISE, retain the implementation. Awaiting focused confirmation.
+
+| Finding | Correction |
+| --- | --- |
+| ADM-BR-H01 (High): ordinary runtime login not verified at startup | The profile reader requires the `game_runtime` URL user; startup and setup run `runtime-login-check.ts` on that pool; the Admin entry requires `NODE_ENV=development`, which `api-start` sets |
+| M01: editable form over figures from before a failed refresh | Figures are labelled as old and no new change starts; an unconfirmed command can still be retried |
+| M02: profile rules differ between launcher and API; raw setup errors | Nil designation IDs and timestamps without seconds are now refused by both; setup prints only an error code for database failures and psql prints only the SQLSTATE. The reported uppercase-UUID gap did not exist: the API already refused it |
+| M03: unexpected failures not logged | The API logs the failed step and error code |
+| Spending contract still said no real role was provisioned | Names the local allowance login as the one exception |
+
+M04 (large-history reads) is under N03 below. M05 (two Drizzle type assertions) is left as it is. M06 is `pnpm test:admin:e2e`.
 
 ### Still to qualify
 
-- N03/M03: read timings and query plans on larger history, a consistent read during concurrent settlement, the 5 s transaction timeout.
-- N04: with native AuthN, grant expiry mid-request, session lost after commit, audit database failure, the four-request limit, drain and both pools closing.
-- N05: response-loss retry with the same ID, negative headroom, disabled, held and missing states, a live-shaped configuration.
-- N06: `pnpm dev:admin` and the `api-start` branch through the real launcher and Compose on a disposable checkout; the README's manual role recovery.
+- N03/M04: read timings and query plans on larger history, a consistent read during concurrent settlement, the 5 s transaction timeout.
+- N04: with native AuthN, grant expiry mid-request, session lost after commit, the four-request limit, drain with work in flight.
+- N05: negative headroom, disabled, held and missing states in the browser, a live-shaped configuration.
+- N06: the README's manual role recovery.
 - PostgreSQL 17.
 - Activation, a real local grant or migration, and paid execution each need their own owner authorization.
 
-## Built-result review handoff
+## Focused confirmation handoff
 
-Review `git diff b0dfa2623...change/administration-a`. Read first: `packages/commerce/usage/src/account-administration.ts`, `publishPolicyInTransaction` in `admin.ts`, `infra/development/admin-allowance-grants.sql`, `packages/domain/admin/src/{operations,accounts,access,allowance-login-check}.ts`, migration `0016`, `apps/api/src/{start-api,admin-dev-main}.ts` and `bootstrap/local-admin.ts`.
+Review `git diff 2a352ee3e..change/administration-a` (the correction after the merge of main). Read first: `packages/domain/admin/src/{runtime-login-check,local-profile,failures}.ts`, `apps/api/src/bootstrap/local-admin.ts`, `infra/development/{admin-setup,local-admin.e2e}.mjs`.
 
-Differences from the packet to judge:
+Standing differences from the packet:
 
 - Grants: `usage_lane.transport` added (design §8, the field has landed); `usage_operation.lane_id` removed because nothing reads it.
-- The login rights check moved into `@offscreen/admin` and is shared by setup and API startup.
 - `adminSchema` is exported beside `accessAudit` so the migration creates the schema.
 - The screen treats 503 `unavailable` on a change as unconfirmed, not as definitely unsaved.
 - `@offscreen/admin-web` uses `authn-web` only in tests; routes compose the owner scope.
-- Size is far above the estimate: about 60 source and config files and 4,000 net lines, plus 3,700 lines of tests, against 800–1400 estimated.
-
+- The `0016` snapshot also records the current Usage table source, which the `0015` snapshot missed; its SQL changes only `admin`.

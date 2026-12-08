@@ -19,7 +19,12 @@ import process from 'node:process';
 import { after, before, test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { disableAdmin, localDatabase, setupAdmin } from './admin-setup.mjs';
+import {
+  disableAdmin,
+  localDatabase,
+  safeMessage,
+  setupAdmin,
+} from './admin-setup.mjs';
 import {
   adminDatabaseUrl,
   assertScriptedPlayFunding,
@@ -1572,17 +1577,26 @@ test('setup refuses an admin login with anything missing or extra', async () => 
   );
 });
 
-test('setup needs the runtime login and the migrated audit table', async () => {
+test('setup stops on any problem with the ordinary API login', async () => {
   const dir = adminCheckout();
-  const check = (row) =>
+  const check = (problems) =>
     localDatabase(dir, {
-      connect: async () => ({
-        query: async () => ({ rows: [row] }),
-        end: async () => {},
-      }),
+      findRuntimeProblems: async () => problems,
     }).checkMigrated();
-  const good = { role: 'game_runtime', database: 'game', can_audit: true };
-  await check(good);
-  await assert.rejects(check({ ...good, can_audit: false }), /dev:migrate/);
-  await assert.rejects(check({ ...good, role: 'game_migrate' }), /expected/);
+  await check([]);
+  await assert.rejects(
+    check(['public.usage_admin_action can be written']),
+    /not as expected: public\.usage_admin_action can be written/,
+  );
+});
+
+test('setup never prints database errors, only their code', () => {
+  const query = new Error('Failed query: select ... params: a@example.test', {
+    cause: Object.assign(new Error('permission denied'), { code: '42501' }),
+  });
+  assert.equal(
+    safeMessage(query),
+    'a database, file or process step failed (42501)',
+  );
+  assert.equal(safeMessage(new Error('sign up first')), 'sign up first');
 });

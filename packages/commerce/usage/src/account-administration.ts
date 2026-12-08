@@ -502,6 +502,8 @@ export function createAccountAdministration(
     readonly environment: string;
     readonly grants: readonly AdministrationGrant[];
   },
+  /** Told about unexpected database or data failures, which the results do not describe. */
+  reportFailure: (step: string, error: unknown) => void = () => {},
 ) {
   const { environment, grants: parsed } = bindingSchema.parse(binding);
   const grants: readonly AdministrationGrant[] = Object.freeze(
@@ -560,7 +562,8 @@ export function createAccountAdministration(
           },
           { isolationLevel: 'repeatable read', accessMode: 'read only' },
         );
-      } catch {
+      } catch (error) {
+        reportFailure('usage-read', error);
         // Nothing was written, and partial totals must never be shown.
         return { status: 'unavailable' };
       }
@@ -576,7 +579,7 @@ export function createAccountAdministration(
       const { auditId, ...intent } = request;
       const requestDigest = canonicalDigest({ version: 1, ...intent });
 
-      return runTransaction<AllowanceReceipt>(db, async (tx) => {
+      const publish = async (tx: Tx) => {
         await setTransactionTimeout(tx);
         const now = await sampleNow(tx);
         const authorize = async (at: string) =>
@@ -650,10 +653,21 @@ export function createAccountAdministration(
           now: writeTime,
         });
         return {
-          status: 'applied',
+          status: 'applied' as const,
           actionId: request.commandId,
           resultRevision: revision.toString(),
         };
+      };
+
+      return runTransaction<AllowanceReceipt>(db, async (tx) => {
+        try {
+          return await publish(tx);
+        } catch (error) {
+          if (!(error instanceof Rollback)) {
+            reportFailure('allowance-write', error);
+          }
+          throw error;
+        }
       });
     },
   });

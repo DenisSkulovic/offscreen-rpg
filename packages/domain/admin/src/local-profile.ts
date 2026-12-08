@@ -2,7 +2,6 @@ import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import {
   adminGrantsSchema,
   environmentSchema,
-  lowercaseUuidSchema,
   userIdSchema,
   type AdminGrant,
 } from './schemas.js';
@@ -22,6 +21,10 @@ const KEYS = [
 ];
 const ADMIN_DATABASE_URL =
   /^postgresql:\/\/game_admin_allowance:[A-Za-z0-9_-]{43}@127\.0\.0\.1:([1-9][0-9]{3,4})\/game$/;
+
+/* The same rules as infra/development/config.mjs, which reads this file for the launcher. */
+const DESIGNATION_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** What the running API already knows; the file must agree with all of it. */
 export type ExpectedLocalAdmin = Readonly<{
@@ -66,19 +69,20 @@ function parseLines(text: string): Map<string, string> {
   return values;
 }
 
-/** The port of the ordinary database, which must be this checkout's loopback one. */
+/** The port of the ordinary database: this checkout's loopback one, as `game_runtime`. */
 function runtimeDatabasePort(databaseUrl: string): string {
   const url = URL.canParse(databaseUrl) ? new URL(databaseUrl) : undefined;
   if (
     !url ||
     !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    url.username !== 'game_runtime' ||
     url.hostname !== '127.0.0.1' ||
     url.pathname !== '/game' ||
     // Query parameters can redirect the driver to another server.
     url.search !== '' ||
     url.hash !== ''
   ) {
-    refuse('the API database is not the local game database');
+    refuse('the API database is not the local game database as game_runtime');
   }
   return url.port;
 }
@@ -101,7 +105,7 @@ export function parseLocalAdminProfile(
   const userId = value('ADMIN_USER_ID');
   if (!userIdSchema.safeParse(userId).success) refuse('bad user ID');
   const designationId = value('ADMIN_DESIGNATION_ID');
-  if (!lowercaseUuidSchema.safeParse(designationId).success) {
+  if (!DESIGNATION_ID.test(designationId)) {
     refuse('bad designation ID');
   }
   const databaseUrl = value('ADMIN_DATABASE_URL');

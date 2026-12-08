@@ -56,6 +56,11 @@ test('anything that does not match this checkout is refused, without echoing it'
   const wrong = [
     file({ ADMIN_PROJECT: 'offscreen-ffffffffffffffff' }),
     file({ ADMIN_DESIGNATION_ID: 'not-a-uuid' }),
+    // Refused by the launcher's reader too.
+    file({ ADMIN_DESIGNATION_ID: '00000000-0000-0000-0000-000000000000' }),
+    file({ ADMIN_DESIGNATION_ID: ID.toUpperCase() }),
+    file({ ADMIN_EXPIRES_AT: '2026-12-15T10:00Z' }),
+    file({ ADMIN_EXPIRES_AT: '2026-02-30T10:00:00Z' }),
     file({ ADMIN_EXPIRES_AT: '2026-12-15' }),
     file(
       otherUrl((url) => url.replace('game_admin_allowance', 'game_runtime')),
@@ -76,6 +81,17 @@ test('anything that does not match this checkout is refused, without echoing it'
       (error: Error) => !error.message.includes(PASSWORD),
     );
   }
+  assert.throws(
+    () =>
+      parseLocalAdminProfile(file(), {
+        ...expected,
+        runtimeDatabaseUrl: expected.runtimeDatabaseUrl.replace(
+          'game_runtime',
+          'game_migrate',
+        ),
+      }),
+    /game_runtime/,
+  );
   assert.throws(() =>
     parseLocalAdminProfile(file(), {
       ...expected,

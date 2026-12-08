@@ -25,12 +25,15 @@ export type AllowanceFormProps = {
   ownerTag: string;
   targetUserId: string;
   usage: ReadableAccountUsage;
+  /** False while a read is running or has failed: no new change may start then. */
+  figuresAreCurrent: boolean;
 };
 
 export function AllowanceForm({
   ownerTag,
   targetUserId,
   usage,
+  figuresAreCurrent,
 }: AllowanceFormProps) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('Local development allowance change');
@@ -73,7 +76,9 @@ export function AllowanceForm({
       ? undefined
       : BigInt(limit) - BigInt(settledMicrousd) - BigInt(heldMicrousd);
   const belowLiabilities = remaining !== undefined && remaining < 0n;
+  // An unconfirmed change can still be retried below: that command is already frozen.
   const canSubmit =
+    figuresAreCurrent &&
     !locked &&
     limit !== undefined &&
     reasonIsValid &&

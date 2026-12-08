@@ -22,6 +22,7 @@ import {
   type AdminDependencies,
 } from './accounts.js';
 import { writeAccessAudit } from './audit.js';
+import { inStep, reportThrown, type ReportFailure } from './failures.js';
 import {
   allowanceReceiptSchema,
   lowercaseUuidSchema,
@@ -90,6 +91,7 @@ async function setAllowance(
   dependencies: AdminDependencies,
   caller: AdminCaller,
   { targetUserId, commandId, ...change }: SetAllowanceCommand,
+  reportFailure: ReportFailure,
 ): Promise<AdminResult<AllowanceReceipt>> {
   const { db, accountAdministration, environment, access } = dependencies;
   const action = 'account.allowance.set';
@@ -100,7 +102,7 @@ async function setAllowance(
     return refused('invalid_request');
   }
   // Existence only: a write grant does not disclose the account's summary.
-  if (!(await readAdminAccount(db, targetUserId))) {
+  if (!(await inStep('account-lookup', readAdminAccount(db, targetUserId)))) {
     return refuseTarget(dependencies, caller, action, allowed.shell);
   }
 
@@ -131,8 +133,18 @@ async function setAllowance(
       commandId,
       auditId,
     });
-  } catch {
+  } catch (error) {
+    reportFailure('allowance-write', error);
     result = { status: 'commitUnknown' };
+  }
+  // Refusals a person can act on are not failures; these three are.
+  if (result.status === 'commitUnknown') {
+    reportFailure('allowance-write', { code: 'commit_unknown' });
+  } else if (
+    result.status === 'denied' &&
+    ['policy_integrity', 'transaction_failed'].includes(result.reason)
+  ) {
+    reportFailure('allowance-write', { code: result.reason });
   }
   const refusalAfter = await access.whyNoLongerAllowed(caller, permissions);
   if (
@@ -155,14 +167,16 @@ export function createAdminOperations({
   environment,
   grants,
   now = () => new Date(),
+  reportFailure = () => {},
 }: {
   db: AuthDatabase;
   accountAdministration: AccountAdministration;
   environment: string;
   grants: readonly AdminGrant[];
   now?: () => Date;
+  reportFailure?: ReportFailure;
 }) {
-  const access = createAccessRules(environment, grants, now);
+  const access = createAccessRules(environment, grants, now, reportFailure);
   const dependencies: AdminDependencies = {
     db,
     accountAdministration,
@@ -175,6 +189,7 @@ export function createAdminOperations({
   let stopped = false;
 
   function admit<T>(
+    operation: string,
     work: () => Promise<AdminResult<T>>,
   ): Promise<AdminResult<T>> {
     if (stopped || active.size >= MAX_ACTIVE_REQUESTS) {
@@ -182,7 +197,10 @@ export function createAdminOperations({
     }
     // A failure that reaches here happened before any change was attempted.
     const running: Promise<AdminResult<T>> = work()
-      .catch(() => refused('unavailable'))
+      .catch((error: unknown) => {
+        reportThrown(reportFailure, operation, error);
+        return refused('unavailable');
+      })
       .finally(() => active.delete(running));
     active.add(running);
     return running;
@@ -191,7 +209,7 @@ export function createAdminOperations({
   return Object.freeze({
     /** The caller's own actions; says nothing about any account. */
     me: (caller: AdminCaller) =>
-      admit<AdminMe>(async () => {
+      admit<AdminMe>('me', async () => {
         if (!access.findGrant(caller.actorId, ENTER_CONTROL)) {
           return refused('forbidden');
         }
@@ -205,13 +223,17 @@ export function createAdminOperations({
         return succeeded({ environment, actions: [...new Set(actions)] });
       }),
     listAccounts: (caller: AdminCaller) =>
-      admit(() => listAccounts(dependencies, caller)),
+      admit('list-accounts', () => listAccounts(dependencies, caller)),
     readAccount: (caller: AdminCaller, targetUserId: string) =>
-      admit(() => readAccount(dependencies, caller, targetUserId)),
+      admit('read-account', () =>
+        readAccount(dependencies, caller, targetUserId),
+      ),
     readUsage: (caller: AdminCaller, targetUserId: string) =>
-      admit(() => readUsage(dependencies, caller, targetUserId)),
+      admit('read-usage', () => readUsage(dependencies, caller, targetUserId)),
     setAllowance: (caller: AdminCaller, command: SetAllowanceCommand) =>
-      admit(() => setAllowance(dependencies, caller, command)),
+      admit('set-allowance', () =>
+        setAllowance(dependencies, caller, command, reportFailure),
+      ),
     /** For shutdown: refuse new requests, then await `settled()`. */
     stopAdmission(): void {
       stopped = true;

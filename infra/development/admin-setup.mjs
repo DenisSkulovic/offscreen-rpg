@@ -95,6 +95,8 @@ function containerPsql(root) {
         ...['-f', join(root, 'compose.yaml')],
         ...['exec', '-T', 'postgres', 'psql', '-X', '-q'],
         ...['--set=ON_ERROR_STOP=1', '-U', 'postgres', '-d', DATABASE],
+        // Errors print the SQLSTATE only, never the failing statement.
+        '--set=VERBOSITY=sqlstate',
         ...args,
       ],
       { input, stdio: ['pipe', 'ignore', 'inherit'] },
@@ -138,12 +140,28 @@ async function findUserIdWithAuthn(root, databaseUrl, email) {
   }
 }
 
-/** The same check the Admin API runs at startup, from the built Admin package. */
-async function compareWithAdminPackage(root, query, grantSql) {
-  const { compareAllowanceRights } = await import(
+/* The same two checks the Admin API runs at startup, from the built Admin package. */
+const adminPackage = (root) =>
+  import(
     pathToFileURL(join(root, 'packages/domain/admin/dist/src/index.js')).href
   );
+async function compareWithAdminPackage(root, query, grantSql) {
+  const { compareAllowanceRights } = await adminPackage(root);
   return compareAllowanceRights(query, grantSql);
+}
+async function findRuntimeProblemsWithAdminPackage(root, query) {
+  const { findRuntimeLoginProblems } = await adminPackage(root);
+  return findRuntimeLoginProblems(query);
+}
+
+/**
+ * Database errors can carry SQL, bound values and the email, so only the step and the
+ * error code are shown. Our own messages have neither a code nor a cause.
+ */
+export function safeMessage(error) {
+  const code = error.code ?? error.cause?.code;
+  if (code === undefined && error.cause === undefined) return error.message;
+  return `a database, file or process step failed (${/^\w{1,32}$/.test(code) ? code : 'no code'})`;
 }
 
 /**
@@ -156,6 +174,7 @@ export function localDatabase(root, io = {}) {
     connect = (url) => connectWithPg(root, url),
     findUserId = findUserIdWithAuthn,
     compareRights = compareWithAdminPackage,
+    findRuntimeProblems = findRuntimeProblemsWithAdminPackage,
   } = io;
   const runtimeUrl = () => readRole(root, 'api').DATABASE_URL;
   const query = async (url, text) => {
@@ -168,17 +187,14 @@ export function localDatabase(root, io = {}) {
   };
 
   return {
+    /** The audit table is there, and the ordinary API login is not more than it should be. */
     async checkMigrated() {
-      const [row] = await query(
-        runtimeUrl(),
-        `SELECT current_user AS role, current_database() AS database,
-           coalesce(has_table_privilege(to_regclass('admin.access_audit')::oid, 'INSERT'), false) AS can_audit`,
+      const problems = await findRuntimeProblems(root, (text) =>
+        query(runtimeUrl(), text),
       );
-      if (row.role !== 'game_runtime' || row.database !== DATABASE)
-        throw new Error('the API database login is not the expected one');
-      if (!row.can_audit)
+      if (problems.length > 0)
         throw new Error(
-          'the Admin audit table is missing; run: pnpm dev:migrate',
+          `the API database login is not as expected: ${problems.join('; ')}`,
         );
     },
 
@@ -246,7 +262,7 @@ if (invoked) {
       throw new Error('usage: admin-setup.mjs setup <email> | disable');
     }
   } catch (error) {
-    console.error(`dev admin: ${error.message}`);
+    console.error(`dev admin: ${safeMessage(error)}`);
     process.exit(1);
   }
 }

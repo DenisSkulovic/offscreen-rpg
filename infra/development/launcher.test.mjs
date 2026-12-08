@@ -536,7 +536,7 @@ test('with an active admin profile api-start runs the admin entry with the extra
     ]);
     assert.ok(admin.log.includes(`ADMIN-MAIN argv=${argv} `), admin.log);
     const keys = mainKeys(admin.log, 'ADMIN-MAIN');
-    for (const name of ['DATABASE_URL', 'ADMIN_DATABASE_URL'])
+    for (const name of ['DATABASE_URL', 'ADMIN_DATABASE_URL', 'NODE_ENV'])
       assert.ok(keys.has(name), name);
     for (const name of [...AMBIENT, 'MODELS_API_KEY', 'POSTGRES_PASSWORD'])
       assert.ok(!keys.has(name), name);

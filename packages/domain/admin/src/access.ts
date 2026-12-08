@@ -4,6 +4,7 @@ import {
   type AdminAction,
   type AdminGrant,
 } from './schemas.js';
+import type { ReportFailure } from './failures.js';
 
 /* Who may do what, and the answers given when they may not. */
 
@@ -62,6 +63,7 @@ export function createAccessRules(
   environment: string,
   grants: readonly AdminGrant[],
   now: () => Date,
+  reportFailure: ReportFailure = () => {},
 ) {
   environmentSchema.parse(environment);
   const trusted = adminGrantsSchema
@@ -94,11 +96,14 @@ export function createAccessRules(
       permissions: readonly Permission[],
     ): Promise<AdminRefusalCode | undefined> {
       let session: SessionCheck;
+      let failure: unknown;
       try {
         session = await caller.recheckSession();
-      } catch {
+      } catch (error) {
         session = 'unavailable';
+        failure = error;
       }
+      if (session === 'unavailable') reportFailure('session-check', failure);
       if (session === 'changed') return 'web_owner_changed';
       if (session === 'unauthenticated') return 'unauthenticated';
       if (session !== 'current') return 'unavailable';
