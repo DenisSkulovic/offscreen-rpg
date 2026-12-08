@@ -1172,6 +1172,70 @@ function playCheckout(transport, extras = {}) {
   return dir;
 }
 
+const addLine = (dir, name, line) =>
+  write(dir, name, `${readFileSync(join(dir, name), 'utf8')}${line}\n`);
+
+test('the inspection opt-in lines are accepted and reach only their own role', () => {
+  const dir = playCheckout('scripted');
+  assert.ok(!('DEV_INSPECTORS' in emitEnv(dir, 'api')));
+  assert.ok(!('OFFSCREEN_DEV_WORKBENCH' in emitEnv(dir, 'web')));
+
+  addLine(dir, '.env.api', 'DEV_INSPECTORS=user-one,user-two');
+  addLine(dir, '.env.web', 'OFFSCREEN_DEV_WORKBENCH=1');
+  const api = emitEnv(dir, 'api');
+  assert.equal(api.DEV_INSPECTORS, 'user-one,user-two');
+  assert.equal(api.OFFSCREEN_DEPLOYMENT, 'development-poc');
+  assert.equal(emitEnv(dir, 'web').OFFSCREEN_DEV_WORKBENCH, '1');
+  for (const role of ['api', 'web', 'worker', 'migrate']) {
+    const env = emitEnv(dir, role);
+    assert.ok(!('PREVIEW_REDIS_URL' in env), role);
+    assert.ok(!('PREVIEW_SUBSCRIBER_REDIS_URL' in env), role);
+    assert.equal('DEV_INSPECTORS' in env, role === 'api', role);
+    assert.equal('OFFSCREEN_DEV_WORKBENCH' in env, role === 'web', role);
+  }
+});
+
+test('an unknown, repeated or invalid opt-in line is refused without its value', () => {
+  const dir = playCheckout('scripted');
+  for (const [role, line, why] of [
+    ['web', 'OFFSCREEN_DEV_WORKBENCH=0', /must be 1/],
+    ['web', 'OFFSCREEN_DEV_WORKBENCH=true', /must be 1/],
+    ['web', 'OFFSCREEN_DEV_WORKBENCH=', /must not be empty/],
+    ['web', 'DEV_INSPECTORS=secret-id', /expected keys/],
+    [
+      'web',
+      'OFFSCREEN_DEV_WORKBENCH=1\nOFFSCREEN_DEV_WORKBENCH=1',
+      /repeat a key/,
+    ],
+    ['api', 'DEV_INSPECTORS=', /must not be empty/],
+    ['api', 'DEV_INSPECTORS=secret-id,', /comma-separated/],
+    ['api', 'DEV_INSPECTORS=secret-id,,other', /comma-separated/],
+    ['api', `DEV_INSPECTORS=${'x'.repeat(257)}`, /comma-separated/],
+    ['api', 'DEV_INSPECTORS=secret-id, other', /literal KEY=value/],
+    ['api', 'DEV_INSPECTORS=a\nDEV_INSPECTORS=b', /repeat a key/],
+    ['api', 'PREVIEW_SUBSCRIBER_REDIS_URL=secret-id', /expected keys/],
+    ['api', 'OFFSCREEN_DEV_WORKBENCH=1', /expected keys/],
+  ]) {
+    const name = `.env.${role}`;
+    const original = readFileSync(join(dir, name), 'utf8');
+    addLine(dir, name, line);
+    assert.throws(
+      () => emit(dir, role),
+      (error) =>
+        why.test(error.message) && !error.message.includes('secret-id'),
+      line,
+    );
+    write(dir, name, original);
+  }
+});
+
+test('an inspector list is refused until story play is configured', () => {
+  const dir = checkout();
+  setupHost(dir, options('4300', '4301', '15460'));
+  addLine(dir, '.env.api', 'DEV_INSPECTORS=user-one');
+  assert.throws(() => emit(dir, 'api'), /needs story play/);
+});
+
 const CONFIG_CLI = fileURLToPath(new URL('./config.mjs', import.meta.url));
 
 function configCli(dir, ...args) {
