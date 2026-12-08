@@ -1,6 +1,6 @@
 # DEV-02C | Remove redundant ESLint web restriction blocks
 
-Compact direct Change, commissioned by the owner on 2026-12-08. **Implemented — acceptance pending** (branch pushed for ChatGPT review; not merged to `main`).
+Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `a433cf550c2aa72300c9cd250ee287959c4ecef3` independently accepted by ChatGPT on 2026-12-08. Squash-joined to `main` at `<JOIN_SHA>` (candidate a433cf550).
 
 ## Outcome
 
@@ -12,10 +12,6 @@ Remove two duplicate `no-restricted-imports` blocks in `eslint.config.mjs` that 
 | --- | --- |
 | Integration target | `main` `bbcfb8333` (post DEV-02B join) |
 | Branch | `change/DEV-02C-eslint-dedup` |
-
-## Scope
-
-- `eslint.config.mjs` only, plus this packet.
 
 ## Proof
 
