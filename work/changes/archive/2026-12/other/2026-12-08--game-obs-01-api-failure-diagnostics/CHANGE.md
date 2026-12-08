@@ -1,6 +1,6 @@
 # GAME-OBS-01 | Structured API failure diagnostics
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change. Independent review ACCEPT of `18566a1829dc13285c5f578aa2ec7e9c566b01f8`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, joined to `main` at `a6179dd42`. Independent review ACCEPT of `18566a1829dc13285c5f578aa2ec7e9c566b01f8`.
 
 ## Authority
 
