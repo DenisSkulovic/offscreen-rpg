@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import {
   buildLiveBootstrapCommands,
+  buildResumeLaneCommand,
   evidenceDigest,
   manifestDigest,
   manifestOperatorAuthority,
@@ -73,6 +74,17 @@ test('live bootstrap manifest stays stable for fixed command ids', () => {
     commandDigests: digests,
   });
   assert.equal(first, second);
+});
+
+test('resume_lane command includes live transport and expected revision', () => {
+  const command = buildResumeLaneCommand({
+    commandId: '77777777-7777-4777-8777-777777777777',
+    laneId: '11111111-1111-4111-8111-111111111111',
+    expectedRevision: '2',
+  });
+  assert.equal(command.kind, 'resume_lane');
+  assert.equal(command.transport, 'live');
+  assert.equal(command.expectedRevision, '2');
 });
 
 test('manifest authority allows only approved digests', async () => {

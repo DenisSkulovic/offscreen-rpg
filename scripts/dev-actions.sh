@@ -275,7 +275,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|mission-digest|worker> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
 
 run_dev_apps() {
   pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
@@ -415,6 +415,21 @@ case "$action" in
         pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
         load_role migrate
         exec node "$ROOT/infra/development/provision-live.mjs" "$1" ;;
+      activate-live-lane)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh play activate-live-lane"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "live lane activation requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
+        load_role migrate
+        exec node "$ROOT/infra/development/activate-live-lane.mjs" ;;
+      grant-mission-permission)
+        [ "$#" -ge 1 ] || refuse "usage: dev.sh play grant-mission-permission <begin|diagnostic|continuation> ... [--expires <iso>]"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
+        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
+          || refuse "spending permission requires live transport"
+        pnpm exec turbo run build --filter='@offscreen/story-play'
+        exec node "$ROOT/infra/development/grant-mission-permission.mjs" "$@" ;;
       mission-digest)
         [ "$#" -ge 1 ] || refuse "usage: dev.sh play mission-digest <begin|diagnostic|continuation> ..."
         pnpm exec turbo run build --filter='@offscreen/story-play' >/dev/null
@@ -436,7 +451,7 @@ case "$action" in
         ) &
         cd "$ROOT/apps/worker"
         exec node dist/main.js ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|mission-digest ...|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|grant-mission-permission ...|mission-digest ...|worker>" ;;
     esac ;;
   api)
     arity 0 "$@"

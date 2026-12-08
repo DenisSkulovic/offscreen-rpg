@@ -131,10 +131,13 @@ pnpm dev:play prepare <worker-health-port> live
 pnpm dev:play provision-live <your-account-email>
 # Approves a printed configuration digest (or set OFFSCREEN_LIVE_BOOT_APPROVE=<digest>).
 # Writes .env.play.authorization.json with sponsorship only (lane stays disabled; zero allowance).
-# Spending permission is separate: add spendingPermission to that file after computing digests:
+pnpm dev:play activate-live-lane
+# Approves a printed activation digest (or set OFFSCREEN_LIVE_ACTIVATE_APPROVE=<digest>).
+# Enables the live lane via protected resume_lane; does not grant allowance or spending permission.
 pnpm dev:play mission-digest begin <launch-selection.json>
-pnpm dev:play mission-digest diagnostic <story-id> <decision-command.json>
-pnpm dev:play mission-digest continuation <story-id> <decision-command.json>
+pnpm dev:play grant-mission-permission begin <launch-selection.json> [--expires <iso-utc>]
+# Approves on screen (or set OFFSCREEN_LIVE_PERMISSION_APPROVE=1 for non-interactive qualification).
+# Diagnostic and continuation: same grant command with mission-digest inputs for that kind.
 pnpm dev
 ```
 
@@ -145,6 +148,7 @@ pnpm dev
 | `.env.play.provider` | `0600` | `MODELS_API_KEY` for the live Worker only |
 | `.env.play.authorization.json` | `0600` | Local sponsorship and optional single-mission spending permission |
 | `.env.play.live-bootstrap.json` | `0600` | Operator bootstrap receipt with stable command IDs (not spending authority) |
+| `.env.play.live-activation.json` | `0600` | Approved `resume_lane` command receipt (not spending authority) |
 
 An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically. Add one line `MODELS_TRANSPORT=scripted` (or `live`) by hand and keep every generated key unchanged.
 
@@ -152,6 +156,8 @@ An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically
 - `prepare` also grants the Usage custody privileges in `infra/development/usage-custody-grants.sql` to `game_runtime` in this local database only. The shipped role and migration contract does not grant them. Rerun it after recreating the database.
 - `pnpm dev:play fund <email>` is synthetic-only and refuses in live mode (including before any database connection). Funding is off until `fund` names a user. It sponsors that one account with synthetic allowance and records it in `.env.play.funding`. An unfunded player is refused with "This could not be started. Nothing was sent twice." Live mode refuses if `.env.play.funding` exists.
 - `pnpm dev:play provision-live <email>` is live-only, uses the migrator role once, creates a disabled live lane and one real payer with zero sponsored-lifetime allowance, and writes sponsorship into `.env.play.authorization.json`. It never resumes the lane, never issues spending permission, and never prints credentials. Interrupted runs replay the same command IDs from `.env.play.live-bootstrap.json`.
+- `pnpm dev:play activate-live-lane` runs protected `resume_lane` with the current lane revision and live transport from the bootstrap receipt. It requires digest approval and writes `.env.play.live-activation.json`.
+- `pnpm dev:play grant-mission-permission` computes the selection digest from compiled Story Play exports, displays mission bounds and expiry, requires explicit confirmation, and writes a single `spendingPermission` into `.env.play.authorization.json` without granting account allowance.
 - The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
 - If the database is recreated, delete `.env.play.funding`.
 

@@ -91,6 +91,8 @@ const PLAY_ROUTE_FILE = '.env.play.route.json';
 export const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
 const PLAY_LIVE_BOOTSTRAP_FILE = '.env.play.live-bootstrap.json';
 export { PLAY_LIVE_BOOTSTRAP_FILE as PLAY_LIVE_BOOTSTRAP_RECEIPT_FILE };
+const PLAY_LIVE_ACTIVATION_FILE = '.env.play.live-activation.json';
+export { PLAY_LIVE_ACTIVATION_FILE as PLAY_LIVE_ACTIVATION_RECEIPT_FILE };
 const PLAY_PROVIDER_FILE = '.env.play.provider';
 const PLAY_PROVIDER_KEYS = ['MODELS_API_KEY'];
 const LIVE_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -508,6 +510,28 @@ export function writeLiveBootstrapReceipt(root, receipt) {
 export function writePlayLiveAuthorization(root, authorization) {
   const path = join(root, PLAY_AUTHORIZATION_FILE);
   const text = `${JSON.stringify(authorization, null, 2)}\n`;
+  if (!exists(path)) writeExclusive(path, text, 0o600);
+  else writeFileSync(path, text);
+}
+
+export function readPlayLiveAuthorization(root) {
+  const authorization = readPlayAuthorization(root, 'live');
+  if (authorization === undefined) {
+    throw new Error(`${PLAY_AUTHORIZATION_FILE} is missing; run provision-live first`);
+  }
+  return authorization;
+}
+
+export function readLiveActivationReceipt(root) {
+  const path = join(root, PLAY_LIVE_ACTIVATION_FILE);
+  if (!exists(path)) return undefined;
+  const text = readPrivateFile(path, PLAY_LIVE_ACTIVATION_FILE);
+  return JSON.parse(text);
+}
+
+export function writeLiveActivationReceipt(root, receipt) {
+  const path = join(root, PLAY_LIVE_ACTIVATION_FILE);
+  const text = `${JSON.stringify(receipt, null, 2)}\n`;
   if (!exists(path)) writeExclusive(path, text, 0o600);
   else writeFileSync(path, text);
 }
