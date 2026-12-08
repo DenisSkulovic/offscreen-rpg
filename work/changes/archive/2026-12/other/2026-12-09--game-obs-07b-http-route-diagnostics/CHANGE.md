@@ -1,6 +1,6 @@
 # GAME-OBS-07B | Route-level HTTP diagnostics and recent API errors
 
-**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main`. Review ACCEPT of `69c656940aac41c728447104751fd36e39436f0c`.
+**State: DONE AT SOURCE SCOPE.** Compact direct Change, squash-joined to `main` at `87af6ccd2`. Review ACCEPT of `69c656940aac41c728447104751fd36e39436f0c`.
 
 ## Authority
 
