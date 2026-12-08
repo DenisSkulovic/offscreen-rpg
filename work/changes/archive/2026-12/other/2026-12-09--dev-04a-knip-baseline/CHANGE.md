@@ -1,6 +1,6 @@
 # DEV-04A | Install Knip and record the initial dead-code baseline
 
-Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `bf8657798cd6e50771a11ee75326dbae47657892` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `JOIN_SHA` (candidate bf8657798).
+Compact direct Change, commissioned by the owner on 2026-12-08. **Done at source scope.** Candidate `bf8657798cd6e50771a11ee75326dbae47657892` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `8cbcbb280` (candidate bf8657798).
 
 ## Outcome
 
