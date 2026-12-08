@@ -1,4 +1,6 @@
 # Change archive | 2026-12
+- [DEV-04B](other/2026-12-09--dev-04b-knip-entrypoints/CHANGE.md) — Done at source scope (2026-12-09); root `knip.json` for nonstandard entrypoints and design exclusions; candidate ACCEPT `165e0b9c`; residual committee specimen unlisted-deps preserved; no further Knip tuning.
+- [DEV-04A](other/2026-12-09--dev-04a-knip-baseline/CHANGE.md) — Done at source scope (2026-12-09); Knip `6.53.0` and initial dead-code baseline; candidate ACCEPT `bf8657798`; no `knip.json` or lockfile dependency-age exclude.
 - [DEV-03A](other/2026-12-08--dev-03a-deps-blacklist-retirement/CHANGE.md) — Done at source scope (2026-12-08); retired dependency-cruiser `retired-identity` blacklist; candidate ACCEPT `d6764df99`; `no-unresolvable` unchanged at `error`.
 - [DEV-02C](other/2026-12-08--dev-02c-eslint-dedup/CHANGE.md) — Done at source scope (2026-12-08); removed duplicate ESLint web restriction blocks; candidate ACCEPT `a433cf550`; `pnpm lint:web` PASS.
 - [DEV-02B](other/2026-12-08--dev-02b-eslint-web-globs/CHANGE.md) — Done at source scope (2026-12-08); wildcard `packages/web/*` ESLint globs; candidate ACCEPT `ba140774`; `pnpm lint:web` PASS.

@@ -1,3 +1,68 @@
+# DWB-E3-01 | Independent readiness receipts
+
+**Current disposition: READY** at `25766f59479945d956c98a2ad75d5c2e34252909` (pass 02, 2026-12-09); H01/H02/M01 resolved. Commission remains separate. Original receipts below preserved unchanged.
+
+---
+
+# DWB-E3-01 | Independent corrective readiness, pass 02
+
+**Verdict: READY.** Critical 0; High 0; Medium 0 remaining within the corrective scope. H01, H02 and M01 resolved. Release for immediate implementation commission; readiness is not itself commission, activation, deployment or spending permission.
+
+## Identity and evidence
+
+- Repository: `DenisSkulovic/offscreen-rpg`; integration branch `main`; published HEAD and corrected candidate `25766f59479945d956c98a2ad75d5c2e34252909`, `docs(workbench): correct E3 readiness browser and worker boundaries`.
+- Original reviewed candidate `5b39a1383584b4f1b11078e1353c942eaa5d068d`; refreshed packet source baseline `009a4b7d8a4cb6b62b72cda2b0c65c595b70767c`. Date 2026-12-09. Independent read-only reviewer.
+- Corrective commit changes seven planning files: story-workbench group README and E3 CHANGE/TASKS/PROOF, W6-10 PROOF and W6-11 TASKS/PROOF. Compare with original candidate: seven commits ahead, with the original pass-01 receipt among the affected records. No affected harness/launcher source change in that comparison.
+- Candidate blobs: E3 CHANGE `ff182a5753e578a455f90c4d880b1a7670984928`, PROOF `ef35c49355445cff7c917229fd12d71d3ec02ebc`; W6-10 PROOF `713ec1e36666d87cf7ea85b671669da5c0f1a0cf`; W6-11 PROOF `6064f2a7c558731bef0ce7e794f4f34dde05cc10`.
+- Read current root instructions, ChatGPT adapter, review rules, architecture/readiness route, worksheet, persisted pass 01, actual corrective diff and affected current packet/proof records. W6-11 CHANGE explicitly COMMISSIONED for fixture/test authorship; E3 commission remains separate. No reopened design or repeated framework specimen.
+
+## Corrective findings
+
+| ID | Prior severity | Disposition | Evidence |
+| --- | --- | --- | --- |
+| H01 | High | RESOLVED in plan | W6-11 T01/T04 owns one existing harness, profile-specific entry/transport, real predeclared synthetic inspector users and funding, explicit TLS and teardown, ordinary release and positive local controls, N03/G03 shared receipt. |
+| H02 | High | RESOLVED in plan | T05 explicitly unsets all three inherited inspection/preview keys before Worker role load; no preview projection; public and internal launcher witnesses assigned. |
+| M01 | Medium | RESOLVED | T02 filter now names `@offscreen/story-workbench-web`; actual manifest declares `test: vitest run`. |
+
+H01: `apps/web/e2e/support/stack.ts` currently builds/starts `main.js`, Next production and HTTP gateway, owns process and DB teardown; `producer-env.ts::serviceEnvs` builds explicit child env with guard preload and ordinary host alias. `next.config.ts` requires HTTPS loopback for development rewrite. `infra/development/host-identity.mjs::{setupIdentity,validateIdentity,derivedEnv,waitForApi}` supplies private leaf identity, separate role key/trust projection and bounded verified HTTPS readiness. The selected temporary directory/namespace is compatible with those helpers. Adapt void-success `waitForApi` to the existing boolean `ManagedProcess.ready` contract without weakening error handling. `fixtures/auth.ts::createSessions` already saves real generated users and mints cookies for the browser origin; `support/funding.ts::fundUser` claims preset account IDs with existing Usage operator commands. Split createUser/signInKnown, use actual TestUser.userId, fund exactly once before API startup and close the fixture DB. The new private state fields, global profile validation, build filter and profile-specific specs are explicit T01/T04 responsibilities. Preserve ordinary callers, guard preload and no provider keys, never use real owner state or production test hooks. `deployment-gating.spec.ts` currently treats timeout as a positive control on main.js; correction replaces that with successful local dev-main readiness and cleanup, then tests fixed release preflight refusal with either forbidden key including empty under forged development-poc. The API test is separately responsible for pre-import/no-connect witness. Release artifact absence still requires N01/N02. `access.spec.ts` positive fixmes are enabled only for actual metadata/embedded coverage; sensitive exact bodies, expense, revisions, preview and real revocation are not claimed from route fault simulation. W6-10 G02 native authority and audit witnesses remain mandatory. No second stack implementation.
+
+H02: `scripts/dev-actions.sh::run_worker` presently loads role without clearing ambient values. `infra/development/config.mjs::playWorker` projects no preview authorization. `apps/worker/src/config/env.schema.ts` accepts inspector and preview publisher configuration in development-poc; T05 now prescribes explicit unset of `DEV_INSPECTORS`, `PREVIEW_REDIS_URL`, `PREVIEW_SUBSCRIBER_REDIS_URL` before role load, no projection from API role, no change to Worker source or capture. `infra/development/launcher.test.mjs::{withPlayWorker,appRun,mainKeys}` provides existing process key witnesses. Test both public clean re-exec and hostile internal action in owned fixture; no secret values in receipts; retain role keys, normal API/Web scrub and Admin isolation. Update existing API launcher stub to match planned dev-main entry as part of T05's existing launcher test adaptation. P03 explicitly consumes these witnesses. Preview stays held.
+
+M01: `packages/web/story-workbench/package.json` name and test script inspected. Correct `pnpm --filter @offscreen/story-workbench-web test` in T02, no further action.
+
+## Review dimensions
+
+| Gate | Result | Diagnostic |
+| --- | --- | --- |
+| G0 | PASS | Exact published candidate and ratified authority; local custody unobserved, guard before dispatch. |
+| G1 | PASS | Former H01/H02 source and caller omissions are mapped to actual symbols. Focused scope, not a new complete caller inventory. |
+| G2 | PASS (reused) | No design change; original defense and pass-01 compatibility evidence retained. |
+| G3 | PASS | Corrected T02/T03/T04/T05 and W6-11 T01/T04 are sufficiently determined for execution. |
+| G4 | PASS | First dispatch T01, T02 behavior and T04 core after commission and custody check; W6-11 already commissioned fixture authorship proceeds under one custodian. |
+| G5 | PASS | One harness owner, one sequential disposable stack at a time; T03 consumes T01/T02, T05 consumes T04; no unrelated W6-10 wait. |
+| G6 | PASS for proof assignment | P03, N03, W6-10 G02/G03 and W6-11 G02 aligned; actual proof NOT RUN. |
+| G7 | PASS (reused/affected delta checked) | No new Change/harness or duplicate run; revised test estimate +220–450 lines, shared work counted once; existing measured footprint and archival obligation retained. |
+
+## Dispatch and proof ownership
+
+| Task | Owner / dependency | Release |
+| --- | --- | --- |
+| E3 T01 | UI manifest/lock custodian | After commission, parallel |
+| E3 T02 state | Workbench shared-view custody; T01 for final layout | After commission, parallel |
+| E3 T04 core | API/INFRA custody; preflight negative in API tests | After commission, parallel |
+| E3 T03 | T01/T02 exports; W6-11 owns browser specs | Dependency-gated source |
+| E3 T05 | T04 entry names; DEV launcher/config custody | Dependency-gated source |
+| W6-11 T01/T04 | Existing commissioned harness/spec custodian; E3 parent coordinates one joint N03/G02 receipt | Independent fixture authorship; execution after producer postconditions |
+| W6-10 T05/T07 | Actual typed heartbeat, replay/queued authorization and audit | Existing authorized construction proceeds independently; proof before activation |
+
+First implementation action: record READY and owner commission in existing front doors; verify actual local branch/worktree/dirty paths and shared-write custody; dispatch first source wave on `implementation/story-workbench` / `change/dwb-e3-01-embedded-workbench` under repository Git rules. No repeated architecture defense or full readiness review. Existing W6-10 scope remains independent. Actual sensitive-detail, exact-body and preview holds stay with their owning proofs; no preview publisher/subscriber grants, real owner data, paid provider calls or deployment.
+
+Replaced code, placement, readability, documentation and archive obligations remain as pass 01; corrected footprint estimate and native proof priorities are appropriate. No material regression identified in affected diff and source seams. Ordinary source baseline and local development entry are intentionally distinct; ordinary browser control is not proof of final shipped image. No new material design decision or deferred finding identified in this corrective scope.
+
+Evidence limits: GitHub source inspection only. No local worktree, dirty files or resource state inspected. No tests, builds, Docker image inspection, provider call or native application/browser qualification performed. All P01-P03/N01-N03 and relevant W6-10/W6-11 execution evidence remains NOT RUN here. No claim of whole-repository regression audit. Independent reviewer has read-only GitHub access. Persistence artifact delivered for local custodian to preserve pass 01 and record pass 02 in existing READINESS.md and reconcile current standing; no remote write or publication performed.
+
+---
+
 # DWB-E3-01 | Independent packet readiness, pass 01
 
 **Verdict: PLANNER-BLOCKED (affected scope only).** Critical 0; High 2; Medium 1; Low 0. Ratified architecture remains closed. No implementation commission, deployment, preview activation or supplier spend authorized by this receipt.
