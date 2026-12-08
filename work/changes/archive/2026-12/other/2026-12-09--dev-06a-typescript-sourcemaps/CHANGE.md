@@ -1,6 +1,6 @@
 # DEV-06A | Node TypeScript source maps and API image stripping
 
-Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `d7cf7e6ea85e03b87e433b621904d3c4836be161` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `JOIN_SHA` (candidate `d7cf7e6ea`).
+Compact direct Change, commissioned by the owner on 2026-12-09. **Done at source scope.** Candidate `d7cf7e6ea85e03b87e433b621904d3c4836be161` independently accepted by ChatGPT on 2026-12-09. Squash-joined to `main` at `d3b36b86f` (candidate `d7cf7e6ea`).
 
 ## Outcome
 
