@@ -1,6 +1,6 @@
 # DEV-07C-1 | ESLint Node runtime globals (correction)
 
-**State: candidate ready for ChatGPT review.** Compact direct Change on `change/DEV-07C-1-eslint-node-globals`. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-1-node-globals`. Prior candidate `54beed53a` retained `globals` and Node ESM/CommonJS `languageOptions`; this correction removes the rejected `no-redeclare` `builtinGlobals: false` overrides, drops redundant legacy `/* global */` comments, and fixes `qualify.mjs` environment (Node runner plus browser-only globals for in-page helpers).
+Compact direct Change, commissioned as a correction on `change/DEV-07C-1-eslint-node-globals`. **Done at source scope.** Candidate `cda559be15219f21a1e422c107325b1335742065` independently accepted by ChatGPT on 2026-12-09. Prior candidate `54beed53a` retained `globals` and Node ESM/CommonJS `languageOptions`; this correction removes the rejected `no-redeclare` `builtinGlobals: false` overrides, drops redundant legacy `/* global */` comments, and fixes `qualify.mjs` environment (Node runner plus browser-only globals for in-page helpers).
 
 ## Outcome
 
@@ -45,4 +45,3 @@ NOT RUN: full root `pnpm lint` clean baseline (pre-existing TypeScript and quali
 - `work/designs/open/grafana-observability/specimens/d2-http/fixture/run.mjs`
 - `work/designs/open/grafana-observability/specimens/d2-http/fixture/scan.mjs`
 - `work/designs/open/grafana-observability/specimens/d2-http/fixture/summ.mjs`
-- `work/changes/open/monorepo-engineering/dev-07c-1-eslint-node-globals/CHANGE.md`
