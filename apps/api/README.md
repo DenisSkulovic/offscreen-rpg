@@ -65,7 +65,8 @@ Held or synthetic capabilities (synthetic funding, unfunded writer routes, missi
 3. Add the HTTP method on the appropriate controller; keep `stories/home` registered before `stories/:storyId`.
 4. Bind dependencies through the feature module: operation tables in `<capability>.providers.ts`, runtime bags from `bootstrap/` or `createApp({ story })`.
 5. Apply `AuthGuard`, `OwnerTagGuard` (or query-tag variant for SSE) and `VALIDATE` / `VALIDATE_SEMANTIC` as siblings do — see `quotes.controller.ts` and `collections.controller.ts`.
-6. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`).
+6. Add its method and route template to `ROUTES` in `bootstrap/request-outcome.ts`, to the two lists in the development Collector (`infra/platform/observability/dev/collector.yaml`) and to `test/request-route.test.mjs`. A route left out still works; its metrics and request logs just carry no route.
+7. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`).
 
 ## Running and testing
 

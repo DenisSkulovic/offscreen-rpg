@@ -12,6 +12,72 @@ const METHODS = new Set([
   'OPTIONS',
 ]);
 
+/**
+ * The route templates telemetry may name, by method. Not a routing table: it changes nothing
+ * about what the API serves. A route missing here is only reported without a name. The
+ * Collector admits the same pairs (`infra/platform/observability/dev/collector.yaml`).
+ */
+const ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
+  GET: new Set([
+    '/healthz/live',
+    '/healthz/ready',
+    '/api/me',
+    '/api/auth/callback/github',
+    '/api/admin/me',
+    '/api/admin/accounts',
+    '/api/admin/accounts/:userId',
+    '/api/admin/accounts/:userId/usage',
+    '/api/collections',
+    '/api/collections/:collectionId/editions/:edition/documents',
+    '/api/collections/:collectionId/editions/:edition/documents/:documentId',
+    '/api/dev/capabilities',
+    '/api/dev/stories/:storyId/events',
+    '/api/dev/stories/:storyId/workbench',
+    '/api/dev/stories/:storyId/attempts/:attemptId/events',
+    '/api/storyteller/profiles',
+    '/api/creative-settings/options',
+    '/api/starter/templates',
+    '/api/starter/experiences',
+    '/api/stories/home',
+    '/api/stories',
+    '/api/stories/:storyId/archive',
+    '/api/stories/:storyId/archive/:publicationId/documents/:documentId',
+    '/api/stories/:storyId/archive/:publicationId/documents/:documentId/history',
+    '/api/stories/launches/:launchId',
+    '/api/stories/:storyId',
+    '/api/stories/:storyId/operations/:operationId',
+    '/api/stories/:storyId/publications',
+    '/api/stories/:storyId/publications/:sequence',
+    '/api/stories/:storyId/events',
+  ]),
+  POST: new Set([
+    '/api/auth/sign-in/social',
+    '/api/auth/sign-out',
+    '/api/stories/launch-quotes',
+    '/api/stories/:storyId/quotes',
+  ]),
+  PUT: new Set([
+    '/api/admin/accounts/:userId/usage/allowance/:commandId',
+    '/api/stories/launches/:launchId',
+    '/api/stories/:storyId/decisions/:operationId',
+    '/api/stories/:storyId/opening-start/:operationId',
+    '/api/stories/:storyId/retries/:operationId',
+  ]),
+};
+
+/**
+ * The template of the route Express matched, if it is a listed one for this method. Read it
+ * when the response ends: nothing is matched yet when the middleware runs. It is never built
+ * from the URL. A match does not mean the controller ran.
+ */
+export function knownRoute(req: IncomingMessage): string | undefined {
+  const { route } = req as { route?: { path?: unknown } };
+  const path = route?.path;
+  return typeof path === 'string' && ROUTES[req.method ?? '']?.has(path)
+    ? path
+    : undefined;
+}
+
 /** The method if it is one of the known ones; each signal names the rest its own way. */
 export const knownMethod = (req: IncomingMessage) =>
   METHODS.has(req.method ?? '') ? req.method : undefined;

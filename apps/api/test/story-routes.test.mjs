@@ -237,7 +237,9 @@ test('a failed start writes one fixed warning and nothing from the error', async
     Object.keys(lines.find((line) => line.msg === 'request completed'))
       .filter(
         (key) =>
-          !['requestId', 'responseTime', 'method', 'status'].includes(key),
+          !['requestId', 'responseTime', 'method', 'status', 'route'].includes(
+            key,
+          ),
       )
       .sort(),
   );
