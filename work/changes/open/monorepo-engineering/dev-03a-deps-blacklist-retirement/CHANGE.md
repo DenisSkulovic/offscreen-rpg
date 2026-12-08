@@ -30,11 +30,11 @@ Remove the redundant `retired-identity` rule and its `RETIRED_WORKSPACES` / `RET
 
 | Check | Result |
 | --- | --- |
-| `node -e "require('./.dependency-cruiser.cjs')"` | Recorded on branch |
-| `no-unresolvable` for `^@offscreen/` still `error` | Recorded on branch |
-| Temporary fixture: `@offscreen/nosuch-package` import | Recorded on branch |
-| Temporary fixture: `@offscreen/db/schema` import | Recorded on branch |
-| `pnpm lint:deps` on current graph (post-build) | Recorded on branch |
+| `node -e "require('./.dependency-cruiser.cjs')"` | PASS |
+| `no-unresolvable` for `^@offscreen/` still `error`; `retired-identity` absent | PASS |
+| Temporary fixture: `import '@offscreen/application'` | PASS — `no-unresolvable`, exit 1 |
+| Temporary fixture: `import '@offscreen/db/schema'` | PASS — `no-unresolvable`, exit 1 |
+| `pnpm lint:deps` after `pnpm build` | PASS — 0 errors, 32 warnings (inherited `no-cross-package-relative` / `no-cycle` / `schemas-pure`; unchanged baseline, not repaired here) |
 
 NOT RUN: CI, rule-severity changes, application source edits, unrelated graph repairs.
 
