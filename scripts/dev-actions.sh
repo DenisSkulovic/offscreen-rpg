@@ -392,12 +392,6 @@ observability_scratch_remove() {
 }
 
 # Runs in a condition context (no errexit): every step returns explicitly.
-observability_capture_fail() {
-  OBS_CAPTURE_REASON="$1"
-  return 1
-}
-
-# Runs in a condition context (no errexit): every step returns explicitly.
 observability_capture() {
   local file port dir entries=() want found entry expected=() capture_status=0
   OBS_CAPTURE_REASON=''
@@ -405,23 +399,27 @@ observability_capture() {
   file="$OBS_SCRATCH/projection"
   (umask 077; : >"$file") || return 1
   # dev.sh re-scrubs the environment. The child writes to a file capped at 16 KiB, never to a pipe.
-  set +e
+  exec 3>&2
+  exec 2>/dev/null
+  capture_status=0
   (
     umask 077
     ulimit -f 16
     exec timeout --signal=TERM --kill-after=1s 9s bash "$ROOT/scripts/dev.sh" observability-client
-  ) </dev/null >"$file" 2>/dev/null
-  capture_status=$?
-  set -e
+  ) </dev/null >"$file" 2>/dev/null || capture_status=$?
+  exec 2>&3
+  exec 3>&-
   if [ "$capture_status" -ne 0 ]; then
     case "$capture_status" in
-      124|143) observability_capture_fail 'projection timed out' && return 1 ;;
-      137) observability_capture_fail 'projection force-terminated' && return 1 ;;
-      *) observability_capture_fail 'projection child failed' && return 1 ;;
+      124) OBS_CAPTURE_REASON='projection timed out' ;;
+      137) OBS_CAPTURE_REASON='projection force-terminated' ;;
+      143) OBS_CAPTURE_REASON='projection terminated' ;;
+      *) OBS_CAPTURE_REASON='projection child failed' ;;
     esac
+    return 1
   fi
   port="$(load_role observabilityPorts && printf '%s' "$OTLP_PORT")" 2>/dev/null \
-    || { observability_capture_fail 'invalid projection'; return 1; }
+    || { OBS_CAPTURE_REASON='invalid projection'; return 1; }
   dir="$ROOT/.offscreen-dev-runtime/observability"
   expected=(
     OTEL_SDK_DISABLED=false
@@ -432,16 +430,16 @@ observability_capture() {
     "OTEL_EXPORTER_OTLP_CLIENT_KEY=$dir/client.key"
   )
   mapfile -d '' -t entries <"$file" || {
-    observability_capture_fail 'invalid projection'
+    OBS_CAPTURE_REASON='invalid projection'
     return 1
   }
   [ "${#entries[@]}" -eq 7 ] && [ "${entries[6]}" = OFFSCREEN_CONFIG_OK ] || {
-    observability_capture_fail 'invalid projection'
+    OBS_CAPTURE_REASON='invalid projection'
     return 1
   }
   # Byte equality rejects an unterminated last field.
   printf '%s\0' "${entries[@]}" | cmp -s - "$file" || {
-    observability_capture_fail 'invalid projection'
+    OBS_CAPTURE_REASON='invalid projection'
     return 1
   }
   unset 'entries[6]'
@@ -450,7 +448,7 @@ observability_capture() {
     found=0
     for entry in "${entries[@]}"; do [ "$entry" != "$want" ] || found=$((found + 1)); done
     [ "$found" -eq 1 ] || {
-      observability_capture_fail 'invalid projection'
+      OBS_CAPTURE_REASON='invalid projection'
       return 1
     }
   done
