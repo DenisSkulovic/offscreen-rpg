@@ -14,6 +14,10 @@
   - [round 2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-EVIDENCE.md)
 - Original deferral: AGT-D01 E1 §8 and CTX-D01 E1 §6 at `cc7200fd7`.
 
+## Local paid activation
+
+[Local paid activation candidate](LOCAL-LIVE-CANDIDATE.md) is the proposed next narrowly scoped development evolution (2026-12-08). It is not defended, ratified, commissioned or activated. The accepted E2 and Usage E1 contracts and operational holds remain binding.
+
 ## Intended capability
 
 Production durable agent turns: promote the E1 test-only Workflow host (option 4, explicit Workflow orchestration over ordinary Activities) to source, register it on a Worker role with an owned namespace and task queue, real Usage executor-binding fence per Activity, payload codec encryption and retention, Worker Versioning or patching for running Workflows, an **explicit Usage-owned executor transfer** (old exact Run hands authority to a named successor Run under Usage serialization, carrying counters, deadline and envelope) as the only route for continue-as-new and reset, continue-as-new with carried counters, durable triggers (schedule, event, UI action) admitted by domain composition, and protected recovery (reset, terminate-and-restart).
