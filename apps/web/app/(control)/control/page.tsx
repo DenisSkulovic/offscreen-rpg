@@ -8,8 +8,12 @@ import { requireUser } from '@/src/server/session';
 export default async function ControlPage() {
   const { id, ownerTag } = await requireUser();
   const entry = await loadAdminEntry({ ...(await apiRequest()), ownerTag });
-  if (entry.status === 'denied') notFound();
-  if (entry.status === 'unavailable') return <ControlUnavailable />;
+  if (entry.status === 'denied') {
+    notFound();
+  }
+  if (entry.status === 'unavailable') {
+    return <ControlUnavailable />;
+  }
   return (
     <PageIdentity ownerTag={ownerTag}>
       <AccountListScreen ownerTag={ownerTag} userId={id} />

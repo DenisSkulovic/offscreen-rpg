@@ -52,11 +52,13 @@ const admission = new Admission();
 
 /** The UTF-8 length of a valid text, measured without allocating its bytes. */
 function utf8Length(text: string): number {
-  if (!text.isWellFormed())
+  if (!text.isWellFormed()) {
     throw new RangeError('text is not well-formed Unicode');
+  }
   const length = Buffer.byteLength(text, 'utf8');
-  if (length > MAX_TEXT_BYTES)
+  if (length > MAX_TEXT_BYTES) {
     throw new RangeError(`text exceeds ${MAX_TEXT_BYTES} bytes`);
+  }
   return length;
 }
 
@@ -150,9 +152,12 @@ export function acceptDelta(
   fullBytes?: number,
   policy: ChainPolicy = CHAIN_POLICY,
 ): boolean {
-  if (base.chainBytes + deltaBytes > policy.maxChainFactor * textBytes)
+  if (base.chainBytes + deltaBytes > policy.maxChainFactor * textBytes) {
     return false;
-  if (deltaBytes * 4 < textBytes) return true;
+  }
+  if (deltaBytes * 4 < textBytes) {
+    return true;
+  }
   return fullBytes !== undefined && deltaBytes < fullBytes;
 }
 
@@ -161,15 +166,19 @@ async function decodeFrame(
   previous: Buffer | undefined,
 ): Promise<Buffer> {
   const { encoding, payload } = frame;
-  if (!Buffer.isBuffer(payload))
+  if (!Buffer.isBuffer(payload)) {
     throw new CorruptContentError('payload is not a Buffer');
+  }
   // A raw frame may be empty (the empty text); a compressed frame never is.
-  if (encoding === 'raw') return payload;
+  if (encoding === 'raw') {
+    return payload;
+  }
   if (encoding !== 'zstd' && encoding !== 'zstd-delta') {
     throw new CorruptContentError('unknown encoding');
   }
-  if (payload.length === 0)
+  if (payload.length === 0) {
     throw new CorruptContentError('empty frame payload');
+  }
   if (encoding === 'zstd-delta' && previous === undefined) {
     throw new CorruptContentError('delta frame has no base');
   }
@@ -191,12 +200,18 @@ async function replay(
   expectedDigest: string,
 ): Promise<string> {
   let current = start;
-  for (const frame of frames) current = await decodeFrame(frame, current);
-  if (current === undefined) throw new CorruptContentError('no frames');
-  if (current.length > MAX_TEXT_BYTES)
+  for (const frame of frames) {
+    current = await decodeFrame(frame, current);
+  }
+  if (current === undefined) {
+    throw new CorruptContentError('no frames');
+  }
+  if (current.length > MAX_TEXT_BYTES) {
     throw new CorruptContentError('decoded text over cap');
-  if (sha256Hex(current) !== expectedDigest)
+  }
+  if (sha256Hex(current) !== expectedDigest) {
     throw new CorruptContentError('digest mismatch');
+  }
   return current.toString('utf8');
 }
 

@@ -29,8 +29,9 @@ test('a lost stream is stated, keeps the passage and does not poll a settled sto
   await page.route(EVENTS, (route) => route.abort('connectionreset'));
   let reads = 0;
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname === `/api/stories/${storyId}`)
+    if (new URL(request.url()).pathname === `/api/stories/${storyId}`) {
       reads += 1;
+    }
   });
   await page.reload();
   await expect(page.getByText(LOST)).toBeVisible();

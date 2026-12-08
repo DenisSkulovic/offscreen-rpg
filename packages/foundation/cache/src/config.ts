@@ -23,9 +23,13 @@ export function readRedisConfig(env: {
   readonly REDIS_URL?: string;
 }): { url: string } | undefined {
   const raw = env.REDIS_URL;
-  if (raw === undefined) return undefined;
+  if (raw === undefined) {
+    return undefined;
+  }
   const text = redisUrlText.safeParse(raw);
-  if (!text.success) return invalid();
+  if (!text.success) {
+    return invalid();
+  }
 
   let url: URL;
   let user: string;

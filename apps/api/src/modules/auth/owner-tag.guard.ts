@@ -30,7 +30,9 @@ function ownerHeaderValues(request: Request): string[] {
 
 function admit(request: AuthenticatedRequest, values: string[]): boolean {
   const result = checkOwnerTag(values, request.user.ownerTag);
-  if (result === 'ok') return true;
+  if (result === 'ok') {
+    return true;
+  }
   const { status, code } = REFUSALS[result];
   throw new HttpException({ code }, status);
 }

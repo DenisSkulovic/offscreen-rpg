@@ -37,7 +37,9 @@ export class Admission {
 
   /** Runs `job`, holding a permit when `inputBytes` exceeds the threshold. */
   async run<T>(inputBytes: number, job: () => Promise<T>): Promise<T> {
-    if (inputBytes <= this.limits.thresholdBytes) return job();
+    if (inputBytes <= this.limits.thresholdBytes) {
+      return job();
+    }
     return this.runWithPermit(job);
   }
 
@@ -65,7 +67,10 @@ export class Admission {
   private release(): void {
     // Hand the permit straight to the oldest waiter so it is never observable as free.
     const next = this.waiters.shift();
-    if (next) next();
-    else this.available += 1;
+    if (next) {
+      next();
+    } else {
+      this.available += 1;
+    }
   }
 }

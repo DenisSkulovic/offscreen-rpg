@@ -98,7 +98,9 @@ export const isAborted = (res: ServerResponse) => !res.writableFinished;
 /** The status sent to the client. An aborted response has one only if its headers were sent. */
 export function sentStatus(res: ServerResponse): number | undefined {
   // Before the headers are sent, `statusCode` is Node's default, not a response.
-  if (isAborted(res) && !res.headersSent) return undefined;
+  if (isAborted(res) && !res.headersSent) {
+    return undefined;
+  }
   const { statusCode } = res;
   return Number.isInteger(statusCode) && statusCode >= 100 && statusCode <= 599
     ? statusCode

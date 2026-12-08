@@ -60,7 +60,9 @@ test('a switched account cannot spend from the old tab or see its draft', async 
   const later: string[] = [];
   page.on('request', (request) => {
     const tag = request.headers()['x-offscreen-owner'];
-    if (tag) later.push(tag);
+    if (tag) {
+      later.push(tag);
+    }
   });
   await quoteCustom(page);
   expect(later).toContain(newTag);

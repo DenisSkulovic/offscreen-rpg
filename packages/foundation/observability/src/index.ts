@@ -23,9 +23,12 @@ export function createStdoutDestination(
   const state = sinkState(stream);
   return {
     write(line: string): void {
-      if (state.failed || stream.writableNeedDrain) return;
-      if (stream.writableLength + Buffer.byteLength(line) > MAX_PENDING_BYTES)
+      if (state.failed || stream.writableNeedDrain) {
         return;
+      }
+      if (stream.writableLength + Buffer.byteLength(line) > MAX_PENDING_BYTES) {
+        return;
+      }
       try {
         stream.write(line);
       } catch {

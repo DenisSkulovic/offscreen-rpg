@@ -14,7 +14,9 @@ function treeOf(items: readonly Item[]): Folder {
     let folder = root;
     for (const part of parts) {
       let next = folder.folders.get(part);
-      if (!next) folder.folders.set(part, (next = emptyFolder()));
+      if (!next) {
+        folder.folders.set(part, (next = emptyFolder()));
+      }
       folder = next;
     }
     folder.files.push([name, item]);
