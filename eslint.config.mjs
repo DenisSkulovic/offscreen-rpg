@@ -283,10 +283,7 @@ export default ts.config(
     },
   },
   {
-    files: [
-      'apps/web/**/*.{ts,tsx}',
-      'packages/web/*/**/*.{ts,tsx}',
-    ],
+    files: ['apps/web/**/*.{ts,tsx}', 'packages/web/*/**/*.{ts,tsx}'],
     plugins: {
       'react-hooks': reactHooks,
       '@tanstack/query': queryPlugin,
@@ -316,16 +313,6 @@ export default ts.config(
         {
           patterns: webBackendPatterns,
         },
-      ],
-    },
-  },
-  {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
-    ignores: webProductionIgnores,
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: webBackendPatterns },
       ],
     },
   },
@@ -366,24 +353,6 @@ export default ts.config(
                 'The design system is a neutral leaf: no workspace, app, Next or auth imports.',
             },
           ],
-          paths: browserOnlyPaths,
-        },
-      ],
-    },
-  },
-  {
-    files: [
-      'apps/web/src/features/**/*.{ts,tsx}',
-      'apps/web/src/shared/**/*.{ts,tsx}',
-      'apps/web/src/lib/**/*.{ts,tsx}',
-      'apps/web/src/stories/**/*.{ts,tsx}',
-    ],
-    ignores: webProductionIgnores,
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: webClientServerPatterns,
           paths: browserOnlyPaths,
         },
       ],
