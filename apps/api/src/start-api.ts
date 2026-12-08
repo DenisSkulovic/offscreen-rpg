@@ -1,4 +1,5 @@
 import { startTelemetry } from '@offscreen/observability/startup';
+import { isRequestSpan } from './bootstrap/request-span-admission.js';
 import { readTelemetryConfig } from './config/telemetry.js';
 import type { OpenLocalAdmin } from './bootstrap/local-admin.js';
 
@@ -11,7 +12,10 @@ export async function startApi(openLocalAdmin?: OpenLocalAdmin): Promise<void> {
     enabled: config.enabled,
     endpoint: config.endpoint,
     deployment: config.deployment,
-    traces: false,
+    // Every request of this checkout-local development API; export off means no spans.
+    traces: true,
+    sampleRatio: 1,
+    admitSpan: isRequestSpan,
   });
 
   const { run } = await import('./server.js');

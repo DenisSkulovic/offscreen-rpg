@@ -1,0 +1,53 @@
+# GAME-OBS-08A | Local API request traces and log-to-trace navigation
+
+**State: SOURCE CANDIDATE, awaiting focused review.** Compact direct Change. Not joined to `main`.
+
+## Authority
+
+Owner commission 2026-12-09, compact direct Change within the GRAF-D01 D2 direction. Baseline `73b06687c8561cd7535622fa013e70ec7c43b757`. Branch `change/game-obs-08a-api-traces`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-08a`. No paid call, no new dependency or service, no change to the owner's primary checkout or running stack.
+
+The explicit OpenTelemetry API was selected over automatic HTTP instrumentation, which records an abandoned request as a 200, exports unsafe metadata and lost request logs ([specimen](../../../../work/designs/open/grafana-observability/specimens/d2-http/README.md)).
+
+## Outcome
+
+The API makes one server span per request, admits only that span, and exports it through the Collector to Tempo; request records carry its IDs and Grafana links them to it. The [platform contract](../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../docs/runbooks/development-observability.md#request-traces) its use.
+
+**OBS-02:** its span admission is inside `agent-tracing.ts` on its unmerged branch and tied to Phoenix, so nothing was available to reuse. This Change adds a generic drop-only processor in `startup.ts`, which OBS-02 does not edit. Whichever joins second may share it. Phoenix registration, Temporal propagation and agent instrumentation are untouched.
+
+**Exclusions:** Worker and Web tracing, child spans, context propagation in or out, dashboards, mounts, ports, release activation.
+
+## Rollout
+
+Stop the API, run `pnpm dev:service observability restart`, then start the API. An older Collector drops every log record of a traced request.
+
+## Missing correlation
+
+`request aborted` carries no `trace_id` or `span_id`, in both cases: left before any response, and left from an open stream. Node emits `close` from the socket, outside the request's context. The span of each is exported correctly and the record is retained. Per the commission nothing was added to correlate them.
+
+A tried and reverted option: `context.bind(requestContext, res)`, the native API, in `request-metrics.ts` made every terminal record of the test correlate. It needs the owner's word.
+
+## Proof
+
+| Check                                                                                                                                                                                                                                                                                                                                                   | Result         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| API tests. Built application with the real telemetry startup: success, 500, unmatched, origin refusal, parser refusal, auth route, parameterized route, an exception after body parsing, both disconnects; one span and one observation each; IDs on logs; caller trace context ignored; admission refusals; a tracer that fails to start or end a span | PASS (107/107) |
+| `@offscreen/observability` tests, including a rejected span never reaching a local OTLP receiver                                                                                                                                                                                                                                                        | PASS (13/13)   |
+| Observability and development observability tests                                                                                                                                                                                                                                                                                                       | PASS (320/320) |
+| Pinned Collector, Tempo, Loki, Prometheus and Grafana, built API producer and hand-built OTLP                                                                                                                                                                                                                                                           | PASS, below    |
+| The link clicked in Grafana; the running development API and stack                                                                                                                                                                                                                                                                                      | NOT RUN        |
+
+**Native fixture (2026-12-09).** Throwaway pinned containers with the repository's configuration (the Collector with plain receivers), removed afterwards. The producer used the built API composition and the real startup with the options of `start-api.ts`, over a stub database and session.
+
+- Tempo returned all nine traces by ID, one span each, with the expected names, status and attributes, no parent, and only the three resource identities. Search found them too, later than lookup by ID.
+- Loki held eleven request records: nine with the ID of their span's trace as structured metadata, the two `request aborted` without. Index labels stayed `service_name` and `deployment_environment_name`. A query by the 500's trace ID returned `request failed` and `request exception`.
+- Prometheus counted nine observations. No canary, caller trace ID or story ID in any of the three stores.
+- One mixed batch of 34 hand-built spans: the five valid ones arrived (resource, scope and schema extras removed), the 29 others did not. Logs: API with both IDs or none kept; one ID alone, and IDs from Worker or Web, dropped. No Collector warning or error.
+- Grafana loaded the derived field with `${__value.raw}` and read a trace through its Tempo datasource.
+- Export off: no spans or IDs. Unreachable Collector: the same responses and logs; shutdown took 9 ms refused and 3.0 s unanswered, the export timeout.
+
+## Limits
+
+- A trace has one span: it times the request and shows nothing inside it.
+- The route list now has three copies in the Collector and one in the API; a test fails if they differ.
+- Every request is sampled, health probes included. Volume, overhead and Tempo growth were not measured.
+- A log written inside a span that another library opens would name that span, which is not exported. No such span appeared on the tested paths.

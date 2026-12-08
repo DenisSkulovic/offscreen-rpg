@@ -4,12 +4,12 @@ import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import { test } from 'node:test';
 import express from 'express';
-import { metrics } from '@opentelemetry/api';
+import { metrics, trace } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { createAuth } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
-import { requestMetrics } from '../dist/src/bootstrap/request-metrics.js';
+import { requestMetricsAndSpan } from '../dist/src/bootstrap/request-metrics.js';
 
 class CollectingReader extends MetricReader {
   async onForceFlush() {}
@@ -33,7 +33,7 @@ function recording() {
 async function observe(handler, client, method = 'GET') {
   const collect = recording();
   const server = express();
-  server.use(requestMetrics());
+  server.use(requestMetricsAndSpan());
   let handled;
   let closed;
   const reached = new Promise((resolve) => (handled = resolve));
@@ -172,7 +172,7 @@ test('a failing meter leaves the response alone', async () => {
     }),
   });
   const server = express();
-  server.use(requestMetrics());
+  server.use(requestMetricsAndSpan());
   server.get('/', (_request, response) => response.end('ok'));
   const listening = server.listen(0, '127.0.0.1');
   await once(listening, 'listening');
@@ -183,6 +183,42 @@ test('a failing meter leaves the response alone', async () => {
   listening.closeAllConnections();
   listening.close();
 });
+
+for (const [name, startSpan] of [
+  [
+    'cannot start a span',
+    () => {
+      throw new Error('tracer failed');
+    },
+  ],
+  [
+    'cannot end a span',
+    () => ({
+      spanContext: () => ({ traceId: '', spanId: '', traceFlags: 0 }),
+      updateName: () => {
+        throw new Error('span failed');
+      },
+    }),
+  ],
+]) {
+  test(`a tracer that ${name} leaves the response and the metric alone`, async (t) => {
+    const collect = recording();
+    trace.disable();
+    trace.setGlobalTracerProvider({ getTracer: () => ({ startSpan }) });
+    t.after(() => trace.disable());
+    const server = express();
+    server.use(requestMetricsAndSpan());
+    server.get('/', (_request, response) => response.end('ok'));
+    const listening = server.listen(0, '127.0.0.1');
+    await once(listening, 'listening');
+    const url = `http://127.0.0.1:${listening.address().port}/`;
+    assert.equal(await (await fetch(url)).text(), 'ok');
+    listening.closeAllConnections();
+    listening.close();
+    const [{ dataPoints }] = await collect();
+    assert.equal(dataPoints[0].value.count, 1);
+  });
+}
 
 const silent = createLogger(
   { serviceName: 'game-api', level: 'silent' },

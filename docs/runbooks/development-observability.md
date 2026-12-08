@@ -84,7 +84,7 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
 | Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
 
-The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo is provisioned but empty: there are no application traces or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo holds the API's [request traces](#request-traces); there are no other application traces and no dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
 Every request ends in exactly one of `request completed`, `request failed` or `request aborted`. An aborted record means the response did not finish: usually the client left, but a server that drops its own response, or shuts down with it open, looks the same. Without a `status`, no response headers were sent; with one, the response had started. It does not say whether the work behind the request was done: check the current state before retrying a command.
 
@@ -101,6 +101,19 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 | ----------- | ------- |
 | `story play attempt start failed; left to the reconciler` | The command was admitted, but the request could not start its Workflow. The Worker's reconciler retries; look for the Worker's `activity` records, and for `story play reconciliation of a row failed`. |
 | `redis connection error` | An API Redis connection failed. It repeats on every reconnect attempt, so count it as an outage in progress, not as separate faults. Live progress hints and previews may stop; reload to read the current state. |
+
+### Request traces
+
+Each API request is one trace with one span: method, route template, status and whether the response completed. There are no child spans, so a trace shows how long the request took, not where the time went.
+
+- From a log: in Explore with Loki, open a `game-api` record and use **Open trace** beside `trace_id`.
+- From a trace ID to its records: `{service_name="game-api"} | trace_id="<id>"`.
+- `request aborted` records have no `trace_id`. Search Tempo for the route around that time, for example `{ span.offscreen.http.outcome = "aborted" }`.
+- A trace can be fetched by ID within seconds; Tempo's search may lag behind it.
+
+After pulling the change that added traces, stop the API, run `pnpm dev:service observability restart`, then start the API. An older Collector drops **every** log record of a traced request, and has nowhere to put the spans. Grafana reads the log-to-trace link when it starts, which the same restart covers.
+
+**Seen** (2026-12-09): traces read back from a throwaway pinned Tempo by ID, and their records from Loki, fed by the built API code; the link's configuration loaded by a throwaway pinned Grafana. **Not verified:** the link clicked in Grafana, either query above in a running Grafana, and traces from the running applications.
 
 ### HTTP and gameplay panels
 

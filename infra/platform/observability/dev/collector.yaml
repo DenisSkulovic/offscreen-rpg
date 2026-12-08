@@ -25,7 +25,9 @@ processors:
     - resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"
     - scope.name != "@opentelemetry/instrumentation-pino" or scope.version != "0.69.0"
     - not IsString(log.body)
-    - not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)
+    # Only game-api request records may carry a trace, and then both IDs.
+    - resource.attributes["service.name"] != "game-api" and (not IsEmpty(log.trace_id) or not IsEmpty(log.span_id))
+    - (IsEmpty(log.trace_id) and not IsEmpty(log.span_id)) or (not IsEmpty(log.trace_id) and IsEmpty(log.span_id))
     - log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR
     # Each service has its own fixed messages, and some are admitted at one severity only.
     - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
@@ -88,6 +90,31 @@ processors:
     - metric.name == "v8js.resource.active" and (metric.unit != "{resource}" or metric.type != METRIC_DATA_TYPE_GAUGE)
     - metric.name == "v8js.resource.active" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.resource.type"]) or
       not IsMatch(datapoint.attributes["v8js.resource.type"], "^(PipeWrap|PipeServerWrap|TCPWrap|TCPServerWrap|TCPSocketWrap|TLSWrap|Timeout|Immediate|TTYWrap|SignalWrap|FSReqCallback|FSReqPromise|GetAddrInfoReqWrap|GetNameInfoReqWrap|ProcessWrap|UDPWrap|MessagePort|Worker|FileHandleCloseReq|StatWatcher|FSEventWrap|ShutdownWrap|ConnectWrap|WriteWrap|Zlib|HTTPParser|HttpClientRequest|HttpServerResponse)$"))
+    # One span is admitted: the server span of game-api (`apps/api/src/bootstrap/request-metrics.ts`).
+    # A span of another shape is dropped, not repaired. Type checks come first so that no
+    # comparison can raise.
+    trace_conditions:
+    - resource.attributes["service.name"] != "game-api"
+    - resource.attributes["deployment.environment.name"] != "development"
+    - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+    - scope.name != "offscreen.http" or scope.version != ""
+    - span.kind != SPAN_KIND_SERVER or not IsEmpty(span.parent_span_id) or span.trace_state != ""
+    - Len(span.events) != 0 or Len(span.links) != 0
+    - span.status.message != "" or span.status.code == STATUS_CODE_OK
+    - not IsString(span.attributes["http.request.method"]) or not IsMatch(span.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$")
+    - not IsString(span.attributes["offscreen.http.outcome"]) or not IsMatch(span.attributes["offscreen.http.outcome"], "^(completed|aborted)$")
+    - span.attributes["http.response.status_code"] != nil and (not IsInt(span.attributes["http.response.status_code"]) or span.attributes["http.response.status_code"] < 100 or span.attributes["http.response.status_code"] > 599)
+    - span.attributes["http.response.status_code"] == nil and span.attributes["offscreen.http.outcome"] == "completed"
+    - span.attributes["http.route"] != nil and (not IsString(span.attributes["http.route"]) or not IsMatch(Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " "), "^(GET /healthz/live|GET /healthz/ready|GET /api/me|GET /api/auth/callback/github|GET /api/admin/me|GET /api/admin/accounts|GET /api/admin/accounts/:userId|GET /api/admin/accounts/:userId/usage|GET /api/collections|GET /api/collections/:collectionId/editions/:edition/documents|GET /api/collections/:collectionId/editions/:edition/documents/:documentId|GET /api/dev/capabilities|GET /api/dev/stories/:storyId/events|GET /api/dev/stories/:storyId/workbench|GET /api/dev/stories/:storyId/attempts/:attemptId/events|GET /api/storyteller/profiles|GET /api/creative-settings/options|GET /api/starter/templates|GET /api/starter/experiences|GET /api/stories/home|GET /api/stories|GET /api/stories/:storyId/archive|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history|GET /api/stories/launches/:launchId|GET /api/stories/:storyId|GET /api/stories/:storyId/operations/:operationId|GET /api/stories/:storyId/publications|GET /api/stories/:storyId/publications/:sequence|GET /api/stories/:storyId/events|POST /api/auth/sign-in/social|POST /api/auth/sign-out|POST /api/stories/launch-quotes|POST /api/stories/:storyId/quotes|PUT /api/admin/accounts/:userId/usage/allowance/:commandId|PUT /api/stories/launches/:launchId|PUT /api/stories/:storyId/decisions/:operationId|PUT /api/stories/:storyId/opening-start/:operationId|PUT /api/stories/:storyId/retries/:operationId)$"))
+    - span.status.code == STATUS_CODE_ERROR and (span.attributes["offscreen.http.outcome"] != "completed" or span.attributes["http.response.status_code"] < 500)
+    - span.status.code != STATUS_CODE_ERROR and span.attributes["offscreen.http.outcome"] == "completed" and span.attributes["http.response.status_code"] >= 500
+    - span.attributes["http.route"] == nil and span.attributes["http.request.method"] != "_OTHER" and span.name != span.attributes["http.request.method"]
+    - span.attributes["http.route"] == nil and span.attributes["http.request.method"] == "_OTHER" and span.name != "HTTP"
+    - span.attributes["http.route"] != nil and span.name != Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " ")
+    - span.attributes["http.response.status_code"] == nil and span.attributes["http.route"] == nil and Len(span.attributes) != 2
+    - span.attributes["http.response.status_code"] == nil and span.attributes["http.route"] != nil and Len(span.attributes) != 3
+    - span.attributes["http.response.status_code"] != nil and span.attributes["http.route"] == nil and Len(span.attributes) != 3
+    - span.attributes["http.response.status_code"] != nil and span.attributes["http.route"] != nil and Len(span.attributes) != 4
   transform/sanitize:
     error_mode: propagate
     log_statements:
@@ -148,11 +175,34 @@ processors:
     - set(metric.description, "")
     - keep_keys(metric.metadata, [])
     - set(datapoint.exemplars, nil)
+    trace_statements:
+    - keep_keys(resource.attributes, ["service.name", "deployment.environment.name", "service.instance.id"])
+    - set(resource.schema_url, "")
+    - keep_keys(scope.attributes, [])
+    - set(scope.version, "")
+    - set(scope.schema_url, "")
   batch:
     timeout: 1s
     send_batch_size: 512
     send_batch_max_size: 1024
 exporters:
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+    timeout: 3s
+    sending_queue:
+      enabled: true
+      sizer: bytes
+      queue_size: 4194304
+      num_consumers: 1
+      wait_for_result: false
+      block_on_overflow: false
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 5s
+      max_elapsed_time: 30s
   otlp_http/loki:
     endpoint: http://loki:3100/otlp
     timeout: 3s
@@ -217,3 +267,13 @@ service:
       - batch
       exporters:
       - otlp_http/prometheus
+    traces:
+      receivers:
+      - otlp
+      processors:
+      - memory_limiter
+      - filter/admission
+      - transform/sanitize
+      - batch
+      exporters:
+      - otlp_grpc/tempo
