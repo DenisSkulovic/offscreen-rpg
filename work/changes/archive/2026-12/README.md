@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [LIVE-FINALITY-01](other/2026-12-08--live-finality-01/CHANGE.md) — SOURCE JOINED (2026-12-08); candidate ACCEPT `47af732e8`; **native provider-free qualification PASS**; **actual live operational qualification NOT RUN**; no owner DB reconcile on join.
 - [LIVE-ACTIVATE-01](other/2026-12-08--live-activate-01/CHANGE.md) — SOURCE JOINED at `d23a8796c` (2026-12-08); **T0/T1/T2 PASS**; transport exchange and supplier financial finality **NOT QUALIFIED**; no operational activation on join.
 - [LIVE-EVIDENCE-01](other/2026-12-08--live-evidence-01-receipt-custody/CHANGE.md) — SOURCE JOINED (2026-12-08); OpenRouter metadata lookup and exchange-bound live evidence; candidate `43c68190d`; qualification NOT RUN; live-admission fence retained.
 
