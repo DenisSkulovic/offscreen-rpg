@@ -9,7 +9,7 @@ import {
   rootLivePermissionBinding,
 } from './live-binding.js';
 import { commandSelectionDigest } from './quotes.js';
-import { refuse } from './refusals.js';
+import { eligibilityRefusalCode, refuse } from './refusals.js';
 import {
   acceptStoryCommand,
   commandFields,
@@ -51,7 +51,7 @@ export async function admitDecision(
           tuple.expectedPublicationId,
           tuple.optionOrdinal,
         );
-        if (refusal) return refuse(refusal.reason.replaceAll('-', '_'));
+        if (refusal) return refuse(eligibilityRefusalCode(refusal.reason));
         if (!head) throw new Error('head check passed without a head');
         const livePermission = isLiveAuthority(deps)
           ? (() => {
