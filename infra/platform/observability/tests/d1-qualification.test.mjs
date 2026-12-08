@@ -1,6 +1,5 @@
 // Offline proof of the P0 identity and admission predicates: temporary directories and stubbed
 // Git/engine/role/structure observations only. No daemon, app or native claim.
-/* global structuredClone */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
