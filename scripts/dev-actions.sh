@@ -39,6 +39,7 @@ load_role() {
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
       temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
       observability*) refuse "Observability configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      phoenix*) refuse "Phoenix configuration is invalid or inconsistent; see infra/development/README.md" ;;
       admin) refuse "local Admin profile .env.admin is invalid or inconsistent; see infra/development/README.md" ;;
       *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
     esac
@@ -259,6 +260,259 @@ service_roles() {
   [ -e "$ROOT/.env.$service.ports" ] || [ -L "$ROOT/.env.$service.ports" ] \
     || refuse "${service^} is not configured for this checkout; run: pnpm dev:service $service setup $setup_args"
   load_role "$role" "${2:-}"
+}
+
+# Optional Phoenix pair (application container + loopback relay): separate Compose project, ownership
+# checked in PHOENIX_VERIFY_JS. Session SQLite lives in tmpfs; stop and restart discard it.
+PHOENIX_VERIFY_JS='
+const [root, project, hostPort, phoenixJson, haproxyJson, backendJson, ingressJson] =
+  process.argv.slice(1);
+const PHOENIX_IMAGE =
+  "docker.io/arizephoenix/phoenix@sha256:c72f6ca6d61b19d1f037c4e0830d030ef219d6ef31076a7d2b8b0adc191dcccd";
+const HAPROXY_IMAGE =
+  "docker.io/library/haproxy@sha256:12f5bd5226e570b7f600a3569406c1a53b000e2359d163d5960b357b92918e82";
+const { realIo, sameBindSource, verifyBindMounts } = require(root + "/infra/development/docker-identity.mjs");
+const io = realIo();
+const fail = (why) => {
+  console.error("dev: Phoenix resource is not owned by this checkout (" + why + ")");
+  process.exit(1);
+};
+const phoenix = phoenixJson === "null" ? null : JSON.parse(phoenixJson);
+const haproxy = haproxyJson === "null" ? null : JSON.parse(haproxyJson);
+if ((phoenix === null) !== (haproxy === null)) fail("incomplete phoenix group");
+const subNet = (short, json) => {
+  const r = json === "null" ? null : JSON.parse(json);
+  if (r === null) return null;
+  const l = r.labels ?? {};
+  if (r.name !== project + "_" + short || l["com.docker.compose.project"] !== project ||
+      l["com.docker.compose.network"] !== short) fail("network " + short);
+  return r;
+};
+const backend = subNet("phoenix-backend", backendJson);
+const ingress = subNet("phoenix-ingress", ingressJson);
+const labelsOk = (c, service) => {
+  const l = c.labels ?? {};
+  const want = {
+    "com.docker.compose.project": project,
+    "com.docker.compose.service": service,
+    "com.docker.compose.project.working_dir": root,
+    "com.docker.compose.project.config_files": root + "/compose.phoenix.yaml",
+    "com.docker.compose.container-number": "1",
+    "com.docker.compose.oneoff": "False",
+  };
+  for (const [k, v] of Object.entries(want)) {
+    const got = l[k];
+    const path = k.endsWith("working_dir") || k.endsWith("config_files");
+    if (got !== v && !(path && typeof got === "string" && got.startsWith("\\\\") && sameBindSource(got, v, io).ok))
+      fail("label " + k);
+  }
+};
+const hardeningOk = (c) => {
+  if (c.privileged) fail("privileged");
+  const cap = c.capDrop ?? [];
+  if (!Array.isArray(cap) || cap.length !== 1 || cap[0] !== "ALL") fail("capabilities");
+  const fwd = (c.sysctls ?? {})["net.ipv4.ip_forward"];
+  if (fwd !== "0" && fwd !== 0) fail("ip_forward");
+};
+const mountsWithTmpfs = (c) => {
+  const mounts = [...(c.mounts ?? [])];
+  for (const destination of Object.keys(c.tmpfs ?? {})) {
+    if (!mounts.some((m) => m.Destination === destination)) mounts.push({ Type: "tmpfs", Destination: destination });
+  }
+  return mounts;
+};
+const bindCfg = root + "/infra/development/phoenix-haproxy.cfg";
+if (phoenix === null) {
+  if (backend !== null || ingress !== null) fail("networks without containers");
+  process.exit(0);
+}
+if (backend === null || ingress === null) fail("network missing");
+if (backend.internal !== true) fail("backend internal");
+const gw = (backend.options ?? {})["com.docker.network.bridge.gateway_mode_ipv4"];
+if (gw !== "isolated") fail("backend gateway");
+if (ingress.internal === true) fail("ingress internal");
+labelsOk(phoenix, "phoenix");
+labelsOk(haproxy, "haproxy");
+if (phoenix.image !== PHOENIX_IMAGE) fail("phoenix image");
+if (haproxy.image !== HAPROXY_IMAGE) fail("haproxy image");
+hardeningOk(phoenix);
+hardeningOk(haproxy);
+const pNames = Object.keys(phoenix.networks ?? {});
+if (pNames.length !== 1 || pNames[0] !== project + "_phoenix-backend") fail("phoenix networks");
+const hNames = Object.keys(haproxy.networks ?? {}).sort();
+const wantNets = [project + "_phoenix-backend", project + "_phoenix-ingress"].sort();
+if (hNames.length !== 2 || hNames[0] !== wantNets[0] || hNames[1] !== wantNets[1]) fail("haproxy networks");
+const pPorts = phoenix.ports ?? {};
+if (Object.keys(pPorts).length !== 0) fail("phoenix published ports");
+const hp = haproxy.ports ?? {};
+if (Object.keys(hp).length !== 1 || !Array.isArray(hp["6006/tcp"]) || hp["6006/tcp"].length !== 1 ||
+    hp["6006/tcp"][0].HostIp !== "127.0.0.1" || hp["6006/tcp"][0].HostPort !== hostPort) fail("haproxy port");
+const pMounts = mountsWithTmpfs(phoenix);
+if (pMounts.length !== 2 || !pMounts.every((m) => m.Type === "tmpfs") ||
+    !pMounts.some((m) => m.Destination === "/data") || !pMounts.some((m) => m.Destination === "/tmp"))
+  fail("phoenix mounts");
+const hMounts = haproxy.mounts ?? [];
+if (hMounts.length !== 1 || hMounts[0].Type !== "bind" || hMounts[0].Destination !== "/usr/local/etc/haproxy/haproxy.cfg" ||
+    hMounts[0].RW !== false) fail("haproxy mount");
+if (!verifyBindMounts([hMounts[0].Source], [bindCfg], io).ok) fail("haproxy bind source");
+console.log(String(phoenix.status) + " " + String(phoenix.health?.Status ?? "none") + " " +
+  String(haproxy.status) + " " + String(haproxy.health?.Status ?? "none"));
+'
+
+phoenix_roles() {
+  load_role compose
+  [ -e "$ROOT/.env.phoenix.ports" ] || [ -L "$ROOT/.env.phoenix.ports" ] \
+    || refuse "Phoenix is not configured for this checkout; run: pnpm dev:service phoenix setup <port>"
+  load_role phoenixPorts "${1:-}"
+}
+
+phoenix_compose() {
+  docker --context "$DOCKER_CONTEXT" compose --project-name "${COMPOSE_PROJECT_NAME}-phoenix" \
+    --project-directory "$ROOT" --env-file "$ROOT/.env.phoenix.ports" \
+    -f "$ROOT/compose.phoenix.yaml" "$@"
+}
+
+# Prints "absent" or "present <phoenixStatus> <phoenixHealth> <haproxyStatus> <haproxyHealth>".
+phoenix_state() {
+  local project host_port what_p='Phoenix app' what_h='Phoenix relay'
+  local ctx_out host skip_tls ids_label ids_name id_p='' id_h='' listing backend_json='null' ingress_json='null'
+  local phoenix_json='null' haproxy_json='null' result
+  phoenix_roles
+  project="${COMPOSE_PROJECT_NAME}-phoenix"
+  host_port="$PHOENIX_PORT"
+  ctx_out="$(docker context inspect "$DOCKER_CONTEXT" \
+    --format '{{.Endpoints.docker.Host}}|{{.Endpoints.docker.SkipTLSVerify}}' 2>/dev/null)" \
+    || refuse "Docker context '$DOCKER_CONTEXT' is unreadable"
+  host="${ctx_out%|*}"
+  skip_tls="${ctx_out##*|}"
+  if ! [[ "$host" =~ ^unix:///[^[:space:]]+$ ]]; then
+    node "$ROOT/infra/development/docker-identity.mjs" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
+      || refuse "Docker context must use a local unix socket"
+  fi
+  for service in phoenix haproxy; do
+    local what="$what_p" ids_label ids_name id
+    [ "$service" = haproxy ] && what="$what_h"
+    ids_label="$(dk ps -a --filter "label=com.docker.compose.project=$project" \
+      --filter "label=com.docker.compose.service=$service" --format '{{.ID}}' 2>/dev/null)" \
+      || refuse "Docker is not reachable through the selected context"
+    ids_name="$(dk container ls -a --filter "name=^/${project}-${service}-1\$" --format '{{.ID}}' 2>/dev/null)" \
+      || refuse "Docker is not reachable through the selected context"
+    ids_label="$(single_id "$ids_label" "$what")"
+    ids_name="$(single_id "$ids_name" "$what")"
+    [ "$ids_label" = "$ids_name" ] || refuse "conflicting $what containers for this checkout"
+    if [ "$service" = phoenix ]; then id_p="$ids_label"; else id_h="$ids_label"; fi
+  done
+  [ -n "$id_p" ] || [ -z "$id_h" ] || refuse "incomplete phoenix group for this checkout"
+  [ -n "$id_h" ] || [ -z "$id_p" ] || refuse "incomplete phoenix group for this checkout"
+  listing="$(dk network ls --format '{{.Name}}' 2>/dev/null)" || refuse "Docker networks are unreadable"
+  if printf '%s\n' "$listing" | grep -Fxq "${project}_phoenix-backend"; then
+    backend_json="$(dk network inspect --format \
+      '{"name":{{json .Name}},"labels":{{json .Labels}},"internal":{{json .Internal}},"options":{{json .Options}}}' \
+      "${project}_phoenix-backend" 2>/dev/null)" || refuse "Phoenix backend network is unreadable"
+  fi
+  if printf '%s\n' "$listing" | grep -Fxq "${project}_phoenix-ingress"; then
+    ingress_json="$(dk network inspect --format \
+      '{"name":{{json .Name}},"labels":{{json .Labels}},"internal":{{json .Internal}},"options":{{json .Options}}}' \
+      "${project}_phoenix-ingress" 2>/dev/null)" || refuse "Phoenix ingress network is unreadable"
+  fi
+  local inspect_fmt='{"labels":{{json .Config.Labels}},"image":{{json .Config.Image}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"tmpfs":{{json .HostConfig.Tmpfs}},"networks":{{json .NetworkSettings.Networks}},"privileged":{{json .HostConfig.Privileged}},"capDrop":{{json .HostConfig.CapDrop}},"sysctls":{{json .HostConfig.Sysctls}},"status":{{json .State.Status}},"health":{{json .State.Health}}}'
+  if [ -n "$id_p" ]; then
+    phoenix_json="$(dk container inspect --format "$inspect_fmt" "$id_p" 2>/dev/null)" \
+      || refuse "Phoenix application container is unreadable"
+    haproxy_json="$(dk container inspect --format "$inspect_fmt" "$id_h" 2>/dev/null)" \
+      || refuse "Phoenix relay container is unreadable"
+  fi
+  result="$(node -e "$PHOENIX_VERIFY_JS" "$ROOT" "$project" "$host_port" "$phoenix_json" "$haproxy_json" \
+    "$backend_json" "$ingress_json")" || exit 1
+  if [ -z "$id_p" ]; then echo absent; else echo "present $result"; fi
+}
+
+phoenix_wait_version() {
+  local port="$1"
+  node -e "
+    const http = require('node:http');
+    const port = Number(process.argv[1]);
+    const deadline = Date.now() + 60000;
+    const once = () => new Promise((resolve) => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/arize_phoenix_version' }, (res) => {
+        let body = '';
+        res.on('data', (chunk) => { body += chunk; });
+        res.on('end', () => resolve(res.statusCode === 200 && body.trim() === '22.1.0'));
+      });
+      req.on('error', () => resolve(false));
+      req.setTimeout(5000, () => { req.destroy(); resolve(false); });
+    });
+    (async () => {
+      while (Date.now() < deadline) {
+        if (await once()) process.exit(0);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      process.exit(1);
+    })();
+  " "$port" || refuse "Phoenix did not report version 22.1.0 on the loopback port; inspect with: pnpm dev:service phoenix logs"
+}
+
+phoenix_loss_warning() {
+  echo "dev: Phoenix stop and restart discard stored traces and native API keys in this checkout's session store" >&2
+}
+
+phoenix_verify_stopped() {
+  local state
+  state="$(phoenix_state)"
+  case "$state" in
+    absent) return 0 ;;
+    present\ exited\ *|present\ created\ *) return 0 ;;
+    *) refuse "Phoenix stop did not complete; inspect with: pnpm dev:service phoenix ps" ;;
+  esac
+}
+
+phoenix_action() {
+  local action="$1" state
+  case "$action" in
+    up) phoenix_roles admit ;;
+    *) phoenix_roles ;;
+  esac
+  state="$(phoenix_state)"
+  case "$action" in
+    ps)
+      case "$state" in
+        absent) echo "dev: no Phoenix containers for this checkout"; return 0 ;;
+        present\ *)
+          read -r _present p_status p_health h_status h_health <<<"$state"
+          printf 'phoenix - %s %s configured-port=127.0.0.1:%s\nhaproxy - %s %s port=127.0.0.1:%s\n' \
+            "$p_status" "$p_health" "$PHOENIX_PORT" "$h_status" "$h_health" "$PHOENIX_PORT"
+          return 0 ;;
+      esac ;;
+    logs)
+      [ "$state" != absent ] || { echo "dev: no Phoenix containers for this checkout"; return 0; }
+      phoenix_compose logs --tail 200 phoenix haproxy
+      return 0 ;;
+    stop)
+      [ "$state" != absent ] || { echo "dev: no Phoenix containers for this checkout"; return 0; }
+      phoenix_loss_warning
+      phoenix_compose stop phoenix haproxy || refuse "Phoenix stop did not complete; inspect with: pnpm dev:service phoenix ps"
+      phoenix_verify_stopped
+      return 0 ;;
+    restart)
+      [ "$state" != absent ] || refuse "no Phoenix containers for this checkout; run: pnpm dev:service phoenix up"
+      phoenix_loss_warning
+      phoenix_compose restart phoenix haproxy \
+        || refuse "Phoenix restart did not complete; resources are left in place"
+      phoenix_wait_version "$PHOENIX_PORT"
+      case "$(phoenix_state)" in
+        present\ running\ *) return 0 ;;
+        *) refuse "Phoenix restart did not leave both members running; inspect with: pnpm dev:service phoenix ps" ;;
+      esac ;;
+    up)
+      phoenix_compose up -d --wait phoenix haproxy \
+        || refuse "Phoenix up did not complete; resources are left in place"
+      phoenix_wait_version "$PHOENIX_PORT"
+      case "$(phoenix_state)" in
+        present\ running\ *) return 0 ;;
+        *) refuse "Phoenix up did not leave both members running; inspect with: pnpm dev:service phoenix ps" ;;
+      esac ;;
+    *) refuse "unknown phoenix action" ;;
+  esac
 }
 
 # This checkout's database must be the one healthy owned container, published on the configured port.
@@ -520,7 +774,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>"; }
 
 check_play_services() {
   local service state
@@ -597,7 +851,8 @@ case "$action" in
       temporal) setup_usage='setup <port> <ui-port>' ;;
       objects) setup_usage='setup <port>' ;;
       observability) setup_usage='setup <otlp-port> <grafana-port>' ;;
-      *) refuse "usage: dev.sh service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>" ;;
+      phoenix) setup_usage='setup <port>' ;;
+      *) refuse "usage: dev.sh service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>" ;;
     esac
     shift
     action="${1:-}"
@@ -611,6 +866,7 @@ case "$action" in
       up|ps|logs|stop|restart)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh service $service $action"
         [ "$service" != observability ] || { observability_action "$action"; exit 0; }
+        [ "$service" != phoenix ] || { phoenix_action "$action"; exit 0; }
         # Port-collision admission is a start-time check only.
         admit_arg=""
         [ "$action" != up ] || admit_arg=admit

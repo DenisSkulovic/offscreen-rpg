@@ -201,4 +201,50 @@ What identifies a mounted file depends on how Docker reports it; see [bind-sourc
 - No release, production or capacity claim, and no alerting.
 - Retention over days, backend outage recovery and behavior under sustained load are **not qualified**.
 
+## Optional Phoenix trace UI (OBS-01)
+
+**Provisional local development use**; native container qualification is NOT RUN ([proof](../../work/changes/open/agent-observability/obs-01-phoenix-service/PROOF.md)).
+
+Phoenix is an optional authenticated trace UI for agent development. It is **not** part of the Grafana observability group above: separate Compose project, credentials, and launcher path. Applications do not connect until a later Change wires them; `pnpm dev` does not start Phoenix.
+
+### Setup
+
+```sh
+pnpm dev:service phoenix setup <port>   # once per checkout; no Docker action
+```
+
+The port is explicit, in 1024..65535, and must not collide with this checkout's base, worker health or other optional service ports. Setup writes ignored private files `.env.phoenix.ports` (project identity and `PHOENIX_PORT`) and `.env.phoenix` (signing secret and initial admin password only). Setup never overwrites or adopts partial state.
+
+### Daily commands
+
+```sh
+pnpm dev:service phoenix up
+pnpm dev:service phoenix ps
+pnpm dev:service phoenix logs
+pnpm dev:service phoenix stop
+pnpm dev:service phoenix restart
+```
+
+| Command | Intended behavior |
+| --- | --- |
+| `up` | Validates private configuration and ownership, starts the Phoenix and HAProxy members, waits for `GET /arize_phoenix_version` on the loopback port to return `22.1.0`. |
+| `ps` | State of both members; the relay line includes `port=` when running. Read-only. |
+| `logs` | Last 200 lines of both members. Read-only. |
+| `stop` | Warns that stored traces and native API keys are lost, stops both members, verifies they stopped. With no group it succeeds and does nothing. |
+| `restart` | Same data-loss warning as `stop`, restarts both members, waits for version `22.1.0`, verifies both are running. |
+
+Open `http://127.0.0.1:<phoenix-port>`. Initial admin password is `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` in `.env.phoenix`; treat it like any other generated local secret (local editor only, never paste into chat or logs).
+
+### Retention and session storage
+
+The working store is SQLite on tmpfs inside the Phoenix container (192 MiB cap on `/data`). **Stop and restart discard it**, including traces and API keys created in the UI.
+
+Native policy is `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS=7` with a **weekly** sweep (Sunday midnight in the container). A trace can therefore remain for **up to about 14 days** while the session keeps running; do not read that as a guaranteed seven-day maximum or a promise of seven days of retention.
+
+### Refusals
+
+All commands refuse before mutating anything when ownership cannot be proven (wrong context, foreign or partial pair, unexpected image, port, mount, network or hardening). There is no automatic cleanup, volume adoption or `down`. Preserve your own containers and networks; recovery is deliberate owner maintenance.
+
+---
+
 The older Kubernetes stack is a separate system with its own [Kubernetes observability runbook](kubernetes-observability.md), retained for its authorized recovery scope. It is not part of this route, and nothing on this page applies to it.
