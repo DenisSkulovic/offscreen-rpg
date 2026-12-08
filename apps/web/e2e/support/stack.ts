@@ -349,24 +349,24 @@ export async function startStack(
     // exists only once the Worker's pollers registered, so the step is retried for a bounded time.
     await retried(30_000, () =>
       run({
-      command: pre.temporalCli,
-      args: [
-        'worker',
-        'deployment',
-        'set-current-version',
-        '--address',
-        temporalAddress,
-        '--namespace',
-        namespace,
-        '--deployment-name',
-        DEPLOYMENT_NAME,
-        '--build-id',
-        BUILD_ID,
-        '--yes',
-      ],
-      cwd: workDir,
-      env: baseEnv(),
-    }),
+        command: pre.temporalCli,
+        args: [
+          'worker',
+          'deployment',
+          'set-current-version',
+          '--address',
+          temporalAddress,
+          '--namespace',
+          namespace,
+          '--deployment-name',
+          DEPLOYMENT_NAME,
+          '--build-id',
+          BUILD_ID,
+          '--yes',
+        ],
+        cwd: workDir,
+        env: baseEnv(),
+      }),
     );
     await add('web', {
       command: process.execPath,

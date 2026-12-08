@@ -92,6 +92,9 @@ importers:
       eslint-plugin-react-hooks:
         specifier: 7.0.1
         version: 7.0.1(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@9.4.0)
+      globals:
+        specifier: 15.15.0
+        version: 15.15.0
       knip:
         specifier: 6.53.0
         version: 6.53.0(@clack/prompts@1.8.1)
@@ -6135,6 +6138,10 @@ packages:
 
   global-directory@4.0.1:
     resolution: {integrity: sha512-wHTUcDUoZ1H5/0iVqEudYW4/kAlN5cZ3j/bXn0Dpbizl9iaUVeWSHqiOjsgk6OW2bkLclbBjzewBz6weQ1zA2Q==}
+    engines: {node: '>=18'}
+
+  globals@15.15.0:
+    resolution: {integrity: sha512-7ACyT3wmyp3I61S4fG682L0VA2RGD9otkqGJIwNUMF1SWUombIIk+af1unuDYgMm082aHYwD+mzJvv9Iu8dsgg==}
     engines: {node: '>=18'}
 
   globster@1.0.1:
@@ -12899,6 +12906,8 @@ snapshots:
   global-directory@4.0.1:
     dependencies:
       ini: 4.1.1
+
+  globals@15.15.0: {}
 
   globster@1.0.1:
     dependencies:

@@ -66,12 +66,18 @@ test('a minimal valid package prepares with a stable digest', () => {
 test('the digest changes when any byte, label or ceiling changes', () => {
   const base = validateNarrativeStart(descriptor(), files()).digest;
   const variants = [
-    validateNarrativeStart(descriptor(), files({ 'START.md': enc('# Starx\n') })),
+    validateNarrativeStart(
+      descriptor(),
+      files({ 'START.md': enc('# Starx\n') }),
+    ),
     validateNarrativeStart(
       descriptor(),
       files({ 'documents/a.md': enc('# A\nBodz\n') }),
     ),
-    validateNarrativeStart(descriptor(), files({ 'opening.md': enc('The bell rung.\n') })),
+    validateNarrativeStart(
+      descriptor(),
+      files({ 'opening.md': enc('The bell rung.\n') }),
+    ),
     validateNarrativeStart(
       descriptor({
         opening: {

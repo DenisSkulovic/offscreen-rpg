@@ -239,17 +239,20 @@ test('a heartbeat is a typed frame that repeats the last timeline id', async () 
       },
     }),
   };
-  await withLocalApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
-    const text = await (await raw(streamPath(owner))).text();
-    const heartbeat = text
-      .split('\n\n')
-      .find((frame) => frame.includes('event: heartbeat'));
-    assert.deepEqual(heartbeat?.trim().split('\n').sort(), [
-      'data: {"type":"heartbeat"}',
-      'event: heartbeat',
-      `id: ${ID}:1.0`,
-    ]);
-  });
+  await withLocalApp(
+    { story: poc(), devOperations },
+    async (_get, owner, raw) => {
+      const text = await (await raw(streamPath(owner))).text();
+      const heartbeat = text
+        .split('\n\n')
+        .find((frame) => frame.includes('event: heartbeat'));
+      assert.deepEqual(heartbeat?.trim().split('\n').sort(), [
+        'data: {"type":"heartbeat"}',
+        'event: heartbeat',
+        `id: ${ID}:1.0`,
+      ]);
+    },
+  );
 });
 
 test('the three inspection codes have statuses and conceal the audit', () => {

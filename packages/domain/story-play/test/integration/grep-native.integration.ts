@@ -74,9 +74,7 @@ const settle = <T>(p: Promise<T>) =>
     (error: unknown) => ({ value: undefined, error }),
   );
 
-async function slowPage(
-  how: 'deadline' | 'abort',
-): Promise<{
+async function slowPage(how: 'deadline' | 'abort'): Promise<{
   elapsed: number;
   waitersAfter: number;
   settled: Awaited<

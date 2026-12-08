@@ -3,10 +3,7 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import {
-  currentUserSchema,
-  type CurrentUser,
-} from '@offscreen/authn/schemas';
+import { currentUserSchema, type CurrentUser } from '@offscreen/authn/schemas';
 import { resolveApiInternalUrl } from '../config/api-internal-url';
 
 export class SessionBackendError extends Error {

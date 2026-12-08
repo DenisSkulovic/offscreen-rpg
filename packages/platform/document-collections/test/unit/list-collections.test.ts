@@ -140,17 +140,27 @@ test('listing is select-only and maps rows with keyset continuation', async () =
   const rows = [
     { collectionId: ID, edition: 2, title: 'Alpha' },
     { collectionId: ID2, edition: 0, title: 'Beta' },
-    { collectionId: '55555555-5555-4555-8555-555555555555', edition: 1, title: 'Gamma' },
+    {
+      collectionId: '55555555-5555-4555-8555-555555555555',
+      edition: 1,
+      title: 'Gamma',
+    },
   ];
   const fake = listFakeDb(rows);
-  const first = await listCollections(fake.db, alice, { scope: 'mine', limit: 2 });
+  const first = await listCollections(fake.db, alice, {
+    scope: 'mine',
+    limit: 2,
+  });
   assert.equal(first.kind, 'ok');
   if (first.kind !== 'ok') return;
   assert.deepEqual(first.items, rows.slice(0, 2));
-  assert.equal(first.nextCursor, encodeListCursor(listCursorBinding(alice, 'mine', ''), {
-    title: 'Beta',
-    collectionId: ID2,
-  }));
+  assert.equal(
+    first.nextCursor,
+    encodeListCursor(listCursorBinding(alice, 'mine', ''), {
+      title: 'Beta',
+      collectionId: ID2,
+    }),
+  );
   assert.ok(!fake.log.includes('insert'));
   assert.ok(!fake.log.includes('execute'));
 });

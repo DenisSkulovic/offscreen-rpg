@@ -163,10 +163,16 @@ export type LiveExchangeReceiptBuilder = {
 
 function isQualifiedMetadata(
   classification: LiveReceiptClassification,
-): classification is Extract<LiveReceiptClassification, { stage: 'metadata' }> & {
+): classification is Extract<
+  LiveReceiptClassification,
+  { stage: 'metadata' }
+> & {
   readonly finality: 'qualified';
 } {
-  return classification.stage === 'metadata' && classification.finality === 'qualified';
+  return (
+    classification.stage === 'metadata' &&
+    classification.finality === 'qualified'
+  );
 }
 
 function measurementsMatch(
@@ -228,9 +234,13 @@ export function runtimeObservationAuthentic(
   if (commitment.kind === 'uncertain') return true;
   const classification = receipt.classification;
   if (!isQualifiedMetadata(classification)) return false;
-  if (commitment.providerEffectId !== classification.providerEffectId) return false;
+  if (commitment.providerEffectId !== classification.providerEffectId)
+    return false;
   if (commitment.amountLexeme !== classification.amountLexeme) return false;
-  return measurementsMatch(classification.measurements, commitment.measurements);
+  return measurementsMatch(
+    classification.measurements,
+    commitment.measurements,
+  );
 }
 
 export function createLiveExchangeReceipt(
@@ -266,7 +276,9 @@ export function createLiveExchangeReceipt(
         amountLexeme: metadata.totalCostLexeme,
         measurements,
         finality:
-          metadata.operationalFinality === 'qualified' ? 'qualified' : 'unqualified',
+          metadata.operationalFinality === 'qualified'
+            ? 'qualified'
+            : 'unqualified',
         ...(diagnostic === undefined ? {} : { diagnostic }),
       };
       return api;
@@ -277,18 +289,24 @@ export function createLiveExchangeReceipt(
     },
     commitRuntimeObservation(input) {
       if (!correlationMatchesBinding(input.correlation, binding)) {
-        throw new Error('runtime observation correlation must match exchange binding');
+        throw new Error(
+          'runtime observation correlation must match exchange binding',
+        );
       }
       if (input.kind === 'final_charge') {
         if (!isQualifiedMetadata(classification)) {
-          throw new Error('live final charge requires qualified supplier metadata');
+          throw new Error(
+            'live final charge requires qualified supplier metadata',
+          );
         }
         if (
           input.providerEffectId !== classification.providerEffectId ||
           input.amountLexeme !== classification.amountLexeme ||
           !measurementsMatch(classification.measurements, input.measurements)
         ) {
-          throw new Error('live final charge evidence must match qualified supplier receipt');
+          throw new Error(
+            'live final charge evidence must match qualified supplier receipt',
+          );
         }
       }
       const commitment: RuntimeObservationCommitment = {

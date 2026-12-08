@@ -9,5 +9,8 @@ export async function replayWithConverter(options: {
   replayOptions?: Omit<ReplayWorkerOptions, 'workflowsPath' | 'dataConverter'>;
 }): Promise<void> {
   const { workflowsPath, dataConverter, history, replayOptions } = options;
-  await Worker.runReplayHistory({ ...replayOptions, workflowsPath, dataConverter }, history);
+  await Worker.runReplayHistory(
+    { ...replayOptions, workflowsPath, dataConverter },
+    history,
+  );
 }

@@ -14,32 +14,27 @@ const bellDiscriminators = [
   {
     path: 'experiences/bell-beneath-the-tide/START.md',
     bytes: 1346,
-    sha256:
-      'd8b176b73c18bfc17ce55776961097aeb9328603de9df8c843a2b3b7cc446c4d',
+    sha256: 'd8b176b73c18bfc17ce55776961097aeb9328603de9df8c843a2b3b7cc446c4d',
   },
   {
     path: 'experiences/bell-beneath-the-tide/documents/larkwater.md',
     bytes: 514,
-    sha256:
-      'e92b5a12f77ebbbf46dcbcfb02f451271032dd3e42ac4d9491c1214140aa95a9',
+    sha256: 'e92b5a12f77ebbbf46dcbcfb02f451271032dd3e42ac4d9491c1214140aa95a9',
   },
   {
     path: 'experiences/bell-beneath-the-tide/documents/the-bell-custom.md',
     bytes: 624,
-    sha256:
-      '8809e2ed3caf72d0f6900512141ae638106954b2f63e68fe6a77e85c68bad8f8',
+    sha256: '8809e2ed3caf72d0f6900512141ae638106954b2f63e68fe6a77e85c68bad8f8',
   },
   {
     path: 'experiences/bell-beneath-the-tide/documents/caretaker.md',
     bytes: 535,
-    sha256:
-      '519cd9d7984107f992a73851d3efa766c884127150d224749b447bc677574739',
+    sha256: '519cd9d7984107f992a73851d3efa766c884127150d224749b447bc677574739',
   },
   {
     path: 'experiences/bell-beneath-the-tide/opening.md',
     bytes: 788,
-    sha256:
-      '521e871a2bcac1b8e95806710a9d1a283b2e0150d758cc1850d9be3ea60bb30b',
+    sha256: '521e871a2bcac1b8e95806710a9d1a283b2e0150d758cc1850d9be3ea60bb30b',
   },
 ];
 

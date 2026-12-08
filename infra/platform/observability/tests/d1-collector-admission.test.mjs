@@ -133,7 +133,11 @@ const admitsExactly = (pattern, accepted, rejected = []) => {
   }
   for (const value of rejected) assert.doesNotMatch(value, pattern);
   // Nothing is listed in the pattern beyond what is expected.
-  const listed = pattern.source.replace(/^\^\(|\)\$$/g, '').split('|');
+  // `source` writes `/` as `\/`.
+  const listed = pattern.source
+    .replaceAll('\\/', '/')
+    .replace(/^\^\(|\)\$$/g, '')
+    .split('|');
   assert.deepEqual(listed.sort(), [...accepted].sort());
 };
 
@@ -224,6 +228,41 @@ test('request duration values are bounded to what the API records', () => {
     pattern('offscreen.http.outcome'),
     ['completed', 'aborted'],
     ['failed', ''],
+  );
+});
+
+test('a route is admitted only as a pair the API reports', () => {
+  const source = read('apps/api/src/bootstrap/request-outcome.ts');
+  const table = only(source, /const ROUTES[^=]*= \{([\s\S]*?)\n\};/);
+  const pairs = [
+    ...table.matchAll(/(\w+): new Set\(\[([\s\S]*?)\]\)/g),
+  ].flatMap(([, method, list]) =>
+    quoted(list).map((route) => `${method} ${route}`),
+  );
+  assert.equal(pairs.length, 39);
+
+  const metric = entry(
+    admission.metric_conditions,
+    'scope.name == "offscreen.http" and datapoint.attributes["http.route"] != nil and (',
+  );
+  const log = entry(statements, 'delete_key(log.attributes, "route") where ');
+  for (const line of [metric, log]) {
+    assert.match(line, /IsMatch\(Concat\(\[.+\], " "\), "/);
+    const pattern = new RegExp(line.match(/" "\), "([^"]*)"\)/)[1]);
+    admitsExactly(pattern, pairs, [
+      'GET /api/stories/11111111-1111-4111-8111-111111111111',
+      'GET /api/{*path}',
+      'HEAD /healthz/live',
+      'POST /api/me',
+      'OTHER /api/me',
+    ]);
+  }
+  // The method it is paired with is normalized first.
+  assert.ok(
+    statements.indexOf(log) >
+      statements.findIndex((s) =>
+        s.startsWith('set(log.attributes["method"], "OTHER")'),
+      ),
   );
 });
 
@@ -333,7 +372,8 @@ test('only the listed attributes survive each message', () => {
   const kept = statements.filter((line) =>
     line.startsWith('keep_keys(log.attributes'),
   );
-  const completion = '["requestId", "responseTime", "method", "status"]';
+  const completion =
+    '["requestId", "responseTime", "method", "status", "route"]';
   assert.deepEqual(kept.slice(0, -1), [
     `keep_keys(log.attributes, ${completion}) where (log.body == "request completed" or log.body == "request failed" or log.body == "request aborted")`,
     'keep_keys(log.attributes, ["port"]) where log.body == "api listening"',

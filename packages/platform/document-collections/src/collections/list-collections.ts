@@ -20,8 +20,7 @@ export const MAX_LIMIT = 100;
 export const MAX_NAME_QUERY_LENGTH = 200;
 export const MAX_CURSOR_LENGTH = 4096;
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ListCollectionsScope = CatalogueScope | 'public';
 
@@ -117,7 +116,8 @@ export function decodeListCursor(
   const { h, t, c, ...rest } = value as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
   if (h !== binding) return undefined;
-  if (typeof t !== 'string' || t.length === 0 || t.length > 200) return undefined;
+  if (typeof t !== 'string' || t.length === 0 || t.length > 200)
+    return undefined;
   if (typeof c !== 'string' || !UUID.test(c)) return undefined;
   return { title: t, collectionId: c };
 }

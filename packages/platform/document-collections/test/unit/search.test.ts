@@ -24,19 +24,27 @@ import {
 } from '../../src/search/search.js';
 import { retryOnSerializationFailure } from '../../src/operations.js';
 
-const ref = { collectionId: '00000000-0000-4000-8000-000000000001', edition: 3 };
+const ref = {
+  collectionId: '00000000-0000-4000-8000-000000000001',
+  edition: 3,
+};
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const M1 = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const M2 = 'bbbbbbbb-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const dialect = new PgDialect();
-const render = (query: Parameters<PgDialect['sqlToQuery']>[0]) => dialect.sqlToQuery(query);
+const render = (query: Parameters<PgDialect['sqlToQuery']>[0]) =>
+  dialect.sqlToQuery(query);
 
 test('positive terms follow websearch syntax', () => {
   assert.deepEqual(positiveTerms('dragon castle'), ['dragon', 'castle']);
   assert.deepEqual(positiveTerms('dragon -castle'), ['dragon']);
   assert.deepEqual(positiveTerms('-castle dragon'), ['dragon']);
   assert.deepEqual(positiveTerms('dragon or castle'), ['dragon', 'castle']);
-  assert.deepEqual(positiveTerms('"red dragon" hoard'), ['red', 'dragon', 'hoard']);
+  assert.deepEqual(positiveTerms('"red dragon" hoard'), [
+    'red',
+    'dragon',
+    'hoard',
+  ]);
   assert.deepEqual(positiveTerms('-"red dragon" hoard'), ['hoard']);
   assert.deepEqual(positiveTerms('"open ended'), ['open', 'ended']);
   assert.deepEqual(positiveTerms('well-known'), ['well', 'known']);
@@ -44,14 +52,26 @@ test('positive terms follow websearch syntax', () => {
 });
 
 test('empty, negation-only and symbol-only content queries are refused before SQL', () => {
-  for (const query of ['', '   ', '-castle', '-a -b', '"-"', '!!! ???', '-"red dragon"', 'or'])
+  for (const query of [
+    '',
+    '   ',
+    '-castle',
+    '-a -b',
+    '"-"',
+    '!!! ???',
+    '-"red dragon"',
+    'or',
+  ])
     assert.deepEqual(validateQuery(query, 'content'), {
       kind: 'invalid-query',
       reason: query.trim() === '' ? 'empty' : 'no-positive-terms',
     });
   assert.equal(validateQuery('dragon -castle', 'content'), undefined);
   assert.equal(validateQuery('-castle', 'metadata'), undefined);
-  assert.equal(validateQuery('x'.repeat(MAX_QUERY_LENGTH + 1), 'content')?.reason, 'too-long');
+  assert.equal(
+    validateQuery('x'.repeat(MAX_QUERY_LENGTH + 1), 'content')?.reason,
+    'too-long',
+  );
   assert.equal(validateQuery('a\0b', 'metadata')?.reason, 'nul');
   assert.equal(validateQuery('a\ud800', 'metadata')?.reason, 'nul');
 });
@@ -67,12 +87,33 @@ test('cursors round-trip and every malformed form is rejected', () => {
   const cursor = encodeCursor(binding, key);
   assert.deepEqual(decodeCursor(cursor, binding, 'content'), key);
   const meta = encodeCursor(binding, { path: 'a', documentId: ID });
-  assert.deepEqual(decodeCursor(meta, binding, 'metadata'), { path: 'a', documentId: ID });
+  assert.deepEqual(decodeCursor(meta, binding, 'metadata'), {
+    path: 'a',
+    documentId: ID,
+  });
 
-  assert.equal(decodeCursor(cursor, binding, 'metadata'), undefined, 'score in metadata mode');
-  assert.equal(decodeCursor(meta, binding, 'content'), undefined, 'no score in content mode');
-  assert.equal(decodeCursor(cursor, cursorBinding(ref, 'content', 'other'), 'content'), undefined);
-  assert.equal(decodeCursor(cursor, cursorBinding({ ...ref, edition: 4 }, 'content', 'dragon'), 'content'), undefined);
+  assert.equal(
+    decodeCursor(cursor, binding, 'metadata'),
+    undefined,
+    'score in metadata mode',
+  );
+  assert.equal(
+    decodeCursor(meta, binding, 'content'),
+    undefined,
+    'no score in content mode',
+  );
+  assert.equal(
+    decodeCursor(cursor, cursorBinding(ref, 'content', 'other'), 'content'),
+    undefined,
+  );
+  assert.equal(
+    decodeCursor(
+      cursor,
+      cursorBinding({ ...ref, edition: 4 }, 'content', 'dragon'),
+      'content',
+    ),
+    undefined,
+  );
   const forge = (value: unknown) =>
     Buffer.from(JSON.stringify(value)).toString('base64url');
   for (const bad of [
@@ -84,15 +125,33 @@ test('cursors round-trip and every malformed form is rejected', () => {
     forge({ h: binding, p: 'a', d: ID, s: 'NaN' }),
     forge({ h: binding, p: 'a', d: ID, s: '1', x: 1 }),
     forge({ h: binding, p: '', d: ID, s: '1' }),
-    encodeCursor(binding, { score: '1', path: 'p'.repeat(5000), documentId: ID }),
+    encodeCursor(binding, {
+      score: '1',
+      path: 'p'.repeat(5000),
+      documentId: ID,
+    }),
   ])
-    assert.equal(decodeCursor(bad, binding, 'content'), undefined, bad.slice(0, 20));
+    assert.equal(
+      decodeCursor(bad, binding, 'content'),
+      undefined,
+      bad.slice(0, 20),
+    );
 });
 
 test('content statement is scoped, masked before ranking, per chunk and keyset ordered', () => {
-  const masked = (normalizeMaskedIds(new Set([M1.toUpperCase(), M2.toUpperCase()])) as { ids: ReadonlySet<string> }).ids;
+  const masked = (
+    normalizeMaskedIds(new Set([M1.toUpperCase(), M2.toUpperCase()])) as {
+      ids: ReadonlySet<string>;
+    }
+  ).ids;
   const { sql: text, params } = render(
-    buildContentStatement(ref, 'dragon', masked, { score: '0.5', path: 'a', documentId: ID }, 11),
+    buildContentStatement(
+      ref,
+      'dragon',
+      masked,
+      { score: '0.5', path: 'a', documentId: ID },
+      11,
+    ),
   );
   assert.match(text, /websearch_to_tsquery\('simple', \$\d+\)/);
   assert.match(text, /"collection_search_chunk"\."tsv" @@ q\.tsq/);
@@ -100,14 +159,30 @@ test('content statement is scoped, masked before ranking, per chunk and keyset o
   assert.match(text, /distinct on/);
   assert.match(text, /"from_edition" < \$\d+/);
   assert.match(text, /"document_id" <> all\(array\[/);
-  assert.ok(text.indexOf('<> all(') < text.indexOf('limit'), 'mask precedes limit');
+  assert.ok(
+    text.indexOf('<> all(') < text.indexOf('limit'),
+    'mask precedes limit',
+  );
   assert.ok(text.indexOf('"to_edition" is null') >= 0);
-  assert.match(text, /order by page\.score desc, page\.path collate "C", page\.document_id/);
-  assert.ok(params.includes('dragon') && params.includes(M1) && params.includes(M2) && !params.includes(M1.toUpperCase()));
+  assert.match(
+    text,
+    /order by page\.score desc, page\.path collate "C", page\.document_id/,
+  );
+  assert.ok(
+    params.includes('dragon') &&
+      params.includes(M1) &&
+      params.includes(M2) &&
+      !params.includes(M1.toUpperCase()),
+  );
   assert.ok(params.includes(11) && params.includes('0.5'));
   // body text is only touched for the page, never inside the per-chunk scan
-  assert.ok(text.indexOf('"collection_search_text"') > text.indexOf('page as ('));
-  assert.match(text, /"collection_search_chunk"\."collection_id" = "collection_document_version"\."collection_id" and "collection_search_chunk"\."digest" = "collection_document_version"\."body_sha256"/);
+  assert.ok(
+    text.indexOf('"collection_search_text"') > text.indexOf('page as ('),
+  );
+  assert.match(
+    text,
+    /"collection_search_chunk"\."collection_id" = "collection_document_version"\."collection_id" and "collection_search_chunk"\."digest" = "collection_document_version"\."body_sha256"/,
+  );
 });
 
 test('metadata statement escapes, covers path title and labels, and orders by path then id', () => {
@@ -117,7 +192,10 @@ test('metadata statement escapes, covers path title and labels, and orders by pa
   assert.match(text, /"path" like \$\d+ escape/);
   assert.match(text, /"title" like \$\d+ escape/);
   assert.match(text, /unnest\("collection_document_version"\."labels"\)/);
-  assert.match(text, /order by "collection_document_version"\."path" collate "C", /);
+  assert.match(
+    text,
+    /order by "collection_document_version"\."path" collate "C", /,
+  );
   assert.ok(params.includes('%50\\%\\_x%'));
   assert.ok(!params.includes('50%_x'));
 });
@@ -126,21 +204,50 @@ test('working-body bounds and chunk rows', () => {
   assert.deepEqual(workingChunkRows([{ id: 'a', text: '' }]), { rows: [] });
   const ok = workingChunkRows([{ id: 'a', text: 'x'.repeat(5000) }]);
   assert.ok('rows' in ok && ok.rows.length === 2 && ok.rows[1]?.ord === 1);
-  assert.deepEqual(workingChunkRows([{ id: 'a', text: 'x' }, { id: 'a', text: 'y' }]), {
+  assert.deepEqual(
+    workingChunkRows([
+      { id: 'a', text: 'x' },
+      { id: 'a', text: 'y' },
+    ]),
+    {
+      kind: 'invalid-bodies',
+      reason: 'duplicate-id',
+    },
+  );
+  assert.deepEqual(workingChunkRows([{ id: 'a', text: 'a\0' }]), {
     kind: 'invalid-bodies',
-    reason: 'duplicate-id',
+    reason: 'nul',
   });
-  assert.deepEqual(workingChunkRows([{ id: 'a', text: 'a\0' }]), { kind: 'invalid-bodies', reason: 'nul' });
-  assert.deepEqual(workingChunkRows([{ id: 'a', text: '\ud800' }]), { kind: 'invalid-bodies', reason: 'ill-formed' });
-  assert.deepEqual(workingChunkRows([{ id: 'a', text: 'x'.repeat(8 * 1024 * 1024 + 1) }]), {
+  assert.deepEqual(workingChunkRows([{ id: 'a', text: '\ud800' }]), {
     kind: 'invalid-bodies',
-    reason: 'too-large',
+    reason: 'ill-formed',
   });
-  const many = Array.from({ length: MAX_WORKING_BODIES + 1 }, (_, i) => ({ id: String(i), text: 'x' }));
-  assert.deepEqual(workingChunkRows(many), { kind: 'invalid-bodies', reason: 'too-many' });
-  const heavy = Array.from({ length: 9 }, (_, i) => ({ id: String(i), text: 'x'.repeat(8 * 1024 * 1024) }));
-  assert.deepEqual(workingChunkRows(heavy), { kind: 'invalid-bodies', reason: 'total-too-large' });
-  const { sql: text } = render(buildWorkingStatement([{ id: 'a', ord: 0, chunk: 'x' }], 'q'));
+  assert.deepEqual(
+    workingChunkRows([{ id: 'a', text: 'x'.repeat(8 * 1024 * 1024 + 1) }]),
+    {
+      kind: 'invalid-bodies',
+      reason: 'too-large',
+    },
+  );
+  const many = Array.from({ length: MAX_WORKING_BODIES + 1 }, (_, i) => ({
+    id: String(i),
+    text: 'x',
+  }));
+  assert.deepEqual(workingChunkRows(many), {
+    kind: 'invalid-bodies',
+    reason: 'too-many',
+  });
+  const heavy = Array.from({ length: 9 }, (_, i) => ({
+    id: String(i),
+    text: 'x'.repeat(8 * 1024 * 1024),
+  }));
+  assert.deepEqual(workingChunkRows(heavy), {
+    kind: 'invalid-bodies',
+    reason: 'total-too-large',
+  });
+  const { sql: text } = render(
+    buildWorkingStatement([{ id: 'a', ord: 0, chunk: 'x' }], 'q'),
+  );
   assert.match(text, /to_tsvector\('simple', t\.chunk\)/);
   assert.match(text, /websearch_to_tsquery\('simple'/);
 });
@@ -148,7 +255,11 @@ test('working-body bounds and chunk rows', () => {
 test('line localization is document-relative and null when absent', () => {
   assert.equal(localizeLine('Dragon', 'one\ntwo dragon\nthree', 10), 12);
   assert.equal(localizeLine('dragon -castle', 'castle only', 0), null);
-  assert.equal(localizeLine('x_y', 'xzy\nx_y', 0), 2, 'underscore is a literal word character');
+  assert.equal(
+    localizeLine('x_y', 'xzy\nx_y', 0),
+    2,
+    'underscore is a literal word character',
+  );
   assert.equal(localizeLine('dragon', null, 0), null);
 });
 
@@ -175,7 +286,8 @@ function fakeDb(editionRows: unknown[], executeRows: unknown[][] = []) {
     },
   };
   const db = {
-    transaction: async (fn: (tx: Tx) => Promise<unknown>) => fn(tx as unknown as Tx),
+    transaction: async (fn: (tx: Tx) => Promise<unknown>) =>
+      fn(tx as unknown as Tx),
   } as unknown as Db;
   return { db, log };
 }
@@ -190,7 +302,11 @@ test('invalid inputs return typed refusals without touching the database', async
     { kind: 'invalid-query', reason: 'no-positive-terms' },
   );
   assert.deepEqual(
-    await searchDocuments(fake.db, ref, { ...base, query: 'x', cursor: 'garbage!' }),
+    await searchDocuments(fake.db, ref, {
+      ...base,
+      query: 'x',
+      cursor: 'garbage!',
+    }),
     { kind: 'invalid-cursor' },
   );
   assert.deepEqual(fake.log, []);
@@ -200,8 +316,12 @@ test('authorize runs first; a throw reads nothing; a missing edition is not-avai
   const denied = fakeDb([{ edition: 3 }]);
   await assert.rejects(
     searchDocuments(denied.db, ref, {
-      query: 'x', mode: 'content', limit: 5,
-      authorize: async () => { throw new Error('denied'); },
+      query: 'x',
+      mode: 'content',
+      limit: 5,
+      authorize: async () => {
+        throw new Error('denied');
+      },
     }),
     /denied/,
   );
@@ -209,30 +329,60 @@ test('authorize runs first; a throw reads nothing; a missing edition is not-avai
 
   const missing = fakeDb([]);
   assert.deepEqual(
-    await searchDocuments(missing.db, ref, { query: 'x', mode: 'metadata', limit: 5, authorize: authorizeOk }),
+    await searchDocuments(missing.db, ref, {
+      query: 'x',
+      mode: 'metadata',
+      limit: 5,
+      authorize: authorizeOk,
+    }),
     { kind: 'not-available' },
   );
-  assert.deepEqual(missing.log, ['select'], 'no search statement for a missing edition');
+  assert.deepEqual(
+    missing.log,
+    ['select'],
+    'no search statement for a missing edition',
+  );
 });
 
 test('a page gets a next cursor from the limit-th row; limit clamps to 100', async () => {
   const rows = [1, 2, 3].map((n) => ({
-    document_id: ID, version_id: ID, path: `p${n}`, score: '0.1', chunk_text: 'a dragon', lines_before: '4',
+    document_id: ID,
+    version_id: ID,
+    path: `p${n}`,
+    score: '0.1',
+    chunk_text: 'a dragon',
+    lines_before: '4',
   }));
   const fake = fakeDb([{ edition: 3 }], [[{ indexed: true }], [], rows]);
   const result = await searchDocuments(fake.db, ref, {
-    query: 'dragon', mode: 'content', limit: 2, authorize: authorizeOk,
+    query: 'dragon',
+    mode: 'content',
+    limit: 2,
+    authorize: authorizeOk,
   });
   assert.ok(result.kind === 'ok');
   assert.equal(result.items.length, 2);
   assert.equal(result.items[0]?.line, 5);
   const binding = cursorBinding(ref, 'content', 'dragon');
-  assert.equal(decodeCursor(result.nextCursor ?? '', binding, 'content')?.path, 'p2');
+  assert.equal(
+    decodeCursor(result.nextCursor ?? '', binding, 'content')?.path,
+    'p2',
+  );
 });
 
 test('a statement timeout is reported as incomplete, not as no matches', async () => {
   const fake = fakeDb([{ edition: 3 }]);
-  const tx = { select: () => ({ then: (r: (v: unknown) => void) => r([{ edition: 3 }]), from() { return this; }, where() { return this; } }) };
+  const tx = {
+    select: () => ({
+      then: (r: (v: unknown) => void) => r([{ edition: 3 }]),
+      from() {
+        return this;
+      },
+      where() {
+        return this;
+      },
+    }),
+  };
   let calls = 0;
   const db = {
     transaction: async (fn: (tx: Tx) => Promise<unknown>) => {
@@ -241,7 +391,8 @@ test('a statement timeout is reported as incomplete, not as no matches', async (
         transaction: async (f: (sp: unknown) => Promise<unknown>) => f(inner),
         execute: async () => {
           calls += 1;
-          if (calls === 2) throw Object.assign(new Error('x'), { cause: { code: '57014' } });
+          if (calls === 2)
+            throw Object.assign(new Error('x'), { cause: { code: '57014' } });
           return { rows: [] };
         },
       };
@@ -250,45 +401,90 @@ test('a statement timeout is reported as incomplete, not as no matches', async (
   } as unknown as Db;
   void fake;
   assert.deepEqual(
-    await searchDocuments(db, ref, { query: 'x', mode: 'metadata', limit: 5, authorize: authorizeOk }),
+    await searchDocuments(db, ref, {
+      query: 'x',
+      mode: 'metadata',
+      limit: 5,
+      authorize: authorizeOk,
+    }),
     { kind: 'ok', items: [], incomplete: true },
   );
 });
 
 test('rankWorkingBodies refuses bad queries and bodies before SQL; ranks by score then id', async () => {
   const fake = fakeDb([]);
-  const tx = { execute: async () => ({ rows: [
-    { id: 'b', score: '0.2', best_chunk: 1 },
-    { id: 'a', score: '0.2', best_chunk: 0 },
-    { id: 'c', score: '0.9', best_chunk: 2 },
-  ] }) } as unknown as Tx;
+  const tx = {
+    execute: async () => ({
+      rows: [
+        { id: 'b', score: '0.2', best_chunk: 1 },
+        { id: 'a', score: '0.2', best_chunk: 0 },
+        { id: 'c', score: '0.9', best_chunk: 2 },
+      ],
+    }),
+  } as unknown as Tx;
   assert.equal((await rankWorkingBodies(tx, [], '-x')).kind, 'invalid-query');
-  assert.equal((await rankWorkingBodies(tx, [{ id: 'a', text: 'a\0' }], 'x')).kind, 'invalid-bodies');
+  assert.equal(
+    (await rankWorkingBodies(tx, [{ id: 'a', text: 'a\0' }], 'x')).kind,
+    'invalid-bodies',
+  );
   const ok = await rankWorkingBodies(tx, [{ id: 'a', text: 'x' }], 'x');
   assert.ok(ok.kind === 'ok');
-  assert.deepEqual(ok.ranked.map((r) => r.id), ['c', 'a', 'b']);
-  assert.deepEqual(await rankWorkingBodies(tx, [{ id: 'a', text: '' }], 'x'), { kind: 'ok', ranked: [] });
+  assert.deepEqual(
+    ok.ranked.map((r) => r.id),
+    ['c', 'a', 'b'],
+  );
+  assert.deepEqual(await rankWorkingBodies(tx, [{ id: 'a', text: '' }], 'x'), {
+    kind: 'ok',
+    ranked: [],
+  });
   void fake;
 });
 
 test('documentHistory authorizes first, validates the edition and the cursor', async () => {
   const denied = fakeDb([{ edition: 3 }]);
   await assert.rejects(
-    documentHistory(denied.db, ref, ID, { authorize: async () => { throw new Error('denied'); } }),
+    documentHistory(denied.db, ref, ID, {
+      authorize: async () => {
+        throw new Error('denied');
+      },
+    }),
     /denied/,
   );
   assert.deepEqual(denied.log, []);
   const missing = fakeDb([]);
-  assert.deepEqual(await documentHistory(missing.db, ref, ID, { authorize: authorizeOk }), { kind: 'not-available' });
+  assert.deepEqual(
+    await documentHistory(missing.db, ref, ID, { authorize: authorizeOk }),
+    { kind: 'not-available' },
+  );
   assert.deepEqual(missing.log, ['select']);
-  assert.deepEqual(await documentHistory(missing.db, ref, ID, { authorize: authorizeOk, beforeEdition: 0 }), { kind: 'invalid-cursor' });
-  const versions = [3, 2, 1].map((n) => ({ versionId: ID, fromEdition: n, toEdition: null, path: 'p', title: 't' }));
+  assert.deepEqual(
+    await documentHistory(missing.db, ref, ID, {
+      authorize: authorizeOk,
+      beforeEdition: 0,
+    }),
+    { kind: 'invalid-cursor' },
+  );
+  const versions = [3, 2, 1].map((n) => ({
+    versionId: ID,
+    fromEdition: n,
+    toEdition: null,
+    path: 'p',
+    title: 't',
+  }));
   const paged = fakeDb(versions);
-  const page = await documentHistory(paged.db, ref, ID, { authorize: authorizeOk, limit: 2 });
+  const page = await documentHistory(paged.db, ref, ID, {
+    authorize: authorizeOk,
+    limit: 2,
+  });
   assert.ok(page.kind === 'ok');
   assert.equal(page.versions.length, 2);
   assert.equal(page.nextBeforeEdition, 2);
-  assert.deepEqual(await documentHistory(paged.db, ref, 'not-a-uuid', { authorize: authorizeOk }), { kind: 'not-available' });
+  assert.deepEqual(
+    await documentHistory(paged.db, ref, 'not-a-uuid', {
+      authorize: authorizeOk,
+    }),
+    { kind: 'not-available' },
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -315,20 +511,34 @@ function onDemandDb(opts: {
     execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
       const text = render(query).sql;
       statements.push(text);
-      if (text.includes('collection_indexed_edition')) return { rows: [{ indexed: false }] };
+      if (text.includes('collection_indexed_edition'))
+        return { rows: [{ indexed: false }] };
       if (text.includes('as byte_length'))
         return {
           rows: opts.versions.map((v) => ({
-            document_id: DOC(v.id), version_id: DOC(v.id), path: v.path, digest: digest(v.id), byte_length: v.bytes,
+            document_id: DOC(v.id),
+            version_id: DOC(v.id),
+            path: v.path,
+            digest: digest(v.id),
+            byte_length: v.bytes,
           })),
         };
       if (text.includes('from collection_search_text')) {
         await new Promise((r) => setTimeout(r, opts.decodeDelayMs ?? 0));
-        return { rows: opts.versions.map((v) => ({ digest: digest(v.id), text: v.text })) };
+        return {
+          rows: opts.versions.map((v) => ({
+            digest: digest(v.id),
+            text: v.text,
+          })),
+        };
       }
       if (text.includes('jsonb_to_recordset'))
         return {
-          rows: Object.entries(opts.scores).map(([id, score]) => ({ id: DOC(Number(id)), score: String(score), best_chunk: 0 })),
+          rows: Object.entries(opts.scores).map(([id, score]) => ({
+            id: DOC(Number(id)),
+            score: String(score),
+            best_chunk: 0,
+          })),
         };
       return { rows: [] };
     },
@@ -347,21 +557,52 @@ const onDemandVersions = [
   { id: 1, path: 'a', bytes: 20, text: 'intro\nthe dragon sleeps' },
   { id: 2, path: 'b', bytes: 20, text: 'dragon first' },
   { id: 3, path: 'c', bytes: 20, text: 'one\ntwo\ndragon' },
-  { id: 4, path: 'd', bytes: 65 * 1024 * 1024, text: 'dragon beyond the byte bound' },
+  {
+    id: 4,
+    path: 'd',
+    bytes: 65 * 1024 * 1024,
+    text: 'dragon beyond the byte bound',
+  },
 ];
 
 test('on-demand ranked search: localized line, score/path/id order, cursor and incomplete on every page', async () => {
-  const fake = onDemandDb({ versions: onDemandVersions, scores: { 1: 0.5, 2: 0.5, 3: 0.9 } });
-  const input = { query: 'dragon', mode: 'content' as const, limit: 2, authorize: authorizeOk };
+  const fake = onDemandDb({
+    versions: onDemandVersions,
+    scores: { 1: 0.5, 2: 0.5, 3: 0.9 },
+  });
+  const input = {
+    query: 'dragon',
+    mode: 'content' as const,
+    limit: 2,
+    authorize: authorizeOk,
+  };
   const first = await searchDocuments(fake.db, ref, input);
   assert.ok(first.kind === 'ok');
-  assert.deepEqual(first.items.map((i) => i.path), ['c', 'a'], 'score desc, then path C');
-  assert.deepEqual(first.items.map((i) => i.line), [3, 2], 'line of the term, document-relative');
-  assert.equal(first.incomplete, true, 'the 65 MiB body is beyond the prefix bound');
+  assert.deepEqual(
+    first.items.map((i) => i.path),
+    ['c', 'a'],
+    'score desc, then path C',
+  );
+  assert.deepEqual(
+    first.items.map((i) => i.line),
+    [3, 2],
+    'line of the term, document-relative',
+  );
+  assert.equal(
+    first.incomplete,
+    true,
+    'the 65 MiB body is beyond the prefix bound',
+  );
   assert.ok(first.nextCursor !== undefined);
-  const second = await searchDocuments(fake.db, ref, { ...input, cursor: first.nextCursor });
+  const second = await searchDocuments(fake.db, ref, {
+    ...input,
+    cursor: first.nextCursor,
+  });
   assert.ok(second.kind === 'ok');
-  assert.deepEqual(second.items.map((i) => i.path), ['b']);
+  assert.deepEqual(
+    second.items.map((i) => i.path),
+    ['b'],
+  );
   assert.equal(second.items[0]?.line, 1);
   assert.equal(second.nextCursor, undefined);
   assert.equal(second.incomplete, true, 'incomplete repeats on every page');
@@ -371,8 +612,16 @@ test('on-demand ranked search: localized line, score/path/id order, cursor and i
 });
 
 test('on-demand ranked search: a lone full prefix is not incomplete', async () => {
-  const fake = onDemandDb({ versions: onDemandVersions.slice(0, 3), scores: { 1: 0.5, 2: 0.5, 3: 0.9 } });
-  const result = await searchDocuments(fake.db, ref, { query: 'dragon', mode: 'content', limit: 10, authorize: authorizeOk });
+  const fake = onDemandDb({
+    versions: onDemandVersions.slice(0, 3),
+    scores: { 1: 0.5, 2: 0.5, 3: 0.9 },
+  });
+  const result = await searchDocuments(fake.db, ref, {
+    query: 'dragon',
+    mode: 'content',
+    limit: 10,
+    authorize: authorizeOk,
+  });
   assert.ok(result.kind === 'ok');
   assert.equal(result.items.length, 3);
   assert.equal('incomplete' in result, false);
@@ -380,24 +629,37 @@ test('on-demand ranked search: a lone full prefix is not incomplete', async () =
 
 test('on-demand ranked search: the wall-clock deadline returns incomplete instead of ranking', async () => {
   const fake = onDemandDb({
-    versions: onDemandVersions.slice(0, 3), scores: { 1: 0.5 }, decodeDelayMs: 25,
+    versions: onDemandVersions.slice(0, 3),
+    scores: { 1: 0.5 },
+    decodeDelayMs: 25,
   });
   const result = await searchDocuments(fake.db, ref, {
-    query: 'dragon', mode: 'content', limit: 10, authorize: authorizeOk, statementTimeoutMs: 5,
+    query: 'dragon',
+    mode: 'content',
+    limit: 10,
+    authorize: authorizeOk,
+    statementTimeoutMs: 5,
   });
   assert.deepEqual(result, { kind: 'ok', items: [], incomplete: true });
-  assert.ok(!fake.statements.some((s) => s.includes('jsonb_to_recordset')), 'nothing ranked after the deadline');
+  assert.ok(
+    !fake.statements.some((s) => s.includes('jsonb_to_recordset')),
+    'nothing ranked after the deadline',
+  );
 });
 
 test('negative: the on-demand selection never references collection_search_*', () => {
   const { sql: text } = render(buildOnDemandSelection(ref, new Set([M1]), 501));
   assert.doesNotMatch(text, /collection_search_/);
   assert.match(text, /"collection_content"\."byte_length"/);
-  assert.match(text, /order by "collection_document_version"\."path" collate "C", /);
+  assert.match(
+    text,
+    /order by "collection_document_version"\."path" collate "C", /,
+  );
 });
 
 test('a serialization failure (40001, also wrapped as a cause) retries the whole transaction once, then throws', async () => {
-  const wrapped = () => Object.assign(new Error('Failed query'), { cause: { code: '40001' } });
+  const wrapped = () =>
+    Object.assign(new Error('Failed query'), { cause: { code: '40001' } });
   let calls = 0;
   assert.equal(
     await retryOnSerializationFailure(async () => {
@@ -427,7 +689,8 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   assert.equal(calls, 1, 'other errors are not retried');
   calls = 0;
   await retryOnSerializationFailure(async () => {
-    if (++calls === 1) throw Object.assign(new Error('direct'), { code: '40001' });
+    if (++calls === 1)
+      throw Object.assign(new Error('direct'), { code: '40001' });
   });
   assert.equal(calls, 2);
 });
@@ -438,11 +701,18 @@ test('searchDocuments retries its whole transaction, authorize included, once on
   const db = {
     transaction: async () => {
       transactions += 1;
-      throw Object.assign(new Error('Failed query'), { cause: { code: '40001' } });
+      throw Object.assign(new Error('Failed query'), {
+        cause: { code: '40001' },
+      });
     },
   } as unknown as Db;
   await assert.rejects(
-    searchDocuments(db, ref, { query: 'x', mode: 'metadata', limit: 5, authorize: async () => void (authorizations += 1) }),
+    searchDocuments(db, ref, {
+      query: 'x',
+      mode: 'metadata',
+      limit: 5,
+      authorize: async () => void (authorizations += 1),
+    }),
     /Failed query/,
   );
   assert.equal(transactions, 2);

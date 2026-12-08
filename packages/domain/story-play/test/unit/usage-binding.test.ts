@@ -333,7 +333,9 @@ test('live quote uses native input ceiling and reduces for lower output caps', (
     executionInvocationId: ACTOR,
     expiresAt: VALID_UNTIL,
   });
-  assert.ok(BigInt(smallerOutput.boundMicrousd) < BigInt(quoteAtMax.boundMicrousd));
+  assert.ok(
+    BigInt(smallerOutput.boundMicrousd) < BigInt(quoteAtMax.boundMicrousd),
+  );
   const inputMax = quoteAtMax.nativeUnitMaxima.find(
     (unit) => unit.unit === 'input_tokens',
   );
@@ -373,7 +375,11 @@ test('openRouter routing carries exact serialized native prices only', () => {
     'no_server_tools',
     'no_byok',
   ]) {
-    assert.equal(key in routing, false, `financial policy leaked onto routing: ${key}`);
+    assert.equal(
+      key in routing,
+      false,
+      `financial policy leaked onto routing: ${key}`,
+    );
   }
   assert.equal(
     microusdPerMillionTokensToUsd(
@@ -389,15 +395,9 @@ test('microusd conversion accepts only exact JSON decimal USD-per-million values
   assert.equal(microusdPerMillionTokensToUsd('1'), 0.000001);
   assert.equal(JSON.stringify(microusdPerMillionTokensToUsd('1')), '0.000001');
   assert.equal(microusdPerMillionTokensToUsd('150000'), 0.15);
-  assert.equal(
-    JSON.stringify(microusdPerMillionTokensToUsd('150000')),
-    '0.15',
-  );
+  assert.equal(JSON.stringify(microusdPerMillionTokensToUsd('150000')), '0.15');
   assert.equal(microusdPerMillionTokensToUsd('600000'), 0.6);
-  assert.equal(
-    JSON.stringify(microusdPerMillionTokensToUsd('600000')),
-    '0.6',
-  );
+  assert.equal(JSON.stringify(microusdPerMillionTokensToUsd('600000')), '0.6');
 });
 
 test('unsafe microusd conversion refuses before dispatch', () => {

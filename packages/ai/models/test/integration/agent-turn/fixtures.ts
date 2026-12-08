@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import { publishSkill } from '../../fixtures/skill-workspace.ts';
 import type { PublishedSkill } from '../../fixtures/skill-workspace.ts';
 import { readFileSync } from 'node:fs';
-import type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider';
+import type {
+  LanguageModelV4,
+  LanguageModelV4StreamPart,
+} from '@ai-sdk/provider';
 import type { JSONValue, ModelMessage, OutputInterface, ToolSet } from 'ai';
 import type {
   AgentBindings,
@@ -80,7 +83,8 @@ const { Output } = await import('ai');
 const { z } = await import('zod');
 const composition = await import('@offscreen/agents/composition');
 const turn = await import('@offscreen/agents/turn');
-const { openProposalLane } = await import('../../../dist/execution/execute-generation.js');
+const { openProposalLane } =
+  await import('../../../dist/execution/execute-generation.js');
 const { invokeStepOnModel } = await import('../../../dist/execution/index.js');
 const { assembleAgent, resolveBindings, bindLocalTool, LocalToolRefusal } =
   composition;
@@ -95,8 +99,17 @@ const ROUTING = {
   data_collection: 'deny' as const,
   zdr: true,
 };
-export const USAGE = { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7, cost: 0.000123 };
-export const EXECUTOR: LaneExecutor = { namespace: 'ns', workflowId: 'wf-1', runId: 'run-1' };
+export const USAGE = {
+  prompt_tokens: 4,
+  completion_tokens: 3,
+  total_tokens: 7,
+  cost: 0.000123,
+};
+export const EXECUTOR: LaneExecutor = {
+  namespace: 'ns',
+  workflowId: 'wf-1',
+  runId: 'run-1',
+};
 export const TASK_ID = 'task-1';
 
 // ---- clock and policy -------------------------------------------------------------------------------------
@@ -140,7 +153,10 @@ export function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
 // Untyped wire JSON from the synthetic fixture.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = Record<string, any>;
-export type FixtureStep = (request: Request, body: Json) => Response | Promise<Response>;
+export type FixtureStep = (
+  request: Request,
+  body: Json,
+) => Response | Promise<Response>;
 export interface Wire {
   readonly model: LanguageModelV4;
   /** The exact parsed POST bodies, in order. */
@@ -172,7 +188,10 @@ export function openRouter(steps: readonly FixtureStep[]): Wire {
     fetch: transport,
   });
   return {
-    model: provider.chat(MODEL, { provider: ROUTING, usage: { include: true } }),
+    model: provider.chat(MODEL, {
+      provider: ROUTING,
+      usage: { include: true },
+    }),
     bodies,
     urls,
     posts: () => bodies.length,
@@ -180,7 +199,10 @@ export function openRouter(steps: readonly FixtureStep[]): Wire {
   };
 }
 export const jsonResponse = (body: unknown, status = 200): Response =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
 const completion = (
   content: string | null,
   finish = 'stop',
@@ -204,25 +226,37 @@ const completion = (
     ...(usage === null ? {} : { usage }),
   });
 /** Frame: a final text answer. */
-export const text = (answer: string, usage: Json | null = USAGE): FixtureStep => () =>
-  completion(answer, 'stop', {}, usage);
+export const text =
+  (answer: string, usage: Json | null = USAGE): FixtureStep =>
+  () =>
+    completion(answer, 'stop', {}, usage);
 /** Frame: a structured-object answer (JSON text, as the SDK's object output reads it). */
-export const object = (value: unknown): FixtureStep => () => completion(JSON.stringify(value));
+export const object =
+  (value: unknown): FixtureStep =>
+  () =>
+    completion(JSON.stringify(value));
 /** Frame: one batch of native tool calls `[id, name, argumentsJson]`. */
-export const calls = (...batch: [id: string, name: string, args: string][]): FixtureStep => () =>
-  completion(null, 'tool_calls', {
-    tool_calls: batch.map(([id, name, args]) => ({
-      id,
-      type: 'function',
-      function: { name, arguments: args },
-    })),
-  });
+export const calls =
+  (...batch: [id: string, name: string, args: string][]): FixtureStep =>
+  () =>
+    completion(null, 'tool_calls', {
+      tool_calls: batch.map(([id, name, args]) => ({
+        id,
+        type: 'function',
+        function: { name, arguments: args },
+      })),
+    });
 /** Frame: an HTTP error body (error-json from the supplier, not a tool result). */
-export const httpError = (status: number, message = 'fixture error'): FixtureStep => () =>
-  jsonResponse({ error: { message, code: status } }, status);
+export const httpError =
+  (status: number, message = 'fixture error'): FixtureStep =>
+  () =>
+    jsonResponse({ error: { message, code: status } }, status);
 /** Frame wrapper: run assertions on the exact POST body (for example the replayed error-json tool result). */
 export const inspect =
-  (check: (body: Json, request: Request) => void, then: FixtureStep): FixtureStep =>
+  (
+    check: (body: Json, request: Request) => void,
+    then: FixtureStep,
+  ): FixtureStep =>
   (request, body) => {
     check(body, request);
     return then(request, body);
@@ -230,18 +264,30 @@ export const inspect =
 /** Frame: a request that never answers; rejects when the SDK aborts it. */
 export const hang: FixtureStep = (request) =>
   new Promise<Response>((_resolve, reject) => {
-    request.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), {
-      once: true,
-    });
+    request.signal.addEventListener(
+      'abort',
+      () => reject(new DOMException('aborted', 'AbortError')),
+      {
+        once: true,
+      },
+    );
   });
 /** The `tool` role messages of a POST body, JSON-parsed (the replay of tool results on the wire). */
 export const toolResults = (body: Json): Json[] =>
   (body['messages'] as Json[])
     .filter((m) => m['role'] === 'tool')
-    .map((m) => ({ ...m, content: typeof m['content'] === 'string' ? JSON.parse(m['content']) : m['content'] }));
+    .map((m) => ({
+      ...m,
+      content:
+        typeof m['content'] === 'string'
+          ? JSON.parse(m['content'])
+          : m['content'],
+    }));
 
 // ---- (2b) independent typed LanguageModelV4 (non-HTTP) -----------------------------------------------------
-export type V4Content = Awaited<ReturnType<LanguageModelV4['doGenerate']>>['content'];
+export type V4Content = Awaited<
+  ReturnType<LanguageModelV4['doGenerate']>
+>['content'];
 type V4Usage = Awaited<ReturnType<LanguageModelV4['doGenerate']>>['usage'];
 const v4Usage = (total: number): V4Usage => ({
   inputTokens: { total, noCache: total, cacheRead: 0, cacheWrite: 0 },
@@ -251,8 +297,12 @@ export interface V4Step {
   readonly content: V4Content;
   readonly finish?: 'stop' | 'tool-calls' | 'length' | 'error' | 'other';
 }
-export const v4Text = (answer: string): V4Step => ({ content: [{ type: 'text', text: answer }] });
-export const v4Calls = (...batch: [id: string, name: string, args: unknown][]): V4Step => ({
+export const v4Text = (answer: string): V4Step => ({
+  content: [{ type: 'text', text: answer }],
+});
+export const v4Calls = (
+  ...batch: [id: string, name: string, args: unknown][]
+): V4Step => ({
   content: batch.map(([toolCallId, toolName, args]) => ({
     type: 'tool-call' as const,
     toolCallId,
@@ -270,7 +320,13 @@ export const v4CallWithMetadata = (
   extra: V4Content = [],
 ): V4Step => ({
   content: [
-    { type: 'tool-call' as const, toolCallId: id, toolName: name, input: JSON.stringify(args), providerMetadata },
+    {
+      type: 'tool-call' as const,
+      toolCallId: id,
+      toolName: name,
+      input: JSON.stringify(args),
+      providerMetadata,
+    },
     ...extra,
   ] as V4Content,
   finish: 'tool-calls',
@@ -301,19 +357,33 @@ export function v4Model(steps: readonly V4Step[]) {
       next.content.forEach((part, index) => {
         if (part.type === 'text') {
           const id = `t${index}`;
-          parts.push({ type: 'text-start', id }, { type: 'text-delta', id, delta: part.text }, { type: 'text-end', id });
+          parts.push(
+            { type: 'text-start', id },
+            { type: 'text-delta', id, delta: part.text },
+            { type: 'text-end', id },
+          );
         } else if (part.type === 'reasoning') {
           const id = `r${index}`;
-          parts.push({ type: 'reasoning-start', id }, { type: 'reasoning-delta', id, delta: part.text }, { type: 'reasoning-end', id });
+          parts.push(
+            { type: 'reasoning-start', id },
+            { type: 'reasoning-delta', id, delta: part.text },
+            { type: 'reasoning-end', id },
+          );
         } else parts.push(part as LanguageModelV4StreamPart);
       });
-      parts.push({ type: 'finish', finishReason: { unified: finish, raw: finish }, usage: v4Usage(7) });
-      return { stream: new ReadableStream<LanguageModelV4StreamPart>({
-        start(controller) {
-          for (const part of parts) controller.enqueue(part);
-          controller.close();
-        },
-      }) };
+      parts.push({
+        type: 'finish',
+        finishReason: { unified: finish, raw: finish },
+        usage: v4Usage(7),
+      });
+      return {
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            for (const part of parts) controller.enqueue(part);
+            controller.close();
+          },
+        }),
+      };
     },
   };
   return { model, counts, seen, remaining: () => queue.length };
@@ -321,14 +391,32 @@ export function v4Model(steps: readonly V4Step[]) {
 
 // ---- the native composition (copied from proposal-lane.test.ts; the F01 injected port) ---------------------
 /** The offline guard caps for the production step path (same shape as the generation-policy fixtures). */
-const STEP_CAPS: StreamGuardCaps = { events: 8192, textUnits: 16384, metadataBytes: 512 * 1024, rawBytes: 2 * 1024 * 1024 };
+const STEP_CAPS: StreamGuardCaps = {
+  events: 8192,
+  textUnits: 16384,
+  metadataBytes: 512 * 1024,
+  rawBytes: 2 * 1024 * 1024,
+};
 
 // ---- (1) contract-faithful modeled port record (port contract items 1-11; no custody claim) ----------------
-export const COMPATIBLE: FinancialDisposition = { kind: 'settled-compatible', acknowledged: true };
-export const NOT_SENT: FinancialDisposition = { kind: 'not-sent', acknowledged: true };
-export type Settle = (attempt: LaneAttempt, observation: LaneObservation) => SettlementResult | undefined;
-export const LabelSchema = z.strictObject({ label: z.string().min(1).max(120) });
-export const labelOutput: OutputInterface = Output.object({ schema: LabelSchema });
+export const COMPATIBLE: FinancialDisposition = {
+  kind: 'settled-compatible',
+  acknowledged: true,
+};
+export const NOT_SENT: FinancialDisposition = {
+  kind: 'not-sent',
+  acknowledged: true,
+};
+export type Settle = (
+  attempt: LaneAttempt,
+  observation: LaneObservation,
+) => SettlementResult | undefined;
+export const LabelSchema = z.strictObject({
+  label: z.string().min(1).max(120),
+});
+export const labelOutput: OutputInterface = Output.object({
+  schema: LabelSchema,
+});
 type NativeRequest = LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>;
 
 export interface PortRecordOptions {
@@ -339,7 +427,10 @@ export interface PortRecordOptions {
   /** When true the first openTask reports an existing owner (a duplicate owner). */
   readonly existingOwner?: boolean;
 }
-export function createPortRecord(model: LanguageModelV4, options: PortRecordOptions) {
+export function createPortRecord(
+  model: LanguageModelV4,
+  options: PortRecordOptions,
+) {
   const recorded = policy(options.policy);
   const state = {
     opened: options.existingOwner === true,
@@ -364,7 +455,12 @@ export function createPortRecord(model: LanguageModelV4, options: PortRecordOpti
     requests: [] as NativeRequest[],
     invokes: 0,
   };
-  const ports: ProposalLanePorts<ModelMessage, ToolSet, OutputInterface, unknown> & {
+  const ports: ProposalLanePorts<
+    ModelMessage,
+    ToolSet,
+    OutputInterface,
+    unknown
+  > & {
     random?: never;
   } = {
     clock,
@@ -393,7 +489,11 @@ export function createPortRecord(model: LanguageModelV4, options: PortRecordOpti
     },
     selectTools: options.selectTools,
     outputSpec: labelOutput,
-    bindStep: async (_operationId, executor, logicalAttemptId): Promise<LaneBinding> => {
+    bindStep: async (
+      _operationId,
+      executor,
+      logicalAttemptId,
+    ): Promise<LaneBinding> => {
       log.binds += 1;
       if (
         executor.namespace !== EXECUTOR.namespace ||
@@ -402,10 +502,15 @@ export function createPortRecord(model: LanguageModelV4, options: PortRecordOpti
       )
         return { kind: 'denied', reason: 'executor' };
       if (state.closed) return { kind: 'denied', reason: 'closed' };
-      if (state.sticky !== undefined) return { kind: 'denied', reason: 'sticky-stop' };
+      if (state.sticky !== undefined)
+        return { kind: 'denied', reason: 'sticky-stop' };
       if (state.inFlight) return { kind: 'denied', reason: 'in-flight' };
-      if (state.ids.has(logicalAttemptId)) return { kind: 'denied', reason: 'duplicate' };
-      if (state.logical >= recorded.maxLogicalAttempts || state.physical >= recorded.maxPhysicalOrdinals)
+      if (state.ids.has(logicalAttemptId))
+        return { kind: 'denied', reason: 'duplicate' };
+      if (
+        state.logical >= recorded.maxLogicalAttempts ||
+        state.physical >= recorded.maxPhysicalOrdinals
+      )
         return { kind: 'denied', reason: 'limit' };
       state.ids.add(logicalAttemptId);
       state.inFlight = true;
@@ -425,19 +530,26 @@ export function createPortRecord(model: LanguageModelV4, options: PortRecordOpti
     settleAttempt: async (attempt, observation) => {
       log.settles.push({ attempt, observation });
       // Lease fencing: a stale or foreign lease is refused and records nothing.
-      if (state.leases.get(attempt.logicalAttemptId) !== attempt.lease) return { kind: 'ack-unknown' };
+      if (state.leases.get(attempt.logicalAttemptId) !== attempt.lease)
+        return { kind: 'ack-unknown' };
       state.inFlight = false;
       state.settled.add(attempt.logicalAttemptId);
-      if (observation.quantity.state === 'known') state.quantity += observation.quantity.value;
+      if (observation.quantity.state === 'known')
+        state.quantity += observation.quantity.value;
       if (observation.stop !== undefined) state.sticky = observation.stop;
-      const result = options.settle?.(attempt, observation) ?? (observation.sent ? COMPATIBLE : NOT_SENT);
+      const result =
+        options.settle?.(attempt, observation) ??
+        (observation.sent ? COMPATIBLE : NOT_SENT);
       if (result.kind === 'ack-unknown') state.sticky = 'ack-unknown';
       return result;
     },
     invokeNative: async (request) => {
       log.invokes += 1;
       log.requests.push(request);
-      return invokeStepOnModel(model, STEP_CAPS, request, { consume: () => true, onEffectId: () => undefined });
+      return invokeStepOnModel(model, STEP_CAPS, request, {
+        consume: () => true,
+        onEffectId: () => undefined,
+      });
     },
   };
   return { ports, log, state, recorded };
@@ -457,27 +569,42 @@ export interface ResearchWorld {
   readonly records: Map<string, { title: string; excerpt: string }>;
   readonly counters: { reads: number; searches: number };
 }
-export const researchRecords = (): Map<string, { title: string; excerpt: string }> =>
+export const researchRecords = (): Map<
+  string,
+  { title: string; excerpt: string }
+> =>
   new Map([
     ['rec-a', { title: 'Alpha findings', excerpt: 'Observed: alpha holds.' }],
-    ['rec-b', { title: 'Beta findings', excerpt: 'Observed: beta is inconclusive.' }],
+    [
+      'rec-b',
+      { title: 'Beta findings', excerpt: 'Observed: beta is inconclusive.' },
+    ],
   ]);
 /** Re-declared from the TOOL specimen (agents test/fixtures/local-tools/research.mjs). */
 function researchBindings(world: ResearchWorld): LocalToolBinding[] {
-  const visible = (id: string): boolean => world.scope.active && world.scope.visibleIds.has(id) && world.records.has(id);
+  const visible = (id: string): boolean =>
+    world.scope.active &&
+    world.scope.visibleIds.has(id) &&
+    world.records.has(id);
   const read = bindLocalTool(
     {
       name: 'read_record_v1',
       description: 'Read one record from the actor collection.',
       kind: 'read',
       inputSchema: z.strictObject({ id: idSchema }),
-      outputSchema: z.strictObject({ id: idSchema, title: z.string().max(96), excerpt: z.string().max(512) }),
+      outputSchema: z.strictObject({
+        id: idSchema,
+        title: z.string().max(96),
+        excerpt: z.string().max(512),
+      }),
     },
     async ({ id }) => {
       world.counters.reads += 1;
-      if (!world.scope.active) throw new LocalToolRefusal('denied', 'authorization-revoked');
+      if (!world.scope.active)
+        throw new LocalToolRefusal('denied', 'authorization-revoked');
       const record = world.records.get(id);
-      if (!visible(id) || record === undefined) throw new LocalToolRefusal('recoverable', 'not-available');
+      if (!visible(id) || record === undefined)
+        throw new LocalToolRefusal('recoverable', 'not-available');
       return { id, title: record.title, excerpt: record.excerpt };
     },
   );
@@ -486,18 +613,25 @@ function researchBindings(world: ResearchWorld): LocalToolBinding[] {
       name: 'search_records_v1',
       description: 'Search visible record titles.',
       kind: 'read',
-      inputSchema: z.strictObject({ query: z.string().min(1).max(128), limit: z.number().int().min(1).max(5) }),
+      inputSchema: z.strictObject({
+        query: z.string().min(1).max(128),
+        limit: z.number().int().min(1).max(5),
+      }),
       outputSchema: z.strictObject({
-        hits: z.array(z.strictObject({ id: idSchema, title: z.string().max(96) })).max(5),
+        hits: z
+          .array(z.strictObject({ id: idSchema, title: z.string().max(96) }))
+          .max(5),
       }),
     },
     async ({ query, limit }) => {
       world.counters.searches += 1;
-      if (!world.scope.active) throw new LocalToolRefusal('denied', 'authorization-revoked');
+      if (!world.scope.active)
+        throw new LocalToolRefusal('denied', 'authorization-revoked');
       const hits: { id: string; title: string }[] = [];
       for (const [id, record] of world.records) {
         if (hits.length >= limit) break;
-        if (visible(id) && record.title.includes(query)) hits.push({ id, title: record.title });
+        if (visible(id) && record.title.includes(query))
+          hits.push({ id, title: record.title });
       }
       return { hits };
     },
@@ -526,12 +660,20 @@ export interface EditingWorld {
   readonly counters: { reads: number; writes: number };
   readonly slot: { intentId: string; bound: Slot | undefined };
 }
-export const editingRecords = (): Map<string, { label: string; revision: number }> =>
-  new Map([['doc-1', { label: 'Old label', revision: 3 }]]);
+export const editingRecords = (): Map<
+  string,
+  { label: string; revision: number }
+> => new Map([['doc-1', { label: 'Old label', revision: 3 }]]);
 /** Re-declared from the TOOL specimen (agents test/fixtures/local-tools/editing.mjs): one committed-write slot. */
-function editingBindings(world: EditingWorld, slotTarget: string, options: EditingOptions): LocalToolBinding[] {
+function editingBindings(
+  world: EditingWorld,
+  slotTarget: string,
+  options: EditingOptions,
+): LocalToolBinding[] {
   const editable = (id: string): boolean =>
-    world.scope.active && world.scope.editableIds.has(id) && world.records.has(id);
+    world.scope.active &&
+    world.scope.editableIds.has(id) &&
+    world.records.has(id);
   const read = bindLocalTool(
     {
       name: 'read_editable_v1',
@@ -542,16 +684,19 @@ function editingBindings(world: EditingWorld, slotTarget: string, options: Editi
     },
     async ({ recordId }) => {
       world.counters.reads += 1;
-      if (!world.scope.active) throw new LocalToolRefusal('denied', 'authorization-revoked');
+      if (!world.scope.active)
+        throw new LocalToolRefusal('denied', 'authorization-revoked');
       const record = world.records.get(recordId);
-      if (!editable(recordId) || record === undefined) throw new LocalToolRefusal('recoverable', 'not-available');
+      if (!editable(recordId) || record === undefined)
+        throw new LocalToolRefusal('recoverable', 'not-available');
       return { recordId, revision: record.revision, label: record.label };
     },
   );
   const replace = bindLocalTool(
     {
       name: 'replace_label_v1',
-      description: 'Replace the label of an editable record at its observed revision.',
+      description:
+        'Replace the label of an editable record at its observed revision.',
       kind: 'write',
       maxInputBytes: 256,
       inputSchema: z.strictObject({
@@ -567,37 +712,66 @@ function editingBindings(world: EditingWorld, slotTarget: string, options: Editi
         throw new LocalToolRefusal(kind, code);
       };
       const same = (a: Slot['facts'], b: Slot['facts']): boolean =>
-        a.recordId === b.recordId && a.expectedRevision === b.expectedRevision && a.label === b.label;
+        a.recordId === b.recordId &&
+        a.expectedRevision === b.expectedRevision &&
+        a.label === b.label;
       if (!world.scope.active) return refuse('denied', 'authorization-revoked');
-      if (!editable(input.recordId)) return refuse('recoverable', 'not-available');
+      if (!editable(input.recordId))
+        return refuse('recoverable', 'not-available');
       const bound = world.slot.bound;
       if (bound !== undefined) {
-        if (!same(bound.facts, input)) return refuse('recoverable', 'slot-conflict');
+        if (!same(bound.facts, input))
+          return refuse('recoverable', 'slot-conflict');
         if (bound.state === 'unknown') {
-          observe({ kind: 'unresolved', recoveryRef: bound.recoveryRef as string });
+          observe({
+            kind: 'unresolved',
+            recoveryRef: bound.recoveryRef as string,
+          });
           throw new Error('held');
         }
-        observe({ kind: 'known-applied', receiptRef: bound.receiptRef as string }); // readback only
-        return bound.result as { recordId: string; revision: number; label: string };
+        observe({
+          kind: 'known-applied',
+          receiptRef: bound.receiptRef as string,
+        }); // readback only
+        return bound.result as {
+          recordId: string;
+          revision: number;
+          label: string;
+        };
       }
-      if (input.recordId !== slotTarget) return refuse('recoverable', 'wrong-target');
+      if (input.recordId !== slotTarget)
+        return refuse('recoverable', 'wrong-target');
       const record = world.records.get(input.recordId);
       if (record === undefined) return refuse('recoverable', 'not-available');
-      if (record.revision !== input.expectedRevision) return refuse('recoverable', 'stale-revision');
+      if (record.revision !== input.expectedRevision)
+        return refuse('recoverable', 'stale-revision');
       record.label = input.label;
       record.revision += 1;
       world.counters.writes += 1;
       const receiptRef = `receipt:${world.slot.intentId}`;
       const result = options.corruptProjection
         ? { recordId: input.recordId, revision: -1, label: record.label }
-        : { recordId: input.recordId, revision: record.revision, label: record.label };
+        : {
+            recordId: input.recordId,
+            revision: record.revision,
+            label: record.label,
+          };
       if (options.loseAck) {
         const recoveryRef = `recover:${world.slot.intentId}`;
-        world.slot.bound = { facts: { ...input }, state: 'unknown', recoveryRef };
+        world.slot.bound = {
+          facts: { ...input },
+          state: 'unknown',
+          recoveryRef,
+        };
         observe({ kind: 'unresolved', recoveryRef });
         throw new Error('acknowledgement lost');
       }
-      world.slot.bound = { facts: { ...input }, state: 'applied', receiptRef, result };
+      world.slot.bound = {
+        facts: { ...input },
+        state: 'applied',
+        receiptRef,
+        result,
+      };
       observe({ kind: 'known-applied', receiptRef });
       options.afterCommit?.();
       return result;
@@ -632,18 +806,31 @@ export interface Agent {
 
 /** Builds one agent through `assembleAgent` then `resolveBindings` (the Activity path). Turn-local: build per turn. */
 export async function buildAgent(options: AgentOptions): Promise<Agent> {
-  const skills = await publishSkill(options.kind === 'research' ? 'evidence-review' : 'scoped-revision');
+  const skills = await publishSkill(
+    options.kind === 'research' ? 'evidence-review' : 'scoped-revision',
+  );
   let research: ResearchWorld | undefined;
   let editing: EditingWorld | undefined;
   let env: Contribution;
-  const skill = { id: skills.id, version: skills.version, digest: skills.digest };
+  const skill = {
+    id: skills.id,
+    version: skills.version,
+    digest: skills.digest,
+  };
   if (options.kind === 'research') {
     research = {
       scope: { active: true, visibleIds: new Set(['rec-a', 'rec-b']) },
       records: researchRecords(),
       counters: { reads: 0, searches: 0 },
     };
-    env = { ref: RESEARCH_REF, tools: researchBindings(research).map((binding) => ({ binding, version: '1.0.0' })), skills: [skill] };
+    env = {
+      ref: RESEARCH_REF,
+      tools: researchBindings(research).map((binding) => ({
+        binding,
+        version: '1.0.0',
+      })),
+      skills: [skill],
+    };
   } else {
     editing = {
       scope: { active: true, editableIds: new Set(['doc-1']) },
@@ -653,7 +840,9 @@ export async function buildAgent(options: AgentOptions): Promise<Agent> {
     };
     env = {
       ref: EDITING_REF,
-      tools: editingBindings(editing, 'doc-1', options.editing ?? {}).map((binding) => ({ binding, version: '1.0.0' })),
+      tools: editingBindings(editing, 'doc-1', options.editing ?? {}).map(
+        (binding) => ({ binding, version: '1.0.0' }),
+      ),
       skills: [skill],
     };
   }
@@ -669,16 +858,23 @@ export async function buildAgent(options: AgentOptions): Promise<Agent> {
       modelPolicy: { id: 'policy-fixture', version: '1' },
       limits: options.limits ?? { maxSteps: 4, maxToolCalls: 4 },
       terminal: options.terminal ?? 'text',
-      ...(options.allowedTools === undefined ? {} : { allowedTools: options.allowedTools }),
+      ...(options.allowedTools === undefined
+        ? {}
+        : { allowedTools: options.allowedTools }),
     },
     admittedTask: { taskId: TASK_ID },
     contributions,
   };
   const assembled = assembleAgent(input);
-  if (!assembled.ok) throw new Error(`assemble: ${assembled.code} ${assembled.detail}`);
+  if (!assembled.ok)
+    throw new Error(`assemble: ${assembled.code} ${assembled.detail}`);
   const resolved = resolveBindings(assembled.manifest, input);
-  if (!resolved.ok) throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
-  const role = options.kind === 'research' ? 'a bounded research agent' : 'a bounded record-editing agent';
+  if (!resolved.ok)
+    throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
+  const role =
+    options.kind === 'research'
+      ? 'a bounded research agent'
+      : 'a bounded record-editing agent';
   const summaries = skills.summary;
   return {
     kind: options.kind,
@@ -702,13 +898,25 @@ export interface ToolAttempt {
 }
 export interface Hooks {
   /** Before the owner step; may cancel (abort the controller) to test the boundary. */
-  readonly beforeGenerate?: (request: StepRequest, ordinal: number) => void | Promise<void>;
-  readonly afterGenerate?: (observation: StepObservation, ordinal: number) => void | Promise<void>;
-  readonly beforeInvoke?: (toolName: string, ordinal: number) => void | Promise<void>;
+  readonly beforeGenerate?: (
+    request: StepRequest,
+    ordinal: number,
+  ) => void | Promise<void>;
+  readonly afterGenerate?: (
+    observation: StepObservation,
+    ordinal: number,
+  ) => void | Promise<void>;
+  readonly beforeInvoke?: (
+    toolName: string,
+    ordinal: number,
+  ) => void | Promise<void>;
   readonly afterInvoke?: (attempt: ToolAttempt) => void | Promise<void>;
 }
 export interface AdapterContext {
-  readonly owner: Extract<ProposalLaneOpen<ModelMessage, unknown>, { kind: 'owner' }>;
+  readonly owner: Extract<
+    ProposalLaneOpen<ModelMessage, unknown>,
+    { kind: 'owner' }
+  >;
   readonly agent: Agent;
   readonly signal: AbortSignal;
   readonly now?: () => number;
@@ -723,7 +931,10 @@ export function createTurnPorts(context: AdapterContext) {
     async generateStep(request) {
       requests.push(request);
       await context.hooks?.beforeGenerate?.(request, requests.length);
-      const raw = (await owner.step(request)) as LaneStepObservation<ModelMessage, JSONValue> as StepObservation;
+      const raw = (await owner.step(request)) as LaneStepObservation<
+        ModelMessage,
+        JSONValue
+      > as StepObservation;
       const observed: StepObservation = raw;
       observations.push(observed);
       await context.hooks?.afterGenerate?.(observed, observations.length);
@@ -732,7 +943,11 @@ export function createTurnPorts(context: AdapterContext) {
     async invokeTool(call) {
       await context.hooks?.beforeInvoke?.(call.toolName, call.ordinal);
       const invocation = { effectKey: call.effectKey, signal };
-      const result: InvocationResult = await agent.bindings.invoke(call.toolName, call.input, invocation);
+      const result: InvocationResult = await agent.bindings.invoke(
+        call.toolName,
+        call.input,
+        invocation,
+      );
       const attempt: ToolAttempt = {
         toolName: call.toolName,
         effectKey: call.effectKey,
@@ -771,13 +986,24 @@ export interface TurnRun {
   readonly opened: ProposalLaneOpen<ModelMessage, unknown>['kind'];
   /** Undefined when the lane gave no owner (no turn was run). */
   readonly outcome: TurnOutcome | undefined;
-  readonly wire: { readonly posts: number; readonly bodies: readonly Json[]; readonly urls: readonly string[] } | undefined;
+  readonly wire:
+    | {
+        readonly posts: number;
+        readonly bodies: readonly Json[];
+        readonly urls: readonly string[];
+      }
+    | undefined;
   readonly record: PortRecord;
   readonly attempts: readonly ToolAttempt[];
   readonly requests: readonly StepRequest[];
   readonly observations: readonly StepObservation[];
   readonly closed: string | undefined;
-  readonly effects: { readonly known: readonly string[]; readonly unresolved: readonly string[] } | undefined;
+  readonly effects:
+    | {
+        readonly known: readonly string[];
+        readonly unresolved: readonly string[];
+      }
+    | undefined;
   readonly counters: {
     readonly research?: ResearchWorld['counters'];
     readonly editing?: EditingWorld['counters'];
@@ -793,7 +1019,9 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
   const record = createPortRecord(model, {
     ...(options.policy === undefined ? {} : { policy: options.policy }),
     ...(options.settle === undefined ? {} : { settle: options.settle }),
-    ...(options.existingOwner === undefined ? {} : { existingOwner: options.existingOwner }),
+    ...(options.existingOwner === undefined
+      ? {}
+      : { existingOwner: options.existingOwner }),
     selectTools: (exposure) => {
       try {
         return agent.bindings.toolsFor(exposure) as ToolSet;
@@ -802,14 +1030,28 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
       }
     },
   });
-  const opened = await openProposalLane(TASK_ID, record.recorded, record.ports, EXECUTOR, controller.signal);
+  const opened = await openProposalLane(
+    TASK_ID,
+    record.recorded,
+    record.ports,
+    EXECUTOR,
+    controller.signal,
+  );
   const wire = (): TurnRun['wire'] =>
     options.wire === undefined
       ? undefined
-      : { posts: options.wire.posts(), bodies: options.wire.bodies, urls: options.wire.urls };
+      : {
+          posts: options.wire.posts(),
+          bodies: options.wire.bodies,
+          urls: options.wire.urls,
+        };
   const counters = (): TurnRun['counters'] => ({
-    ...(agent.research === undefined ? {} : { research: { ...agent.research.counters } }),
-    ...(agent.editing === undefined ? {} : { editing: { ...agent.editing.counters } }),
+    ...(agent.research === undefined
+      ? {}
+      : { research: { ...agent.research.counters } }),
+    ...(agent.editing === undefined
+      ? {}
+      : { editing: { ...agent.editing.counters } }),
     network: unexpectedNetworkAttempts,
     nativeInvokes: record.log.invokes,
   });
@@ -834,7 +1076,8 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.hooks === undefined ? {} : { hooks: options.hooks }),
   });
-  const deadlineAt = (options.now ?? (() => Date.now()))() + (options.deadlineMs ?? 15_000);
+  const deadlineAt =
+    (options.now ?? (() => Date.now()))() + (options.deadlineMs ?? 15_000);
   const outcome = await runTurn(
     { manifest: agent.manifest, instructions: agent.instructions },
     {
@@ -858,7 +1101,10 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
     requests: adapter.requests,
     observations: adapter.observations,
     closed,
-    effects: { known: outcome.effects.knownEffectIds, unresolved: outcome.effects.unresolvedEffectRefs },
+    effects: {
+      known: outcome.effects.knownEffectIds,
+      unresolved: outcome.effects.unresolvedEffectRefs,
+    },
     counters: counters(),
   };
 }
@@ -867,7 +1113,14 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
 /** AGT 9b research route: 4 requests, 4 attempts, 1 activation, 2 reads (plus 1 skill resource read). */
 export const researchFrames = (): FixtureStep[] => [
   calls(['c1', 'skill', '{"name":"evidence-review"}']),
-  calls(['c2', 'skill_read', '{"skillName":"evidence-review","path":"references/rubric.md"}']),
-  calls(['c3', 'read_record_v1', '{"id":"rec-a"}'], ['c4', 'read_record_v1', '{"id":"rec-b"}']),
+  calls([
+    'c2',
+    'skill_read',
+    '{"skillName":"evidence-review","path":"references/rubric.md"}',
+  ]),
+  calls(
+    ['c3', 'read_record_v1', '{"id":"rec-a"}'],
+    ['c4', 'read_record_v1', '{"id":"rec-b"}'],
+  ),
   text('Alpha holds; beta is inconclusive (rec-a, rec-b).'),
 ];

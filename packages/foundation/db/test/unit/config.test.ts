@@ -37,7 +37,9 @@ test('pool and timeout limits reject unbounded or malformed settings', () => {
 });
 
 test('native pool defaults: 5 connections, 2s connect, 10s statement and idle-in-transaction, 30s idle', () => {
-  const config = readDatabaseConfig({ DATABASE_URL: 'postgres://localhost/db' });
+  const config = readDatabaseConfig({
+    DATABASE_URL: 'postgres://localhost/db',
+  });
   assert.deepEqual(config, {
     connectionString: 'postgres://localhost/db',
     max: 5,

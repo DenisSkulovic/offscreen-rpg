@@ -11,7 +11,12 @@
 // No Worker Versioning, no codec, no plugin.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { DefaultLogger, NativeConnection, Runtime, Worker } from '@temporalio/worker';
+import {
+  DefaultLogger,
+  NativeConnection,
+  Runtime,
+  Worker,
+} from '@temporalio/worker';
 import { createActivities } from './activities.ts';
 
 const need = (name: string): string => {
@@ -19,7 +24,8 @@ const need = (name: string): string => {
   if (value === undefined || value === '') throw new Error(`${name}_REQUIRED`);
   return value;
 };
-const send = (message: Record<string, unknown>): void => void process.send?.(message);
+const send = (message: Record<string, unknown>): void =>
+  void process.send?.(message);
 
 async function main(): Promise<void> {
   const identity = need('AGENT_WORKER_IDENTITY');
@@ -28,7 +34,9 @@ async function main(): Promise<void> {
   const fixtureUrl = need('AGENT_WORKER_FIXTURE_URL');
   const namespace = process.env['AGENT_WORKER_NAMESPACE'] || 'default';
   const bundlePath = process.env['AGENT_WORKER_BUNDLE'];
-  const workflowsPath = process.env['AGENT_WORKER_WORKFLOWS'] || path.resolve(import.meta.dirname, 'agent-turn.workflow.ts');
+  const workflowsPath =
+    process.env['AGENT_WORKER_WORKFLOWS'] ||
+    path.resolve(import.meta.dirname, 'agent-turn.workflow.ts');
   const graceMs = Number(process.env['AGENT_WORKER_GRACE_MS'] || 120_000);
 
   Runtime.install({ logger: new DefaultLogger('WARN') });
@@ -42,7 +50,10 @@ async function main(): Promise<void> {
     ...(bundlePath === undefined || bundlePath === ''
       ? { workflowsPath }
       : { workflowBundle: { code: readFileSync(bundlePath, 'utf8') } }),
-    activities: createActivities({ fixtureUrl, failReadback: process.env['AGENT_WORKER_FAIL_READBACK'] === '1' }),
+    activities: createActivities({
+      fixtureUrl,
+      failReadback: process.env['AGENT_WORKER_FAIL_READBACK'] === '1',
+    }),
   });
 
   process.on('message', (message: unknown) => {
@@ -61,6 +72,9 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  send({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+  send({
+    type: 'error',
+    message: error instanceof Error ? error.message : String(error),
+  });
   process.exit(1);
 });

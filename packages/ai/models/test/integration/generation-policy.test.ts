@@ -1947,7 +1947,9 @@ test('sink: a stalled publisher never stops, fails or quarantines the step; the 
   const started = performance.now();
   const outcome = await drive(f.ports);
   const elapsed = performance.now() - started;
-  t.diagnostic(`info-only: stalled publisher, step returned after ${elapsed.toFixed(0)} ms`);
+  t.diagnostic(
+    `info-only: stalled publisher, step returned after ${elapsed.toFixed(0)} ms`,
+  );
   assert.equal(outcome.kind, 'accepted');
   if (outcome.kind === 'accepted') assert.equal(outcome.previewAttempted, true);
   assert.ok(elapsed < DRAIN_MS + 500, `drain bounded: ${elapsed} ms`);

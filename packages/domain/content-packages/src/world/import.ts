@@ -38,8 +38,9 @@ export const worldPackageImportSchema = z.strictObject({
 });
 
 function normalizeImportPath(path: string) {
-  if (path.includes('\\'))
-    {throw new Error('World import paths use forward slashes');}
+  if (path.includes('\\')) {
+    throw new Error('World import paths use forward slashes');
+  }
   const extension = extname(path).toLowerCase();
   const normalized = extension === '.txt' ? `${path.slice(0, -4)}.md` : path;
   if (!normalized.toLowerCase().endsWith('.md')) {
@@ -113,7 +114,9 @@ export async function prepareWorldPackage(
     });
   }
   const orientation = entries[orientationIndex];
-  if (!orientation) {throw new Error('World orientation was not imported');}
+  if (!orientation) {
+    throw new Error('World orientation was not imported');
+  }
   const bundle = preparedWorldPackageSchema.parse({
     format: 'offscreen.prepared-world-package.v1',
     worldId: request.worldId,
