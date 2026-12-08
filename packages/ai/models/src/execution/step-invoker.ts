@@ -3,6 +3,8 @@
 // and the single completed step is mapped to the lane's structural result. No tool is executed by the SDK, no retry.
 
 import { createHash } from 'node:crypto';
+import { context } from '@opentelemetry/api';
+import { suppressTracing } from '@opentelemetry/core';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import {
   APICallError,
@@ -305,37 +307,39 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
 
   return {
     async prepareWire(request) {
-      const capture: { bytes?: Uint8Array } = {};
-      const base = modelFor({
-        consume: () => false,
-        onEffectId: () => undefined,
-        signal: request.abortSignal,
-        capture,
+      return context.with(suppressTracing(context.active()), async () => {
+        const capture: { bytes?: Uint8Array } = {};
+        const base = modelFor({
+          consume: () => false,
+          onEffectId: () => undefined,
+          signal: request.abortSignal,
+          capture,
+        });
+        const model = wrapLanguageModel({
+          model: base,
+          middleware: [createStreamGuard(config.caps).middleware],
+        });
+        const errors: unknown[] = [];
+        const result = streamTextLowMemory({
+          ...callOptions(request),
+          model,
+          onError: ({ error }) => void errors.push(error),
+        });
+        const reader = result.fullStream.getReader();
+        try {
+          for (;;) if ((await reader.read()).done) break;
+        } catch (error) {
+          errors.push(error);
+        }
+        if (capture.bytes === undefined)
+          throw errors[0] ?? new Error('wire not captured');
+        const bytes = capture.bytes;
+        return {
+          bytes,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          size: bytes.byteLength,
+        };
       });
-      const model = wrapLanguageModel({
-        model: base,
-        middleware: [createStreamGuard(config.caps).middleware],
-      });
-      const errors: unknown[] = [];
-      const result = streamTextLowMemory({
-        ...callOptions(request),
-        model,
-        onError: ({ error }) => void errors.push(error),
-      });
-      const reader = result.fullStream.getReader();
-      try {
-        for (;;) if ((await reader.read()).done) break;
-      } catch (error) {
-        errors.push(error);
-      }
-      if (capture.bytes === undefined)
-        throw errors[0] ?? new Error('wire not captured');
-      const bytes = capture.bytes;
-      return {
-        bytes,
-        sha256: createHash('sha256').update(bytes).digest('hex'),
-        size: bytes.byteLength,
-      };
     },
 
     invokeNative(request, ctx) {
