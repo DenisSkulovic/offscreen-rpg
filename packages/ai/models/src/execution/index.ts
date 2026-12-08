@@ -61,6 +61,7 @@ export type {
 } from './openrouter-generation.js';
 export {
   createLiveExchangeReceipt,
+  runtimeEvidenceDigest,
   runtimeObservationAuthentic,
 } from './live-receipt.js';
 export type {
@@ -70,6 +71,7 @@ export type {
   LiveIdentityConflict,
   LiveReceiptClassification,
   LiveReceiptMeasurement,
+  LiveRuntimeEvidenceCorrelation,
   LiveRuntimeObservationRegistration,
   LiveSupplierFinality,
   RuntimeObservationCommitment,

@@ -182,6 +182,125 @@ const QUALIFIED_METADATA: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }> =
   operationalFinality: 'qualified',
 };
 
+test('live source rejects a qualified charge digest that does not match committed evidence', async () => {
+  const tx = (stored: unknown) =>
+    ({
+      execute: async () => ({ rows: [{ binding: stored }] }),
+    }) as unknown as Tx;
+  const exchange = {
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  };
+  const builder = createLiveExchangeReceipt(exchange)
+    .withIdentity('gen-1')
+    .withMetadata(QUALIFIED_METADATA);
+  registerObservationOnReceipt(builder, {
+    kind: 'final_charge',
+    binding,
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: '0.01',
+      measurements: [
+        { state: 'known', name: 'input_tokens', value: '4' },
+        { state: 'known', name: 'output_tokens', value: '2' },
+      ],
+    },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  const otherCharge = buildObservation({
+    kind: 'final_charge',
+    binding,
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: '9.99',
+      measurements: [
+        { state: 'known', name: 'input_tokens', value: '4' },
+        { state: 'known', name: 'output_tokens', value: '2' },
+      ],
+    },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  assert.deepEqual(
+    await liveEvidenceSource(builder.build()).authenticate(tx(binding), {
+      source: 'runtime',
+      actorId: 'user',
+      attemptId: ID,
+      correlation: correlationOf(binding),
+      evidenceDigest: otherCharge.evidence.evidenceDigest,
+    }),
+    { ok: false },
+  );
+});
+
+test('live source rejects a final-charge digest after only uncertain registration', async () => {
+  const tx = (stored: unknown) =>
+    ({
+      execute: async () => ({ rows: [{ binding: stored }] }),
+    }) as unknown as Tx;
+  const exchange = {
+    operationId: binding.operationId,
+    physicalDispatchKey: binding.physicalDispatchKey,
+    logicalAttemptId: binding.logicalAttemptId,
+    executionInvocationId: binding.execution.executionInvocationId,
+    routeId: binding.routeId,
+    routeVersion: binding.routeVersion,
+    issuer: binding.issuer,
+    billingNamespace: binding.billingNamespace,
+    priceDigest: binding.priceDigest,
+    wireSha256: quote.wireDigest,
+    wireSize: 100,
+  };
+  const builder = createLiveExchangeReceipt(exchange)
+    .withIdentity('gen-1')
+    .withMetadata(QUALIFIED_METADATA);
+  registerObservationOnReceipt(builder, {
+    kind: 'uncertain',
+    binding,
+    evidence: { providerEffectId: 'gen-1', amountLexeme: null, measurements: [] },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  const forgedFinal = buildObservation({
+    kind: 'final_charge',
+    binding,
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: '0.01',
+      measurements: [
+        { state: 'known', name: 'input_tokens', value: '4' },
+        { state: 'known', name: 'output_tokens', value: '2' },
+      ],
+    },
+    actorId: 'user',
+    source: 'runtime',
+    observedAt: '2028-01-01T00:00:00.000Z',
+  });
+  assert.deepEqual(
+    await liveEvidenceSource(builder.build()).authenticate(tx(binding), {
+      source: 'runtime',
+      actorId: 'user',
+      attemptId: ID,
+      correlation: correlationOf(binding),
+      evidenceDigest: forgedFinal.evidence.evidenceDigest,
+    }),
+    { ok: false },
+  );
+});
+
 test('live source rejects a fabricated final-charge digest without runtime observation commitment', async () => {
   const tx = (stored: unknown) =>
     ({

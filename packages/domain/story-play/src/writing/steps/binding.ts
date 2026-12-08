@@ -215,7 +215,7 @@ export function registerObservationOnReceipt(
   const observation = buildObservation(input);
   receipt.commitRuntimeObservation({
     kind: input.kind,
-    evidenceDigest: observation.evidence.evidenceDigest,
+    correlation: correlationOf(input.binding),
     providerEffectId: input.evidence.providerEffectId,
     amountLexeme: input.evidence.amountLexeme,
     measurements: observation.evidence.measurements.filter(
@@ -307,7 +307,11 @@ export function liveEvidenceSource(
       ) {
         return { ok: false };
       }
-      return runtimeObservationAuthentic(receipt, request.evidenceDigest)
+      return runtimeObservationAuthentic(
+        receipt,
+        request.correlation,
+        request.evidenceDigest,
+      )
         ? { ok: true }
         : { ok: false };
     },

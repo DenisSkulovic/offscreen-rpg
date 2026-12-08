@@ -1,6 +1,74 @@
 // Immutable exchange-bound receipt for one live physical send; qualified supplier metadata may establish finality.
 
+import { createHash } from 'node:crypto';
 import type { OpenRouterGenerationReceipt } from './openrouter-generation.js';
+
+/** Correlation facts embedded in Usage runtime evidence (schemas evidenceSchema). */
+export type LiveRuntimeEvidenceCorrelation = {
+  readonly operationId: string;
+  readonly physicalDispatchKey: string;
+  readonly logicalAttemptId: string;
+  readonly executionInvocationId: string;
+  readonly routeId: string;
+  readonly issuer: string;
+  readonly billingNamespace: string;
+};
+
+/** Mirrors Usage `canonicalDigest` / `canonicalJson` for evidence bodies (schemas.ts). */
+function canonicalJson(value: unknown): string {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean'
+  ) {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'bigint') return JSON.stringify(value.toString());
+  if (typeof value === 'number') {
+    if (!Number.isSafeInteger(value))
+      throw new TypeError('Non-integer number is not canonical');
+    return String(value);
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (
+    typeof value === 'object' &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
+    const members = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, entry]) => {
+        if (entry === undefined)
+          throw new TypeError('undefined is not canonical');
+        return `${JSON.stringify(key)}:${canonicalJson(entry)}`;
+      });
+    return `{${members.join(',')}}`;
+  }
+  throw new TypeError('Value is not canonical');
+}
+
+export function runtimeEvidenceDigest(body: {
+  readonly version: 1;
+  readonly correlation: LiveRuntimeEvidenceCorrelation;
+  readonly providerEffectId: string | null;
+  readonly amountLexeme: string | null;
+  readonly final: boolean;
+  readonly measurements: readonly LiveReceiptMeasurement[];
+}): string {
+  const { correlation, ...rest } = body;
+  return createHash('sha256')
+    .update(
+      canonicalJson({
+        version: rest.version,
+        ...correlation,
+        providerEffectId: rest.providerEffectId,
+        amountLexeme: rest.amountLexeme,
+        final: rest.final,
+        measurements: rest.measurements,
+      }),
+      'utf8',
+    )
+    .digest('hex');
+}
 
 export type LiveReceiptMeasurement = {
   readonly state: 'known';
@@ -65,7 +133,7 @@ export type LiveExchangeReceipt = {
 
 export type LiveRuntimeObservationRegistration = {
   readonly kind: 'final_charge' | 'uncertain';
-  readonly evidenceDigest: string;
+  readonly correlation: LiveRuntimeEvidenceCorrelation;
   readonly providerEffectId: string | null;
   readonly amountLexeme: string | null;
   readonly measurements: readonly LiveReceiptMeasurement[];
@@ -114,13 +182,47 @@ function measurementsMatch(
   });
 }
 
+function correlationMatchesBinding(
+  correlation: LiveRuntimeEvidenceCorrelation,
+  binding: LiveExchangeBinding,
+): boolean {
+  return (
+    correlation.operationId === binding.operationId &&
+    correlation.physicalDispatchKey === binding.physicalDispatchKey &&
+    correlation.logicalAttemptId === binding.logicalAttemptId &&
+    correlation.executionInvocationId === binding.executionInvocationId &&
+    correlation.routeId === binding.routeId &&
+    correlation.issuer === binding.issuer &&
+    correlation.billingNamespace === binding.billingNamespace
+  );
+}
+
+function digestForCommitment(
+  correlation: LiveRuntimeEvidenceCorrelation,
+  commitment: RuntimeObservationCommitment,
+): string {
+  return runtimeEvidenceDigest({
+    version: 1,
+    correlation,
+    providerEffectId: commitment.providerEffectId,
+    amountLexeme: commitment.amountLexeme,
+    final: commitment.kind === 'final_charge',
+    measurements: commitment.measurements,
+  });
+}
+
 /** Runtime evidence authentication for live transport (binding + committed observation). */
 export function runtimeObservationAuthentic(
   receipt: LiveExchangeReceipt,
+  correlation: LiveRuntimeEvidenceCorrelation,
   evidenceDigest: string,
 ): boolean {
   const commitment = receipt.runtimeObservationCommitments.get(evidenceDigest);
   if (commitment === undefined) return false;
+  if (!correlationMatchesBinding(correlation, receipt.binding)) return false;
+  if (digestForCommitment(correlation, commitment) !== evidenceDigest) {
+    return false;
+  }
   if (commitment.kind === 'uncertain') return true;
   const classification = receipt.classification;
   if (!isQualifiedMetadata(classification)) return false;
@@ -171,6 +273,9 @@ export function createLiveExchangeReceipt(
       return api;
     },
     commitRuntimeObservation(input) {
+      if (!correlationMatchesBinding(input.correlation, binding)) {
+        throw new Error('runtime observation correlation must match exchange binding');
+      }
       if (input.kind === 'final_charge') {
         if (!isQualifiedMetadata(classification)) {
           throw new Error('live final charge requires qualified supplier metadata');
@@ -183,12 +288,14 @@ export function createLiveExchangeReceipt(
           throw new Error('live final charge evidence must match qualified supplier receipt');
         }
       }
-      commitments.set(input.evidenceDigest, {
+      const commitment: RuntimeObservationCommitment = {
         kind: input.kind,
         providerEffectId: input.providerEffectId,
         amountLexeme: input.amountLexeme,
         measurements: input.measurements,
-      });
+      };
+      const evidenceDigest = digestForCommitment(input.correlation, commitment);
+      commitments.set(evidenceDigest, commitment);
     },
     build() {
       return {
