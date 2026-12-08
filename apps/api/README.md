@@ -60,7 +60,7 @@ Held or synthetic capabilities (synthetic funding, unfunded writer routes, missi
 
 ## Request telemetry
 
-`bootstrap/request-metrics.ts` records one duration and one server span for every request, and `bootstrap/request-logging.ts` one terminal log record; `bootstrap/request-outcome.ts` describes the request for all three. `bootstrap/request-span-admission.ts` lets only that span leave the process. Logs written inside a request carry its trace ID, except `request aborted`. [The platform contract](../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns what is exported.
+`bootstrap/request-metrics.ts` records one duration and one server span for every request, and `bootstrap/request-logging.ts` one terminal log record; `bootstrap/request-outcome.ts` describes the request for all three. `bootstrap/request-span-admission.ts` lets only that span leave the process. Spans are made only when `DEPLOYMENT_ENVIRONMENT` is `development`; logs written inside a request then carry its trace ID. [The platform contract](../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns what is exported.
 
 ## Adding an endpoint
 

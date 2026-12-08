@@ -108,7 +108,7 @@ Each API request is one trace with one span: method, route template, status and 
 
 - From a log: in Explore with Loki, open a `game-api` record and use **Open trace** beside `trace_id`.
 - From a trace ID to its records: `{service_name="game-api"} | trace_id="<id>"`.
-- `request aborted` records have no `trace_id`. Search Tempo for the route around that time, for example `{ span.offscreen.http.outcome = "aborted" }`.
+- To find abandoned requests in Tempo: `{ span.offscreen.http.outcome = "aborted" }`.
 - A trace can be fetched by ID within seconds; Tempo's search may lag behind it.
 
 After pulling the change that added traces, stop the API, run `pnpm dev:service observability restart`, then start the API. An older Collector drops **every** log record of a traced request, and has nowhere to put the spans. Grafana reads the log-to-trace link when it starts, which the same restart covers.

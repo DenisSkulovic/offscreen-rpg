@@ -43,6 +43,18 @@ function startRequestSpan(tracer: Tracer, method: string) {
   }
 }
 
+/**
+ * Makes listeners added to the response from now on run inside the request's context. An
+ * abandoned response closes from the socket, where that context would otherwise be lost.
+ */
+function bindResponse(requestContext: Context, res: ServerResponse) {
+  try {
+    context.bind(requestContext, res);
+  } catch {
+    // Without it only the records of that close lose their trace IDs.
+  }
+}
+
 /** Runs the rest of the middleware inside the request's context. */
 function nextWithin(requestContext: Context, next: () => void) {
   let passedOn = false;
@@ -100,6 +112,7 @@ export function requestMetricsAndSpan() {
     const started = performance.now();
     const method = knownMethod(req) ?? '_OTHER';
     const traced = startRequestSpan(tracer, method);
+    if (traced) bindResponse(traced.requestContext, res);
     let recorded = false;
     const record = () => {
       if (recorded) return;

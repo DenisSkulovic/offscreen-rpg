@@ -1,6 +1,6 @@
 # GAME-OBS-08A | Local API request traces and log-to-trace navigation
 
-**State: SOURCE CANDIDATE, awaiting focused review.** Compact direct Change. Not joined to `main`.
+**State: SOURCE CANDIDATE, focused review corrections applied.** Compact direct Change. Not joined to `main`.
 
 ## Authority
 
@@ -10,7 +10,7 @@ The explicit OpenTelemetry API was selected over automatic HTTP instrumentation,
 
 ## Outcome
 
-The API makes one server span per request, admits only that span, and exports it through the Collector to Tempo; request records carry its IDs and Grafana links them to it. The [platform contract](../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../docs/runbooks/development-observability.md#request-traces) its use.
+In the `development` deployment the API makes one server span per request, admits only that span, and exports it through the Collector to Tempo; request records carry its IDs and Grafana links them to it. The [platform contract](../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../docs/runbooks/development-observability.md#request-traces) its use.
 
 **OBS-02:** its span admission is inside `agent-tracing.ts` on its unmerged branch and tied to Phoenix, so nothing was available to reuse. This Change adds a generic drop-only processor in `startup.ts`, which OBS-02 does not edit. Whichever joins second may share it. Phoenix registration, Temporal propagation and agent instrumentation are untouched.
 
@@ -20,11 +20,13 @@ The API makes one server span per request, admits only that span, and exports it
 
 Stop the API, run `pnpm dev:service observability restart`, then start the API. An older Collector drops every log record of a traced request.
 
-## Missing correlation
+## Focused review of `88b374088`
 
-`request aborted` carries no `trace_id` or `span_id`, in both cases: left before any response, and left from an open stream. Node emits `close` from the socket, outside the request's context. The span of each is exported correctly and the record is retained. Per the commission nothing was added to correlate them.
+Direction accepted with these corrections:
 
-A tried and reverted option: `context.bind(requestContext, res)`, the native API, in `request-metrics.ts` made every terminal record of the test correlate. It needs the owner's word.
+- `request aborted` had no `trace_id` or `span_id`, because Node emits `close` from the socket, outside the request's context. The response is now bound to that context with the native `context.bind`.
+- Tracing is on only when the deployment is `development`. Other enabled deployments export logs and metrics, and make no trace IDs.
+- Span admission requires `admit(span) === true`.
 
 ## Proof
 
@@ -36,10 +38,21 @@ A tried and reverted option: `context.bind(requestContext, res)`, the native API
 | Pinned Collector, Tempo, Loki, Prometheus and Grafana, built API producer and hand-built OTLP                                                                                                                                                                                                                                                           | PASS, below    |
 | The link clicked in Grafana; the running development API and stack                                                                                                                                                                                                                                                                                      | NOT RUN        |
 
-**Native fixture (2026-12-09).** Throwaway pinned containers with the repository's configuration (the Collector with plain receivers), removed afterwards. The producer used the built API composition and the real startup with the options of `start-api.ts`, over a stub database and session.
+**After the corrections** (2026-12-09):
+
+| Check                                                                                                                                                                        | Result         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| API tests, including IDs on both aborted records, a response ended or abandoned amid another request, and tracing by deployment. The first two fail with the binding removed | PASS (110/110) |
+| `@offscreen/observability` tests                                                                                                                                             | PASS (13/13)   |
+| Build, typecheck, ESLint on changed files                                                                                                                                    | PASS           |
+| The container fixture, not repeated: Collector and datasource configuration are unchanged                                                                                    | NOT RUN        |
+
+The table above and the fixture below are of `88b374088`, before the corrections.
+
+**Native fixture (2026-12-09).** Throwaway pinned containers with the repository's configuration (the Collector with plain receivers), removed afterwards. The producer used the built API composition and the real startup with the options `start-api.ts` had then, over a stub database and session.
 
 - Tempo returned all nine traces by ID, one span each, with the expected names, status and attributes, no parent, and only the three resource identities. Search found them too, later than lookup by ID.
-- Loki held eleven request records: nine with the ID of their span's trace as structured metadata, the two `request aborted` without. Index labels stayed `service_name` and `deployment_environment_name`. A query by the 500's trace ID returned `request failed` and `request exception`.
+- Loki held eleven request records: nine with the ID of their span's trace as structured metadata, the two `request aborted` without (corrected since; those two have not been read back from Loki). Index labels stayed `service_name` and `deployment_environment_name`. A query by the 500's trace ID returned `request failed` and `request exception`.
 - Prometheus counted nine observations. No canary, caller trace ID or story ID in any of the three stores.
 - One mixed batch of 34 hand-built spans: the five valid ones arrived (resource, scope and schema extras removed), the 29 others did not. Logs: API with both IDs or none kept; one ID alone, and IDs from Worker or Web, dropped. No Collector warning or error.
 - Grafana loaded the derived field with `${__value.raw}` and read a trace through its Tempo datasource.
@@ -49,5 +62,5 @@ A tried and reverted option: `context.bind(requestContext, res)`, the native API
 
 - A trace has one span: it times the request and shows nothing inside it.
 - The route list now has three copies in the Collector and one in the API; a test fails if they differ.
-- Every request is sampled, health probes included. Volume, overhead and Tempo growth were not measured.
+- In development every request is sampled, health probes included. Volume, overhead and Tempo growth were not measured.
 - A log written inside a span that another library opens would name that span, which is not exported. No such span appeared on the tested paths.

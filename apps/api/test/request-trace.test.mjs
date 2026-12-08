@@ -31,6 +31,9 @@ const { MeterProvider, MetricReader } =
 const { createAuth, deriveOwnerTag } = await import('@offscreen/authn');
 const { createLogger } = await import('@offscreen/observability');
 const { createApp } = await import('../dist/src/app.js');
+const { default: express } = await import('express');
+const { requestMetricsAndSpan } =
+  await import('../dist/src/bootstrap/request-metrics.js');
 const { readInspectionConfig } =
   await import('../dist/src/config/env.schema.js');
 
@@ -225,17 +228,12 @@ test('each request is one new server span, one observation and correlated logs',
     .reduce((sum, point) => sum + point.value.count, 0);
   assert.equal(observations, spans.length);
 
-  // Records carry the IDs of their own request's span, except one case: an abandoned
-  // response closes from the socket, outside the request's context, so `request aborted`
-  // has no IDs. Both disconnects are the last two requests.
+  // Every record carries the IDs of its own request's span, the two abandoned ones (the
+  // last two requests) included.
   const ids = (span) =>
     `${span.spanContext().traceId} ${span.spanContext().spanId}`;
   const logged = (line) => line.trace_id && `${line.trace_id} ${line.span_id}`;
-  assert.deepEqual(terminal().map(logged), [
-    ...spans.slice(0, 8).map(ids),
-    undefined,
-    undefined,
-  ]);
+  assert.deepEqual(terminal().map(logged), spans.map(ids));
   assert.deepEqual(
     lines.filter((line) => line.msg === 'request exception').map(logged),
     [ids(spans[1]), ids(spans[5]), ids(spans[7])],
@@ -253,6 +251,53 @@ test('each request is one new server span, one observation and correlated logs',
   assert.ok(!admitted.includes('SECRET'), admitted);
   assert.ok(!admitted.includes(FIRST) && !admitted.includes(SECOND));
   assert.ok(!JSON.stringify(lines).includes('SECRET'));
+});
+
+test('a response ended or abandoned amid another request keeps its own IDs', async () => {
+  const lines = [];
+  const logger = createLogger(
+    { serviceName: 'game-api' },
+    { write: (line) => lines.push(JSON.parse(line)) },
+  );
+  const active = () => trace.getActiveSpan()?.spanContext().spanId;
+  const own = {};
+  const held = {};
+  const server = express();
+  server.use(requestMetricsAndSpan());
+  server.get('/:name', (request, response) => {
+    const { name } = request.params;
+    own[name] = active();
+    held[name] = response;
+    for (const event of ['finish', 'close']) {
+      response.once(event, () => logger.info({ name, event }, 'seen'));
+    }
+    // The second request ends the first one's response from inside its own context.
+    if (name === 'second') held.first.end();
+  });
+  const listening = server.listen(0, '127.0.0.1');
+  await new Promise((resolve) => listening.once('listening', resolve));
+  const url = `http://127.0.0.1:${listening.address().port}`;
+
+  const first = fetch(`${url}/first`).then((answer) => answer.text());
+  await until(() => held.first);
+  const leaving = new AbortController();
+  const second = fetch(`${url}/second`, { signal: leaving.signal });
+  await first;
+  leaving.abort();
+  await assert.rejects(second, { name: 'AbortError' });
+  await until(() => lines.length === 3);
+  listening.closeAllConnections();
+  listening.close();
+
+  assert.notEqual(own.first, own.second);
+  assert.deepEqual(
+    lines.map((line) => [line.name, line.event, line.span_id]),
+    [
+      ['first', 'finish', own.first],
+      ['first', 'close', own.first],
+      ['second', 'close', own.second],
+    ],
+  );
 });
 
 test('only the exact request span is admitted', () => {

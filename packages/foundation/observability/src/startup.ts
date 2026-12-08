@@ -63,7 +63,7 @@ function dropUnadmitted(
     onEnd(span) {
       let admitted = false;
       try {
-        admitted = admit(span);
+        admitted = admit(span) === true;
       } catch {
         // Unreadable spans are not exported.
       }
