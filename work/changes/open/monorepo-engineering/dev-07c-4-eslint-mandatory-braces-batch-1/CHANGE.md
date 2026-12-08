@@ -1,6 +1,6 @@
 # DEV-07C-4 batch 1 | ESLint mandatory braces (scoped)
 
-**State: candidate ready for ChatGPT review.** Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-4-eslint-mandatory-braces`. Base `main` after DEV-07C-3 join (`c4050851c`).
+**State: candidate ready for ChatGPT review.** Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. Candidate `3960644e83a92b52a4cc9118907f9b7d990ebda5`. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-4-eslint-mandatory-braces`. Base `main` after DEV-07C-3 join (`c4050851c`).
 
 ## Outcome
 
