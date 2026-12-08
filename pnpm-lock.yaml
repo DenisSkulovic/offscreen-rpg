@@ -727,6 +727,9 @@ importers:
 
   packages/foundation/observability:
     dependencies:
+      '@opentelemetry/api':
+        specifier: 1.9.1
+        version: 1.9.1
       '@opentelemetry/exporter-logs-otlp-grpc':
         specifier: 0.223.1
         version: 0.223.1(@opentelemetry/api@1.9.1)
@@ -734,6 +737,9 @@ importers:
         specifier: 0.223.1
         version: 0.223.1(@opentelemetry/api@1.9.1)
       '@opentelemetry/exporter-trace-otlp-grpc':
+        specifier: 0.223.1
+        version: 0.223.1(@opentelemetry/api@1.9.1)
+      '@opentelemetry/exporter-trace-otlp-proto':
         specifier: 0.223.1
         version: 0.223.1(@opentelemetry/api@1.9.1)
       '@opentelemetry/instrumentation':
@@ -10228,13 +10234,14 @@ snapshots:
 
   '@opentelemetry/api-logs@0.223.0':
     dependencies:
-      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/api': 1.9.1
 
   '@opentelemetry/api-logs@0.223.1':
     dependencies:
-      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/api': 1.9.1
 
-  '@opentelemetry/api@1.10.0': {}
+  '@opentelemetry/api@1.10.0':
+    optional: true
 
   '@opentelemetry/api@1.9.1': {}
 
