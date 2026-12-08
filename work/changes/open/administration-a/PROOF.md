@@ -1,6 +1,6 @@
 # ADM-D01 A | Assigned proof
 
-**All new proofs NOT RUN at planning.** Build authorizes provider-free owned disposable resources under repository authority, not actual owner DB, real grants, live inference, production or other agents' resources. Keep expensive qualification with the parent/acceptance owner; children author focused tests and return source receipts. One built-result review, not six duplicate audits. Actual independent design confirmation was declined by owner; do not claim independent H01 PASS. Native H01 controls mandatory before activation and final acceptance. Exact test command, revision, fixture identity, output/count and cleanup receipt; absence or reported PASS without matching code not proof.
+**Standing is in [Observed results](#observed-results); the rows below define the obligations.** Build authorizes provider-free owned disposable resources under repository authority, not actual owner DB, real grants, live inference, production or other agents' resources. Keep expensive qualification with the parent/acceptance owner; children author focused tests and return source receipts. One built-result review, not six duplicate audits. Actual independent design confirmation was declined by owner; do not claim independent H01 PASS. Native H01 controls mandatory before activation and final acceptance. Exact test command, revision, fixture identity, output/count and cleanup receipt; absence or reported PASS without matching code not proof.
 
 ## Source checks, after all child edits and serial integration
 
@@ -31,3 +31,46 @@ Use existing package scripts; for new server package T01 mirrors AuthN/Usage bui
 **N06 actual local bootstrap and launcher (disposable owned checkout/profile only).** Use source from joined DEV-LIVE-01 with synthetic credentials and uniquely owned local lab. Setup resolves exact existing AuthN user, role/ACL/identity verified, secrets not emitted/logged, profile atomic owner mode, no funding change, expired denies; disable after stop -> normal `main.js`, disabled profile retained, same-user setup verifies and re-enables/renews, wrong identity/partial/malformed/symlink/dangling/mismatch/overgrant refuses, no implicit adoption. Both transport-configured branches enter identical Admin registration; live-shaped config no provider requests, key remains Worker-only. Verify native actual role grant path and pool identity, no ordinary release opt-in. Cleanup only owned resources. M02 DEV. No actual developer checkout setup/migration/grant from this proof.
 
 **Release:** preserve exact native evidence on actual built revision; if proof blocked by capacity or external dependency, record specific remaining owner and prevent local activation. Source join alone does not release paid or staff runtime exposure. Built independent review assesses H01 ACL/SQL/tests, security/financial correctness, convention/footprint, current-state docs and remaining proof; no broader design re-review. Owner separately authorizes actual local grant/migration/activation and paid lane remains separate.
+
+## Observed results
+
+Implementation worker and coordinator runs on 2026-12-08, on `change/administration-a` after merging main `b0dfa2623`. Not an independent qualification. PostgreSQL 18.7 containers owned by this Change, removed afterwards; no developer database, real grant or provider call.
+
+| Check | Result |
+| --- | --- |
+| Unit and component tests: db 45, usage 97, authn 12, admin 31, admin-web 35, authn-web 41, web 93, story-play 347, models 143, infra 160 | PASS |
+| API tests | 74 of 75; `startup refuses incompatible synthetic funding` fails |
+| Worker tests | 8 of 10 |
+| Typecheck of the touched dependency graph | one failing package: `@offscreen/api`, `src/http/refusal-codes.ts` lacks codes added on main |
+| Migration `check:history`, `check:schema`, tests, `review:change -- --base b0dfa2623` | PASS |
+| `lint:deps` (0 errors), `lint:web` | PASS |
+| Usage native suite (`test:integration`), includes N01, N02 and part of N03 | 92 of 93; `scripted open rejects a forbidden permission association` fails |
+| Disposable end-to-end smoke (36 checks): bootstrap roles, migrations through `0016`, audit INSERT-only, setup, renew, disable, re-enable, over-grant refusal, ordinary entry has no Admin route, HTTP reads, set zero and positive, replay, two 409 codes, audit rows, revoked session | PASS |
+| Same smoke, browser (Chromium, `next dev`, real API): open the account, save a positive cap, stale submit refused, one request per submit, signed-out and ordinary-API visitors see no account data | PASS |
+
+The API, worker and Usage failures above and the API typecheck error also occur on clean main (`b0dfa2623`, or `82977369e` for the API funding test). `check:schema` fails on clean `b0dfa2623` because the `0015` snapshot differs from the Usage table source; the `0016` snapshot records the current source and its SQL changes only `admin`. ESLint `consistent-type-imports` reports on injected Nest imports also exist on the base.
+
+The smoke harness was a throwaway script and is not in the repository. It created the role with `docker exec` where local setup uses `docker compose exec`.
+
+### Still to qualify
+
+- N03/M03: read timings and query plans on larger history, a consistent read during concurrent settlement, the 5 s transaction timeout.
+- N04: with native AuthN, grant expiry mid-request, session lost after commit, audit database failure, the four-request limit, drain and both pools closing.
+- N05: response-loss retry with the same ID, negative headroom, disabled, held and missing states, a live-shaped configuration.
+- N06: `pnpm dev:admin` and the `api-start` branch through the real launcher and Compose on a disposable checkout; the README's manual role recovery.
+- PostgreSQL 17.
+- Activation, a real local grant or migration, and paid execution each need their own owner authorization.
+
+## Built-result review handoff
+
+Review `git diff b0dfa2623...change/administration-a`. Read first: `packages/commerce/usage/src/account-administration.ts`, `publishPolicyInTransaction` in `admin.ts`, `infra/development/admin-allowance-grants.sql`, `packages/domain/admin/src/{operations,accounts,access,allowance-login-check}.ts`, migration `0016`, `apps/api/src/{start-api,admin-dev-main}.ts` and `bootstrap/local-admin.ts`.
+
+Differences from the packet to judge:
+
+- Grants: `usage_lane.transport` added (design §8, the field has landed); `usage_operation.lane_id` removed because nothing reads it.
+- The login rights check moved into `@offscreen/admin` and is shared by setup and API startup.
+- `adminSchema` is exported beside `accessAudit` so the migration creates the schema.
+- The screen treats 503 `unavailable` on a change as unconfirmed, not as definitely unsaved.
+- `@offscreen/admin-web` uses `authn-web` only in tests; routes compose the owner scope.
+- Size is far above the estimate: about 60 source and config files and 4,000 net lines, plus 3,700 lines of tests, against 800–1400 estimated.
+

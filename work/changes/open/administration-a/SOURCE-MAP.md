@@ -1,6 +1,6 @@
 # ADM-D01 A | Source map and fixed implementation seams
 
-Verified `0735bfaf93de1c2deb1f59bfa29b8c7d27f10acf` from current main; candidate document blob `fd45c690c79ca26dd3319b7da56f394b54070748`. Prior source review baseline `3cae39dfc` and actual H01 correction are on this main. Root rules verified unchanged from prior read (`AGENTS.md ff9948b3`, `CHATGPT.md 73d9d5ab`). No Admin packages/routes/migration exist. Local dirty state, installed role privileges, DB content not observed. Source facts only; future paths and code below are proposed implementation, not observed. Use actual current integration head, preserving concurrent work.
+Verified `0735bfaf93de1c2deb1f59bfa29b8c7d27f10acf` from current main; candidate document blob `fd45c690c79ca26dd3319b7da56f394b54070748`. Prior source review baseline `3cae39dfc` and actual H01 correction are on this main. Root rules verified unchanged from prior read (`AGENTS.md ff9948b3`, `CHATGPT.md 73d9d5ab`). No Admin packages, routes or migration existed at that revision. Local dirty state, installed role privileges, DB content not observed. Source facts only; future paths and code below are proposed implementation, not observed. Use actual current integration head, preserving concurrent work.
 
 ## 1. Shared contract: T01/T03/T04/T05/T06
 
