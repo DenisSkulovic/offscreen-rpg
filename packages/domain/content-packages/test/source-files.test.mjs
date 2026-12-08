@@ -8,7 +8,6 @@ import {
   maximumRuleImportBytes,
   maximumRuleImportFileBytes,
   maximumStartImportBytes,
-  maximumStartImportFileBytes,
   prepareRulePackageDirectory,
   prepareStartPackageDirectory,
 } from '../dist/index.js';

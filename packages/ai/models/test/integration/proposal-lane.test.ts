@@ -19,7 +19,6 @@ import type {
   LaneNativeRequest,
   LaneNativeResult,
   LaneObservation,
-  LaneStepObservation,
   LaneStepRequest,
   ProposalLaneOpen,
   ProposalLanePorts,

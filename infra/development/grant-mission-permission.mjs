@@ -1,7 +1,6 @@
 // `pnpm dev:play grant-mission-permission …`: one immutable spending permission in authorization.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   assertLivePlayProvisioning,
   readPlayLiveAuthorization,
@@ -145,7 +144,10 @@ async function main() {
   console.log('Selection digest:', digest);
   console.log('Expires at (UTC):', expiresAt);
   console.log('Sponsorship expires at:', authorization.sponsorship.expiresAt);
-  console.log('Phase maxima:', JSON.stringify(spendingPermission.phaseMaxima, null, 2));
+  console.log(
+    'Phase maxima:',
+    JSON.stringify(spendingPermission.phaseMaxima, null, 2),
+  );
   if (missionKind === 'begin') {
     console.log('Note: generated Begin requires opening policy continue.');
   }

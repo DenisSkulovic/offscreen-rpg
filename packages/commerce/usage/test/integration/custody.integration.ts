@@ -21,11 +21,7 @@ import {
   openOperation,
   reserveAttempt,
 } from '../../src/operations.js';
-import {
-  canonicalDigest,
-  type Observation,
-  type ScopeRevision,
-} from '../../src/schemas.js';
+import { canonicalDigest, type ScopeRevision } from '../../src/schemas.js';
 import { observeAttempt } from '../../src/settlement.js';
 import * as tables from '../../src/db/tables.js';
 import {

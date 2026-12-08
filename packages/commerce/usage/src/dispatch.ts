@@ -38,7 +38,7 @@ import {
   attemptBindingSchema,
   canonicalDigest,
   livePermissionAssociationOf,
-  livePermissionAssociationSchema,
+  type livePermissionAssociationSchema,
   quoteSchema,
   scopeRevisionSchema,
   type Admission,

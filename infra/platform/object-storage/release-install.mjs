@@ -2,11 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import {
-  assertPlatformTarget,
-  readPlatformObject,
-  runPlatformCommand,
-} from '../common/commands.mjs';
+import { readPlatformObject, runPlatformCommand } from '../common/commands.mjs';
 import { readPlatformProfile } from '../common/profile.mjs';
 import {
   OBJECT_STORE_ADMIN_SECRET,
