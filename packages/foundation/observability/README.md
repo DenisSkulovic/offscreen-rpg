@@ -45,7 +45,7 @@ Export is attempted through bounded native queues and timeouts. Overflow, timeou
 
 - What each producer logs, measures and traces, and what the Collector admits: the producers and the [platform contract](../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07).
 - Content capture of any kind in ordinary runtime. Synthetic-content inspection runs in isolated test fixtures, not through this package's runtime exports.
-- Being an authoritative record: dispatch, settlement, committed effects and execution history belong to Models, Usage, Story Play and Temporal.
+- Being an authoritative record, and platform-wide guarantees such as signal coverage, trust and erasure: the [platform requirements](../../../docs/technical/platform/observability-native-infrastructure.md#invariants).
 
 ## Source map
 
