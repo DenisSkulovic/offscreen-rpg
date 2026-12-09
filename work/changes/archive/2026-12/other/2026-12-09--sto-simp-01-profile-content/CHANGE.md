@@ -3,7 +3,7 @@
 **State:** Done at source scope (2026-12-09). [Built-result review 01](review-pass-01.md) of `b35eb7df2`: ACCEPT, no Critical or High; L01 applied, M01/M02 held.
 **Kind:** implementation (simplification of retained production code), compact direct route.
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-REQ-01 and execute the first compact simplification", Part B). Requirements: [Storyteller package README](../../../../../../packages/domain/storyteller/README.md#requirements), accepted under STO-REQ-01.
-**Integration:** `main`, standalone squash, from `4d6c9f90d`, refreshed with `444f66b69` before join. **Landed SHA:** recorded in a follow-up commit. Branch `change/sto-simp-01-profile-content`, worktree `../offscreen-rpg-sto-simp-01`.
+**Integration:** `main`, standalone squash, from `4d6c9f90d`, refreshed with `444f66b69` before join. **Landed SHA:** `c537ee845c6e9f9b1be54997a5be156bcf3c24c1`. Branch `change/sto-simp-01-profile-content`, worktree `../offscreen-rpg-sto-simp-01`.
 
 ## Outcome
 
