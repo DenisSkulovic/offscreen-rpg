@@ -40,7 +40,7 @@ export function Timeline({
   effects: readonly InspectionEffect[];
 }>) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="space-y-4">
       <Section title="Steps" section={sections.steps}>
         <ul className="space-y-1">
           {steps.map((step) => (
@@ -48,7 +48,9 @@ export function Timeline({
               {step.ordinal}. {step.stepId} · {step.status}
               {step.reason && ` · ${step.reason}`}
               {step.parentEffectKey && ` · child of ${step.parentEffectKey}`}
-              {` · ${step.createdAt}`}
+              {` · created ${step.createdAt}`}
+              {step.dispatchedAt && ` · dispatched ${step.dispatchedAt}`}
+              {step.terminalAt && ` · ended ${step.terminalAt}`}
             </li>
           ))}
         </ul>
@@ -60,7 +62,8 @@ export function Timeline({
               {effect.ordinal}. {effect.toolName}@{effect.toolVersion} ·{' '}
               {effect.status}
               {effect.receiptRef && ` · receipt ${effect.receiptRef}`}
-              {` · ${effect.updatedAt}`}
+              {` · created ${effect.createdAt}`}
+              {` · updated ${effect.updatedAt}`}
             </li>
           ))}
         </ul>

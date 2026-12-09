@@ -1,0 +1,13 @@
+/*
+ * The API with the development inspection routes, for a local checkout only. The routes
+ * still exist only when `OFFSCREEN_DEPLOYMENT=development-poc`. Not in the release image.
+ */
+import { startApi } from './start-api.js';
+
+await startApi({
+  loadLocalInspection: async () => {
+    const { createLocalInspection } =
+      await import('./bootstrap/local-inspection.js');
+    return createLocalInspection();
+  },
+});

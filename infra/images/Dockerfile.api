@@ -23,12 +23,20 @@ COPY --from=prune /src/out/json/ ./
 RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile
 COPY --from=prune /src/out/full/ ./
 RUN pnpm exec turbo run build --filter=@offscreen/api
+# The image gets the API compiled from the release entry points only, in place of the full
+# build, so it has no inspection routes or local development entries, as output or source.
+RUN rm -rf apps/api/dist apps/api/dist-release \
+    && pnpm --filter @offscreen/api exec tsc -p tsconfig.release.json \
+    && mv apps/api/dist-release apps/api/dist \
+    && rm -rf apps/api/src apps/api/test
 # First-party source maps aid local and CI debugging; they are stripped before the runtime image.
 RUN find ./apps ./packages \
     -type d -name node_modules -prune -o \
     -path '*/dist/*' -name '*.js.map' -type f -exec rm -- {} +
-# Incremental compiler state is not part of the image.
-RUN find . -path '*/dist/.tsbuildinfo' -delete
+# Compiler state and build caches (Turbo's holds the full API build) are not part of the image.
+RUN find . -path '*/dist/.tsbuildinfo' -delete \
+    && find . -name .turbo -type d -prune -exec rm -rf {} + \
+    && rm -rf node_modules/.cache
 RUN --mount=type=cache,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --config.confirmModulesPurge=false
 

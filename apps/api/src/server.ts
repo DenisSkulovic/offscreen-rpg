@@ -1,6 +1,7 @@
 import { createLogger } from '@offscreen/observability';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
+import type { LocalInspectionRegistration } from './app.module.js';
 import type { OpenLocalAdmin } from './bootstrap/local-admin.js';
 import type { LocalAdmin } from './modules/admin/admin.module.js';
 import { createApp } from './app.js';
@@ -14,6 +15,8 @@ export async function run(
   shutdownTelemetry: () => Promise<void>,
   /** Passed only by `admin-dev-main.ts`; without it no admin credential is read. */
   openLocalAdmin?: OpenLocalAdmin,
+  /** Passed only by the local development entries. */
+  localInspection?: LocalInspectionRegistration,
 ): Promise<void> {
   const logger = createLogger({ serviceName: 'game-api', level });
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
@@ -49,6 +52,7 @@ export async function run(
         story,
         storyArchive,
         admin,
+        localInspection,
       },
     );
     app.enableShutdownHooks();
