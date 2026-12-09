@@ -12,20 +12,18 @@ function requiredEnv(name: string): string {
 }
 
 async function main(): Promise<void> {
-  try {
-    await applyMigrations(
-      {
-        connectionString: requiredEnv('DATABASE_URL'),
-        expectedDatabase: requiredEnv('DB_MIGRATE_EXPECTED_DATABASE'),
-        expectedRole: requiredEnv('DB_MIGRATE_EXPECTED_ROLE'),
-      },
-      resolve(__dirname, '../../../migrations'),
-    );
-    console.log('Database migrations applied.');
-  } catch (error) {
-    console.error(formatMigrationFailure(error));
-    process.exitCode = 1;
-  }
+  await applyMigrations(
+    {
+      connectionString: requiredEnv('DATABASE_URL'),
+      expectedDatabase: requiredEnv('DB_MIGRATE_EXPECTED_DATABASE'),
+      expectedRole: requiredEnv('DB_MIGRATE_EXPECTED_ROLE'),
+    },
+    resolve(__dirname, '../../../migrations'),
+  );
+  console.log('Database migrations applied.');
 }
 
-void main();
+main().catch((error: unknown) => {
+  console.error(formatMigrationFailure(error));
+  process.exitCode = 1;
+});

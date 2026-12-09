@@ -90,6 +90,7 @@ function toAllowanceResult(
       return refused(refusalForReason(result.reason));
     case 'conflict':
       return refused('allowance_command_conflict');
+    case 'commitUnknown':
     default:
       return refused('outcome_unknown');
   }
