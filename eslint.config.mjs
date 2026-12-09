@@ -286,6 +286,42 @@ export default ts.config(
     },
   },
   {
+    name: 'offscreen/backend-non-null-safety',
+    files: [
+      'packages/ai/agents/src/**/*.ts',
+      'packages/commerce/{entitlements,usage}/src/**/*.ts',
+      'packages/domain/{admin,content-packages,stories,storyteller}/src/**/*.ts',
+      'packages/foundation/{cache,db,object-storage,observability,temporal-payloads,text-versioning}/src/**/*.ts',
+      'packages/platform/authn/src/**/*.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
+  {
+    name: 'offscreen/backend-nesting',
+    files: [
+      'apps/{api,worker}/src/**/*.ts',
+      'packages/commerce/usage/src/**/*.ts',
+      'packages/domain/{admin,content-packages,stories,storyteller}/src/**/*.ts',
+      'packages/foundation/{cache,db,object-storage,observability,temporal-payloads,text-versioning}/src/**/*.ts',
+      'packages/platform/authn/src/**/*.ts',
+    ],
+    rules: {
+      'max-depth': ['error', 3],
+    },
+  },
+  {
+    name: 'offscreen/backend-complexity',
+    files: [
+      'packages/foundation/temporal-payloads/src/**/*.ts',
+      'packages/platform/authn/src/**/*.ts',
+    ],
+    rules: {
+      complexity: ['error', 10],
+    },
+  },
+  {
     files: ['**/*.ts', '**/*.tsx'],
     ignores: [
       'packages/domain/story-play/**',
