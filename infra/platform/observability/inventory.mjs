@@ -1,6 +1,8 @@
 import { parseAllDocuments } from 'yaml';
-import { runPlatformCommand } from '../common/commands.mjs';
-import { INVENTORY_BUDGET_MS } from './identity.mjs';
+import {
+  INVENTORY_BUDGET_MS,
+  runObservabilityReadCommand,
+} from './identity.mjs';
 import { OBSERVABILITY_RELEASE_ORDER } from './artifacts.mjs';
 import { readPending as custodyReadPending } from './custody.mjs';
 import { readPlatformProfile } from '../common/profile.mjs';
@@ -84,11 +86,15 @@ function throwUnreadable(message) {
  * @param {() => number} now
  */
 function remainingMs(deadline, now) {
-  return Math.max(1, Math.min(READ_TIMEOUT_MS, deadline - now()));
+  const remaining = Math.floor(deadline - now());
+  if (remaining <= 0) {
+    throwUnreadable('timeout');
+  }
+  return Math.min(READ_TIMEOUT_MS, remaining);
 }
 
 /**
- * @param {ReturnType<typeof runPlatformCommand>} result
+ * @param {ReturnType<typeof runObservabilityReadCommand>} result
  * @param {string} label
  */
 function refuseRead(result, label) {
@@ -321,7 +327,7 @@ function sanitizeListedObject(doc, collectorConfigMapName) {
 
 /**
  * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
- * @param {typeof runPlatformCommand} run
+ * @param {typeof runObservabilityReadCommand} run
  * @param {number} deadline
  * @param {() => number} now
  */
@@ -365,7 +371,7 @@ function readNamespaceObservation(identity, run, deadline, now) {
 /**
  * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
  * @param {string} resource
- * @param {typeof runPlatformCommand} run
+ * @param {typeof runObservabilityReadCommand} run
  * @param {number} deadline
  * @param {() => number} now
  */
@@ -481,7 +487,7 @@ function listNamespacedObjects(identity, resource, run, deadline, now) {
  * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
  * @param {string} volumeName
  * @param {object} claim
- * @param {typeof runPlatformCommand} run
+ * @param {typeof runObservabilityReadCommand} run
  * @param {number} deadline
  * @param {() => number} now
  */
@@ -569,7 +575,7 @@ function readBoundPersistentVolume(
 /**
  * @param {Record<string, object>} objects
  * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
- * @param {typeof runPlatformCommand} run
+ * @param {typeof runObservabilityReadCommand} run
  * @param {number} deadline
  * @param {() => number} now
  */
@@ -606,7 +612,7 @@ function projectPersistentVolumes(objects, identity, run, deadline, now) {
 /**
  * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
  * @param {string} namespace
- * @param {typeof runPlatformCommand} run
+ * @param {typeof runObservabilityReadCommand} run
  * @param {number} deadline
  * @param {() => number} now
  */
@@ -862,7 +868,7 @@ function parseHelmHistoryRows(body) {
 
 /**
  * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
- * @param {typeof runPlatformCommand} run
+ * @param {typeof runObservabilityReadCommand} run
  * @param {number} deadline
  * @param {() => number} now
  */
@@ -887,7 +893,7 @@ export function listHelmReleases(identity, run, deadline, now) {
 /**
  * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
  * @param {string} releaseName
- * @param {typeof runPlatformCommand} run
+ * @param {typeof runObservabilityReadCommand} run
  * @param {number} deadline
  * @param {() => number} now
  */
@@ -913,7 +919,7 @@ function fetchHelmHistory(identity, releaseName, run, deadline, now) {
  * @param {import('./identity.mjs').captureIdentity extends (...args: any[]) => infer R ? R : never} identity
  * @param {string} releaseName
  * @param {number | string} revision
- * @param {typeof runPlatformCommand} run
+ * @param {typeof runObservabilityReadCommand} run
  * @param {number} deadline
  * @param {() => number} now
  */
@@ -1005,7 +1011,7 @@ export function parseHelmManifestDocuments(manifest, namespace) {
  * @param {ReturnType<typeof captureIdentity>} identity
  * @param {ReturnType<typeof import('./artifacts.mjs').loadArtifacts>} artifacts
  * @param {{
- *   run?: typeof runPlatformCommand,
+ *   run?: typeof runObservabilityReadCommand,
  *   now?: () => number,
  *   deadline?: number,
  *   readPending?: (contextName: string) => { pending: boolean, valid: boolean },
@@ -1019,7 +1025,7 @@ function assertDeadline(deadline, now) {
 }
 
 export function collectInventory(identity, artifacts, deps = {}) {
-  const run = deps.run ?? runPlatformCommand;
+  const run = deps.run ?? runObservabilityReadCommand;
   const now = deps.now ?? (() => Date.now());
   const deadline = deps.deadline ?? now() + INVENTORY_BUDGET_MS;
   const readPending =
