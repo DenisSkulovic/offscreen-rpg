@@ -14,13 +14,13 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
 from host import (
+    FastSample,
     ObservedPeakTracker,
+    RollupBucket,
     TICK_MISS_GRACE_NS,
     observe_fast_window,
     observe_slow_counters,
     parse_meminfo,
-    rollup_hour,
-    rollup_minute,
 )
 from processes import (
     PROCESS_SNAPSHOT_INTERVAL_S,
@@ -47,10 +47,8 @@ from storage import FSYNC_INTERVAL_S, RecordStore, StorageLimitedError
 
 HEARTBEAT_INTERVAL_S = 5.0
 STATUS_INTERVAL_S = 60.0
-FAST_TICK_S = FAST_TICK_NS / 1_000_000_000.0
 SLOW_COUNTER_INTERVAL_S = 1.0
-WINDOWS_PER_MINUTE_ROLLUP = ROLLUP_MINUTE_NS // FAST_WINDOW_NS
-WINDOWS_PER_HOUR_ROLLUP = ROLLUP_HOUR_NS // FAST_WINDOW_NS
+ROLLUP_TIERS = (("minute", ROLLUP_MINUTE_NS), ("hour", ROLLUP_HOUR_NS))
 
 WORKER_ERROR_IO = "io"
 WORKER_ERROR_PARSE = "parse"
@@ -305,16 +303,15 @@ class MonitoringCollector:
         self._configure_runtime_extension()
 
         self._host_peak = ObservedPeakTracker()
-        self._host_windows_minute: list[dict[str, Any]] = []
-        self._host_windows_hour: list[dict[str, Any]] = []
-        self._minute_bucket_start_ns: Optional[int] = None
-        self._hour_bucket_start_ns: Optional[int] = None
+        self._rollup_buckets: dict[str, Optional[RollupBucket]] = {
+            label: None for label, _ in ROLLUP_TIERS
+        }
+        # Active 1s window on the aligned monotonic axis: observed slots, next undecided slot,
+        # and whether it still has to be emitted.
         self._fast_window_start_ns: Optional[int] = None
-        self._fast_tick_slot = 0
-        self._fast_tick_times_ns: list[int] = []
-        self._fast_meminfo_texts: list[str] = []
-        self._fast_next_tick_deadline_s = 0.0
-        self._fast_skipped_ticks = 0
+        self._fast_samples: list[FastSample] = []
+        self._fast_next_slot = 0
+        self._fast_window_open = False
         self._slow_counter_state: dict[str, int] = {}
 
         runtime_docker_interval_s = 5.0
@@ -663,116 +660,82 @@ class MonitoringCollector:
         except StorageLimitedError:
             pass
 
-    def _start_fast_cadence(self) -> None:
-        start_ns = self._clock.mono_ns()
-        start_mono_s = self._mono()
-        self._fast_window_start_ns = start_ns
-        self._fast_tick_slot = 0
-        self._fast_next_tick_deadline_s = start_mono_s + FAST_TICK_S
-        self._minute_bucket_start_ns = (start_ns // ROLLUP_MINUTE_NS) * ROLLUP_MINUTE_NS
-        self._hour_bucket_start_ns = (start_ns // ROLLUP_HOUR_NS) * ROLLUP_HOUR_NS
-        self._host_windows_minute.clear()
-        self._host_windows_hour.clear()
-
-    def _maybe_fast_tick(self, now_mono_s: float) -> None:
-        if self._fast_window_start_ns is None:
-            return
-        if self._fast_tick_slot >= FAST_TICKS_PER_WINDOW:
-            self._flush_fast_window()
-        if now_mono_s < self._fast_next_tick_deadline_s:
-            return
-        window_start = self._fast_window_start_ns
-        scheduled_ns = window_start + self._fast_tick_slot * FAST_TICK_NS
+    def _maybe_fast_tick(self) -> None:
+        """Visit the 200ms slot holding monotonic now; each slot is decided once, read at most once."""
         now_ns = self._clock.mono_ns()
-        missed = now_ns > scheduled_ns + TICK_MISS_GRACE_NS
-        if not missed:
+        window_start = now_ns // FAST_WINDOW_NS * FAST_WINDOW_NS
+        slot = (now_ns - window_start) // FAST_TICK_NS
+        if window_start != self._fast_window_start_ns:
+            # A later window (after any gap): close the active one and start here, no catch-up.
+            self._flush_fast_window()
+            self._fast_window_start_ns = window_start
+            self._fast_next_slot = 0
+        if slot < self._fast_next_slot:
+            return
+        self._fast_next_slot = slot + 1
+        self._fast_window_open = True
+        scheduled_ns = window_start + slot * FAST_TICK_NS
+        if now_ns <= scheduled_ns + TICK_MISS_GRACE_NS:
             try:
-                self._fast_meminfo_texts.append(self._read_meminfo())
-                self._fast_tick_times_ns.append(now_ns)
+                text = self._read_meminfo()
             except OSError:
-                missed = True
-                self._fast_skipped_ticks += 1
-        else:
-            self._fast_skipped_ticks += 1
-        self._fast_tick_slot += 1
-        self._fast_next_tick_deadline_s += FAST_TICK_S
-        if self._fast_tick_slot >= FAST_TICKS_PER_WINDOW:
+                pass  # unreadable: the slot stays missed
+            else:
+                self._fast_samples.append(
+                    FastSample(scheduled_mono_ns=scheduled_ns, actual_mono_ns=now_ns, values=parse_meminfo(text))
+                )
+        if self._fast_next_slot >= FAST_TICKS_PER_WINDOW:
             self._flush_fast_window()
 
-    def _flush_fast_window(self, *, force_partial: bool = False) -> None:
-        if self._fast_window_start_ns is None:
+    def _flush_fast_window(self) -> None:
+        """Emit the active window once; slots not observed are recorded as missed."""
+        if not self._fast_window_open:
             return
-        if not self._fast_tick_times_ns and not force_partial and self._fast_tick_slot == 0:
-            return
-        mem_queue = list(self._fast_meminfo_texts)
-
-        def read_meminfo() -> str:
-            if mem_queue:
-                return mem_queue.pop(0)
-            return ""
-
         jumped, delta = self._clock_jump.observe(
             self._clock.wall_time(), self._clock.mono_ns()
         )
         record = observe_fast_window(
             window_start_mono_ns=self._fast_window_start_ns,
+            observations=self._fast_samples,
             clock=self._clock,
             scope_id=self._scope_id,
             collector_session=self._session,
             sequence=self._state.sequence + 1,
-            read_meminfo=read_meminfo,
-            tick_times_ns=list(self._fast_tick_times_ns),
             clock_jump=(jumped, delta) if jumped else None,
         )
+        self._fast_samples = []
+        self._fast_window_open = False
         self._append("fast-raw", record)
         self._host_peak.observe_window(record)
         self._accumulate_rollups(record)
-        next_start = self._fast_window_start_ns + FAST_WINDOW_NS
-        self._fast_window_start_ns = next_start
-        self._fast_tick_slot = 0
-        self._fast_tick_times_ns.clear()
-        self._fast_meminfo_texts.clear()
-        self._fast_next_tick_deadline_s = (next_start / 1_000_000_000.0) + FAST_TICK_S
 
     def _accumulate_rollups(self, window: dict[str, Any]) -> None:
-        self._host_windows_minute.append(window)
-        self._host_windows_hour.append(window)
-        if len(self._host_windows_minute) >= WINDOWS_PER_MINUTE_ROLLUP:
-            self._flush_minute_rollup()
-        if len(self._host_windows_hour) >= WINDOWS_PER_HOUR_ROLLUP:
-            self._flush_hour_rollup()
+        """Add the window to the bucket holding its start in each tier, closing an earlier bucket first."""
+        window_start = int(window["window"]["startMonotonicNs"])
+        for label, width_ns in ROLLUP_TIERS:
+            bucket_start = window_start // width_ns * width_ns
+            bucket = self._rollup_buckets[label]
+            if bucket is not None and bucket.start_ns != bucket_start:
+                self._flush_rollup(label)
+                bucket = None
+            if bucket is None:
+                bucket = RollupBucket(start_ns=bucket_start, width_ns=width_ns, label=label)
+                self._rollup_buckets[label] = bucket
+            bucket.add(window)
 
-    def _flush_minute_rollup(self, *, force: bool = False) -> None:
-        if not self._host_windows_minute or self._minute_bucket_start_ns is None:
+    def _flush_rollup(self, label: str) -> None:
+        bucket = self._rollup_buckets[label]
+        if bucket is None:
             return
-        record = rollup_minute(
-            list(self._host_windows_minute),
-            bucket_start_mono_ns=self._minute_bucket_start_ns,
+        self._rollup_buckets[label] = None
+        record = bucket.record(
             clock=self._clock,
             scope_id=self._scope_id,
             collector_session=self._session,
             sequence=self._state.sequence + 1,
             peak_tracker=self._host_peak,
         )
-        self._append("fast-minute", record)
-        self._host_windows_minute.clear()
-        self._minute_bucket_start_ns += ROLLUP_MINUTE_NS
-
-    def _flush_hour_rollup(self, *, force: bool = False) -> None:
-        if not self._host_windows_hour or self._hour_bucket_start_ns is None:
-            return
-        record = rollup_hour(
-            list(self._host_windows_hour),
-            bucket_start_mono_ns=self._hour_bucket_start_ns,
-            clock=self._clock,
-            scope_id=self._scope_id,
-            collector_session=self._session,
-            sequence=self._state.sequence + 1,
-            peak_tracker=self._host_peak,
-        )
-        self._append("fast-hour", record)
-        self._host_windows_hour.clear()
-        self._hour_bucket_start_ns += ROLLUP_HOUR_NS
+        self._append(f"fast-{label}", record)
 
     def _run_slow_counters(self) -> None:
         pressure = {kind: self._read_pressure(kind) for kind in PRESSURE_KINDS}
@@ -790,8 +753,8 @@ class MonitoringCollector:
         self._append("fast-raw", record)
 
     def _mem_available_bytes(self) -> Optional[int]:
-        if self._fast_meminfo_texts:
-            return parse_meminfo(self._fast_meminfo_texts[-1]).get("MemAvailable")
+        if self._fast_samples:
+            return self._fast_samples[-1].values.get("MemAvailable")
         return parse_meminfo(self._read_meminfo()).get("MemAvailable")
 
     def _update_low_memory_suspend(self) -> None:
@@ -972,12 +935,10 @@ class MonitoringCollector:
             self._config.installation_id, self._state.boot_id, "host"
         )
         self._sync_runtime_profile_collectors()
-        self._start_fast_cadence()
         ticks = 0
         while not self._stop_requested:
-            now = self._mono()
-            self._maybe_fast_tick(now)
-            self._dispatch_due_workers(now)
+            self._maybe_fast_tick()
+            self._dispatch_due_workers(self._mono())
             ticks += 1
             if max_ticks and ticks >= max_ticks:
                 break
@@ -985,14 +946,9 @@ class MonitoringCollector:
         self.shutdown()
 
     def shutdown(self, *, flush_deadline_s: float = FSYNC_INTERVAL_S) -> None:
-        if self._fast_tick_times_ns or (
-            self._fast_tick_slot > 0 and self._fast_window_start_ns is not None
-        ):
-            self._flush_fast_window(force_partial=True)
-        if self._host_windows_minute:
-            self._flush_minute_rollup(force=True)
-        if self._host_windows_hour:
-            self._flush_hour_rollup(force=True)
+        self._flush_fast_window()
+        for label, _ in ROLLUP_TIERS:
+            self._flush_rollup(label)
         started = self._mono()
         self._store.shutdown()
         elapsed = self._mono() - started

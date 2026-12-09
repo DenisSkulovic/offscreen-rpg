@@ -18,7 +18,6 @@ if str(MONITORING_ROOT) not in sys.path:
 
 from collector import (  # noqa: E402
     CollectorConfig,
-    FAST_TICK_S,
     HEARTBEAT_INTERVAL_S,
     MonotonicWorker,
     MonitoringCollector,
@@ -28,9 +27,10 @@ from collector import (  # noqa: E402
 )
 from host import build_meminfo_text  # noqa: E402
 from processes import FakeProcRoot  # noqa: E402
-from records import InjectableClock, build_scope_id  # noqa: E402
+from records import FAST_TICK_NS, FAST_WINDOW_NS, InjectableClock, build_scope_id  # noqa: E402
 from storage import PRIVATE_DIR_MODE, read_all_complete_records  # noqa: E402
 
+FAST_TICK_S = FAST_TICK_NS / 1_000_000_000
 INSTALLATION_ID = "install-offscreen-test"
 
 
@@ -402,7 +402,6 @@ class HostCadenceCollectorTest(unittest.TestCase):
                     5,
                 )
         self.assertTrue(partial)
-        self.assertGreater(collector._fast_skipped_ticks, 0)
 
     def test_status_records_actual_pid(self) -> None:
         _, _, state_root = _collector(max_ticks=6000)
@@ -411,6 +410,139 @@ class HostCadenceCollectorTest(unittest.TestCase):
         for record in read_all_complete_records(health_paths[0]):
             if record.get("kind") == "health":
                 self.assertEqual(record["collector"]["pid"], 9001)
+
+
+W = 5 * FAST_WINDOW_NS  # an aligned window start on the monotonic axis
+MS = 1_000_000
+
+
+class _Meminfo:
+    """Counts reads; read n returns MemAvailable (n + 1) * 1000 KiB."""
+
+    def __init__(self) -> None:
+        self.reads = 0
+
+    def __call__(self) -> str:
+        self.reads += 1
+        return build_meminfo_text({"MemAvailable": self.reads * 1000})
+
+
+class FastCollectionTest(unittest.TestCase):
+    """The real collector driven by an injected monotonic clock, one scheduler visit at a time."""
+
+    def setUp(self) -> None:
+        self.clock = FakeClock()
+        self.meminfo = _Meminfo()
+        self.state_root = _private_dir()
+        self.collector = MonitoringCollector(
+            CollectorConfig(installation_id=INSTALLATION_ID, state_root=str(self.state_root)),
+            clock=self.clock.clock(),
+            proc=FakeProcRoot({}),
+            store=__import__("storage").RecordStore(
+                self.state_root,
+                build_scope_id(INSTALLATION_ID, self.clock.boot_id),
+                self.clock.clock(),
+                create_root=True,
+            ),
+            read_meminfo=self.meminfo,
+            read_self_status=lambda: "VmRSS:\t512 kB\n",
+            mono=lambda: self.clock._mono_ns / 1e9,
+            collector_pid=9001,
+        )
+
+    def visit(self, *mono_ns: int) -> None:
+        for value in mono_ns:
+            self.clock._mono_ns = value
+            self.collector._maybe_fast_tick()
+
+    def records(self, prefix: str) -> list[dict]:
+        self.collector.shutdown()
+        found = [
+            record
+            for path in sorted(self.state_root.glob(f"{prefix}-*.jsonl"))
+            for record in read_all_complete_records(path)
+            if record.get("kind") in ("host_window", "host_rollup")
+        ]
+        return sorted(found, key=lambda record: int((record.get("window") or record.get("rollup"))["startMonotonicNs"]))
+
+    @staticmethod
+    def values(window: dict) -> list:
+        return [sample["values"]["MemAvailable"] // 1024 if sample["values"] else None for sample in window["samples"]]
+
+    def test_all_five_eligible_slots_are_observed(self) -> None:
+        visits = [W + slot * FAST_TICK_NS + 3 * MS for slot in range(5)]
+        self.visit(*visits)
+        [window] = self.records("fast-raw")
+        self.assertEqual(self.meminfo.reads, 5)
+        self.assertEqual(window["window"]["observedCount"], 5)
+        self.assertFalse(window["window"]["partial"])
+        self.assertEqual([int(sample["scheduledMonotonicNs"]) for sample in window["samples"]], [W + slot * FAST_TICK_NS for slot in range(5)])
+        self.assertEqual([int(sample["actualMonotonicNs"]) for sample in window["samples"]], visits)
+        self.assertEqual(self.values(window), [1000, 2000, 3000, 4000, 5000])
+
+    def test_missed_interior_slot_keeps_later_values_in_their_slots(self) -> None:
+        late = W + 2 * FAST_TICK_NS + 150 * MS  # past the 100ms grace: missed, not read
+        self.visit(W, W + FAST_TICK_NS, late, W + 3 * FAST_TICK_NS, W + 4 * FAST_TICK_NS)
+        [window] = self.records("fast-raw")
+        self.assertEqual(self.meminfo.reads, 4)
+        self.assertEqual(self.values(window), [1000, 2000, None, 3000, 4000])
+        self.assertEqual([sample["missed"] for sample in window["samples"]], [False, False, True, False, False])
+        self.assertTrue(window["window"]["partial"])
+
+    def test_repeated_visits_to_one_slot_read_once(self) -> None:
+        self.visit(W, W + 1 * MS, W + 50 * MS, W + 99 * MS, W + 199 * MS)
+        self.assertEqual(self.meminfo.reads, 1)
+        # Low-memory admission uses the latest real observation, without another read.
+        self.assertEqual(self.collector._mem_available_bytes(), 1000 * 1024)
+        self.assertEqual(self.meminfo.reads, 1)
+        [window] = self.records("fast-raw")
+        self.assertEqual(self.values(window), [1000, None, None, None, None])
+
+    def test_large_gap_advances_directly_without_catch_up(self) -> None:
+        resumed = W + 3 * 3600 * FAST_WINDOW_NS + 7 * FAST_WINDOW_NS
+        self.visit(W, resumed + 2 * FAST_TICK_NS + 1 * MS, resumed + 3 * FAST_TICK_NS)
+        windows = self.records("fast-raw")
+        self.assertEqual(self.meminfo.reads, 3)
+        self.assertEqual([int(window["window"]["startMonotonicNs"]) for window in windows], [W, resumed])
+        self.assertEqual(self.values(windows[0]), [1000, None, None, None, None])
+        self.assertEqual(self.values(windows[1]), [None, None, 2000, 3000, None])
+        self.assertTrue(all(window["window"]["partial"] for window in windows))
+
+    def test_boundary_windows_join_their_own_buckets_once(self) -> None:
+        # Start partway through hour 0 / minute 59; cross into hour 1 / minute 60.
+        starts = [3598, 3599, 3600, 3601]
+        slots_by_window = {3598: range(5), 3599: (0, 1, 2), 3600: range(5), 3601: (4,)}
+        for second in starts:
+            base = second * FAST_WINDOW_NS
+            self.visit(*(base + slot * FAST_TICK_NS for slot in slots_by_window[second]))
+        minutes = self.records("fast-minute")
+        hours = [record for path in sorted(self.state_root.glob("fast-hour-*.jsonl")) for record in read_all_complete_records(path)]
+        hours.sort(key=lambda record: int(record["rollup"]["startMonotonicNs"]))
+        for tier, width_s, first_bucket_s in ((minutes, 60, 3540), (hours, 3600, 0)):
+            self.assertEqual([int(r["rollup"]["startMonotonicNs"]) for r in tier], [first_bucket_s * FAST_WINDOW_NS, 3600 * FAST_WINDOW_NS])
+            self.assertEqual([r["rollup"]["observedWindows"] for r in tier], [2, 2])
+            self.assertEqual([r["metrics"]["MemAvailable"]["count"] for r in tier], [8, 6])
+            self.assertTrue(all(r["rollup"]["partial"] for r in tier))
+            self.assertEqual([r["rollup"]["expectedWindows"] for r in tier], [width_s, width_s])
+        self.assertEqual(self.meminfo.reads, 14)
+
+    def test_gap_over_several_buckets_keeps_the_new_bucket(self) -> None:
+        resumed = 3 * 3600 * FAST_WINDOW_NS + 125 * FAST_WINDOW_NS
+        self.visit(W, resumed)
+        minutes = self.records("fast-minute")
+        self.assertEqual(
+            [(int(r["rollup"]["startMonotonicNs"]), r["rollup"]["observedWindows"], r["metrics"]["MemAvailable"]["max"] // 1024) for r in minutes],
+            [(0, 1, 1000), (3 * 3600 * FAST_WINDOW_NS + 120 * FAST_WINDOW_NS, 1, 2000)],
+        )
+
+    def test_shutdown_flushes_active_window_and_rollups(self) -> None:
+        self.visit(W, W + FAST_TICK_NS)
+        [window] = self.records("fast-raw")
+        self.assertEqual(window["window"]["observedCount"], 2)
+        for prefix in ("fast-minute", "fast-hour"):
+            records = [r for path in self.state_root.glob(f"{prefix}-*.jsonl") for r in read_all_complete_records(path)]
+            self.assertEqual([r["rollup"]["observedWindows"] for r in records], [1])
+            self.assertEqual(records[0]["metrics"]["MemAvailable"]["count"], 2)
 
 
 def _collector_on_state(

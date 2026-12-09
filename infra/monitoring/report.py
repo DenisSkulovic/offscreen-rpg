@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
+from host import SLOW_COUNTERS_SOURCE
 from records import (
     FAST_WINDOW_NS,
     ROLLUP_HOUR_NS,
@@ -288,6 +289,8 @@ def select_host_evidence(
     for record in records:
         if record.get("kind") not in ("host_window", "host_rollup"):
             continue
+        if record.get("source") == SLOW_COUNTERS_SOURCE:
+            continue  # counter-only evidence, reported under counters
         scope, session = record.get("scopeId"), record.get("collectorSession")
         evidence = _host_evidence(record)
         if evidence is None or not isinstance(scope, str) or not scope or not isinstance(session, str) or not session:

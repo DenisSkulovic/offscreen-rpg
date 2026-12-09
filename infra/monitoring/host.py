@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Mapping, Optional
 
 from records import (
     FAST_TICK_NS,
@@ -14,15 +14,16 @@ from records import (
     KIB_TO_BYTES,
     MEMINFO_FIELDS,
     MetricStats,
-    ROLLUP_HOUR_NS,
-    ROLLUP_MINUTE_NS,
     SCHEMA_VERSION,
 )
 
-# Missed-tick grace: if actual sample time is this far past the scheduled tick, skip it.
+# Missed-tick grace: a slot first visited later than this past its scheduled time is missed.
 TICK_MISS_GRACE_NS = FAST_TICK_NS // 2
 
 _MEMINFO_LINE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9()]*):\s+(\d+)\s+kB\s*$")
+
+# Counter-only host_window source: no memory interval or metrics, never memory evidence.
+SLOW_COUNTERS_SOURCE = "host-slow-counters"
 
 # Selective slow-path counters for reset/OOM evidence only; Netdata owns broad charts.
 VMSTAT_OOM_FIELDS = ("oom_kill",)
@@ -77,14 +78,6 @@ class ObservedPeakTracker:
     observed: dict[str, int] = field(default_factory=dict)
     lifetime: dict[str, int] = field(default_factory=dict)
 
-    def observe_sample(self, values: Mapping[str, Optional[int]]) -> None:
-        for name, value in values.items():
-            if value is None:
-                continue
-            current = self.observed.get(name)
-            if current is None or value > current:
-                self.observed[name] = value
-
     def observe_window(self, window: Mapping[str, Any]) -> None:
         metrics = window.get("metrics", {})
         for name, block in metrics.items():
@@ -131,79 +124,31 @@ def _stats_for_samples(samples: list[FastSample]) -> dict[str, MetricStats]:
 def observe_fast_window(
     *,
     window_start_mono_ns: int,
+    observations: list[FastSample],
     clock: InjectableClock,
     scope_id: str,
     collector_session: str,
     sequence: int,
-    read_meminfo: Callable[[], str],
-    tick_times_ns: Optional[list[int]] = None,
     clock_jump: Optional[tuple[bool, float]] = None,
 ) -> dict[str, Any]:
     """
-    Collect one 1s fast window using 200ms scheduled monotonic ticks.
+    Build one 1s fast window record from the slots actually observed in it.
 
-    When tick_times_ns is supplied (tests), each entry is the actual monotonic time at
-  that tick; a tick is missed when actual exceeds scheduled plus grace or is omitted.
+    observations hold one FastSample per successfully read 200ms slot, keyed by its
+    scheduled time; every other slot of the window is recorded as missed.
     """
-    explicit_ticks = tick_times_ns is not None
-    if tick_times_ns is None:
-        tick_times_ns = []
-
-    scheduled = [
-        window_start_mono_ns + index * FAST_TICK_NS for index in range(FAST_TICKS_PER_WINDOW)
-    ]
-    samples: list[FastSample] = []
-    last_actual: Optional[int] = None
-
-    for index, scheduled_ns in enumerate(scheduled):
-        actual_ns: Optional[int]
-        if index < len(tick_times_ns):
-            actual_ns = tick_times_ns[index]
-        elif explicit_ticks:
-            actual_ns = None
-        else:
-            actual_ns = clock.mono_ns()
-
-        missed = False
-        values: Optional[dict[str, Optional[int]]] = None
-
-        if actual_ns is None:
-            missed = True
-        elif actual_ns > scheduled_ns + TICK_MISS_GRACE_NS:
-            # Collector fell behind: skip this deadline without manufacturing catch-up samples.
-            missed = True
-        else:
-            values = parse_meminfo(read_meminfo())
-            last_actual = actual_ns
-            samples.append(
-                FastSample(
-                    scheduled_mono_ns=scheduled_ns,
-                    actual_mono_ns=actual_ns,
-                    values=values,
-                    missed=False,
-                )
-            )
-            continue
-
-        samples.append(
-            FastSample(
-                scheduled_mono_ns=scheduled_ns,
-                actual_mono_ns=actual_ns if not missed else None,
-                values=values,
-                missed=missed,
-            )
+    observed_by_slot = {sample.scheduled_mono_ns: sample for sample in observations}
+    samples = [
+        observed_by_slot.get(scheduled_ns)
+        or FastSample(scheduled_mono_ns=scheduled_ns, actual_mono_ns=None, values=None, missed=True)
+        for scheduled_ns in (
+            window_start_mono_ns + index * FAST_TICK_NS for index in range(FAST_TICKS_PER_WINDOW)
         )
-
+    ]
     observed_count = sum(1 for sample in samples if not sample.missed)
     partial = observed_count < FAST_TICKS_PER_WINDOW
-    partial_reason: Optional[str] = None
-    if partial:
-        partial_reason = "missed_ticks" if observed_count < FAST_TICKS_PER_WINDOW else "incomplete"
-
-    end_mono_ns = last_actual if last_actual is not None else window_start_mono_ns
-    metrics = _stats_for_samples(samples)
-
-    envelope_mono = last_actual if last_actual is not None else window_start_mono_ns
+    actual_times = [sample.actual_mono_ns for sample in samples if sample.actual_mono_ns is not None]
+    last_actual = actual_times[-1] if actual_times else window_start_mono_ns
 
     record: dict[str, Any] = {
         "schemaVersion": SCHEMA_VERSION,
@@ -212,19 +157,19 @@ def observe_fast_window(
         "source": "host-fast-meminfo",
         "scopeId": scope_id,
         "observedAt": clock.observed_at_utc(),
-        "monotonicNs": str(envelope_mono),
+        "monotonicNs": str(last_actual),
         "sequence": sequence,
         "units": {"memory": "bytes"},
         "window": {
             "startMonotonicNs": str(window_start_mono_ns),
-            "endMonotonicNs": str(end_mono_ns),
+            "endMonotonicNs": str(last_actual),
             "scheduledCount": FAST_TICKS_PER_WINDOW,
             "observedCount": observed_count,
             "maxIntersampleGapNs": str(_intersample_gap_ns(samples)),
             "partial": partial,
-            "partialReason": partial_reason,
+            "partialReason": "missed_ticks" if partial else None,
         },
-        "metrics": _metric_block(metrics),
+        "metrics": _metric_block(_stats_for_samples(samples)),
         "samples": [sample.as_dict() for sample in samples],
     }
     if clock_jump is not None and clock_jump[0]:
@@ -232,40 +177,32 @@ def observe_fast_window(
     return record
 
 
-def rollup_host_windows(
-    windows: list[Mapping[str, Any]],
-    *,
-    bucket_start_mono_ns: int,
-    bucket_width_ns: int,
-    rollup_label: str,
-    clock: InjectableClock,
-    scope_id: str,
-    collector_session: str,
-    sequence: int,
-    peak_tracker: Optional[ObservedPeakTracker] = None,
-) -> dict[str, Any]:
-    """Aggregate fixed monotonic buckets using min/max/sum/count and explicit coverage."""
-    expected_windows = bucket_width_ns // FAST_WINDOW_NS
-    in_bucket = [
-        window
-        for window in windows
-        if _window_start_ns(window) is not None
-        and bucket_start_mono_ns <= _window_start_ns(window) < bucket_start_mono_ns + bucket_width_ns
-    ]
-    observed_windows = len(in_bucket)
-    partial = observed_windows < expected_windows or any(
-        bool(window.get("window", {}).get("partial")) for window in in_bucket
+@dataclass
+class RollupBucket:
+    """One fixed monotonic minute/hour bucket: the windows' start-aligned statistics, not the windows."""
+
+    start_ns: int
+    width_ns: int
+    label: str
+    observed_windows: int = 0
+    has_partial_window: bool = False
+    stats: dict[str, MetricStats] = field(
+        default_factory=lambda: {
+            name: MetricStats(min=None, max=None, sum=0, count=0) for name in MEMINFO_FIELDS
+        }
     )
 
-    merged: dict[str, MetricStats] = {name: MetricStats(min=None, max=None, sum=0, count=0) for name in MEMINFO_FIELDS}
-    for window in in_bucket:
+    def add(self, window: Mapping[str, Any]) -> None:
+        """Merge one raw window whose start lies in this bucket (min/min, max/max, sum/count)."""
+        self.observed_windows += 1
+        self.has_partial_window = self.has_partial_window or bool(window.get("window", {}).get("partial"))
         block = window.get("metrics", {})
         for name in MEMINFO_FIELDS:
-            if name not in block:
+            piece = block.get(name)
+            if piece is None:
                 continue
-            piece = block[name]
-            merged[name] = MetricStats.merge(
-                merged[name],
+            self.stats[name] = MetricStats.merge(
+                self.stats[name],
                 MetricStats(
                     min=piece.get("min"),
                     max=piece.get("max"),
@@ -273,71 +210,41 @@ def rollup_host_windows(
                     count=int(piece.get("count", 0)),
                 ),
             )
+
+    def record(
+        self,
+        *,
+        clock: InjectableClock,
+        scope_id: str,
+        collector_session: str,
+        sequence: int,
+        peak_tracker: Optional[ObservedPeakTracker] = None,
+    ) -> dict[str, Any]:
+        expected_windows = self.width_ns // FAST_WINDOW_NS
+        record: dict[str, Any] = {
+            "schemaVersion": SCHEMA_VERSION,
+            "kind": "host_rollup",
+            "collectorSession": collector_session,
+            "source": f"host-rollup-{self.label}",
+            "scopeId": scope_id,
+            "observedAt": clock.observed_at_utc(),
+            "monotonicNs": str(self.start_ns + self.width_ns),
+            "sequence": sequence,
+            "units": {"memory": "bytes"},
+            "rollup": {
+                "widthNs": str(self.width_ns),
+                "startMonotonicNs": str(self.start_ns),
+                "label": self.label,
+                "expectedWindows": expected_windows,
+                "observedWindows": self.observed_windows,
+                "coverage": self.observed_windows / expected_windows,
+                "partial": self.observed_windows < expected_windows or self.has_partial_window,
+            },
+            "metrics": _metric_block(self.stats),
+        }
         if peak_tracker is not None:
-            peak_tracker.observe_window(window)
-
-    coverage = observed_windows / expected_windows if expected_windows else 0.0
-    end_mono = bucket_start_mono_ns + bucket_width_ns
-
-    record: dict[str, Any] = {
-        "schemaVersion": SCHEMA_VERSION,
-        "kind": "host_rollup",
-        "collectorSession": collector_session,
-        "source": f"host-rollup-{rollup_label}",
-        "scopeId": scope_id,
-        "observedAt": clock.observed_at_utc(),
-        "monotonicNs": str(end_mono),
-        "sequence": sequence,
-        "units": {"memory": "bytes"},
-        "rollup": {
-            "widthNs": str(bucket_width_ns),
-            "startMonotonicNs": str(bucket_start_mono_ns),
-            "label": rollup_label,
-            "expectedWindows": expected_windows,
-            "observedWindows": observed_windows,
-            "coverage": coverage,
-            "partial": partial,
-        },
-        "metrics": _metric_block(merged),
-    }
-    if peak_tracker is not None:
-        record["peaks"] = peak_tracker.peaks_dict()
-    return record
-
-
-def rollup_minute(
-    windows: list[Mapping[str, Any]],
-    bucket_start_mono_ns: int,
-    **kwargs: Any,
-) -> dict[str, Any]:
-    return rollup_host_windows(
-        windows,
-        bucket_start_mono_ns=bucket_start_mono_ns,
-        bucket_width_ns=ROLLUP_MINUTE_NS,
-        rollup_label="minute",
-        **kwargs,
-    )
-
-
-def rollup_hour(
-    windows: list[Mapping[str, Any]],
-    bucket_start_mono_ns: int,
-    **kwargs: Any,
-) -> dict[str, Any]:
-    return rollup_host_windows(
-        windows,
-        bucket_start_mono_ns=bucket_start_mono_ns,
-        bucket_width_ns=ROLLUP_HOUR_NS,
-        rollup_label="hour",
-        **kwargs,
-    )
-
-
-def _window_start_ns(window: Mapping[str, Any]) -> Optional[int]:
-    raw = window.get("window", {}).get("startMonotonicNs")
-    if raw is None:
-        return None
-    return int(raw)
+            record["peaks"] = peak_tracker.peaks_dict()
+        return record
 
 
 def _parse_kv_counters(text: str) -> dict[str, int]:
@@ -437,7 +344,7 @@ def observe_slow_counters(
                     counters[f"pressure.{kind}.{stall}.avg10_milli"] = int(avg10 * 1000)
 
     resets = (
-        detect_counter_resets(previous_counters, counters, source="host-slow-counters")
+        detect_counter_resets(previous_counters, counters, source=SLOW_COUNTERS_SOURCE)
         if previous_counters
         else []
     )
@@ -446,7 +353,7 @@ def observe_slow_counters(
         "schemaVersion": SCHEMA_VERSION,
         "kind": "host_window",
         "collectorSession": collector_session,
-        "source": "host-slow-counters",
+        "source": SLOW_COUNTERS_SOURCE,
         "scopeId": scope_id,
         "observedAt": clock.observed_at_utc(),
         "monotonicNs": str(clock.mono_ns()),
