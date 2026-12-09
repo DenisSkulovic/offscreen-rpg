@@ -7,7 +7,6 @@ import {
   mkdirSync,
   openSync,
 } from 'node:fs';
-import { join } from 'node:path';
 import process from 'node:process';
 
 import { custodyPaths } from '../custody.mjs';

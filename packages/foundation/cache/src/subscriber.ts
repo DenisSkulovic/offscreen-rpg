@@ -42,7 +42,11 @@ export function createSubscriber(
   });
   // The SDK resubscribes itself; the first `ready` is the initial connection.
   connection.on('ready', () => {
-    if (connected) for (const listener of [...listeners]) listener(null);
+    if (connected) {
+      for (const listener of [...listeners]) {
+        listener(null);
+      }
+    }
     connected = true;
   });
   return {

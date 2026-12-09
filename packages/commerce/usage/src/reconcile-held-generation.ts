@@ -168,7 +168,9 @@ export async function prepareReconcileHeldGeneration(
   },
 ): Promise<PreparedReconcileCommand> {
   if (input.supplier.generationId !== input.target.providerEffectId) {
-    throw new Error('supplier generation id does not match attempt provider effect');
+    throw new Error(
+      'supplier generation id does not match attempt provider effect',
+    );
   }
   const [attempt] = await db
     .select()

@@ -1,6 +1,5 @@
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import {
-  CanActivate,
-  ExecutionContext,
   Inject,
   Injectable,
   ServiceUnavailableException,
@@ -22,7 +21,9 @@ function lookupSession(
   request: Request,
 ) {
   const headers = new Headers();
-  if (request.headers.cookie) headers.set('cookie', request.headers.cookie);
+  if (request.headers.cookie) {
+    headers.set('cookie', request.headers.cookie);
+  }
   return operations.run(() => resolveSession(auth, headers));
 }
 
@@ -38,7 +39,9 @@ export function recheckSession(
   const { id, ownerTag } = request.user;
   return async () => {
     const now = await lookupSession(auth, operations, request);
-    if (now.status !== 'authenticated') return now.status;
+    if (now.status !== 'authenticated') {
+      return now.status;
+    }
     return now.user.id === id && now.user.ownerTag === ownerTag
       ? 'current'
       : 'changed';
@@ -69,8 +72,9 @@ export class AuthGuard implements CanActivate {
     if (resolution.status === 'unavailable') {
       throw new ServiceUnavailableException('Identity service unavailable');
     }
-    if (resolution.status !== 'authenticated')
+    if (resolution.status !== 'authenticated') {
       throw new UnauthorizedException();
+    }
     (request as AuthenticatedRequest).user = resolution.user;
     return true;
   }

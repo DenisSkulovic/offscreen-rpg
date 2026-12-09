@@ -302,7 +302,8 @@ export function liveEvidenceSource(
       const stored = await storedAttemptBinding(tx, request.attemptId);
       if (
         stored === undefined ||
-        usageDigest(correlationOf(stored)) !== usageDigest(request.correlation) ||
+        usageDigest(correlationOf(stored)) !==
+          usageDigest(request.correlation) ||
         !bindingMatchesReceipt(stored, receipt.binding)
       ) {
         return { ok: false };

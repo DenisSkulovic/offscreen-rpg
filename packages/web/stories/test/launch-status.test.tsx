@@ -26,7 +26,9 @@ describe('LaunchStatus', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       "Establishing the story's foundations is on hold.",
     );
-    expect(screen.getByRole('status')).not.toHaveTextContent(/Foundations ready/);
+    expect(screen.getByRole('status')).not.toHaveTextContent(
+      /Foundations ready/,
+    );
   });
 
   it('describes held state after foundations are published', () => {

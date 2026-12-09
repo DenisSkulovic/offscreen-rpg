@@ -37,14 +37,20 @@ const timerSleep = (ms: number, signal: AbortSignal): Promise<boolean> =>
     );
   });
 
-export function createPreviewHandoff<C>(options: PreviewHandoffOptions<C>): PreviewHandoff<C> {
+export function createPreviewHandoff<C>(
+  options: PreviewHandoffOptions<C>,
+): PreviewHandoff<C> {
   const { maxChunks, maxBytes, publish, drainMs } = options;
   if (
-    !Number.isSafeInteger(maxChunks) || maxChunks <= 0 ||
-    !Number.isSafeInteger(maxBytes) || maxBytes <= 0 ||
-    !Number.isFinite(drainMs) || drainMs <= 0
-  )
+    !Number.isSafeInteger(maxChunks) ||
+    maxChunks <= 0 ||
+    !Number.isSafeInteger(maxBytes) ||
+    maxBytes <= 0 ||
+    !Number.isFinite(drainMs) ||
+    drainMs <= 0
+  ) {
     throw new RangeError('invalid preview handoff options');
+  }
   const sleep = options.sleep ?? timerSleep;
   let queue: { chunk: C; bytes: number }[] = [];
   let queuedBytes = 0;
@@ -61,10 +67,14 @@ export function createPreviewHandoff<C>(options: PreviewHandoffOptions<C>): Prev
     try {
       while (!off) {
         const next = queue.shift();
-        if (next === undefined) return;
+        if (next === undefined) {
+          return;
+        }
         queuedBytes -= next.bytes;
         try {
-          if ((await publish(next.chunk)) === false) turnOff();
+          if ((await publish(next.chunk)) === false) {
+            turnOff();
+          }
         } catch {
           turnOff();
         }
@@ -77,7 +87,9 @@ export function createPreviewHandoff<C>(options: PreviewHandoffOptions<C>): Prev
 
   return {
     offer(chunk, bytes) {
-      if (off) return;
+      if (off) {
+        return;
+      }
       if (queue.length + 1 > maxChunks || queuedBytes + bytes > maxBytes) {
         turnOff();
         return;
@@ -92,8 +104,14 @@ export function createPreviewHandoff<C>(options: PreviewHandoffOptions<C>): Prev
       if (active !== undefined) {
         const timer = new AbortController();
         await Promise.race([
-          active.then(() => undefined, () => undefined),
-          sleep(drainMs, timer.signal).then(() => undefined, () => undefined),
+          active.then(
+            () => undefined,
+            () => undefined,
+          ),
+          sleep(drainMs, timer.signal).then(
+            () => undefined,
+            () => undefined,
+          ),
         ]);
         timer.abort();
       }

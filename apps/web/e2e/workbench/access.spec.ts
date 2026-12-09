@@ -55,8 +55,9 @@ test('a launch that asks for inspection without permission creates no story', as
   const refusals: number[] = [];
   page.on('response', (response) => {
     const method = response.request().method();
-    if (method !== 'GET' && response.status() === 403)
+    if (method !== 'GET' && response.status() === 403) {
       refusals.push(response.status());
+    }
   });
   await page.goto('/stories/new');
   await page.getByRole('radio', { name: /The Bell Beneath the Tide/ }).check();
@@ -65,7 +66,9 @@ test('a launch that asks for inspection without permission creates no story', as
   await expect(
     cost.or(page.getByRole('main').getByRole('alert')),
   ).toBeVisible();
-  if (await cost.isVisible()) await beginButton(page).click();
+  if (await cost.isVisible()) {
+    await beginButton(page).click();
+  }
   await expect.poll(() => refusals.length).toBeGreaterThan(0);
   await page.goto('/stories');
   await expect(page.getByText('No stories yet')).toBeVisible();

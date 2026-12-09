@@ -71,15 +71,23 @@ test('uses a fixed generation URL and encodes the id', async () => {
 });
 
 test('accepts explicit zero total_cost lexeme', async () => {
-  const result = await lookup(async () => new Response(okBody({ total_cost: 0 }), { status: 200 }));
+  const result = await lookup(
+    async () => new Response(okBody({ total_cost: 0 }), { status: 200 }),
+  );
   assert.equal(result.kind, 'ok');
-  if (result.kind === 'ok') assert.equal(result.totalCostLexeme, '0');
+  if (result.kind === 'ok') {
+    assert.equal(result.totalCostLexeme, '0');
+  }
 });
 
 test('refuses missing, malformed and truncated responses', async () => {
   assert.equal(
-    (await lookup(async () => new Response(okBody({ total_cost: undefined }), { status: 200 })))
-      .kind,
+    (
+      await lookup(
+        async () =>
+          new Response(okBody({ total_cost: undefined }), { status: 200 }),
+      )
+    ).kind,
     'unresolved',
   );
   assert.equal(
@@ -100,9 +108,18 @@ test('refuses missing, malformed and truncated responses', async () => {
 });
 
 test('matches verified openai route slug to OpenAI metadata name', () => {
-  assert.equal(openRouterMetadataProviderMatchesRoute('openai', 'OpenAI'), true);
-  assert.equal(openRouterMetadataProviderMatchesRoute('openai', 'openai'), false);
-  assert.equal(openRouterMetadataProviderMatchesRoute('openai', 'Anthropic'), false);
+  assert.equal(
+    openRouterMetadataProviderMatchesRoute('openai', 'OpenAI'),
+    true,
+  );
+  assert.equal(
+    openRouterMetadataProviderMatchesRoute('openai', 'openai'),
+    false,
+  );
+  assert.equal(
+    openRouterMetadataProviderMatchesRoute('openai', 'Anthropic'),
+    false,
+  );
   assert.equal(
     openRouterMetadataProviderMatchesRoute('same-slug', 'same-slug'),
     true,
@@ -110,7 +127,11 @@ test('matches verified openai route slug to OpenAI metadata name', () => {
 });
 
 test('preserves total_cost JSON numeric lexeme from qualified lookup', async () => {
-  const body = okBody({ total_cost: 0.00046365, native_tokens_prompt: 3031, native_tokens_completion: 15 });
+  const body = okBody({
+    total_cost: 0.00046365,
+    native_tokens_prompt: 3031,
+    native_tokens_completion: 15,
+  });
   const result = await lookup(async () => new Response(body, { status: 200 }));
   assert.equal(result.kind, 'ok');
   if (result.kind === 'ok') {
@@ -153,7 +174,12 @@ test('refuses wrong model, provider, id and BYOK', async () => {
 
 test('refuses redirects and immediate malformed responses', async () => {
   assert.equal(
-    (await lookup(async () => Response.redirect('https://evil.invalid'), okBody())).kind,
+    (
+      await lookup(
+        async () => Response.redirect('https://evil.invalid'),
+        okBody(),
+      )
+    ).kind,
     'unresolved',
   );
   assert.equal(
@@ -197,17 +223,28 @@ test('succeeds immediately with one metadata fetch when qualified', async () => 
 
 test('retries transient 404 then incomplete metadata before qualified success', async () => {
   let calls = 0;
-  const result = await lookup(async () => {
-    calls += 1;
-    if (calls === 1) return new Response('', { status: 404 });
-    if (calls === 2) {
-      return new Response(okBody({ total_cost: undefined }), { status: 200 });
-    }
-    return new Response(
-      okBody({ total_cost: 0.00046365, native_tokens_prompt: 3031, native_tokens_completion: 15 }),
-      { status: 200 },
-    );
-  }, okBody(), 200, Date.now() + 30_000);
+  const result = await lookup(
+    async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response('', { status: 404 });
+      }
+      if (calls === 2) {
+        return new Response(okBody({ total_cost: undefined }), { status: 200 });
+      }
+      return new Response(
+        okBody({
+          total_cost: 0.00046365,
+          native_tokens_prompt: 3031,
+          native_tokens_completion: 15,
+        }),
+        { status: 200 },
+      );
+    },
+    okBody(),
+    200,
+    Date.now() + 30_000,
+  );
   assert.equal(result.kind, 'ok');
   assert.equal(calls, 3);
   if (result.kind === 'ok') {
@@ -219,21 +256,33 @@ test('retries transient 404 then incomplete metadata before qualified success', 
 
 test('stops retrying affirmative identity mismatch after one fetch', async () => {
   let calls = 0;
-  const result = await lookup(async () => {
-    calls += 1;
-    return new Response(okBody({ id: 'gen-other' }), { status: 200 });
-  }, okBody(), 200, Date.now() + 30_000);
+  const result = await lookup(
+    async () => {
+      calls += 1;
+      return new Response(okBody({ id: 'gen-other' }), { status: 200 });
+    },
+    okBody(),
+    200,
+    Date.now() + 30_000,
+  );
   assert.equal(result.kind, 'unresolved');
   assert.equal(calls, 1);
-  if (result.kind === 'unresolved') assert.equal(result.reason, 'identity-mismatch');
+  if (result.kind === 'unresolved') {
+    assert.equal(result.reason, 'identity-mismatch');
+  }
 });
 
 test('remains unresolved after exhausting the retry budget', async () => {
   let calls = 0;
-  const result = await lookup(async () => {
-    calls += 1;
-    return new Response('', { status: 404 });
-  }, okBody(), 200, Date.now() + 30_000);
+  const result = await lookup(
+    async () => {
+      calls += 1;
+      return new Response('', { status: 404 });
+    },
+    okBody(),
+    200,
+    Date.now() + 30_000,
+  );
   assert.equal(result.kind, 'unresolved');
   assert.equal(calls, 6);
   if (result.kind === 'unresolved') {
@@ -250,7 +299,9 @@ test('honours caller cancellation during lookup backoff', async () => {
       apiKey: 'fixture-key',
       fetch: async () => {
         calls += 1;
-        if (calls === 1) return new Response('', { status: 404 });
+        if (calls === 1) {
+          return new Response('', { status: 404 });
+        }
         return new Response(okBody(), { status: 200 });
       },
     },
@@ -259,6 +310,8 @@ test('honours caller cancellation during lookup backoff', async () => {
   setTimeout(() => controller.abort(), 5);
   const result = await resultPromise;
   assert.equal(result.kind, 'unresolved');
-  if (result.kind === 'unresolved') assert.equal(result.reason, 'lookup-cancelled');
+  if (result.kind === 'unresolved') {
+    assert.equal(result.reason, 'lookup-cancelled');
+  }
   assert.equal(calls, 1);
 });

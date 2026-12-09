@@ -28,7 +28,9 @@ export async function verifySkillTreeBlobs(
 ): Promise<boolean> {
   if (canonicalDigest(storedTree) !== expectedDigest) return false;
   const hashes = [
-    ...new Set(Object.values(storedTree.entries).map((entry) => entry.blobHash)),
+    ...new Set(
+      Object.values(storedTree.entries).map((entry) => entry.blobHash),
+    ),
   ];
   if (hashes.length === 0) return true;
   const blobs = await store.getMany(hashes);

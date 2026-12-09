@@ -7,7 +7,10 @@ import {
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { CONTEXT_CAPS, type TurnPorts } from '@offscreen/agents/turn';
-import type { Disclosure, Invocation } from '../../src/writing/tool-effects/records.js';
+import type {
+  Disclosure,
+  Invocation,
+} from '../../src/writing/tool-effects/records.js';
 import { draftsFilesystem } from '../../src/workspace/drafts/filesystem.js';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { settlementDouble } from '../fixtures/settlement.js';
@@ -613,7 +616,13 @@ test('a mutation call records a receiptless row only when it is known to have ap
     throw new Error('connection lost at commit');
   };
   const cases: [string, Partial<World>, typeof EDIT, string, number][] = [
-    ['an unmatched edit', {}, { ...EDIT, old_string: 'absent' }, 'recoverable', 1],
+    [
+      'an unmatched edit',
+      {},
+      { ...EDIT, old_string: 'absent' },
+      'recoverable',
+      1,
+    ],
     ['a stale write', { onWrite: stale }, EDIT, 'recoverable', 1],
     ['an applied edit', {}, EDIT, 'ok', 0],
     ['an unresolved write', { onWrite: lost }, EDIT, 'unknown', 0],

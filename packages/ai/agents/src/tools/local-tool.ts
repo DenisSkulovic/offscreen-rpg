@@ -3,7 +3,7 @@
 // fact in a private per-call sink BEFORE any projection, and classifies the result into ToolOutcome.
 import { tool, type Tool } from 'ai';
 import type { JSONValue } from 'ai';
-import { z } from 'zod';
+import type { z } from 'zod';
 import type { ToolOutcome } from '../turn/ports.js';
 
 export type EffectFact =
@@ -73,23 +73,38 @@ export interface LocalToolBinding {
   readonly definition: Tool;
   invoke(input: unknown, context: InvocationContext): Promise<InvocationResult>;
   /** Same as `invoke` for raw JSON text: also refuses duplicate and prototype keys. */
-  invokeText(text: string, context: InvocationContext): Promise<InvocationResult>;
+  invokeText(
+    text: string,
+    context: InvocationContext,
+  ): Promise<InvocationResult>;
 }
 
 const DEFAULT_MAX_INPUT_BYTES = 1024;
 const DEFAULT_MAX_OUTPUT_BYTES = 4096;
 const NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
-const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'prototype', 'constructor']);
+const UNSAFE_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'prototype',
+  'constructor',
+]);
 const encoder = new TextEncoder();
 
-const byteLength = (value: unknown): number => encoder.encode(JSON.stringify(value) ?? '').length;
+const byteLength = (value: unknown): number =>
+  encoder.encode(JSON.stringify(value) ?? '').length;
 
 function hasUnsafeKey(value: unknown, depth = 0): boolean {
-  if (depth > 16) return true;
-  if (Array.isArray(value)) return value.some((item) => hasUnsafeKey(item, depth + 1));
+  if (depth > 16) {
+    return true;
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => hasUnsafeKey(item, depth + 1));
+  }
   if (value !== null && typeof value === 'object') {
     return Reflect.ownKeys(value).some(
-      (key) => typeof key === 'symbol' || UNSAFE_KEYS.has(key) || hasUnsafeKey((value as Record<string, unknown>)[key], depth + 1),
+      (key) =>
+        typeof key === 'symbol' ||
+        UNSAFE_KEYS.has(key) ||
+        hasUnsafeKey((value as Record<string, unknown>)[key], depth + 1),
     );
   }
   return false;
@@ -99,12 +114,16 @@ function hasUnsafeKey(value: unknown, depth = 0): boolean {
 function assertNoDuplicateKeys(text: string): void {
   let index = 0;
   const skip = (): void => {
-    while (index < text.length && ' \t\r\n'.includes(text[index] as string)) index += 1;
+    while (index < text.length && ' \t\r\n'.includes(text[index] as string)) {
+      index += 1;
+    }
   };
   const readString = (): string => {
     const start = index;
     index += 1;
-    while (index < text.length && text[index] !== '"') index += text[index] === '\\' ? 2 : 1;
+    while (index < text.length && text[index] !== '"') {
+      index += text[index] === '\\' ? 2 : 1;
+    }
     index += 1;
     return JSON.parse(text.slice(start, index)) as string;
   };
@@ -115,17 +134,25 @@ function assertNoDuplicateKeys(text: string): void {
       index += 1;
       const seen = new Set<string>();
       skip();
-      if (text[index] === '}') { index += 1; return; }
+      if (text[index] === '}') {
+        index += 1;
+        return;
+      }
       for (;;) {
         skip();
         const key = readString();
-        if (seen.has(key)) throw new Error('duplicate-key');
+        if (seen.has(key)) {
+          throw new Error('duplicate-key');
+        }
         seen.add(key);
         skip();
         index += 1; // ':'
         readValue();
         skip();
-        if (text[index] === ',') { index += 1; continue; }
+        if (text[index] === ',') {
+          index += 1;
+          continue;
+        }
         index += 1; // '}'
         return;
       }
@@ -133,55 +160,99 @@ function assertNoDuplicateKeys(text: string): void {
     if (ch === '[') {
       index += 1;
       skip();
-      if (text[index] === ']') { index += 1; return; }
+      if (text[index] === ']') {
+        index += 1;
+        return;
+      }
       for (;;) {
         readValue();
         skip();
-        if (text[index] === ',') { index += 1; continue; }
+        if (text[index] === ',') {
+          index += 1;
+          continue;
+        }
         index += 1; // ']'
         return;
       }
     }
-    if (ch === '"') { readString(); return; }
-    while (index < text.length && !',]} \t\r\n'.includes(text[index] as string)) index += 1;
+    if (ch === '"') {
+      readString();
+      return;
+    }
+    while (
+      index < text.length &&
+      !',]} \t\r\n'.includes(text[index] as string)
+    ) {
+      index += 1;
+    }
   };
   readValue();
 }
 
 function isStrictObject(schema: z.ZodType): boolean {
-  const def = (schema as unknown as { def?: { type?: string; catchall?: { def?: { type?: string } } } }).def;
+  const def = (
+    schema as unknown as {
+      def?: { type?: string; catchall?: { def?: { type?: string } } };
+    }
+  ).def;
   return def?.type === 'object' && def.catchall?.def?.type === 'never';
 }
 
 const recoverable = (code: string, detail?: string): InvocationResult => ({
-  outcome: detail === undefined ? { kind: 'recoverable', code } : { kind: 'recoverable', code, detail },
+  outcome:
+    detail === undefined
+      ? { kind: 'recoverable', code }
+      : { kind: 'recoverable', code, detail },
   disposition: { kind: 'known-no-effect' },
 });
 
 /** Refusals decided before any validation or operation: cancellation, unsafe keys, size. Undefined means proceed. */
-export function prevalidateRaw(raw: unknown, maxInputBytes: number, signal: AbortSignal): InvocationResult | undefined {
+export function prevalidateRaw(
+  raw: unknown,
+  maxInputBytes: number,
+  signal: AbortSignal,
+): InvocationResult | undefined {
   if (signal.aborted) {
-    return { outcome: { kind: 'cancelled', effect: 'none' }, disposition: { kind: 'known-no-effect' } };
+    return {
+      outcome: { kind: 'cancelled', effect: 'none' },
+      disposition: { kind: 'known-no-effect' },
+    };
   }
-  if (hasUnsafeKey(raw)) return recoverable('invalid-input', 'unsafe-key');
+  if (hasUnsafeKey(raw)) {
+    return recoverable('invalid-input', 'unsafe-key');
+  }
   let size: number;
   try {
     size = byteLength(raw);
   } catch {
     return recoverable('invalid-input', 'not-json');
   }
-  if (size > maxInputBytes) return recoverable('input-too-large');
+  if (size > maxInputBytes) {
+    return recoverable('input-too-large');
+  }
   return undefined;
 }
 
 /** Text bound (2x the input bound), duplicate-key refusal and JSON parse. */
-export function parseJsonText(text: string, maxInputBytes: number): { value: unknown } | { refusal: InvocationResult } {
-  if (encoder.encode(text).length > maxInputBytes * 2) return { refusal: recoverable('input-too-large') };
+export function parseJsonText(
+  text: string,
+  maxInputBytes: number,
+): { value: unknown } | { refusal: InvocationResult } {
+  if (encoder.encode(text).length > maxInputBytes * 2) {
+    return { refusal: recoverable('input-too-large') };
+  }
   try {
     assertNoDuplicateKeys(text);
     return { value: JSON.parse(text) as unknown };
   } catch (error) {
-    return { refusal: recoverable('invalid-input', error instanceof Error && error.message === 'duplicate-key' ? 'duplicate-key' : 'not-json') };
+    return {
+      refusal: recoverable(
+        'invalid-input',
+        error instanceof Error && error.message === 'duplicate-key'
+          ? 'duplicate-key'
+          : 'not-json',
+      ),
+    };
   }
 }
 
@@ -196,30 +267,48 @@ export interface SettleInput {
 }
 
 /** The post-validation half: private effect-fact sink, known-effect rule, cancellation, refusal mapping, projection. */
-export async function settleInvocation(input: SettleInput): Promise<InvocationResult> {
+export async function settleInvocation(
+  input: SettleInput,
+): Promise<InvocationResult> {
   const { isWrite, signal, effectKey, run, project } = input;
   // Private per-call sink: owner facts are retained before output parsing or projection.
   let fact: EffectFact | undefined;
   const observe: ObserveEffect = (next) => {
-    if (fact?.kind === 'known-applied') return; // applied is never overwritten
-    if (next.kind === 'known-no-effect' && fact?.kind === 'unresolved') return; // never downgrade uncertainty
+    if (fact?.kind === 'known-applied') {
+      return;
+    } // applied is never overwritten
+    if (next.kind === 'known-no-effect' && fact?.kind === 'unresolved') {
+      return;
+    } // never downgrade uncertainty
     fact = next;
   };
-  const dispositionOf = (): InvocationResult['disposition'] => fact ?? { kind: 'none-observed' };
+  const dispositionOf = (): InvocationResult['disposition'] =>
+    fact ?? { kind: 'none-observed' };
   const recoveryRef = (): string =>
-    fact?.kind === 'unresolved' && fact.recoveryRef !== undefined ? fact.recoveryRef : effectKey;
+    fact?.kind === 'unresolved' && fact.recoveryRef !== undefined
+      ? fact.recoveryRef
+      : effectKey;
   // The effect is known only from the owner's fact, or by nature for reads.
   const knownEffect = (): 'none' | 'applied' | undefined => {
-    if (fact?.kind === 'known-applied') return 'applied';
-    if (fact?.kind === 'known-no-effect') return 'none';
-    if (fact === undefined && !isWrite) return 'none';
+    if (fact?.kind === 'known-applied') {
+      return 'applied';
+    }
+    if (fact?.kind === 'known-no-effect') {
+      return 'none';
+    }
+    if (fact === undefined && !isWrite) {
+      return 'none';
+    }
     return undefined; // unresolved, or a write with no owner fact
   };
   const unknown = (): InvocationResult => ({
     outcome: { kind: 'unknown', recoveryRef: recoveryRef() },
     disposition: dispositionOf(),
   });
-  const classified = (outcome: ToolOutcome): InvocationResult => ({ outcome, disposition: dispositionOf() });
+  const classified = (outcome: ToolOutcome): InvocationResult => ({
+    outcome,
+    disposition: dispositionOf(),
+  });
 
   let value: unknown;
   let thrown: unknown;
@@ -234,12 +323,22 @@ export async function settleInvocation(input: SettleInput): Promise<InvocationRe
   const effect = knownEffect();
   if (signal.aborted) {
     // Never deliver late bytes; report the known effect after cancellation.
-    return effect === undefined ? unknown() : classified({ kind: 'cancelled', effect });
+    return effect === undefined
+      ? unknown()
+      : classified({ kind: 'cancelled', effect });
   }
   if (threw) {
     if (thrown instanceof LocalToolRefusal) {
-      if (effect === 'applied') return classified({ kind: 'failed', code: 'operation-refused-after-effect', effect });
-      if (effect === undefined) return unknown(); // unproven refusal is never no-effect
+      if (effect === 'applied') {
+        return classified({
+          kind: 'failed',
+          code: 'operation-refused-after-effect',
+          effect,
+        });
+      }
+      if (effect === undefined) {
+        return unknown();
+      } // unproven refusal is never no-effect
       if (thrown.refusal === 'recoverable') {
         return classified(
           thrown.detail === undefined
@@ -247,18 +346,28 @@ export async function settleInvocation(input: SettleInput): Promise<InvocationRe
             : { kind: 'recoverable', code: thrown.code, detail: thrown.detail },
         );
       }
-      return classified({ kind: thrown.refusal, code: thrown.code, effect: 'none' });
+      return classified({
+        kind: thrown.refusal,
+        code: thrown.code,
+        effect: 'none',
+      });
     }
-    if (effect === undefined) return unknown(); // unknown error is never known no-effect
+    if (effect === undefined) {
+      return unknown();
+    } // unknown error is never known no-effect
     return classified({ kind: 'failed', code: 'operation-error', effect });
   }
 
   // Projection happens only after the fact is retained; a failure never rewrites the effect.
   const projected = project(value);
   if (!projected.ok) {
-    return effect === undefined ? unknown() : classified({ kind: 'failed', code: 'projection-failed', effect });
+    return effect === undefined
+      ? unknown()
+      : classified({ kind: 'failed', code: 'projection-failed', effect });
   }
-  if (effect === undefined) return unknown(); // a write that returned without an owner fact
+  if (effect === undefined) {
+    return unknown();
+  } // a write that returned without an owner fact
   return classified({ kind: 'ok', output: projected.output });
 }
 
@@ -270,7 +379,9 @@ export function bindLocalTool<Input, Output extends JSONValue>(
     throw new Error(`invalid local tool name: ${descriptor.name}`);
   }
   if (!isStrictObject(descriptor.inputSchema)) {
-    throw new Error(`input schema of ${descriptor.name} must be a strict object`);
+    throw new Error(
+      `input schema of ${descriptor.name} must be a strict object`,
+    );
   }
   const maxInputBytes = descriptor.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES;
   const maxOutputBytes = descriptor.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
@@ -284,47 +395,77 @@ export function bindLocalTool<Input, Output extends JSONValue>(
     } as never),
   ) as unknown as Tool;
 
-  async function invoke(raw: unknown, context: InvocationContext): Promise<InvocationResult> {
+  async function invoke(
+    raw: unknown,
+    context: InvocationContext,
+  ): Promise<InvocationResult> {
     // 1. Refusals before the operation: nothing started, so no effect.
     const refused = prevalidateRaw(raw, maxInputBytes, context.signal);
-    if (refused !== undefined) return refused;
+    if (refused !== undefined) {
+      return refused;
+    }
     const parsed = descriptor.inputSchema.safeParse(raw);
     if (!parsed.success) {
-      const detail = parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}:${issue.code}`).join(',').slice(0, 200);
+      const detail = parsed.error.issues
+        .map((issue) => `${issue.path.join('.') || '(root)'}:${issue.code}`)
+        .join(',')
+        .slice(0, 200);
       return recoverable('invalid-input', detail);
     }
     return settleInvocation({
       isWrite,
       signal: context.signal,
       effectKey: context.effectKey,
-      run: (observe) => operation(parsed.data, context.signal, observe, context),
+      run: (observe) =>
+        operation(parsed.data, context.signal, observe, context),
       project: (value) => {
         const output = descriptor.outputSchema.safeParse(value);
-        return output.success && byteLength(output.data) <= maxOutputBytes ? { ok: true, output: output.data } : { ok: false };
+        return output.success && byteLength(output.data) <= maxOutputBytes
+          ? { ok: true, output: output.data }
+          : { ok: false };
       },
     });
   }
 
-  async function invokeText(text: string, context: InvocationContext): Promise<InvocationResult> {
+  async function invokeText(
+    text: string,
+    context: InvocationContext,
+  ): Promise<InvocationResult> {
     const parsed = parseJsonText(text, maxInputBytes);
     return 'refusal' in parsed ? parsed.refusal : invoke(parsed.value, context);
   }
 
-  return Object.freeze({ name: descriptor.name, kind: descriptor.kind, definition, invoke, invokeText });
+  return Object.freeze({
+    name: descriptor.name,
+    kind: descriptor.kind,
+    definition,
+    invoke,
+    invokeText,
+  });
 }
 
 /** Own-key lookup over a frozen finite set of bindings; rejects duplicates and unsafe names at build. */
 export function createLocalToolInvoker(bindings: readonly LocalToolBinding[]) {
   const byName = new Map<string, LocalToolBinding>();
   for (const binding of bindings) {
-    if (byName.has(binding.name)) throw new Error(`duplicate local tool: ${binding.name}`);
+    if (byName.has(binding.name)) {
+      throw new Error(`duplicate local tool: ${binding.name}`);
+    }
     byName.set(binding.name, binding);
   }
   return Object.freeze({
-    definitions: Object.freeze(Object.fromEntries(bindings.map((b) => [b.name, b.definition]))) as Record<string, Tool>,
-    async invoke(name: string, input: unknown, context: InvocationContext): Promise<InvocationResult> {
+    definitions: Object.freeze(
+      Object.fromEntries(bindings.map((b) => [b.name, b.definition])),
+    ) as Record<string, Tool>,
+    async invoke(
+      name: string,
+      input: unknown,
+      context: InvocationContext,
+    ): Promise<InvocationResult> {
       const binding = byName.get(name);
-      if (binding === undefined) return recoverable('unknown-tool');
+      if (binding === undefined) {
+        return recoverable('unknown-tool');
+      }
       return binding.invoke(input, context);
     },
   });

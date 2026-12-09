@@ -8,7 +8,10 @@ export default function HomePage() {
         Interactive stories and role-playing adventures.
       </p>
       <p>
-        <Link className="text-link underline underline-offset-4" href="/sign-in">
+        <Link
+          className="text-link underline underline-offset-4"
+          href="/sign-in"
+        >
           Sign in
         </Link>{' '}
         to your account.

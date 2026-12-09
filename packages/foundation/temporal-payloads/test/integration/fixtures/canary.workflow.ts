@@ -1,7 +1,9 @@
 import { proxyActivities } from '@temporalio/workflow';
 import type * as activities from './activities.ts';
 
-const { echo, parkWithHeartbeat, failWith } = proxyActivities<typeof activities>({
+const { echo, parkWithHeartbeat, failWith } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: '1 minute',
   heartbeatTimeout: '1 minute',
   retry: { maximumAttempts: 1 },

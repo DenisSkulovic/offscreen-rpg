@@ -159,7 +159,8 @@ export function likeContains(needle: string): string {
   return `%${needle.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------------------------------------------------------------------------
 // Cursor (pure)
@@ -220,7 +221,8 @@ export function decodeCursor(
   const { h, p, d, s, ...rest } = value as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
   if (h !== binding) return undefined;
-  if (typeof p !== 'string' || p.length === 0 || p.length > 320) return undefined;
+  if (typeof p !== 'string' || p.length === 0 || p.length > 320)
+    return undefined;
   if (typeof d !== 'string' || !UUID.test(d)) return undefined;
   if (mode === 'content') {
     if (typeof s !== 'string' || !SCORE_TEXT.test(s)) return undefined;
@@ -375,12 +377,12 @@ type ContentRow = {
   score: string;
   chunk_text: string | null;
   lines_before: string | number | null;
-}
+};
 type MetadataRow = {
   document_id: string;
   version_id: string;
   path: string;
-}
+};
 
 const isStatementTimeout = (error: unknown): boolean => {
   for (
@@ -466,29 +468,42 @@ async function searchOnDemand(
   }
 
   const texts = new Map<string, string>();
-  for (let from = 0; from < prefix.length; ) {
+  for (let from = 0; from < prefix.length;) {
     if (performance.now() >= deadline) return none;
     const digests: string[] = [];
     let bytes = 0;
-    for (; from < prefix.length && digests.length < DECODE_BATCH_BODIES; from += 1) {
+    for (
+      ;
+      from < prefix.length && digests.length < DECODE_BATCH_BODIES;
+      from += 1
+    ) {
       const row = prefix[from]!;
       const size = Number(row.byte_length);
       if (digests.length > 0 && bytes + size > DECODE_BATCH_BYTES) break;
       digests.push(row.digest);
       bytes += size;
     }
-    for (const [digest, text] of await readTexts(tx, scope.collectionId, digests))
+    for (const [digest, text] of await readTexts(
+      tx,
+      scope.collectionId,
+      digests,
+    ))
       texts.set(digest, text);
   }
   const remaining = deadline - performance.now();
   if (remaining <= 0) return none;
   await setStatementTimeout(tx, remaining);
 
-  const bodies = prefix.map((row) => ({ id: row.document_id, text: texts.get(row.digest) ?? '' }));
+  const bodies = prefix.map((row) => ({
+    id: row.document_id,
+    text: texts.get(row.digest) ?? '',
+  }));
   const ranked = await rankWorkingBodies(tx, bodies, input.query);
-  if (ranked.kind !== 'ok') throw new Error(`on-demand ranking refused: ${ranked.kind}`);
+  if (ranked.kind !== 'ok')
+    throw new Error(`on-demand ranking refused: ${ranked.kind}`);
   const byId = new Map(prefix.map((row) => [row.document_id, row]));
-  const afterScore = after?.score === undefined ? undefined : Number(after.score);
+  const afterScore =
+    after?.score === undefined ? undefined : Number(after.score);
   const ordered = ranked.ranked
     .flatMap((hit) => {
       const row = byId.get(hit.id);
@@ -506,7 +521,8 @@ async function searchOnDemand(
         afterScore === undefined ||
         hit.score < afterScore ||
         (hit.score === afterScore &&
-          (compareC(row.path, after.path) || compareC(row.document_id, after.documentId)) > 0),
+          (compareC(row.path, after.path) ||
+            compareC(row.document_id, after.documentId)) > 0),
     )
     .slice(0, fetch);
 
@@ -521,7 +537,11 @@ async function searchOnDemand(
         documentId: row.document_id,
         versionId: row.version_id,
         path: row.path,
-        line: localizeLine(input.query, chunks[hit.bestChunk] ?? null, linesBefore),
+        line: localizeLine(
+          input.query,
+          chunks[hit.bestChunk] ?? null,
+          linesBefore,
+        ),
         score: hit.score,
       };
     }),
@@ -588,7 +608,15 @@ async function rankInSnapshot(
       // A savepoint: a statement timeout aborts only the savepoint, so the
       // enclosing transaction still commits and the timeout is `incomplete`.
       const outcome = await tx.transaction((sp) =>
-        searchOnDemand(sp, scope, input, masked, after, fetch, startedAt + timeoutMs),
+        searchOnDemand(
+          sp,
+          scope,
+          input,
+          masked,
+          after,
+          fetch,
+          startedAt + timeoutMs,
+        ),
       );
       ({ items, keys, incomplete } = outcome);
     } else if (input.mode === 'content') {
@@ -601,7 +629,11 @@ async function rankInSnapshot(
         documentId: row.document_id,
         versionId: row.version_id,
         path: row.path,
-        line: localizeLine(input.query, row.chunk_text, Number(row.lines_before ?? 0)),
+        line: localizeLine(
+          input.query,
+          row.chunk_text,
+          Number(row.lines_before ?? 0),
+        ),
         score: Number(row.score),
       }));
       keys = rows.map((row) => ({
@@ -621,7 +653,10 @@ async function rankInSnapshot(
         path: row.path,
         line: null,
       }));
-      keys = rows.map((row) => ({ path: row.path, documentId: row.document_id }));
+      keys = rows.map((row) => ({
+        path: row.path,
+        documentId: row.document_id,
+      }));
     }
   } catch (error) {
     if (isStatementTimeout(error))
@@ -722,18 +757,22 @@ export function workingChunkRows(
   const rows: { id: string; ord: number; chunk: string }[] = [];
   let total = 0;
   for (const body of bodies) {
-    if (seen.has(body.id)) return { kind: 'invalid-bodies', reason: 'duplicate-id' };
+    if (seen.has(body.id))
+      return { kind: 'invalid-bodies', reason: 'duplicate-id' };
     seen.add(body.id);
     // Bound on UTF-16 length first so an absurd string is never hashed or split.
     if (body.text.length > MAX_BODY_BYTES)
       return { kind: 'invalid-bodies', reason: 'too-large' };
     const bytes = Buffer.byteLength(body.text, 'utf8');
-    if (bytes > MAX_BODY_BYTES) return { kind: 'invalid-bodies', reason: 'too-large' };
+    if (bytes > MAX_BODY_BYTES)
+      return { kind: 'invalid-bodies', reason: 'too-large' };
     total += bytes;
     if (total > MAX_WORKING_TOTAL_BYTES)
       return { kind: 'invalid-bodies', reason: 'total-too-large' };
-    if (!body.text.isWellFormed()) return { kind: 'invalid-bodies', reason: 'ill-formed' };
-    if (body.text.includes('\0')) return { kind: 'invalid-bodies', reason: 'nul' };
+    if (!body.text.isWellFormed())
+      return { kind: 'invalid-bodies', reason: 'ill-formed' };
+    if (body.text.includes('\0'))
+      return { kind: 'invalid-bodies', reason: 'nul' };
     const chunks = chunkTexts(body.text, chunkBounds(body.text));
     chunks.forEach((chunk, ord) => rows.push({ id: body.id, ord, chunk }));
   }
@@ -770,9 +809,11 @@ export async function rankWorkingBodies(
   const prepared = workingChunkRows(bodies);
   if ('kind' in prepared) return prepared;
   if (prepared.rows.length === 0) return { kind: 'ok', ranked: [] };
-  const { rows } = await tx.execute<{ id: string; score: string; best_chunk: number }>(
-    buildWorkingStatement(prepared.rows, query),
-  );
+  const { rows } = await tx.execute<{
+    id: string;
+    score: string;
+    best_chunk: number;
+  }>(buildWorkingStatement(prepared.rows, query));
   return {
     kind: 'ok',
     ranked: rows
@@ -782,7 +823,13 @@ export async function rankWorkingBodies(
         bestChunk: Number(row.best_chunk),
       }))
       .sort((a, b) =>
-        b.score !== a.score ? b.score - a.score : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+        b.score !== a.score
+          ? b.score - a.score
+          : a.id < b.id
+            ? -1
+            : a.id > b.id
+              ? 1
+              : 0,
       ),
   };
 }

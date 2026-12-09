@@ -111,9 +111,11 @@ describe('fetchSessionUser', () => {
     'http://127.0.0.1:3001',
     'https://127.0.0.1:3101',
   ])('does not fetch with an invalid binding (%s)', async (binding) => {
-    if (binding === undefined)
+    if (binding === undefined) {
       vi.stubEnv('API_INTERNAL_URL', undefined as unknown as string);
-    else vi.stubEnv('API_INTERNAL_URL', binding);
+    } else {
+      vi.stubEnv('API_INTERNAL_URL', binding);
+    }
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(

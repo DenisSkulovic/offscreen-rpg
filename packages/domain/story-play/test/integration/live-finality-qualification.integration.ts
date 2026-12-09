@@ -7,7 +7,10 @@ import {
   lookupOpenRouterGeneration,
   type OpenRouterGenerationReceipt,
 } from '@offscreen/models/execution';
-import { createLiveActivateHarness, LIVE_ROUTE } from './live-activate.harness.js';
+import {
+  createLiveActivateHarness,
+  LIVE_ROUTE,
+} from './live-activate.harness.js';
 import {
   COST,
   assertLiveLaneAuthority,
@@ -82,7 +85,11 @@ test('live lane authority uses exchange-bound evidence, not scripted final settl
       where a.operation_id = $1 and o.kind = 'final_charge'`,
     [lane.operationId],
   );
-  assert.equal(finals[0]!.n, 0, 'unqualified live evidence must not final-charge');
+  assert.equal(
+    finals[0]!.n,
+    0,
+    'unqualified live evidence must not final-charge',
+  );
   await closeLaunched(h, lane.attemptId);
 });
 
@@ -94,7 +101,11 @@ test('qualified supplier metadata settles exactly once through generateStep', as
   assertLiveLaneAuthority(lane);
   const observation = await qualifiedGenerateStep(h, lane, id);
   assert.equal((await observation).kind, 'proposals');
-  const attempts = await h.rows<{ state: string; actual: string | null; effect: string }>(
+  const attempts = await h.rows<{
+    state: string;
+    actual: string | null;
+    effect: string;
+  }>(
     `select state, actual_usd::text as actual, provider_effect_id as effect
        from usage_attempt where operation_id = $1`,
     [lane.operationId],
@@ -296,9 +307,9 @@ test('generateStep settles after bounded lookup survives transient metadata gaps
       rawBytes: 8 * 1024 * 1024,
     },
   });
-  const generationLookup: NonNullable<GenerateStepContext['generationLookup']> = (
-    input,
-  ) =>
+  const generationLookup: NonNullable<
+    GenerateStepContext['generationLookup']
+  > = (input) =>
     lookupOpenRouterGeneration(
       {
         apiKey: 'fixture-key',

@@ -6,7 +6,10 @@ import { z } from 'zod';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
-import { refuseRead, settleRead } from '../../src/writing/tool-effects/settle-read.js';
+import {
+  refuseRead,
+  settleRead,
+} from '../../src/writing/tool-effects/settle-read.js';
 import { settlementDouble } from '../fixtures/settlement.js';
 import { bindResearchTools } from '../../src/writing/tools/research.js';
 import { createSettledSearch } from '../../src/writing/retrieval/search.js';

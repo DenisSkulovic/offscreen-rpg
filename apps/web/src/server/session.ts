@@ -3,10 +3,7 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import {
-  currentUserSchema,
-  type CurrentUser,
-} from '@offscreen/authn/schemas';
+import { currentUserSchema, type CurrentUser } from '@offscreen/authn/schemas';
 import { resolveApiInternalUrl } from '../config/api-internal-url';
 
 export class SessionBackendError extends Error {
@@ -30,7 +27,9 @@ export async function fetchSessionUser(
     process.env.API_INTERNAL_URL,
     process.env.NODE_ENV,
   );
-  if (!origin) throw new SessionBackendError();
+  if (!origin) {
+    throw new SessionBackendError();
+  }
 
   let user: unknown;
   try {
@@ -41,14 +40,20 @@ export async function fetchSessionUser(
       redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    if (response.status === 401) return null;
-    if (response.status !== 200) throw new SessionBackendError();
+    if (response.status === 401) {
+      return null;
+    }
+    if (response.status !== 200) {
+      throw new SessionBackendError();
+    }
     user = await response.json();
   } catch {
     throw new SessionBackendError();
   }
   const parsed = currentUserSchema.safeParse(user);
-  if (!parsed.success) throw new SessionBackendError();
+  if (!parsed.success) {
+    throw new SessionBackendError();
+  }
   return parsed.data;
 }
 
@@ -56,6 +61,8 @@ export async function fetchSessionUser(
 export const requireUser = cache(async (): Promise<CurrentUser> => {
   const cookie = (await headers()).get('cookie') ?? '';
   const user = await fetchSessionUser(cookie);
-  if (!user) redirect('/sign-in');
+  if (!user) {
+    redirect('/sign-in');
+  }
   return user;
 });

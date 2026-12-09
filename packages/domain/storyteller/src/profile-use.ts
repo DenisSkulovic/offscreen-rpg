@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { Executor, Tx } from '@offscreen/db';
 import {
   accessOf,

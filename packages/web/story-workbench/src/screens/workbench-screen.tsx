@@ -80,19 +80,26 @@ function Workbench({ storyId, ownerTag, initial = {} }: WorkbenchScreenProps) {
   const revision = manifest.data?.revision;
   const { refetch } = events;
   useEffect(() => {
-    if (polling && attemptId) void refetch({ cancelRefetch: false });
+    if (polling && attemptId) {
+      void refetch({ cancelRefetch: false });
+    }
   }, [polling, attemptId, revision, refetch]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (attempt) url.searchParams.set('attempt', attempt);
-    else url.searchParams.delete('attempt');
+    if (attempt) {
+      url.searchParams.set('attempt', attempt);
+    } else {
+      url.searchParams.delete('attempt');
+    }
     url.searchParams.set('tab', tab);
     window.history.replaceState(window.history.state, '', url);
   }, [attempt, tab]);
 
   // Revoked or absent: the whole page, with everything read so far, is replaced.
-  if (isConcealed(manifest.error) || isConcealed(events.error)) notFound();
+  if (isConcealed(manifest.error) || isConcealed(events.error)) {
+    notFound();
+  }
 
   const data = manifest.data;
   return (

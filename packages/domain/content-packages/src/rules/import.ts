@@ -84,7 +84,9 @@ export async function prepareRulePackage(
   const orientationIndex = request.files.findIndex(
     (file) => file.path.toLowerCase() === 'rules.md',
   );
-  if (orientationIndex < 0) {throw new Error('Rule import requires RULES.md');}
+  if (orientationIndex < 0) {
+    throw new Error('Rule import requires RULES.md');
+  }
 
   const entries = [];
   for (const [index, file] of request.files.entries()) {
@@ -116,7 +118,9 @@ export async function prepareRulePackage(
     });
   }
   const orientation = entries[orientationIndex];
-  if (!orientation) {throw new Error('Rule orientation was not imported');}
+  if (!orientation) {
+    throw new Error('Rule orientation was not imported');
+  }
   const bundle = preparedRulePackageSchema.parse({
     format: 'offscreen.prepared-rule-package.v1',
     ruleSetId: request.ruleSetId,

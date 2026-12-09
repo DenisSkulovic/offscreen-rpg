@@ -1,8 +1,5 @@
 // Public `@offscreen/models/execution` entry: the guarded generation lane, the stream guard and the native mapping helpers.
-export {
-  openProposalLane,
-  stepOperation,
-} from './execute-generation.js';
+export { openProposalLane, stepOperation } from './execute-generation.js';
 export type {
   GenerationClock,
   GenerationPolicy,
@@ -26,13 +23,31 @@ export type {
   ProposalLanePorts,
   StepOperationPorts,
 } from './execute-generation.js';
-export { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage, tokensFromUsage } from './native-mapping.js';
+export {
+  costFromMetadata,
+  laneContent,
+  laneToolCalls,
+  quantityFromUsage,
+  tokensFromUsage,
+} from './native-mapping.js';
 export { createPreviewHandoff } from './preview-handoff.js';
-export type { PreviewHandoff, PreviewHandoffOptions } from './preview-handoff.js';
+export type {
+  PreviewHandoff,
+  PreviewHandoffOptions,
+} from './preview-handoff.js';
 export type { PreviewChunk } from './execute-generation.js';
 export { createStreamGuard, StreamGuardError } from './stream-guard.js';
-export type { StreamGuard, StreamGuardCaps, StreamGuardReason, StreamGuardState } from './stream-guard.js';
-export { createTransport, TransportRefused, WireCaptured } from './transport.js';
+export type {
+  StreamGuard,
+  StreamGuardCaps,
+  StreamGuardReason,
+  StreamGuardState,
+} from './stream-guard.js';
+export {
+  createTransport,
+  TransportRefused,
+  WireCaptured,
+} from './transport.js';
 export type {
   LiveTransportConfig,
   ScriptedTransportConfig,
@@ -43,7 +58,11 @@ export type {
   TransportRefusal,
   WireCapture,
 } from './transport.js';
-export { createStepInvoker, invokeStepOnModel, nativeFailure } from './step-invoker.js';
+export {
+  createStepInvoker,
+  invokeStepOnModel,
+  nativeFailure,
+} from './step-invoker.js';
 export {
   lookupOpenRouterGeneration,
   openRouterMetadataProviderMatchesRoute,

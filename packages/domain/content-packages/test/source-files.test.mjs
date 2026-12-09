@@ -8,7 +8,6 @@ import {
   maximumRuleImportBytes,
   maximumRuleImportFileBytes,
   maximumStartImportBytes,
-  maximumStartImportFileBytes,
   prepareRulePackageDirectory,
   prepareStartPackageDirectory,
 } from '../dist/index.js';
@@ -63,11 +62,7 @@ test('readSourceFile reads nested regular files with exact bytes', async (t) => 
     const source = join(root, 'source');
     await mkdir(join(source, 'notes'), { recursive: true });
     await writeFile(join(source, 'notes', 'entry.md'), 'alpha-beta-gamma');
-    const bytes = await readSourceFile(
-      source,
-      'notes/entry.md',
-      1024,
-    );
+    const bytes = await readSourceFile(source, 'notes/entry.md', 1024);
     assert.equal(bytes.toString('utf8'), 'alpha-beta-gamma');
   });
 });
@@ -100,7 +95,10 @@ test('readSourceFile rejects traversal, symlinks, directories and byte limits', 
       /rejects symbolic link/,
     );
 
-    await symlink(join(source, 'inside.md'), join(source, 'pages', 'inner-link.md'));
+    await symlink(
+      join(source, 'inside.md'),
+      join(source, 'pages', 'inner-link.md'),
+    );
     await assert.rejects(
       readSourceFile(source, 'pages/inner-link.md', 1024),
       /rejects symbolic link/,

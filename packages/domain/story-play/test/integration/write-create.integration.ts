@@ -96,8 +96,7 @@ async function boundWriteFile(h: WorkingHarness) {
   const tracker = new ReadObservationTracker({
     resolve: async (path) => {
       const mount = splitMountPath(path);
-      const rest =
-        mount === undefined ? undefined : toWorkingPath(mount.rest);
+      const rest = mount === undefined ? undefined : toWorkingPath(mount.rest);
       if (mount === undefined || rest === undefined || rest === '')
         return undefined;
       const docs = await h.fx.runtime.transaction(async (tx) => {
@@ -175,7 +174,13 @@ test('bound write_file without a prior read is read-required for an existing fil
     { path: '/story/ledger/entry.md', content: 'Replaced without reading.\n' },
     { effectKey: 'write-without-read', signal: AbortSignal.timeout(15_000) },
   );
-  assert.deepEqual(result.outcome, { kind: 'recoverable', code: 'read-required' });
+  assert.deepEqual(result.outcome, {
+    kind: 'recoverable',
+    code: 'read-required',
+  });
   assert.equal(result.disposition.kind, 'known-no-effect');
-  assert.equal(await h.mount('candidate').fs.readFile('/ledger/entry.md'), seeded);
+  assert.equal(
+    await h.mount('candidate').fs.readFile('/ledger/entry.md'),
+    seeded,
+  );
 });
