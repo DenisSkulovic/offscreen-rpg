@@ -1,25 +1,43 @@
-# Design method | target-first evolution
+# Design method | requirements first, then evolution
 
 **Applies to:** material architecture, infrastructure, domain redesign and portfolio-quality renewal, at the depth chosen in [review policy](review-policy.md#investigation-depth). It is not a mandatory Design, formal defense or committee for focused work under settled contracts, or for evolutionary work whose accepted architecture still determines the solution. [Work authority](work-authority.md) owns who decides; [review policy](review-policy.md) owns severity and review; [verification](verification.md) owns proof scheduling; [Git lifecycle](git-lifecycle.md) owns branches and joins.
 
 ## Governing rule
 
-Establish a coherent architectural direction, select the next evolution, design it to the depth its risks require, freeze and accept it, build and verify it, then learn and raise resolution in a later evolution. A target is the desired next accepted state, not a complete production-mature architecture of the whole subsystem. Current source supplies facts and constraints, not the design brief.
+**The requirement set is the reference point, not the existing implementation** ([requirement sets](documentation.md#requirement-sets)). When the current code is the starting point, every existing mechanism quietly acquires a reason to stay. When the requirements are, every mechanism must earn its place. Reason in this order, at the depth the work needs:
 
-Every selected evolution names a target criterion, the material gap, a bounded outcome and discriminating proof. If the criterion is already met, do not manufacture work. Revisions of a design document are not delivered progress.
+1. **Read the current requirement sets** of the affected boundaries: product, technical and package.
+2. **State the target requirement set:** what is added, changed and removed, and what is explicitly out of scope, each at its strength.
+3. **Settle consequential requirement ambiguities** with their owner before designing on top of them.
+4. **Design the simplest sufficient mechanism for the target set.** Start from the [professional baseline](#start-from-the-professional-baseline) and the credible alternatives. Inherited machinery is not a constraint.
+5. **Compare it with the existing implementation:** what already meets the target, what is missing, what contradicts it and what no longer needs to exist.
+6. **Plan the transition:** retain, remove, modify and add. Preserve data, external contracts, permissions, financial integrity and any compatibility the move itself requires.
+7. **Build, verify and review** completeness and necessity independently.
+8. **Keep the requirement owners current,** and record realization and evidence separately.
+
+The design answers how the target requirements are best met; the plan answers how to get there from what exists. Keep them distinct. Discovery may read source, consumers and operational evidence, and must distinguish required intent from implemented behavior and from demonstrated qualification. What is forbidden is deriving the target from inherited mechanisms. Do not promote existing behavior into a requirement because it exists, and do not drop a real requirement, or an unused but intended capability, so that its implementation can go. Clean-slate thinking is not permission to delete source or data.
+
+| Work                                   | Starting point                                                                           |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| New feature                            | Its requirements and how they relate to existing sets, before any machinery              |
+| Evolution of an existing subsystem     | The revised requirement set first, then the whole affected mechanism assessed against it |
+| Bug fix under an unchanged requirement | Cite the requirement and restore conformance; no requirement change, no Design           |
+| Simplification, requirements unchanged | The same requirement set, used to compare the current and proposed implementations       |
+
+Deliver it as progressive evolutions: select the next one, design it to the depth its risks require, freeze and accept it, build and verify it, then raise resolution later. A target is the desired next accepted state, not a complete production-mature architecture of the whole subsystem. Every selected evolution names its target requirements, the material gap, a bounded outcome and discriminating proof. If the requirements are already met, do not manufacture work. Revisions of a design document are not delivered progress.
 
 **What a design must do:**
 
 1. **One coherent decision authority per mechanism.** One designer, design or decision record owns the decisions about a given mechanism. It need not be one person or one document, but adjacent designs must not each decide parts of the same mechanism. Designs that already share one mechanism get a single decision authority at their next touch.
-2. **Build a capability only for a consumer.** An evolution builds a capability only for a consumer in that same evolution or for an intent the owner has expressed. Everything else stays a recorded candidate for a later evolution.
+2. **Every mechanism serves a target requirement, and every capability has a consumer.** A mechanism that supports no requirement (including necessary integration, migration, safety and operational obligations) is not built or kept. An evolution builds a capability only for a consumer in that same evolution or for an intent the owner has expressed. Everything else stays a recorded candidate for a later evolution.
 3. **State the final shape and what disappears.** The design shows the resulting mechanism (package and folder tree, responsibilities, state owners, interfaces) and names the code, configuration, tests and documents it replaces and deletes. Temporary coexistence needs a concrete obligation, its owner and its removal trigger.
 4. **No committee union.** Convergence and review select one coherent design. They never merge adjacent proposals by keeping the union of their capabilities, modes or hosts.
 
-**Start from the professional baseline.** Before choosing or defending a material target, establish the simplest mainstream solution, independently of the inherited implementation and of author proposals. Apply the [standard-first procedure](architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure): the ordinary framework, SDK or library shape, its native boundaries and the minimal application code, then only the demonstrated gaps that need custom work. A proposal may be internally correct and still unacceptable because it is an unjustified custom system. Challenge requirements and mechanisms before spending on detailed architecture, proof and packets.
+### Start from the professional baseline
+
+Before choosing or defending a material target, establish the simplest mainstream solution, independently of the inherited implementation and of author proposals. Apply the [standard-first procedure](architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure): the ordinary framework, SDK or library shape, its native boundaries and the minimal application code, then only the demonstrated gaps that need custom work. A proposal may be internally correct and still unacceptable because it is an unjustified custom system. Challenge requirements and mechanisms before spending on detailed architecture, proof and packets. Compare the credible conventional alternatives against the same complete target requirements and workload, and select the simplest one that meets all of them.
 
 **Simplification.** Within the owner's outcome, designers simplify freely and record what they removed. Changes to protected outcomes (product behavior, intended capabilities, guarantees, contracts, infrastructure retirement) follow [simplification authority](work-authority.md#simplification-authority). Preserve owner-expressed intent, including in unratified designs.
-
-**Start from the complete requirement set, not inherited mechanics** ([the goal](../../AGENTS.md#the-goal)). Before comparing candidates, establish each mechanism's purpose, consumer contract, ownership, failure semantics and applicable non-functional requirements from the canonical product, technical and package docs, not from current code, historical helpers or test assertions. Requirements discovery may inspect actual behavior, callers and boundary evidence; distinguish required intent from implemented behavior and from demonstrated qualification. Then compare the credible conventional alternatives against the same complete requirements and workload, and select the simplest one that meets all of them. Do not invent speculative requirements, and do not remove real ones in order to simplify; an unused capability is not automatically unnecessary. Preserve proven behavior, durable data, permissions and financial and correctness guarantees. Clean-slate thinking is not permission to delete source or data.
 
 ## Progressive resolution
 
@@ -40,7 +58,7 @@ A deliberately simple system may be complete and correct for a limited set of su
 For substantial design, record a compact current-evolution boundary early in the existing design README or decision register. Capture, in proportion to the risk:
 
 - the long-term direction and this evolution's meaningful outcome;
-- the capabilities it supports and their consumers or owner intent, and what is intentionally excluded;
+- the target requirement set: what is added, changed, removed and excluded, with the consumers or owner intent behind each capability;
 - the final shape and what disappears: code replaced and deleted, anything kept beside it (why, who removes it, when);
 - the measured current and estimated final size of the affected packages (`pnpm repo:footprint --base <ref>`), and why any growth is necessary compared with a smaller direct alternative;
 - how construction splits into independent mechanisms that can be built in parallel;
@@ -151,7 +169,7 @@ Match the depth to the risk. Infrastructure, persistence or Kubernetes work is n
 - **Focused work under settled contracts.** The accepted contract determines the solution. Focused source investigation and proportionate review; no dossier, no committee.
 - **Evolutionary subsystem development.** Investigate the affected subsystem, keep relevant behavior, resolve material decisions and prepare the batch. Write a compact design artifact only when it records a real decision or risk. Review concentrates on consequential changes to architecture, interfaces, integration boundaries, safety guarantees and acceptance.
 - **Material new architecture or substantial redesign.** The selected scope requires:
-  1. a coherent current evolution with its requirements, meaningful alternatives, justified mechanisms, final shape and what disappears;
+  1. a coherent current evolution with its target requirement set, meaningful alternatives, mechanisms each justified by a requirement, final shape and what disappears;
   2. concrete specimens and settled interface, lifecycle, security, state and failure contracts, and a feasible acceptance matrix;
   3. a source-grounded integration and cutover map: consumers, compatibility, authority, retained, replaced and retired state, rollback or refusal, and proof;
   4. passed [self-defense](#formal-defense) and the [independent committee](#mandatory-independent-design-committee) on the exact candidate, with decisive uncertainties evidenced or gated outside the slice;
@@ -230,6 +248,6 @@ Use the relevant lenses, not all six. Relevant [engineering knowledge](../knowle
 | A named workload, experiment and remaining evidence limits                      | "Production-grade" or "optimized" without falsifiable proof                         |
 | A bounded evolution with full guarantees on what it supports                    | Waiting until every future capability and hypothetical consumer is designed         |
 
-Reject implementation plans for material work that lack named target criteria, a real source owner and evidence, a meaningful alternative for material decisions, a target → gap → change → proof trace, preserved invariants, what disappears, or feasible migration and stop conditions, when that absence is Critical or High. [Readiness review](../references/packet-readiness-review.md) applies this to delegated work. Medium and Low improvements do not reject a plan.
+Reject implementation plans for material work that lack a target requirement set, a real source owner and evidence, a meaningful alternative for material decisions, a target → gap → change → proof trace, preserved invariants, what disappears, or feasible migration and stop conditions, when that absence is Critical or High. [Readiness review](../references/packet-readiness-review.md) applies this to delegated work. Medium and Low improvements do not reject a plan.
 
 Repository text alone cannot ensure compliance. Actual independent review, owner authorization and evidence gates do.
