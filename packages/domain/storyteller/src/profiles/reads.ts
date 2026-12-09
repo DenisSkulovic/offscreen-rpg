@@ -1,27 +1,28 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
-import type { Db, Executor, Tx } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import {
   storytellerProfileRevision,
   type MemberRole,
   type ProfileKind,
-} from '../db/tables.js';
+} from '../db/tables/index.js';
 import {
+  accessOf,
   canReadCurrent,
   canReadHistory,
   type ProfileAccess,
-} from '../sharing.js';
+} from './sharing.js';
 import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
 import {
-  accessOf,
-  contentOf,
   exactRevision,
   headRevision,
   lockRoot,
   roleOf,
+  skillIdsByRevision,
   skillIdsOf,
   type ProfileRoot,
   type RevisionRow,
-} from './queries.js';
+} from '../db/queries.js';
+import { contentOf } from './content.js';
 import {
   decodeHistoryCursor,
   encodeHistoryCursor,
@@ -57,8 +58,7 @@ export type ReadResult<T> =
 
 const notAvailable = { status: 'not-available' } as const;
 
-async function viewOf(db: Executor, row: RevisionRow): Promise<RevisionView> {
-  const skillVersionIds = await skillIdsOf(db, row.id);
+function viewOf(row: RevisionRow, skillVersionIds: string[]): RevisionView {
   const content = contentOf(row, skillVersionIds);
   return {
     id: row.id,
@@ -105,8 +105,11 @@ export function getProfile(
       return notAvailable;
     }
     const { root, access } = found;
+    if (!canReadCurrent(access)) {
+      return notAvailable;
+    }
     const head = await headRevision(tx, profileId);
-    if (!canReadCurrent(access) || !head) {
+    if (!head) {
       return notAvailable;
     }
     return {
@@ -117,7 +120,7 @@ export function getProfile(
         isPublic: root.isPublic,
         isArchived: root.isArchived,
         role: access.role,
-        head: await viewOf(tx, head),
+        head: viewOf(head, await skillIdsOf(tx, head.id)),
       },
     };
   });
@@ -175,9 +178,13 @@ export async function listProfileHistory(
         .limit(limit + 1);
       const page = rows.slice(0, limit);
       const last = page.at(-1);
+      const skills = await skillIdsByRevision(
+        tx,
+        page.map((row) => row.id),
+      );
       return {
         status: 'ok',
-        items: await Promise.all(page.map((row) => viewOf(tx, row))),
+        items: page.map((row) => viewOf(row, skills.get(row.id) ?? [])),
         ...(rows.length > limit && last
           ? { nextCursor: encodeHistoryCursor(last.revision) }
           : {}),
@@ -215,7 +222,10 @@ export function getProfileRevision(
           return { status: 'stale-revision' };
         }
       }
-      return { status: 'ok', value: await viewOf(tx, row) };
+      return {
+        status: 'ok',
+        value: viewOf(row, await skillIdsOf(tx, row.id)),
+      };
     },
   );
 }

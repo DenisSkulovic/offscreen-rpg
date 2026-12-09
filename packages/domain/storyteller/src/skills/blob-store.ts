@@ -4,7 +4,7 @@ import { BlobStore } from '@mastra/core/storage';
 import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
 import type { Executor } from '@offscreen/db';
 import { canonicalDigest } from '../canonical.js';
-import { skillBlob } from '../db/tables.js';
+import { skillBlob } from '../db/tables/index.js';
 
 type BlobRow = typeof skillBlob.$inferSelect;
 

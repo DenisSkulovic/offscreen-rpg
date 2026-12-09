@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { SkillSource } from '@mastra/core/workspace';
 import { collectSkillForPublish } from '@mastra/core/workspace';
 import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
@@ -51,6 +50,8 @@ export type PrepareResult =
   | { status: 'prepared'; skill: PreparedSkill }
   | { status: 'refused'; code: SkillRefusal; path?: string };
 
+type Refusal = { code: SkillRefusal; path?: string };
+
 function validPath(path: string): boolean {
   if (
     path.length === 0 ||
@@ -78,8 +79,69 @@ function validPath(path: string): boolean {
 }
 
 /**
+ * The strict profile's file-set rules over the collected manifest: file count,
+ * path shape, allowed text types and per-file and total sizes. The first
+ * offending entry, in manifest order, decides the refusal.
+ */
+function fileSetRefusal(tree: SkillVersionTree): Refusal | undefined {
+  const entries = Object.entries(tree.entries);
+  if (entries.length > SKILL_LIMITS.files) {
+    return { code: 'too-many-files' };
+  }
+  let total = 0;
+  for (const [file, entry] of entries) {
+    if (!validPath(file)) {
+      return { code: 'invalid-path', path: file };
+    }
+    if (file !== 'SKILL.md' && !ALLOWED_EXTENSION.test(file)) {
+      return { code: 'script-or-unsupported-file', path: file };
+    }
+    if (entry.encoding === 'base64') {
+      return { code: 'binary-file', path: file };
+    }
+    const limit =
+      file === 'SKILL.md'
+        ? SKILL_LIMITS.skillMdBytes
+        : SKILL_LIMITS.resourceBytes;
+    if (entry.size > limit) {
+      return { code: 'file-too-large', path: file };
+    }
+    total += entry.size;
+    if (total > SKILL_LIMITS.bundleBytes) {
+      return { code: 'bundle-too-large' };
+    }
+  }
+  return undefined;
+}
+
+/** Name and description from the SKILL.md frontmatter. */
+function frontmatterOf(snapshot: {
+  name?: unknown;
+  description?: unknown;
+}): { name: string } | Refusal {
+  const { name, description } = snapshot;
+  if (
+    typeof name !== 'string' ||
+    name.length > SKILL_LIMITS.nameChars ||
+    !SKILL_NAME_PATTERN.test(name)
+  ) {
+    return { code: 'invalid-name' };
+  }
+  if (
+    typeof description !== 'string' ||
+    description.trim().length === 0 ||
+    Array.from(description).length > SKILL_LIMITS.descriptionChars
+  ) {
+    return { code: 'invalid-description' };
+  }
+  return { name };
+}
+
+/**
  * Collect with Mastra, then run the strict profile once, before anything is
- * stored. Pure over the source: no database, no clock in the identity.
+ * stored: frontmatter first, then the file set. Pure over the source: no
+ * database, no clock in the identity. Mastra hashes the bytes it returns;
+ * persistence verifies them again before storing.
  */
 export async function prepareSkill(
   source: SkillSource,
@@ -97,69 +159,18 @@ export async function prepareSkill(
     };
   }
   const { tree, blobs, snapshot } = collected;
-  const refuse = (code: SkillRefusal, offending?: string): PrepareResult =>
-    offending === undefined
-      ? { status: 'refused', code }
-      : { status: 'refused', code, path: offending };
-
-  // 1. Name and description from the SKILL.md frontmatter.
-  const name = snapshot.name;
-  if (
-    typeof name !== 'string' ||
-    name.length > SKILL_LIMITS.nameChars ||
-    !SKILL_NAME_PATTERN.test(name)
-  ) {
-    return refuse('invalid-name');
+  const front = frontmatterOf(snapshot);
+  if ('code' in front) {
+    return { status: 'refused', ...front };
   }
-  const description = snapshot.description;
-  if (
-    typeof description !== 'string' ||
-    description.trim().length === 0 ||
-    Array.from(description).length > SKILL_LIMITS.descriptionChars
-  ) {
-    return refuse('invalid-description');
+  const fileSet = fileSetRefusal(tree);
+  if (fileSet) {
+    return { status: 'refused', ...fileSet };
   }
-
-  // 2. File set: counts, paths, types and sizes, from the manifest.
-  const entries = Object.entries(tree.entries);
-  if (entries.length > SKILL_LIMITS.files) {
-    return refuse('too-many-files');
-  }
-  let total = 0;
-  for (const [file, entry] of entries) {
-    if (!validPath(file)) {
-      return refuse('invalid-path', file);
-    }
-    if (file !== 'SKILL.md' && !ALLOWED_EXTENSION.test(file)) {
-      return refuse('script-or-unsupported-file', file);
-    }
-    if (entry.encoding === 'base64') {
-      return refuse('binary-file', file);
-    }
-    const limit =
-      file === 'SKILL.md'
-        ? SKILL_LIMITS.skillMdBytes
-        : SKILL_LIMITS.resourceBytes;
-    if (entry.size > limit) {
-      return refuse('file-too-large', file);
-    }
-    total += entry.size;
-    if (total > SKILL_LIMITS.bundleBytes) {
-      return refuse('bundle-too-large');
-    }
-  }
-
-  // 3. Stored bytes must match their hash: the digest names exactly these bytes.
-  const intact = blobs.every(
-    (blob) =>
-      createHash('sha256').update(blob.content, 'utf8').digest('hex') ===
-      blob.hash,
-  );
-  if (!intact) {
-    return refuse('unreadable-skill');
-  }
-
   // Identity is the canonical tree; absent optional fields are dropped.
   const digest = canonicalDigest(tree);
-  return { status: 'prepared', skill: { name, digest, tree, blobs } };
+  return {
+    status: 'prepared',
+    skill: { name: front.name, digest, tree, blobs },
+  };
 }

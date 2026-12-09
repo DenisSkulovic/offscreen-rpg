@@ -1032,25 +1032,12 @@
       "count": 2
     }
   },
-  "packages/domain/storyteller/src/db/tables.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "packages/domain/storyteller/src/profiles/create-profile.ts": {
     "max-lines-per-function": {
       "count": 1
     }
   },
   "packages/domain/storyteller/src/profiles/mutation.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/storyteller/src/skills/publish.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }

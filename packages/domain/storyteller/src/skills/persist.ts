@@ -2,13 +2,13 @@ import { eq, sql, TransactionRollbackError } from 'drizzle-orm';
 import type { SkillSource } from '@mastra/core/workspace';
 import type { SkillVersionTree } from '@mastra/core/storage';
 import type { Db, Tx } from '@offscreen/db';
-import { skillVersion } from '../db/tables.js';
+import { skillVersion } from '../db/tables/index.js';
 import { PostgresBlobStore, verifySkillTreeBlobs } from './blob-store.js';
 import {
   prepareSkill,
   type PreparedSkill,
   type SkillRefusal,
-} from './publish.js';
+} from './prepare.js';
 
 /**
  * Whether a prepared skill's tree has the claimed digest and its blobs are

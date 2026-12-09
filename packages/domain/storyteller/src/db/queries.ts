@@ -1,39 +1,17 @@
+// Shared Storyteller persistence primitives: root and revision lookups, roles,
+// revision-skill links, the revision writer and receipts. Business transactions
+// stay with their operations.
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
+import { bodySha256, type ProfileContent } from '../profiles/schemas.js';
 import {
-  skillVersion,
   storytellerProfile,
   storytellerProfileMember,
   storytellerProfileReceipt,
   storytellerProfileRevision,
   storytellerProfileRevisionSkill,
   type MemberRole,
-} from '../db/tables.js';
-import type { ProfileAccess } from '../sharing.js';
-import {
-  canonicalCreativeDefaults,
-  writerFacingSettingsSchema,
-  type WriterFacingSettingsV1,
-} from '../settings/writer-facing.js';
-import { canonicalJson } from '../canonical.js';
-import {
-  bodySha256,
-  normalizeContent,
-  type ProfileContent,
-} from './schemas.js';
-
-export function creativeDefaultsOf(
-  stored: unknown,
-): WriterFacingSettingsV1 | null {
-  if (stored === null) {
-    return null;
-  }
-  const parsed = writerFacingSettingsSchema.safeParse(stored);
-  if (!parsed.success) {
-    throw new Error('profile revision creative defaults failed validation');
-  }
-  return canonicalCreativeDefaults(parsed.data);
-}
+} from './tables/index.js';
 
 export type ProfileRoot = typeof storytellerProfile.$inferSelect;
 export type RevisionRow = typeof storytellerProfileRevision.$inferSelect;
@@ -72,16 +50,6 @@ export async function roleOf(
     );
   return row?.role ?? null;
 }
-
-export const accessOf = (
-  root: ProfileRoot,
-  role: MemberRole | null,
-): ProfileAccess => ({
-  kind: root.kind,
-  isPublic: root.isPublic,
-  isArchived: root.isArchived,
-  role,
-});
 
 /** The head is the highest revision of the profile; callers hold the root lock. */
 export async function headRevision(
@@ -127,41 +95,35 @@ export async function skillIdsOf(
 }
 
 /**
- * A captured skill set must exist and mount: stored versions with distinct
- * names, the rule `skillSourceFor` enforces, checked before any revision is
- * written. One read establishes both; `ids` are already unique.
+ * Skill versions of each given revision in one statement: sorted ids per
+ * revision, and an empty list for a revision without skills.
  */
-export async function skillSetRefusal(
-  tx: Tx,
-  ids: readonly string[],
-): Promise<'unknown-skill' | 'ambiguous-skill' | undefined> {
-  if (ids.length === 0) {
-    return undefined;
+export async function skillIdsByRevision(
+  ex: Executor,
+  revisionIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const grouped = new Map<string, string[]>(revisionIds.map((id) => [id, []]));
+  if (revisionIds.length === 0) {
+    return grouped;
   }
-  const rows = await tx
-    .select({ name: skillVersion.name })
-    .from(skillVersion)
-    .where(inArray(skillVersion.id, [...ids]));
-  if (rows.length !== ids.length) {
-    return 'unknown-skill';
+  const rows = await ex
+    .select({
+      revisionId: storytellerProfileRevisionSkill.profileRevisionId,
+      id: storytellerProfileRevisionSkill.skillVersionId,
+    })
+    .from(storytellerProfileRevisionSkill)
+    .where(
+      inArray(storytellerProfileRevisionSkill.profileRevisionId, [
+        ...revisionIds,
+      ]),
+    );
+  for (const row of rows) {
+    grouped.get(row.revisionId)?.push(row.id);
   }
-  return new Set(rows.map((row) => row.name)).size === rows.length
-    ? undefined
-    : 'ambiguous-skill';
-}
-
-export function contentOf(
-  row: RevisionRow,
-  skillVersionIds: string[],
-): ProfileContent {
-  return {
-    name: row.name,
-    description: row.description,
-    body: row.body,
-    presentation: row.presentation as Record<string, string>,
-    skillVersionIds,
-    creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
-  };
+  for (const ids of grouped.values()) {
+    ids.sort();
+  }
+  return grouped;
 }
 
 /** Append `content` as the revision after `head` (or revision 1); returns its id. */
@@ -201,18 +163,6 @@ export async function appendRevision(
     );
   }
   return revisionId;
-}
-
-/** Whether normalized `content` equals the head's content exactly. */
-export async function matchesHead(
-  tx: Tx,
-  head: RevisionRow,
-  content: ProfileContent,
-): Promise<boolean> {
-  const current = normalizeContent(
-    contentOf(head, await skillIdsOf(tx, head.id)),
-  );
-  return canonicalJson(current) === canonicalJson(content);
 }
 
 export interface ReceiptKey {

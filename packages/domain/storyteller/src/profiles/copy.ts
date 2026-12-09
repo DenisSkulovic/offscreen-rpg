@@ -1,21 +1,16 @@
 import type { Db } from '@offscreen/db';
-import { createRoot } from './profiles/create-profile.js';
+import { createRoot } from './create-profile.js';
 import {
-  contentOf,
   exactRevision,
   headRevision,
   lockRoot,
   roleOf,
-  accessOf,
   skillIdsOf,
-} from './profiles/queries.js';
-import type { MutationResult } from './profiles/results.js';
-import {
-  requestDigest,
-  requestKeySchema,
-  uuidSchema,
-} from './profiles/schemas.js';
-import { canCopy } from './sharing.js';
+} from '../db/queries.js';
+import { contentOf } from './content.js';
+import { accessOf, canCopy } from './sharing.js';
+import type { MutationResult } from './results.js';
+import { requestDigest, requestKeySchema, uuidSchema } from './schemas.js';
 
 export interface CloneProfileInput {
   actorId: string;

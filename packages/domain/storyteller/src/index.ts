@@ -13,10 +13,10 @@ export { sqlstateOf } from './builtins/transaction-outcome.js';
 export type { SetBuiltinAvailabilityResult } from './builtins/availability.js';
 export { readRelease, resolveBuiltinRelease } from './builtins/resolve.js';
 export type { BuiltinReleasePin } from './builtins/resolve.js';
-export { prepareSkill } from './skills/publish.js';
-export type { PreparedSkill, SkillRefusal } from './skills/publish.js';
-export { cloneProfile } from './clone-profile.js';
-export type { CloneProfileInput } from './clone-profile.js';
+export { prepareSkill } from './skills/prepare.js';
+export type { PreparedSkill, SkillRefusal } from './skills/prepare.js';
+export { cloneProfile } from './profiles/copy.js';
+export type { CloneProfileInput } from './profiles/copy.js';
 export { createProfile } from './profiles/create-profile.js';
 export { restoreProfile, saveProfile } from './profiles/revisions.js';
 export { removeProfileMember, setProfileMember } from './profiles/members.js';
@@ -46,12 +46,12 @@ export {
   profilePinSchema,
   readProfileRevision,
   requireSelectableProfileInTransaction,
-} from './profile-use.js';
+} from './profiles/selection.js';
 export type {
   ProfilePin,
   ProfileRevisionCapture,
   SelectionResult,
-} from './profile-use.js';
+} from './profiles/selection.js';
 export { publishSkill } from './skills/persist.js';
 export type { PublishResult } from './skills/persist.js';
 export { skillSourceFor } from './skills/skill-source.js';
