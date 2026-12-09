@@ -9,3 +9,5 @@ Offline, on this branch, after the [built-result review](BUILT-REVIEW.md) correc
 Footprint: tracer 510 lines (480 before the corrections; the stricter scope check is longer than the duplicate validation removed).
 
 Corrected: H01 (scope fields, attributes and dropped count are rejected), M01 (one name-to-kind map, one `switch` for attribute keys, native span context check, no duration check), M02 (a throwing policy check counts as a rejection; overflow and Authorization header assertions), L01 (fixture checks scope and trace-state surfaces). M03 stays with OBS-03 and the Observability README. Awaiting focused independent confirmation.
+
+**Join note:** current `main` conflicts with this branch in `step-invoker.ts` (checked 2026-12-09). Keep both the `suppressTracing` wrapper in `prepareWire` and `main`'s edits, then rerun the step-invoker tests. GAME-OBS-08A added a similar drop-only filter in `startup.ts`; sharing it is optional.
