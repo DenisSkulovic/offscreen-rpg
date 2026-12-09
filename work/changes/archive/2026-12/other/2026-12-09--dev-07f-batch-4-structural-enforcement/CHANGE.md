@@ -1,6 +1,6 @@
 # DEV-07F backend quality batch 4: five non-null assertions removed
 
-**Status:** Done at source scope. Source ACCEPT at `248f7a9d7` (reviewed on main `675fd0241`); corrected and rebased onto main `ab00555d5` before join. Native ESLint only; no custom analyzer, suppression or new mechanism.
+**Status:** Done at source scope. Source ACCEPT at `248f7a9d7` (reviewed on main `675fd0241`); corrected and rebased onto main `ab00555d5` before join; squash join `bb3687fd5`. Native ESLint only; no custom analyzer, suppression or new mechanism.
 
 ## What changed
 
