@@ -13,6 +13,8 @@ export async function apiRequest(): Promise<{
     process.env.API_INTERNAL_URL,
     process.env.NODE_ENV,
   );
-  if (!apiOrigin) throw new SessionBackendError();
+  if (!apiOrigin) {
+    throw new SessionBackendError();
+  }
   return { apiOrigin, cookie: (await headers()).get('cookie') ?? '' };
 }

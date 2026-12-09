@@ -461,6 +461,26 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
       ['offscreen-traces', 'tempo', 'http://tempo:3200', false],
     ],
   );
+  // The one link between datasources: a log record's trace ID opens that trace.
+  assert.deepEqual(
+    yaml(`${DEV}/provisioning/datasources.yaml`).datasources.map(
+      (d) => d.jsonData?.derivedFields,
+    ),
+    [
+      undefined,
+      [
+        {
+          name: 'trace_id',
+          matcherType: 'label',
+          matcherRegex: 'trace_id',
+          url: '$${__value.raw}',
+          urlDisplayLabel: 'Open trace',
+          datasourceUid: 'offscreen-traces',
+        },
+      ],
+      undefined,
+    ],
+  );
   const { providers } = yaml(`${DEV}/provisioning/dashboards.yaml`);
   assert.equal(providers.length, 1);
   assert.equal(providers[0].type, 'file');

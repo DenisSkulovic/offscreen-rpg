@@ -116,8 +116,9 @@ test('E4 claim check: 600 KiB round trip, references in history, outage blocks d
 
     // Sweep: blobs aged past the lifecycle window make the closed history undecodable.
     const aged = new Date(Date.now() - 20 * 86_400_000);
-    for (const name of await readdir(join(root, 'temporal', 'native')))
+    for (const name of await readdir(join(root, 'temporal', 'native'))) {
       await utimes(join(root, 'temporal', 'native', name), aged, aged);
+    }
     assert.ok(
       (await local.sweepOlderThan('temporal/native', 10 * 86_400_000)) > 0,
     );

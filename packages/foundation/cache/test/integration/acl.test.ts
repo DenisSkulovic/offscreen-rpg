@@ -76,7 +76,9 @@ const denied = (operation: Promise<unknown>) =>
   assert.rejects(operation, /NOPERM/);
 
 before(async () => {
-  if (adminUrl === undefined) return;
+  if (adminUrl === undefined) {
+    return;
+  }
   const target = new URL(adminUrl);
   assert.equal(target.hostname, '127.0.0.1', 'loopback only');
   admin = createRedisClient(adminUrl, () => undefined);
@@ -99,8 +101,12 @@ before(async () => {
 });
 
 after(async () => {
-  if (adminUrl === undefined) return;
-  for (const entry of opened) (entry.close ?? entry.destroy)?.call(entry);
+  if (adminUrl === undefined) {
+    return;
+  }
+  for (const entry of opened) {
+    (entry.close ?? entry.destroy)?.call(entry);
+  }
   await admin.sendCommand([
     'ACL',
     'DELUSER',

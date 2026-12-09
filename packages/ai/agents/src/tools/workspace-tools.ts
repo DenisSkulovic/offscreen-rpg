@@ -86,8 +86,9 @@ const recoverable = (code: string, detail?: string): InvocationResult => ({
 });
 
 function canonicalJson(value: unknown): string {
-  if (Array.isArray(value))
+  if (Array.isArray(value)) {
     return `[${value.map((item) => canonicalJson(item === undefined ? null : item)).join(',')}]`;
+  }
   if (value !== null && typeof value === 'object') {
     const entries = Object.keys(value)
       .sort()
@@ -122,7 +123,9 @@ function isContentBusy(error: unknown): boolean {
 }
 
 function isAuthorityDenied(error: unknown): boolean {
-  if (error === null || typeof error !== 'object') return false;
+  if (error === null || typeof error !== 'object') {
+    return false;
+  }
   return (
     (error as { name?: unknown }).name === 'AuthorityDenied' &&
     (error as Record<symbol, unknown>)[AUTHORITY_DENIED_MARKER] === true
@@ -134,14 +137,22 @@ const authorityDenied = () =>
 
 /** Maps a thrown Mastra or authority error to the owner's refusal; settleInvocation trusts it only after known-no-effect. */
 function refusalOf(error: unknown): LocalToolRefusal | undefined {
-  if (error === null || typeof error !== 'object') return undefined;
+  if (error === null || typeof error !== 'object') {
+    return undefined;
+  }
   const name = (error as { name?: unknown }).name;
-  if (isAuthorityDenied(error)) return authorityDenied();
-  if (name === 'PermissionError')
-    return new LocalToolRefusal('failed', 'permission-error'); // never `denied`
-  if (isContentBusy(error)) return new LocalToolRefusal('recoverable', 'busy');
-  if ((error as { code?: unknown }).code === 'ECONTENT_ERASED')
+  if (isAuthorityDenied(error)) {
+    return authorityDenied();
+  }
+  if (name === 'PermissionError') {
+    return new LocalToolRefusal('failed', 'permission-error');
+  } // never `denied`
+  if (isContentBusy(error)) {
+    return new LocalToolRefusal('recoverable', 'busy');
+  }
+  if ((error as { code?: unknown }).code === 'ECONTENT_ERASED') {
     return new LocalToolRefusal('recoverable', 'content-erased');
+  }
   // Domain filesystem refusals cross this boundary by name. Only the three MoveRefusal
   // codes are recoverable, and only after the provider has reported no effect.
   if (name === 'MoveRefusal') {
@@ -150,8 +161,9 @@ function refusalOf(error: unknown): LocalToolRefusal | undefined {
       code === 'cross-area-move' ||
       code === 'unknown-mount' ||
       code === 'published-passage'
-    )
+    ) {
       return new LocalToolRefusal('recoverable', code);
+    }
   }
   const code = typeof name === 'string' ? MASTRA_REFUSALS[name] : undefined;
   return code === undefined
@@ -199,10 +211,13 @@ function matchesToolsConfig(workspace: Workspace): boolean {
         | undefined
       >
     | undefined;
-  if (actual === undefined || actual['enabled'] !== false) return false;
-  // Code-owned tools run inline and unhooked: no lifecycle hooks and no background defaults.
-  if (actual['hooks'] !== undefined || actual['background'] !== undefined)
+  if (actual === undefined || actual['enabled'] !== false) {
     return false;
+  }
+  // Code-owned tools run inline and unhooked: no lifecycle hooks and no background defaults.
+  if (actual['hooks'] !== undefined || actual['background'] !== undefined) {
+    return false;
+  }
   const expected = WORKSPACE_TOOLS_CONFIG as Record<
     string,
     | { enabled?: unknown; name?: unknown; requireReadBeforeWrite?: unknown }
@@ -218,18 +233,22 @@ function matchesToolsConfig(workspace: Workspace): boolean {
       requireReadBeforeWrite?: unknown;
     };
     const got = actual[key];
-    if (typeof got !== 'object' || got === null) return false;
+    if (typeof got !== 'object' || got === null) {
+      return false;
+    }
     if (
       got.enabled !== want.enabled ||
       got.name !== want.name ||
       got.requireReadBeforeWrite !== want.requireReadBeforeWrite
-    )
+    ) {
       return false;
+    }
     if (
       (got as { hooks?: unknown }).hooks !== undefined ||
       (got as { background?: unknown }).background !== undefined
-    )
+    ) {
       return false;
+    }
   }
   // No other tool may be enabled.
   return Object.entries(actual).every(
@@ -262,21 +281,30 @@ interface ProviderCalls {
 /** Views the workspace through a filesystem that records what the call did before delegating. */
 function trackProvider(workspace: Workspace, calls: ProviderCalls): Workspace {
   const fs = workspace.filesystem;
-  if (fs === undefined)
+  if (fs === undefined) {
     throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
+  }
   const trackedFs = new Proxy(fs, {
     get(target, prop) {
       const member = (target as unknown as Record<PropertyKey, unknown>)[prop];
-      if (typeof member !== 'function') return member;
+      if (typeof member !== 'function') {
+        return member;
+      }
       const method = member as (...a: unknown[]) => unknown;
       return (...args: unknown[]) => {
         const mutating = MUTATING_FILESYSTEM_METHODS.has(prop);
-        if (mutating) calls.entered = true;
+        if (mutating) {
+          calls.entered = true;
+        }
         const result = method.apply(target, args);
         if (!mutating && result instanceof Promise) {
           result.catch((error: unknown) => {
-            if (isAuthorityDenied(error)) calls.denied = true;
-            if (isContentBusy(error)) calls.busy = true;
+            if (isAuthorityDenied(error)) {
+              calls.denied = true;
+            }
+            if (isContentBusy(error)) {
+              calls.busy = true;
+            }
           });
         }
         return result;

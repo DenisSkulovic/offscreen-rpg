@@ -133,12 +133,9 @@ export class DevEventsController implements BeforeApplicationShutdown {
     }
     return messages(
       stream,
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- prior SSE handler contract
+
       request.res!,
-      devCursorPattern.test(lastEventId ?? '')
-        ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- pattern match implies defined id
-          lastEventId!
-        : '',
+      devCursorPattern.test(lastEventId ?? '') ? lastEventId! : '',
     );
   }
 

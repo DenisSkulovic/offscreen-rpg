@@ -1269,7 +1269,11 @@ test('readPlayProviderKey accepts exactly the private provider key set in live m
     () => readPlayProviderKey(playCheckout('scripted')),
     /MODELS_TRANSPORT=live/,
   );
-  write(dir, PLAY_PROVIDER_FILE, `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\nEXTRA=1\n`);
+  write(
+    dir,
+    PLAY_PROVIDER_FILE,
+    `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\nEXTRA=1\n`,
+  );
   assert.throws(() => readPlayProviderKey(dir), /expected keys/);
 });
 

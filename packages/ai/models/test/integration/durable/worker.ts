@@ -21,7 +21,9 @@ import { createActivities } from './activities.ts';
 
 const need = (name: string): string => {
   const value = process.env[name];
-  if (value === undefined || value === '') throw new Error(`${name}_REQUIRED`);
+  if (value === undefined || value === '') {
+    throw new Error(`${name}_REQUIRED`);
+  }
   return value;
 };
 const send = (message: Record<string, unknown>): void =>
@@ -57,7 +59,9 @@ async function main(): Promise<void> {
   });
 
   process.on('message', (message: unknown) => {
-    if ((message as { type?: unknown } | null)?.type !== 'shutdown') return;
+    if ((message as { type?: unknown } | null)?.type !== 'shutdown') {
+      return;
+    }
     // Stops polling immediately; in-flight Activities get `shutdownGraceTime` to finish before they are cancelled.
     worker.shutdown();
     send({ type: 'draining', identity, state: worker.getState() });

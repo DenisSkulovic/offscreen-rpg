@@ -13,7 +13,9 @@ export async function guardContext(
 ): Promise<void> {
   await context.route('**/*', async (route) => {
     const url = route.request().url();
-    if (isLoopbackUrl(url)) return route.continue();
+    if (isLoopbackUrl(url)) {
+      return route.continue();
+    }
     refused.push(url);
     return route.abort('blockedbyclient');
   });

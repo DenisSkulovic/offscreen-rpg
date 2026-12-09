@@ -78,7 +78,9 @@ export class S3ObjectStorage implements ObjectStorage {
       assertNotAborted(deadline.signal);
       return 'written';
     } catch (error) {
-      if (error instanceof ObjectStorageError) throw error;
+      if (error instanceof ObjectStorageError) {
+        throw error;
+      }
       if (!deadline.signal.aborted && httpStatus(error) === 412) {
         return 'already-exists';
       }
@@ -112,7 +114,9 @@ export class S3ObjectStorage implements ObjectStorage {
       }
       return await readBody(response, maxBytes, deadline.signal);
     } catch (error) {
-      if (error instanceof ObjectStorageError) throw error;
+      if (error instanceof ObjectStorageError) {
+        throw error;
+      }
       throw new ObjectStorageError('unavailable', { cause: error });
     } finally {
       deadline.clear();
@@ -130,12 +134,16 @@ export class S3ObjectStorage implements ObjectStorage {
 }
 
 function normalizePrefix(prefix: string | undefined) {
-  if (prefix === undefined) return '';
+  if (prefix === undefined) {
+    return '';
+  }
   if (typeof prefix !== 'string') {
     throw new TypeError('S3 object storage prefix must be a string');
   }
   const trimmed = prefix.trim();
-  if (!trimmed) return '';
+  if (!trimmed) {
+    return '';
+  }
   const normalized = trimmed.replace(/\/+$/, '');
   try {
     assertObjectKey(normalized);
@@ -187,7 +195,9 @@ async function readBody(
   );
   const onAbort = () => body.destroy();
   signal.addEventListener('abort', onAbort, { once: true });
-  if (signal.aborted) onAbort();
+  if (signal.aborted) {
+    onAbort();
+  }
   try {
     const declared = response.ContentLength;
     if (
@@ -237,7 +247,9 @@ async function readBody(
   } catch (error) {
     body.destroy();
     await settlement;
-    if (error instanceof ObjectStorageError) throw error;
+    if (error instanceof ObjectStorageError) {
+      throw error;
+    }
     throw new ObjectStorageError('unavailable', { cause: error });
   } finally {
     signal.removeEventListener('abort', onAbort);

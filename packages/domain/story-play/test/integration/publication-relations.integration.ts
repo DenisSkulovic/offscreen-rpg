@@ -12,7 +12,6 @@ import {
   seedFoundation,
   seedPassage,
   digestOf,
-  type Seeded,
 } from '../fixtures/publication.js';
 import { seedNextAdmission, seedStory } from '../fixtures/rows.js';
 

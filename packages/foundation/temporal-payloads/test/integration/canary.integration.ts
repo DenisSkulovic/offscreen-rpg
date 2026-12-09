@@ -76,8 +76,9 @@ test('E1 canary: zero hits with the codec; negative control shows the canary', a
   const keyRing = new KeyRing({ current: ring('a') });
   const converter = createDataConverter({ keyRing });
   const protectedRun = await run(cli, converter, 'canary-protected');
-  for (const surface of protectedRun.surfaces)
+  for (const surface of protectedRun.surfaces) {
     assert.ok(!surface.includes(canary));
+  }
   const control = await run(cli, undefined, 'canary-control');
   assert.ok(
     control.surfaces.some((surface) => surface.includes(canary)),

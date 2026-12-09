@@ -117,9 +117,14 @@ export async function runTurn(
   const expired = (): boolean => ports.now() >= limits.deadlineAt;
   // Cancellation and deadline are checked before every new admission and before accepting an answer.
   const halted = (): boolean => {
-    if (recorder.stopped) return true;
-    if (ports.isCancelled()) recorder.stop('cancelled');
-    else if (expired()) recorder.stop('deadline');
+    if (recorder.stopped) {
+      return true;
+    }
+    if (ports.isCancelled()) {
+      recorder.stop('cancelled');
+    } else if (expired()) {
+      recorder.stop('deadline');
+    }
     return recorder.stopped;
   };
 
@@ -146,7 +151,9 @@ export async function runTurn(
 
   while (true) {
     // 2. Boundary: cancellation/deadline, hard step bound, then soft/final phase.
-    if (halted()) return recorder.finish();
+    if (halted()) {
+      return recorder.finish();
+    }
     if (recorder.steps >= limits.maxSteps) {
       recorder.stop('step-limit');
       return recorder.finish();
@@ -213,10 +220,12 @@ export async function runTurn(
       return recorder.finish();
     }
 
-    if (observed.kind === 'failed')
+    if (observed.kind === 'failed') {
       return stopWith(recorder, 'generation-failed');
-    if (observed.kind === 'unknown')
+    }
+    if (observed.kind === 'unknown') {
       return stopWith(recorder, 'generation-unresolved');
+    }
     if (observed.kind === 'refused') {
       return stopWith(
         recorder,
@@ -227,7 +236,9 @@ export async function runTurn(
     }
 
     // The first sticky fault is kept; otherwise cancellation/deadline precedes any accepted result.
-    if (halted()) return recorder.finish();
+    if (halted()) {
+      return recorder.finish();
+    }
 
     if (observed.kind === 'answer') {
       const hasText =
@@ -243,8 +254,9 @@ export async function runTurn(
         forceFinal = true;
         continue;
       }
-      if (terminal === 'text' && hasText && !hasObject)
+      if (terminal === 'text' && hasText && !hasObject) {
         return recorder.finish({ answer: observed.text as string });
+      }
       if (terminal === 'object' && finalOnly && hasObject && !hasText) {
         return recorder.finish({ object: observed.object as JSONValue });
       }
@@ -252,46 +264,58 @@ export async function runTurn(
     }
 
     // 3. Proposals: whole-batch structural preflight, then synchronous reservation.
-    if (observed.kind !== 'proposals')
+    if (observed.kind !== 'proposals') {
       return stopWith(recorder, 'generation-failed');
-    if (finalOnly && submission === undefined)
+    }
+    if (finalOnly && submission === undefined) {
       return stopWith(recorder, 'invalid-proposal');
+    }
     const calls = observed.calls;
     const refusal = preflight(calls);
-    if (refusal !== undefined) return stopWith(recorder, refusal);
+    if (refusal !== undefined) {
+      return stopWith(recorder, refusal);
+    }
     const offered = new Set(exposure);
-    if (calls.some((call) => !offered.has(call.toolName)))
+    if (calls.some((call) => !offered.has(call.toolName))) {
       return stopWith(recorder, 'invalid-proposal');
+    }
     const ordinaryCeiling = finalOnly
       ? limits.maxToolAttempts
       : limits.maxToolAttempts - reserve;
-    if (attempts + calls.length > ordinaryCeiling)
+    if (attempts + calls.length > ordinaryCeiling) {
       return stopWith(recorder, 'tool-limit');
+    }
     const first = attempts;
     attempts += calls.length;
     recorder.reserveAttempts(calls.length);
-    for (const call of calls) seenCallIds.add(call.toolCallId);
+    for (const call of calls) {
+      seenCallIds.add(call.toolCallId);
+    }
 
     // 4. Serial execution; stop at the first non-continuable outcome. A submission call mixed with
     // any other call is refused as a whole before any effect (every call gets its own result).
     const settled: ToolOutcome[] = [];
     const keyOf = (ordinal: number): string => `${admitted.turnId}:e${ordinal}`;
     const skipFrom = (index: number): void => {
-      for (let k = index; k < calls.length; k++)
+      for (let k = index; k < calls.length; k++) {
         recorder.notInvoked(keyOf(first + k));
+      }
     };
     const mixed =
       submission !== undefined &&
       calls.length > 1 &&
       calls.some((call) => call.toolName === submission);
-    if (mixed) skipFrom(0);
-    if (mixed)
+    if (mixed) {
+      skipFrom(0);
+    }
+    if (mixed) {
       settled.push(
         ...calls.map((): ToolOutcome => ({
           kind: 'recoverable',
           code: 'submission-not-alone',
         })),
       );
+    }
     for (let i = 0; i < (mixed ? 0 : calls.length); i++) {
       if (halted()) {
         skipFrom(i);
@@ -327,18 +351,20 @@ export async function runTurn(
 
     // 5. Commit the complete group through CTX.
     const message = buildToolResultMessage(calls, settled, caps);
-    if (!message.ok)
+    if (!message.ok) {
       return stopWith(
         recorder,
         SIZE_REFUSALS.has(message.code) ? 'context-limit' : 'invalid-proposal',
       );
+    }
     active = [...active, ...observed.responseMessages, message.value];
     context = assemble();
-    if (!context.ok)
+    if (!context.ok) {
       return stopWith(
         recorder,
         SIZE_REFUSALS.has(context.code) ? 'context-limit' : 'invalid-proposal',
       );
+    }
   }
 
   /** Maps one settled tool outcome; returns the sticky code, or undefined to continue. */
@@ -352,7 +378,9 @@ export async function runTurn(
       case 'ok': {
         const bytes = jsonBytes(outcome.output);
         resultBytes += bytes ?? 0;
-        if (kindOf.get(call.toolName) === 'write') applied();
+        if (kindOf.get(call.toolName) === 'write') {
+          applied();
+        }
         if (
           bytes === undefined ||
           bytes > limits.maxToolResultBytes ||
@@ -366,10 +394,14 @@ export async function runTurn(
         return undefined;
       case 'denied':
       case 'failed':
-        if (outcome.effect === 'applied') applied();
+        if (outcome.effect === 'applied') {
+          applied();
+        }
         return outcome.kind === 'denied' ? 'effect-denied' : 'effect-failed';
       case 'cancelled':
-        if (outcome.effect === 'applied') applied();
+        if (outcome.effect === 'applied') {
+          applied();
+        }
         return 'cancelled';
       case 'unknown':
         recorder.unresolvedEffect(outcome.recoveryRef);
@@ -388,8 +420,9 @@ export async function runTurn(
       !Array.isArray(calls) ||
       calls.length === 0 ||
       calls.length > limits.maxCallsPerStep
-    )
+    ) {
       return 'invalid-proposal';
+    }
     const batchIds = new Set<string>();
     let duplicate = false;
     for (const call of calls) {
@@ -401,16 +434,21 @@ export async function runTurn(
         call.toolCallId.length >
           (caps?.callIdBytes ?? CONTEXT_CAPS.callIdBytes) ||
         typeof call.toolName !== 'string'
-      )
+      ) {
         return 'invalid-proposal';
-      if (seenCallIds.has(call.toolCallId) || batchIds.has(call.toolCallId))
+      }
+      if (seenCallIds.has(call.toolCallId) || batchIds.has(call.toolCallId)) {
         duplicate = true;
+      }
       batchIds.add(call.toolCallId);
       const bytes = jsonBytes(call.input);
-      if (bytes === undefined || bytes > limits.maxToolInputBytes)
+      if (bytes === undefined || bytes > limits.maxToolInputBytes) {
         return 'invalid-proposal';
+      }
     }
-    if (duplicate) return 'duplicate-conflict';
+    if (duplicate) {
+      return 'duplicate-conflict';
+    }
     return undefined;
   }
 }
@@ -439,21 +477,27 @@ function admit(
     'scopeRef',
     'mission',
   ] as const) {
-    if (typeof admitted[key] !== 'string' || admitted[key].length === 0)
+    if (typeof admitted[key] !== 'string' || admitted[key].length === 0) {
       return { ok: false };
+    }
   }
   if (
     typeof admitted.userInput !== 'string' ||
     typeof definition.instructions !== 'string'
-  )
+  ) {
     return { ok: false };
+  }
   const manifest = validateManifest(definition.manifest);
-  if (!manifest.ok) return { ok: false };
+  if (!manifest.ok) {
+    return { ok: false };
+  }
   const limits = resolveTurnLimits(
     admitted.limits,
     manifest.manifest.limits,
     manifest.manifest.terminal,
   );
-  if (!limits.ok) return { ok: false };
+  if (!limits.ok) {
+    return { ok: false };
+  }
   return { ok: true, manifest: manifest.manifest, limits: limits.limits };
 }

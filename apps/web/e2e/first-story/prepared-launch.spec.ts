@@ -41,8 +41,9 @@ test('concurrent replays of one launch key give one story', async ({
       headers: await put.allHeaders(),
       data: put.postData() ?? '',
     });
-  for (const response of await Promise.all([replay(), replay()]))
+  for (const response of await Promise.all([replay(), replay()])) {
     expect(response.ok()).toBe(true);
+  }
   await page.goto('/stories');
   await expect(
     page.getByRole('main').getByText('The Bell Beneath the Tide'),

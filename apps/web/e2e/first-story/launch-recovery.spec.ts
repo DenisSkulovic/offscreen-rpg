@@ -38,7 +38,9 @@ test('closing the tab mid-launch recovers from server truth', async ({
   let committed = () => {};
   const done = new Promise<void>((resolve) => (committed = resolve));
   await page.route('**/api/stories/launches/*', async (route) => {
-    if (route.request().method() !== 'PUT') return route.fallback();
+    if (route.request().method() !== 'PUT') {
+      return route.fallback();
+    }
     await route.fetch();
     committed();
   });

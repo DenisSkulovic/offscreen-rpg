@@ -3,7 +3,7 @@
 // fact in a private per-call sink BEFORE any projection, and classifies the result into ToolOutcome.
 import { tool, type Tool } from 'ai';
 import type { JSONValue } from 'ai';
-import { z } from 'zod';
+import type { z } from 'zod';
 import type { ToolOutcome } from '../turn/ports.js';
 
 export type EffectFact =
@@ -93,9 +93,12 @@ const byteLength = (value: unknown): number =>
   encoder.encode(JSON.stringify(value) ?? '').length;
 
 function hasUnsafeKey(value: unknown, depth = 0): boolean {
-  if (depth > 16) return true;
-  if (Array.isArray(value))
+  if (depth > 16) {
+    return true;
+  }
+  if (Array.isArray(value)) {
     return value.some((item) => hasUnsafeKey(item, depth + 1));
+  }
   if (value !== null && typeof value === 'object') {
     return Reflect.ownKeys(value).some(
       (key) =>
@@ -111,14 +114,16 @@ function hasUnsafeKey(value: unknown, depth = 0): boolean {
 function assertNoDuplicateKeys(text: string): void {
   let index = 0;
   const skip = (): void => {
-    while (index < text.length && ' \t\r\n'.includes(text[index] as string))
+    while (index < text.length && ' \t\r\n'.includes(text[index] as string)) {
       index += 1;
+    }
   };
   const readString = (): string => {
     const start = index;
     index += 1;
-    while (index < text.length && text[index] !== '"')
+    while (index < text.length && text[index] !== '"') {
       index += text[index] === '\\' ? 2 : 1;
+    }
     index += 1;
     return JSON.parse(text.slice(start, index)) as string;
   };
@@ -136,7 +141,9 @@ function assertNoDuplicateKeys(text: string): void {
       for (;;) {
         skip();
         const key = readString();
-        if (seen.has(key)) throw new Error('duplicate-key');
+        if (seen.has(key)) {
+          throw new Error('duplicate-key');
+        }
         seen.add(key);
         skip();
         index += 1; // ':'
@@ -172,8 +179,12 @@ function assertNoDuplicateKeys(text: string): void {
       readString();
       return;
     }
-    while (index < text.length && !',]} \t\r\n'.includes(text[index] as string))
+    while (
+      index < text.length &&
+      !',]} \t\r\n'.includes(text[index] as string)
+    ) {
       index += 1;
+    }
   };
   readValue();
 }
@@ -207,14 +218,18 @@ export function prevalidateRaw(
       disposition: { kind: 'known-no-effect' },
     };
   }
-  if (hasUnsafeKey(raw)) return recoverable('invalid-input', 'unsafe-key');
+  if (hasUnsafeKey(raw)) {
+    return recoverable('invalid-input', 'unsafe-key');
+  }
   let size: number;
   try {
     size = byteLength(raw);
   } catch {
     return recoverable('invalid-input', 'not-json');
   }
-  if (size > maxInputBytes) return recoverable('input-too-large');
+  if (size > maxInputBytes) {
+    return recoverable('input-too-large');
+  }
   return undefined;
 }
 
@@ -223,8 +238,9 @@ export function parseJsonText(
   text: string,
   maxInputBytes: number,
 ): { value: unknown } | { refusal: InvocationResult } {
-  if (encoder.encode(text).length > maxInputBytes * 2)
+  if (encoder.encode(text).length > maxInputBytes * 2) {
     return { refusal: recoverable('input-too-large') };
+  }
   try {
     assertNoDuplicateKeys(text);
     return { value: JSON.parse(text) as unknown };
@@ -258,8 +274,12 @@ export async function settleInvocation(
   // Private per-call sink: owner facts are retained before output parsing or projection.
   let fact: EffectFact | undefined;
   const observe: ObserveEffect = (next) => {
-    if (fact?.kind === 'known-applied') return; // applied is never overwritten
-    if (next.kind === 'known-no-effect' && fact?.kind === 'unresolved') return; // never downgrade uncertainty
+    if (fact?.kind === 'known-applied') {
+      return;
+    } // applied is never overwritten
+    if (next.kind === 'known-no-effect' && fact?.kind === 'unresolved') {
+      return;
+    } // never downgrade uncertainty
     fact = next;
   };
   const dispositionOf = (): InvocationResult['disposition'] =>
@@ -270,9 +290,15 @@ export async function settleInvocation(
       : effectKey;
   // The effect is known only from the owner's fact, or by nature for reads.
   const knownEffect = (): 'none' | 'applied' | undefined => {
-    if (fact?.kind === 'known-applied') return 'applied';
-    if (fact?.kind === 'known-no-effect') return 'none';
-    if (fact === undefined && !isWrite) return 'none';
+    if (fact?.kind === 'known-applied') {
+      return 'applied';
+    }
+    if (fact?.kind === 'known-no-effect') {
+      return 'none';
+    }
+    if (fact === undefined && !isWrite) {
+      return 'none';
+    }
     return undefined; // unresolved, or a write with no owner fact
   };
   const unknown = (): InvocationResult => ({
@@ -303,13 +329,16 @@ export async function settleInvocation(
   }
   if (threw) {
     if (thrown instanceof LocalToolRefusal) {
-      if (effect === 'applied')
+      if (effect === 'applied') {
         return classified({
           kind: 'failed',
           code: 'operation-refused-after-effect',
           effect,
         });
-      if (effect === undefined) return unknown(); // unproven refusal is never no-effect
+      }
+      if (effect === undefined) {
+        return unknown();
+      } // unproven refusal is never no-effect
       if (thrown.refusal === 'recoverable') {
         return classified(
           thrown.detail === undefined
@@ -323,7 +352,9 @@ export async function settleInvocation(
         effect: 'none',
       });
     }
-    if (effect === undefined) return unknown(); // unknown error is never known no-effect
+    if (effect === undefined) {
+      return unknown();
+    } // unknown error is never known no-effect
     return classified({ kind: 'failed', code: 'operation-error', effect });
   }
 
@@ -334,7 +365,9 @@ export async function settleInvocation(
       ? unknown()
       : classified({ kind: 'failed', code: 'projection-failed', effect });
   }
-  if (effect === undefined) return unknown(); // a write that returned without an owner fact
+  if (effect === undefined) {
+    return unknown();
+  } // a write that returned without an owner fact
   return classified({ kind: 'ok', output: projected.output });
 }
 
@@ -368,7 +401,9 @@ export function bindLocalTool<Input, Output extends JSONValue>(
   ): Promise<InvocationResult> {
     // 1. Refusals before the operation: nothing started, so no effect.
     const refused = prevalidateRaw(raw, maxInputBytes, context.signal);
-    if (refused !== undefined) return refused;
+    if (refused !== undefined) {
+      return refused;
+    }
     const parsed = descriptor.inputSchema.safeParse(raw);
     if (!parsed.success) {
       const detail = parsed.error.issues
@@ -413,8 +448,9 @@ export function bindLocalTool<Input, Output extends JSONValue>(
 export function createLocalToolInvoker(bindings: readonly LocalToolBinding[]) {
   const byName = new Map<string, LocalToolBinding>();
   for (const binding of bindings) {
-    if (byName.has(binding.name))
+    if (byName.has(binding.name)) {
       throw new Error(`duplicate local tool: ${binding.name}`);
+    }
     byName.set(binding.name, binding);
   }
   return Object.freeze({
@@ -427,7 +463,9 @@ export function createLocalToolInvoker(bindings: readonly LocalToolBinding[]) {
       context: InvocationContext,
     ): Promise<InvocationResult> {
       const binding = byName.get(name);
-      if (binding === undefined) return recoverable('unknown-tool');
+      if (binding === undefined) {
+        return recoverable('unknown-tool');
+      }
       return binding.invoke(input, context);
     },
   });

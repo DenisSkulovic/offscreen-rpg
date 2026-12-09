@@ -34,8 +34,11 @@ async function sampleAdvisoryHolds(until: () => boolean): Promise<number[]> {
     const now = performance.now();
     for (const { hold } of rows) {
       const entry = seen.get(hold);
-      if (entry) entry.to = now;
-      else seen.set(hold, { from: now, to: now });
+      if (entry) {
+        entry.to = now;
+      } else {
+        seen.set(hold, { from: now, to: now });
+      }
     }
     await new Promise((done) => setTimeout(done, SAMPLE_MS));
   }
@@ -97,10 +100,13 @@ test.fixme(`${FUNDING} T0 launch lock-hold at concurrency 1, 8 and 32`, async ({
               },
             },
           );
-          if (response.ok()) launches += 1;
-          else if ((await response.text()).includes('lock_timeout'))
+          if (response.ok()) {
+            launches += 1;
+          } else if ((await response.text()).includes('lock_timeout')) {
             refused += 1;
-          else throw new Error(`launch refused: ${response.status()}`);
+          } else {
+            throw new Error(`launch refused: ${response.status()}`);
+          }
         }
       }),
     );

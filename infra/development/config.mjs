@@ -515,9 +515,8 @@ export async function validateLivePlayRoute(root) {
     root,
     'packages/domain/story-play/dist/src/execution/index.js',
   );
-  const { writerRouteConfigurationSchema, writerAdmissionPolicy } = await import(
-    pathToFileURL(storyPlay).href
-  );
+  const { writerRouteConfigurationSchema, writerAdmissionPolicy } =
+    await import(pathToFileURL(storyPlay).href);
   const parsed = writerRouteConfigurationSchema.parse(route);
   if (parsed.transport !== 'live') {
     throw new Error(`${PLAY_ROUTE_FILE} must declare live transport`);
@@ -553,7 +552,9 @@ export function writePlayLiveAuthorization(root, authorization) {
 export function readPlayLiveAuthorization(root) {
   const authorization = readPlayAuthorization(root, 'live');
   if (authorization === undefined) {
-    throw new Error(`${PLAY_AUTHORIZATION_FILE} is missing; run provision-live first`);
+    throw new Error(
+      `${PLAY_AUTHORIZATION_FILE} is missing; run provision-live first`,
+    );
   }
   return authorization;
 }
@@ -1099,9 +1100,7 @@ export function readRole(root, role) {
   if (Object.hasOwn(OPT_IN_KEYS, role))
     keySets.push([...FILE_KEYS[role], OPT_IN_KEYS[role]]);
   const values =
-    role === 'compose'
-      ? compose.values
-      : readPrivateRole(root, role, keySets);
+    role === 'compose' ? compose.values : readPrivateRole(root, role, keySets);
   const { web, api, pg } = compose;
   const expect =
     {

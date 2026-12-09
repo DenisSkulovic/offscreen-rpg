@@ -118,7 +118,9 @@ export const clock: GenerationClock = {
   monoNow: () => performance.now(),
   sleep: (ms, signal) =>
     new Promise<boolean>((resolve) => {
-      if (signal.aborted) return resolve(false);
+      if (signal.aborted) {
+        return resolve(false);
+      }
       const timer = setTimeout(() => {
         signal.removeEventListener('abort', onAbort);
         resolve(true);
@@ -178,7 +180,9 @@ export function openRouter(steps: readonly FixtureStep[]): Wire {
     bodies.push(body);
     urls.push(request.url);
     const next = queue.shift();
-    if (!next) throw new Error('UNEXPECTED_FIXTURE_CALL');
+    if (!next) {
+      throw new Error('UNEXPECTED_FIXTURE_CALL');
+    }
     return streamedCompletion(await next(request, body));
   };
   const provider = createOpenRouter({
@@ -348,7 +352,9 @@ export function v4Model(steps: readonly V4Step[]) {
       counts.doStream += 1;
       seen.push(callOptions);
       const next = queue.shift();
-      if (!next) throw new Error('UNEXPECTED_V4_CALL');
+      if (!next) {
+        throw new Error('UNEXPECTED_V4_CALL');
+      }
       const finish = next.finish ?? 'stop';
       const parts: LanguageModelV4StreamPart[] = [
         { type: 'stream-start', warnings: [] },
@@ -369,7 +375,9 @@ export function v4Model(steps: readonly V4Step[]) {
             { type: 'reasoning-delta', id, delta: part.text },
             { type: 'reasoning-end', id },
           );
-        } else parts.push(part as LanguageModelV4StreamPart);
+        } else {
+          parts.push(part as LanguageModelV4StreamPart);
+        }
       });
       parts.push({
         type: 'finish',
@@ -379,7 +387,9 @@ export function v4Model(steps: readonly V4Step[]) {
       return {
         stream: new ReadableStream<LanguageModelV4StreamPart>({
           start(controller) {
-            for (const part of parts) controller.enqueue(part);
+            for (const part of parts) {
+              controller.enqueue(part);
+            }
             controller.close();
           },
         }),
@@ -465,20 +475,26 @@ export function createPortRecord(
   } = {
     clock,
     openTask: async () => {
-      if (state.opened) return { kind: 'existing', operationId: 'op-1' };
+      if (state.opened) {
+        return { kind: 'existing', operationId: 'op-1' };
+      }
       state.opened = true;
       return { kind: 'opened', operationId: 'op-1' };
     },
     reserveAttempt: async (attempt) => {
       log.reserves.push(attempt);
-      if (!state.leases.has(attempt.logicalAttemptId)) return 'denied';
+      if (!state.leases.has(attempt.logicalAttemptId)) {
+        return 'denied';
+      }
       state.reserved.add(attempt.logicalAttemptId);
       return 'reserved';
     },
     authorizeDispatch: async (attempt) => {
       log.authorizes += 1;
       const id = attempt.logicalAttemptId;
-      if (!state.reserved.has(id) || state.authorized.has(id)) return 'denied'; // one-use per AttemptRef
+      if (!state.reserved.has(id) || state.authorized.has(id)) {
+        return 'denied';
+      } // one-use per AttemptRef
       state.authorized.add(id);
       return 'authorized';
     },
@@ -499,19 +515,27 @@ export function createPortRecord(
         executor.namespace !== EXECUTOR.namespace ||
         executor.workflowId !== EXECUTOR.workflowId ||
         executor.runId !== EXECUTOR.runId
-      )
+      ) {
         return { kind: 'denied', reason: 'executor' };
-      if (state.closed) return { kind: 'denied', reason: 'closed' };
-      if (state.sticky !== undefined)
+      }
+      if (state.closed) {
+        return { kind: 'denied', reason: 'closed' };
+      }
+      if (state.sticky !== undefined) {
         return { kind: 'denied', reason: 'sticky-stop' };
-      if (state.inFlight) return { kind: 'denied', reason: 'in-flight' };
-      if (state.ids.has(logicalAttemptId))
+      }
+      if (state.inFlight) {
+        return { kind: 'denied', reason: 'in-flight' };
+      }
+      if (state.ids.has(logicalAttemptId)) {
         return { kind: 'denied', reason: 'duplicate' };
+      }
       if (
         state.logical >= recorded.maxLogicalAttempts ||
         state.physical >= recorded.maxPhysicalOrdinals
-      )
+      ) {
         return { kind: 'denied', reason: 'limit' };
+      }
       state.ids.add(logicalAttemptId);
       state.inFlight = true;
       state.logical += 1;
@@ -530,17 +554,23 @@ export function createPortRecord(
     settleAttempt: async (attempt, observation) => {
       log.settles.push({ attempt, observation });
       // Lease fencing: a stale or foreign lease is refused and records nothing.
-      if (state.leases.get(attempt.logicalAttemptId) !== attempt.lease)
+      if (state.leases.get(attempt.logicalAttemptId) !== attempt.lease) {
         return { kind: 'ack-unknown' };
+      }
       state.inFlight = false;
       state.settled.add(attempt.logicalAttemptId);
-      if (observation.quantity.state === 'known')
+      if (observation.quantity.state === 'known') {
         state.quantity += observation.quantity.value;
-      if (observation.stop !== undefined) state.sticky = observation.stop;
+      }
+      if (observation.stop !== undefined) {
+        state.sticky = observation.stop;
+      }
       const result =
         options.settle?.(attempt, observation) ??
         (observation.sent ? COMPATIBLE : NOT_SENT);
-      if (result.kind === 'ack-unknown') state.sticky = 'ack-unknown';
+      if (result.kind === 'ack-unknown') {
+        state.sticky = 'ack-unknown';
+      }
       return result;
     },
     invokeNative: async (request) => {
@@ -600,11 +630,13 @@ function researchBindings(world: ResearchWorld): LocalToolBinding[] {
     },
     async ({ id }) => {
       world.counters.reads += 1;
-      if (!world.scope.active)
+      if (!world.scope.active) {
         throw new LocalToolRefusal('denied', 'authorization-revoked');
+      }
       const record = world.records.get(id);
-      if (!visible(id) || record === undefined)
+      if (!visible(id) || record === undefined) {
         throw new LocalToolRefusal('recoverable', 'not-available');
+      }
       return { id, title: record.title, excerpt: record.excerpt };
     },
   );
@@ -625,13 +657,17 @@ function researchBindings(world: ResearchWorld): LocalToolBinding[] {
     },
     async ({ query, limit }) => {
       world.counters.searches += 1;
-      if (!world.scope.active)
+      if (!world.scope.active) {
         throw new LocalToolRefusal('denied', 'authorization-revoked');
+      }
       const hits: { id: string; title: string }[] = [];
       for (const [id, record] of world.records) {
-        if (hits.length >= limit) break;
-        if (visible(id) && record.title.includes(query))
+        if (hits.length >= limit) {
+          break;
+        }
+        if (visible(id) && record.title.includes(query)) {
           hits.push({ id, title: record.title });
+        }
       }
       return { hits };
     },
@@ -684,11 +720,13 @@ function editingBindings(
     },
     async ({ recordId }) => {
       world.counters.reads += 1;
-      if (!world.scope.active)
+      if (!world.scope.active) {
         throw new LocalToolRefusal('denied', 'authorization-revoked');
+      }
       const record = world.records.get(recordId);
-      if (!editable(recordId) || record === undefined)
+      if (!editable(recordId) || record === undefined) {
         throw new LocalToolRefusal('recoverable', 'not-available');
+      }
       return { recordId, revision: record.revision, label: record.label };
     },
   );
@@ -715,13 +753,17 @@ function editingBindings(
         a.recordId === b.recordId &&
         a.expectedRevision === b.expectedRevision &&
         a.label === b.label;
-      if (!world.scope.active) return refuse('denied', 'authorization-revoked');
-      if (!editable(input.recordId))
+      if (!world.scope.active) {
+        return refuse('denied', 'authorization-revoked');
+      }
+      if (!editable(input.recordId)) {
         return refuse('recoverable', 'not-available');
+      }
       const bound = world.slot.bound;
       if (bound !== undefined) {
-        if (!same(bound.facts, input))
+        if (!same(bound.facts, input)) {
           return refuse('recoverable', 'slot-conflict');
+        }
         if (bound.state === 'unknown') {
           observe({
             kind: 'unresolved',
@@ -739,12 +781,16 @@ function editingBindings(
           label: string;
         };
       }
-      if (input.recordId !== slotTarget)
+      if (input.recordId !== slotTarget) {
         return refuse('recoverable', 'wrong-target');
+      }
       const record = world.records.get(input.recordId);
-      if (record === undefined) return refuse('recoverable', 'not-available');
-      if (record.revision !== input.expectedRevision)
+      if (record === undefined) {
+        return refuse('recoverable', 'not-available');
+      }
+      if (record.revision !== input.expectedRevision) {
         return refuse('recoverable', 'stale-revision');
+      }
       record.label = input.label;
       record.revision += 1;
       world.counters.writes += 1;
@@ -866,11 +912,13 @@ export async function buildAgent(options: AgentOptions): Promise<Agent> {
     contributions,
   };
   const assembled = assembleAgent(input);
-  if (!assembled.ok)
+  if (!assembled.ok) {
     throw new Error(`assemble: ${assembled.code} ${assembled.detail}`);
+  }
   const resolved = resolveBindings(assembled.manifest, input);
-  if (!resolved.ok)
+  if (!resolved.ok) {
     throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
+  }
   const role =
     options.kind === 'research'
       ? 'a bounded research agent'
@@ -1014,7 +1062,9 @@ export interface TurnRun {
 export async function runOne(options: RunOptions): Promise<TurnRun> {
   const { agent } = options;
   const model = options.model ?? options.wire?.model;
-  if (model === undefined) throw new Error('runOne needs a wire or a model');
+  if (model === undefined) {
+    throw new Error('runOne needs a wire or a model');
+  }
   const controller = options.controller ?? new AbortController();
   const record = createPortRecord(model, {
     ...(options.policy === undefined ? {} : { policy: options.policy }),

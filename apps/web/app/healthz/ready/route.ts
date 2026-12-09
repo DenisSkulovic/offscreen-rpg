@@ -9,7 +9,8 @@ export function GET(): Response {
     process.env.NODE_ENV,
   );
   const headers = { 'cache-control': 'no-store' };
-  if (!bound)
+  if (!bound) {
     return Response.json({ status: 'unready' }, { status: 503, headers });
+  }
   return Response.json({ status: 'ready' }, { headers });
 }

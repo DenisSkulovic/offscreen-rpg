@@ -46,8 +46,9 @@ export function assembleModelContext(
   input: ModelContextInput,
 ): ContextResult<ModelContext> {
   return guarded(() => {
-    if (typeof input !== 'object' || input === null)
+    if (typeof input !== 'object' || input === null) {
       return refuse('invalid-input');
+    }
     const caps = resolveCaps(input.caps);
     const { instructions, mission, userInput, overview, hostProcedures } =
       input;
@@ -69,12 +70,15 @@ export function assembleModelContext(
       !Array.isArray(hostProcedures) ||
       hostProcedures.length > caps.procedureItems ||
       !Array.isArray(input.completedTurns)
-    )
+    ) {
       return refuse('invalid-input');
+    }
 
     const sum = (items: readonly unknown[], limit: number): number => {
       let total = 0;
-      for (const item of items) total += utf8Bytes(item as string, limit);
+      for (const item of items) {
+        total += utf8Bytes(item as string, limit);
+      }
       return total;
     };
     if (
@@ -85,19 +89,23 @@ export function assembleModelContext(
     }
     if (
       sum([mission, userInput], caps.missionInputBytes) > caps.missionInputBytes
-    )
+    ) {
       return refuse('text-too-large');
-    if (sum(overview, caps.overviewBytes) > caps.overviewBytes)
+    }
+    if (sum(overview, caps.overviewBytes) > caps.overviewBytes) {
       return refuse('text-too-large');
+    }
 
-    if (input.completedTurns.length > caps.historyTurns)
+    if (input.completedTurns.length > caps.historyTurns) {
       return refuse('too-many-turns');
+    }
     const seen = new Set<string>();
     const turns = input.completedTurns.map((t) =>
       normalizeTurn(t, input.scopeRef, seen, caps),
     );
-    if (turns.reduce((a, t) => a + t.bytes, 0) > caps.suppliedHistoryBytes)
+    if (turns.reduce((a, t) => a + t.bytes, 0) > caps.suppliedHistoryBytes) {
       return refuse('history-too-large');
+    }
 
     const active =
       input.activeMessages === undefined

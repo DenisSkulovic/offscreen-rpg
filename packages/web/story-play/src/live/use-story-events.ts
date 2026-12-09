@@ -16,7 +16,9 @@ export type StreamConnection = 'connecting' | 'live' | 'unavailable';
 const FRAMES = ['message', 'ready', 'phase', 'heartbeat'] as const;
 
 function parseEvent(data: unknown): PlayerEvent | undefined {
-  if (typeof data !== 'string') return undefined;
+  if (typeof data !== 'string') {
+    return undefined;
+  }
   try {
     return playerEventSchema.safeParse(JSON.parse(data)).data;
   } catch {
@@ -48,7 +50,9 @@ export function useStoryEvents({
   const denied = story.data?.kind === 'refused' || isOwnerRefusal(story.error);
 
   useEffect(() => {
-    if (denied) return;
+    if (denied) {
+      return;
+    }
     const source = new EventSource(
       `/api/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
     );
@@ -62,7 +66,9 @@ export function useStoryEvents({
     /** One revalidation per loss, however often the browser retries. */
     const lose = () => {
       accepted = false;
-      if (lost) return;
+      if (lost) {
+        return;
+      }
       lost = true;
       setState({ scope, connection: 'unavailable' });
       revalidate();
@@ -87,7 +93,9 @@ export function useStoryEvents({
       }
     };
 
-    for (const name of FRAMES) source.addEventListener(name, receive);
+    for (const name of FRAMES) {
+      source.addEventListener(name, receive);
+    }
     // A transport error says nothing about the session or the story.
     source.addEventListener('error', lose);
     return () => source.close();

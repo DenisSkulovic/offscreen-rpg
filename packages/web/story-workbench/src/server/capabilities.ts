@@ -25,8 +25,12 @@ export async function loadCanInspect({
     redirect: 'error',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  if (response.status === 404) return false;
-  if (response.status !== 200) throw new Error('Capabilities unavailable');
+  if (response.status === 404) {
+    return false;
+  }
+  if (response.status !== 200) {
+    throw new Error('Capabilities unavailable');
+  }
   const body = (await response.json()) as { inspect?: unknown } | null;
   return body?.inspect === true;
 }

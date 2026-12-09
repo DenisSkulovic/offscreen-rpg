@@ -91,8 +91,12 @@ export class ManagedProcess {
     });
     const deadline = Date.now() + READY_TIMEOUT_MS;
     while (Date.now() < deadline) {
-      if (spawnError || this.exited) break;
-      if (await this.spec.ready()) return;
+      if (spawnError || this.exited) {
+        break;
+      }
+      if (await this.spec.ready()) {
+        return;
+      }
       await pause(POLL_MS);
     }
     throw new Error(`${this.spec.name} did not become ready; see ${logPath}`);
@@ -101,14 +105,20 @@ export class ManagedProcess {
   /** Signals the process group and, for terminating signals, waits for the exit. */
   async kill(signal: NodeJS.Signals, graceMs = 30_000): Promise<void> {
     const child = this.child;
-    if (!child?.pid || this.exited) return;
+    if (!child?.pid || this.exited) {
+      return;
+    }
     const closed = new Promise<void>((done) =>
       child.once('exit', () => done()),
     );
     process.kill(-child.pid, signal);
-    if (signal === 'SIGSTOP' || signal === 'SIGCONT') return;
+    if (signal === 'SIGSTOP' || signal === 'SIGCONT') {
+      return;
+    }
     const timer = setTimeout(() => {
-      if (child.pid && !this.exited) process.kill(-child.pid, 'SIGKILL');
+      if (child.pid && !this.exited) {
+        process.kill(-child.pid, 'SIGKILL');
+      }
     }, graceMs);
     await closed;
     clearTimeout(timer);

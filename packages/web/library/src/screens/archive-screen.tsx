@@ -81,7 +81,9 @@ export function ArchiveScreen({
 
   // The address names the concrete publication, so a reload never moves to a newer one.
   useEffect(() => {
-    if (!publicationId) return;
+    if (!publicationId) {
+      return;
+    }
     const url = new URL(window.location.href);
     const next = {
       publication: publicationId,
@@ -89,8 +91,11 @@ export function ArchiveScreen({
       version: versionId,
     };
     for (const [key, value] of Object.entries(next)) {
-      if (value) url.searchParams.set(key, value);
-      else url.searchParams.delete(key);
+      if (value) {
+        url.searchParams.set(key, value);
+      } else {
+        url.searchParams.delete(key);
+      }
     }
     window.history.replaceState(window.history.state, '', url);
   }, [publicationId, documentId, versionId]);
@@ -102,7 +107,9 @@ export function ArchiveScreen({
   const showLatest = () => {
     select({});
     // A publication already resolved in this visit is read again.
-    if (!selection.publication) void latest.refetch();
+    if (!selection.publication) {
+      void latest.refetch();
+    }
   };
 
   const unavailable = [latest, documents, body, history].some((query) =>
