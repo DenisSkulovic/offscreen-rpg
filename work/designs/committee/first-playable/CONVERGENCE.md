@@ -8,6 +8,7 @@
 - **Reviews:** verdicts are evidence bound to the revisions they reviewed, kept in the [review record](reviews/2026-12-06-independent-review.md). Changes after those revisions are covered by the focused reviews listed there.
 
 Owner direction applied here, not re-asked:
+
 - D-1: separate initialization and opening missions; production auto-advances; development can pause.
 - D-1b / CF-11: sequential envelopes; combined affordability at Begin; initialization funds are released before the opening.
 - H-DUR-04: a fresh funded attempt only after a resolved failure and new consent.
@@ -36,20 +37,21 @@ genesis (no row, base 0)
 
 ### 1.1 Admission
 
-| Column | Rule |
-| --- | --- |
-| `purpose` | `initialization \| opening \| continuation \| prepared-opening` |
-| `base_sequence` | CHECK `(purpose in ('initialization','prepared-opening')) = (base_sequence = 0)` |
-| `opening_policy` | `continue \| hold`, non-null exactly for `initialization`. `hold` requires developer designation at launch ([DWB](../../open/story-workbench/E2-CANDIDATE.md)) |
-| `opening_block` | `NULL \| funding_unavailable \| consent_expired`, initialization only. Durable state meaning "foundation ready, opening not admitted" |
-| `chosen_option_ordinal` | non-null exactly for `continuation`: the offered intention chosen from the base publication |
-| `configuration_revision` | the Stories revision captured at admission |
+| Column                   | Rule                                                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `purpose`                | `initialization \| opening \| continuation \| prepared-opening`                                                                                                |
+| `base_sequence`          | CHECK `(purpose in ('initialization','prepared-opening')) = (base_sequence = 0)`                                                                               |
+| `opening_policy`         | `continue \| hold`, non-null exactly for `initialization`. `hold` requires developer designation at launch ([DWB](../../open/story-workbench/E2-CANDIDATE.md)) |
+| `opening_block`          | `NULL \| funding_unavailable \| consent_expired`, initialization only. Durable state meaning "foundation ready, opening not admitted"                          |
+| `chosen_option_ordinal`  | non-null exactly for `continuation`: the offered intention chosen from the base publication                                                                    |
+| `configuration_revision` | the Stories revision captured at admission                                                                                                                     |
 
 Base-kind integrity: an opening requires a `foundation` base and a continuation requires a `passage` base. This is checked in the admitting transaction under the story root lock. It is also enforced by a composite FK `(story_id, base_sequence, base_kind) → story_publication(story_id, sequence, kind)`; `base_kind` is NULL for base 0.
 
 ### 1.2 Attempt
 
 An attempt has:
+
 - `status`, which includes `held` for an unknown outcome that blocks the slot until resolved;
 - `sealed_digest`, `recovery_ref`, `started_at` and `terminal_at`;
 - the execution and finance columns owned by [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md).
@@ -125,11 +127,11 @@ Usage.financeTransaction(db, async (tx, fin) => {          Usage-owned: READ COM
 
 Each command runs the same steps 1–2 and the command-key lock (2b) on its operation id, then its receipt lookup, then the authority check, then its specific checks, then its operation envelope, then its admission or attempt, then the receipt:
 
-| Command | Route | Specific checks |
-| --- | --- | --- |
-| Decision | `PUT /api/stories/:id/decisions/:operationId` | `requireCurrentParticipant(play)`; `expectedPublicationId` is the playable head; `optionOrdinal` is one of its offered intentions; the base slot is free |
-| Opening start | `PUT /api/stories/:id/opening-start/:operationId` | the foundation is the head; the policy is `hold` or `opening_block` is set; the opening slot is free |
-| Retry | `PUT /api/stories/:id/retries/:operationId` | the predecessor is `failed_known`, with every DUR clearance predicate re-verified under lock. The new attempt goes on the same admission with the same capture, as a new Usage task with its own envelope under the new consent ([DUR §8](../../open/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry)); earlier expense stays settled and counted against the account and platform caps. Never automatic; `held` never qualifies |
+| Command       | Route                                             | Specific checks                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Decision      | `PUT /api/stories/:id/decisions/:operationId`     | `requireCurrentParticipant(play)`; `expectedPublicationId` is the playable head; `optionOrdinal` is one of its offered intentions; the base slot is free                                                                                                                                                                                                                                                                                                            |
+| Opening start | `PUT /api/stories/:id/opening-start/:operationId` | the foundation is the head; the policy is `hold` or `opening_block` is set; the opening slot is free                                                                                                                                                                                                                                                                                                                                                                |
+| Retry         | `PUT /api/stories/:id/retries/:operationId`       | the predecessor is `failed_known`, with every DUR clearance predicate re-verified under lock. The new attempt goes on the same admission with the same capture, as a new Usage task with its own envelope under the new consent ([DUR §8](../../open/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry)); earlier expense stays settled and counted against the account and platform caps. Never automatic; `held` never qualifies |
 
 Quotes come from `POST /api/stories/launch-quotes` (launch; it also mints the `launchId`) and `POST /api/stories/:id/quotes {purpose}` (decision, opening start, retry). The quote token is a server HMAC-signed `{v, actorId, commandKey, purpose, selectionDigest, phaseCaps, priceDigest, route, expiresAt}`. A prepared launch has no provider expense and no financial operation: its quote is signed with zero caps and a null `priceDigest` and `route`; every other quote has positive caps, a price digest and a route. It is bound to one command key; idempotency comes from the command receipt, not from the token, and no quote table is needed. It is distinct from Usage's physical wire quote.
 
@@ -161,6 +163,7 @@ Principle: **reference immutable owner state; record only what would otherwise b
 ### 3.2 `commitPublication` order
 
 This order resolves the three conflicting orders in the Wave V packets:
+
 - CHANGE L60–67 puts the edition before the attempt;
 - README L104 puts the attempt before the edition;
 - PD-14 puts the attempt after the edition, and steps 4–6 were missing.
@@ -179,16 +182,16 @@ The ratified lock order decides it: story root → member → collection roots �
 
 For generated work, a finance-first clearance read precedes step 1 (DUR). Publication makes no financial write.
 
-| Historical fact at publication *p* | Source of truth |
-| --- | --- |
-| Passage, supporting versions, edition | LIB immutable bodies and membership intervals; `story_publication_document` |
-| Lineage, base, admission, attempt, provenance | `story_publication`, admission, attempt |
-| Offered intentions and the choice made | `offered_intentions` on *p*; `chosen_option_ordinal` on the next admission |
-| Configuration that created *p* | admission `configuration_revision`. This is an immutable Stories revision, which in turn pins the profile revision, skill versions and reference editions |
-| Effective configuration at the boundary | `story_publication.effective_configuration_revision` (step 3) |
-| Documents at hand after *p* | `story_publication_at_hand(publication_id, ordinal, scope, document_id, version_id)`: at most 20 immutable rows. The latest publication's rows are the current set, and there is no mutable at-hand table |
-| Retained private drafts after *p* | `story_retained_draft(id, story_id, path, content_digest, created_at_sequence, released_at_sequence NULL)`, the body held once in `story_play_content`. A draft belongs to *p* when created ≤ *p* < released |
-| Intermediate working revisions | `story_play_working_revision(working_file_id, revision_seq, state, content_digest)`, the body held once in `story_play_content`, append-only and written in the same transaction as each working mutation. `working_file` points at its current revision |
+| Historical fact at publication _p_            | Source of truth                                                                                                                                                                                                                                          |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Passage, supporting versions, edition         | LIB immutable bodies and membership intervals; `story_publication_document`                                                                                                                                                                              |
+| Lineage, base, admission, attempt, provenance | `story_publication`, admission, attempt                                                                                                                                                                                                                  |
+| Offered intentions and the choice made        | `offered_intentions` on _p_; `chosen_option_ordinal` on the next admission                                                                                                                                                                               |
+| Configuration that created _p_                | admission `configuration_revision`. This is an immutable Stories revision, which in turn pins the profile revision, skill versions and reference editions                                                                                                |
+| Effective configuration at the boundary       | `story_publication.effective_configuration_revision` (step 3)                                                                                                                                                                                            |
+| Documents at hand after _p_                   | `story_publication_at_hand(publication_id, ordinal, scope, document_id, version_id)`: at most 20 immutable rows. The latest publication's rows are the current set, and there is no mutable at-hand table                                                |
+| Retained private drafts after _p_             | `story_retained_draft(id, story_id, path, content_digest, created_at_sequence, released_at_sequence NULL)`, the body held once in `story_play_content`. A draft belongs to _p_ when created ≤ _p_ < released                                             |
+| Intermediate working revisions                | `story_play_working_revision(working_file_id, revision_seq, state, content_digest)`, the body held once in `story_play_content`, append-only and written in the same transaction as each working mutation. `working_file` points at its current revision |
 
 ### 3.3 Drafts, working files and fork (owner direction OD-W6-4)
 
@@ -210,11 +213,11 @@ For generated work, a finance-first clearance read precedes step 1 (DUR). Public
 
 Paid-result recovery needs a durable per-step result and a per-effect receipt anyway. Making those two typed records complete gives the chronology for live progress ([LWP](../../open/agent-streaming/E2-CANDIDATE.md)) and inspection ([DWB](../../open/story-workbench/E2-CANDIDATE.md)), with no generic observation table.
 
-| Relation | Key / order | Content |
-| --- | --- | --- |
-| `story_play_step` | PK `(attempt_id, step_id, logical_attempt_id)`; `ordinal` from `attempt.next_event_ordinal` under the attempt lock; `turn_id`; `parent_effect_key` for research children | `status (reserved \| dispatched \| answer \| proposals \| refused \| failed \| unknown \| cancelled)`, where `reserved` is written in T1, `dispatched` in T2 before the permit is minted, and the final status in transaction B ([DUR §7.1](../../open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step)), `usage_attempt_id`, `input_manifest`, `result_digest`, token and expense summary copied from Usage observation ids, timestamps. `input_manifest` holds the ordered content digests of instructions, messages and exposed tools, plus route and options, labelled "normalized, not byte-exact wire" |
-| `story_play_tool_effect` | PK `(attempt_id, effect_key)`; `ordinal` | `tool_name`, `tool_version`, `input_digest`, `effective_input_digest`, `status`, `receipt_ref`, `served_observations` (`{scope, document_id, revision, range}`), `result_digest`, timestamps. `status` is one of `reserved \| not_invoked \| invoked \| ok \| recoverable \| denied \| failed \| unknown \| cancelled` |
-| `story_play_content` | PK `(story_id, digest)`; index `(story_id, base_digest)` | `media_type`, `byte_length`, `encoding (raw \| zstd \| zstd-delta)`, `base_digest` (same-story FK, NO ACTION; NULL for a full frame and for a tombstone), `depth`, `chain_bytes` (both upper bounds), `payload bytea` (NULL once erased), `erased_at`, `class (authoritative \| optional)`, where any authoritative reference sets `authoritative` (upgrade-only) and it is never downgraded. Physical encoding, chain policy and codec are [STOR-INV-1 §7.1](../../open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) with `@offscreen/text-versioning`: a delta's base is the previous working revision of the same file; content with no logical parent (model inputs and outputs, tool results, evidence, sealed passages) is a full zstd frame. A delta's base is at least as strong as the row (authoritative only on authoritative); an upgrade that leaves a delta on an optional base re-encodes the row as a full frame in the same transaction. Runtime `UPDATE` is granted only on the encoding columns, `payload`, `erased_at` and `class`; rows are otherwise insert-only. The story's single body store, shared by drafts, working revisions and evidence; deduplicated within a story, erased with the story, never referenced across stories |
+| Relation                 | Key / order                                                                                                                                                              | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `story_play_step`        | PK `(attempt_id, step_id, logical_attempt_id)`; `ordinal` from `attempt.next_event_ordinal` under the attempt lock; `turn_id`; `parent_effect_key` for research children | `status (reserved \| dispatched \| answer \| proposals \| refused \| failed \| unknown \| cancelled)`, where `reserved` is written in T1, `dispatched` in T2 before the permit is minted, and the final status in transaction B ([DUR §7.1](../../open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step)), `usage_attempt_id`, `input_manifest`, `result_digest`, token and expense summary copied from Usage observation ids, timestamps. `input_manifest` holds the ordered content digests of instructions, messages and exposed tools, plus route and options, labelled "normalized, not byte-exact wire"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `story_play_tool_effect` | PK `(attempt_id, effect_key)`; `ordinal`                                                                                                                                 | `tool_name`, `tool_version`, `input_digest`, `effective_input_digest`, `status`, `receipt_ref`, `served_observations` (`{scope, document_id, revision, range}`), `result_digest`, timestamps. `status` is one of `reserved \| not_invoked \| invoked \| ok \| recoverable \| denied \| failed \| unknown \| cancelled`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `story_play_content`     | PK `(story_id, digest)`; index `(story_id, base_digest)`                                                                                                                 | `media_type`, `byte_length`, `encoding (raw \| zstd \| zstd-delta)`, `base_digest` (same-story FK, NO ACTION; NULL for a full frame and for a tombstone), `depth`, `chain_bytes` (both upper bounds), `payload bytea` (NULL once erased), `erased_at`, `class (authoritative \| optional)`, where any authoritative reference sets `authoritative` (upgrade-only) and it is never downgraded. Physical encoding, chain policy and codec are [STOR-INV-1 §7.1](../../open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) with `@offscreen/text-versioning`: a delta's base is the previous working revision of the same file; content with no logical parent (model inputs and outputs, tool results, evidence, sealed passages) is a full zstd frame. A delta's base is at least as strong as the row (authoritative only on authoritative); an upgrade that leaves a delta on an optional base re-encodes the row as a full frame in the same transaction. Runtime `UPDATE` is granted only on the encoding columns, `payload`, `erased_at` and `class`; rows are otherwise insert-only. The story's single body store, shared by drafts, working revisions and evidence; deduplicated within a story, erased with the story, never referenced across stories |
 
 - The following are distinct recorded values, never inferred from one another:
   - reserved vs invoked;
@@ -231,28 +234,29 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 
 ### 4.2 Capture points
 
-| Fact | Captured by | When |
-| --- | --- | --- |
-| Model input supplied | generation step | before the send: optional content rows, then the `reserved` step row with `input_manifest` in T1 ([DUR §7.1](../../open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step)) |
-| Model output, usage | generation step | result bytes as an optional row first; promotion to authoritative, the step's `result_digest` and Usage settlement in one transaction B, with liveness checked under the shared scope lock (DUR §7.1) |
-| Tool input, result, served versions | tool step | in the same transaction as the working receipt |
-| Intermediate file revisions | working mutation | each committed mutation (§3.2) |
-| Seal, publication, selected changes | existing transactions | attempt `sealed_digest`, publication rows |
+| Fact                                | Captured by           | When                                                                                                                                                                                                  |
+| ----------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model input supplied                | generation step       | before the send: optional content rows, then the `reserved` step row with `input_manifest` in T1 ([DUR §7.1](../../open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step))                  |
+| Model output, usage                 | generation step       | result bytes as an optional row first; promotion to authoritative, the step's `result_digest` and Usage settlement in one transaction B, with liveness checked under the shared scope lock (DUR §7.1) |
+| Tool input, result, served versions | tool step             | in the same transaction as the working receipt                                                                                                                                                        |
+| Intermediate file revisions         | working mutation      | each committed mutation (§3.2)                                                                                                                                                                        |
+| Seal, publication, selected changes | existing transactions | attempt `sealed_digest`, publication rows                                                                                                                                                             |
 
 ### 4.3 Data classes and storage
 
-| Class | Store | Lifetime |
-| --- | --- | --- |
-| 1 Historical story checkpoints | §3 | story lifetime |
-| 2 Meaningful execution evidence | §4.1 and working revisions | story lifetime (owner direction OD-W6-5); optional-evidence limits only after measurement |
-| 3 Operational telemetry | OTel, logs, Temporal history (encrypted payloads, DUR) | operational policy; Temporal namespace retention; never product evidence |
-| 4 Delivery replay | none of its own: SSE replays class 2 rows by ordinal | while class 2 rows exist |
-| 5 Ephemeral preview | in-process handoff and Redis Pub/Sub | none |
+| Class                           | Store                                                  | Lifetime                                                                                  |
+| ------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| 1 Historical story checkpoints  | §3                                                     | story lifetime                                                                            |
+| 2 Meaningful execution evidence | §4.1 and working revisions                             | story lifetime (owner direction OD-W6-5); optional-evidence limits only after measurement |
+| 3 Operational telemetry         | OTel, logs, Temporal history (encrypted payloads, DUR) | operational policy; Temporal namespace retention; never product evidence                  |
+| 4 Delivery replay               | none of its own: SSE replays class 2 rows by ordinal   | while class 2 rows exist                                                                  |
+| 5 Ephemeral preview             | in-process handoff and Redis Pub/Sub                   | none                                                                                      |
 
 **Why PostgreSQL for classes 1–2** ([STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md), owner-ratified 2026-12-06):
+
 - Paid-result custody must commit in the same transaction as Usage settlement; encoding happens before the transaction and the insert inside it, so capture never fails for physical reasons.
 - Bounded zstd delta chains store revision history at 4–73× below its logical size, where full bodies compressed only 1.05–1.55×.
-- Story-scoped erasure is a bounded single transaction; whole-story deletion is one statement.
+- Story-scoped erasure of Story Play content is a bounded single transaction. Whole-story deletion is not provided by the current implementation: every Stories and Story Play foreign key is RESTRICT, and its authority and mechanism remain unresolved behind the player-data-lifecycle gate.
 
 The ratified growth route, if cold history ever dominates cost, moves sealed chains to immutable object-storage segments behind the same reader with no logical change ([STOR-INV-1 §7.2](../../open/library/STORAGE-INVESTIGATION.md#72-operating-limits-saturation-and-growth-initial-engineering-policy)).
 
@@ -271,6 +275,7 @@ The ratified growth route, if cold history ever dominates cost, moves sealed cha
 ## 5. Creative settings
 
 Product canon: [profiles and settings](../../../../docs/product/storyteller/profiles-and-settings.md) L7, L21–118.
+
 - The application supplies **no taste defaults**.
 - Profiles contribute **typed creative profile defaults**.
 - Precedence: application invariants > campaign permissions > applicable mechanical facts > explicit player overrides > profile (preset) defaults.
@@ -313,19 +318,20 @@ type CampaignPermissionsV1 = {
 
 ## 6. Developer POC scope: spoiler deferral
 
-| Owner | Excluded from the POC | Kept |
-| --- | --- | --- |
-| WVW-08 | `story_publication_document.disclosure` and its CHECK; `disclosure.ts` and its tests; the proposal `disclosure?` field; `showSpoilers`; the `{hidden:true}` archive shape | exact publication document identity and passage protection |
-| WVW-09 | `c.md` as spoiler (L17), the disclosure assertion (L36) | all other corpus assertions |
-| FSX / PLIB | spoiler preference, `show_spoilers` member column, reveal UX | the archive without reveal |
-| SCP | the `develop-corpus` spoiler-marking sentence | the rest of the skill |
-| CAM canon | records that CAM E2 §1b disclosure is deferred for the POC | its rule text as future intent |
+| Owner      | Excluded from the POC                                                                                                                                                     | Kept                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| WVW-08     | `story_publication_document.disclosure` and its CHECK; `disclosure.ts` and its tests; the proposal `disclosure?` field; `showSpoilers`; the `{hidden:true}` archive shape | exact publication document identity and passage protection |
+| WVW-09     | `c.md` as spoiler (L17), the disclosure assertion (L36)                                                                                                                   | all other corpus assertions                                |
+| FSX / PLIB | spoiler preference, `show_spoilers` member column, reveal UX                                                                                                              | the archive without reveal                                 |
+| SCP        | the `develop-corpus` spoiler-marking sentence                                                                                                                             | the rest of the skill                                      |
+| CAM canon  | records that CAM E2 §1b disclosure is deferred for the POC                                                                                                                | its rule text as future intent                             |
 
 The unfiltered archive is restricted to the development POC deployment and enforced by configuration that cannot be enabled in production ([PLIB §2.2](../../open/product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play)). Before any production archive activation, a later evolution adds a nullable class column and decides how unclassified POC history is treated.
 
 ## 7. Wave V provider-free construction boundary
 
 The provider-free part of §1–§4 is planned in the amended [WVW-07/08/09 packets](../../../changes/open/wave-v-writer/README.md#wave-vi-shared-contracts):
+
 - WVW-07 owns admission, working custody and content.
 - WVW-08 owns publication, the admission-to-publication FKs, drafts, at-hand and archive.
 - WVW-09 is the native joint proof.
@@ -338,17 +344,18 @@ The packets own the task-level detail. Their release does not wait for ratificat
 
 The owner approved these directions on 2026-12-06. They are direction approvals, not architecture ratification or construction authorization. Each is applied in its owning text.
 
-| ID | Direction | Owning text |
-| --- | --- | --- |
-| OD-W6-3 | Restricted, audited, read-only developer inspection of designated own test stories, in non-production only. Future production administration stays separately owned | [DWB](../../open/story-workbench/E2-CANDIDATE.md) |
-| OD-W6-4 | Retain released drafts and intermediate working revisions. Unmounting and releasing never erase historical content | §3.3 |
-| OD-W6-5 | Retain meaningful execution evidence for the story's lifetime. Optional-evidence capacity limits come from measurement | §4.4 |
-| OD-W6-6 | Genuine, labelled, operator-sponsored product allowances on individual users' Usage accounts, separate from internal diagnostic budgets. The accounting and entitlement contracts are design work | [DUR §10](../../open/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment) |
-| OD-W6-8a | Open-world invention is the visible default for original custom worlds, subject to explicit constraints | §5 |
-| OD-W6-8b | Surprise frequency, risk permissions and pace are deferred, with their intended semantics preserved | §5 |
-| OD-W6-9 | The starter catalogue, including the prepared experience, proceeds to independent editorial review | [SCP](../../open/starter-content/E2-CANDIDATE.md) |
+| ID       | Direction                                                                                                                                                                                         | Owning text                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| OD-W6-3  | Restricted, audited, read-only developer inspection of designated own test stories, in non-production only. Future production administration stays separately owned                               | [DWB](../../open/story-workbench/E2-CANDIDATE.md)                                                     |
+| OD-W6-4  | Retain released drafts and intermediate working revisions. Unmounting and releasing never erase historical content                                                                                | §3.3                                                                                                  |
+| OD-W6-5  | Retain meaningful execution evidence for the story's lifetime. Optional-evidence capacity limits come from measurement                                                                            | §4.4                                                                                                  |
+| OD-W6-6  | Genuine, labelled, operator-sponsored product allowances on individual users' Usage accounts, separate from internal diagnostic budgets. The accounting and entitlement contracts are design work | [DUR §10](../../open/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment) |
+| OD-W6-8a | Open-world invention is the visible default for original custom worlds, subject to explicit constraints                                                                                           | §5                                                                                                    |
+| OD-W6-8b | Surprise frequency, risk permissions and pace are deferred, with their intended semantics preserved                                                                                               | §5                                                                                                    |
+| OD-W6-9  | The starter catalogue, including the prepared experience, proceeds to independent editorial review                                                                                                | [SCP](../../open/starter-content/E2-CANDIDATE.md)                                                     |
 
 **Owner decision OD-W6-10.** A worker crash after a paid send but before the provider's response headers leaves no provider effect id. Under canon the reservation stays held. Usage also permits only one potentially sent physical attempt per lane (canon L31), so that attempt **blocks every new paid send on its lane, for every user**, until an operator settles it through `reconcile_attempt` with a unique matching generation id from the provider's activity record. Where no such id or affirmative nonexecution proof exists, canon leaves no release and the lane stays held indefinitely; funded activation requires a named operator runbook for that case ([DUR §7.2](../../open/durable-agent-execution/E2-CANDIDATE.md#72-failure-windows-and-the-usage-attempt-as-the-fence)). This is rare, because deploys drain gracefully and the effect id is recorded at the first response byte, but it is not prevented.
+
 - **A (current direction H-DUR-04):** the story's attempt stays `held` until the operator resolves it and any incident is acknowledged; then the ordinary retry is offered with new consent.
 - **B (preserved alternative):** the player may start a fresh funded attempt while the old reservation stays held and counted, under these conditions: the original execution has permanently lost authority to mutate or publish (`abandoned_held`, which never satisfies `failed_known` or publication clearance); every nonfinancial effect is resolved or fenced; the original liability stays fully counted; the fresh attempt needs new consent and available funds; a late transaction B or operator settlement is still accepted without resurrecting the abandoned execution. Eligibility is state-based, never a timer alone.
 - **Recommendation: no decision now; keep A.** While lanes are single-flight, a fresh attempt cannot dispatch until the lane is resolved, and resolving the lane (with incident acknowledgement) also resolves the attempt, after which A already offers the retry. B gives the player nothing while lanes are single-flight; it becomes meaningful once Usage selects per-lane concurrency (DUR §7.2). OD-W6-10 is therefore decided together with that Usage selection, before multi-user funded activation.
@@ -361,19 +368,19 @@ The owner approved these directions on 2026-12-06. They are direction approvals,
 
 All six candidates and these shared contracts have independent review verdicts of DEFENDED ([review record](reviews/2026-12-06-independent-review.md)): A (FSX, PLIB), B (DUR and shared execution), C (DWB, LWP, evidence) and D (SCP catalogue). The storage reconciliation passed a focused review. Counterpart reviews by Usage/Entitlements, Models/Agents and Storyteller/Stories/Collections, and a storage and security impact review, accepted with conditions on 2026-12-06; their corrections are applied in place at this revision. The owner ratified the set on 2026-12-06 at `7aa286d42` for design and canon promotion and construction planning; construction dispatch, implementation integration, paid calls, funded activation, Usage lane concurrency, OD-W6-10, fork and Collections withdrawal are outside that ratification.
 
-| Topic | Owner | Review | Remaining gates |
-| --- | --- | --- | --- |
-| Lifecycle, launch identity, T0, status recovery | this record §1–2 | A, B, Usage counterpart | DB-owner preconditions (§2.2); T0 lock-hold measurement (DUR §5); native proof 10.1–10.3 |
-| Historical checkpoint, body store, erasure | this record §3 | C, focused storage, impact | native proof 10.6; player-data-lifecycle authority for erasure; Collections withdrawal and fork copy owned by future Changes (§3.3) |
-| Evidence and retention | this record §4 | C, impact | measurement 10.7 (physical bytes by content class) |
-| Creative settings | this record §5 | A, D, Stories counterpart | Stories successor implemented at source scope ([W6-01](../../../changes/archive/2026-12/other/2026-12-07--w6-01-stories-successor/CHANGE.md)); Stories acceptance open |
-| Durable execution, funding, Temporal | [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md) | B, Usage, Models, Agents counterparts | **Usage lane concurrency** before multi-user funded activation, with OD-W6-10; effect-id wire proof; construction proof |
-| Live progress | [LWP](../../open/agent-streaming/E2-CANDIDATE.md) | C, Models counterpart, impact | exact-pin AI SDK proof before paid streaming; Redis ACL proof |
-| Developer workbench | [DWB](../../open/story-workbench/E2-CANDIDATE.md) | C, impact | none beyond proof (the security-canon exception is in this candidate) |
-| Browser journey, HTTP, session tag | [FSX](../../open/first-story-experience/E2-CANDIDATE.md) | A, impact | CF-8 canon reconciliation at ratification; browser proof |
-| Starter content and profiles | [SCP](../../open/starter-content/E2-CANDIDATE.md) | D, Storyteller counterpart | name-collision search; Storyteller conditions (SCP §8) |
-| Reference picker and archive | [PLIB](../../open/product-library/E2-CANDIDATE.md) | A, Collections counterpart | Collections exact read pair (WVW-08 T05a) and `listCollections`; native proof |
-| Wave V provider-free boundary | §7 | focused packet review | T05a focused review; owner acceptance and commission after WVW-10 joins |
+| Topic                                           | Owner                                                     | Review                                | Remaining gates                                                                                                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lifecycle, launch identity, T0, status recovery | this record §1–2                                          | A, B, Usage counterpart               | DB-owner preconditions (§2.2); T0 lock-hold measurement (DUR §5); native proof 10.1–10.3                                                                               |
+| Historical checkpoint, body store, erasure      | this record §3                                            | C, focused storage, impact            | native proof 10.6; player-data-lifecycle authority for erasure; Collections withdrawal and fork copy owned by future Changes (§3.3)                                    |
+| Evidence and retention                          | this record §4                                            | C, impact                             | measurement 10.7 (physical bytes by content class)                                                                                                                     |
+| Creative settings                               | this record §5                                            | A, D, Stories counterpart             | Stories successor implemented at source scope ([W6-01](../../../changes/archive/2026-12/other/2026-12-07--w6-01-stories-successor/CHANGE.md)); Stories acceptance open |
+| Durable execution, funding, Temporal            | [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md) | B, Usage, Models, Agents counterparts | **Usage lane concurrency** before multi-user funded activation, with OD-W6-10; effect-id wire proof; construction proof                                                |
+| Live progress                                   | [LWP](../../open/agent-streaming/E2-CANDIDATE.md)         | C, Models counterpart, impact         | exact-pin AI SDK proof before paid streaming; Redis ACL proof                                                                                                          |
+| Developer workbench                             | [DWB](../../open/story-workbench/E2-CANDIDATE.md)         | C, impact                             | none beyond proof (the security-canon exception is in this candidate)                                                                                                  |
+| Browser journey, HTTP, session tag              | [FSX](../../open/first-story-experience/E2-CANDIDATE.md)  | A, impact                             | CF-8 canon reconciliation at ratification; browser proof                                                                                                               |
+| Starter content and profiles                    | [SCP](../../open/starter-content/E2-CANDIDATE.md)         | D, Storyteller counterpart            | name-collision search; Storyteller conditions (SCP §8)                                                                                                                 |
+| Reference picker and archive                    | [PLIB](../../open/product-library/E2-CANDIDATE.md)        | A, Collections counterpart            | Collections exact read pair (WVW-08 T05a) and `listCollections`; native proof                                                                                          |
+| Wave V provider-free boundary                   | §7                                                        | focused packet review                 | T05a focused review; owner acceptance and commission after WVW-10 joins                                                                                                |
 
 Next: construction planning (W6 packets), dependency-gated on Wave V. OD-W6-10 is deferred to the Usage lane-concurrency selection. No construction is commissioned. Already authorized Wave V construction is unaffected.
 
@@ -384,7 +391,7 @@ Next: construction planning (W6 packets), dependency-gated on Wave V. OD-W6-10 i
 3. Concurrent decisions on the same base: one admission, and the loser pays nothing.
 4. A foundation proposal containing a passage is refused; an opening proposal without intentions is refused; a prepared opening publishes with no attempt or Usage operation.
 5. `commitPublication` replay after a lost acknowledgement returns the same publication.
-6. Historical `readPublication(p)` after a configuration save, at-hand eviction and draft release returns *p*'s exact state. Erase leaves an honest gap.
+6. Historical `readPublication(p)` after a configuration save, at-hand eviction and draft release returns _p_'s exact state. Erase leaves an honest gap.
 7. Evidence volume per step, attempt and story measured at scripted qualification.
 8. A 24,000-unit premise with NUL and non-BMP characters survives the launch → capture → writer context round trip.
 9. The DUR, LWP, DWB, FSX and PLIB candidates own their own proof lists.
@@ -393,11 +400,11 @@ Performed so far: read-only source inspection of the revisions named in the head
 
 ## 11. Author defense (not independent review)
 
-- *Is the typed step/effect record a disguised event store?* No. Both records are required for recovery anyway. The chronology adds one ordinal. Generic kind/payload rows are rejected.
-- *Why a separate Story Play command receipt when Stories has one?* Stories' receipt covers story content only. The launch commits to policy, consent, quote and settings, and a decision or retry has no Stories action at all. One receipt per command owner is the ordinary idempotency-key pattern.
-- *Does opening the envelope after the Stories writes break the finance-first rule?* No. The finance lock and actor/payer anchors are taken first. Stories creates new rows and share-locks resources. The envelope reads grant/policy afterwards, which matches the canonical class order. Native proof 10.1 is required before freeze.
-- *Does replacing `story_at_hand` change ratified behavior?* No. At-hand changes only at publication (R1-3). One immutable authority replaces a mutable table plus history that was missing.
-- *Weakest points:*
+- _Is the typed step/effect record a disguised event store?_ No. Both records are required for recovery anyway. The chronology adds one ordinal. Generic kind/payload rows are rejected.
+- _Why a separate Story Play command receipt when Stories has one?_ Stories' receipt covers story content only. The launch commits to policy, consent, quote and settings, and a decision or retry has no Stories action at all. One receipt per command owner is the ordinary idempotency-key pattern.
+- _Does opening the envelope after the Stories writes break the finance-first rule?_ No. The finance lock and actor/payer anchors are taken first. Stories creates new rows and share-locks resources. The envelope reads grant/policy afterwards, which matches the canonical class order. Native proof 10.1 is required before freeze.
+- _Does replacing `story_at_hand` change ratified behavior?_ No. At-hand changes only at publication (R1-3). One immutable authority replaces a mutable table plus history that was missing.
+- _Weakest points:_
   - funded throughput is bound by Usage's single-flight lane (one paid send per lane), then by the single global finance lock; both are measured and their growth routes are separate Usage selections (DUR §5, §7.2);
   - invention is enforced by instruction only;
   - payloads cross Temporal encrypted, with deliberate deviations from practice recorded in DUR §9.
