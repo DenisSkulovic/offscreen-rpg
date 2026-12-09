@@ -2,7 +2,7 @@
 
 **Standing:** in progress, 2026-12-09. Owner direction: strengthen the repository's mechanical enforcement of engineering conventions across all coding agents. This is a working design direction and continuation register, not a new Undertaking, full design defense, blanket construction commission, or replacement for the ratified MONO-D01 design. Existing compact Changes and their receipts retain execution and acceptance custody.
 
-**Source baseline:** `DenisSkulovic/offscreen-rpg`, integration branch `main` refreshed at `fae502b579e63354bceb5cd594820a24945c70d7` before DEV-07E-03 join; DEV-07E-03 activation publishes at `JOIN_SHA_PENDING`. Refresh published main and applicable instructions before resuming; local dirty paths and running workloads were not inspected for this closure.
+**Source baseline:** `DenisSkulovic/offscreen-rpg`, integration branch `main` refreshed at `fae502b579e63354bceb5cd594820a24945c70d7` before DEV-07E-03 join; DEV-07E-03 activation publishes at `c0c2d892d54c83c38cef92468b286000374cf573`. Refresh published main and applicable instructions before resuming; local dirty paths and running workloads were not inspected for this closure.
 
 ## 1. Owner intent
 
@@ -49,7 +49,7 @@ The DEV-01–19 labels below are the existing developer ecosystem working tracke
 | DEV-07E-02C1 | Story Play stream promise safety; candidate ACCEPT `66b30058d`, joined `b876ef149`; stream unit **28** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c1-story-play-stream-promise-safety/CHANGE.md) |
 | DEV-07E-02C2 | Story Play exhaustive state mappings; candidate ACCEPT `2de21b0d1`, joined `2c37a0ae0`; intent/reads-story/working unit **23** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c2-story-play-exhaustive-state-mappings/CHANGE.md) |
 | DEV-07E-02C3 | Story Play preview/read abort safety; candidate ACCEPT `a8fa5eec8`, joined `a4f421538`; witness files **74** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c3-story-play-preview-read-safety/CHANGE.md) |
-| DEV-07E-03 | Permanent five-rule type-aware ESLint on backend production `src/`; ChatGPT ACCEPT `dc97429a5`; M01 recovery `93126bd6e`; joined `JOIN_SHA_PENDING`; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md) |
+| DEV-07E-03 | Permanent five-rule type-aware ESLint on backend production `src/`; ChatGPT ACCEPT `dc97429a5`; M01 recovery `93126bd6e`; joined `c0c2d892d54c83c38cef92468b286000374cf573`; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md) |
 
 ### Native typed ESLint qualification and permanent activation
 
