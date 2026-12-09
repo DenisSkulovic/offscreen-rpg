@@ -46,7 +46,6 @@ export function runWriterTurn(
       turnId: admitted.turnId,
       mission: mission.mission,
       userInput: mission.direction,
-      scopeRef: `writer:${admitted.taskId}`,
       limits: writerTurnLimits(admitted.deadlineAt),
     },
     ports,

@@ -1,5 +1,6 @@
 // STO-Q1 and STO-Q2 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { eq, sql } from 'drizzle-orm';
@@ -40,12 +41,14 @@ import {
   storytellerProfileRevisionSkill,
   skillVersion,
 } from '../../src/db/tables.js';
-import {
-  persistPreparedSkill,
-  prepareSkill,
-} from '../../src/skills/publish.js';
+import { persistPreparedSkill } from '../../src/skills/persist.js';
+import { prepareSkill } from '../../src/skills/publish.js';
+import { canonicalDigest } from '../../src/canonical.js';
 import { loadBuiltinContent, release } from '../fixtures/builtin-content.js';
-import { loseCommitAcknowledgement } from '../fixtures/lost-commit-ack.js';
+import {
+  loseCommitAcknowledgement,
+  rollBackAtCommit,
+} from '../fixtures/lost-commit-ack.js';
 import { provision, type StorytellerFixture } from '../fixtures/postgres.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
@@ -829,7 +832,16 @@ const pending = async (promise: Promise<unknown>) => {
   );
 };
 
-test('R01 a membership removal in flight serializes with every profile read', async () => {
+/** The promise's value, or a rejection once `ms` passes, so a lock holder can still release. */
+const within = <T>(promise: Promise<T>, ms: number) =>
+  Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`still pending after ${ms} ms`)), ms),
+    ),
+  ]);
+
+test('R01 a membership removal in flight serializes with single-profile reads; the catalogue reads its committed snapshot', async () => {
   const p = await newProfile('u-own');
   await share('u-own', p.profileId, 'u-rdr', 'READER');
   assert.equal((await getProfile(db, 'u-rdr', p.profileId)).status, 'ok');
@@ -850,26 +862,52 @@ test('R01 a membership removal in flight serializes with every profile read', as
     await gate;
   });
   await holding;
-  const reads = [
-    getProfile(db, 'u-rdr', p.profileId),
-    listProfileHistory(db, 'u-rdr', p.profileId),
-    getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
-  ];
-  for (const read of reads) {
-    assert.equal(await pending(read), true);
+  const reads: Promise<unknown>[] = [];
+  try {
+    reads.push(
+      getProfile(db, 'u-rdr', p.profileId),
+      listProfileHistory(db, 'u-rdr', p.profileId),
+      getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
+    );
+    for (const read of reads) {
+      assert.equal(await pending(read), true);
+    }
+    // Catalogue snapshot: the uncommitted removal neither delays the page nor
+    // hides the entry authorized by the last committed state. Bounded, so a
+    // regression that blocks the page fails here instead of holding the lock.
+    const catalogue = listProfiles(db, 'u-rdr');
+    reads.push(catalogue);
+    const during = await within(catalogue, 5_000);
+    assert.ok(
+      'items' in during && during.items.some((item) => item.id === p.profileId),
+    );
+    release();
+    await removal;
+    assert.deepEqual(await Promise.all(reads.slice(0, 3)), [
+      { status: 'not-available' },
+      { status: 'not-available' },
+      { status: 'not-available' },
+    ]);
+  } finally {
+    release();
+    await removal.catch(() => undefined);
+    // Drain every started read, so none outlives the test on a pool connection.
+    await Promise.allSettled(reads);
   }
-  const listed = listProfiles(db, 'u-rdr');
-  assert.equal(await pending(listed), true);
-  release();
-  await removal;
-  assert.deepEqual(await Promise.all(reads), [
-    { status: 'not-available' },
-    { status: 'not-available' },
-    { status: 'not-available' },
-  ]);
-  const page = await listed;
+  // After the commit a fresh page excludes it, and selection checks current state.
+  const committed = await listProfiles(db, 'u-rdr');
   assert.ok(
-    'items' in page && !page.items.some((item) => item.id === p.profileId),
+    'items' in committed &&
+      !committed.items.some((item) => item.id === p.profileId),
+  );
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      requireSelectableProfileInTransaction(tx, 'u-rdr', {
+        profileId: p.profileId,
+        revisionId: p.revisionId,
+      }),
+    ),
+    { status: 'not-available' },
   );
 });
 
@@ -1000,24 +1038,29 @@ test('visibility: enabling serializes with a concurrent save and never exposes a
     await gate;
   });
   await holding;
-  const save = saveProfile(db, {
-    actorId: 'u-vser',
-    profileId: p.profileId,
-    requestKey: key(),
-    expectedRevisionId: p.revisionId,
-    content: content('Unseen.'),
-  });
-  assert.equal(await pending(save), true);
-  const visibility = setProfileVisibility(db, {
-    actorId: 'u-vser',
-    profileId: p.profileId,
-    requestKey: key(),
-    isPublic: true,
-    expectedRevisionId: p.revisionId,
-  });
-  assert.equal(await pending(visibility), true);
-  release();
-  await hold;
+  let save: Promise<MutationResult> | undefined;
+  let visibility: Promise<MutationResult> | undefined;
+  try {
+    save = saveProfile(db, {
+      actorId: 'u-vser',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      content: content('Unseen.'),
+    });
+    assert.equal(await pending(save), true);
+    visibility = setProfileVisibility(db, {
+      actorId: 'u-vser',
+      profileId: p.profileId,
+      requestKey: key(),
+      isPublic: true,
+      expectedRevisionId: p.revisionId,
+    });
+    assert.equal(await pending(visibility), true);
+  } finally {
+    release();
+    await hold;
+  }
   const saved = revisionOf(await save);
   assert.deepEqual(await visibility, {
     status: 'stale-revision',
@@ -1323,7 +1366,7 @@ test('G02 sequences: no-op release keeps the revision, a defaults change appends
   const one = await publish(novelist);
   assert.equal(await isArchived(one.profileId), false);
   assert.equal(
-    (await setBuiltinAvailability(db, 'op-g02', 'novelist', true)).status,
+    (await setBuiltinAvailability(db, 'novelist', true)).status,
     'ok',
   );
 
@@ -1480,9 +1523,14 @@ test('G02 unknown acknowledgement: a connection killed after COMMIT resolves by 
     publisher,
     'insert into "storyteller_builtin_release"',
   );
-  assert.deepEqual(await publishBuiltinProfile(publisher, operator, novelist), {
-    status: 'unknown',
-  });
+  const lost = await publishBuiltinProfile(publisher, operator, novelist);
+  assert.equal(lost.status, 'unknown', JSON.stringify(lost));
+  assert.equal(
+    lost.status === 'unknown' &&
+      lost.failure.operation === 'profile' &&
+      lost.failure.phase,
+    'commit',
+  );
   const pid = hook.killedPid();
   assert.ok(pid, 'the release COMMIT was never intercepted');
   // The backend leaves only after it has handled what it was sent.
@@ -1511,6 +1559,282 @@ test('G02 unknown acknowledgement: a connection killed after COMMIT resolves by 
   assert.equal(counts.releases, 1);
 });
 
+/* ---------- STO-PUB-01: prepared integrity, truthful outcomes, archive and restore ---------- */
+
+const zeroCounts = {
+  roots: 0,
+  revisions: 0,
+  links: 0,
+  releases: 0,
+  members: 0,
+  skills: 0,
+  blobs: 0,
+};
+
+async function preparedFrom(files: Record<string, string>, name: string) {
+  const prepared = await prepareSkill(memorySource(files), name);
+  assert.equal(prepared.status, 'prepared');
+  if (prepared.status !== 'prepared') {
+    throw new Error('unreachable');
+  }
+  return prepared.skill;
+}
+
+test('publication integrity: a body or skill set that does not match the manifest is refused before any write', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  const [first, ...others] = novelist.skills;
+  const extra = await preparedFrom(
+    { 'extra/SKILL.md': skillMd('extra') },
+    'extra',
+  );
+  const altered = await preparedFrom(
+    { [`${first!.name}/SKILL.md`]: skillMd(first!.name, 'Different.\n') },
+    first!.name,
+  );
+  const cases: [string, PreparedBuiltinProfile, string][] = [
+    [
+      'valid other body',
+      { ...novelist, body: `${novelist.body}More.\n` },
+      'body-mismatch',
+    ],
+    ['missing skill', { ...novelist, skills: others }, 'skill-mismatch'],
+    [
+      'extra skill',
+      { ...novelist, skills: [...novelist.skills, extra] },
+      'skill-mismatch',
+    ],
+    [
+      'duplicate skill',
+      { ...novelist, skills: [first!, first!, ...others.slice(1)] },
+      'skill-mismatch',
+    ],
+    [
+      'other tree, same name',
+      { ...novelist, skills: [altered, ...others] },
+      'skill-mismatch',
+    ],
+    [
+      'empty skill set',
+      {
+        ...novelist,
+        manifest: { ...novelist.manifest, skills: [] },
+        skills: [],
+      },
+      'invalid-manifest',
+    ],
+    [
+      'duplicate manifest skill name',
+      {
+        ...novelist,
+        manifest: {
+          ...novelist.manifest,
+          skills: [novelist.manifest.skills[0]!, ...novelist.manifest.skills],
+        },
+      },
+      'invalid-manifest',
+    ],
+  ];
+  for (const [label, prepared, code] of cases) {
+    assert.deepEqual(
+      await publishBuiltinProfile(db, operator, prepared),
+      { status: 'refused', code },
+      label,
+    );
+  }
+  // Refused before any skill is stored, so nothing at all was written.
+  assert.deepEqual(await rowCounts(), zeroCounts);
+});
+
+test('skill integrity: a wrong tree digest or bytes that are not the tree are refused with nothing stored', async () => {
+  await emptyStoryteller();
+  const skill = await preparedFrom(
+    {
+      'tidy/SKILL.md': skillMd('tidy'),
+      'tidy/references/note.md': '# Note\nkept.\n',
+    },
+    'tidy',
+  );
+  const refused = { status: 'refused', code: 'integrity-mismatch' };
+  const extraBlob = (content: string) => ({
+    hash: createHash('sha256').update(content, 'utf8').digest('hex'),
+    content,
+    size: Buffer.byteLength(content, 'utf8'),
+    createdAt: new Date(),
+  });
+  // A declared size that is not the UTF-8 length, consistent everywhere else.
+  const [path, entry] = Object.entries(skill.tree.entries)[0]!;
+  const resizedTree = {
+    ...skill.tree,
+    entries: {
+      ...skill.tree.entries,
+      [path]: { ...entry, size: entry.size + 1 },
+    },
+  };
+  for (const bad of [
+    { ...skill, digest: '0'.repeat(64) },
+    { ...skill, blobs: [...skill.blobs, skill.blobs[0]!] },
+    { ...skill, blobs: [...skill.blobs, extraBlob('# Unreferenced\n')] },
+    {
+      ...skill,
+      tree: resizedTree,
+      digest: canonicalDigest(resizedTree),
+      blobs: skill.blobs.map((blob) =>
+        blob.hash === entry.blobHash ? { ...blob, size: entry.size + 1 } : blob,
+      ),
+    },
+    { ...skill, blobs: skill.blobs.slice(1) },
+    {
+      ...skill,
+      blobs: skill.blobs.map((blob, index) =>
+        index === 0 ? { ...blob, content: `${blob.content}x` } : blob,
+      ),
+    },
+  ]) {
+    assert.deepEqual(await persistPreparedSkill(db, bad), refused);
+  }
+  assert.deepEqual(await rowCounts(), zeroCounts);
+});
+
+test('skill integrity: a corrupted stored blob reused by a different new tree refuses, records no version and stays unrewritten', async () => {
+  await emptyStoryteller();
+  const shared = '# Shared\nthe same bytes in two skills.\n';
+  const alpha = await preparedFrom(
+    {
+      'alpha/SKILL.md': skillMd('alpha'),
+      'alpha/references/shared.md': shared,
+    },
+    'alpha',
+  );
+  assert.equal((await persistPreparedSkill(db, alpha)).status, 'published');
+  const blobHash = alpha.tree.entries['references/shared.md']!.blobHash;
+  const corrupt = 'admin-tampered-shared\n';
+  await asAdmin((admin) =>
+    admin.query(`update skill_blob set content = $1 where hash = $2`, [
+      corrupt,
+      blobHash,
+    ]),
+  );
+  const beta = await preparedFrom(
+    {
+      'beta/SKILL.md': skillMd('beta'),
+      'beta/references/shared.md': shared,
+    },
+    'beta',
+  );
+  assert.equal(beta.tree.entries['references/shared.md']!.blobHash, blobHash);
+  const counts = await rowCounts();
+  assert.deepEqual(await persistPreparedSkill(db, beta), {
+    status: 'refused',
+    code: 'integrity-mismatch',
+  });
+  // beta's own new blob (its SKILL.md) is rolled back with the refusal.
+  assert.deepEqual(await rowCounts(), counts);
+  const versions = await db
+    .select()
+    .from(skillVersion)
+    .where(eq(skillVersion.name, 'beta'));
+  assert.equal(versions.length, 0);
+  const blob = await db.execute<{ content: string }>(
+    sql`select content from skill_blob where hash = ${blobHash}`,
+  );
+  assert.equal(blob.rows[0]?.content, corrupt);
+});
+
+test('publication outcome: a failure inside the profile transaction is definitive nonpublication with its SQLSTATE', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  const publisher = fx.connectRuntime();
+  const holder = new Client({ connectionString: adminDbUrl });
+  await holder.connect();
+  let attempt: ReturnType<typeof publishBuiltinProfile> | undefined;
+  try {
+    await holder.query('begin');
+    await holder.query(
+      'lock table storyteller_builtin_release in access exclusive mode',
+    );
+    attempt = publishBuiltinProfile(publisher, operator, novelist);
+    // Terminate the publisher's backend while it waits inside its transaction.
+    await asAdmin(async (admin) => {
+      const deadline = Date.now() + 5000;
+      for (;;) {
+        const { rows } = await admin.query<{ pid: number }>(
+          `select pid from pg_locks where not granted
+             and relation = 'storyteller_builtin_release'::regclass`,
+        );
+        if (rows[0]) {
+          await admin.query('select pg_terminate_backend($1)', [rows[0].pid]);
+          return;
+        }
+        assert.ok(Date.now() < deadline, 'publisher never waited on the lock');
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    });
+    assert.deepEqual(await within(attempt, 5_000), {
+      status: 'not-published',
+      failure: {
+        operation: 'profile',
+        phase: 'before-commit',
+        sqlstate: '57P01',
+      },
+    });
+  } finally {
+    await holder.query('rollback').catch(() => undefined);
+    await holder.end();
+    await attempt?.catch(() => undefined);
+  }
+  const counts = await rowCounts();
+  assert.deepEqual(
+    [counts.roots, counts.revisions, counts.releases],
+    [0, 0, 0],
+  );
+  // The stored skills are inert residue; the next run publishes normally.
+  assert.equal((await publish(novelist)).status, 'published');
+});
+
+test('publication outcome: a COMMIT answered by ROLLBACK is definitive nonpublication', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  const publisher = fx.connectRuntime();
+  rollBackAtCommit(publisher, 'insert into "storyteller_builtin_release"');
+  assert.deepEqual(await publishBuiltinProfile(publisher, operator, novelist), {
+    status: 'not-published',
+    failure: { operation: 'profile', phase: 'rolled-back' },
+  });
+  assert.equal(await readRelease(db, 'novelist', 1), undefined);
+  const counts = await rowCounts();
+  assert.deepEqual(
+    [counts.roots, counts.revisions, counts.releases],
+    [0, 0, 0],
+  );
+  assert.equal((await publish(novelist)).status, 'published');
+});
+
+test('built-in archive and restore change only the root flag; repeating the current state is a no-op', async () => {
+  await emptyStoryteller();
+  const published = await publish(await builtin('novelist'));
+  const counts = await rowCounts();
+  const set = (archived: boolean) =>
+    setBuiltinAvailability(db, 'novelist', archived);
+  const ok = (archived: boolean, changed: boolean) => ({
+    status: 'ok',
+    profileId: published.profileId,
+    archived,
+    changed,
+  });
+  assert.deepEqual(await set(true), ok(true, true));
+  assert.equal(await isArchived(published.profileId), true);
+  assert.deepEqual(await set(true), ok(true, false));
+  assert.deepEqual(await set(false), ok(false, true));
+  assert.equal(await isArchived(published.profileId), false);
+  assert.deepEqual(await set(false), ok(false, false));
+  assert.deepEqual(await rowCounts(), counts);
+  assert.deepEqual(await setBuiltinAvailability(db, 'ghost', true), {
+    status: 'refused',
+    code: 'not-found',
+  });
+});
+
 test('G02 selection and default: an archived novelist is unavailable and unlisted; another built-in pin stays selectable', async () => {
   await emptyStoryteller();
   const pins = new Map<string, ProfilePin>();
@@ -1521,7 +1845,7 @@ test('G02 selection and default: an archived novelist is unavailable and unliste
   assert.ok(available.status === 'available');
   assert.deepEqual(available.pin, pins.get('novelist'));
 
-  await setBuiltinAvailability(db, 'op-g02', 'novelist', true);
+  await setBuiltinAvailability(db, 'novelist', true);
   assert.deepEqual(await defaultProfile(db), { status: 'unavailable' });
   const observer = pins.get('observer')!;
   assert.deepEqual(await acquire('stranger', observer), {
@@ -1603,7 +1927,7 @@ test('G02 resolver: exact pair only, regardless of archive state', async () => {
     );
   };
   await check();
-  await setBuiltinAvailability(db, 'op-g02', 'observer', true);
+  await setBuiltinAvailability(db, 'observer', true);
   await check();
 });
 
@@ -1709,4 +2033,204 @@ test('G02 privileges: the runtime role cannot update or delete a built-in releas
     );
   }
   assert.equal((await rowCounts()).releases, 1);
+});
+
+/* ---------- STO-CAT-01: catalogue snapshot, archived discovery, cursors ---------- */
+
+async function catalogue(
+  actorId: string,
+  status: 'active' | 'archived' = 'active',
+) {
+  const page = await listProfiles(db, actorId, { status });
+  assert.ok('items' in page);
+  return page.items;
+}
+
+const archive = async (owner: string, profileId: string) =>
+  applied(
+    await setProfileAvailability(db, {
+      actorId: owner,
+      profileId,
+      requestKey: key(),
+      isArchived: true,
+    }),
+  );
+
+test('catalogue: archived mode lists only archived custom profiles the actor owns or co-owns', async () => {
+  await emptyStoryteller();
+  await publish(await builtin('novelist'));
+  await setBuiltinAvailability(db, 'novelist', true);
+
+  const shared = await newProfile('c-own', 'Shared one.');
+  const sharedHead = revisionOf(
+    await saveProfile(db, {
+      actorId: 'c-own',
+      profileId: shared.profileId,
+      requestKey: key(),
+      expectedRevisionId: shared.revisionId,
+      content: content('Shared two.'),
+    }),
+  );
+  await share('c-own', shared.profileId, 'c-co', 'OWNER');
+  await share('c-own', shared.profileId, 'c-ed', 'EDITOR');
+  await share('c-own', shared.profileId, 'c-rd', 'READER');
+  await archive('c-own', shared.profileId);
+
+  const pub = await newProfile('c-pub');
+  await share('c-pub', pub.profileId, 'c-ed', 'EDITOR');
+  applied(
+    await setProfileVisibility(db, {
+      actorId: 'c-pub',
+      profileId: pub.profileId,
+      requestKey: key(),
+      isPublic: true,
+      expectedRevisionId: pub.revisionId,
+    }),
+  );
+  await archive('c-pub', pub.profileId);
+  const live = await newProfile('c-own');
+
+  const ids = async (actor: string, status: 'active' | 'archived') =>
+    (await catalogue(actor, status)).map((item) => item.id);
+  assert.deepEqual(await ids('c-own', 'archived'), [shared.profileId]);
+  assert.deepEqual(await ids('c-co', 'archived'), [shared.profileId]);
+  assert.deepEqual(await ids('c-pub', 'archived'), [pub.profileId]);
+  for (const actor of ['c-ed', 'c-rd', 'c-x']) {
+    assert.deepEqual(await ids(actor, 'archived'), [], actor);
+  }
+  // Active mode excludes every archived profile, built-in included.
+  assert.deepEqual(await ids('c-own', 'active'), [live.profileId]);
+  for (const actor of ['c-ed', 'c-rd', 'c-x']) {
+    assert.deepEqual(await ids(actor, 'active'), [], actor);
+  }
+  // Exact head metadata and archive state for a management view.
+  const [entry] = await catalogue('c-co', 'archived');
+  assert.deepEqual(entry, {
+    id: shared.profileId,
+    kind: 'custom',
+    role: 'OWNER',
+    isPublic: false,
+    isArchived: true,
+    headRevisionId: sharedHead,
+    headRevision: 2,
+    name: 'Dry wit',
+    description: 'A test profile',
+  });
+});
+
+test('catalogue: private entries are filtered before pagination; equal timestamps page by id with microsecond cursors', async () => {
+  await emptyStoryteller();
+  const mine: string[] = [];
+  for (let n = 0; n < 5; n += 1) {
+    mine.push((await newProfile('c-pg')).profileId);
+    await newProfile('c-other');
+  }
+  await asAdmin((admin) =>
+    admin.query(
+      `update storyteller_profile set created_at = '2026-12-09 10:00:00.123456+00'`,
+    ),
+  );
+  const walk = async (
+    list: (cursor?: string) => Promise<{ ids: string[]; nextCursor?: string }>,
+  ) => {
+    const seen: string[] = [];
+    const cursors: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list(cursor);
+      assert.ok(page.ids.length <= 2);
+      seen.push(...page.ids);
+      cursor = page.nextCursor;
+      if (cursor !== undefined) {
+        cursors.push(cursor);
+      }
+    } while (cursor !== undefined);
+    return { seen, cursors };
+  };
+  const sorted = [...mine].sort();
+  const listed = await walk(async (cursor) => {
+    const page = await listProfiles(db, 'c-pg', {
+      limit: 2,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    assert.ok('items' in page);
+    return {
+      ids: page.items.map((item) => item.id),
+      ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
+    };
+  });
+  assert.deepEqual(listed.seen, sorted);
+  const selectable = await walk(async (cursor) => {
+    const page = await listSelectableProfiles(db, 'c-pg', {
+      limit: 2,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    assert.ok('items' in page);
+    return {
+      ids: page.items.map((item) => item.profileId),
+      ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
+    };
+  });
+  assert.deepEqual(selectable.seen, sorted);
+  // The cursor keeps PostgreSQL's exact text, microseconds included.
+  const [first] = listed.cursors;
+  assert.ok(first);
+  assert.deepEqual(
+    JSON.parse(Buffer.from(first, 'base64url').toString('utf8')),
+    ['2026-12-09 10:00:00.123456+00', sorted[1]],
+  );
+});
+
+test('catalogue and history cursors and page sizes are validated before SQL', async () => {
+  const b64 = (text: string) => Buffer.from(text).toString('base64url');
+  const id = '00000000-0000-4000-8000-000000000001';
+  const valid = b64(JSON.stringify(['2026-12-09 10:00:00.5+05:30', id]));
+  for (const list of [listProfiles, listSelectableProfiles]) {
+    const ok = await list(db, 'c-cur', { cursor: valid });
+    assert.ok('items' in ok);
+    for (const bad of [
+      '',
+      '!!',
+      'A'.repeat(513),
+      `${valid}=`,
+      b64('x'),
+      b64('{}'),
+      b64(JSON.stringify(['2026-12-09 10:00:00+00'])),
+      b64(JSON.stringify(['2026-12-09 10:00:00+00', id, 'x'])),
+      b64(`[ "2026-12-09 10:00:00+00", "${id}" ]`),
+      b64(JSON.stringify(['2026-13-01 10:00:00+00', id])),
+      b64(JSON.stringify(['2026-02-30 10:00:00+00', id])),
+      b64(JSON.stringify(['2026-12-09 24:00:00+00', id])),
+      b64(JSON.stringify(['2026-12-09T10:00:00.000Z', id])),
+      b64(JSON.stringify(['2026-12-09 10:00:00.1234567+00', id])),
+      b64(JSON.stringify(['2026-12-09 10:00:00+00', 'not-a-uuid'])),
+      b64(JSON.stringify([1, id])),
+      b64(`\uFEFF${JSON.stringify(['2026-12-09 10:00:00+00', id])}`),
+    ]) {
+      assert.deepEqual(
+        await list(db, 'c-cur', { cursor: bad }),
+        { status: 'invalid-cursor' },
+        bad.slice(0, 40),
+      );
+    }
+    for (const limit of [0, 51, 2.5, -1]) {
+      await assert.rejects(list(db, 'c-cur', { limit }), String(limit));
+    }
+  }
+  // History: canonical decimal of a positive integer, at most 14 characters.
+  const p = await newProfile('c-hist');
+  const history = (cursor: string) =>
+    listProfileHistory(db, 'c-hist', p.profileId, { cursor });
+  assert.equal((await history(b64('2'))).status, 'ok');
+  for (const bad of [
+    'MR',
+    'MQ==',
+    b64('01'),
+    b64(' 1'),
+    b64('\uFEFF1'),
+    'A'.repeat(15),
+  ]) {
+    assert.deepEqual(await history(bad), { status: 'invalid-cursor' }, bad);
+  }
+  assert.equal(b64('2147483647').length, 14);
 });

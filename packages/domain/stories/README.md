@@ -9,21 +9,46 @@ with frozen collection references, and idempotency receipts.
 - `./db` exports the Drizzle tables (`src/db/tables.ts`). Cross-package foreign
   keys use only the public `./db` exports of `@offscreen/document-collections`
   and `@offscreen/storyteller`.
-- The root exports the operations (`createStory`, `saveConfiguration`, participant checks) and
-  `listMemberStories`, the member-scoped keyset list.
-- `./schemas` exports the browser-safe list request and response shapes (Zod only).
+- The root exports the server operations (`createStory`, `createStoryInTransaction`,
+  `saveConfiguration`, `setCapabilities`, `removeMember`, `readCaptureForAdmission`,
+  `listMemberStories`), the participant checks and `lockStoryRoot`, the
+  `AuthorityDenied` and `StoryCreationRefused` refusals, and their input, capture and
+  result types.
+- `./schemas` exports the browser-safe definitions (Zod only): story limits, the
+  creative-settings input schema, limits, invention options and presets, and the list
+  request and response shapes. Server code imports these from `./schemas` too.
 
 ## How the requirements are realized
 
 - **Identity.** The story id is a UUIDv5-style SHA-256 of a domain label, the
   actor and the client key. The managed collection's creation key is derived the
-  same way under its own label, so a client cannot occupy it.
+  same way under its own label, which keeps it apart from the story id and from
+  ordinary collection operation ids by accident. The derivation is public, so this
+  is domain separation, not a namespace a client cannot reach.
 - **Creation.** A savepoint covers every provisional write; a refusal after one
   throws `StoryCreationRefused`. Concurrent identical creations serialize on the
   managed collection's unique creation key, and the loser replays.
 - **Revisions.** `story.current_configuration_revision` has no foreign key (the
   story row precedes its first configuration in one transaction); it is read and
   advanced under the story root lock. A save is a compare-and-set on it.
+- **Save transaction.** `saveConfiguration` validates, builds the intent and runs
+  `appendRevision` in one native transaction (no savepoint). Refusals decided
+  before the first write return. The two that can come after it throw the private
+  `SaveRefused` and are returned outside the transaction, which rolls back
+  everything:
+  - an unadoptable source after earlier references were pinned (`not-available`).
+    Adoption's `collection_indexed_edition` pin and search-index writes never
+    outlive a refused save.
+  - a receipt key taken by a concurrent save of the same actor and key on another
+    story (`operation-conflict`). The two stories' root locks do not serialize
+    the two saves, so the unique receipt key does.
+
+  Every other failure propagates unchanged. Before STORIES-01 the first refusal
+  committed its pin and index rows, and the second threw `save-configuration
+  receipt lost its key`. The two "4 concurrent saves of one actor and key" and "4
+  a save whose second source is unavailable" cases in
+  [`stories.integration.ts`](test/integration/stories.integration.ts) fail on
+  that implementation and pass now.
 - **Origin.** Stored as all-or-none template or prepared trios on revision 1,
   enforced by CHECKs; `readCaptureForAdmission` reads revision 1 for it.
 - **Aliases.** Slugified from the edition title when the reference is admitted,
@@ -53,7 +78,7 @@ with frozen collection references, and idempotency receipts.
 | Check a current participant | [`participant.ts`](src/participant.ts) |
 | Save a configuration revision | [`configuration/save-configuration.ts`](src/configuration/save-configuration.ts) |
 | Collection references and aliases | [`configuration/references.ts`](src/configuration/references.ts), [`configuration/alias.ts`](src/configuration/alias.ts) |
-| Creative settings | [`configuration/creative-settings.ts`](src/configuration/creative-settings.ts) |
+| Creative settings: stored shape, validation, initial settings, effective resolution | [`configuration/creative-settings.ts`](src/configuration/creative-settings.ts); the browser-safe input schema and options in [`schemas.ts`](src/schemas.ts) |
 | Configuration capture for Play admission | [`configuration/capture.ts`](src/configuration/capture.ts) |
 | List a member's stories | [`stories/list.ts`](src/stories/list.ts) |
 | Tables and public exports | [`db/tables.ts`](src/db/tables.ts), [`index.ts`](src/index.ts), [`schemas.ts`](src/schemas.ts) |
@@ -72,12 +97,13 @@ with frozen collection references, and idempotency receipts.
 - **Participation read outside Stories.** Story Play's home read
   (`reads/home.ts`) joins `story_member` and filters `can_read` itself instead of
   calling a Stories check.
-- **Cross-story key reuse (hypothesis, source-derived, not tested).** Two
-  concurrent saves by one actor under the same client key on two different
-  stories do not share a story lock. The loser's receipt insert finds the key
-  taken and throws (`save-configuration receipt lost its key`), so the save rolls
-  back as an unexpected failure instead of returning `operation-conflict`. A
-  retry then returns `operation-conflict`. Nothing partial is committed.
+- **Managed collection namespace lead.** The managed collection's creation key
+  is derived publicly from the actor and the client key, and it shares the
+  actor's ordinary collection creation namespace `(creator, operationId)`. An
+  actor who computes it can create an ordinary collection under that id first;
+  story creation with that key is then refused as `operation-conflict`, because
+  the stored creation digest differs. This is a lead for an identity and
+  namespace investigation, not a selected objective.
 - **List performance lead.** `story_member_user_id_story_id_idx` does not match
   the list order `(created_at, story_id)` within a user, so each page sorts all
   of the actor's memberships. This is a lead for when a workload exists, not a

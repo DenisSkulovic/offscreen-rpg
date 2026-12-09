@@ -96,16 +96,13 @@
   },
   "packages/ai/agents/src/context/message-window.ts": {
     "complexity": {
-      "count": 4
-    },
-    "max-depth": {
-      "count": 7
+      "count": 3
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/ai/agents/src/tools/local-tool.ts": {
@@ -350,7 +347,7 @@
       "count": 2
     },
     "max-params": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/commerce/usage/src/money.ts": {
@@ -366,7 +363,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "max-params": {
       "count": 7
@@ -420,11 +417,6 @@
       "count": 2
     }
   },
-  "packages/domain/content-packages/src/rules/import.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/domain/content-packages/src/shared/source-files.ts": {
     "complexity": {
       "count": 1
@@ -433,31 +425,7 @@
       "count": 1
     }
   },
-  "packages/domain/content-packages/src/start/import.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/content-packages/src/start/schema.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/domain/content-packages/src/starter-release/read.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/content-packages/src/world/import.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -472,7 +440,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/domain/stories/src/configuration/write-configuration.ts": {
@@ -491,9 +459,6 @@
     }
   },
   "packages/domain/stories/src/stories/create-story.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 2
     }
@@ -1067,14 +1032,6 @@
       "count": 2
     }
   },
-  "packages/domain/storyteller/src/builtins/publish.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "packages/domain/storyteller/src/db/tables.ts": {
     "max-lines": {
       "count": 1
@@ -1088,14 +1045,6 @@
   "packages/domain/storyteller/src/profiles/mutation.ts": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/domain/storyteller/src/profiles/reads.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "packages/domain/storyteller/src/skills/publish.ts": {

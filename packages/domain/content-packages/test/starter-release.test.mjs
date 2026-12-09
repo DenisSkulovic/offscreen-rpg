@@ -3,6 +3,7 @@ import {
   cp,
   mkdtemp,
   readFile,
+  rename,
   rm,
   symlink,
   unlink,
@@ -13,6 +14,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { StarterReleaseError, readStarterRelease } from '../dist/index.js';
+
+const maximumStarterBodyBytes = 256 * 1024;
 
 const fixture = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -153,4 +156,104 @@ test('a symlinked body is refused', async () => {
     await symlink(target, join(root, bodyPath));
     await assert.rejects(readStarterRelease(root), /symbolic link/);
   });
+});
+
+test('unreadable descriptors and an oversized body are refused', async () => {
+  for (const bytes of [Buffer.from([0xff, 0xfe]), Buffer.from('{')]) {
+    await withCopy(async (root) => {
+      await writeFile(join(root, 'releases.json'), bytes);
+      await assert.rejects(readStarterRelease(root), /releases\.json is not/);
+    });
+  }
+  await withCopy(async (root) => {
+    await writeFile(
+      join(root, bodyPath),
+      Buffer.alloc(maximumStarterBodyBytes + 1, 0x61),
+    );
+    await assert.rejects(readStarterRelease(root), /exceeds byte limit/);
+  });
+});
+
+async function editInventory(root, edit) {
+  const path = join(root, 'releases.json');
+  const inventory = JSON.parse(await readFile(path, 'utf8'));
+  edit(inventory.entries);
+  await writeFile(path, JSON.stringify(inventory));
+}
+
+test('a listed entry with no matching item is refused as incomplete', async () => {
+  const incomplete = (error) => error.code === 'release-incomplete';
+  await withCopy(async (root) => {
+    await rm(join(root, 'experiences', 'sample-experience'), {
+      recursive: true,
+    });
+    await assert.rejects(readStarterRelease(root), incomplete);
+  });
+  await withCopy(async (root) => {
+    await editInventory(root, (entries) =>
+      entries.push({ ...entries[1], version: 2, digest: 'f'.repeat(64) }),
+    );
+    await assert.rejects(readStarterRelease(root), incomplete);
+  });
+  await withCopy(async (root) => {
+    await editInventory(root, (entries) =>
+      entries.push({
+        ...entries[1],
+        version: 2,
+        digest: 'f'.repeat(64),
+        listed: false,
+      }),
+    );
+    assert.equal((await readStarterRelease(root)).listExperiences().length, 1);
+  });
+});
+
+test('a missing or symlinked experiences directory is refused by name', async () => {
+  await withCopy(async (root) => {
+    await editInventory(root, (entries) => (entries[1].listed = false));
+    await rm(join(root, 'experiences'), { recursive: true });
+    await assert.rejects(
+      readStarterRelease(root),
+      /has no experiences directory/,
+    );
+  });
+  await withCopy(async (root) => {
+    await rename(join(root, 'experiences'), join(root, 'elsewhere'));
+    await symlink(join(root, 'elsewhere'), join(root, 'experiences'));
+    await assert.rejects(readStarterRelease(root), /must be a real directory/);
+  });
+});
+
+test('returned values are frozen and later reads are unchanged', async () => {
+  const { release, template, experience } = await pins();
+  const before = JSON.stringify([
+    release.listTemplates(),
+    release.listExperiences(),
+    release.resolveTemplate(template),
+    release.resolveExperience(experience),
+  ]);
+  const held = release.resolveExperience(experience).value;
+  const attempts = [
+    () => (release.listTemplates()[0].title = 'x'),
+    () => release.listExperiences().push({}),
+    () => (release.getTemplate('sample-template').text = 'x'),
+    () => (held.documents[0].text = 'x'),
+    () => held.documents.pop(),
+    () => (held.opening.offeredIntentions[0].label = 'x'),
+    () => (held.inventionMaximum.places = 'broad'),
+    () => held.locks.push('invention.places'),
+    () => (held.recommendedProfile.digest = 'f'.repeat(64)),
+  ];
+  for (const attempt of attempts) {
+    assert.throws(attempt, TypeError);
+  }
+  assert.equal(
+    JSON.stringify([
+      release.listTemplates(),
+      release.listExperiences(),
+      release.resolveTemplate(template),
+      release.resolveExperience(experience),
+    ]),
+    before,
+  );
 });
