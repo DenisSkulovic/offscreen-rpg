@@ -64,7 +64,9 @@
 
 **DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-4 batch 5:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-5/CHANGE.md), owner source join 2026-12-09; accepted candidate `f5c4aea19`; joined `main` at `b95d26305`. Mandatory curly in `packages/domain/story-play/src/` (**97** files, **713** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS; Story Play `test/` batch deferred.
+**DEV-07C-4 batch 6:** [compact Change](monorepo-engineering/dev-07c-4-eslint-mandatory-braces-batch-6/CHANGE.md), candidate ready for ChatGPT review on `change/DEV-07C-4-eslint-mandatory-braces`; candidate `b740b282e`. Mandatory curly in `packages/domain/story-play/test/` (**62** files, **327** fixes); Story Play workspace `curly` **0**; root quality `curly` **20** remaining outside scope.
+
+**DEV-07C-4 batch 5:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-5/CHANGE.md), owner source join 2026-12-09; accepted candidate `f5c4aea19`; joined `main` at `b95d26305`. Mandatory curly in `packages/domain/story-play/src/` (**97** files, **713** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
 **DEV-07C-4 batch 4:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-4/CHANGE.md), owner source join 2026-12-09; accepted candidate `47e6f661`; joined `main` at `62764a46e`. Mandatory curly in `packages/domain/` excluding `story-play/` (**53** files, **233** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
