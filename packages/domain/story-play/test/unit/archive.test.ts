@@ -52,8 +52,10 @@ test('source: every read authorizes read capability before any row read; no work
   const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
   assert.match(code, /capability: 'read'/);
   assert.doesNotMatch(code, /capability: 'play'/);
-  // Each transaction body opens with the member check.
-  const bodies = code.split('db.transaction(async (tx) => {').slice(1);
+  // Each transaction body opens with the member check (including typed transaction callbacks).
+  const bodies = code
+    .split(/db\.transaction\(async\s*\(\s*tx\s*\)(?::[^=]+)?\s*=>\s*\{/)
+    .slice(1);
   assert.equal(bodies.length, 4);
   for (const body of bodies) {
     assert.match(body.trimStart(), /^await authorizeRead\(tx,/);

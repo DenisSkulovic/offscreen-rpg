@@ -128,27 +128,39 @@ export async function ensureScriptedGameplayLane(
     routeApprovals: [approval],
     disable: false,
   });
-  await run({
-    kind: 'publish_policy',
-    commandId: randomUUID(),
-    laneId,
-    scopeKind: 'platform',
-    scopeKey: 'platform',
-    expectedRevision: '0',
-    rules: [
-      lifetime('p-life', '1000000000'),
-      {
-        key: 'p-day',
-        limitMicrousd: '1000000000',
-        window: { kind: 'local_day', zone: 'Europe/Vilnius' },
-      },
-    ],
-  });
+  const platform = await query(
+    `SELECT revision::text FROM usage_policy_revision
+     WHERE scope_kind = 'platform' AND scope_key = 'platform'
+     ORDER BY revision DESC LIMIT 1`,
+  );
+  if (platform.rowCount === 0) {
+    await run({
+      kind: 'publish_policy',
+      commandId: randomUUID(),
+      laneId,
+      scopeKind: 'platform',
+      scopeKey: 'platform',
+      expectedRevision: '0',
+      rules: [
+        lifetime('p-life', '1000000000'),
+        {
+          key: 'p-day',
+          limitMicrousd: '1000000000',
+          window: { kind: 'local_day', zone: 'Europe/Vilnius' },
+        },
+      ],
+    });
+  }
+  const laneRevision = (
+    await query(`SELECT revision::text FROM usage_lane WHERE id = $1::uuid`, [
+      laneId,
+    ])
+  ).rows[0].revision;
   await run({
     kind: 'resume_lane',
     commandId: randomUUID(),
     laneId,
-    expectedRevision: '2',
+    expectedRevision: laneRevision,
     transport: 'scripted',
   });
   return { laneId, created: true };

@@ -170,6 +170,62 @@ test('bindAttempt records the exact Run in Usage and executor_ref', async () => 
   assert.match(fake.written()[1]!, /insert into working_set .*on conflict/s);
 });
 
+test('bindAttempt refuses when the durable operation lane transport disagrees with story execution mode', async () => {
+  const fake = fakeDb(
+    (text) =>
+      /select m\.story_id/.test(text)
+        ? [
+            {
+              story_id: 's',
+              purpose: 'opening',
+              composition_digest: admissionCompositionDigest(
+                policy,
+                'opening',
+                capture,
+              ),
+              status: 'running',
+              executor_ref: null,
+              usage_operation_id: OPERATION,
+              admission_id: 'm',
+              opening_policy: null,
+            },
+          ]
+        : [],
+    {
+      story_play_admission: [
+        {
+          intent: JSON.stringify({ selection: { executionMode: 'scripted' } }),
+          purpose: 'initialization',
+        },
+      ],
+      usage_operation: [
+        {
+          actorId: 'u',
+          expiresAt: '2027-01-01T00:00:00.000Z',
+          routeId: policy.opening.routeId,
+          routeVersion: policy.opening.routeVersion,
+          priceDigest: policy.opening.priceDigest,
+        },
+      ],
+      usage_lane: [{ transport: 'live' }],
+    },
+  );
+  const result = await bindAttempt(
+    fake.db,
+    {
+      policy,
+      readCapture: async () => capture,
+      bindRun: async () => ({ status: 'bound' }),
+    },
+    { attemptId: 'a', run },
+  );
+  assert.deepEqual(result, {
+    status: 'committed',
+    value: { kind: 'refused', reason: 'manifest_mismatch' },
+  });
+  assert.deepEqual(fake.written(), []);
+});
+
 test('bindAttempt refuses without a Usage bind or a write', async () => {
   const cases: [Record<string, unknown>, string][] = [
     [{ composition_digest: null }, 'manifest_mismatch'],
