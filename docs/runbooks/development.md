@@ -134,7 +134,7 @@ Limits you should know:
 
 Story play uses the same launcher and this checkout's own containers. Complete the base setup above first (including the GitHub OAuth app in `.env.api`, which is how you sign up). All ports are your choice and must differ.
 
-`pnpm dev` starts API, Web and the story-play Worker together when `.env.play` exists. The Worker registers **both** transports: live OpenRouter (when configured) and the built-in scripted model (development only). Launch defaults to **live** when both are present; pin `executionMode: "scripted"` in the launch selection for provider-free play.
+`pnpm dev` starts API, Web and the story-play Worker together when `.env.play` exists. The Worker registers **both** transports: live OpenRouter (when configured) and the built-in scripted model (development only). Launch defaults to **live** when both are present; open `/stories/new?scripted=true` or pin `executionMode: "scripted"` in the launch selection for provider-free play.
 
 ```bash
 pnpm dev:db && pnpm dev:migrate

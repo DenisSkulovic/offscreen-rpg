@@ -7,7 +7,7 @@ const DOCUMENT = '**/api/stories/*/archive/*/documents/*';
 const UNREADABLE = 'The archive could not be read right now.';
 
 async function openArchive(page: Page): Promise<string> {
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await page.getByRole('link', { name: 'Archive' }).click();

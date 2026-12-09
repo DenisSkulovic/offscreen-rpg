@@ -16,7 +16,7 @@ test('an unfunded Begin is refused once and not retried', async ({
 }) => {
   await sessions.signIn(page);
   const puts = launchPuts(page);
-  await quoteCustom(page);
+  await quoteCustom(page, 'A lighthouse keeper hears a second bell.', true);
   await beginButton(page).dblclick();
   await expect(
     page.getByText('This could not be started. Nothing was sent twice.'),
@@ -32,7 +32,7 @@ test('editing the selection withdraws the displayed cost', async ({
   sessions,
 }) => {
   await sessions.signIn(page);
-  await quoteCustom(page);
+  await quoteCustom(page, 'A lighthouse keeper hears a second bell.', true);
   await premiseBox(page).fill('A different story.');
   await expect(page.getByRole('region', { name: 'Cost' })).toHaveCount(0);
   await expect(beginButton(page)).toBeDisabled();
@@ -44,7 +44,7 @@ test.fixme(`${FUNDING} two tabs choosing at one boundary admit one; the loser ke
   sessions,
 }) => {
   await sessions.signIn(page);
-  await quoteCustom(page);
+  await quoteCustom(page, 'A lighthouse keeper hears a second bell.', true);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   const other = await context.newPage();

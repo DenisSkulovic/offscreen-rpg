@@ -817,11 +817,6 @@ case "$action" in
     arity 0 "$@"
     check_db
     run_dev_apps ;;
-  dev-scripted)
-    arity 0 "$@"
-    check_db
-    echo "dev: dev-scripted is retired; pnpm dev starts both live and scripted transports when story play is configured" >&2
-    run_dev_apps ;;
   play)
     sub="${1:-}"
     [ "$#" -gt 0 ] && shift
@@ -965,5 +960,5 @@ case "$action" in
     observability_export
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|dev-scripted|api-dev|api-start|api-watch|check-db|web|service|play|admin" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|api-dev|api-start|api-watch|check-db|web|service|play|admin" ;;
 esac

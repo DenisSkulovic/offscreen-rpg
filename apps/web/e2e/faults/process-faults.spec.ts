@@ -66,7 +66,7 @@ test.describe('on a spec-owned stack', () => {
       await fault.stack.kill('api', 'SIGKILL');
       await route.abort('connectionreset');
     });
-    await quotePrepared(page);
+    await quotePrepared(page, true);
     const sent = page.waitForRequest((request) => request.method() === 'PUT');
     await beginButton(page).click();
     const put = await sent;
@@ -98,7 +98,7 @@ test.describe('on a spec-owned stack', () => {
     egress,
   }) => {
     const { page, close } = await player(browser, fault, egress);
-    await quotePrepared(page);
+    await quotePrepared(page, true);
     await beginButton(page).click();
     await page.getByRole('link', { name: 'Open first scene' }).click();
     const passage = page.getByRole('heading', { name: 'Passage 1' });

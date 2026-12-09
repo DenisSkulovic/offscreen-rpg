@@ -13,7 +13,7 @@ test('a prepared launch opens without a model call', async ({
 }) => {
   await sessions.signIn(page);
   const before = modelCalls(stack.modelLog);
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
@@ -25,7 +25,7 @@ test('concurrent replays of one launch key give one story', async ({
   sessions,
 }) => {
   await sessions.signIn(page);
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   const sent = page.waitForRequest(
     (request) =>
       request.method() === 'PUT' &&

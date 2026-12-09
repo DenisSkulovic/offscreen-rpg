@@ -103,7 +103,7 @@ async function walk(page: Page, info: TestInfo) {
   await expect(page.getByText('No stories yet')).toBeVisible();
   await check(page, info, 'home-empty');
 
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await check(page, info, 'new-story-quoted');
   await beginButton(page).click();
   const open = page.getByRole('link', { name: 'Open first scene' });
@@ -157,7 +157,7 @@ test('loading and error are distinct from empty', async ({
   sessions,
 }, info) => {
   await sessions.signIn(page);
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await page.getByRole('link', { name: 'Journal' }).click();

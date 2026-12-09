@@ -187,7 +187,7 @@ test('the release stack has no inspection routes or panels, and the story still 
   sessions,
 }) => {
   await sessions.signIn(page);
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await expect(
     page.getByRole('checkbox', { name: 'Inspect (developer)' }),
   ).toHaveCount(0);

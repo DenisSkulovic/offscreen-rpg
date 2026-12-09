@@ -6,7 +6,7 @@
 #   host-identity   create the host identity for a checkout upgraded by hand to the four-port shape
 #   db | stop       start / stop this checkout's PostgreSQL (data is kept)
 #   migrate         apply database migrations explicitly (never automatic)
-#   dev | dev-scripted   watch the workspace and run the API and Web (and story Worker when configured)
+#   dev   watch the workspace and run the API and Web (and story Worker when configured)
 #   api-dev          watch and run the API alone
 #   api-start        one API process, no watching
 #   api-watch | web  one application process, started by `dev`

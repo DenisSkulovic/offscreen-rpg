@@ -28,7 +28,7 @@ import {
   DEPLOYMENT_NAME,
   newSecret,
   serviceEnvs,
-  WRITER_ROUTE,
+  SCRIPTED_WRITER_ROUTE,
 } from './producer-env';
 import { publishBuiltinStorytellers } from './storytellers';
 import {
@@ -269,7 +269,11 @@ export async function startStack(
       accountIds: Array.from({ length: ACCOUNT_COUNT }, () => randomUUID()),
       claimDir: workDir,
     };
-    await createFundingLane(funding.migratorUrl, WRITER_ROUTE, funding.laneId);
+    await createFundingLane(
+      funding.migratorUrl,
+      SCRIPTED_WRITER_ROUTE,
+      funding.laneId,
+    );
     await publishBuiltinStorytellers(database.fixtureUrl);
     const certificate = workbench
       ? createApiCertificate(workDir, namespace)

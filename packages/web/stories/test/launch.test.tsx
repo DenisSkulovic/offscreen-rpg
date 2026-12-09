@@ -70,7 +70,14 @@ function catalogue(defaultPin: typeof pin | null = pin) {
 
 async function quoted(meta?: Record<string, unknown>) {
   const user = userEvent.setup();
-  renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />, meta);
+  renderScoped(
+    <NewStoryScreen
+      userId="user"
+      ownerTag={OWNER_TAG}
+      requestedExecutionMode="live"
+    />,
+    meta,
+  );
   await screen.findByRole('option', { name: 'Novelist' });
   await user.type(screen.getByLabelText(/story about/), 'Fish');
   await user.click(screen.getByRole('button', { name: 'Show the cost' }));
@@ -118,7 +125,13 @@ describe('new story', () => {
           .then((body) => bodies.push(body));
       }
     });
-    renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
+    renderScoped(
+      <NewStoryScreen
+        userId="user"
+        ownerTag={OWNER_TAG}
+        requestedExecutionMode="live"
+      />,
+    );
     await user.click(await screen.findByRole('checkbox', { name: /Inspect/ }));
     await screen.findByRole('option', { name: 'Novelist' });
     await user.type(screen.getByLabelText(/story about/), 'Fish');
@@ -270,7 +283,13 @@ describe('new story', () => {
 
   it('explains an unavailable default storyteller', async () => {
     catalogue(null);
-    renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
+    renderScoped(
+      <NewStoryScreen
+        userId="user"
+        ownerTag={OWNER_TAG}
+        requestedExecutionMode="live"
+      />,
+    );
     expect(
       await screen.findByText(/default storyteller is unavailable/),
     ).toBeInTheDocument();

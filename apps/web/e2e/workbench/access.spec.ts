@@ -396,7 +396,7 @@ test('an ordinary owner gets no capability and no inspection data', async ({
   sessions,
 }) => {
   await sessions.signIn(page);
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
@@ -423,7 +423,7 @@ test('an inspector gets nothing on their own story that was not designated', asy
   stack,
 }) => {
   await signInInspector(page, sessions, stack, 1);
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();

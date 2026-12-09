@@ -43,7 +43,7 @@ test('a switched account cannot spend from the old tab or see its draft', async 
   await sessions.signIn(page, { name: 'A' });
   const oldTag = await ownerTag(page.request);
   const puts = launchPuts(page);
-  await quoteCustom(page, 'Only A wrote this.');
+  await quoteCustom(page, 'Only A wrote this.', true);
   await sessions.signIn(page, { name: 'B' });
   const newTag = await ownerTag(page.request);
   const refused = page.waitForResponse((response) => response.status() === 409);
@@ -64,7 +64,7 @@ test('a switched account cannot spend from the old tab or see its draft', async 
       later.push(tag);
     }
   });
-  await quoteCustom(page);
+  await quoteCustom(page, 'A lighthouse keeper hears a second bell.', true);
   expect(later).toContain(newTag);
   expect(later).not.toContain(oldTag);
   expect(puts).toEqual([]);

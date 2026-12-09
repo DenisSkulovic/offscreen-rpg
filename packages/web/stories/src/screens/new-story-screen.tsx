@@ -4,7 +4,10 @@ import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
-import type { LaunchSelection } from '@offscreen/story-play/schemas';
+import type {
+  ExecutionMode,
+  LaunchSelection,
+} from '@offscreen/story-play/schemas';
 import { ApiError } from '@offscreen/web-http';
 import {
   CustomizePanel,
@@ -60,12 +63,15 @@ function selectionForLaunch(input: {
   preset: Preset;
   template: StarterPin | undefined;
   inspect: boolean;
+  executionMode: ExecutionMode;
 }): LaunchSelection | null {
+  const mode = { executionMode: input.executionMode };
   const optIn = input.inspect ? { inspect: true as const } : {};
   if (input.experience) {
     return {
       kind: 'prepared',
       experiencePin: exactPin(input.experience),
+      ...mode,
       ...optIn,
     };
   }
@@ -88,6 +94,7 @@ function selectionForLaunch(input: {
     })),
     creativeSettings: settingsFor(input.preset),
     ...(input.template ? { templatePin: exactPin(input.template) } : {}),
+    ...mode,
     ...optIn,
   };
 }
@@ -95,7 +102,12 @@ function selectionForLaunch(input: {
 export function NewStoryScreen({
   userId,
   ownerTag,
-}: Readonly<{ userId: string; ownerTag: string }>) {
+  requestedExecutionMode,
+}: Readonly<{
+  userId: string;
+  ownerTag: string;
+  requestedExecutionMode: ExecutionMode;
+}>) {
   const profiles = useQuery(profilesOptions(ownerTag));
   const templates = useQuery(templatesOptions(ownerTag));
   const experiences = useQuery(experiencesOptions(ownerTag));
@@ -132,6 +144,7 @@ export function NewStoryScreen({
     preset,
     template,
     inspect: canInspect && inspect,
+    executionMode: requestedExecutionMode,
   });
   // A prepared experience always continues into its opening.
   const openingPolicy: 'continue' | 'hold' =
@@ -237,6 +250,12 @@ export function NewStoryScreen({
           />
           <Label htmlFor="hold">Hold after initialization (developer)</Label>
         </div>
+      ) : null}
+      {requestedExecutionMode === 'scripted' ? (
+        <p className="text-sm text-muted-foreground">
+          Scripted mode (development only): writer steps use the built-in
+          scripted model, not a live provider.
+        </p>
       ) : null}
       {current ? <QuotePanel quote={current} /> : null}
       {quoteError ? (
