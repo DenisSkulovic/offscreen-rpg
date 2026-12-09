@@ -1,0 +1,82 @@
+{
+  "change": "DEV-07E-08",
+  "plannerInspectedMain": "3a8d4fa4a42bf0c71127b7e2c969876881860fa0",
+  "joinRefreshMain": "cf5822108490a7d6f3b2ce5c8dae267ce176c673",
+  "measurementHead": "3a8d4fa4a42bf0c71127b7e2c969876881860fa0",
+  "implementation": "dc2ab21da35b73f7c29fddd31fa312fe5876b814",
+  "acceptedPublishedCandidate": "4b93c289f78580409fb35ae90cc30b1f01072a62",
+  "review": {
+    "verdict": "ACCEPT_WITH_MINOR_CORRECTIONS",
+    "candidate": "4b93c289f78580409fb35ae90cc30b1f01072a62",
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 3
+  },
+  "remoteCi": {
+    "workflowRun": "48339607480",
+    "ciExerciseHead": "dc2ab21da35b73f7c29fddd31fa312fe5876b814",
+    "codeJob": "148430069446"
+  },
+  "custody": {
+    "worktree": "/home/dskul/projects/offscreen-rpg-dev-07e-08",
+    "branch": "change/DEV-07E-08-backend-typed-enforcement",
+    "primaryCheckout": "/home/dskul/projects/offscreen-rpg",
+    "primaryBranch": "change/story-play-dual-execution-mode",
+    "primaryCheckoutTouched": false
+  },
+  "maintainedFiles": {
+    "eslint.config.mjs": { "beforeLines": 487, "afterLines": 488, "net": 1 },
+    "package.json": { "beforeLines": 77, "afterLines": 77, "net": 0 },
+    "productionAndTestSourceDelta": 0
+  },
+  "scope": {
+    "explicitQualifiedGlobs": 19,
+    "maintainedBraceFamilies": 6,
+    "lintedFileCount": 407,
+    "fileSetIdenticalPreOverlayVsPostMaintained": true
+  },
+  "runs": {
+    "turboPrerequisite": {
+      "command": "pnpm turbo run build --filter=@offscreen/api... --filter=@offscreen/worker... --filter=@offscreen/models... --filter=@offscreen/usage... --filter=@offscreen/story-play...",
+      "exit": 0,
+      "evidence": "evidence/turbo-build.stdout.txt"
+    },
+    "preActivationOverlay": {
+      "config": "work/changes/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/eslint.qualify-selected.config.mjs",
+      "exit": 0,
+      "files": 407,
+      "errors": 0,
+      "warnings": 0,
+      "suppressedMessages": 6,
+      "wallSec": 19.19,
+      "peakRssKb": 2267832
+    },
+    "postActivationMaintained": {
+      "config": "eslint.config.mjs",
+      "exit": 0,
+      "files": 407,
+      "errors": 0,
+      "warnings": 0,
+      "suppressedMessages": 6,
+      "wallSec": 20.92,
+      "peakRssKb": 2251352
+    },
+    "lintTyped": {
+      "exit": 0,
+      "wallSec": 19.71,
+      "peakRssKb": 2252592
+    },
+    "lintWeb": {
+      "exit": 0,
+      "wallSec": 6.78,
+      "peakRssKb": 1272060
+    }
+  },
+  "suppressedMessages": {
+    "count": 6,
+    "selectedRuleSuppressions": 0,
+    "matchesHistoricalQualifiedEvidence": true,
+    "detail": "evidence/post-lint-typed.json"
+  }
+}
