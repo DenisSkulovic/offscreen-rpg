@@ -64,19 +64,22 @@ function validate(config: TransportBounds): void {
     !isBound(config.maxResponseBytes) ||
     config.endpointPath !== '/chat/completions' ||
     !Array.isArray(config.effectIdHeaders)
-  )
+  ) {
     throw new TypeError('invalid transport config');
+  }
   const url = new URL(config.baseURL);
-  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw new TypeError('invalid transport baseURL');
+  }
 }
 
 export async function createTransport(
   config: TransportConfig,
 ): Promise<Transport> {
   const kind = (config as { kind?: unknown }).kind;
-  if (kind !== 'live' && kind !== 'scripted')
+  if (kind !== 'live' && kind !== 'scripted') {
     throw new TypeError('unknown transport kind');
+  }
   validate(config);
   const expectedUrl = config.baseURL.replace(/\/+$/, '') + config.endpointPath;
   const effectHeaders = config.effectIdHeaders.map((name) =>
@@ -111,16 +114,23 @@ export async function createTransport(
     fetchFor(ctx) {
       return async (input, init) => {
         const request = new Request(input as string | URL | Request, init);
-        if (request.url !== expectedUrl) throw new TransportRefused('url');
-        if (request.method !== 'POST') throw new TransportRefused('method');
+        if (request.url !== expectedUrl) {
+          throw new TransportRefused('url');
+        }
+        if (request.method !== 'POST') {
+          throw new TransportRefused('method');
+        }
         const wire = new Uint8Array(await request.arrayBuffer());
-        if (wire.byteLength > config.maxRequestBytes)
+        if (wire.byteLength > config.maxRequestBytes) {
           throw new TransportRefused('request-size');
+        }
         if (ctx.capture !== undefined) {
           ctx.capture.bytes = wire;
           throw new WireCaptured();
         }
-        if (ctx.consume(wire) !== true) throw new TransportRefused('permit');
+        if (ctx.consume(wire) !== true) {
+          throw new TransportRefused('permit');
+        }
         const signal = AbortSignal.any([ctx.signal, request.signal]);
         const response = await send(wire, request, signal);
         if (response.status >= 300 && response.status < 400) {
@@ -147,7 +157,9 @@ export async function createTransport(
             }
           });
         }
-        if (response.body === null) return response;
+        if (response.body === null) {
+          return response;
+        }
         let received = 0;
         const bounded = response.body.pipeThrough(
           new TransformStream<Uint8Array, Uint8Array>({

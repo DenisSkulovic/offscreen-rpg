@@ -109,7 +109,9 @@ const sleep = (ms: number): Promise<void> =>
 async function waitFor(predicate: () => boolean, what: string, ms = 4000) {
   const start = performance.now();
   while (!predicate()) {
-    if (performance.now() - start > ms) throw new Error(`timeout: ${what}`);
+    if (performance.now() - start > ms) {
+      throw new Error(`timeout: ${what}`);
+    }
     await sleep(5);
   }
 }
@@ -120,7 +122,9 @@ const clock: GenerationClock = {
   monoNow: () => performance.now(),
   sleep: (ms, signal) =>
     new Promise<boolean>((resolve) => {
-      if (signal.aborted) return resolve(false);
+      if (signal.aborted) {
+        return resolve(false);
+      }
       const timer = setTimeout(() => {
         signal.removeEventListener('abort', onAbort);
         resolve(true);
@@ -172,7 +176,9 @@ function openRouter(steps: FixtureStep[]) {
     bodies.push(body);
     urls.push(request.url);
     const next = queue.shift();
-    if (!next) throw new Error('UNEXPECTED_FIXTURE_CALL');
+    if (!next) {
+      throw new Error('UNEXPECTED_FIXTURE_CALL');
+    }
     return next(request, body);
   };
   const provider = createOpenRouter({
@@ -294,7 +300,7 @@ type LaneNative = LaneNativeResult<ModelMessage, unknown>;
 function nativeFailure(error: unknown): LaneNative {
   // Thrown errors never carry a counted quantity, except the SDK's own present usage on a structured-output
   // failure. Everything else is absent (never zero) and settles through the lane as unknown.
-  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined)
+  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined) {
     return {
       kind: 'error',
       transient: false,
@@ -302,6 +308,7 @@ function nativeFailure(error: unknown): LaneNative {
       cost: { state: 'absent' },
       cleanup: 'confirmed',
     };
+  }
   return {
     kind: 'error',
     transient: APICallError.isInstance(error) && error.isRetryable,
@@ -400,7 +407,9 @@ function lane(
     selectTools: (exposure) => {
       const picked: Record<string, ToolSet[string]> = {};
       for (const name of exposure) {
-        if (!(name in toolRegistry)) return undefined;
+        if (!(name in toolRegistry)) {
+          return undefined;
+        }
         picked[name] = toolRegistry[name as keyof typeof toolRegistry];
       }
       return picked;
@@ -416,13 +425,18 @@ function lane(
         executor.namespace !== EXECUTOR.namespace ||
         executor.workflowId !== EXECUTOR.workflowId ||
         executor.runId !== EXECUTOR.runId
-      )
+      ) {
         return { kind: 'denied', reason: 'executor' };
-      if (state.sticky !== undefined)
+      }
+      if (state.sticky !== undefined) {
         return { kind: 'denied', reason: 'sticky-stop' };
-      if (state.inFlight) return { kind: 'denied', reason: 'in-flight' };
-      if (state.ids.has(logicalAttemptId))
+      }
+      if (state.inFlight) {
+        return { kind: 'denied', reason: 'in-flight' };
+      }
+      if (state.ids.has(logicalAttemptId)) {
         return { kind: 'denied', reason: 'duplicate' };
+      }
       state.ids.add(logicalAttemptId);
       state.inFlight = true;
       state.logical += 1;
@@ -439,13 +453,18 @@ function lane(
     settleAttempt: async (attempt, observation) => {
       log.settles.push({ attempt, observation });
       state.inFlight = false;
-      if (observation.quantity.state === 'known')
+      if (observation.quantity.state === 'known') {
         state.quantity += observation.quantity.value;
-      if (observation.stop !== undefined) state.sticky = observation.stop;
+      }
+      if (observation.stop !== undefined) {
+        state.sticky = observation.stop;
+      }
       const result =
         options.settle?.(attempt, observation) ??
         (observation.sent ? COMPATIBLE : NOT_SENT);
-      if (result.kind === 'ack-unknown') state.sticky = 'ack-unknown';
+      if (result.kind === 'ack-unknown') {
+        state.sticky = 'ack-unknown';
+      }
       return result;
     },
     invokeNative: async (request) => {
@@ -481,7 +500,9 @@ async function open(
       signal,
     );
   assert.equal(opened.kind, 'owner');
-  if (opened.kind !== 'owner') throw new Error('owner expected');
+  if (opened.kind !== 'owner') {
+    throw new Error('owner expected');
+  }
   return opened;
 }
 const only = <T>(items: readonly T[]): T => {
@@ -518,10 +539,11 @@ test('quantityFromUsage maps only present finite SDK usage; absent is never zero
     state: 'absent',
   });
   assert.deepEqual(quantityFromUsage(undefined), { state: 'absent' });
-  for (const bad of [Number.NaN, Infinity, -1, 1.5, 2 ** 60])
+  for (const bad of [Number.NaN, Infinity, -1, 1.5, 2 ** 60]) {
     assert.deepEqual(quantityFromUsage({ totalTokens: bad }), {
       state: 'unresolved',
     });
+  }
   assert.deepEqual(costFromMetadata(undefined), { state: 'absent' });
   assert.deepEqual(costFromMetadata({ openrouter: { usage: {} } }), {
     state: 'absent',
@@ -548,7 +570,9 @@ test('schema-only tools: exact JSON wire, one POST, proposals carry the native r
   assert.equal(wire.urls[0], `${BASE}/chat/completions`);
   assert.deepEqual(wire.bodies[0], WIRE_TOOLS);
   assert.equal(observation.kind, 'proposals');
-  if (observation.kind !== 'proposals') return;
+  if (observation.kind !== 'proposals') {
+    return;
+  }
   assert.deepEqual(observation.calls, [
     { toolCallId: 'call-1', toolName: 'plant', input: { species: 'oak' } },
   ]);
@@ -779,7 +803,9 @@ test('structured terminal valid: Output.object with Zod yields the parsed object
     request({ finalOnly: true, terminal: 'object', exposure: [] }),
   );
   assert.equal(observation.kind, 'answer');
-  if (observation.kind !== 'answer') return;
+  if (observation.kind !== 'answer') {
+    return;
+  }
   assert.deepEqual(observation.object, { name: 'oak' });
   assert.equal(wire.posts(), 1);
   const body = wire.bodies[0] as Json;
@@ -840,7 +866,9 @@ test('duplicate provider call ids: the SDK makes the ids unique before the lane,
   const owner = await open(lane(wire.model));
   const observation = await owner.step(request());
   assert.equal(observation.kind, 'proposals');
-  if (observation.kind !== 'proposals') return;
+  if (observation.kind !== 'proposals') {
+    return;
+  }
   assert.equal(
     new Set(observation.calls.map((call) => call.toolCallId)).size,
     2,
@@ -861,7 +889,9 @@ test('two proposals in one step keep both native tool calls and call ids', async
   const owner = await open(lane(wire.model));
   const observation = await owner.step(request());
   assert.equal(observation.kind, 'proposals');
-  if (observation.kind !== 'proposals') return;
+  if (observation.kind !== 'proposals') {
+    return;
+  }
   assert.deepEqual(
     observation.calls.map((call) => call.toolCallId),
     ['call-1', 'call-2'],

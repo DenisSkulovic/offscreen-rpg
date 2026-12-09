@@ -80,20 +80,26 @@ function record(
   keys: readonly string[],
   where: string,
 ): Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value))
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return fail('malformed', where);
+  }
   const actual = Object.keys(value);
   if (
     actual.length !== keys.length ||
     !keys.every((key) => Object.hasOwn(value, key))
-  )
+  ) {
     return fail('malformed', where);
+  }
   return value as Record<string, unknown>;
 }
 
 function array(value: unknown, max: number, where: string): readonly unknown[] {
-  if (!Array.isArray(value)) return fail('malformed', where);
-  if (value.length > max) return fail('oversized', where);
+  if (!Array.isArray(value)) {
+    return fail('malformed', where);
+  }
+  if (value.length > max) {
+    return fail('oversized', where);
+  }
   return value;
 }
 
@@ -127,7 +133,9 @@ function unique<T>(
 ): void {
   const seen = new Set<string>();
   for (const item of items) {
-    if (seen.has(key(item))) fail('duplicate', `${where}:${key(item)}`);
+    if (seen.has(key(item))) {
+      fail('duplicate', `${where}:${key(item)}`);
+    }
     seen.add(key(item));
   }
 }
@@ -147,8 +155,9 @@ export function validateManifest(value: unknown): ManifestValidation {
     }
     return { ok: true, manifest };
   } catch (error) {
-    if (error instanceof Malformed)
+    if (error instanceof Malformed) {
       return { ok: false, code: error.code, detail: error.message };
+    }
     throw error;
   }
 }
@@ -168,7 +177,9 @@ function normalize(value: unknown): AgentManifest {
     ],
     'manifest',
   );
-  if (raw['format'] !== MANIFEST_FORMAT) fail('malformed', 'format');
+  if (raw['format'] !== MANIFEST_FORMAT) {
+    fail('malformed', 'format');
+  }
 
   const attachments = array(
     raw['attachments'],
@@ -188,8 +199,9 @@ function normalize(value: unknown): AgentManifest {
         `tools[${i}]`,
       );
       const name = text(t['name'], TOOL_NAME_PATTERN, `tools[${i}].name`);
-      if (t['kind'] !== 'read' && t['kind'] !== 'write')
+      if (t['kind'] !== 'read' && t['kind'] !== 'write') {
         fail('malformed', `tools[${i}].kind`);
+      }
       return {
         name,
         version: text(t['version'], VERSION_PATTERN, `tools[${i}].version`),
@@ -261,10 +273,13 @@ function terminalOf(
   value: unknown,
   toolByName: ReadonlyMap<string, ManifestTool>,
 ): Terminal {
-  if (value === 'text' || value === 'object') return value;
+  if (value === 'text' || value === 'object') {
+    return value;
+  }
   const raw = record(value, ['tool'], 'terminal');
   const name = text(raw['tool'], TOOL_NAME_PATTERN, 'terminal.tool');
-  if (toolByName.get(name)?.kind !== 'write')
+  if (toolByName.get(name)?.kind !== 'write') {
     return fail('invalid-terminal', name);
+  }
   return { tool: name };
 }

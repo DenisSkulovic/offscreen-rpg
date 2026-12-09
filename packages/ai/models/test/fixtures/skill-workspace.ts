@@ -82,7 +82,9 @@ export async function publishSkill(name: SkillName): Promise<PublishedSkill> {
   const workspace = new Workspace({ skills: ['/'], skillSource: source });
   const listed = (await workspace.skills?.list()) ?? [];
   const found = listed.find((skill) => skill.name === name);
-  if (found === undefined) throw new Error(`skill specimen missing: ${name}`);
+  if (found === undefined) {
+    throw new Error(`skill specimen missing: ${name}`);
+  }
   return {
     id: name,
     version: SKILL_VERSION,

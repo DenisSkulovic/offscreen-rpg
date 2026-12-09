@@ -232,7 +232,9 @@ function assertPolicy(policy: GenerationPolicy): void {
     policy.marginMs >= 0 &&
     policy.quantityPerAttempt <= policy.quantityCeiling &&
     policy.backoffBaseMs <= policy.backoffMaxMs;
-  if (!valid) throw new RangeError('invalid generation policy');
+  if (!valid) {
+    throw new RangeError('invalid generation policy');
+  }
 }
 
 async function settled<R>(work: () => Promise<R>, fallback: R): Promise<R> {
@@ -354,7 +356,9 @@ export async function executeGeneration<T, P>(
     mode: 'append' | 'replace',
     value: P,
   ): Promise<boolean> => {
-    if (stop !== undefined || cleanupUnconfirmed) return false;
+    if (stop !== undefined || cleanupUnconfirmed) {
+      return false;
+    }
     if (remaining() <= 0) {
       setStop('deadline', 'deadline-exhausted');
       return false;
@@ -365,8 +369,9 @@ export async function executeGeneration<T, P>(
       previewOff ||
       value === '' ||
       handoff.state() === 'off'
-    )
+    ) {
       return true;
+    }
     const size = previewSize(value);
     if (
       previewCount + 1 > policy.maxPreviewCount ||
@@ -387,15 +392,21 @@ export async function executeGeneration<T, P>(
   };
 
   const gate = (): { reason: TerminalReason; code: string } | undefined => {
-    if (stop !== undefined) return { reason: stop.reason, code: stop.code };
-    if (cleanupUnconfirmed)
+    if (stop !== undefined) {
+      return { reason: stop.reason, code: stop.code };
+    }
+    if (cleanupUnconfirmed) {
       return { reason: 'cleanup-unconfirmed', code: 'cleanup-unconfirmed' };
-    if (remaining() - policy.marginMs <= 0)
+    }
+    if (remaining() - policy.marginMs <= 0) {
       return { reason: 'deadline', code: 'deadline-exhausted' };
-    if (counters.logical >= policy.maxLogicalAttempts)
+    }
+    if (counters.logical >= policy.maxLogicalAttempts) {
       return { reason: 'limit', code: 'logical-cap' };
-    if (counters.physical >= policy.maxPhysicalOrdinals)
+    }
+    if (counters.physical >= policy.maxPhysicalOrdinals) {
       return { reason: 'limit', code: 'physical-cap' };
+    }
     if (
       counters.quantity + policy.quantityPerAttempt >
       policy.quantityCeiling
@@ -439,9 +450,11 @@ export async function executeGeneration<T, P>(
     if ('result' in first) {
       result = first.result;
     } else {
-      if (remaining() - policy.marginMs <= 0)
+      if (remaining() - policy.marginMs <= 0) {
         setStop('deadline', 'deadline-exhausted');
-      else setStop('failed', 'attempt-timeout');
+      } else {
+        setStop('failed', 'attempt-timeout');
+      }
       const cleanup = new AbortController();
       const raced = await Promise.race([
         work,
@@ -462,7 +475,9 @@ export async function executeGeneration<T, P>(
     }
     // Bounded publisher drain: the remainder is dropped and never affects cleanup or the outcome.
     await settled(async () => ports.preview?.drain(), undefined);
-    if (result.cleanup === 'unconfirmed') cleanupUnconfirmed = true;
+    if (result.cleanup === 'unconfirmed') {
+      cleanupUnconfirmed = true;
+    }
     return result;
   };
 
@@ -470,7 +485,9 @@ export async function executeGeneration<T, P>(
     let correction: string | undefined;
     for (;;) {
       const blocked = gate();
-      if (blocked !== undefined) return terminal(blocked.reason, blocked.code);
+      if (blocked !== undefined) {
+        return terminal(blocked.reason, blocked.code);
+      }
 
       counters.logical += 1;
       counters.physical += 1;
@@ -486,8 +503,9 @@ export async function executeGeneration<T, P>(
         () => ports.reserveAttempt(attempt),
         'unknown' as const,
       );
-      if (reserved === 'denied')
+      if (reserved === 'denied') {
         return terminal('denied', 'reservation-denied');
+      }
       if (reserved === 'unknown') {
         return terminal('unresolved-effect', 'reserve-unknown', {
           kind: 'unresolved',
@@ -495,31 +513,38 @@ export async function executeGeneration<T, P>(
         });
       }
       // Reservation is committed but nothing is sent yet; recheck stop and time before authorizing.
-      if (remaining() - policy.marginMs <= 0)
+      if (remaining() - policy.marginMs <= 0) {
         setStop('deadline', 'deadline-exhausted');
+      }
       const openReservation: FinancialDisposition = {
         kind: 'unresolved',
         reason: 'reservation-open',
       };
       const afterReserve = stopped(openReservation);
-      if (afterReserve !== undefined) return afterReserve;
+      if (afterReserve !== undefined) {
+        return afterReserve;
+      }
 
       const authorized = await settled(
         () => ports.authorizeDispatch(attempt),
         'unknown' as const,
       );
-      if (authorized === 'denied')
+      if (authorized === 'denied') {
         return terminal('denied', 'authorization-denied', openReservation);
+      }
       if (authorized === 'unknown') {
         return terminal('unresolved-effect', 'authorization-unknown', {
           kind: 'unresolved',
           reason: 'authorization-unknown',
         });
       }
-      if (remaining() - policy.marginMs <= 0)
+      if (remaining() - policy.marginMs <= 0) {
         setStop('deadline', 'deadline-exhausted');
+      }
       const afterAuthorize = stopped(openReservation);
-      if (afterAuthorize !== undefined) return afterAuthorize;
+      if (afterAuthorize !== undefined) {
+        return afterAuthorize;
+      }
 
       const result = await runAttempt(attempt, correction);
       correction = undefined;
@@ -527,8 +552,9 @@ export async function executeGeneration<T, P>(
       const priorStop = stop;
       if (quantityValid) {
         counters.quantity += result.quantity;
-        if (counters.quantity > policy.quantityCeiling)
+        if (counters.quantity > policy.quantityCeiling) {
           setStop('limit', 'quantity-overrun');
+        }
       } else {
         // Never counted as zero; the attempt still settles first, then the run stops unresolved.
         setStop('failed', 'quantity-invalid');
@@ -553,24 +579,28 @@ export async function executeGeneration<T, P>(
         result.kind === 'candidate' ||
         result.kind === 'invalid' ||
         result.kind === 'incomplete';
-      if (financial.kind === 'unresolved')
+      if (financial.kind === 'unresolved') {
         return terminal('unresolved-effect', financial.reason, financial);
-      if (financial.kind === 'settled-held')
+      }
+      if (financial.kind === 'settled-held') {
         return terminal('settled-held', financial.reason, financial);
+      }
       if (!quantityValid) {
         const unresolved: FinancialDisposition = {
           kind: 'unresolved',
           reason: 'possibly-dispatched',
         };
         // An earlier stop or unconfirmed cleanup keeps its reason; the exposure is still unresolved.
-        if (priorStop !== undefined)
+        if (priorStop !== undefined) {
           return terminal(priorStop.reason, priorStop.code, unresolved);
-        if (cleanupUnconfirmed)
+        }
+        if (cleanupUnconfirmed) {
           return terminal(
             'cleanup-unconfirmed',
             'cleanup-unconfirmed',
             unresolved,
           );
+        }
         return terminal('unresolved-effect', 'quantity-invalid', unresolved);
       }
       if (financial.kind === 'not-sent' && observedTerminal) {
@@ -581,27 +611,34 @@ export async function executeGeneration<T, P>(
       }
       // Sticky stop, then unconfirmed cleanup, override any later valid text.
       const afterSettle = stopped(financial);
-      if (afterSettle !== undefined) return afterSettle;
-      if (cleanupUnconfirmed)
+      if (afterSettle !== undefined) {
+        return afterSettle;
+      }
+      if (cleanupUnconfirmed) {
         return terminal(
           'cleanup-unconfirmed',
           'cleanup-unconfirmed',
           financial,
         );
-      if (result.kind === 'unavailable')
+      }
+      if (result.kind === 'unavailable') {
         return terminal('result-unavailable', 'result-unavailable', financial);
+      }
 
       // Regeneration is only for settled-compatible, originally eligible invalid results before any preview.
       let invalidCode: string | undefined;
-      if (result.kind === 'invalid') invalidCode = result.code;
+      if (result.kind === 'invalid') {
+        invalidCode = result.code;
+      }
       if (result.kind === 'candidate') {
         const verdict = await settled<SemanticVerdict | 'threw'>(
           async () =>
             ports.validateSemantics?.(result.value) ?? { valid: true },
           'threw',
         );
-        if (verdict === 'threw')
+        if (verdict === 'threw') {
           return terminal('failed', 'validator-failed', financial);
+        }
         if (verdict.valid) {
           if (financial.kind !== 'settled-compatible') {
             return terminal('unresolved-effect', 'contradictory-evidence', {
@@ -619,31 +656,37 @@ export async function executeGeneration<T, P>(
         invalidCode = verdict.code;
       }
       if (invalidCode !== undefined) {
-        if (previewAttempted || gate() !== undefined)
+        if (previewAttempted || gate() !== undefined) {
           return terminal('rejected', invalidCode, financial);
+        }
         correction = invalidCode;
         continue;
       }
-      if (result.kind === 'incomplete')
+      if (result.kind === 'incomplete') {
         return terminal('rejected', result.code, financial);
-      if (result.kind === 'failed')
+      }
+      if (result.kind === 'failed') {
         return terminal('failed', result.code, financial);
-      if (result.kind !== 'transient')
+      }
+      if (result.kind !== 'transient') {
         return terminal(
           'failed',
           result.kind === 'interrupted' ? result.code : 'unclassified',
           financial,
         );
+      }
 
       // After authorization a not-sent transient is an unreleased exposure; never resend.
-      if (financial.kind === 'not-sent')
+      if (financial.kind === 'not-sent') {
         return terminal('unresolved-effect', 'authorization-unreleased', {
           kind: 'unresolved',
           reason: 'possibly-dispatched',
         });
+      }
       // transient: settled-compatible, no preview, bounded abortable backoff.
-      if (previewAttempted)
+      if (previewAttempted) {
         return terminal('failed', 'transient-after-preview', financial);
+      }
       counters.transients += 1;
       const hint = result.retryAfterMs;
       const validHint =
@@ -661,11 +704,14 @@ export async function executeGeneration<T, P>(
         validHint,
         exponential * (0.5 + 0.5 * ports.random()),
       );
-      if (delay + policy.marginMs >= remaining())
+      if (delay + policy.marginMs >= remaining()) {
         return terminal('deadline', 'retry-after-exceeds-remaining', financial);
+      }
       if (!(await clock.sleep(delay, ctl.signal))) {
         const aborted = stopped(financial);
-        if (aborted !== undefined) return aborted;
+        if (aborted !== undefined) {
+          return aborted;
+        }
       }
     }
   };
@@ -686,11 +732,12 @@ export async function executeGeneration<T, P>(
     () => ports.closeTask(closeReason),
     'unknown' as const,
   );
-  if (closed === 'unknown')
+  if (closed === 'unknown') {
     closed = await settled(
       () => ports.closeTask(closeReason),
       'unknown' as const,
     );
+  }
   signal.removeEventListener('abort', onCallerAbort);
 
   const preview = previewAttempted;
@@ -971,33 +1018,53 @@ function isCompleteExecutor(executor: LaneExecutor | undefined): boolean {
 }
 
 function isLaneJson(value: unknown, depth = 0): value is LaneJson {
-  if (depth > 32) return false;
-  if (value === null) return true;
-  if (typeof value === 'string' || typeof value === 'boolean') return true;
-  if (typeof value === 'number') return Number.isFinite(value);
-  if (Array.isArray(value)) return value.every((v) => isLaneJson(v, depth + 1));
+  if (depth > 32) {
+    return false;
+  }
+  if (value === null) {
+    return true;
+  }
+  if (typeof value === 'string' || typeof value === 'boolean') {
+    return true;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value);
+  }
+  if (Array.isArray(value)) {
+    return value.every((v) => isLaneJson(v, depth + 1));
+  }
   if (typeof value === 'object') {
     const proto: unknown = Object.getPrototypeOf(value);
-    if (proto !== Object.prototype && proto !== null) return false;
+    if (proto !== Object.prototype && proto !== null) {
+      return false;
+    }
     return Object.values(value).every((v) => isLaneJson(v, depth + 1));
   }
   return false;
 }
 
 function sanitizeQuantity(q: unknown): LaneQuantity {
-  if (typeof q !== 'object' || q === null || !('state' in q))
+  if (typeof q !== 'object' || q === null || !('state' in q)) {
     return { state: 'unresolved' };
-  if (q.state === 'absent') return { state: 'absent' };
-  if (q.state === 'known' && 'value' in q && observedQuantity(q.value))
+  }
+  if (q.state === 'absent') {
+    return { state: 'absent' };
+  }
+  if (q.state === 'known' && 'value' in q && observedQuantity(q.value)) {
     return { state: 'known', value: q.value };
+  }
   return { state: 'unresolved' };
 }
 function sanitizeCost(c: unknown): LaneCost {
-  if (typeof c !== 'object' || c === null || !('state' in c))
+  if (typeof c !== 'object' || c === null || !('state' in c)) {
     return { state: 'unresolved' };
-  if (c.state === 'absent') return { state: 'absent' };
-  if (c.state === 'known' && 'value' in c && typeof c.value === 'string')
+  }
+  if (c.state === 'absent') {
+    return { state: 'absent' };
+  }
+  if (c.state === 'known' && 'value' in c && typeof c.value === 'string') {
     return { state: 'known', value: c.value };
+  }
   return { state: 'unresolved' };
 }
 
@@ -1007,21 +1074,29 @@ function responseCallIds(
 ): { id: string; name: unknown }[] | undefined {
   const calls: { id: string; name: unknown }[] = [];
   for (const message of messages) {
-    if (typeof message !== 'object' || message === null) return undefined;
+    if (typeof message !== 'object' || message === null) {
+      return undefined;
+    }
     const role: unknown = 'role' in message ? message.role : undefined;
-    if (role === 'tool') return undefined;
+    if (role === 'tool') {
+      return undefined;
+    }
     const content: unknown = 'content' in message ? message.content : undefined;
-    if (!Array.isArray(content)) continue;
+    if (!Array.isArray(content)) {
+      continue;
+    }
     for (const part of content as readonly unknown[]) {
-      if (typeof part !== 'object' || part === null || !('type' in part))
+      if (typeof part !== 'object' || part === null || !('type' in part)) {
         return undefined;
+      }
       if (part.type === 'tool-call') {
         if (
           !('toolCallId' in part) ||
           typeof part.toolCallId !== 'string' ||
           ('providerExecuted' in part && part.providerExecuted === true)
-        )
+        ) {
           return undefined;
+        }
         calls.push({
           id: part.toolCallId,
           name: 'toolName' in part ? part.toolName : undefined,
@@ -1041,23 +1116,34 @@ function responseCallIds(
 
 /** Own enumerable data entries of a plain object (no accessors, symbols or exotic prototype). */
 function plainEntries(value: unknown): Record<string, unknown> | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
+  }
   const proto: unknown = Object.getPrototypeOf(value);
-  if (proto !== Object.prototype && proto !== null) return undefined;
-  if (Object.getOwnPropertySymbols(value).length > 0) return undefined;
+  if (proto !== Object.prototype && proto !== null) {
+    return undefined;
+  }
+  if (Object.getOwnPropertySymbols(value).length > 0) {
+    return undefined;
+  }
   const out: Record<string, unknown> = {};
   for (const [k, d] of Object.entries(
     Object.getOwnPropertyDescriptors(value),
   )) {
-    if (!('value' in d) || d.enumerable !== true) return undefined;
+    if (!('value' in d) || d.enumerable !== true) {
+      return undefined;
+    }
     out[k] = d.value;
   }
   return out;
 }
 function isEmptyPlainArray(value: unknown): boolean {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype)
+  if (
+    !Array.isArray(value) ||
+    Object.getPrototypeOf(value) !== Array.prototype
+  ) {
     return false;
+  }
   const names = Object.getOwnPropertyNames(value);
   return (
     value.length === 0 &&
@@ -1073,8 +1159,9 @@ function isContinuationMarker(value: unknown): boolean {
     top === undefined ||
     Object.keys(top).length !== 1 ||
     !('openrouter' in top)
-  )
+  ) {
     return false;
+  }
   const inner = plainEntries(top.openrouter);
   return (
     inner !== undefined &&
@@ -1098,29 +1185,47 @@ function continuationQualified(
   try {
     const marked = new Set<string>();
     for (const message of messages) {
-      if (typeof message !== 'object' || message === null) return false;
-      if (present(message, 'providerOptions') !== undefined) return false;
-      if (present(message, 'providerMetadata') !== undefined) return false;
+      if (typeof message !== 'object' || message === null) {
+        return false;
+      }
+      if (present(message, 'providerOptions') !== undefined) {
+        return false;
+      }
+      if (present(message, 'providerMetadata') !== undefined) {
+        return false;
+      }
       const parts: unknown = present(message, 'content');
-      if (!Array.isArray(parts)) continue;
+      if (!Array.isArray(parts)) {
+        continue;
+      }
       for (const part of parts as readonly unknown[]) {
-        if (typeof part !== 'object' || part === null) return false;
+        if (typeof part !== 'object' || part === null) {
+          return false;
+        }
         const type = present(part, 'type');
         const options = present(part, 'providerOptions');
         const metadata = present(part, 'providerMetadata');
         if (type === 'text') {
-          if (options !== undefined || metadata !== undefined) return false;
+          if (options !== undefined || metadata !== undefined) {
+            return false;
+          }
         } else if (type === 'tool-call') {
-          if (options !== undefined && !isContinuationMarker(options))
+          if (options !== undefined && !isContinuationMarker(options)) {
             return false;
-          if (metadata !== undefined && !isContinuationMarker(metadata))
+          }
+          if (metadata !== undefined && !isContinuationMarker(metadata)) {
             return false;
+          }
           if (options !== undefined || metadata !== undefined) {
             const id = present(part, 'toolCallId');
-            if (typeof id !== 'string') return false;
+            if (typeof id !== 'string') {
+              return false;
+            }
             marked.add(id);
           }
-        } else return false;
+        } else {
+          return false;
+        }
       }
     }
     for (const id of marked) {
@@ -1132,7 +1237,9 @@ function continuationQualified(
           present(p, 'toolCallId') === id &&
           isContinuationMarker(present(p, 'providerMetadata')),
       );
-      if (!match) return false;
+      if (!match) {
+        return false;
+      }
     }
     return true;
   } catch {
@@ -1161,25 +1268,35 @@ function classifyNative<Msg, Obj>(
   if (
     request.finalOnly &&
     (calls.length > 0 || native.finishReason === 'tool-calls')
-  )
+  ) {
     return reject('final-only-proposal', 'refused');
+  }
   for (const part of native.content) {
-    if (part.providerExecuted === true) return reject('provider-executed');
+    if (part.providerExecuted === true) {
+      return reject('provider-executed');
+    }
     if (
       part.type !== 'text' &&
       part.type !== 'reasoning' &&
       part.type !== 'tool-call'
-    )
+    ) {
       return reject('unsupported-content');
+    }
   }
   const ids = responseCallIds(native.responseMessages);
-  if (ids === undefined) return reject('unsupported-response');
-  if (!continuationQualified(native.responseMessages, native.content))
+  if (ids === undefined) {
+    return reject('unsupported-response');
+  }
+  if (!continuationQualified(native.responseMessages, native.content)) {
     return reject('unsupported-continuation-state');
+  }
   if (native.finishReason === 'stop') {
-    if (calls.length > 0 || ids.length > 0) return reject('calls-on-stop');
-    if (native.content.some((p) => p.type === 'tool-call'))
+    if (calls.length > 0 || ids.length > 0) {
       return reject('calls-on-stop');
+    }
+    if (native.content.some((p) => p.type === 'tool-call')) {
+      return reject('calls-on-stop');
+    }
     if (request.terminal === 'object') {
       return native.object === undefined
         ? reject('object-missing')
@@ -1207,22 +1324,35 @@ function classifyNative<Msg, Obj>(
           },
         };
   }
-  if (native.finishReason !== 'tool-calls') return reject('unexpected-finish');
-  if (calls.length === 0) return reject('no-tool-calls');
+  if (native.finishReason !== 'tool-calls') {
+    return reject('unexpected-finish');
+  }
+  if (calls.length === 0) {
+    return reject('no-tool-calls');
+  }
   const exposed = new Set(request.exposure);
   const seen = new Set<string>();
   const proposals: LaneProposalCall[] = [];
   for (const call of calls) {
-    if (call.providerExecuted === true) return reject('provider-executed');
-    if (call.dynamic === true || call.invalid === true)
+    if (call.providerExecuted === true) {
+      return reject('provider-executed');
+    }
+    if (call.dynamic === true || call.invalid === true) {
       return reject('invalid-input');
-    if (typeof call.toolCallId !== 'string' || call.toolCallId === '')
+    }
+    if (typeof call.toolCallId !== 'string' || call.toolCallId === '') {
       return reject('invalid-call');
-    if (seen.has(call.toolCallId)) return reject('duplicate-call-id');
+    }
+    if (seen.has(call.toolCallId)) {
+      return reject('duplicate-call-id');
+    }
     seen.add(call.toolCallId);
-    if (typeof call.toolName !== 'string' || !exposed.has(call.toolName))
+    if (typeof call.toolName !== 'string' || !exposed.has(call.toolName)) {
       return reject('unknown-tool');
-    if (!isLaneJson(call.input)) return reject('invalid-input');
+    }
+    if (!isLaneJson(call.input)) {
+      return reject('invalid-input');
+    }
     proposals.push({
       toolCallId: call.toolCallId,
       toolName: call.toolName,
@@ -1237,8 +1367,9 @@ function classifyNative<Msg, Obj>(
       const mine = proposals.find((p) => p.toolCallId === r.id);
       return mine !== undefined && mine.toolName === r.name;
     })
-  )
+  ) {
     return reject('response-mismatch');
+  }
   return {
     kind: 'accepted',
     observation: {
@@ -1271,32 +1402,41 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     code,
   });
   // Local checks first: zero port calls.
-  if (!isCompleteExecutor(executor))
+  if (!isCompleteExecutor(executor)) {
     return obs('refused', 'executor-incomplete');
+  }
   if (
     typeof operationId !== 'string' ||
     operationId === '' ||
     typeof request.logicalAttemptId !== 'string' ||
     request.logicalAttemptId === ''
-  )
+  ) {
     return obs('refused', 'request-invalid');
-  if (signal.aborted) return obs('cancelled', 'caller-abort');
+  }
+  if (signal.aborted) {
+    return obs('cancelled', 'caller-abort');
+  }
   let tools: Tools | undefined;
   if (!request.finalOnly) {
     tools = await settled(
       async () => ports.selectTools(request.exposure),
       undefined,
     );
-    if (tools === undefined) return obs('refused', 'exposure-unknown');
+    if (tools === undefined) {
+      return obs('refused', 'exposure-unknown');
+    }
   }
-  if (request.terminal === 'object' && ports.outputSpec === undefined)
+  if (request.terminal === 'object' && ports.outputSpec === undefined) {
     return obs('refused', 'output-spec-missing');
+  }
 
   const bound = await settled<LaneBinding>(
     () => ports.bindStep(operationId, executor, request.logicalAttemptId),
     { kind: 'unknown' },
   );
-  if (bound.kind === 'denied') return obs('refused', `bind-${bound.reason}`);
+  if (bound.kind === 'denied') {
+    return obs('refused', `bind-${bound.reason}`);
+  }
   if (
     bound.kind !== 'bound' ||
     !Number.isSafeInteger(bound.logicalOrdinal) ||
@@ -1306,8 +1446,9 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     !observedQuantity(bound.quantity) ||
     typeof bound.lease !== 'string' ||
     bound.lease === ''
-  )
+  ) {
     return obs('unknown', 'bind-unknown');
+  }
 
   const recorded = bound.policy;
   const attempt: LaneAttempt = {
@@ -1365,61 +1506,84 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
         ),
       { kind: 'ack-unknown' },
     );
-    if (settlement.kind === 'ack-unknown')
+    if (settlement.kind === 'ack-unknown') {
       return obs('unknown', 'settlement-ack-unknown');
-    if (settlement.kind === 'unresolved')
+    }
+    if (settlement.kind === 'unresolved') {
       return obs('unknown', settlement.reason);
-    if (settlement.kind === 'settled-held')
+    }
+    if (settlement.kind === 'settled-held') {
       return obs('failed', 'settled-held');
-    if (authorized && settlement.kind === 'not-sent')
+    }
+    if (authorized && settlement.kind === 'not-sent') {
       return obs('unknown', 'authorization-unreleased');
-    if (settlement.kind === 'settled-compatible')
+    }
+    if (settlement.kind === 'settled-compatible') {
       return obs('unknown', 'contradictory-evidence');
+    }
     return obs(kind, code);
   };
   const preSendBlock = ():
     { kind: 'refused' | 'cancelled'; code: string } | undefined => {
-    if (signal.aborted) return { kind: 'cancelled', code: 'caller-abort' };
-    if (!Number.isFinite(deadlineAt))
+    if (signal.aborted) {
+      return { kind: 'cancelled', code: 'caller-abort' };
+    }
+    if (!Number.isFinite(deadlineAt)) {
       return { kind: 'refused', code: 'policy-invalid' };
-    if (remaining() - recorded.marginMs <= 0)
+    }
+    if (remaining() - recorded.marginMs <= 0) {
       return { kind: 'refused', code: 'deadline-exhausted' };
+    }
     return undefined;
   };
 
   // Caps from the returned record only.
-  if (!Number.isFinite(deadlineAt))
+  if (!Number.isFinite(deadlineAt)) {
     return release(false, 'refused', 'policy-invalid');
-  if (attempt.logicalOrdinal > recorded.maxLogicalAttempts)
+  }
+  if (attempt.logicalOrdinal > recorded.maxLogicalAttempts) {
     return release(false, 'refused', 'logical-cap');
-  if (attempt.physicalOrdinal > recorded.maxPhysicalOrdinals)
+  }
+  if (attempt.physicalOrdinal > recorded.maxPhysicalOrdinals) {
     return release(false, 'refused', 'physical-cap');
-  if (bound.quantity + recorded.quantityPerAttempt > recorded.quantityCeiling)
+  }
+  if (bound.quantity + recorded.quantityPerAttempt > recorded.quantityCeiling) {
     return release(false, 'refused', 'quantity-cap');
+  }
   const early = preSendBlock();
-  if (early !== undefined) return release(false, early.kind, early.code);
+  if (early !== undefined) {
+    return release(false, early.kind, early.code);
+  }
 
   const reserved = await settled(
     () => ports.reserveAttempt(attempt),
     'unknown' as const,
   );
-  if (reserved === 'unknown') return obs('unknown', 'reserve-unknown');
-  if (reserved === 'denied')
+  if (reserved === 'unknown') {
+    return obs('unknown', 'reserve-unknown');
+  }
+  if (reserved === 'denied') {
     return release(false, 'refused', 'reservation-denied');
+  }
   const afterReserve = preSendBlock();
-  if (afterReserve !== undefined)
+  if (afterReserve !== undefined) {
     return release(false, afterReserve.kind, afterReserve.code);
+  }
 
   const authorized = await settled(
     () => ports.authorizeDispatch(attempt),
     'unknown' as const,
   );
-  if (authorized === 'unknown') return obs('unknown', 'authorization-unknown');
-  if (authorized === 'denied')
+  if (authorized === 'unknown') {
+    return obs('unknown', 'authorization-unknown');
+  }
+  if (authorized === 'denied') {
     return release(false, 'refused', 'authorization-denied');
+  }
   const afterAuthorize = preSendBlock();
-  if (afterAuthorize !== undefined)
+  if (afterAuthorize !== undefined) {
     return release(true, afterAuthorize.kind, afterAuthorize.code);
+  }
 
   // ---- exactly one native call ----
   const ctl = new AbortController();
@@ -1451,8 +1615,9 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   );
   let onCallerAbort: (() => void) | undefined;
   const callerAbort = new Promise<'abort'>((resolve) => {
-    if (signal.aborted) resolve('abort');
-    else {
+    if (signal.aborted) {
+      resolve('abort');
+    } else {
       onCallerAbort = () => resolve('abort');
       signal.addEventListener('abort', onCallerAbort, { once: true });
     }
@@ -1491,8 +1656,9 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       sent = first;
     }
   } finally {
-    if (onCallerAbort !== undefined)
+    if (onCallerAbort !== undefined) {
       signal.removeEventListener('abort', onCallerAbort);
+    }
   }
 
   // Observed state. A throw or a hung call is an unresolved exposure, never zero.
@@ -1513,18 +1679,20 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       quantity = sanitizeQuantity(native.quantity);
       cost = sanitizeCost(native.cost);
       cleanup = native.cleanup === 'confirmed' ? 'confirmed' : 'unconfirmed';
-      if (native.kind === 'error')
+      if (native.kind === 'error') {
         verdict = {
           kind: 'error',
           code: native.transient ? 'transient' : 'native-error',
         };
-      else if (
+      } else if (
         !Array.isArray(native.toolCalls) ||
         !Array.isArray(native.content) ||
         !Array.isArray(native.responseMessages)
-      )
+      ) {
         throw new TypeError('malformed native result');
-      else verdict = classifyNative(request, native);
+      } else {
+        verdict = classifyNative(request, native);
+      }
     } catch {
       // A malformed result after a send is an unresolved exposure, never a rejected step.
       quantity = { state: 'unresolved' };
@@ -1579,10 +1747,12 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     () => ports.settleAttempt(attempt, observation),
     { kind: 'ack-unknown' },
   );
-  if (settlement.kind === 'ack-unknown')
+  if (settlement.kind === 'ack-unknown') {
     return obs('unknown', 'settlement-ack-unknown');
-  if (settlement.kind === 'unresolved')
+  }
+  if (settlement.kind === 'unresolved') {
     return obs('unknown', settlement.reason);
+  }
   if (settlement.kind === 'not-sent') {
     return obs(
       'unknown',
@@ -1591,15 +1761,33 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
         : 'authorization-unreleased',
     );
   }
-  if (settlement.kind === 'settled-held') return obs('failed', 'settled-held');
-  if (verdict.kind === 'unknown') return obs('unknown', verdict.code);
-  if (!quantityValid) return obs('unknown', 'quantity-invalid');
-  if (cleanup === 'unconfirmed') return obs('unknown', 'cleanup-unconfirmed');
-  if (cause === 'caller-abort') return obs('cancelled', 'caller-abort');
-  if (cause !== undefined) return obs('failed', cause);
-  if (overrun) return obs('refused', 'quantity-overrun');
-  if (verdict.kind === 'error') return obs('failed', verdict.code);
-  if (verdict.kind === 'rejected') return obs(verdict.outcome, verdict.code);
+  if (settlement.kind === 'settled-held') {
+    return obs('failed', 'settled-held');
+  }
+  if (verdict.kind === 'unknown') {
+    return obs('unknown', verdict.code);
+  }
+  if (!quantityValid) {
+    return obs('unknown', 'quantity-invalid');
+  }
+  if (cleanup === 'unconfirmed') {
+    return obs('unknown', 'cleanup-unconfirmed');
+  }
+  if (cause === 'caller-abort') {
+    return obs('cancelled', 'caller-abort');
+  }
+  if (cause !== undefined) {
+    return obs('failed', cause);
+  }
+  if (overrun) {
+    return obs('refused', 'quantity-overrun');
+  }
+  if (verdict.kind === 'error') {
+    return obs('failed', verdict.code);
+  }
+  if (verdict.kind === 'rejected') {
+    return obs(verdict.outcome, verdict.code);
+  }
   return verdict.observation;
 }
 
@@ -1632,12 +1820,13 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
     policy.deadlineAt - clock.wallNow(),
     monoDeadline - clock.monoNow(),
   );
-  if (signal.aborted || remaining <= 0)
+  if (signal.aborted || remaining <= 0) {
     return {
       kind: 'observation-only',
       taskId,
       reason: 'observation-unavailable',
     };
+  }
   const opened = await settled<OpenResult>(() => ports.openTask(), {
     kind: 'open-unconfirmed',
   });
@@ -1692,7 +1881,9 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
     kind: 'owner',
     operationId,
     step: async (request) => {
-      if (closing) return { kind: 'refused', code: 'owner-closed' };
+      if (closing) {
+        return { kind: 'refused', code: 'owner-closed' };
+      }
       counter += 1;
       const running = stepOperation(
         operationId,
@@ -1711,7 +1902,9 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
       return running;
     },
     close: async () => {
-      if (closing) return 'refused';
+      if (closing) {
+        return 'refused';
+      }
       closing = true;
       // Never close the task while an authorized send is still unsettled in this process.
       await Promise.allSettled([...inFlight]);
@@ -1719,11 +1912,12 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
         () => ports.closeTask('closed'),
         'unknown' as const,
       );
-      if (closed === 'unknown')
+      if (closed === 'unknown') {
         closed = await settled(
           () => ports.closeTask('closed'),
           'unknown' as const,
         );
+      }
       return closed;
     },
   };

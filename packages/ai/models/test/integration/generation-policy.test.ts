@@ -145,7 +145,9 @@ async function waitFor(
 ): Promise<void> {
   const start = performance.now();
   while (!predicate()) {
-    if (performance.now() - start > ms) throw new Error(`timeout: ${what}`);
+    if (performance.now() - start > ms) {
+      throw new Error(`timeout: ${what}`);
+    }
     await sleep(5);
   }
 }
@@ -156,7 +158,9 @@ const clock: GenerationClock = {
   monoNow: () => performance.now(),
   sleep: (ms, signal) =>
     new Promise<boolean>((resolve) => {
-      if (signal.aborted) return resolve(false);
+      if (signal.aborted) {
+        return resolve(false);
+      }
       const timer = setTimeout(() => {
         signal.removeEventListener('abort', onAbort);
         resolve(true);
@@ -295,16 +299,22 @@ function openRouter(steps: Step[]): Wire {
     assert.equal(request.method, 'POST');
     posts += 1;
     const next = queue.shift();
-    if (!next) throw new Error('UNEXPECTED_FIXTURE_CALL');
+    if (!next) {
+      throw new Error('UNEXPECTED_FIXTURE_CALL');
+    }
     const response = await next(request);
-    if (response.body === null) return response;
+    if (response.body === null) {
+      return response;
+    }
     // The transport counts raw body bytes before any SDK decoding (cap B).
     const upstream = response.body.getReader();
     const counted = new ReadableStream<Uint8Array>(
       {
         async pull(controller) {
           const next = await upstream.read();
-          if (next.done) return controller.close();
+          if (next.done) {
+            return controller.close();
+          }
           rawBytes += next.value.byteLength;
           sink(next.value.byteLength);
           controller.enqueue(next.value);
@@ -407,9 +417,13 @@ function sse(frames: Frame[], track: BodyTrack): Response {
         async pull(controller) {
           track.pulls += 1;
           const frame = frames[index++];
-          if (frame === undefined) return controller.close();
+          if (frame === undefined) {
+            return controller.close();
+          }
           const text = typeof frame === 'string' ? frame : await frame();
-          if (text === undefined) return controller.close();
+          if (text === undefined) {
+            return controller.close();
+          }
           controller.enqueue(encoder.encode(text));
         },
         cancel(reason) {
@@ -480,7 +494,9 @@ function v4Source(items: Item[], track: SourceTrack) {
         track.reads += 1;
         for (;;) {
           const item = items[index++];
-          if (item === undefined) return controller.close();
+          if (item === undefined) {
+            return controller.close();
+          }
           if ('gate' in item) {
             await item.gate;
             continue;
@@ -491,7 +507,9 @@ function v4Source(items: Item[], track: SourceTrack) {
       },
       async cancel() {
         track.cancels += 1;
-        if (track.cancelHold !== undefined) await track.cancelHold.promise;
+        if (track.cancelHold !== undefined) {
+          await track.cancelHold.promise;
+        }
         track.cancelAck.resolve();
       },
     },
@@ -526,7 +544,9 @@ function v4Model(options: {
     },
     async doStream() {
       counts.doStream += 1;
-      if (options.setup !== undefined) await options.setup.promise;
+      if (options.setup !== undefined) {
+        await options.setup.promise;
+      }
       return { stream: v4Source(options.items ?? v4Parts(['ok']), track) };
     },
   };
@@ -576,13 +596,14 @@ async function completeAttempt(
       abortSignal: input.signal,
     });
     const quantity = result.usage.totalTokens ?? 0;
-    if (result.finishReason !== 'stop' || result.toolCalls.length !== 0)
+    if (result.finishReason !== 'stop' || result.toolCalls.length !== 0) {
       return {
         kind: 'incomplete',
         code: `finish-${result.finishReason}`,
         cleanup: 'confirmed',
         quantity,
       };
+    }
     return {
       kind: 'candidate',
       value: result.output,
@@ -606,7 +627,7 @@ async function completeAttempt(
             quantity: 0,
           };
     }
-    if (APICallError.isInstance(error))
+    if (APICallError.isInstance(error)) {
       return error.isRetryable
         ? { kind: 'transient', cleanup: 'confirmed', quantity: 0 }
         : {
@@ -615,6 +636,7 @@ async function completeAttempt(
             cleanup: 'confirmed',
             quantity: 0,
           };
+    }
     return input.signal.aborted
       ? {
           kind: 'interrupted',
@@ -726,12 +748,14 @@ async function streamAttempt(
     onChunk: ({ chunk }: { chunk: { type: string } }) => {
       facts.chunkCount += 1;
       facts.chunkTypes[chunk.type] = (facts.chunkTypes[chunk.type] ?? 0) + 1;
-      if (isTextDelta(chunk)) facts.textUnitsSeen += chunk.text.length;
+      if (isTextDelta(chunk)) {
+        facts.textUnitsSeen += chunk.text.length;
+      }
       if (
         chunk.type === 'finish' &&
         'finishReason' in chunk &&
         typeof chunk.finishReason === 'string'
-      )
+      ) {
         facts.finishChunks.push({
           finishReason: chunk.finishReason,
           rawFinishReason:
@@ -740,6 +764,7 @@ async function streamAttempt(
               ? chunk.rawFinishReason
               : undefined,
         });
+      }
     },
     onStepEnd: (event: {
       text: string;
@@ -778,8 +803,9 @@ async function streamAttempt(
   // Instrument every property access: only the chosen projection may be read.
   const proxy = new Proxy(result, {
     get(target, prop) {
-      if (typeof prop === 'string' && ALLOWED_GETTERS.has(prop))
+      if (typeof prop === 'string' && ALLOWED_GETTERS.has(prop)) {
         return Reflect.get(target, prop, target);
+      }
       facts.forbidden.push(String(prop));
       return undefined;
     },
@@ -817,8 +843,11 @@ async function streamAttempt(
     guard.stop('stopped');
     cancelReader();
   };
-  if (input.signal.aborted) onStop();
-  else input.signal.addEventListener('abort', onStop, { once: true });
+  if (input.signal.aborted) {
+    onStop();
+  } else {
+    input.signal.addEventListener('abort', onStop, { once: true });
+  }
 
   let refused = false;
   let streamError: unknown;
@@ -826,7 +855,9 @@ async function streamAttempt(
   try {
     for (;;) {
       const next = await reader.read();
-      if (next.done) break;
+      if (next.done) {
+        break;
+      }
       if (input.signal.aborted) {
         break;
       }
@@ -854,7 +885,9 @@ async function streamAttempt(
   }
 
   const stopped = input.signal.aborted || refused;
-  if (stopped) cancelReader();
+  if (stopped) {
+    cancelReader();
+  }
   const wait = new AbortController();
   const verdict = await Promise.race([
     Promise.all([
@@ -868,20 +901,24 @@ async function streamAttempt(
   const cleanup = verdict === 'ok' ? 'confirmed' : 'unconfirmed';
   const quantity = facts.textUnitsSeen;
 
-  if (stopped)
+  if (stopped) {
     return { kind: 'interrupted', code: 'stopped', cleanup, quantity };
-  if (streamError !== undefined || facts.errors.length > 0)
+  }
+  if (streamError !== undefined || facts.errors.length > 0) {
     return { kind: 'failed', code: 'stream-error', cleanup, quantity };
-  if (context === undefined || stepText === undefined || facts.stepEnds !== 1)
+  }
+  if (context === undefined || stepText === undefined || facts.stepEnds !== 1) {
     return { kind: 'incomplete', code: 'no-terminal', cleanup, quantity };
+  }
   const finish = facts.finishChunks;
-  if (finish.length !== 1 || facts.stepFinish !== 'stop')
+  if (finish.length !== 1 || facts.stepFinish !== 'stop') {
     return {
       kind: 'incomplete',
       code: `finish-${facts.stepFinish ?? 'none'}`,
       cleanup,
       quantity,
     };
+  }
   try {
     const value = await env.output.parseCompleteOutput(
       { text: stepText },
@@ -972,8 +1009,9 @@ for (const mode of COMPLETE_CASES) {
     );
     const accepted = await drive(a.ports);
     assert.equal(accepted.kind, 'accepted');
-    if (accepted.kind === 'accepted')
+    if (accepted.kind === 'accepted') {
       assert.deepEqual(accepted.candidate, mode.expected);
+    }
     assert.equal(wire.posts(), 1);
     assert.deepEqual(wired.counts, { doGenerate: 1, doStream: 0 });
     assert.deepEqual(a.log.close, ['accepted']);
@@ -991,8 +1029,9 @@ for (const mode of COMPLETE_CASES) {
     );
     const second = await drive(b.ports);
     assert.equal(second.kind, 'accepted');
-    if (second.kind === 'accepted')
+    if (second.kind === 'accepted') {
       assert.deepEqual(second.candidate, mode.expected);
+    }
     assert.deepEqual(nativeCounted.counts, { doGenerate: 1, doStream: 0 });
     assert.equal(v4.model.provider, 'other-provider');
     assert.notEqual(v4.model.provider, wire.model.provider);
@@ -1127,8 +1166,9 @@ test('complete wire: maxRetries 0 means one POST for a retryable failure; a lost
   );
   const second = await drive(g.ports);
   assert.equal(second.kind, 'terminal');
-  if (second.kind === 'terminal')
+  if (second.kind === 'terminal') {
     assert.equal(second.reason, 'settlement-unconfirmed');
+  }
   assert.equal(lost.posts(), 1);
   assert.equal(g.log.generate, 1);
   assert.deepEqual(g.log.close, ['settlement-unconfirmed']);
@@ -1139,8 +1179,9 @@ test('complete wire: maxRetries 0 means one POST for a retryable failure; a lost
 // ======================================================================================================
 function assertNativeStreamingEvidence(f: Facts): void {
   assert.deepEqual(f.forbidden, [], 'zero forbidden result getters');
-  for (const key of ['onEnd', 'onFinish', 'consumeStream'])
+  for (const key of ['onEnd', 'onFinish', 'consumeStream']) {
     assert.ok(!f.callbackKeys.includes(key), `${key} is not registered`);
+  }
   assert.equal(f.projections, 1, 'one reader');
   assert.equal(f.stepEnds, 1, 'one onStepEnd');
   assert.equal(f.finishChunks.length, 1, 'one aggregate finish chunk');
@@ -1167,7 +1208,9 @@ test('stream text over the real adapter: preview before EOF, one reader/no tee, 
   const f = streamFixture(env);
   f.ports.preview = previewTo(async (c) => {
     f.log.previews.push(c);
-    if (f.log.previews.length === 1) first.resolve();
+    if (f.log.previews.length === 1) {
+      first.resolve();
+    }
   });
   const outcome = await drive(f.ports);
   assert.equal(outcome.kind, 'accepted');
@@ -1206,8 +1249,9 @@ test('stream structured over the real adapter: snapshots replace, final parse is
   const f = streamFixture(env);
   const outcome = await drive(f.ports);
   assert.equal(outcome.kind, 'accepted');
-  if (outcome.kind === 'accepted')
+  if (outcome.kind === 'accepted') {
     assert.deepEqual(outcome.candidate, { name: 'oak' });
+  }
   assert.ok(f.log.previews.length >= 1);
   assert.ok(f.log.previews.every((p) => p.mode === 'replace'));
   assert.deepEqual(f.log.previews.at(-1)?.value, { name: 'oak' });
@@ -1236,7 +1280,9 @@ test('stream over an independent typed V4 source goes through the same guard and
   const a = streamFixture(textEnvironment);
   const first = await drive(a.ports);
   assert.equal(first.kind, 'accepted');
-  if (first.kind === 'accepted') assert.equal(first.candidate, 'Hello');
+  if (first.kind === 'accepted') {
+    assert.equal(first.candidate, 'Hello');
+  }
   assertNativeStreamingEvidence(textEnvironment.facts);
   assert.equal(text.counts.doStream, 1);
   assert.equal(text.counts.doGenerate, 0);
@@ -1249,8 +1295,9 @@ test('stream over an independent typed V4 source goes through the same guard and
   const b = streamFixture(structuredEnvironment);
   const second = await drive(b.ports);
   assert.equal(second.kind, 'accepted');
-  if (second.kind === 'accepted')
+  if (second.kind === 'accepted') {
     assert.deepEqual(second.candidate, { name: 'pine' });
+  }
   assertNativeStreamingEvidence(structuredEnvironment.facts);
   assert.equal(structured.counts.doStream, 1);
 });
@@ -1262,14 +1309,17 @@ test('stream array and choice partials are native replacements and final-parsed'
   const arrayEnv = structuredEnv(array.model, { output: outputs.array() });
   const outcome = await drive(streamFixture(arrayEnv).ports);
   assert.equal(outcome.kind, 'accepted');
-  if (outcome.kind === 'accepted')
+  if (outcome.kind === 'accepted') {
     assert.deepEqual(outcome.candidate, [{ name: 'oak' }, { name: 'pine' }]);
+  }
 
   const choice = v4Model({ items: v4Parts(['{"result":', '"pine"}']) });
   const choiceEnv = structuredEnv(choice.model, { output: outputs.choice() });
   const picked = await drive(streamFixture(choiceEnv).ports);
   assert.equal(picked.kind, 'accepted');
-  if (picked.kind === 'accepted') assert.equal(picked.candidate, 'pine');
+  if (picked.kind === 'accepted') {
+    assert.equal(picked.candidate, 'pine');
+  }
 });
 
 test('stream adversarial terminals: truncated, non-normal, mid-stream error and missing finish are never accepted or retried', async () => {
@@ -1307,8 +1357,9 @@ test('stream adversarial terminals: truncated, non-normal, mid-stream error and 
     const f = streamFixture(env);
     const outcome = await drive(f.ports);
     assert.equal(outcome.kind, 'terminal', c.name);
-    if (outcome.kind === 'terminal')
+    if (outcome.kind === 'terminal') {
       assert.equal(outcome.reason, c.expectReason, c.name);
+    }
     assert.equal(wire.posts(), 1, `${c.name}: one POST, no hidden retry`);
     assert.equal(f.log.generate, 1, c.name);
     assert.deepEqual(env.facts.forbidden, [], c.name);
@@ -1328,8 +1379,9 @@ test('stream: tiny frames within the event cap are accepted; metadata and error 
   const f = streamFixture(env);
   const outcome = await drive(f.ports, { maxPreviewCount: 8192 });
   assert.equal(outcome.kind, 'accepted');
-  if (outcome.kind === 'accepted')
+  if (outcome.kind === 'accepted') {
     assert.equal(String(outcome.candidate).length, 2000);
+  }
   assert.equal(f.log.previews.length, 2000);
   assert.ok(
     f.log.previews.every((p) => p.mode === 'append' && p.value === 'x'),
@@ -1473,8 +1525,9 @@ test('8k code units in token-sized events complete within the caps (V4 source, t
   const outcome = await drive(f.ports);
   const elapsed = performance.now() - started;
   assert.equal(outcome.kind, 'accepted');
-  if (outcome.kind === 'accepted')
+  if (outcome.kind === 'accepted') {
     assert.equal(String(outcome.candidate).length, 8192);
+  }
   const state = env.guard?.state();
   assert.equal(state?.textUnits, 8192);
   assert.ok((state?.events ?? 0) <= CAPS.events);
@@ -1525,8 +1578,9 @@ test('8k code units in token-sized events complete within the caps (V4 source, t
   );
   // The cumulative preview cap now turns preview off; the funded step still finishes.
   assert.equal(denseOutcome.kind, 'accepted');
-  if (denseOutcome.kind === 'accepted')
+  if (denseOutcome.kind === 'accepted') {
     assert.equal(denseOutcome.previewAttempted, true);
+  }
   assert.equal(dense.counts.doStream, 1);
 });
 
@@ -1555,8 +1609,9 @@ test('SELECTED profile: 8,192 code units over the real adapter wire in 4-, 16- a
       `measured ${units}-unit events: events=${state.events} metadata=${state.metadataBytes} B raw=${state.rawBytes} B text=${state.textUnits} units; headroom ${headroom(SELECTED_PROFILE, state)}`,
     );
     assert.equal(r.outcome.kind, 'accepted', `${units}-unit events`);
-    if (r.outcome.kind === 'accepted')
+    if (r.outcome.kind === 'accepted') {
       assert.equal(String(r.outcome.candidate), 'a'.repeat(REAL_WIRE_UNITS));
+    }
     assert.equal(state.stopReason, undefined);
     assert.equal(state.textUnits, REAL_WIRE_UNITS);
     assert.equal(state.sourceCancels, 0);
@@ -1639,7 +1694,9 @@ test('SELECTED profile caps: N, T and M are accepted at the limit and refused on
   ]) {
     const full = Math.floor(total / 1024);
     const deltas = Array.from({ length: full }, () => 'a'.repeat(1024));
-    if (total % 1024 !== 0) deltas.push('a'.repeat(total % 1024));
+    if (total % 1024 !== 0) {
+      deltas.push('a'.repeat(total % 1024));
+    }
     const source = v4Model({ items: v4Parts(deltas) });
     const env = textEnv(source.model);
     const f = streamFixture(env);
@@ -1750,11 +1807,15 @@ test('cancel reaches the reader and the HTTP body (abort while a read is pending
   const controller = new AbortController();
   f.ports.preview = previewTo(async (c) => {
     f.log.previews.push(c);
-    if (c.value === 'lo') controller.abort(); // owner cancellation after preview
+    if (c.value === 'lo') {
+      controller.abort();
+    } // owner cancellation after preview
   });
   const outcome = await drive(f.ports, {}, controller.signal);
   assert.equal(outcome.kind, 'terminal');
-  if (outcome.kind === 'terminal') assert.equal(outcome.reason, 'cancelled');
+  if (outcome.kind === 'terminal') {
+    assert.equal(outcome.reason, 'cancelled');
+  }
   await Promise.race([body.cancelled.promise, sleep(2000)]);
   assert.equal(body.cancelled.done(), true, 'the body saw cancel');
   assert.equal(
@@ -1794,7 +1855,9 @@ test('cancel with a delayed source acknowledgement waits (bounded) and confirms;
   assert.equal(outcome.kind, 'terminal');
   assert.equal(source.track.cancelAck.done(), true);
   assert.ok(delayed >= 250 && delayed < CLEANUP_MS, `waited ${delayed} ms`);
-  if (outcome.kind === 'terminal') assert.equal(outcome.reason, 'cancelled');
+  if (outcome.kind === 'terminal') {
+    assert.equal(outcome.reason, 'cancelled');
+  }
 
   // A guard cap stops the stream by itself (no owner stop). With an acknowledged source cancel the attempt ends
   // as an ordinary failure; with a never-acknowledged cancel the cleanup cap fires, cleanup is unconfirmed and the
@@ -1805,8 +1868,9 @@ test('cancel with a delayed source acknowledgement waits (bounded) and confirms;
     streamFixture(textEnv(ordinary.model, { caps: overCap })).ports,
   );
   assert.equal(ordinaryRun.kind, 'terminal');
-  if (ordinaryRun.kind === 'terminal')
+  if (ordinaryRun.kind === 'terminal') {
     assert.equal(ordinaryRun.reason, 'failed');
+  }
   const stuck = v4Model({
     items: v4Parts(['aaaaa', 'bbbbb', 'ccccc']),
     track: sourceTrack(barrier()),
@@ -1819,8 +1883,9 @@ test('cancel with a delayed source acknowledgement waits (bounded) and confirms;
     `info-only: delayed-cancel wait ${delayed.toFixed(0)} ms; unconfirmed cleanup returned after ${cleanupElapsed.toFixed(0)} ms (cap ${CLEANUP_MS} ms)`,
   );
   assert.equal(refused.kind, 'terminal');
-  if (refused.kind === 'terminal')
+  if (refused.kind === 'terminal') {
     assert.equal(refused.reason, 'cleanup-unconfirmed');
+  }
   assert.ok(
     cleanupElapsed >= CLEANUP_MS - 50 && cleanupElapsed < CLEANUP_MS + 800,
   );
@@ -1928,7 +1993,9 @@ test('abort at every boundary ends terminal, with no success, no preview after t
   });
   const late = await drive(fc.ports, {}, after.signal);
   assert.equal(late.kind, 'terminal');
-  if (late.kind === 'terminal') assert.equal(late.reason, 'cancelled');
+  if (late.kind === 'terminal') {
+    assert.equal(late.reason, 'cancelled');
+  }
   assert.equal(c.counts.doStream, 1);
 });
 
@@ -1951,7 +2018,9 @@ test('sink: a stalled publisher never stops, fails or quarantines the step; the 
     `info-only: stalled publisher, step returned after ${elapsed.toFixed(0)} ms`,
   );
   assert.equal(outcome.kind, 'accepted');
-  if (outcome.kind === 'accepted') assert.equal(outcome.previewAttempted, true);
+  if (outcome.kind === 'accepted') {
+    assert.equal(outcome.previewAttempted, true);
+  }
   assert.ok(elapsed < DRAIN_MS + 500, `drain bounded: ${elapsed} ms`);
   release.resolve();
   await sleep(50);
@@ -1973,7 +2042,9 @@ test('sink: a throwing publisher turns preview off; the step is accepted, once, 
   });
   const outcome = await drive(f.ports);
   assert.equal(outcome.kind, 'accepted');
-  if (outcome.kind === 'accepted') assert.equal(outcome.previewAttempted, true);
+  if (outcome.kind === 'accepted') {
+    assert.equal(outcome.previewAttempted, true);
+  }
   assert.equal(wire.posts(), 1);
   assert.equal(f.log.generate, 1);
 });
@@ -2023,7 +2094,9 @@ test('duplicate B while A streams: B makes no reserve/send/close/preview call an
   gate.resolve();
   const aOutcome = await aRun;
   assert.equal(aOutcome.kind, 'accepted');
-  if (aOutcome.kind === 'accepted') assert.equal(aOutcome.candidate, 'A1A2');
+  if (aOutcome.kind === 'accepted') {
+    assert.equal(aOutcome.candidate, 'A1A2');
+  }
   assert.deepEqual(a.log.close, ['accepted']);
   assert.equal(source.counts.doStream, 1);
 });
