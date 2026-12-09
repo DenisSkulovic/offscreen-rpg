@@ -174,8 +174,8 @@ function plainRecord(
   }
   const out: Record<string, unknown> = {};
   for (const key of Object.getOwnPropertyNames(raw)) {
-    const d = Object.getOwnPropertyDescriptor(raw, key)!;
-    if (!('value' in d) || !d.enumerable) {
+    const d = Object.getOwnPropertyDescriptor(raw, key);
+    if (d === undefined || !('value' in d) || !d.enumerable) {
       return refuse(code);
     }
     if (d.value === undefined) {
@@ -235,9 +235,10 @@ function jsonValue(
     }
     const out: Record<string, JSONValue> = {};
     for (const key of Object.getOwnPropertyNames(v)) {
-      const d = Object.getOwnPropertyDescriptor(v, key)!;
+      const d = Object.getOwnPropertyDescriptor(v, key);
       if (
         key === '__proto__' ||
+        d === undefined ||
         !('value' in d) ||
         !d.enumerable ||
         d.value === undefined
@@ -628,7 +629,10 @@ export function buildToolResultMessage(
       return refuse('invalid-input');
     }
     const content = calls.map((call, i) => {
-      const outcome = outcomes[i]!;
+      const outcome = outcomes[i];
+      if (outcome === undefined) {
+        return refuse('invalid-input');
+      }
       let output;
       if (outcome.kind === 'ok') {
         output = { type: 'json' as const, value: outcome.output };

@@ -68,8 +68,7 @@ export async function readSourceFile(
 
   let current = root;
   let finalMetadata: Awaited<ReturnType<typeof lstat>> | undefined;
-  for (let index = 0; index < components.length; index += 1) {
-    const component = components[index]!;
+  for (const [index, component] of components.entries()) {
     const next = resolve(current, component);
     const metadata = await lstat(next);
     if (metadata.isSymbolicLink()) {

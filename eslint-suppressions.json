@@ -98,9 +98,6 @@
     }
   },
   "packages/ai/agents/src/context/message-window.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "complexity": {
       "count": 4
     },
@@ -386,11 +383,6 @@
       "count": 7
     }
   },
-  "packages/commerce/usage/src/reconcile-held-generation.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/commerce/usage/src/schemas.ts": {
     "max-lines": {
       "count": 1
@@ -445,9 +437,6 @@
     }
   },
   "packages/domain/content-packages/src/shared/source-files.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
