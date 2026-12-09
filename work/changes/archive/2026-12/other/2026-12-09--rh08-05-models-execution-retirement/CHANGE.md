@@ -1,9 +1,9 @@
 # RH08-05 | Retire the direct Models owner loop (step 1)
 
-**State: ACCEPTED BY FOCUSED CORRECTIVE CONFIRMATION — NOT JOINED.** Compact direct Change under the existing RH-MDL ownership in [Wave VII repository health](../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No competing undertaking. Independent focused review not yet performed.
+**State: DONE AT SOURCE SCOPE (Step 1 of RH08-05; RH08-05 overall is not complete).** Joined to `main` by squash on the owner's authorization of 2026-12-09; landed SHA recorded below. Compact direct Change under the existing RH-MDL ownership in [Wave VII repository health](../../../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No competing undertaking. Independent focused review not yet performed.
 **Kind:** implementation (retirement of superseded executable code).
 **Baseline:** `origin/main` `c261975110bb07c2f7796b2bd25c3385c97ab659`; retirement evidence bound to `aa8ce1c12`. Branch `change/RH08-05-retire-execute-generation`, worktree `../offscreen-rpg-rh08-05`.
-**Integration target:** `main`, standalone squash, after review and owner direction.
+**Integration target:** `main`, standalone squash, owner-authorized 2026-12-09.
 
 ## Outcome
 
@@ -102,12 +102,12 @@ Retained growth is the invoker fix, the timeout pass-through and the transferred
 
 Models source has no other writer. Overlap to refresh before the join: `change/story-play-dual-execution-mode-correction` (dirty primary checkout) edits `generate-step.ts`, which this branch touches in one 5-line hunk; merge, do not rebase. `change/temporal-ops-01-operator-visibility` touches `generate-step.ts` and the workflow. Mechanical lint branches (`DEV-07E-02B`, `DEV-07E-04`, `eng-quality-continuation`) touch Models files.
 
-## Next and open
+## Remaining RH08-05 scope (after Step 1)
 
-1. **`openProposalLane` retirement** (next bounded step): about twelve unit test callers in `proposal-lane.test.mjs`, `proposal-lane.test.ts:495`, `agent-turn.test.ts:586` and `agent-turn/fixtures.ts:1083` use it; the retry-once close and owner/observer behavior have no production counterpart; `durable/activities.ts` already uses `stepOperation`.
-2. **Owner decision:** production stall bounds for `firstChunkMs` and `chunkMs`, or none.
-3. **Owner decision:** keep or retire the untested lane checks `physical-cap`, `quantity-cap`, `policy-invalid` (redundant with custody).
-4. **Acceptance boundary:** focused independent review of this branch, owner join direction, then archive this packet at the join. Paid and live-provider proofs stay NOT RUN and HELD; the Temporal and SQL proof actually executed is the `recovery.integration.ts` row above, and the other native suites are individually listed as NOT RUN.
+1. **`openProposalLane` retirement** is the next bounded step; it is not part of this Change. Its preparation is recorded in the Wave VII health record.
+2. **Owner decision:** production values for `firstChunkMs` and `chunkMs`, or none. Production has no stall bound until chosen.
+3. **Owner decision:** keep or retire the untested lane checks `physical-cap`, `quantity-cap`, `policy-invalid`.
+4. The active `stepOperation` complexity investigation remains successor work.
 
 ## Built-result review: REVISE (2026-12-09) and dispositions
 

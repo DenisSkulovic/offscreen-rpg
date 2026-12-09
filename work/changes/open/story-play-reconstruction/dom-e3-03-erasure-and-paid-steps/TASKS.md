@@ -93,7 +93,7 @@ DEPTH=PATCH
 
 ## T05 | Narrow existing Models step operation contract | SOURCE ON MAIN (`5a4b1a33b`, 2026-12-08)
 
-**Realized:** `StepOperationPorts` is the Pick below and `stepOperation` has no policy argument. Nothing remains to construct here. The remaining Models retirement is owned by [RH08-05](../../rh08-05-models-execution-retirement/CHANGE.md).
+**Realized:** `StepOperationPorts` is the Pick below and `stepOperation` has no policy argument. Nothing remains to construct here. The remaining Models retirement is owned by [RH08-05](../../../archive/2026-12/other/2026-12-09--rh08-05-models-execution-retirement/CHANGE.md).
 
 DEPTH=PATCH
 
