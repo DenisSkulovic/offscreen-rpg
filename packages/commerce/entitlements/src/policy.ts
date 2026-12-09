@@ -58,9 +58,9 @@ export const usageLimitsSchema = z
     }
   });
 export type UsageLimits = z.infer<typeof usageLimitsSchema>;
-export const usageLimitKeys = Object.keys(usageLimitShape) as Array<
-  keyof UsageLimits
->;
+export const usageLimitKeys = Object.keys(
+  usageLimitShape,
+) as (keyof UsageLimits)[];
 
 export const usageLimitOverrideSchema = z
   .strictObject(usageLimitShape)

@@ -292,7 +292,7 @@ export function resolveEligibility(
     return denied('scope-mismatch');
   }
   if (req.resource.kind === 'story') {
-    if (scopeStory === null || scopeStory.scopeKey !== req.resource.storyId) {
+    if (scopeStory?.scopeKey !== req.resource.storyId) {
       return denied('scope-mismatch');
     }
   } else if (scopeStory !== null) {

@@ -68,7 +68,7 @@ export async function resolveWorkingEffect(
       .from(storyPlayAttempt)
       .where(and(eq(storyPlayAttempt.id, input.attemptId)))
       .for('share');
-    if (attempt === undefined || attempt.executorRef !== input.executorRef) {
+    if (attempt?.executorRef !== input.executorRef) {
       throw new AuthorityDenied();
     }
     const { rows } = await tx.execute<{

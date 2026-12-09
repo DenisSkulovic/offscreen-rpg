@@ -45,8 +45,7 @@ export function createReadFence(identity: FenceIdentity): ReadFence {
       )
       .for('share', { of: storyPlayAttempt });
     if (
-      !attempt ||
-      attempt.status !== 'running' ||
+      attempt?.status !== 'running' ||
       attempt.executorRef !== identity.executorRef ||
       attempt.erasurePendingAt
     ) {

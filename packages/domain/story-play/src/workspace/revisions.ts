@@ -21,11 +21,7 @@ export async function allocateRevision(
     join story_play_admission m on m.id = a.admission_id and m.story_id = ${storyId}
     where s.id = ${setId} for no key update of s`);
   const set = rows[0];
-  if (
-    set === undefined ||
-    set.attempt_id !== attemptId ||
-    set.status !== 'open'
-  ) {
+  if (set?.attempt_id !== attemptId || set.status !== 'open') {
     throw new AuthorityDenied();
   }
   return { revisionSeq: Number(set.revision_seq) + 1 };

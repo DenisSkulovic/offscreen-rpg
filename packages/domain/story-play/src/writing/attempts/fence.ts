@@ -63,8 +63,7 @@ export function createFence(identity: FenceIdentity): Fence {
       )
       .for('no key update', { of: storyPlayAttempt });
     if (
-      !attempt ||
-      attempt.status !== 'running' ||
+      attempt?.status !== 'running' ||
       attempt.executorRef !== identity.executorRef ||
       attempt.erasurePendingAt
     ) {

@@ -78,7 +78,7 @@ export async function saveConfiguration(
       return NOT_AVAILABLE;
     }
     const member = await lockMember(tx, storyId, actor.userId, 'share');
-    if (!member || !member.canAdmin) {
+    if (!member?.canAdmin) {
       return NOT_AVAILABLE;
     }
 

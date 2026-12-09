@@ -291,7 +291,7 @@ export function buildContentStatement(
   fetch: number,
 ): SQL {
   const keyset =
-    after === undefined || after.score === undefined
+    after?.score === undefined
       ? sql`true`
       : sql`(h.score < ${after.score}::float4 or (h.score = ${after.score}::float4 and (h.path collate "C", h.document_id) > (${after.path} collate "C", ${after.documentId}::uuid)))`;
   return sql`

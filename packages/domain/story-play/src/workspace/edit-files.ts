@@ -271,7 +271,7 @@ export function workingEdits(
       try {
         const captured = await readTx(async (tx, budget) => {
           const doc = await findOne(tx, logical);
-          if (doc === undefined || doc.origin !== 'working') {
+          if (doc?.origin !== 'working') {
             return undefined;
           }
           await budget();

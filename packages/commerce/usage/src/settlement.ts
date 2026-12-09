@@ -117,9 +117,7 @@ export function holdReasonOf(evidence: unknown): HoldReason | undefined {
   const entry = parsed.data.measurements.find(
     (item) => item.name === HOLD_REASON_MEASUREMENT && item.state === 'known',
   );
-  return entry !== undefined &&
-    entry.state === 'known' &&
-    isHoldReason(entry.value)
+  return entry?.state === 'known' && isHoldReason(entry.value)
     ? entry.value
     : undefined;
 }

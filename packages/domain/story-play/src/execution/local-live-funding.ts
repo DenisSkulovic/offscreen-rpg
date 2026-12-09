@@ -264,7 +264,7 @@ export function readLocalLiveAuthority(
   if (!authorization.success) {
     throw new Error('Invalid live authorization: STORY_LIVE_AUTHORIZATION');
   }
-  if (WRITER_ROUTE === undefined || WRITER_ROUTE.transport !== 'live') {
+  if (WRITER_ROUTE?.transport !== 'live') {
     throw new Error('Invalid live authorization: WRITER_ROUTE');
   }
   if (authorization.data.spendingPermission === undefined) {

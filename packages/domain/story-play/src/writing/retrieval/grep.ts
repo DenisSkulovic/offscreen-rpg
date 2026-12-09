@@ -210,8 +210,7 @@ export async function snapshotChecks(tx: Tx, o: FenceIdentity): Promise<void> {
       ),
     );
   if (
-    attempt === undefined ||
-    attempt.status !== 'running' ||
+    attempt?.status !== 'running' ||
     attempt.executorRef !== o.executorRef ||
     attempt.erasurePendingAt !== null
   ) {
@@ -554,11 +553,7 @@ export function workingGrepMount(options: {
         sql`select attempt_id, status, collection_id, base_edition from working_set where id = ${setId}`,
       );
       const set = setRows[0];
-      if (
-        set === undefined ||
-        set.attempt_id !== attemptId ||
-        set.status !== 'open'
-      ) {
+      if (set?.attempt_id !== attemptId || set.status !== 'open') {
         throw new AuthorityDenied();
       }
 
