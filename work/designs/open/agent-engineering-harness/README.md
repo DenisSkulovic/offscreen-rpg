@@ -1,6 +1,6 @@
 # AEH-D02 | Sustainable evolutionary development
 
-**Status: CANDIDATE, revision 2. Not active.** Independent [pass 01](committee/pass-01.md) returned REVISE. This revision corrects H01–H06 and M01–M07 in place. Next steps: focused confirmation, then owner ratification of D1–D7.
+**Status: OWNER RATIFIED 2026-12-09 (D1–D7) at `461e1d125e71ed8e6da32241780dc4eea3a33ddc`; independent [pass 02](committee/pass-02.md) DEFENDED. Construction commissioned; rules not yet active.** Activation follows the qualified tooling Change (AEH-D02-01) and instruction migration (AEH-D02-02) per §9. [Pass 01](committee/pass-01.md) REVISE findings are corrected in this text.
 
 This is the E2 evolution of the [accepted E1 harness](../../archive/README.md), which is now archived. It belongs to the [Human Ownership Renewal](../../../undertakings/open/human-ownership-renewal/OVERVIEW.md) standards-and-tooling track. It is not a new undertaking.
 
