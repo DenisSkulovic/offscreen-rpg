@@ -60,7 +60,7 @@ Meaning that must stay intact:
 ## Handoff
 
 - Accepted and joined; see the [review record](REVIEW.md).
-- **Transferred to STO-REQ-01** (`change/sto-req-01-storyteller-requirements`, owner of the current `profiles-and-settings.md` edits). In `#current-implementation-boundary`, replace the bullet "The editor does not yet expose **narrative initiative**, a campaign **narrative-direction** revision, or **canon-invention** permissions per domain." with the following text (its link is relative to the product page):
+- **Transferred to STO-REQ-01, the owner of `profiles-and-settings.md` edits (open).** STO-REQ-01 landed on `main` at `03ff41a37` without this edit, so the bullet is still stale at that page's owner. Stories does not edit the page. In `#current-implementation-boundary`, replace the bullet "The editor does not yet expose **narrative initiative**, a campaign **narrative-direction** revision, or **canon-invention** permissions per domain." with the following text (its link is relative to the product page):
 
   ```markdown
   - Story creation stores and validates per-domain **canon-invention** permissions, the ceiling and prepared locks, and Customize offers the three presets. No editor exposes **narrative initiative**, a campaign **narrative-direction** revision, per-domain invention overrides, or any settings change during play ([Stories requirements](../../../packages/domain/stories/REQUIREMENTS.md#required-behavior)).
