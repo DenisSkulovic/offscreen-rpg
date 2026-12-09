@@ -177,7 +177,14 @@ async function call(path, { method = 'GET', body, headers = {} } = {}) {
   return { status: response.status, body: await response.json() };
 }
 
-const usage = async () => (await call(`/accounts/${userId}/usage`)).body;
+/** The lane of the last figures read; a change names it, as the browser does. */
+let readLane;
+
+async function usage() {
+  const { body } = await call(`/accounts/${userId}/usage`);
+  readLane = body.laneId;
+  return body;
+}
 
 const setAllowance = (
   accountId,
@@ -189,7 +196,13 @@ const setAllowance = (
   call(`/accounts/${userId}/usage/allowance/${commandId}`, {
     method: 'PUT',
     headers,
-    body: { accountId, expectedRevision, limitMicrousd, reason: 'e2e' },
+    body: {
+      laneId: readLane,
+      accountId,
+      expectedRevision,
+      limitMicrousd,
+      reason: 'e2e',
+    },
   });
 
 /** The account's current allowance as a change that raises it by one step. */
@@ -555,7 +568,9 @@ test('the browser saves, recovers a lost response and refuses a stale change', a
     };
 
     await submit('0.5');
-    await page.getByText('Saved as policy revision 3').waitFor();
+    await page
+      .getByText('Saved to the scripted lane as policy revision 3')
+      .waitFor();
     assert.equal((await usage()).allowance.limitMicrousd, '500000');
 
     // The server saves the change, but the browser never hears back.
@@ -569,7 +584,9 @@ test('the browser saves, recovers a lost response and refuses a stale change', a
     );
     await submit('0.6');
     await page.getByRole('button', { name: 'Retry the same change' }).click();
-    await page.getByText('Already saved as policy revision 4').waitFor();
+    await page
+      .getByText('Already saved to the scripted lane as policy revision 4')
+      .waitFor();
     assert.equal(writes.length, 3);
     assert.equal(writes[2], writes[1], 'the retry reuses the command ID');
 
@@ -577,7 +594,11 @@ test('the browser saves, recovers a lost response and refuses a stale change', a
     const { accountId } = await usage();
     await setAllowance(accountId, randomUUID(), '4', '100000');
     await submit('0');
-    await form.getByRole('alert').waitFor();
+    // The outcome sits beside the draft, so it outlives a lane change.
+    await page
+      .getByRole('region', { name: 'Usage' })
+      .getByRole('alert')
+      .waitFor();
     assert.equal((await usage()).allowance.limitMicrousd, '100000');
     assert.equal(writes.length, 4, 'one request per submit');
 
@@ -838,7 +859,7 @@ test('the browser tells disabled, held, over-spent and missing apart', async () 
     assert.ok(await save.isDisabled());
     await form.getByRole('checkbox').click();
     await save.click();
-    await shows(/Saved as policy revision/);
+    await shows(/Saved to the \w+ lane as policy revision/);
     await shows(/Sponsored lifetime allowance: \$0\.1/);
     const after = await usage();
     assert.equal(after.enabled, false);

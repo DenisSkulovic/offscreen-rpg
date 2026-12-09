@@ -9,13 +9,30 @@ import { server } from './server';
 const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const OBSERVED = '2026-01-02T00:00:00.000Z';
+const SCRIPTED_LANE = '00000000-0000-4000-8000-00000000000a';
+const LIVE_LANE = '00000000-0000-4000-8000-00000000000b';
 
-const usage = (revision = '3') => ({
-  status: 'account',
+type Lane = { laneId: string; transport: 'scripted' | 'live' };
+const SCRIPTED: Lane = { laneId: SCRIPTED_LANE, transport: 'scripted' };
+const LIVE: Lane = { laneId: LIVE_LANE, transport: 'live' };
+
+const accountFacts = {
   accountId: ACCOUNT_ID,
   enabled: true,
   accountRevision: '1',
   observedAt: OBSERVED,
+};
+
+const withoutLane = (status: 'missing' | 'ambiguous') => ({
+  status: 'accountWithoutLane',
+  ...accountFacts,
+  administrativeContext: { status },
+});
+
+const usage = (revision = '3', lane: Lane = SCRIPTED) => ({
+  status: 'account',
+  ...accountFacts,
+  ...lane,
   accountPolicy: { status: 'effective', revision, rules: [] },
   platformPolicy: { status: 'missing' },
   allowance: { status: 'missing' },
@@ -28,7 +45,6 @@ const usage = (revision = '3') => ({
     unacknowledgedHold: false,
     resumeRequired: false,
   },
-  transport: 'unknown',
   funding: 'unknown',
 });
 
@@ -42,10 +58,13 @@ type Write = { commandId: string; body: unknown };
 
 let usageReads: number;
 let writes: Write[];
+/** What each usage read answers; the default is the scripted lane. */
+let nextUsage: () => ReturnType<typeof usage> | ReturnType<typeof withoutLane>;
 
 beforeEach(() => {
   usageReads = 0;
   writes = [];
+  nextUsage = () => usage(String(2 + usageReads));
   server.use(
     http.get('*/api/admin/accounts/:userId', () =>
       HttpResponse.json({
@@ -57,7 +76,7 @@ beforeEach(() => {
     ),
     http.get('*/api/admin/accounts/:userId/usage', () => {
       usageReads += 1;
-      return HttpResponse.json(usage(String(2 + usageReads)));
+      return HttpResponse.json(nextUsage());
     }),
   );
 });
@@ -110,8 +129,11 @@ describe('reading an account', () => {
     show();
     expect(
       await screen.findByText(
-        'Recorded Usage expenditure (transport attribution unavailable)',
+        'Administered: scripted lane (simulated amounts, not real provider expense).',
       ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Recorded Usage expenditure in this lane'),
     ).toBeInTheDocument();
     expect(screen.getByText('Settled: $2.00')).toBeInTheDocument();
     expect(
@@ -136,6 +158,22 @@ describe('reading an account', () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['missing', /no supplier lane to administer/],
+    ['ambiguous', /More than one supplier lane/],
+  ] as const)(
+    'with a %s lane shows the account but no money and no editor',
+    async (status, text) => {
+      nextUsage = () => withoutLane(status);
+      show();
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.getByText(/Usage account/)).toBeInTheDocument();
+      expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/no policy exists/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    },
+  );
 
   it('keeps "not available" and "unavailable" apart, and offers no form for either', async () => {
     server.use(
@@ -215,14 +253,17 @@ describe('setting the allowance', () => {
     expect(writes[1]).toEqual(writes[0]);
   });
 
-  it('sends the exact amount and revision, then reads the figures again', async () => {
+  it('sends the exact lane, amount and revision, then reads the figures again', async () => {
     onWrite(saved);
     show();
     await submit('12.000001');
     expect(
-      await screen.findByText('Saved as policy revision 9.'),
+      await screen.findByText(
+        'Saved to the scripted lane as policy revision 9.',
+      ),
     ).toBeInTheDocument();
     expect(writes[0]!.body).toEqual({
+      laneId: SCRIPTED_LANE,
       accountId: ACCOUNT_ID,
       expectedRevision: '3',
       limitMicrousd: '12000001',
@@ -265,7 +306,9 @@ describe('setting the allowance', () => {
       expect(writes).toHaveLength(1);
 
       await userEvent.click(retry);
-      await screen.findByText('Saved as policy revision 9.');
+      await screen.findByText(
+        'Saved to the scripted lane as policy revision 9.',
+      );
       expect(writes).toHaveLength(2);
       expect(writes[1]).toEqual(writes[0]);
     },
@@ -288,6 +331,58 @@ describe('setting the allowance', () => {
     expect(writes[1]!.commandId).not.toBe(writes[0]!.commandId);
     expect(writes[1]!.body).toMatchObject({ expectedRevision: '4' });
   });
+
+  it('a refresh that shows another lane empties the draft; the next change names that lane', async () => {
+    onWrite(saved);
+    show();
+    const field = await screen.findByLabelText('New total allowance (USD)');
+    await userEvent.type(field, '12');
+    nextUsage = () => usage('1', LIVE);
+    await refresh();
+    await screen.findByText(/For the live lane/);
+    expect(screen.getByLabelText('New total allowance (USD)')).toHaveValue('');
+    expect(writes).toHaveLength(0);
+
+    await submit('5');
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.body).toMatchObject({
+      laneId: LIVE_LANE,
+      expectedRevision: '1',
+    });
+    expect(
+      await screen.findByText('Saved to the live lane as policy revision 9.'),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['another lane', () => usage('1', LIVE)],
+    ['no lane', () => withoutLane('ambiguous')],
+  ])(
+    'an unconfirmed change survives a refresh showing %s and retries its own lane',
+    async (_name, next) => {
+      onWrite(() => problem(503, 'outcome_unknown'), saved);
+      show();
+      await submit('12');
+      await screen.findByText(
+        /change to the scripted lane may or may not have been saved/,
+      );
+      nextUsage = next;
+      await refresh();
+      await waitFor(() => expect(usageReads).toBe(2));
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Retry the same change' }),
+      );
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]).toEqual(writes[0]);
+      expect(writes[1]!.body).toMatchObject({ laneId: SCRIPTED_LANE });
+      expect(
+        await screen.findByText(
+          'Saved to the scripted lane as policy revision 9.',
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('removes the page, receipt and retry when the session changed', async () => {
     onWrite(() => problem(409, 'web_owner_changed'));

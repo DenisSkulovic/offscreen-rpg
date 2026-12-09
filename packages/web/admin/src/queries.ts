@@ -66,8 +66,15 @@ export function accountUsageOptions(ownerTag: string, userId: string) {
   });
 }
 
-/** One intended change. A retry sends exactly this again, with the same ID. */
-export type AllowanceCommand = { commandId: string; body: SetAllowance };
+/**
+ * One intended change. A retry sends exactly this again, with the same ID. The transport
+ * is not sent: it names the lane of `body.laneId` for the operator.
+ */
+export type AllowanceCommand = {
+  commandId: string;
+  transport: 'scripted' | 'live';
+  body: SetAllowance;
+};
 
 export function sendAllowance(
   ownerTag: string,
@@ -94,7 +101,7 @@ const NOT_SAVED: Partial<Record<string, string>> = {
   '409 allowance_command_conflict':
     'Not saved: this change ID already belongs to a different change. Check the refreshed figures and submit again.',
   '409 allowance_unavailable':
-    'Not saved: the allowance of this account cannot be changed here (no single account or lane, or an unsupported policy).',
+    'Not saved: the allowance cannot be changed as submitted (the administered lane changed, there is no single account or lane, or the policy is unsupported). Check the refreshed figures and submit again.',
   '400 invalid_request':
     'Not saved: the server rejected the request as invalid.',
 };

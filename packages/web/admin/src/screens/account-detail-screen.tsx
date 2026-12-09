@@ -85,7 +85,7 @@ export function AccountDetailScreen({
                   </p>
                 )}
                 <UsageView usage={usage.data} />
-                {canSetAllowance && usage.data.status === 'account' && (
+                {canSetAllowance && (
                   <AllowanceForm
                     ownerTag={ownerTag}
                     targetUserId={targetUserId}
