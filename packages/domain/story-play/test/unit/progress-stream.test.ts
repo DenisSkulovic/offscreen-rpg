@@ -236,6 +236,50 @@ test('a hint publish failure is counted and never thrown', async () => {
   assert.equal(publisher.failures, 1);
 });
 
+test('a synchronous unsubscribe exception does not escape close or leak its slot', async () => {
+  const h = harness();
+  let unsubscribed = false;
+  h.deps.subscriber = {
+    async subscribe(channel, listener) {
+      h.state.channel = channel;
+      h.state.listeners.add(listener);
+      return (): Promise<void> => {
+        unsubscribed = true;
+        h.state.listeners.delete(listener);
+        throw new Error('unsubscribe sync');
+      };
+    },
+  };
+  let releases = 0;
+  const limits = createStreamLimits();
+  const acquire = limits.acquire.bind(limits);
+  h.deps.limits = {
+    acquire(userId, storyId) {
+      const release = acquire(userId, storyId);
+      return () => {
+        releases += 1;
+        release();
+      };
+    },
+  };
+  const stream = await openPlayerStream(h.deps, ACTOR, STORY, 'tag-1');
+  opened.push(stream);
+  assert.equal(releases, 0);
+  await stream.next();
+  await stream.next();
+  const waiting = stream.next();
+  assert.doesNotThrow(() => stream.close());
+  assert.equal(releases, 1);
+  assert.equal(unsubscribed, true);
+  assert.equal((await waiting).done, true);
+  assert.equal(h.state.listeners.size, 0);
+  const first = await open(h);
+  const second = await open(h);
+  await assert.rejects(open(h), PlayerStreamLimitError);
+  first.close();
+  second.close();
+});
+
 test('an ended session closes the stream on the heartbeat', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const h = harness();

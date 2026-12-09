@@ -105,7 +105,11 @@ export async function openPlayerStream(
     if (timer !== undefined) {
       clearInterval(timer);
     }
-    unsubscribe?.().catch(() => undefined);
+    try {
+      unsubscribe?.().catch(() => undefined);
+    } catch {
+      // A synchronous unsubscribe failure must not block slot release.
+    }
     release();
     wake?.();
   };
@@ -161,7 +165,7 @@ export async function openPlayerStream(
   try {
     unsubscribe = await deps.subscriber.subscribe(hintChannel(storyId), () => {
       hinted = true;
-      void pump();
+      pump().catch(close);
     });
     const first = await read();
     revision = first.revision;
@@ -173,10 +177,10 @@ export async function openPlayerStream(
   }
   timer = setInterval(() => {
     beat = true;
-    void pump();
+    pump().catch(close);
   }, PLAYER_STREAM_LIMITS.heartbeatMs);
   live = true;
-  void pump();
+  pump().catch(close);
 
   const done = { done: true, value: undefined } as const;
   const stream: PlayerStream = {
