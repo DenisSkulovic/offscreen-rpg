@@ -1,9 +1,9 @@
 # RH08-05 | Simplify the production model step `stepOperation` (step 3)
 
-**State: BUILT, awaiting independent built-result review (Step 3 of RH08-05; RH08-05 overall is not complete).** No main join is authorized.
+**State: DONE AT SOURCE SCOPE (Step 3 of RH08-05; RH08-05 overall is not complete).** First candidate `7acd0c9f2` received REVISE (H01–H04); corrected candidate `63d44e01e` joined to `main` on the owner's instruction of 2026-12-09 ("merge to main"), without a second independent review of the corrected candidate. Landed SHA below.
 **Kind:** implementation (simplification of retained production code).
 **Baseline:** `main` `675fd0241`. Branch `change/RH08-05-simplify-step-execution`, worktree `../offscreen-rpg-rh08-05-s3`.
-**Integration target:** `main`, standalone squash, on owner authorization only.
+**Integration target:** `main`, standalone squash. **Landed SHA:** recorded in a follow-up commit.
 
 ## Outcome
 

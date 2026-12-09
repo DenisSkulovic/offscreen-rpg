@@ -58,6 +58,8 @@
 
 **RH08-05 Step 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--rh08-05-step-2-open-proposal-lane/CHANGE.md), owner source join 2026-12-09; accepted candidate `3e75ab6c2`. Retires the owner wrapper `openProposalLane` and everything only it used; `stepOperation` unchanged; open, close and unsettled-send guarantees stay with Usage and Story Play. RH08-05 overall remains open.
 
+**RH08-05 Step 3:** [archived compact Change](../archive/2026-12/other/2026-12-09--rh08-05-step-3-simplify-step-execution/CHANGE.md), owner source join 2026-12-09; candidate `63d44e01e`. Simplifies `stepOperation`: one deadline in `remaining.deadlineAt`, no Models-side admission, lease, ordinals, caps or clock. RH08-05 overall remains open.
+
 **DEV-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06a-typescript-sourcemaps/CHANGE.md), owner source join 2026-12-09; accepted candidate `d7cf7e6ea`. Node TypeScript source maps in dev/CI; API production image strips first-party dist maps.
 
 **DEV-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06b-node-debugger/CHANGE.md), owner source join 2026-12-09; accepted candidate `10788f00f`. Shared Node attach `launch.json`; Cursor process-picker attach and TypeScript breakpoints NOT RUN.
