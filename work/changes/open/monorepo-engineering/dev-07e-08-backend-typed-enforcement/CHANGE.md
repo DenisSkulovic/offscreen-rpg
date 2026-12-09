@@ -52,9 +52,18 @@ Timing / RSS (local): pre-overlay **19.19 s** / **2.16 GiB**; post-maintained JS
 
 Prior DEV-07E-03 witness sources and DEV-07E-04/07 behavioral tests were not rerun (configuration-only change).
 
+## Publication
+
+| Item | Value |
+| --- | --- |
+| Published candidate | `dc2ab21da35b73f7c29fddd31fa312fe5876b814` |
+| Remote branch | `change/DEV-07E-08-backend-typed-enforcement` (`git ls-remote` matches local) |
+| Code checks run | [48339607480](https://github.com/DenisSkulovic/offscreen-rpg/actions/runs/48339607480) on `dc2ab21da` |
+
+CI on the candidate: **Build typed lint prerequisites** exit **0** (19 Turbo tasks). **Lint typed production** completed without error (~16 s before Typecheck). **Lint web** completed without error. Overall workflow **failure** on unrelated jobs/steps (database, infrastructure, code **Unit tests**); not claimed as whole-workflow success.
+
 ## Outstanding
 
 - Independent focused review before `main` join.
-- Remote Code checks outcome for the published candidate (configuration paths trigger workflow; `work/**` evidence does not).
 
 Receipt: [QUALIFICATION-RECEIPT.json](./QUALIFICATION-RECEIPT.json).
