@@ -1,7 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Actor } from '@offscreen/document-collections';
 import {
-  EXPENSE_PAGE_ROWS,
   readOperationExpense,
   type ExpenseRow,
   type ExpenseSummary,
@@ -78,8 +77,8 @@ const unavailable = (
 
 /**
  * The page for Usage's summary and rows, with each row's Story Play step by Usage attempt
- * id. A step whose dispatch key or logical attempt differs from its Usage row, a step
- * missing from `steps` while one exists for the row, a broken bound or a malformed page is
+ * id. A step whose dispatch key or logical attempt differs from its Usage row, or a
+ * summary or row the page schema refuses or that exceeds the page byte limit, is
  * `corrupt`, never shortened. A row without a step shows `step: null`.
  */
 export function expensePageOf(
@@ -91,13 +90,8 @@ export function expensePageOf(
   },
   steps: ReadonlyMap<string, StepRef>,
 ): AttemptExpensePage {
-  const { summary, rows, next } = expense;
-  if (rows.length > EXPENSE_PAGE_ROWS) {
-    return unavailable(scope.attemptId, 'corrupt');
-  }
-  // Checked by the page schema, which also refuses a disposition the page cannot show.
-  const shown: object[] = [];
-  for (const row of rows) {
+  const rows = [];
+  for (const row of expense.rows) {
     const step = steps.get(row.usageAttemptId);
     if (
       step !== undefined &&
@@ -106,7 +100,7 @@ export function expensePageOf(
     ) {
       return unavailable(scope.attemptId, 'corrupt');
     }
-    shown.push({
+    rows.push({
       usageOrdinal: row.ordinal,
       step:
         step === undefined
@@ -124,43 +118,16 @@ export function expensePageOf(
       final: row.final,
     });
   }
-  const states = {
-    reserved: 0,
-    dispatch_committed: 0,
-    uncertain: 0,
-    settled: 0,
-    released: 0,
-  };
-  for (const [name, count] of Object.entries(summary.states)) {
-    if (!(name in states)) {
-      return unavailable(scope.attemptId, 'corrupt');
-    }
-    states[name as keyof typeof states] = count;
-  }
   const page = attemptExpensePageSchema.safeParse({
+    ...expense.summary,
     state: 'available',
     attemptId: scope.attemptId,
     observedAt: scope.observedAt.toISOString(),
-    transport: summary.transport,
-    closedToNew: summary.closedToNew,
-    disposition: summary.disposition,
-    held: summary.held,
-    capMicrousd: summary.capMicrousd,
-    bookedUsd: summary.bookedUsd,
-    settledMicrousd: summary.settledMicrousd,
-    pendingMicrousd: summary.pendingMicrousd,
-    unreservedMicrousd: summary.unreservedMicrousd,
-    holdMicrousd: summary.holdMicrousd,
-    attemptCount: summary.attemptCount,
-    states,
-    inputTokens: summary.inputTokens,
-    outputTokens: summary.outputTokens,
-    allowance: summary.allowance,
-    rows: shown,
+    rows,
     nextCursor:
-      next === null
+      expense.next === null
         ? null
-        : encodeExpenseCursor(scope.storyId, scope.attemptId, next),
+        : encodeExpenseCursor(scope.storyId, scope.attemptId, expense.next),
   });
   return page.success &&
     Buffer.byteLength(JSON.stringify(page.data), 'utf8') <=
@@ -263,6 +230,9 @@ export async function readAttemptExpense(
       );
       if (expense.status === 'unavailable') {
         return NOT_FOUND;
+      }
+      if (expense.status === 'invalid-after') {
+        return { kind: 'invalid-cursor' };
       }
       if (expense.status === 'corrupt') {
         return { kind: 'corrupt', page: unavailable(attemptId, 'corrupt') };

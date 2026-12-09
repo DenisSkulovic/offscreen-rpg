@@ -66,7 +66,7 @@ export function UsageView({
         Attempt expense
       </h3>
       {!hasAttempt ? (
-        <p>This attempt has no recorded expense: not applicable.</p>
+        <p>No attempt is selected: expense not applicable.</p>
       ) : readFailed ? (
         <>
           <p>The expense could not be read.</p>
@@ -79,9 +79,9 @@ export function UsageView({
       ) : first.state === 'unavailable' ||
         pages.some((page) => page.state === 'unavailable') ? (
         <p>
-          The expense is unavailable:{' '}
-          {first.state === 'unavailable' ? first.coverage : 'corrupt'}
-          {' (not zero).'}
+          {first.state === 'unavailable' && first.coverage === 'not-recorded'
+            ? 'No expense was recorded for this attempt (not recorded, not zero).'
+            : 'The expense is unavailable: corrupt record (not zero).'}
         </p>
       ) : (
         <>
@@ -92,18 +92,23 @@ export function UsageView({
           </p>
           <p>
             Booked subtotal: ${first.bookedUsd} (exact USD) ·{' '}
-            {first.closedToNew ? 'closed' : 'open'}
-            {first.closedToNew ? '' : ': not a final zero'} ·{' '}
-            {first.disposition}
+            {first.closedToNew
+              ? 'closed to new dispatches (charges may be unresolved)'
+              : 'open (not final)'}{' '}
+            · {first.disposition}
             {first.held ? ' · held' : ''} · observed {first.observedAt}
           </p>
           <ul>
             <li>Task cap: {usdOfMicro(first.capMicrousd)}</li>
             <li>Pending reservation: {usdOfMicro(first.pendingMicrousd)}</li>
             <li>Unreserved: {usdOfMicro(first.unreservedMicrousd)}</li>
-            <li>Held: {usdOfMicro(first.holdMicrousd)}</li>
+            <li>
+              Total reserved exposure (pending + unreserved):{' '}
+              {usdOfMicro(first.holdMicrousd)}
+            </li>
             <li>Booked debit: {usdOfMicro(first.settledMicrousd)}</li>
           </ul>
+          <p>Summary is the first page's snapshot; later pages may be newer.</p>
           <p>Final metering (final observations only)</p>
           <ul>
             <Tokens label="Input tokens" total={first.inputTokens} />
@@ -132,9 +137,11 @@ export function UsageView({
                   · {row.state} · {row.disposition}
                   {row.held ? ' · held' : ''} · reserved{' '}
                   {usdOfMicro(row.reservedMicrousd)} ·{' '}
-                  {row.actualUsd === null
-                    ? 'nothing booked'
-                    : `booked $${row.actualUsd}`}{' '}
+                  {row.actualUsd !== null
+                    ? `booked $${row.actualUsd}`
+                    : row.state === 'released'
+                      ? 'nothing booked'
+                      : 'charge unknown (unresolved)'}{' '}
                   ·{' '}
                   {row.final
                     ? `${row.final.source}: ${tokenText(row.final.inputTokens)} in / ${tokenText(row.final.outputTokens)} out`

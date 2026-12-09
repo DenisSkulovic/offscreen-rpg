@@ -272,8 +272,10 @@ export type AttemptExpenseQuery = z.infer<typeof attemptExpenseQuerySchema>;
 
 export const ATTEMPT_EXPENSE_ROWS_MAX = 50;
 
-const decimalText = z.string().regex(/^(0|[1-9]\d*)(\.\d{1,12})?$/);
-const microText = z.string().regex(/^(0|[1-9]\d*)$/);
+/** Exact plain decimal text from Postgres numeric: up to 53 whole and 50 fractional digits, never a JS number. */
+const decimalText = z.string().regex(/^(0|[1-9]\d{0,52})(\.\d{1,50})?$/);
+/** Integer micro-USD text, up to 60 digits. */
+const microText = z.string().regex(/^(0|[1-9]\d{0,59})$/);
 const tokenTotalSchema = z.strictObject({
   measured: z.int().min(0),
   known: nonNegativeInt,

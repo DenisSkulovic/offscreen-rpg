@@ -6,22 +6,27 @@ import { dispositionOf, operationDisposition } from '../operations.js';
 import {
   policyRulesSchema,
   scopeRevisionVectorSchema,
+  textId,
   type FinancialDisposition,
 } from '../schemas.js';
 
 /** Server-built scope: every field must match the stored operation exactly. */
-export interface ExpenseScope {
-  readonly operationId: string;
-  readonly taskNamespace: string;
-  readonly taskId: string;
-  readonly storyId: string;
-  readonly purpose: string;
-  readonly capability: string;
-  readonly actorId: string;
-  readonly beneficiaryUserId: string;
-}
+const expenseScopeSchema = z.strictObject({
+  operationId: z.uuid(),
+  taskNamespace: textId,
+  taskId: textId,
+  storyId: textId,
+  purpose: textId,
+  capability: textId,
+  actorId: textId,
+  beneficiaryUserId: textId,
+});
+export type ExpenseScope = z.infer<typeof expenseScopeSchema>;
 
 export const EXPENSE_PAGE_ROWS = 50;
+
+type AttemptState =
+  'reserved' | 'dispatch_committed' | 'uncertain' | 'settled' | 'released';
 
 /** Final-observation token metering for one unit; counts cover every attempt. */
 export interface TokenCoverage {
@@ -36,7 +41,6 @@ export interface ExpenseSummary {
   readonly closedToNew: boolean;
   readonly disposition: FinancialDisposition;
   readonly held: boolean;
-  readonly maxPhysicalDispatches: number;
   readonly capMicrousd: string;
   /** Exact sum of `actual_usd` over settled attempts, plain decimal. */
   readonly bookedUsd: string;
@@ -45,7 +49,7 @@ export interface ExpenseSummary {
   readonly unreservedMicrousd: string;
   readonly holdMicrousd: string;
   readonly attemptCount: number;
-  readonly states: Readonly<Record<string, number>>;
+  readonly states: Readonly<Record<AttemptState, number>>;
   readonly inputTokens: TokenCoverage;
   readonly outputTokens: TokenCoverage;
   /** Sponsored-lifetime limit pinned at admission; never a balance. */
@@ -77,6 +81,8 @@ export interface ExpenseRow {
 export type OperationExpense =
   | { readonly status: 'unavailable' }
   | { readonly status: 'corrupt' }
+  /** Scope matched, but `after` is beyond the operation's admitted dispatch bound. */
+  | { readonly status: 'invalid-after' }
   | {
       readonly status: 'ok';
       readonly summary: ExpenseSummary;
@@ -137,13 +143,22 @@ export function tokenCoverage(
   return { measured, known, unknown, notFinal };
 }
 
-/** The account policy pins admitted with the operation; null when the stored vector is malformed. */
-export function accountPins(accountId: string, scopeRevisions: unknown) {
+const coverageOf = (
+  rows: readonly ExpenseRow[],
+  key: 'inputTokens' | 'outputTokens',
+) =>
+  tokenCoverage(
+    rows.map((row) => ({
+      final: row.final !== null,
+      count: row.final?.[key] ?? null,
+    })),
+  );
+
+/** Every account pin admitted with the operation; null when the stored vector is malformed. */
+export function accountPins(scopeRevisions: unknown) {
   const vector = scopeRevisionVectorSchema.safeParse(scopeRevisions);
   return vector.success
-    ? vector.data.filter(
-        (pin) => pin.scopeKind === 'account' && pin.scopeKey === accountId,
-      )
+    ? vector.data.filter((pin) => pin.scopeKind === 'account')
     : null;
 }
 
@@ -156,14 +171,14 @@ export function allowanceOf(
   if (pins === null) {
     return { status: 'corrupt' };
   }
-  if (pins.length === 0) {
+  const [pin] = pins;
+  if (pin === undefined) {
     return { status: 'not-recorded' };
   }
-  const [pin] = pins;
   const rules = policyRulesSchema.safeParse(policy?.rules);
   if (
     pins.length > 1 ||
-    pin === undefined ||
+    pin.scopeKey !== accountId ||
     policy === undefined ||
     !rules.success ||
     policy.revision !== pin.revision ||
@@ -173,18 +188,20 @@ export function allowanceOf(
   ) {
     return { status: 'corrupt' };
   }
-  const rule = rules.data.find(
-    (item) =>
-      item.key === ALLOWANCE_RULE_KEY &&
-      item.selector === undefined &&
-      item.window.kind === 'lifetime',
-  );
-  return rule === undefined
-    ? { status: 'not-recorded' }
+  const rule = rules.data.find((item) => item.key === ALLOWANCE_RULE_KEY);
+  if (rule === undefined) {
+    return { status: 'not-recorded' };
+  }
+  return rule.selector !== undefined || rule.window.kind !== 'lifetime'
+    ? { status: 'corrupt' }
     : { status: 'limit', limitMicrousd: rule.limitMicrousd };
 }
 
-/** True when an unresolved hold observation of this attempt (optionally of one kind) exists. */
+/**
+ * True when an unresolved hold observation of this attempt (optionally of one kind) exists.
+ * This is incidentUnresolved / listIncidents in SQL, because listIncidents caps at 5000;
+ * change it together with them.
+ */
 const unresolvedHold = (kind?: string) => sql`exists (
   select 1 from usage_observation h
   where h.attempt_id = a.id and h.requires_hold
@@ -208,7 +225,7 @@ interface AttemptFacts extends Record<string, unknown> {
   ordinal: number;
   logical_attempt_id: string;
   physical_dispatch_key: string;
-  state: string;
+  state: AttemptState;
   reserved: string;
   actual_usd: string | null;
   final_id: string | null;
@@ -226,7 +243,8 @@ export async function readOperationExpense(
   scope: ExpenseScope,
   after = 0,
 ): Promise<OperationExpense> {
-  if (!Number.isSafeInteger(after) || after < 0 || after > MAX_ATTEMPTS) {
+  const parsedScope = expenseScopeSchema.safeParse(scope);
+  if (!parsedScope.success || !Number.isSafeInteger(after) || after < 0) {
     return { status: 'unavailable' };
   }
   // Scope-exact: the stored account must belong to the actor; the stored lane gives the transport.
@@ -235,7 +253,7 @@ export async function readOperationExpense(
       o.max_physical_dispatches as max_dispatches, o.scope_revisions,
       l.transport
     from usage_operation o
-    join usage_account ac on ac.id = o.account_id and ac.owner_user_id = ${scope.beneficiaryUserId}
+    join usage_account ac on ac.id = o.account_id and ac.owner_user_id = ${scope.actorId}
     join usage_lane l on l.id = o.lane_id
     where o.id = ${scope.operationId}::uuid
       and o.task_namespace = ${scope.taskNamespace} and o.task_id = ${scope.taskId}
@@ -245,6 +263,9 @@ export async function readOperationExpense(
   const operation = found.rows[0];
   if (operation === undefined) {
     return { status: 'unavailable' };
+  }
+  if (after > operation.max_dispatches) {
+    return { status: 'invalid-after' };
   }
 
   const attempts = await tx.execute<AttemptFacts>(sql`
@@ -274,12 +295,15 @@ export async function readOperationExpense(
   }
 
   const rows: ExpenseRow[] = [];
-  const inputs: { final: boolean; count: number | null }[] = [];
-  const outputs: { final: boolean; count: number | null }[] = [];
-  const states: Record<string, number> = {};
+  const states: Record<AttemptState, number> = {
+    reserved: 0,
+    dispatch_committed: 0,
+    uncertain: 0,
+    settled: 0,
+    released: 0,
+  };
   for (const item of attempts.rows) {
     const measurements = measurementsSchema.safeParse(item.obs_measurements);
-    const final = item.final_id !== null && item.obs_kind !== null;
     if (
       item.state === 'settled' &&
       (item.actual_usd === null ||
@@ -290,11 +314,7 @@ export async function readOperationExpense(
       return { status: 'corrupt' };
     }
     const counts = measurements.success ? measurements.data : [];
-    const input = tokenCountOf(counts, 'input_tokens');
-    const output = tokenCountOf(counts, 'output_tokens');
-    inputs.push({ final, count: input });
-    outputs.push({ final, count: output });
-    states[item.state] = (states[item.state] ?? 0) + 1;
+    states[item.state] += 1;
     rows.push({
       usageAttemptId: item.id,
       ordinal: item.ordinal,
@@ -310,17 +330,17 @@ export async function readOperationExpense(
       reservedMicrousd: item.reserved,
       actualUsd: item.state === 'settled' ? item.actual_usd : null,
       final:
-        final && item.obs_source !== null
+        item.final_id !== null && item.obs_source !== null
           ? {
               source: item.obs_source,
-              inputTokens: input,
-              outputTokens: output,
+              inputTokens: tokenCountOf(counts, 'input_tokens'),
+              outputTokens: tokenCountOf(counts, 'output_tokens'),
             }
           : null,
     });
   }
 
-  const pins = accountPins(operation.account_id, operation.scope_revisions);
+  const pins = accountPins(operation.scope_revisions);
   const pin = pins?.length === 1 ? pins[0] : undefined;
   const policy =
     pin === undefined
@@ -336,8 +356,8 @@ export async function readOperationExpense(
               and revision = ${pin.revision}::bigint`)
         ).rows[0];
 
-  const pageRows = rows.filter((row) => row.ordinal > after);
-  const page = pageRows.slice(0, EXPENSE_PAGE_ROWS);
+  const start = rows.findIndex((row) => row.ordinal > after);
+  const page = start < 0 ? [] : rows.slice(start, start + EXPENSE_PAGE_ROWS);
   const last = page.at(-1);
   return {
     status: 'ok',
@@ -349,7 +369,6 @@ export async function readOperationExpense(
         operation.closed,
       ),
       held: rows.some((row) => row.held),
-      maxPhysicalDispatches: operation.max_dispatches,
       capMicrousd: totals.capMicrousd.toString(),
       bookedUsd,
       settledMicrousd: totals.settled.toString(),
@@ -358,12 +377,14 @@ export async function readOperationExpense(
       holdMicrousd: totals.hold.toString(),
       attemptCount: rows.length,
       states,
-      inputTokens: tokenCoverage(inputs),
-      outputTokens: tokenCoverage(outputs),
+      inputTokens: coverageOf(rows, 'inputTokens'),
+      outputTokens: coverageOf(rows, 'outputTokens'),
       allowance: allowanceOf(operation.account_id, pins, policy),
     },
     rows: page,
     next:
-      pageRows.length > page.length && last !== undefined ? last.ordinal : null,
+      last !== undefined && start + page.length < rows.length
+        ? last.ordinal
+        : null,
   };
 }

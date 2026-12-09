@@ -658,7 +658,6 @@ const summary = {
   closedToNew: false,
   disposition: 'pending' as const,
   held: false,
-  maxPhysicalDispatches: 3,
   capMicrousd: '1000',
   bookedUsd: '0.000123',
   settledMicrousd: '1',
@@ -666,7 +665,13 @@ const summary = {
   unreservedMicrousd: '499',
   holdMicrousd: '0',
   attemptCount: 2,
-  states: { settled: 1, reserved: 1 },
+  states: {
+    reserved: 1,
+    dispatch_committed: 0,
+    uncertain: 0,
+    settled: 1,
+    released: 0,
+  },
   inputTokens: { measured: 5, known: 1, unknown: 0, notFinal: 1 },
   outputTokens: { measured: 6, known: 1, unknown: 0, notFinal: 1 },
   allowance: { status: 'not-recorded' as const },
@@ -698,7 +703,7 @@ const expenseScope = {
   observedAt: new Date(NOW),
 };
 
-test('expense page maps Usage facts, fills state counts and shows no step as null', () => {
+test('expense page maps Usage facts and shows no step as null', () => {
   const page = expensePageOf(
     expenseScope,
     { summary, rows: [usageRow(1), usageRow(2)], next: 2 },
@@ -706,13 +711,7 @@ test('expense page maps Usage facts, fills state counts and shows no step as nul
   );
   assert.equal(page.state, 'available');
   assert.ok(page.state === 'available');
-  assert.deepEqual(page.states, {
-    reserved: 1,
-    dispatch_committed: 0,
-    uncertain: 0,
-    settled: 1,
-    released: 0,
-  });
+  assert.deepEqual(page.states, summary.states);
   assert.deepEqual(page.rows[0]?.step, {
     stepId: id(201),
     logicalAttemptId: 'logical-1',
@@ -740,7 +739,11 @@ test('expense page is corrupt for a mismatched step, an unknown state, a hidden 
   corrupt(
     expensePageOf(
       expenseScope,
-      { summary: { ...summary, states: { odd: 1 } }, rows: [], next: null },
+      {
+        summary: { ...summary, states: { ...summary.states, odd: 1 } as never },
+        rows: [],
+        next: null,
+      },
       new Map(),
     ),
   );
@@ -759,6 +762,17 @@ test('expense page is corrupt for a mismatched step, an unknown state, a hidden 
     expensePageOf(
       expenseScope,
       {
+        summary: { ...summary, internalField: 1 } as never,
+        rows: [],
+        next: null,
+      },
+      new Map(),
+    ),
+  );
+  corrupt(
+    expensePageOf(
+      expenseScope,
+      {
         summary,
         rows: Array.from({ length: 51 }, (_, i) => usageRow(i + 1)),
         next: null,
@@ -766,4 +780,48 @@ test('expense page is corrupt for a mismatched step, an unknown state, a hidden 
       new Map(),
     ),
   );
+});
+
+test('expense page keeps a wide exact decimal and refuses invalid decimal syntax or bounds', () => {
+  const wide = `${'9'.repeat(53)}.${'1'.repeat(50)}`;
+  const page = expensePageOf(
+    expenseScope,
+    {
+      summary: { ...summary, bookedUsd: wide, capMicrousd: '7'.repeat(60) },
+      rows: [],
+      next: null,
+    },
+    new Map(),
+  );
+  assert.ok(page.state === 'available');
+  assert.equal(page.bookedUsd, wide);
+  assert.equal(page.capMicrousd, '7'.repeat(60));
+  for (const bookedUsd of [
+    '1e-7',
+    '-1',
+    '01',
+    '1.',
+    '.5',
+    '0x1',
+    ` 1`,
+    '9'.repeat(54),
+    `0.${'1'.repeat(51)}`,
+  ]) {
+    const refused = expensePageOf(
+      expenseScope,
+      { summary: { ...summary, bookedUsd }, rows: [], next: null },
+      new Map(),
+    );
+    assert.equal(refused.state, 'unavailable', bookedUsd);
+  }
+  const tooWideMicro = expensePageOf(
+    expenseScope,
+    {
+      summary: { ...summary, capMicrousd: '7'.repeat(61) },
+      rows: [],
+      next: null,
+    },
+    new Map(),
+  );
+  assert.equal(tooWideMicro.state, 'unavailable');
 });

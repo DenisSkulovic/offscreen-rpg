@@ -16,7 +16,7 @@ Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consum
 
 ## Selected-operation expense read
 
-`@offscreen/usage/composition` exports `readOperationExpense(tx, scope, after?)`, a read-only projection of one operation's dispatch rows, exact booked USD, micro-USD totals, final-observation token coverage and the admitted sponsored-lifetime limit. Run it inside the caller's repeatable-read transaction. It takes no finance lock and writes nothing. A scope field that does not match the stored operation, its account owner or lane gives `unavailable`.
+`@offscreen/usage/composition` exports `readOperationExpense(tx, scope, after?)`, a read-only projection of one operation's dispatch rows, exact booked USD, micro-USD totals, final-observation token coverage and the admitted sponsored-lifetime limit. Run it inside the caller's repeatable-read transaction. It takes no finance lock and writes nothing. The scope must be well formed and match the stored operation exactly, and the account must be owned by `actorId`; otherwise the result is `unavailable`. An `after` cursor beyond the operation's admitted dispatch bound gives `invalid-after`.
 
 ## Local account administration
 

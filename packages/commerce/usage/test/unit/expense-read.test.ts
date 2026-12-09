@@ -56,7 +56,7 @@ const rules = [
   },
 ];
 const digest = policyDigest('account', ACCOUNT, 3n, rules as never);
-const pins = accountPins(ACCOUNT, [
+const pins = accountPins([
   { scopeKind: 'platform', scopeKey: 'platform', revision: '1', digest },
   { scopeKind: 'account', scopeKey: ACCOUNT, revision: '3', digest },
 ]);
@@ -70,7 +70,7 @@ test('allowance is the pinned unfiltered sponsored-lifetime limit', () => {
 });
 
 test('allowance: no pin or no rule is not-recorded', () => {
-  assert.deepEqual(allowanceOf(ACCOUNT, accountPins(ACCOUNT, []), undefined), {
+  assert.deepEqual(allowanceOf(ACCOUNT, accountPins([]), undefined), {
     status: 'not-recorded',
   });
   const only = [rules[0]];
@@ -78,7 +78,7 @@ test('allowance: no pin or no rule is not-recorded', () => {
   assert.deepEqual(
     allowanceOf(
       ACCOUNT,
-      accountPins(ACCOUNT, [
+      accountPins([
         { scopeKind: 'account', scopeKey: ACCOUNT, revision: '3', digest: d },
       ]),
       {
@@ -91,12 +91,48 @@ test('allowance: no pin or no rule is not-recorded', () => {
   );
 });
 
-test('allowance: malformed vector, missing row, wrong digest or older revision is corrupt', () => {
+test('allowance: wrong-account or duplicate pin, or a lifetime rule with selector or other window, is corrupt', () => {
   const corrupt = { status: 'corrupt' };
+  const pin = {
+    scopeKind: 'account',
+    scopeKey: ACCOUNT,
+    revision: '3',
+    digest,
+  };
   assert.deepEqual(
-    allowanceOf(ACCOUNT, accountPins(ACCOUNT, 'x'), policy),
+    allowanceOf(
+      ACCOUNT,
+      accountPins([
+        { ...pin, scopeKey: '22222222-2222-4222-8222-222222222222' },
+      ]),
+      policy,
+    ),
     corrupt,
   );
+  assert.deepEqual(
+    allowanceOf(ACCOUNT, accountPins([pin, pin]), policy),
+    corrupt,
+  );
+  for (const changed of [
+    { selector: { capability: 'chat' } },
+    { window: { kind: 'rolling', durationSeconds: 60 } },
+  ]) {
+    const odd = [{ ...rules[1], ...changed }];
+    const d = policyDigest('account', ACCOUNT, 3n, odd as never);
+    assert.deepEqual(
+      allowanceOf(ACCOUNT, accountPins([{ ...pin, digest: d }]), {
+        rules: odd,
+        digest: d,
+        revision: '3',
+      }),
+      corrupt,
+    );
+  }
+});
+
+test('allowance: malformed vector, missing row, wrong digest or older revision is corrupt', () => {
+  const corrupt = { status: 'corrupt' };
+  assert.deepEqual(allowanceOf(ACCOUNT, accountPins('x'), policy), corrupt);
   assert.deepEqual(allowanceOf(ACCOUNT, pins, undefined), corrupt);
   assert.deepEqual(
     allowanceOf(ACCOUNT, pins, { ...policy, digest: 'f'.repeat(64) }),

@@ -123,6 +123,8 @@ let api: {
   stepId: string;
   changesStatus: number;
   usageStatus: number;
+  usageUnavailable: 'corrupt' | 'not-recorded' | null;
+  noAttempt: boolean;
   transport: 'scripted' | 'live';
 };
 const usagePage = (attemptId: string, after: string | null) => ({
@@ -216,6 +218,8 @@ beforeEach(() => {
     stepId: 'step-one',
     changesStatus: 200,
     usageStatus: 200,
+    usageUnavailable: null,
+    noAttempt: false,
     transport: 'live',
   };
   holds = { manifest: new Map(), changes: null, usage: null };
@@ -234,8 +238,9 @@ beforeEach(() => {
         if (api.status !== 200) {
           return refuse();
         }
+        const body = manifest(String(params.story), attempt ?? LATEST);
         return HttpResponse.json(
-          manifest(String(params.story), attempt ?? LATEST),
+          api.noAttempt ? { ...body, selected: null, attempts: [] } : body,
         );
       },
     ),
@@ -263,6 +268,13 @@ beforeEach(() => {
             { status: api.usageStatus, code: 'nope' },
             { status: api.usageStatus },
           );
+        }
+        if (api.usageUnavailable) {
+          return HttpResponse.json({
+            state: 'unavailable',
+            attemptId: String(params.attempt),
+            coverage: api.usageUnavailable,
+          });
         }
         return HttpResponse.json(
           usagePage(
@@ -513,7 +525,7 @@ describe('EmbeddedWorkbench', () => {
         await screen.findByText(/Booked subtotal: \$0\.123456789 /),
       ).toBeVisible();
       expect(screen.getByText(/amounts are synthetic/)).toBeVisible();
-      expect(screen.getByText(/· closed ·/)).toBeVisible();
+      expect(screen.getByText(/closed to new dispatches/)).toBeVisible();
     });
 
     it('does not show a late answer after the selection changed', async () => {
@@ -548,6 +560,38 @@ describe('EmbeddedWorkbench', () => {
       api.usageStatus = 200;
       await click('Retry');
       expect(await screen.findByText(/Booked subtotal/)).toBeVisible();
+    });
+
+    it('reads nothing and says not applicable when no attempt is selected', async () => {
+      api.noAttempt = true;
+      open(STORY);
+      await click('Agent execution');
+      await userEvent.click(await screen.findByRole('tab', { name: 'Usage' }));
+      expect(
+        await screen.findByText(
+          /No attempt is selected: expense not applicable/,
+        ),
+      ).toBeVisible();
+      expect(requests.filter((one) => /usage/.test(one))).toEqual([]);
+    });
+
+    it.each([
+      ['corrupt', /corrupt record \(not zero\)/],
+      ['not-recorded', /No expense was recorded for this attempt/],
+    ] as const)('says %s distinctly, never zero', async (coverage, text) => {
+      api.usageUnavailable = coverage;
+      await openUsage();
+      expect(await screen.findByText(text)).toBeVisible();
+      expect(screen.queryByText(/Booked subtotal/)).toBeNull();
+    });
+
+    it('re-reads the expense when a poll succeeds without a stream', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await openUsage();
+      expect(await screen.findByText(/Live run/)).toBeVisible();
+      api.transport = 'scripted';
+      await act(() => vi.advanceTimersByTimeAsync(15_500));
+      expect(await screen.findByText(/amounts are synthetic/)).toBeVisible();
     });
 
     it('removes the panels when the expense read is concealed', async () => {
