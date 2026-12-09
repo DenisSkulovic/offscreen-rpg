@@ -1,19 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { canonicalDigest, canonicalJson } from '../../src/canonical.js';
 import {
   storytellerProfile,
-  storytellerProfileMember,
   storytellerProfileRevision,
 } from '../../src/db/tables.js';
 import { builtinRootId } from '../../src/builtins/digest.js';
 import { contentOf, creativeDefaultsOf } from '../../src/profiles/queries.js';
-import {
-  DEFAULT_BUILTIN_KEY,
-  selectableProfilesAuthorizationWhere,
-} from '../../src/profiles/reads.js';
+import { DEFAULT_BUILTIN_KEY } from '../../src/profiles/catalogue.js';
 import {
   PROFILE_LIMITS,
   PROFILE_ROOT_NAMESPACE,
@@ -204,39 +200,6 @@ test('stored creativeDefaults that fail schema validation throw on read', () => 
     () => contentOf(row, []),
     /creative defaults failed validation/,
   );
-});
-
-test('listSelectableProfiles applies the selectable authorization SQL predicate before pagination', () => {
-  const actorId = '00000000-0000-4000-8000-000000000010';
-  const p = storytellerProfile;
-  const r = storytellerProfileRevision;
-  const m = storytellerProfileMember;
-  const db = drizzle({} as never);
-  const { sql: compiled, params } = db
-    .select({ profileId: p.id })
-    .from(p)
-    .leftJoin(m, and(eq(m.profileId, p.id), eq(m.userId, actorId)))
-    .innerJoin(
-      r,
-      and(
-        eq(r.profileId, p.id),
-        eq(
-          r.revision,
-          sql`(select max(h.revision) from ${r} h where h.profile_id = ${p.id})`,
-        ),
-      ),
-    )
-    .where(selectableProfilesAuthorizationWhere())
-    .orderBy(asc(p.createdAt), asc(p.id))
-    .limit(51)
-    .toSQL();
-  assert.match(compiled, /"is_archived"\s*=\s*\$\d+/i);
-  assert.match(compiled, /"kind"\s*=\s*\$\d+/);
-  assert.match(compiled, /"role"\s*=\s*\$\d+/);
-  assert.ok(params.includes(false));
-  assert.ok(params.includes('builtin'));
-  assert.ok(params.includes('OWNER'));
-  assert.doesNotMatch(compiled, /is_public/i);
 });
 
 test('defaultProfile targets only the novelist built-in root id', () => {

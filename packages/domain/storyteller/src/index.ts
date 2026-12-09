@@ -26,18 +26,20 @@ export {
   setProfileVisibility,
 } from './profiles/availability.js';
 export {
-  defaultProfile,
   getProfile,
   getProfileRevision,
   listProfileHistory,
+} from './profiles/reads.js';
+export {
+  defaultProfile,
   listProfiles,
   listSelectableProfiles,
-} from './profiles/reads.js';
+} from './profiles/catalogue.js';
 export type {
   DefaultProfileResult,
   SelectableProfileListItem,
   SelectableProfilePage,
-} from './profiles/reads.js';
+} from './profiles/catalogue.js';
 export type { MutationResult, Refusal } from './profiles/results.js';
 export { PROFILE_LIMITS, profileBodySchema } from './profiles/schemas.js';
 export type { ProfileContent } from './profiles/schemas.js';
