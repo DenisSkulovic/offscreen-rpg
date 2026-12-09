@@ -1,10 +1,10 @@
 # TEMPORAL-OPS-01 | Temporal useful to human operators
 
-**State: AWAITING INDEPENDENT REVIEW.** Compact direct Change; not joined.
+**State: CONSTRUCTION CANDIDATE SUPERSEDED (partial, 2026-12-09).** Branch `change/temporal-ops-01-operator-visibility`, proof table and evidence below are **preserved**. The prior combined join candidate is superseded for **generation-step overlap**; [SPG-D01](https://github.com/DenisSkulovic/offscreen-rpg/blob/design/story-play-generation-step/work/changes/open/story-play-generation-step/README.md) owns that overlap under owner-ratified planning (`8b7208fd99d44caf1ff12c040bba083968975122`). Independent review receipts for the superseded combined candidate are historical, not a join authorization. Non-overlapping capabilities remain outstanding (see [Supersession](#spg-d01-supersession-2026-12-09)). Not joined.
 
 ## Authority
 
-Owner commission 2026-12-08. Inspected baseline `main` `9cf2a3c88d75551661d284a71afd9b0bfea30b25`. Branch `change/temporal-ops-01-operator-visibility`, worktree `/home/dskul/projects/offscreen-rpg-temporal-ops-01`. Extends the GAME-OBS-03 activity report, on `main` at `cb35cdfbe`; `main` `e534f856e` is merged into this branch. Target `main` after review.
+Owner commission 2026-12-08. Inspected baseline `main` `9cf2a3c88d75551661d284a71afd9b0bfea30b25`. Branch `change/temporal-ops-01-operator-visibility`, worktree `/home/dskul/projects/offscreen-rpg-temporal-ops-01`. Extends the GAME-OBS-03 activity report, on `main` at `cb35cdfbe`; `main` `e534f856e` is merged into this branch. Observed integration at supersession record: `main` `d451115475a97449c3948ff8f68ba9356891cf6d`. Target `main` after a future rescoped review and commission, reconciled against SPG-D01 construction.
 
 ## Outcome
 
@@ -63,3 +63,13 @@ One scheduled run is 11 events, 1.4 KB of history: about 1,440 runs, 16,000 even
 - **Medium, needs the GAME-OBS-04 owner:** that candidate (`96f799698`) keeps only `activity`, `durationMs` and `failureCode` on activity records and knows no `activity settled`. Joined as it stands, the identity, outcome and settlement fields appear in the Worker's stdout but not in Loki. Whichever joins second must admit and validate them in `infra/platform/observability/dev/collector.yaml`.
 - **Low:** outcome is not updated after the execution closes.
 - **Low:** step summaries need the decoder to be readable, because the SDK encrypts them.
+
+## SPG-D01 supersession (2026-12-09)
+
+Owner direction: ratify [SPG-D01](https://github.com/DenisSkulovic/offscreen-rpg/blob/design/story-play-generation-step/work/designs/open/story-play-generation-step/README.md) at defended candidate `8b7208fd99d44caf1ff12c040bba083968975122`; authorize SPG implementation planning only (no construction commission, no expanded decoder permissions, no live spending from that ratification).
+
+**Superseded for future join (overlap only):** `writing/steps/settlement-report.ts`, settlement-report wiring in `writing/steps/generate-step.ts`, and overlapping durable-test/workflow edits that exist only to host generation-step settlement reporting on this branch. SPG-D01 construction must realize equivalent sanitized settlement diagnostics from the authoritative settlement and H04 qualification, not a second authority.
+
+**Explicitly outstanding on TEMPORAL-OPS-01 (non-overlapping intended capabilities):** four attempt Search Attributes and Activity one-line Temporal summaries; replay `patched` marker; local `pnpm dev:codec`, `temporal-codec-server.mjs` and the decoder trust boundary in §“For the reviewer”; development registration health gate before API start; `abandon` return shape; reconciliation cadence assessment; GAME-OBS-03 visibility extensions and GAME-OBS-04 collector coordination; Worker activity identity/outcome logging outside the superseded settlement-report path.
+
+**Preserved unchanged:** this branch tip (`336eb6d3856c826b56b2ac06a2a9607167ae8815`), worktree, proof table, PNG evidence and negative controls above. No destructive Git operations. A successor TEMPORAL-OPS packet rebases on current `main` and reconciles with joined SPG-D01 source rather than resurrecting the superseded combined candidate.
