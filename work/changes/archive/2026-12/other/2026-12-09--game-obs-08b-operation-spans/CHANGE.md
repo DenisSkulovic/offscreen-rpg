@@ -1,6 +1,6 @@
 # GAME-OBS-08B | API operation child spans
 
-**State: SOURCE CANDIDATE, awaiting focused review.** Compact direct Change. Not joined to `main`.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `133ee5b02`, zero blocking findings; squash-joined to `main`. The running stack is NOT RUN.
 
 ## Authority
 
@@ -8,11 +8,11 @@ Owner commission 2026-12-09, compact direct Change after the joined GAME-OBS-08A
 
 ## Outcome
 
-A request trace shows its session check, story operation and start request as child spans. The [platform contract](../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../docs/runbooks/development-observability.md#request-traces) its use. No dashboard, sampling, exporter, Grafana, metric, domain or financial change.
+A request trace shows its session check, story operation and start request as child spans. The [platform contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../../../docs/runbooks/development-observability.md#request-traces) its use. No dashboard, sampling, exporter, Grafana, metric, domain or financial change.
 
 ## Rollout
 
-Follow the [steps for mounted files](../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files). An older Collector drops every child span; a record written inside an operation then names a span Tempo does not have, and its trace link still opens the request.
+Follow the [steps for mounted files](../../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files). An older Collector drops every child span; a record written inside an operation then names a span Tempo does not have, and its trace link still opens the request.
 
 ## Concurrent work
 
@@ -39,10 +39,12 @@ Follow the [steps for mounted files](../../../../docs/runbooks/development-obser
 - The start warning named the `story.request_attempt_start` span; the other records named their request span. No canary, user ID or story ID in either trace.
 - One batch of 23 hand-built child spans: the two valid ones arrived, the 21 others did not.
 
-[GAME-OBS-08A's proof](../../archive/2026-12/other/2026-12-09--game-obs-08a-api-request-traces/CHANGE.md) was not repeated.
+[GAME-OBS-08A's proof](../2026-12-09--game-obs-08a-api-request-traces/CHANGE.md) was not repeated.
 
 ## Limits
 
 - An operation that starts after the request span has ended has no span. The case that matters: the client leaves during admission, and the start request then runs untraced.
 - A traced request now makes two to four spans instead of one, in the same export queue. Overhead, queue drops and Tempo growth were not measured.
+- The post-disconnect gap above is accepted as nonblocking; command execution is unchanged by it.
+- Unmeasured tracing cost is recorded with [GRAF-D01](../../../../open/grafana-observability/README.md); the intermittent Helm tests as [INFRA-REV-02](../../../../open/infra-operational-ownership/README.md#infrastructure-review-backlog).
 - Child spans cover the call only: validation, serialization and the owner-tag guard stay in the request span.
