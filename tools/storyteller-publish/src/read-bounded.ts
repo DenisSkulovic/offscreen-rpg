@@ -10,14 +10,19 @@ export class ReleaseValidationError extends Error {
   }
 }
 
-const textDecoder = new TextDecoder('utf-8', { fatal: true });
+const stripBom = new TextDecoder('utf-8', { fatal: true });
+const keepBom = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-export function decodeUtf8Fatal(bytes: Buffer): string {
+/**
+ * Strict UTF-8 decoding. A profile body keeps a leading BOM so its text
+ * re-encodes to the exact reviewed bytes; JSON drops it.
+ */
+export function decodeUtf8Fatal(bytes: Buffer, bom: 'keep' | 'strip'): string {
   if (bytes.includes(0)) {
     throw new ReleaseValidationError('nul-byte', 'file contains a NUL byte');
   }
   try {
-    return textDecoder.decode(bytes);
+    return (bom === 'keep' ? keepBom : stripBom).decode(bytes);
   } catch {
     throw new ReleaseValidationError('invalid-utf8', 'file is not valid UTF-8');
   }

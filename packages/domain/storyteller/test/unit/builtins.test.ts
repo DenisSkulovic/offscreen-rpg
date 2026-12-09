@@ -11,6 +11,8 @@ import {
 import { canonicalJson } from '../../src/canonical.js';
 import {
   PROFILE_ROOT_NAMESPACE,
+  normalizeContent,
+  profileContentSchema,
   requestDigest,
   uuidV5,
 } from '../../src/profiles/schemas.js';
@@ -106,4 +108,41 @@ test('builtinRootId differs from a custom root id with the same key text', () =>
     ]),
   );
   assert.notEqual(builtinRootId(key), customId);
+});
+
+test('manifest and custom content share name, description and creative-default rules', () => {
+  const custom = (patch: object) =>
+    profileContentSchema.safeParse({
+      name: 'Novelist',
+      description: '',
+      body: 'Narrate.',
+      ...patch,
+    });
+  const manifest = (patch: object) =>
+    builtinManifestSchema.safeParse({ ...baseManifest, ...patch });
+  for (const patch of [
+    { name: 'a\0b' },
+    { name: '  ' },
+    { name: 'n'.repeat(121) },
+    { description: 'd'.repeat(513) },
+    { creativeDefaults: { tone: { tags: ['wry', 'wry'] } } },
+    { creativeDefaults: { pace: 'fast' } },
+  ]) {
+    assert.equal(manifest(patch).success, false, JSON.stringify(patch));
+    assert.equal(custom(patch).success, false, JSON.stringify(patch));
+  }
+  for (const creativeDefaults of [
+    undefined,
+    null,
+    {},
+    { dramaticRhythm: { policy: 'quiet' } },
+  ]) {
+    const fromManifest = manifest({ creativeDefaults });
+    const fromCustom = custom({ creativeDefaults });
+    assert.ok(fromManifest.success && fromCustom.success);
+    assert.equal(
+      canonicalJson(fromManifest.data.creativeDefaults),
+      canonicalJson(normalizeContent(fromCustom.data).creativeDefaults ?? null),
+    );
+  }
 });
