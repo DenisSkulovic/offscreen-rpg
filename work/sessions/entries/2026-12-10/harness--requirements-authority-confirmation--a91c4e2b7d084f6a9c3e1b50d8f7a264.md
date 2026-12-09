@@ -4,7 +4,7 @@
 
 **Owner input:** ChatGPT's independent review of landed `main` `85646f234fd0219d0a4103104bb1c6c72b24fb8c` (instruction commit `cef7dca270b863b1bdf3adfcc1ce6ab92c0f8e1b`) is to be recorded, and three named instruction defects corrected. The owner also required focused fresh-session activation in Cursor and Claude Code, including a delegated worker where available. No weakening of the law, no new form, no new Design, no product implementation.
 
-**Decision state:** Owner direction. The law stays. The three corrections are a follow-up on `change/req-auth-01-corrections`. Independent review was not performed before the original join. The post-join confirmation does not erase that.
+**Decision state:** Owner direction. The law stays. The three corrections landed on main at `c1cf035f7`. Independent review was not performed before the original join. The post-join confirmation does not erase that.
 
 **Findings accepted:** governing-rule promotion was listed after construction; scenario R1 stopped on a defective implementation; the law did not distinguish read-only discovery from production construction.
 

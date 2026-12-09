@@ -51,7 +51,7 @@ ChatGPT independently reviewed landed `main` `85646f234fd0219d0a4103104bb1c6c72b
 
 Independent review was not performed before the original join. That fact stands. This confirmation does not rewrite it.
 
-Three instruction defects were accepted for correction, without weakening the law:
+Three instruction defects were accepted for correction, without weakening the law. They landed on main at `c1cf035f7`:
 
 1. In the design method's governing rule, construction was step 7 and promotion was step 8. Promotion now comes before construction. Realization and evidence reconciliation follow construction.
 2. Scenario R1 told the agent to stop wherever requirements and code contradict. A sound, authoritative requirement contradicted by code is an implementation defect to correct within scope. Stop only when requirement meaning, authority, protected intent or authorization is unresolved.
