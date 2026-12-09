@@ -8,11 +8,13 @@ import {
   workbenchSchema,
   type InspectionCoverage,
   type Workbench,
+  type WorkbenchContext,
   type WorkbenchSection,
 } from '../schemas/inspection.js';
 import { readAttempts, recordedRows } from './attempt-queries.js';
 import { inspectedRead, NOT_FOUND } from './audit.js';
 import type { InspectionConfig } from './config.js';
+import { readContextMetadata } from './context-metadata.js';
 import { encodeEventCursor } from './event-cursor.js';
 
 type AttemptRow = Awaited<ReturnType<typeof readAttempts>>[number];
@@ -106,6 +108,12 @@ export async function readWorkbench(
           publicationId: published(selected) ? selected.publicationId : null,
         },
       );
+      // An authored opening has no writer context; no selection has nothing to pin.
+      const context: WorkbenchContext = !selected
+        ? { state: 'unavailable', coverage: 'not recorded' }
+        : selected.purpose === 'prepared-opening'
+          ? { state: 'unavailable', coverage: 'not applicable' }
+          : await readContextMetadata(tx, storyId, selected);
       return {
         kind: 'ok',
         workbench: workbenchSchema.parse({
@@ -120,6 +128,8 @@ export async function readWorkbench(
             selected?.publicationId,
             steps.last,
             effects.last,
+            selected?.configurationRevision,
+            context.state === 'available' ? 'available' : context.coverage,
           ].join('|'),
           cursor: id
             ? encodeEventCursor(storyId, id, {
@@ -130,6 +140,10 @@ export async function readWorkbench(
           selected: selected
             ? {
                 ...entryOf(selected),
+                // Only the publishing attempt owns the publication; a failed retry has none.
+                publicationId: published(selected)
+                  ? selected.publicationId
+                  : null,
                 startState: selected.startState,
                 heldReason: selected.heldReason,
                 failureCode: selected.failureCode,
@@ -141,6 +155,7 @@ export async function readWorkbench(
             steps: sectionOf(steps.count, missing),
             effects: sectionOf(effects.count, missing),
           },
+          context,
         }),
       };
     },

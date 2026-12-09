@@ -10,6 +10,12 @@ import {
   decodeEventCursor,
   encodeEventCursor,
 } from '../../src/inspection/event-cursor.js';
+import {
+  decodeChangesCursor,
+  encodeChangesCursor,
+  pageOf,
+  readPublicationChanges,
+} from '../../src/inspection/publication-changes.js';
 import { readWorkbench } from '../../src/inspection/workbench.js';
 import * as schemas from '../../src/schemas/index.js';
 
@@ -62,6 +68,9 @@ const attemptRow = (over: {
   purpose?: string;
   attempt?: string | null;
   status?: string | null;
+  configurationRevision?: number;
+  baseSequence?: number;
+  chosenOptionOrdinal?: number | null;
   publication?: [string, string | null, number];
 }) => {
   const attempt = over.attempt === undefined ? ATTEMPT : over.attempt;
@@ -70,6 +79,9 @@ const attemptRow = (over: {
     over.purpose ?? 'continuation',
     null,
     null,
+    over.configurationRevision ?? 1,
+    over.baseSequence ?? 0,
+    over.chosenOptionOrdinal ?? null,
     attempt,
     attempt && 1,
     attempt && (over.status ?? 'running'),
@@ -191,6 +203,7 @@ test('an authored publication has no trace and counts nothing', async () => {
   assert.deepEqual(result.workbench.sections, { steps: na, effects: na });
   assert.equal(result.workbench.cursor, null);
   assert.equal(result.workbench.selected?.publicationSequence, 1);
+  assert.equal(result.workbench.selected?.publicationId, id(7));
   assert.equal(run.selects.length, 3);
 });
 
@@ -207,6 +220,135 @@ test('a retried admission gives its publication to the publishing attempt only',
   }
   assert.equal(result.workbench.phase, 'failed');
   assert.equal(result.workbench.selected?.publicationSequence, null);
+  assert.equal(result.workbench.selected?.publicationId, null);
+});
+
+const PROFILE = id(20);
+const PROFILE_REVISION = id(21);
+const COLLECTION = id(22);
+const profileRow = (name = 'Plain teller') => [
+  PROFILE,
+  PROFILE_REVISION,
+  4,
+  name,
+];
+const skillRow = (n: number) => [id(100 + n), `skill-${n}`, n];
+const referenceRow = (n: number) => [`ref-${n}`, COLLECTION, n];
+const withContext = (
+  context: unknown[][][],
+  attempt = attemptRow({ configurationRevision: 3, chosenOptionOrdinal: 0 }),
+) =>
+  fakeDb([...authorized, [attempt], [['0', null]], [['0', null]], ...context]);
+const readContext = async (run: ReturnType<typeof fakeDb>) => {
+  const result = await readWorkbench(run.db, cfg, actor, base);
+  assert.equal(result.kind, 'ok');
+  return result.kind === 'ok' ? result.workbench : assert.fail('not ok');
+};
+const CORRUPT = { state: 'unavailable', coverage: 'corrupt' };
+
+test('the context is the admission-pinned configuration, as metadata only', async () => {
+  const run = withContext([
+    [profileRow()],
+    range(2, skillRow),
+    range(2, referenceRow),
+  ]);
+  const workbench = await readContext(run);
+  assert.deepEqual(workbench.context, {
+    state: 'available',
+    configurationRevision: 3,
+    baseSequence: 0,
+    chosenOptionOrdinal: 0,
+    profile: {
+      profileId: PROFILE,
+      revisionId: PROFILE_REVISION,
+      revision: 4,
+      name: 'Plain teller',
+    },
+    skills: [
+      { skillVersionId: id(101), name: 'skill-1', version: 1 },
+      { skillVersionId: id(102), name: 'skill-2', version: 2 },
+    ],
+    skillsTruncated: false,
+    references: [
+      { alias: 'ref-1', collectionId: COLLECTION, edition: 1 },
+      { alias: 'ref-2', collectionId: COLLECTION, edition: 2 },
+    ],
+  });
+  // The admission's own revision is bound, never the story's current one, and no body,
+  // description, direction, digest or skill tree is selected.
+  const [profile, skills, references] = run.selects.slice(-3);
+  assert.ok(profile!.params.includes(3));
+  assert.ok(references!.params.includes(3));
+  assert.ok(skills!.params.includes(101));
+  assert.match(skills!.sql, /order by "skill_version"."id"/);
+  assert.match(
+    references!.sql,
+    /order by "story_configuration_reference"."alias"/,
+  );
+  for (const { sql } of [profile!, skills!, references!]) {
+    assert.doesNotMatch(
+      sql,
+      /"body"|description|direction|digest|"tree"|presentation|created_by|creative|settings/,
+    );
+  }
+  assert.equal(run.audits.length, 1);
+});
+
+test('more than 100 configured skills show the first 100 and say so', async () => {
+  const run = withContext([[profileRow()], range(101, skillRow), []]);
+  const { context } = await readContext(run);
+  assert.equal(context.state === 'available' && context.skills.length, 100);
+  assert.equal(context.state === 'available' && context.skillsTruncated, true);
+  assert.equal(
+    context.state === 'available' && context.skills.at(-1)?.name,
+    'skill-100',
+  );
+});
+
+test('missing, oversized or malformed context is corrupt, not partial', async () => {
+  const cases: unknown[][][][] = [
+    [[]],
+    [[profileRow()], [], range(5, referenceRow)],
+    [[profileRow('')], [], []],
+    [[profileRow('x'.repeat(121))], [], []],
+    [[profileRow()], [['not-a-uuid', 'skill', 1]], []],
+  ];
+  for (const context of cases) {
+    assert.deepEqual(
+      (await readContext(withContext(context))).context,
+      CORRUPT,
+    );
+  }
+  // A name of exactly 120 code points is valid even when it takes 240 UTF-16 units.
+  const wide = await readContext(
+    withContext([[profileRow('\u{1F600}'.repeat(120))], [], []]),
+  );
+  assert.equal(wide.context.state, 'available');
+});
+
+test('authored and absent selections read no context and the token follows it', async () => {
+  const authored = fakeDb([
+    ...authorized,
+    [attemptRow({ purpose: 'prepared-opening', attempt: null })],
+  ]);
+  assert.deepEqual((await readContext(authored)).context, {
+    state: 'unavailable',
+    coverage: 'not applicable',
+  });
+  const none = fakeDb([...authorized, []]);
+  assert.deepEqual((await readContext(none)).context, {
+    state: 'unavailable',
+    coverage: 'not recorded',
+  });
+  const good = await readContext(withContext([[profileRow()], [], []]));
+  const bad = await readContext(withContext([[]]));
+  const later = await readContext(
+    withContext(
+      [[profileRow()], [], []],
+      attemptRow({ configurationRevision: 4 }),
+    ),
+  );
+  assert.equal(new Set([good.revision, bad.revision, later.revision]).size, 3);
 });
 
 const events = (db: Db, after?: string) =>
@@ -302,4 +444,190 @@ test('the DTO value lists equal the table lists', () => {
   for (const [schema, values] of pairs) {
     assert.deepEqual(schema.options, [...values]);
   }
+});
+
+const PUBLICATION = id(30);
+const scope = {
+  storyId: STORY,
+  publicationId: PUBLICATION,
+  sequence: 2,
+  baseEdition: 1,
+  edition: 2,
+  provenance: 'generated',
+};
+const docId = (n: number) => id(500 + n);
+const delta = (
+  n: number,
+  before: [string, string] | null,
+  after: [string, string] | null,
+  role: string | null,
+) => [
+  docId(n),
+  before?.[0] ?? null,
+  before?.[1] ?? null,
+  after?.[0] ?? null,
+  after?.[1] ?? null,
+  role,
+];
+const target = [[2, id(31), 2, 'generated', id(22)]];
+const publicationChanges = (results: unknown[][][], after?: string) => {
+  const run = fakeDb([...authorized, ...results]);
+  return {
+    run,
+    result: readPublicationChanges(run.db, cfg, actor, {
+      ...base,
+      publicationId: PUBLICATION,
+      after,
+    }),
+  };
+};
+
+test('a delta labels added, removed, moved and changed from the interval ends', () => {
+  const page = pageOf(
+    scope,
+    [
+      delta(1, null, [id(1), 'a.md'], 'passage'),
+      delta(2, [id(2), 'b.md'], null, null),
+      delta(3, [id(3), 'c.md'], [id(4), 'd.md'], 'supporting'),
+      delta(4, [id(5), 'e.md'], [id(6), 'e.md'], 'supporting'),
+    ].map(([documentId, bv, bp, av, ap, role]) => ({
+      documentId: documentId as string,
+      beforeVersionId: bv as string | null,
+      beforePath: bp as string | null,
+      afterVersionId: av as string | null,
+      afterPath: ap as string | null,
+      role: role as string | null,
+    })),
+  );
+  assert.equal(page.state, 'available');
+  assert.deepEqual(
+    page.state === 'available' && page.changes.map((c) => [c.kind, c.role]),
+    [
+      ['added', 'passage'],
+      ['removed', null],
+      ['moved', 'supporting'],
+      ['changed', 'supporting'],
+    ],
+  );
+  assert.equal(page.state === 'available' && page.nextCursor, null);
+});
+
+const row = (n: number, role: string | null = 'passage') => ({
+  documentId: docId(n),
+  beforeVersionId: null,
+  beforePath: null,
+  afterVersionId: id(1000 + n),
+  afterPath: `p/${n}.md`,
+  role,
+});
+
+test('a page is 50 rows and the 51st makes the cursor', () => {
+  const page = pageOf(
+    scope,
+    Array.from({ length: 51 }, (_, n) => row(n)),
+  );
+  assert.ok(page.state === 'available');
+  assert.equal(page.changes.length, 50);
+  assert.equal(
+    page.nextCursor,
+    encodeChangesCursor(STORY, PUBLICATION, docId(49)),
+  );
+  assert.equal(
+    decodeChangesCursor(STORY, PUBLICATION, page.nextCursor!),
+    docId(49),
+  );
+  // An empty delta is a real empty page, not a missing record.
+  const empty = pageOf(scope, []);
+  assert.ok(empty.state === 'available' && empty.changes.length === 0);
+});
+
+test('a missing role, a bad path or an oversize page is corrupt, never shortened', () => {
+  const corrupt = {
+    state: 'unavailable',
+    publicationId: PUBLICATION,
+    coverage: 'corrupt',
+  };
+  assert.deepEqual(pageOf(scope, [row(1, null)]), corrupt);
+  assert.deepEqual(pageOf(scope, [{ ...row(1), afterPath: 'a\nb' }]), corrupt);
+  assert.deepEqual(
+    pageOf(scope, [{ ...row(1), afterPath: 'x'.repeat(321) }]),
+    corrupt,
+  );
+  assert.deepEqual(pageOf(scope, [{ ...row(1), role: 'guess' }]), corrupt);
+  const same = { ...row(1), beforeVersionId: id(1001), beforePath: 'p/1.md' };
+  assert.deepEqual(pageOf(scope, [same]), corrupt);
+});
+
+test('a changes cursor must be exactly canonical and of this publication', () => {
+  const good = encodeChangesCursor(STORY, PUBLICATION, docId(1));
+  assert.equal(decodeChangesCursor(STORY, PUBLICATION, good), docId(1));
+  const spaced = Buffer.from(
+    JSON.stringify([STORY, PUBLICATION, docId(1)], null, 1),
+  ).toString('base64url');
+  for (const bad of [
+    'junk',
+    spaced,
+    `${good}=`,
+    encodeChangesCursor(id(9), PUBLICATION, docId(1)),
+    encodeChangesCursor(STORY, id(9), docId(1)),
+    encodeChangesCursor(STORY, PUBLICATION, 'not-a-uuid'),
+  ]) {
+    assert.equal(decodeChangesCursor(STORY, PUBLICATION, bad), undefined);
+  }
+});
+
+test('publication changes read the two editions and audit the publication id', async () => {
+  const { run, result } = publicationChanges([
+    target,
+    [[1]],
+    [[1], [2]],
+    [delta(1, null, [id(1), 'a.md'], 'passage')],
+  ]);
+  const read = await result;
+  assert.equal(read.kind, 'ok');
+  assert.equal(read.kind === 'ok' && read.page.state, 'available');
+  assert.deepEqual(run.audits[0]?.includes('publication-changes'), true);
+  assert.ok(run.audits[0]?.includes(PUBLICATION));
+  const last = run.selects.at(-1)!;
+  assert.ok(!/body|title|labels|sha256/.test(last.sql));
+  assert.ok(last.params.includes(id(22)) && last.params.includes(2));
+});
+
+test('a foreign publication is not found and a bad cursor is refused after association', async () => {
+  const foreign = publicationChanges([[]]);
+  assert.deepEqual(await foreign.result, { kind: 'not-found' });
+  assert.equal(foreign.run.selects.length, 3);
+  const bad = publicationChanges([target], 'junk');
+  assert.deepEqual(await bad.result, { kind: 'invalid-cursor' });
+  assert.equal(bad.run.selects.length, 3);
+  assert.deepEqual(outcome(bad.run.audits[0]), ['invalid-cursor']);
+});
+
+test('inconsistent publication scope is audited corrupt without reading documents', async () => {
+  for (const results of [
+    [[[2, null, 2, 'generated', id(22)]]], // sequence 2 without a prior
+    [target, []], // prior missing
+    [target, [[3]]], // edition is not base + 1
+    [target, [[1]], [[1]]], // an edition record is missing
+    [[[1, id(31), 1, 'authored', id(22)]]], // sequence 1 with a prior
+  ]) {
+    const { run, result } = publicationChanges(results);
+    const read = await result;
+    assert.equal(read.kind, 'corrupt');
+    assert.ok(run.audits[0]?.includes('corrupt'));
+    assert.ok(
+      !run.selects.some((s) => /collection_document_version/.test(s.sql)),
+    );
+  }
+});
+
+test('an audit failure discloses no publication changes', async () => {
+  const run = fakeDb([...authorized, target, [[1]], [[1], [2]], []], true);
+  await assert.rejects(
+    readPublicationChanges(run.db, cfg, actor, {
+      ...base,
+      publicationId: PUBLICATION,
+    }),
+    AuditUnavailable,
+  );
 });

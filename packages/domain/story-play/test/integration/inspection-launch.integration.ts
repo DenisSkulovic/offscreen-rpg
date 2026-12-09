@@ -15,7 +15,8 @@ import {
 let h: Harness;
 before(async () => {
   h = await createHarness();
-  // The harness role mirrors `game_runtime` on a fixed table list; add the inspection two.
+  // The harness role mirrors `game_runtime` on a fixed table list; add the inspection two and the
+  // tables the manifest's admitted-configuration read selects from (the same grants game_runtime holds).
   const admin = await h.superuser();
   try {
     const { rows } = await admin.query<{ statement: string }>(
@@ -23,7 +24,10 @@ before(async () => {
                      privilege_type, table_name) as statement
          from information_schema.role_table_grants
         where grantee = 'game_runtime' and table_schema = 'public'
-          and table_name in ('story_diagnostic_designation', 'story_diagnostic_access')`,
+          and table_name in ('story_diagnostic_designation', 'story_diagnostic_access',
+                             'skill_version', 'storyteller_profile_revision_skill',
+                             'storyteller_profile_revision', 'story_configuration',
+                             'story_configuration_reference')`,
     );
     for (const row of rows) {
       await admin.query(row.statement);

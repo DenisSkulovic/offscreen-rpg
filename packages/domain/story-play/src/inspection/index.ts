@@ -5,6 +5,8 @@ export type { InspectionConfig } from './config.js';
 export { inspectionLaunchDeps } from './launch.js';
 export { listAttemptEvents, readDevEvents } from './events.js';
 export type { ListAttemptEventsResult } from './events.js';
+export { readPublicationChanges } from './publication-changes.js';
+export type { ReadPublicationChangesResult } from './publication-changes.js';
 export { readWorkbench } from './workbench.js';
 export type { ReadWorkbenchResult } from './workbench.js';
 export { DEV_STREAM_LIMITS, openDevStream } from './live/stream.js';
