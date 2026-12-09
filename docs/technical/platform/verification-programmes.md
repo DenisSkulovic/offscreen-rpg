@@ -62,7 +62,7 @@ Web/API currently need authentication and identity checks, cookie/owner isolatio
 
 ## Authorization and eligibility integration obligations
 
-AUTHZ-D01 source-free E1 and ENT-D01 pure E1 owner-ratified 2026-12-04; independent design defense is not behavior or integration proof. [AUTHZ contract](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1), [ENT contract](../../../packages/commerce/entitlements/CONTRACT.md#selected-pure-account-eligibility-ent-d01-e1). Pure ENT construction requires strict positive/negative fixture, existing legacy tests, cold build and export proof at its Change. Native/funded proof NOT RUN; no real consumer activation.
+AUTHZ-D01 source-free E1 and ENT-D01 pure E1 owner-ratified 2026-12-04; independent design defense is not behavior or integration proof. [AUTHZ contract](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1), [ENT requirements](../../../packages/commerce/entitlements/CONTRACT.md). The pure evaluator is built with offline positive/negative fixtures (ENT-D01-01); its component tests do not establish production integration. Native/funded proof NOT RUN; no composer evaluates eligibility.
 
 | Owner / gate | Discriminating evidence before affected integration |
 | --- | --- |
