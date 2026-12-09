@@ -155,7 +155,11 @@ function fakeDb(world: World) {
       case 'usage_account':
         return [{ id: ACCOUNT, revision: 3n, enabled: world.payerEnabled }];
       case 'usage_policy_revision': {
-        const [kind] = new PgDialect().sqlToQuery(condition).params;
+        const kind = new PgDialect()
+          .sqlToQuery(condition)
+          .params.find((v) =>
+            ['platform', 'account', 'story'].includes(String(v)),
+          );
         if (kind === 'platform') {
           return [PLATFORM];
         }

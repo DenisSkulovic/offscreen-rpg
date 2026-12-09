@@ -19,7 +19,11 @@ export function ensureScriptedGameplayLane(
   operator: FundingOperator,
   route: ScriptedRoute,
 ): Promise<{ laneId: string; created: boolean }>;
+export function ensureScriptedPolicies(
+  operator: FundingOperator,
+  laneId: string,
+): Promise<void>;
 export function createSponsoredAccount(
-  operator: Omit<FundingOperator, 'query'>,
+  operator: FundingOperator,
   account: { accountId: string; userId: string; laneId: string },
 ): Promise<void>;

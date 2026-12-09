@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import {
+  assertCustodyReady,
   buildLiveBootstrapCommands,
   buildResumeLaneCommand,
   evidenceDigest,
@@ -88,28 +89,77 @@ test('resume_lane command includes live transport and expected revision', () => 
 });
 
 test('manifest authority allows only approved digests', async () => {
-  const allowed = ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'];
+  const allowed = [
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  ];
   const auth = manifestOperatorAuthority(allowed);
   assert.equal(
-    (await auth.authorize(null, {
-      operatorId: 'operator-live-bootstrap',
-      kind: 'create_lane',
-      laneId: randomUUID(),
-      commandId: randomUUID(),
-      commandDigest: allowed[0],
-      evidenceDigest: 'b'.repeat(64),
-    })).ok,
+    (
+      await auth.authorize(null, {
+        operatorId: 'operator-live-bootstrap',
+        kind: 'create_lane',
+        laneId: randomUUID(),
+        commandId: randomUUID(),
+        commandDigest: allowed[0],
+        evidenceDigest: 'b'.repeat(64),
+      })
+    ).ok,
     true,
   );
   assert.equal(
-    (await auth.authorize(null, {
-      operatorId: 'operator-live-bootstrap',
-      kind: 'create_lane',
-      laneId: randomUUID(),
-      commandId: randomUUID(),
-      commandDigest: 'c'.repeat(64),
-      evidenceDigest: 'b'.repeat(64),
-    })).ok,
+    (
+      await auth.authorize(null, {
+        operatorId: 'operator-live-bootstrap',
+        kind: 'create_lane',
+        laneId: randomUUID(),
+        commandId: randomUUID(),
+        commandDigest: 'c'.repeat(64),
+        evidenceDigest: 'b'.repeat(64),
+      })
+    ).ok,
     false,
+  );
+});
+
+/** A client that answers the four custody reads from a described database. */
+const custodyClient = ({ lanes = [], accounts = 0, unresolved = 0 }) => ({
+  query: async (text) => {
+    if (text.includes('GROUP BY transport')) {
+      return {
+        rows: lanes.map(([transport, count]) => ({ transport, count })),
+      };
+    }
+    if (text.includes('owner_user_id')) {
+      return { rowCount: accounts, rows: Array(accounts).fill({ id: 'a' }) };
+    }
+    return { rowCount: unresolved, rows: [] };
+  },
+});
+
+test('live bootstrap accepts scripted beside live and refuses real custody conflicts', async () => {
+  const ok = (db) => assertCustodyReady(custodyClient(db), 'user-1');
+  await ok({});
+  await ok({ lanes: [['scripted', 1]] });
+  await ok({ lanes: [['scripted', 1]], accounts: 0 });
+  await ok({
+    lanes: [
+      ['live', 1],
+      ['scripted', 1],
+    ],
+    accounts: 1,
+  });
+  await assert.rejects(ok({ lanes: [['live', 2]] }), /multiple live/);
+  await assert.rejects(ok({ lanes: [['scripted', 2]] }), /multiple scripted/);
+  await assert.rejects(
+    ok({ lanes: [['live', 1]], accounts: 2 }),
+    /multiple Usage accounts/,
+  );
+  await assert.rejects(
+    ok({ lanes: [['scripted', 1]], accounts: 1 }),
+    /without a live lane/,
+  );
+  await assert.rejects(
+    ok({ lanes: [['live', 1]], unresolved: 1 }),
+    /unresolved live Usage custody/,
   );
 });

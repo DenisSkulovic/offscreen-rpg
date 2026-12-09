@@ -1,10 +1,13 @@
-// Scripted gameplay lane provisioning coexists with live lane and account allowance.
+// The development scripted-lane setup, run as the real infra functions against a real database:
+// the scripted lane has its own simulated policy, a live lane's policy is never touched, and
+// scripted-first and live-first setup give one payer one policy per lane.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import type { Database } from '@offscreen/db';
 import { executeAdminCommand } from '../../src/admin.js';
-import { operatorAuthority, sha } from '../fixtures/authority.js';
+import { operatorAuthority } from '../fixtures/authority.js';
 import {
   connectAdmin,
   FX_OPERATOR,
@@ -12,6 +15,42 @@ import {
   withClient,
   type FixtureAdmin,
 } from '../fixtures/postgres.js';
+
+interface Row {
+  scope_kind: string;
+  scope_key: string;
+  rules: Array<{ limitMicrousd: string }>;
+  [column: string]: unknown;
+}
+interface Operator {
+  execute(command: Record<string, unknown>): Promise<{ status: string }>;
+  query(
+    text: string,
+    params?: unknown[],
+  ): Promise<{ rowCount: number | null; rows: Array<Record<string, unknown>> }>;
+  operatorId: string;
+  reason: string;
+}
+// build/test/integration -> package -> commerce -> packages -> repository root.
+const { assertCustodyReady } = createRequire(__filename)(
+  join(__dirname, '../../../../../../infra/development/live-funding.mjs'),
+) as {
+  assertCustodyReady(
+    client: { query: Operator['query'] },
+    userId: string,
+  ): Promise<void>;
+};
+const { ensureScriptedGameplayLane, ensureScriptedPolicies } = createRequire(
+  __filename,
+)(
+  join(__dirname, '../../../../../../infra/development/synthetic-funding.mjs'),
+) as {
+  ensureScriptedGameplayLane(
+    operator: Operator,
+    route: Record<string, string>,
+  ): Promise<{ laneId: string; created: boolean }>;
+  ensureScriptedPolicies(operator: Operator, laneId: string): Promise<void>;
+};
 
 const scriptedRoute = {
   issuer: 'e2e-issuer',
@@ -31,163 +70,50 @@ after(async () => {
   await admin?.close();
 });
 
-const evidenceDigest = () => sha(`scripted-lane:${randomUUID()}`);
-
-/** Probe operator INSERT failures without logging credentials (finance maps these to transaction_failed). */
-async function operatorInsertDiagnostic(
-  url: string,
-  laneId: string,
-): Promise<string> {
-  return withClient(url, async (client) => {
-    try {
-      await client.query(
-        `INSERT INTO usage_lane (
-           id, issuer, billing_namespace, transport, mode, revision,
-           last_resume_revision, route_approvals, changed_at
-         ) VALUES (
-           $1::uuid, 'diag-issuer', 'diag-ns', 'scripted', 'disabled', 1,
-           0, '[]'::jsonb, now()
-         )`,
-        [laneId],
-      );
-      return '{"probe":"unexpected_insert_ok"}';
-    } catch (error: unknown) {
-      const layer = error as {
-        code?: string;
-        constraint?: string;
-        message?: string;
-      };
-      return JSON.stringify({
-        sqlstate: layer.code ?? null,
-        constraint: layer.constraint ?? null,
-        detail: layer.message?.replace(/password\S*/gi, '***') ?? null,
-      });
-    }
-  });
-}
-
-async function runOperatorCommand(
-  op: Database['db'],
-  url: string,
-  command: Record<string, unknown>,
-) {
-  const result = await executeAdminCommand(op, operatorAuthority, {
-    commandId: randomUUID(),
-    operatorId: 'operator-1',
-    reason: 'scripted-lane-provision',
-    evidenceDigest: evidenceDigest(),
-    ...command,
-  });
-  if (result.status !== 'applied') {
-    const diag =
-      result.status === 'denied' && result.reason === 'transaction_failed'
-        ? await operatorInsertDiagnostic(url, randomUUID())
-        : undefined;
-    assert.fail(
-      `${JSON.stringify(result)}${diag === undefined ? '' : `; operator_db=${diag}`}`,
-    );
-  }
-  return result;
-}
-
-async function provisionScriptedLane(op: Database['db'], url: string) {
-  const run = (command: Record<string, unknown>) =>
-    runOperatorCommand(op, url, command);
-  const approval = {
-    routeId: scriptedRoute.routeId,
-    routeVersion: scriptedRoute.routeVersion,
-    providerId: scriptedRoute.providerId,
-    modelId: scriptedRoute.modelId,
-  };
-  const existing = await withClient(url, async (c) => {
-    const r = await c.query(
-      `SELECT id::text FROM usage_lane WHERE transport = 'scripted'`,
-    );
-    return r.rows[0]?.id as string | undefined;
-  });
-  if (existing) {
-    return existing;
-  }
-  const laneId = randomUUID();
-  await run({
-    kind: 'create_lane',
-    commandId: laneId,
-    issuer: scriptedRoute.issuer,
-    billingNamespace: scriptedRoute.billingNamespace,
-    transport: 'scripted',
-  });
-  await run({
-    kind: 'configure_lane',
-    laneId,
-    expectedRevision: '1',
-    routeApprovals: [approval],
-    disable: false,
-  });
-  const platformRevision = await withClient(url, async (c) => {
-    const r = await c.query(
-      `SELECT revision::text FROM usage_policy_revision
-       WHERE scope_kind = 'platform' AND scope_key = 'platform'
-       ORDER BY revision DESC LIMIT 1`,
-    );
-    return r.rows[0]?.revision as string | undefined;
-  });
-  if (platformRevision === undefined) {
-    await run({
-      kind: 'publish_policy',
-      laneId,
-      scopeKind: 'platform',
-      scopeKey: 'platform',
-      expectedRevision: '0',
-      rules: [
-        {
-          key: 'p-life',
-          limitMicrousd: '1000000000',
-          window: { kind: 'lifetime' },
-        },
-        {
-          key: 'p-day',
-          limitMicrousd: '1000000000',
-          window: { kind: 'local_day', zone: 'Europe/Vilnius' },
-        },
-      ],
-    });
-  }
-  const laneRevision = await withClient(url, async (c) => {
-    const r = await c.query(`SELECT revision::text FROM usage_lane WHERE id = $1::uuid`, [
-      laneId,
-    ]);
-    return r.rows[0]?.revision as string;
-  });
-  await run({
-    kind: 'resume_lane',
-    laneId,
-    expectedRevision: laneRevision,
-    transport: 'scripted',
-  });
-  return laneId;
-}
-
-test('scripted lane provisioning reuses a lane and does not touch live allowance', async (t) => {
+async function setup(t: { after(fn: () => unknown): void }) {
   const p = await provision(admin, 'dev');
   t.after(() => p.cleanup());
   await p.migrate();
   await p.grantSynthetic();
-  const op = p.open(FX_OPERATOR, 'fx-op', 3).db;
+  const db = p.open(FX_OPERATOR, 'fx-op', 3).db;
   const url = p.urlOf(FX_OPERATOR);
-  const liveLaneId = randomUUID();
-  const accountId = randomUUID();
-  const run = (command: Record<string, unknown>) =>
-    runOperatorCommand(op, url, command);
-  await run({
+  const query = (text: string, params?: unknown[]) =>
+    withClient(url, (c) => c.query(text, params));
+  const operator: Operator = {
+    operatorId: 'operator-1',
+    reason: 'scripted-lane-provision',
+    execute: (command) =>
+      executeAdminCommand(db, operatorAuthority, command as never),
+    query,
+  };
+  const live = (command: Record<string, unknown>) =>
+    operator.execute({
+      operatorId: operator.operatorId,
+      reason: operator.reason,
+      evidenceDigest: 'e'.repeat(64),
+      commandId: randomUUID(),
+      ...command,
+    });
+  return { p, operator, live, query };
+}
+
+/** A live lane with its own platform policy, as `provision-live` leaves it. */
+async function createLiveLane(
+  live: (c: Record<string, unknown>) => Promise<{ status: string }>,
+) {
+  const laneId = randomUUID();
+  const applied = async (command: Record<string, unknown>) =>
+    assert.equal((await live(command)).status, 'applied');
+  await applied({
     kind: 'create_lane',
-    commandId: liveLaneId,
+    commandId: laneId,
     issuer: 'live-issuer',
     billingNamespace: 'live-billing',
     transport: 'live',
   });
-  await run({
+  await applied({
     kind: 'configure_lane',
-    laneId: liveLaneId,
+    laneId,
     expectedRevision: '1',
     routeApprovals: [
       {
@@ -198,11 +124,11 @@ test('scripted lane provisioning reuses a lane and does not touch live allowance
         priceDigest: 'a'.repeat(64),
       },
     ],
-    disable: false,
+    disable: true,
   });
-  await run({
+  await applied({
     kind: 'publish_policy',
-    laneId: liveLaneId,
+    laneId,
     scopeKind: 'platform',
     scopeKey: 'platform',
     expectedRevision: '0',
@@ -215,47 +141,161 @@ test('scripted lane provisioning reuses a lane and does not touch live allowance
       },
     ],
   });
-  await run({
+  return { laneId, applied };
+}
+
+/** The one payer for a user, with a zero live allowance. */
+async function createLivePayer(
+  lane: Awaited<ReturnType<typeof createLiveLane>>,
+  ownerUserId = randomUUID(),
+): Promise<string> {
+  const accountId = randomUUID();
+  await lane.applied({
     kind: 'create_account',
     commandId: accountId,
     accountKey: `acct-${accountId}`,
-    ownerUserId: randomUUID(),
-    laneId: liveLaneId,
+    ownerUserId,
+    laneId: lane.laneId,
   });
-  await run({
+  await lane.applied({
+    kind: 'control_account',
+    accountId,
+    laneId: lane.laneId,
+    expectedRevision: '1',
+    enabled: true,
+  });
+  await lane.applied({
     kind: 'publish_policy',
-    laneId: liveLaneId,
+    laneId: lane.laneId,
     scopeKind: 'account',
     scopeKey: accountId,
     expectedRevision: '0',
     rules: [
       {
         key: 'sponsored-lifetime',
-        limitMicrousd: '500000',
+        limitMicrousd: '0',
         window: { kind: 'lifetime' },
       },
     ],
   });
-  const allowanceBefore = await withClient(url, async (c) => {
-    const r = await c.query(
-      `SELECT rules FROM usage_policy_revision
-       WHERE scope_kind = 'account' AND scope_key = $1::text
-       ORDER BY revision DESC LIMIT 1`,
-      [accountId],
+  return accountId;
+}
+
+const policies = async (
+  query: (text: string, params?: unknown[]) => Promise<{ rows: Row[] }>,
+  laneId: string,
+) =>
+  (
+    await query(
+      `SELECT scope_kind, scope_key, revision::text, rules FROM usage_policy_revision
+       WHERE lane_id = $1 ORDER BY scope_kind, scope_key, revision`,
+      [laneId],
+    )
+  ).rows;
+
+const limitOf = (rows: Row[], kind: string, key: string): string[] =>
+  rows
+    .filter((r) => r.scope_kind === kind && r.scope_key === key)
+    .flatMap((r) => r.rules.map((rule) => rule.limitMicrousd));
+
+test('live first: scripted setup adds its own policy and never touches the live one', async (t) => {
+  const { operator, live, query } = await setup(t);
+  const liveLane = await createLiveLane(live);
+  const accountId = await createLivePayer(liveLane);
+  const liveBefore = await policies(query, liveLane.laneId);
+
+  const first = await ensureScriptedGameplayLane(operator, scriptedRoute);
+  const second = await ensureScriptedGameplayLane(operator, scriptedRoute);
+  assert.deepEqual(
+    [first.created, second.created, second.laneId],
+    [true, false, first.laneId],
+  );
+
+  assert.deepEqual(await policies(query, liveLane.laneId), liveBefore);
+  const scripted = await policies(query, first.laneId);
+  assert.deepEqual(limitOf(scripted, 'platform', 'platform'), [
+    '1000000000',
+    '1000000000',
+  ]);
+  assert.deepEqual(limitOf(scripted, 'account', accountId), ['20000000']);
+  assert.deepEqual(
+    limitOf(await policies(query, liveLane.laneId), 'account', accountId),
+    ['0'],
+    'the real allowance stays zero',
+  );
+  const lanes = await query(`SELECT mode FROM usage_lane WHERE id = $1`, [
+    first.laneId,
+  ]);
+  assert.equal(lanes.rows[0].mode, 'synthetic_only');
+});
+
+test('scripted first: a payer created later receives its scripted policy once, and no policy is replaced', async (t) => {
+  const { operator, live, query } = await setup(t);
+  const scripted = await ensureScriptedGameplayLane(operator, scriptedRoute);
+  const scriptedAtStart = await policies(query, scripted.laneId);
+  assert.deepEqual(
+    scriptedAtStart.map((r) => r.scope_kind),
+    ['platform'],
+  );
+
+  const liveLane = await createLiveLane(live);
+  const accountId = await createLivePayer(liveLane);
+  await ensureScriptedPolicies(operator, scripted.laneId);
+  await ensureScriptedPolicies(operator, scripted.laneId);
+  assert.deepEqual(
+    limitOf(await policies(query, scripted.laneId), 'account', accountId),
+    ['20000000'],
+  );
+  assert.equal(
+    (await query(`SELECT count(*)::int AS n FROM usage_account`)).rows[0].n,
+    1,
+    'one payer, no scripted duplicate',
+  );
+
+  // A later scripted allowance is an existing policy: setup must keep it.
+  assert.equal(
+    (
+      await live({
+        kind: 'publish_policy',
+        laneId: scripted.laneId,
+        scopeKind: 'account',
+        scopeKey: accountId,
+        expectedRevision: '1',
+        rules: [
+          {
+            key: 'sponsored-lifetime',
+            limitMicrousd: '7',
+            window: { kind: 'lifetime' },
+          },
+        ],
+      })
+    ).status,
+    'applied',
+  );
+  const before = await policies(query, scripted.laneId);
+  await ensureScriptedPolicies(operator, scripted.laneId);
+  assert.deepEqual(await policies(query, scripted.laneId), before);
+  assert.deepEqual(
+    limitOf(before, 'account', accountId).at(-1),
+    '7',
+    'the existing scripted policy is not overwritten',
+  );
+});
+
+test('live bootstrap accepts a scripted lane and other payers, and refuses real conflicts', async (t) => {
+  const { operator, live, p } = await setup(t);
+  const user = randomUUID();
+  const check = (who: string) =>
+    withClient(p.urlOf(FX_OPERATOR), (client) =>
+      assertCustodyReady(client, who),
     );
-    return r.rows;
-  });
-  const first = await provisionScriptedLane(op, url);
-  const second = await provisionScriptedLane(op, url);
-  assert.equal(second, first);
-  const allowanceAfter = await withClient(url, async (c) => {
-    const r = await c.query(
-      `SELECT rules FROM usage_policy_revision
-       WHERE scope_kind = 'account' AND scope_key = $1::text
-       ORDER BY revision DESC LIMIT 1`,
-      [accountId],
-    );
-    return r.rows;
-  });
-  assert.deepEqual(allowanceAfter, allowanceBefore);
+  await check(user);
+  await ensureScriptedGameplayLane(operator, scriptedRoute);
+  await check(user);
+
+  const lane = await createLiveLane(live);
+  await createLivePayer(lane, randomUUID());
+  await check(user);
+  await createLivePayer(lane, user);
+  await check(user);
 });

@@ -157,25 +157,6 @@ export async function findAttemptByKey(
   return row;
 }
 
-/** Latest immutable revision of one scope, or undefined when none was ever published. */
-export async function latestPolicy(
-  tx: Tx,
-  scope: ScopeRef,
-): Promise<PolicyRow | undefined> {
-  const [row] = await tx
-    .select()
-    .from(usagePolicyRevision)
-    .where(
-      and(
-        eq(usagePolicyRevision.scopeKind, scope.kind),
-        eq(usagePolicyRevision.scopeKey, scope.key),
-      ),
-    )
-    .orderBy(desc(usagePolicyRevision.revision))
-    .limit(1);
-  return row;
-}
-
 /* ---------- Column-limited reads ---------- */
 
 /*
@@ -276,8 +257,12 @@ export async function pickAdministrativeLane(
   };
 }
 
-/** Latest revision of one scope with the stored digest of its rules. */
-export async function readLatestPolicy(tx: Tx, scope: ScopeRef) {
+/**
+ * Latest immutable revision of one scope in one lane's policy, with the stored digest
+ * of its rules. Undefined when none was ever published. The same columns the
+ * allowance login may read.
+ */
+export async function latestPolicy(tx: Tx, laneId: string, scope: ScopeRef) {
   const [row] = await tx
     .select({
       revision: usagePolicyRevision.revision,
@@ -287,6 +272,7 @@ export async function readLatestPolicy(tx: Tx, scope: ScopeRef) {
     .from(usagePolicyRevision)
     .where(
       and(
+        eq(usagePolicyRevision.laneId, laneId),
         eq(usagePolicyRevision.scopeKind, scope.kind),
         eq(usagePolicyRevision.scopeKey, scope.key),
       ),
@@ -294,6 +280,37 @@ export async function readLatestPolicy(tx: Tx, scope: ScopeRef) {
     .orderBy(desc(usagePolicyRevision.revision))
     .limit(1);
   return row;
+}
+
+/**
+ * The rules of the latest retired story policy in each lane. Story policies are no
+ * longer published; one that still holds rules refuses new funding for its story.
+ */
+export async function retiredStoryPolicyRules(
+  tx: Tx,
+  storyId: string,
+): Promise<unknown[]> {
+  const rows = await tx
+    .select({
+      laneId: usagePolicyRevision.laneId,
+      rules: usagePolicyRevision.rules,
+    })
+    .from(usagePolicyRevision)
+    .where(
+      and(
+        eq(usagePolicyRevision.scopeKind, 'story'),
+        eq(usagePolicyRevision.scopeKey, storyId),
+      ),
+    )
+    .orderBy(desc(usagePolicyRevision.revision))
+    .limit(100);
+  const latestByLane = new Map<string, unknown>();
+  for (const row of rows) {
+    if (!latestByLane.has(row.laneId)) {
+      latestByLane.set(row.laneId, row.rules);
+    }
+  }
+  return [...latestByLane.values()];
 }
 
 /** A database instant as the UTC ISO text that leaves the package. */

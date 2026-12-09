@@ -25,6 +25,7 @@ import {
   type LaneAdmissionContext,
   type LaneTransport,
   latestPolicy,
+  retiredStoryPolicyRules,
   listAttempts,
   listIncidents,
   projectRule,
@@ -381,6 +382,8 @@ function laneAdmissionOf(
 /** Whose money rules apply: the account's, with the story the expense is attributed to. */
 export interface ScopeFacts {
   readonly accountId: string;
+  /** Whose policy applies: each lane keeps its own platform and account rules. */
+  readonly laneId: string;
   readonly storyId: string | null;
 }
 
@@ -395,12 +398,11 @@ export interface Snapshot {
  * binding limit, so it refuses new funding for its story instead of being ignored.
  */
 async function storyAwaitsCutover(tx: Tx, storyId: string): Promise<boolean> {
-  const row = await latestPolicy(tx, { kind: 'story', key: storyId });
-  if (row === undefined) {
-    return false;
-  }
-  const rules = policyRulesSchema.safeParse(row.rules);
-  return !rules.success || rules.data.length > 0;
+  // Any lane's story limit binds, so the check does not depend on the selected lane.
+  return (await retiredStoryPolicyRules(tx, storyId)).some((stored) => {
+    const rules = policyRulesSchema.safeParse(stored);
+    return !rules.success || rules.data.length > 0;
+  });
 }
 
 /**
@@ -426,7 +428,7 @@ export async function readSnapshot(
   const stored = new Map<string, readonly MoneyRule[] | undefined>();
   const revisions: ScopeRevision[] = [];
   for (const scope of required) {
-    const row = await latestPolicy(tx, scope);
+    const row = await latestPolicy(tx, facts.laneId, scope);
     if (row === undefined) {
       stored.set(scopeId(scope), undefined);
       continue;

@@ -10,7 +10,7 @@ import {
   projectRule,
   type LaneTransport,
   readLaneHoldFacts,
-  readLatestPolicy,
+  latestPolicy,
   sampleNow,
   toUtcIso,
   type Db,
@@ -233,8 +233,8 @@ const setTransactionTimeout = (tx: Tx) =>
   tx.execute(sql`set local transaction_timeout = '5s'`);
 
 /** The latest rules, only if they parse and match the digest stored with them. */
-async function readTrustedPolicy(tx: Tx, scope: ScopeRef) {
-  const row = await readLatestPolicy(tx, scope);
+async function readTrustedPolicy(tx: Tx, laneId: string, scope: ScopeRef) {
+  const row = await latestPolicy(tx, laneId, scope);
   if (row === undefined) {
     return { status: 'missing' } as const;
   }
@@ -259,11 +259,12 @@ const isPlainLifetime = (rule: MoneyRule) =>
 
 async function projectPolicy(
   tx: Tx,
+  laneId: string,
   scope: ScopeRef,
   now: string,
   transport: LaneTransport,
 ): Promise<PolicyUsage> {
-  const policy = await readTrustedPolicy(tx, scope);
+  const policy = await readTrustedPolicy(tx, laneId, scope);
   if (policy.status === 'missing') {
     return { status: 'missing' };
   }
@@ -330,6 +331,7 @@ async function readLifetimeUsage(
 
 async function readLaneContext(tx: Tx): Promise<{
   administrativeContext: AdministrativeContext;
+  laneId?: string;
   transport: LaneTransport | 'unknown';
 }> {
   const picked = await pickAdministrativeLane(tx);
@@ -360,6 +362,7 @@ async function readLaneContext(tx: Tx): Promise<{
         holds.maxHoldRevision,
       ),
     },
+    laneId: lane.id,
     transport: picked.transport,
   };
 }
@@ -383,7 +386,8 @@ async function readUsageSnapshot(
   const laneContext = await readLaneContext(tx);
   const projectionTransport =
     laneContext.transport === 'unknown' ? undefined : laneContext.transport;
-  if (projectionTransport === undefined) {
+  const { laneId } = laneContext;
+  if (projectionTransport === undefined || laneId === undefined) {
     return {
       status: 'account',
       accountId: account.id,
@@ -401,12 +405,14 @@ async function readUsageSnapshot(
   }
   const accountPolicy = await projectPolicy(
     tx,
+    laneId,
     scope,
     now,
     projectionTransport,
   );
   const platformPolicy = await projectPolicy(
     tx,
+    laneId,
     { kind: 'platform', key: 'platform' },
     now,
     projectionTransport,
@@ -682,7 +688,7 @@ export function createAccountAdministration(
         }
         const lane = picked.lane;
 
-        const latest = await readTrustedPolicy(tx, {
+        const latest = await readTrustedPolicy(tx, lane.id, {
           kind: 'account',
           key: account.id,
         });

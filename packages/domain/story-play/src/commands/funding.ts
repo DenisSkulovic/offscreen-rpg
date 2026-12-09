@@ -53,7 +53,12 @@ export async function openAttemptOperation(
   if (lane.status === 'denied') {
     return refuse(lane.reason);
   }
-  const money = await discoverMonetaryPolicy(tx, fin, { accountId, storyId });
+  const { laneId } = lane;
+  const money = await discoverMonetaryPolicy(tx, fin, {
+    accountId,
+    laneId,
+    storyId,
+  });
   if (money.status === 'denied') {
     return refuse(fundingRefusalCode(money.reason));
   }
@@ -73,7 +78,7 @@ export async function openAttemptOperation(
   const affordability = await checkCombinedAffordability(
     tx,
     fin,
-    { accountId, storyId, scopeRevisions },
+    { accountId, laneId, storyId, scopeRevisions },
     proposals,
     transport,
   );
@@ -88,7 +93,7 @@ export async function openAttemptOperation(
       purpose: input.purpose,
       attemptId: input.attemptId,
       accountId,
-      laneId: lane.laneId,
+      laneId,
       actorId: input.actorId,
       storyId,
       scopeRevisions,

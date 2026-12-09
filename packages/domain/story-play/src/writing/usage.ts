@@ -145,6 +145,7 @@ export function storyPlayTrustedContext(
       }
       const money = await discoverMonetaryPolicy(tx, fin, {
         accountId,
+        laneId: admission.laneId,
         storyId,
       });
       if (money.status === 'denied') {

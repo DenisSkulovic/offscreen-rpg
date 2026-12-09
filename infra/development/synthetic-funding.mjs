@@ -20,14 +20,82 @@ const lifetime = (key, limitMicrousd) => ({
   window: { kind: 'lifetime' },
 });
 
+// Simulated money: 1000 units for the platform and 20 for each payer, in micro-units.
+const SCRIPTED_PLATFORM_RULES = [
+  lifetime('p-life', '1000000000'),
+  {
+    key: 'p-day',
+    limitMicrousd: '1000000000',
+    window: { kind: 'local_day', zone: 'Europe/Vilnius' },
+  },
+];
+const SCRIPTED_ACCOUNT_RULES = [lifetime('sponsored-lifetime', '20000000')];
+
+/** Publishes the scope's first revision in this lane; an existing policy is never replaced. */
+async function publishPolicyIfAbsent(
+  run,
+  query,
+  laneId,
+  scopeKind,
+  scopeKey,
+  rules,
+) {
+  const existing = await query(
+    `SELECT 1 FROM usage_policy_revision
+     WHERE lane_id = $1 AND scope_kind = $2 AND scope_key = $3 LIMIT 1`,
+    [laneId, scopeKind, scopeKey],
+  );
+  if (existing.rowCount > 0) return;
+  await run({
+    kind: 'publish_policy',
+    commandId: randomUUID(),
+    laneId,
+    scopeKind,
+    scopeKey,
+    expectedRevision: '0',
+    rules,
+  });
+}
+
+/**
+ * The scripted lane's own simulated policy: the platform rules and, for every enabled
+ * payer, the sponsored account rule. Live policy is a different lane's and is never read
+ * or written here. Safe to repeat.
+ */
+export async function ensureScriptedPolicies(
+  { execute, operatorId, reason, query },
+  laneId,
+) {
+  const run = operatorCommand(execute, operatorId, reason);
+  await publishPolicyIfAbsent(
+    run,
+    query,
+    laneId,
+    'platform',
+    'platform',
+    SCRIPTED_PLATFORM_RULES,
+  );
+  const payers = await query(
+    'SELECT id::text FROM usage_account WHERE enabled ORDER BY id LIMIT 1000',
+  );
+  for (const { id } of payers.rows) {
+    await publishPolicyIfAbsent(
+      run,
+      query,
+      laneId,
+      'account',
+      id,
+      SCRIPTED_ACCOUNT_RULES,
+    );
+  }
+}
+
 /**
  * Creates or reuses one `synthetic_only` scripted lane for built-in development play.
  * Conflicting or held lanes are reported; live lane state is never modified.
  */
-export async function ensureScriptedGameplayLane(
-  { execute, operatorId, reason, query },
-  route,
-) {
+export async function ensureScriptedGameplayLane(operator, route) {
+  const { execute, operatorId, reason, query } = operator;
   const run = operatorCommand(execute, operatorId, reason);
   const {
     issuer,
@@ -65,11 +133,13 @@ export async function ensureScriptedGameplayLane(
         'scripted lane issuer or billing namespace does not match',
       );
     }
-    const approvals = JSON.stringify(row.route_approvals);
-    const expected = JSON.stringify([approval]);
-    if (approvals !== expected) {
+    // jsonb does not keep key order, so compare the fields, not the text.
+    const [stored, ...extra] = row.route_approvals;
+    const same = Object.entries(approval).every(([k, v]) => stored?.[k] === v);
+    if (extra.length > 0 || !same || Object.keys(stored).length !== 4) {
       throw new Error('scripted lane route approval does not match');
     }
+    await ensureScriptedPolicies(operator, row.id);
     return { laneId: row.id, created: false };
   }
   const laneId = randomUUID();
@@ -88,29 +158,7 @@ export async function ensureScriptedGameplayLane(
     routeApprovals: [approval],
     disable: false,
   });
-  const platform = await query(
-    `SELECT revision::text FROM usage_policy_revision
-     WHERE scope_kind = 'platform' AND scope_key = 'platform'
-     ORDER BY revision DESC LIMIT 1`,
-  );
-  if (platform.rowCount === 0) {
-    await run({
-      kind: 'publish_policy',
-      commandId: randomUUID(),
-      laneId,
-      scopeKind: 'platform',
-      scopeKey: 'platform',
-      expectedRevision: '0',
-      rules: [
-        lifetime('p-life', '1000000000'),
-        {
-          key: 'p-day',
-          limitMicrousd: '1000000000',
-          window: { kind: 'local_day', zone: 'Europe/Vilnius' },
-        },
-      ],
-    });
-  }
+  await ensureScriptedPolicies(operator, laneId);
   await run({
     kind: 'resume_lane',
     commandId: randomUUID(),
@@ -123,7 +171,7 @@ export async function ensureScriptedGameplayLane(
 
 /** An enabled payer with a sponsored lifetime allowance for one signed-up user. */
 export async function createSponsoredAccount(
-  { execute, operatorId, reason },
+  { execute, operatorId, reason, query },
   { accountId, userId, laneId },
 ) {
   const run = operatorCommand(execute, operatorId, reason);
@@ -142,13 +190,12 @@ export async function createSponsoredAccount(
     expectedRevision: '1',
     enabled: true,
   });
-  await run({
-    kind: 'publish_policy',
-    commandId: randomUUID(),
+  await publishPolicyIfAbsent(
+    run,
+    query,
     laneId,
-    scopeKind: 'account',
-    scopeKey: accountId,
-    expectedRevision: '0',
-    rules: [lifetime('sponsored-lifetime', '20000000')],
-  });
+    'account',
+    accountId,
+    SCRIPTED_ACCOUNT_RULES,
+  );
 }

@@ -143,3 +143,36 @@ export async function runManifest(execute, stampedCommands) {
   }
   return results;
 }
+
+/**
+ * Refuses a conflicting or unresolved live custody state. A scripted lane beside the live
+ * one, other users' payers and scripted expense are all normal.
+ */
+export async function assertCustodyReady(client, userId) {
+  const lanes = await client.query(
+    'SELECT transport::text, count(*)::int AS count FROM usage_lane GROUP BY transport',
+  );
+  for (const { transport, count } of lanes.rows) {
+    if (!['live', 'scripted'].includes(transport) || count > 1) {
+      throw new Error(`multiple ${transport} Usage lanes refuse bootstrap`);
+    }
+  }
+  const accounts = await client.query(
+    'SELECT id FROM usage_account WHERE owner_user_id = $1',
+    [userId],
+  );
+  if (accounts.rowCount > 1) {
+    throw new Error('multiple Usage accounts for that user refuse bootstrap');
+  }
+  const hasLive = lanes.rows.some(({ transport }) => transport === 'live');
+  if (accounts.rowCount === 1 && !hasLive) {
+    throw new Error('incompatible Usage account without a live lane');
+  }
+  const unresolved = await client.query(
+    `SELECT 1 FROM usage_attempt a JOIN usage_lane l ON l.id = a.lane_id
+     WHERE l.transport = 'live' AND a.state IN ('dispatch_committed', 'uncertain') LIMIT 1`,
+  );
+  if (unresolved.rowCount > 0) {
+    throw new Error('unresolved live Usage custody refuses bootstrap');
+  }
+}

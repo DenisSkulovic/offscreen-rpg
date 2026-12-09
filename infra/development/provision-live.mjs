@@ -16,11 +16,13 @@ import {
   LIVE_OPERATOR_ID,
   LIVE_OPERATOR_REASON,
   buildLiveBootstrapCommands,
+  assertCustodyReady,
   evidenceDigest,
   manifestDigest,
   manifestOperatorAuthority,
   runManifest,
 } from './live-funding.mjs';
+import { ensureScriptedPolicies } from './synthetic-funding.mjs';
 
 const root = process.cwd();
 const email = process.argv[2];
@@ -141,6 +143,27 @@ async function main() {
       stamped,
     );
 
+    // The new payer also needs its simulated policy when a scripted lane is set up.
+    const scripted = await client.query(
+      `SELECT id::text FROM usage_lane WHERE transport = 'scripted'`,
+    );
+    if (scripted.rowCount === 1) {
+      await ensureScriptedPolicies(
+        {
+          operatorId: 'operator-development',
+          reason: 'local scripted gameplay lane',
+          execute: (command) =>
+            executeAdminCommand(
+              database.db,
+              { authorize: async () => ({ ok: true }) },
+              command,
+            ),
+          query: (text, params) => client.query(text, params),
+        },
+        scripted.rows[0].id,
+      );
+    }
+
     console.log(
       'Live bootstrap complete. The lane stays disabled until activate-live-lane.',
     );
@@ -162,37 +185,6 @@ async function promptApproval(expected) {
     return answer.trim() === expected;
   } finally {
     rl.close();
-  }
-}
-
-async function assertCustodyReady(client, userId) {
-  const lanes = await client.query(
-    'SELECT id, transport::text, mode::text FROM usage_lane',
-  );
-  if (lanes.rowCount > 1)
-    throw new Error('multiple Usage lanes refuse bootstrap');
-  const accounts = await client.query(
-    'SELECT id, owner_user_id FROM usage_account WHERE owner_user_id = $1',
-    [userId],
-  );
-  if (accounts.rowCount > 1) {
-    throw new Error('multiple Usage accounts for that user refuse bootstrap');
-  }
-  if (accounts.rowCount === 1 && lanes.rowCount === 0) {
-    throw new Error('incompatible Usage account without a lane');
-  }
-  const unresolved = await client.query(
-    `SELECT 1 FROM usage_attempt WHERE state IN ('dispatch_committed', 'uncertain') LIMIT 1`,
-  );
-  if (unresolved.rowCount > 0) {
-    throw new Error('unresolved Usage custody refuses bootstrap');
-  }
-  const foreignAccount = await client.query(
-    'SELECT 1 FROM usage_account WHERE owner_user_id <> $1 LIMIT 1',
-    [userId],
-  );
-  if (foreignAccount.rowCount > 0 && accounts.rowCount === 0) {
-    throw new Error('another Usage payer is already present');
   }
 }
 

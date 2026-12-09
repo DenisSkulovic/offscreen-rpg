@@ -656,7 +656,8 @@ test('N02/N03 payer states, aggregates beyond bigint, untrusted stored policy', 
   const request = await command('800');
   await asMigrator(
     `INSERT INTO usage_policy_revision
-       SELECT scope_kind, scope_key, revision + 1, rules, repeat('0', 64),
+       (lane_id, scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
+       SELECT lane_id, scope_kind, scope_key, revision + 1, rules, repeat('0', 64),
               actor_id, evidence_digest, created_at
          FROM usage_policy_revision
         WHERE scope_kind = 'account' AND scope_key = $1 AND revision = $2`,
