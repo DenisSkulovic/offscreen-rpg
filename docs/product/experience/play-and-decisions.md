@@ -57,6 +57,7 @@ Keep these states **distinct**:
 - **Provider rejection** — generation or execution refusal is not folded into fiction as if it succeeded.
 - **Timeout** — hard or soft timeouts stay labeled; they are not silent success.
 - **Billing uncertainty** — spend or charge ambiguity stays explicit where the product requires consent.
+- **Usage unavailable** — the account's usage allowance, shared across all of the player's stories rather than held per story, or a platform limit cannot fund the next step. The intention is not shown as accepted, and the state is distinct from a generation failure or an administrative hold. A one-time allowance is never presented as one that resets. Waiting for usage and continuing automatically is intended later behavior ([deferred design](../../../work/designs/backlog/usage-exhaustion-continuation/README.md)), not current behavior.
 - **Offline** — the client may be disconnected; missing connectivity is not a new outcome.
 - **Stale offer** — a choice from an older situation is not the current command.
 
