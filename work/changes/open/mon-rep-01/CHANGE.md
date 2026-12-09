@@ -42,7 +42,7 @@
 
 - **Counterexamples (in `test_report.py` / `test_export.py`):** the same samples in raw, minute and hour tiers count once; an older minute rollup plus sparse recent raw windows keeps the weighted mean; an older hour bucket survives raw expiry; a partially overlapping bucket neither duplicates nor claims completeness; an hour bucket covered by minute rollups counts once; distinct session and boot identities are not deduplicated; empty and missing metric evidence stays unknown; a record without an interval is disclosed, not counted; 3,600 windows against 60 minute rollups select ordered; the host minimum lies in an earlier record and the retained raw spike stays correct; the export keeps raw and rollup rows and discloses non-additivity.
 - **Negative control:** the new report tests run against `main`'s `report.py` (plus a selection stub needed for the import): 6 FAIL and 4 ERROR, which shows the tests detect the defect.
-- **Verification:** all 11 monitoring Python suites PASS; `pnpm check:structure` (see receipt). Live installation, a running collector and real historical state are NOT RUN.
+- **Verification:** all 11 monitoring Python suites PASS; `pnpm check:structure` PASS against `49f07e317`; remark clean on changed Markdown. Live installation, a running collector and real historical state are NOT RUN.
 
 ## Handoff and next action
 
