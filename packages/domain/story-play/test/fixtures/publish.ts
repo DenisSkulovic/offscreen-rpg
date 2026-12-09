@@ -103,7 +103,9 @@ export async function openManaged(
         authorize: async () => undefined,
       });
       assert.equal(r.kind, 'ok');
-      if (r.kind !== 'ok') throw new Error('unreachable');
+      if (r.kind !== 'ok') {
+        throw new Error('unreachable');
+      }
       documents.set(d.path, {
         documentId: d.document_id,
         digest: d.body_sha256,
@@ -130,13 +132,17 @@ export async function openManaged(
   );
   const readBase = async (tx: Tx, digest: string): Promise<string> => {
     const documentId = byDigest.get(digest);
-    if (documentId === undefined) throw new Error(`no base document ${digest}`);
+    if (documentId === undefined) {
+      throw new Error(`no base document ${digest}`);
+    }
     const r = await readDocumentAt(tx, {
       ref: { collectionId: base.collectionId, edition: base.edition },
       documentId,
       authorize: async () => undefined,
     });
-    if (r.kind !== 'ok') throw new Error(`base read: ${r.kind}`);
+    if (r.kind !== 'ok') {
+      throw new Error(`base read: ${r.kind}`);
+    }
     return r.text;
   };
   const identity: FenceIdentity = {
@@ -208,8 +214,9 @@ export async function writeAll(
   h: WorkingHarness,
   files: Readonly<Record<string, string>>,
 ): Promise<void> {
-  for (const [path, text] of Object.entries(files))
+  for (const [path, text] of Object.entries(files)) {
     await h.mount().fs.writeFile(path, text);
+  }
 }
 
 /** Seals an initialization proposal selecting every written file. */
@@ -256,8 +263,9 @@ export async function sealPassage(
     path: 'chapter.md',
     text: 'The chapter text.',
   };
-  if ('direct' in chapter) passage = { kind: 'direct', text: chapter.direct };
-  else {
+  if ('direct' in chapter) {
+    passage = { kind: 'direct', text: chapter.direct };
+  } else {
     await h.mount().fs.writeFile(chapter.path, chapter.text);
     passage = { kind: 'selected-file', path: `/story/${chapter.path}` };
   }
@@ -419,7 +427,9 @@ export async function competingEdition(
     ],
   });
   assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') throw new Error('unreachable');
+  if (result.kind !== 'ok') {
+    throw new Error('unreachable');
+  }
   await fx.runtime.transaction(async (tx) => {
     const r = await commitManagedEdition(tx, scope, result.prepared);
     assert.equal(r.kind, 'committed');

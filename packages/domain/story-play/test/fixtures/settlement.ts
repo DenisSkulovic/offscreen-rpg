@@ -25,7 +25,7 @@ export function settlementDouble(
     execute: (query: unknown) => {
       const text = JSON.stringify(query);
       statements.push(text);
-      if (over.held !== undefined && text.includes('select tool_name'))
+      if (over.held !== undefined && text.includes('select tool_name')) {
         return Promise.resolve({
           rows: [
             {
@@ -36,6 +36,7 @@ export function settlementDouble(
             },
           ],
         });
+      }
       return Promise.resolve({ rows: over.rows?.(text) ?? [] });
     },
     insert: () => ({
@@ -51,7 +52,9 @@ export function settlementDouble(
       transaction: async (run: (t: unknown) => Promise<unknown>) => {
         transactions += 1;
         const result = await run(tx);
-        if (over.commit !== undefined) throw over.commit;
+        if (over.commit !== undefined) {
+          throw over.commit;
+        }
         return result;
       },
     } as unknown as Db,
@@ -59,7 +62,9 @@ export function settlementDouble(
     fence: (async () => {
       const denied =
         typeof over.denied === 'function' ? over.denied() : over.denied;
-      if (denied === true) throw new AuthorityDenied();
+      if (denied === true) {
+        throw new AuthorityDenied();
+      }
       return { attemptId: 'a' };
     }) as never,
     invocation: {

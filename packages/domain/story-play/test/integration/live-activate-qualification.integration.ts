@@ -205,7 +205,9 @@ test('exact launch replay returns the same story without a second root operation
   assert.equal(first.status, 'admitted');
   const second = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(second.status, 'replayed');
-  if (first.status !== 'admitted') return;
+  if (first.status !== 'admitted') {
+    return;
+  }
   assert.equal(second.storyId, first.storyId);
   const ops = await h.rows<{ n: number }>(
     `select count(*)::int as n from usage_operation where live_permission_id = $1`,

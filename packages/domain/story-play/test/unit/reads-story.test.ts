@@ -71,8 +71,9 @@ test('the phase comes only from admission, attempt, publication and block', () =
       { purpose: 'prepared-opening', attemptId: null, status: null },
       'preparing',
     ],
-  ] as const)
+  ] as const) {
     assert.equal(playerPhaseOf(state(over)), phase, JSON.stringify(over));
+  }
   assert.equal(playerPhaseOf(undefined), 'preparing');
   assert.equal(hasFirstPassage(state()), true);
   assert.equal(hasFirstPassage(state({ purpose: 'opening' })), false);
@@ -95,7 +96,9 @@ interface World {
 /** Answers each read by its table and selected fields. It has no write. */
 function fakeDb(world: World): Db {
   const rowsOf = (table: string, fields: string[]): unknown[] => {
-    if (world.fail === table) throw new Error('read failed');
+    if (world.fail === table) {
+      throw new Error('read failed');
+    }
     switch (table) {
       case 'story_member':
         return fields.includes('storyId')
@@ -108,7 +111,9 @@ function fakeDb(world: World): Db {
           ? (world.launches ?? [])
           : (world.receipts ?? []);
       case 'story_play_admission':
-        if (fields.includes('attemptId')) return world.states ?? [];
+        if (fields.includes('attemptId')) {
+          return world.states ?? [];
+        }
         return fields.join() === 'id' ? [] : [{ policy: 'hold', block: null }];
       case 'story_publication':
         return world.head ? [world.head] : [];

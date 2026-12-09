@@ -96,7 +96,9 @@ async function slowPage(how: 'deadline' | 'abort'): Promise<{
       }),
     );
     await waitForBlocked(fx, 1); // the page statement waits on the lock
-    if (how === 'abort') controller.abort();
+    if (how === 'abort') {
+      controller.abort();
+    }
     settled = await bounded(grep);
     elapsed = performance.now() - started;
     waitersAfter = await lockWaiters();
@@ -169,12 +171,13 @@ test('no row lock is held while the worker matches: a write fence acquires the a
       [probe.pid],
     );
     assert.ok(rows.length > 0);
-    for (const r of rows)
+    for (const r of rows) {
       assert.ok(
         ['relation', 'virtualxid'].includes(r.locktype) &&
           (r.locktype === 'virtualxid' || r.mode === 'AccessShareLock'),
         `no row, tuple or xid lock while matching: ${r.locktype}/${r.mode}`,
       );
+    }
   });
   // The write fence (member FOR SHARE, attempt FOR NO KEY UPDATE) and a member write are not blocked.
   const grant = await bounded(

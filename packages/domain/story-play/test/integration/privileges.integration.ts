@@ -72,17 +72,18 @@ test('game_runtime updates only the granted content columns and cannot delete a 
     'base_digest = null',
     'payload = payload',
     'erased_at = erased_at',
-  ])
+  ]) {
     await rt.query(
       `update story_play_content set ${set} where story_id = $1 and digest = $2`,
       where,
     );
+  }
   for (const set of [
     "media_type = 'text/html'",
     'byte_length = 5',
     "digest = '" + '0'.repeat(64) + "'",
     'story_id = story_id',
-  ])
+  ]) {
     await assert.rejects(
       rt.query(
         `update story_play_content set ${set} where story_id = $1 and digest = $2`,
@@ -91,6 +92,7 @@ test('game_runtime updates only the granted content columns and cannot delete a 
       denied,
       set,
     );
+  }
   await assert.rejects(
     rt.query(
       'delete from story_play_content where story_id = $1 and digest = $2',
@@ -171,12 +173,13 @@ test('game_runtime cannot DELETE the other Story Play relations but still update
     'working_file',
     'working_receipt',
     'story_play_tool_effect',
-  ])
+  ]) {
     await assert.rejects(
       rt.query(`delete from ${table} where false`),
       denied,
       table,
     );
+  }
   // Control: UPDATE is still granted on the mutable relations (an attempt transitions).
   const r = await rt.query(
     "update story_play_attempt set status = 'running' where id = $1",

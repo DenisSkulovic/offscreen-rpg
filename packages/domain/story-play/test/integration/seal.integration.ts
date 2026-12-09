@@ -107,7 +107,9 @@ function aroundSealTransaction(
       config?: Parameters<Db['transaction']>[1],
     ) => {
       transactions += 1;
-      if (transactions !== 2) return db.transaction(run, config);
+      if (transactions !== 2) {
+        return db.transaction(run, config);
+      }
       await hooks.before?.();
       const result = await db.transaction(async (tx) => {
         hooks.start?.(tx);
@@ -189,7 +191,9 @@ test('a seal replay after a lost acknowledgement resolves to the same sealed dig
     intentSha256: sha256('submit one'),
   });
   assert.equal(resolved.kind, 'stored');
-  if (resolved.kind !== 'stored') return;
+  if (resolved.kind !== 'stored') {
+    return;
+  }
   assert.equal(resolved.result.kind, 'seal');
   assert.equal(resolved.result.digest, sealed);
   // The stored digest is the digest of the stored sealed proposal, recomputed independently.
@@ -996,11 +1000,12 @@ test('composeWriterMission over the real database: read a base document, grep th
     effects.every((e) => e.status === 'ok'),
     JSON.stringify(effects),
   );
-  for (const l of log)
+  for (const l of log) {
     assert.ok(
       effects.some((e) => e.effect_key === l.effectKey) || l.name === 'grep',
       `${l.name} has an effect row`,
     );
+  }
   const submit = effects.find((e) => e.effect_key === log[3]!.effectKey);
   assert.equal(submit?.ordinal, effects.length, 'the seal is the last effect');
 });

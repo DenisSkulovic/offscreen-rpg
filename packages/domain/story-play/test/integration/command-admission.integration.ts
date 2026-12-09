@@ -611,7 +611,7 @@ const INVALIDATIONS: Record<
   },
 };
 
-for (const [name, invalidate] of Object.entries(INVALIDATIONS))
+for (const [name, invalidate] of Object.entries(INVALIDATIONS)) {
   test(`the opening advance sets consent_expired after ${name}`, async () => {
     const s = await foundation('continue');
     const policy = await invalidate(s);
@@ -624,6 +624,7 @@ for (const [name, invalidate] of Object.entries(INVALIDATIONS))
     assert.deepEqual(delta, {});
     assert.equal(await blockOf(s.storyId), 'consent_expired');
   });
+}
 
 test('hold and inspection are refused by default and write nothing', async () => {
   const who = await h.player();

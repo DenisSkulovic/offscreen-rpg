@@ -490,8 +490,9 @@ test('the scripted source authenticates only the stored binding of a runtime obs
     [{ ...binding, physicalDispatchKey: 'other' }, request],
     [null, request],
     [binding, { ...request, source: 'operator' as const }],
-  ] as const)
+  ] as const) {
     assert.deepEqual(await source.authenticate(tx(stored), asked), {
       ok: false,
     });
+  }
 });
