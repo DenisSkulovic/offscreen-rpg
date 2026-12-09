@@ -29,7 +29,7 @@
     "docs:check": "pnpm docs:links && pnpm docs:orphans",
     "repo:footprint": "node scripts/repo-tools/footprint.mjs",
     "lint": "eslint . --max-warnings 0",
-    "lint:typed": "eslint \"packages/ai/models/src/**/*.ts\" \"packages/commerce/usage/src/**/*.ts\" \"packages/domain/story-play/src/**/*.ts\" \"apps/api/src/**/*.ts\" \"apps/worker/src/**/*.ts\" --max-warnings 0",
+    "lint:typed": "eslint \"packages/ai/{agents,models}/src/**/*.ts\" \"packages/commerce/{entitlements,usage}/src/**/*.ts\" \"packages/domain/{admin,content-packages,stories,story-play,storyteller}/src/**/*.ts\" \"packages/foundation/{cache,db,object-storage,observability,temporal-payloads,text-versioning}/src/**/*.ts\" \"packages/platform/{authn,document-collections}/src/**/*.ts\" \"apps/{api,worker}/src/**/*.ts\" --max-warnings 0",
     "lint:web": "eslint \"apps/web/**/*.{ts,tsx}\" \"packages/web/**/*.{ts,tsx}\" \"packages/*/*/src/schemas{.ts,/**/*.ts}\" --max-warnings 0",
     "lint:deps": "depcruise \"apps/*/{app,src,test}\" \"packages/*/*/{src,test}\" \"tools/{api-integration,db-migrations,storyteller-publish}/{src,test,scripts}\" \"tools/verification/{runner,suites}\" --config .dependency-cruiser.cjs --output-type err-long",
     "knip": "knip",

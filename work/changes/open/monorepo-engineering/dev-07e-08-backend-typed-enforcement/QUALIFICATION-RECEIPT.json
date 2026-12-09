@@ -1,0 +1,66 @@
+{
+  "change": "DEV-07E-08",
+  "plannerInspectedMain": "3a8d4fa4a42bf0c71127b7e2c969876881860fa0",
+  "measurementHead": "3a8d4fa4a42bf0c71127b7e2c969876881860fa0",
+  "custody": {
+    "worktree": "/home/dskul/projects/offscreen-rpg-dev-07e-08",
+    "branch": "change/DEV-07E-08-backend-typed-enforcement",
+    "primaryCheckout": "/home/dskul/projects/offscreen-rpg",
+    "primaryBranch": "change/story-play-dual-execution-mode",
+    "primaryCheckoutTouched": false
+  },
+  "maintainedFiles": {
+    "eslint.config.mjs": { "beforeLines": 487, "afterLines": 488, "net": 1 },
+    "package.json": { "beforeLines": 77, "afterLines": 77, "net": 0 },
+    "productionAndTestSourceDelta": 0
+  },
+  "scope": {
+    "explicitQualifiedGlobs": 19,
+    "maintainedBraceFamilies": 6,
+    "lintedFileCount": 407,
+    "fileSetIdenticalPreOverlayVsPostMaintained": true
+  },
+  "runs": {
+    "turboPrerequisite": {
+      "command": "pnpm turbo run build --filter=@offscreen/api... --filter=@offscreen/worker... --filter=@offscreen/models... --filter=@offscreen/usage... --filter=@offscreen/story-play...",
+      "exit": 0,
+      "evidence": "evidence/turbo-build.stdout.txt"
+    },
+    "preActivationOverlay": {
+      "config": "work/changes/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/eslint.qualify-selected.config.mjs",
+      "exit": 0,
+      "files": 407,
+      "errors": 0,
+      "warnings": 0,
+      "suppressedMessages": 6,
+      "wallSec": 19.19,
+      "peakRssKb": 2267832
+    },
+    "postActivationMaintained": {
+      "config": "eslint.config.mjs",
+      "exit": 0,
+      "files": 407,
+      "errors": 0,
+      "warnings": 0,
+      "suppressedMessages": 6,
+      "wallSec": 20.92,
+      "peakRssKb": 2251352
+    },
+    "lintTyped": {
+      "exit": 0,
+      "wallSec": 19.71,
+      "peakRssKb": 2252592
+    },
+    "lintWeb": {
+      "exit": 0,
+      "wallSec": 6.78,
+      "peakRssKb": 1272060
+    }
+  },
+  "suppressedMessages": {
+    "count": 6,
+    "selectedRuleSuppressions": 0,
+    "matchesHistoricalQualifiedEvidence": true,
+    "detail": "evidence/post-lint-typed.json"
+  }
+}

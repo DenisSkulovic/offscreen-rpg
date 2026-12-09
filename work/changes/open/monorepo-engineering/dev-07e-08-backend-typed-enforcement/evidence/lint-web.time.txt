@@ -1,0 +1,2 @@
+peak_rss_kb=1272060
+wall_sec=6.78
