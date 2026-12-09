@@ -65,6 +65,9 @@ const PHOENIX_SECRETS_KEYS = [
   'PHOENIX_SECRET',
   'PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD',
 ];
+/** Operator-written Phoenix ingest API key; read only by agent tracing projection, never an emitted role. */
+const PHOENIX_INGEST_FILE = '.env.phoenix.ingest';
+const PHOENIX_INGEST_KEYS = ['PHOENIX_API_KEY'];
 /** Initial Grafana admin credential: read by Compose and activation validation, never an emitted role. */
 const GRAFANA_ADMIN_FILE = '.env.observability.grafana';
 const GRAFANA_ADMIN_KEYS = [
@@ -1273,6 +1276,16 @@ function admitPhoenix(root) {
   return ports;
 }
 
+function readPhoenixIngestKey(root) {
+  const name = PHOENIX_INGEST_FILE;
+  const values = readPrivateNamed(root, name, [PHOENIX_INGEST_KEYS]);
+  if ((lstatSync(join(root, name)).mode & 0o777) !== 0o600)
+    throw new Error(`${name} must have mode 0600`);
+  if (!/^[!-~]{1,512}$/.test(values.PHOENIX_API_KEY))
+    throw new Error(`${name}: PHOENIX_API_KEY is malformed`);
+  return values.PHOENIX_API_KEY;
+}
+
 /**
  * The three observability projections. `observabilityPorts` is structural (owned directory and lock
  * only), `observabilityActivation` adds full activation admission and `observabilityClient` is the exact
@@ -1297,6 +1310,15 @@ const OBSERVABILITY_PROJECTIONS = {
       OTEL_EXPORTER_OTLP_CERTIFICATE: identity.paths.caCert,
       OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE: identity.paths.clientCert,
       OTEL_EXPORTER_OTLP_CLIENT_KEY: identity.paths.clientKey,
+    };
+  },
+  // PHOENIX_PORT comes from the launcher, which just proved ownership of the pair on that
+  // port. It is not read from the file again.
+  agentTracingClient(root) {
+    const phoenixPort = port(process.env.PHOENIX_PORT, 'PHOENIX_PORT');
+    return {
+      AGENT_TRACING_ENDPOINT: `http://127.0.0.1:${phoenixPort}/v1/traces`,
+      AGENT_TRACING_API_KEY: readPhoenixIngestKey(root),
     };
   },
 };
@@ -1588,7 +1610,7 @@ if (invoked) {
       process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service phoenix <port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> <live|scripted> | assert-play-mode <live|scripted> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|phoenixPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient>',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service phoenix <port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> <live|scripted> | assert-play-mode <live|scripted> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|phoenixPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient|agentTracingClient>',
       );
     }
   } catch (error) {

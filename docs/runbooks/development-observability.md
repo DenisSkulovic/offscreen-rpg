@@ -247,7 +247,7 @@ What identifies a mounted file depends on how Docker reports it; see [bind-sourc
 
 **Provisional local development use**; native container qualification is NOT RUN ([proof](../../work/changes/archive/2026-12/agent-observability/2026-12-09--obs-01-phoenix-service/PROOF.md)).
 
-Phoenix is an optional authenticated trace UI for agent development. It is **not** part of the Grafana observability group above: separate Compose project, credentials, and launcher path. Applications do not connect until a later Change wires them; `pnpm dev` does not start Phoenix.
+Phoenix is an optional authenticated trace UI for agent development. It is **not** part of the Grafana observability group above: separate Compose project, credentials, and launcher path. `pnpm dev` does not start Phoenix. When agent ingest is configured and the owned pair is running, the story Worker alone may receive optional agent metadata tracing (see below).
 
 ### Setup
 
@@ -292,6 +292,21 @@ Run lifecycle commands from one terminal at a time: nothing locks the pair betwe
 Known, cause unknown (seen once, 2026-12-09, not in six later runs): `stop` stopped both members and then refused its own follow-up inspection with `docker-command`. Nothing is falsely reported as done; check with `ps`. If it recurs, record which Docker subcommand failed, without its output, before changing anything. Do not add a retry or loosen the ownership check to hide it.
 
 Not yet shown on real containers: egress and relay refusal on the current source, the memory and storage limits under load, login, API key and ingest, retention expiry, a full store and the browser. Do not send ordinary application or protected content to this service before those are qualified.
+
+### Agent metadata tracing (Phoenix ingest, OBS-03)
+
+**Provisional local development use**; end-to-end ingest proof in owned Phoenix is NOT RUN (OBS-06).
+
+1. Run `pnpm dev:service phoenix up` and wait until `ps` shows both members running on your configured loopback port.
+2. Open `http://127.0.0.1:<phoenix-port>`, sign in as `admin@localhost` with the initial password from `.env.phoenix`, set a new password when prompted, and create a **system** API key in Settings.
+3. Save exactly `PHOENIX_API_KEY=<key>` in `.env.phoenix.ingest` at the checkout root (`chmod 600`). The file must contain that key only.
+4. Restart `pnpm dev` (or `pnpm dev:scripted`) so the Worker is launched again.
+
+The launcher checks ownership and running state once at Worker startup. It sets `AGENT_TRACING_ENDPOINT=http://127.0.0.1:<phoenix-port>/v1/traces` and `AGENT_TRACING_API_KEY` from the ingest file only for the story Worker, immediately before `exec`. Do not set those variables by hand. Missing ingest, stopped or foreign Phoenix, or invalid configuration prints `dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it` and the Worker starts without tracing.
+
+**Stop and restart of Phoenix discards session storage**, including UI-created keys; create a new system key and rewrite `.env.phoenix.ingest` before expecting ingest to work again. The ownership check is a startup observation, not a guarantee the port still answers later.
+
+Each Activity span is a separate trace grouped by attempt in Phoenix; loss is possible and is not retried. No story text, prompts, tool I/O or error bodies are sent.
 
 ---
 

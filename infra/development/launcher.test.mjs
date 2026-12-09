@@ -2457,15 +2457,17 @@ function diagnostic(reason) {
 }
 
 /** Launches one application with scripted custody and a private TMPDIR that must be left empty. */
-async function appRun(action, answers) {
+async function appRun(action, answers, scenario = owned(), extraEnv = {}) {
   writeFileSync(join(bin, 'custody.json'), JSON.stringify(answers));
   writeFileSync(join(bin, 'custody-env.log'), '');
   const scratch = mkdtempSync(join(tree, 'tmp-'));
-  const result = await run(action.split(' '), owned(), {
+  const result = await run(action.split(' '), scenario, {
     TMPDIR: scratch,
     OTEL_EXPORTER_OTLP_HEADERS: 'ambient',
+    OTEL_EXPORTER_OTLP_TRACES_HEADERS: 'ambient',
     OTEL_EXPORTER_OTLP_ENDPOINT: 'ambient',
     OTEL_SDK_DISABLED: 'ambient',
+    ...extraEnv,
   });
   assert.deepEqual(readdirSync(scratch), [], 'scratch is removed before exec');
   rmSync(scratch, { recursive: true });
@@ -2575,17 +2577,25 @@ test('absent, stopped, foreign or invalid groups leave the base launch working w
 });
 
 /** Replaces config.mjs so the projection child answers from `fixture` while that file exists. */
-function fakeProjectionReplies() {
+function fakeProjectionReplies(agentFixtureName = 'projection.json') {
   const config = join(tree, 'infra/development/config.mjs');
   const real = join(tree, 'infra/development/config-real.mjs');
-  const fixture = join(bin, 'projection.json');
+  const observabilityFixture = join(bin, 'projection.json');
+  const agentFixture = join(bin, agentFixtureName);
   renameSync(config, real);
   writeFileSync(
     config,
     `import { existsSync, fstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const fixture = ${JSON.stringify(fixture)};
-if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
+const observabilityFixture = ${JSON.stringify(observabilityFixture)};
+const agentFixture = ${JSON.stringify(agentFixture)};
+const fixture =
+  process.argv[3] === 'agentTracingClient' ? agentFixture : observabilityFixture;
+if (
+  (process.argv[3] === 'observabilityClient' ||
+    process.argv[3] === 'agentTracingClient') &&
+  existsSync(fixture)
+) {
   const payload = JSON.parse(readFileSync(fixture));
   const { text, stall, ignoreTerm, exitCode } = payload;
   writeFileSync(fixture + '.mode', (fstatSync(1).mode & 0o777).toString(8));
@@ -2604,10 +2614,16 @@ if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
 `,
   );
   return {
-    fixture,
+    fixture:
+      agentFixtureName === 'projection.json'
+        ? observabilityFixture
+        : agentFixture,
+    agentFixture,
     restore() {
-      rmSync(fixture, { force: true });
-      rmSync(`${fixture}.mode`, { force: true });
+      rmSync(observabilityFixture, { force: true });
+      rmSync(agentFixture, { force: true });
+      rmSync(`${observabilityFixture}.mode`, { force: true });
+      rmSync(`${agentFixture}.mode`, { force: true });
       renameSync(real, config);
     },
   };
@@ -2748,8 +2764,31 @@ function ownedObjects(port) {
   };
 }
 
+function phoenixDockerTail() {
+  return `
+*" container ls "*) case " $* " in
+  *-phoenix-phoenix-1*) [ -f "$dir/ls-phoenix" ] && emit_phx ls-phoenix ;;
+  *-phoenix-haproxy-1*) [ -f "$dir/ls-haproxy" ] && emit_phx ls-haproxy ;; esac ;;
+*" ps "*) case " $* " in
+  *network=*) case " $* " in
+    *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
+      [ -f "$dir/holders-phoenix-backend" ] && emit_phx holders-phoenix-backend ;;
+    *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
+      [ -f "$dir/holders-phoenix-ingress" ] && emit_phx holders-phoenix-ingress ;; esac ;;
+  *label=com.docker.compose.service=phoenix*) [ -f "$dir/ps-phoenix" ] && emit_phx ps-phoenix ;;
+  *label=com.docker.compose.service=haproxy*) [ -f "$dir/ps-haproxy" ] && emit_phx ps-haproxy ;; esac ;;
+*" container inspect "*) id="\${@: -1}"
+  [ -f "$dir/container-$id" ] && emit_phx "container-$id" ;;
+*" network inspect "*) case " $* " in
+  *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
+    [ -f "$dir/network-phoenix-backend" ] && emit_phx network-phoenix-backend ;;
+  *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
+    [ -f "$dir/network-phoenix-ingress" ] && emit_phx network-phoenix-ingress ;; esac ;;
+`;
+}
+
 /** A docker stub that, unlike the shared one, answers for all four services `play` checks at once. */
-function playDockerStub(objectsPort) {
+function playDockerStub(objectsPort, { includePhoenix = false } = {}) {
   const dir = join(bin, 'play');
   mkdirSync(dir, { recursive: true });
   const services = {
@@ -2787,14 +2826,26 @@ function playDockerStub(objectsPort) {
     );
     cases.push(`*"service=${service} "*|*"-${service}-1\\$ "*) echo ${id} ;;`);
   });
+  const networkLs = includePhoenix
+    ? `*" network ls "*) case " $* " in
+  *--no-trunc*) [ -f "$dir/networks-ls" ] && cat "$dir/networks-ls" ;;
+  *) printf '%s\\n' ${networks.join(' ')} ;; esac ;;`
+    : `*" network ls "*) printf '%s\\n' ${networks.join(' ')} ;;`;
+  const phoenixCases = includePhoenix ? phoenixDockerTail() : '';
+  const phoenixHelper = includePhoenix
+    ? 'emit_phx() { [ -f "$dir/$1" ] || exit 1; cat "$dir/$1"; }\n'
+    : '';
   return `dir="$(dirname "$0")"
-echo "docker $*" >> "$dir/receipts.log"
+${phoenixHelper}echo "docker $*" >> "$dir/receipts.log"
+if [ -f "$dir/dockerfail" ]; then fail="$(cat "$dir/dockerfail")"
+  case " $* " in *"$fail"*) exit 1 ;; esac; fi
 case " $* " in
 " context inspect "*) echo 'unix:///var/run/docker.sock|false' ;;
 *" volume ls "*) printf '%s\\n' ${volumes.join(' ')} ;;
-*" network ls "*) printf '%s\\n' ${networks.join(' ')} ;;
+${networkLs}
 *" port postgres 5432 "*) echo 127.0.0.1:${ports.pg} ;;
 ${cases.join('\n')}
+${phoenixCases}
 esac`;
 }
 
@@ -2804,7 +2855,7 @@ let objectsPort;
  * Live-mode story play (fake provider key, no call is made) so the Worker holds every credential it
  * can. The play files are removed again: they would also change what the API role receives.
  */
-async function withPlayWorker(body) {
+async function withPlayWorker(body, { includePhoenix = false } = {}) {
   await configured();
   await temporalConfigured();
   if (!objectsPort) {
@@ -2832,7 +2883,7 @@ async function withPlayWorker(body) {
   );
   const shared = join(bin, 'docker');
   renameSync(shared, `${shared}.shared`);
-  stub('docker', playDockerStub(objectsPort));
+  stub('docker', playDockerStub(objectsPort, { includePhoenix }));
   try {
     await body();
   } finally {
@@ -2916,4 +2967,288 @@ test('play worker still launches with export off when telemetry is not admitted'
       for (const path of paths) renameSync(`${path}.away`, path);
     }
   });
+});
+
+// Optional agent metadata tracing through a running owned Phoenix pair.
+const AGENT_TRACING = ['AGENT_TRACING_ENDPOINT', 'AGENT_TRACING_API_KEY'];
+const AGENT_TRACING_OFF =
+  'dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it\n';
+const PHOENIX_INGEST_KEY = 'a'.repeat(43);
+
+function writePhoenixIngest(key = PHOENIX_INGEST_KEY) {
+  writeFileSync(join(tree, '.env.phoenix.ingest'), `PHOENIX_API_KEY=${key}\n`, {
+    mode: 0o600,
+  });
+}
+
+function workerAppRun(scenario, extraEnv = {}) {
+  const answers = existsSync(join(tree, '.env.observability.ports'))
+    ? [obsAnswer(all('running'))]
+    : [];
+  return appRun('play worker', answers, scenario, extraEnv);
+}
+
+function phoenixScenario(extra = {}) {
+  const base = owned();
+  const phoenix = ownedPhoenix();
+  delete phoenix.ps;
+  delete phoenix.ls;
+  delete phoenix.container;
+  return {
+    ...base,
+    ...phoenix,
+    ...extra,
+    ps: base.ps,
+    ls: base.ls,
+    container: base.container,
+    port: base.port,
+    volumes: base.volumes,
+    volume: base.volume,
+  };
+}
+
+function assertAgentTracingOff(result, name) {
+  assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+  assert.equal(result.stderr, AGENT_TRACING_OFF, name);
+  assert.equal(result.stdout, '', name);
+  assert.ok(!result.stdout.includes(PHOENIX_INGEST_KEY), name);
+  assert.ok(!result.stderr.includes(PHOENIX_INGEST_KEY), name);
+  assert.ok(!result.log.includes(PHOENIX_INGEST_KEY), name);
+  const got = mainKeys(result.log, 'WORKER-MAIN');
+  for (const key of [
+    ...AGENT_TRACING,
+    'OTEL_EXPORTER_OTLP_HEADERS',
+    'OTEL_EXPORTER_OTLP_TRACES_HEADERS',
+  ])
+    assert.ok(!got.has(key), `${name}: ${key}`);
+}
+
+test('without a Phoenix ingest file the worker starts with no tracing child or Phoenix Docker call', async () => {
+  await withPlayWorker(
+    async () => {
+      const result = await workerAppRun(owned());
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stderr, '');
+      assert.doesNotMatch(
+        result.log,
+        /phoenix-ownership|ps-phoenix|ls-phoenix/,
+      );
+      for (const key of AGENT_TRACING)
+        assert.ok(!mainKeys(result.log, 'WORKER-MAIN').has(key), key);
+    },
+    { includePhoenix: false },
+  );
+});
+
+test('a running owned Phoenix pair admits exactly two agent tracing fields on the worker only', async () => {
+  await configuredPhoenix();
+  await withPlayWorker(
+    async () => {
+      writePhoenixIngest();
+      const off = await workerAppRun(phoenixScenario(ABSENT_PHOENIX()));
+      assert.equal(off.stderr, AGENT_TRACING_OFF);
+      const on = await workerAppRun(phoenixScenario());
+      assert.equal(on.status, 0, on.stderr);
+      assert.equal(on.stderr, '');
+      assert.equal(on.stdout, '');
+      assert.ok(!on.stdout.includes(PHOENIX_INGEST_KEY));
+      assert.ok(!on.log.includes(PHOENIX_INGEST_KEY));
+      const offKeys = mainKeys(off.log, 'WORKER-MAIN');
+      const onKeys = mainKeys(on.log, 'WORKER-MAIN');
+      assert.deepEqual(
+        [...onKeys].filter((key) => !offKeys.has(key)).sort(),
+        [...AGENT_TRACING].sort(),
+      );
+      assert.ok(onKeys.has('AGENT_TRACING_ENDPOINT'));
+      for (const key of offKeys) assert.ok(onKeys.has(key), key);
+      for (const [action, keys] of APPS) {
+        const app = await appRun(action, [], phoenixScenario());
+        assert.equal(app.status, 0, app.stderr);
+        const got = keys(app.log);
+        for (const key of AGENT_TRACING)
+          assert.ok(!got.has(key), `${action}: ${key}`);
+      }
+      assert.doesNotMatch(on.log, /PHOENIX_API_KEY=/);
+      assert.doesNotMatch(on.log, new RegExp(`docker .+${PHOENIX_INGEST_KEY}`));
+    },
+    { includePhoenix: true },
+  );
+});
+
+test('stopped, foreign, half, hung or invalid Phoenix or ingest states start the worker without agent tracing', async () => {
+  await configuredPhoenix();
+  await withPlayWorker(
+    async () => {
+      writePhoenixIngest();
+      const frame = (endpoint, key) =>
+        [
+          `AGENT_TRACING_ENDPOINT=${endpoint}`,
+          `AGENT_TRACING_API_KEY=${key}`,
+          'OFFSCREEN_CONFIG_OK',
+        ]
+          .map((entry) => `${entry}\0`)
+          .join('');
+      const endpoint = `http://127.0.0.1:${phoenixPort}/v1/traces`;
+      for (const [name, scenario] of [
+        ['absent', phoenixScenario(ABSENT_PHOENIX())],
+        [
+          'stopped',
+          phoenixScenario(
+            ownedPhoenix({
+              phoenix: { status: 'exited' },
+              haproxy: { status: 'exited' },
+            }),
+          ),
+        ],
+        ['foreign', phoenixScenario({ 'ps-phoenix': null })],
+        [
+          'half pair',
+          phoenixScenario(
+            ownedPhoenix({
+              phoenix: { status: 'running' },
+              haproxy: { status: 'exited' },
+            }),
+          ),
+        ],
+      ])
+        assertAgentTracingOff(await workerAppRun(scenario), name);
+      writeFileSync(
+        join(bin, 'dockerfail'),
+        'label=com.docker.compose.service=phoenix',
+      );
+      try {
+        assertAgentTracingOff(
+          await workerAppRun(phoenixScenario()),
+          'hung docker',
+        );
+      } finally {
+        rmSync(join(bin, 'dockerfail'), { force: true });
+      }
+      chmodSync(join(tree, '.env.phoenix.ingest'), 0o644);
+      assertAgentTracingOff(
+        await workerAppRun(phoenixScenario()),
+        'wrong mode',
+      );
+      chmodSync(join(tree, '.env.phoenix.ingest'), 0o600);
+      writeFileSync(
+        join(tree, '.env.phoenix.ingest'),
+        `PHOENIX_API_KEY=${PHOENIX_INGEST_KEY}\nEXTRA=1\n`,
+        { mode: 0o600 },
+      );
+      assertAgentTracingOff(await workerAppRun(phoenixScenario()), 'extra key');
+      writeFileSync(
+        join(tree, '.env.phoenix.ingest'),
+        'PHOENIX_API_KEY=has space\n',
+        { mode: 0o600 },
+      );
+      assertAgentTracingOff(await workerAppRun(phoenixScenario()), 'bad key');
+      writePhoenixIngest();
+      const dangling = join(tree, '.env.phoenix.ingest.broken');
+      rmSync(join(tree, '.env.phoenix.ingest'));
+      symlinkSync(dangling, join(tree, '.env.phoenix.ingest'));
+      assertAgentTracingOff(await workerAppRun(phoenixScenario()), 'symlink');
+      rmSync(join(tree, '.env.phoenix.ingest'));
+      writePhoenixIngest();
+      const { agentFixture, restore } = fakeProjectionReplies(
+        'agent-projection.json',
+      );
+      try {
+        writeFileSync(
+          agentFixture,
+          JSON.stringify({
+            text: frame(endpoint, PHOENIX_INGEST_KEY),
+            ignoreTerm: true,
+          }),
+        );
+        assertAgentTracingOff(
+          await workerAppRun(phoenixScenario()),
+          'hung projection',
+        );
+        for (const [name, reply] of [
+          ['empty', { text: '' }],
+          [
+            'partial',
+            { text: frame(endpoint, PHOENIX_INGEST_KEY).slice(0, 10) },
+          ],
+          [
+            'foreign host',
+            {
+              text: frame(
+                'http://example.com:6006/v1/traces',
+                PHOENIX_INGEST_KEY,
+              ),
+            },
+          ],
+          [
+            'another variable',
+            {
+              text: frame(endpoint, PHOENIX_INGEST_KEY).replace(
+                'AGENT_TRACING_API_KEY=',
+                'NODE_OPTIONS=',
+              ),
+            },
+          ],
+          ['bad key', { text: frame(endpoint, 'has space') }],
+        ]) {
+          writeFileSync(agentFixture, JSON.stringify(reply));
+          assertAgentTracingOff(await workerAppRun(phoenixScenario()), name);
+        }
+      } finally {
+        restore();
+      }
+    },
+    { includePhoenix: true },
+  );
+});
+
+test('captured agent tracing values survive ingest changes and ambient OTLP headers never reach the worker', async () => {
+  await configuredPhoenix();
+  await withPlayWorker(
+    async () => {
+      rmSync(join(bin, 'dockerfail'), { force: true });
+      writePhoenixIngest();
+      const captured = 'c'.repeat(44);
+      writeFileSync(
+        join(tree, 'apps/worker/dist/main.js'),
+        `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'WORKER-MAIN sdk-disabled=' + process.env.OTEL_SDK_DISABLED + ' agent-key-len=' + (process.env.AGENT_TRACING_API_KEY?.length ?? 0) + ' ' + Object.keys(process.env).sort().join(',') + '\\n');`,
+      );
+      const { agentFixture, restore } = fakeProjectionReplies(
+        'agent-projection.json',
+      );
+      try {
+        const endpoint = `http://127.0.0.1:${phoenixPort}/v1/traces`;
+        writeFileSync(
+          agentFixture,
+          JSON.stringify({
+            text: [
+              `AGENT_TRACING_ENDPOINT=${endpoint}`,
+              `AGENT_TRACING_API_KEY=${captured}`,
+              'OFFSCREEN_CONFIG_OK',
+            ]
+              .map((entry) => `${entry}\0`)
+              .join(''),
+          }),
+        );
+        writeFileSync(
+          join(tree, '.env.phoenix.ingest'),
+          `PHOENIX_API_KEY=${'b'.repeat(43)}\n`,
+          { mode: 0o600 },
+        );
+        const result = await workerAppRun(phoenixScenario());
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stderr, '');
+        assert.match(result.log, /agent-key-len=44 /);
+        assert.doesNotMatch(result.log, /agent-key-len=43 /);
+        const got = mainKeys(result.log, 'WORKER-MAIN');
+        assert.ok(got.has('AGENT_TRACING_API_KEY'));
+        assert.ok(!result.stdout.includes(captured));
+        assert.ok(!result.stderr.includes(captured));
+        assert.ok(!got.has('OTEL_EXPORTER_OTLP_HEADERS'));
+        assert.ok(!got.has('OTEL_EXPORTER_OTLP_TRACES_HEADERS'));
+      } finally {
+        restore();
+      }
+    },
+    { includePhoenix: true },
+  );
 });
