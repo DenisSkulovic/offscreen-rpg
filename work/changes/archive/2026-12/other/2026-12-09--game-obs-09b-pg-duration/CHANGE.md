@@ -1,6 +1,6 @@
 # GAME-OBS-09B | PostgreSQL query duration metrics
 
-**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `eb79b04d0`; squash-joined to `main`.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `eb79b04d0`; squash-joined to `main` at `252531711`.
 
 ## Authority
 
