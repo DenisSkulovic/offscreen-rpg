@@ -406,7 +406,11 @@ def build_manifest(
             "streams": stream_coverage,
         },
         "retention": build_retention_summary(storage),
-        "resolutionNote": "export uses stored supplemental cadence; no live Netdata series",
+        "resolutionNote": (
+            "export uses stored supplemental cadence; no live Netdata series; metrics_summary.csv "
+            "raw and rollup rows may cover the same samples at different resolutions: never sum "
+            "or average rows across them"
+        ),
         "netdataDashboard": {
             "url": "http://127.0.0.1:19999",
             "loopbackOnly": True,
