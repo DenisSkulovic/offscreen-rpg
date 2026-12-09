@@ -1,6 +1,6 @@
 # DEV-07E-02C2 | Story Play exhaustive state mappings and canonical intent narrowing
 
-**State: Done at source scope (2026-12-09).** Accepted candidate `2de21b0d1662f22d19e38254ce8f98b7c35fa21a`. Squash-joined to `main` at `7ad096a30`. Compact direct Change. Second batch of DEV-07E-02C Story Play typed-rule corrections. No Design, packet-readiness review or task DAG.
+**State: Done at source scope (2026-12-09).** Accepted candidate `2de21b0d1662f22d19e38254ce8f98b7c35fa21a`. Squash-joined to `main` at `2c37a0ae0`. Compact direct Change. Second batch of DEV-07E-02C Story Play typed-rule corrections. No Design, packet-readiness review or task DAG.
 
 ## Authority
 
@@ -40,7 +40,7 @@ ChatGPT focused independent diff review 2026-12-09: **ACCEPTED.** Critical **0**
 | Prettier on changed production and test paths | PASS (candidate) |
 | Maintained `eslint.config.mjs` on changed production and test paths | PASS (candidate) |
 | DEV-07E-01 `eslint.qualify-selected.config.mjs` on three production files | **0** findings (five selected typed rules); no parser/project-service failures |
-| Joined-tree `7ad096a30` — typecheck, three unit test files, five-rule eslint on production files | JOIN_PROOF_PLACEHOLDER |
+| Joined-tree `2c37a0ae0` — typecheck, three unit test files, five-rule eslint on production files | PASS — **23** tests; **0** typed-rule findings on `intent.ts`, `player-phase.ts` and `file-errors.ts` |
 
 **Regression witnesses added**
 

@@ -72,7 +72,7 @@
 
 **DEV-07E-02C1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-02c1-story-play-stream-promise-safety/CHANGE.md), source join 2026-12-09; accepted candidate `66b30058d` after review L01 test correction; joined `main` at `b876ef149`; Story Play stream unit **28** pass; scoped five-rule typed eslint **0** on production files.
 
-**DEV-07E-02C2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-02c2-story-play-exhaustive-state-mappings/CHANGE.md), source join 2026-12-09; accepted candidate `2de21b0d1`; joined `main` at `7ad096a30`; Story Play intent/reads-story/working unit **23** pass; scoped five-rule typed eslint **0** on three production files.
+**DEV-07E-02C2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-02c2-story-play-exhaustive-state-mappings/CHANGE.md), source join 2026-12-09; accepted candidate `2de21b0d1`; joined `main` at `2c37a0ae0`; Story Play intent/reads-story/working unit **23** pass; scoped five-rule typed eslint **0** on three production files.
 
 **DEV-07E-02B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-02b-models-lint/CHANGE.md), source join 2026-12-09; accepted candidate `d6913b8f3`; three Models execution findings cleared; Models unit **143** and step-invoker **19** pass.
 
