@@ -1,8 +1,8 @@
 import {
   assembleModelContext,
   CONTEXT_CAPS,
-  type AgentManifest,
   type ContextCaps,
+  type ToolDescriptor,
   type ModelContext,
   type TurnLimits,
 } from '@offscreen/agents/turn';
@@ -62,7 +62,7 @@ export function writerTurnLimits(deadlineAt: number): TurnLimits {
 }
 
 export interface WriterAdmissionInput {
-  readonly manifest: AgentManifest;
+  readonly tools: readonly ToolDescriptor[];
   readonly instructions: string;
   readonly mission: string;
   readonly direction: string;
@@ -75,13 +75,13 @@ export type WriterAdmission =
 const encoder = new TextEncoder();
 
 /**
- * Context admission of the real manifest: the real descriptor bytes count against the
+ * Context admission of the real tool definition: the real descriptor bytes count against the
  * instruction budget (R1-11), then the Agents context assembly runs under the policy caps.
  */
 export function admitWriterContext(
   input: WriterAdmissionInput,
 ): WriterAdmission {
-  const descriptorBytes = input.manifest.tools.reduce(
+  const descriptorBytes = input.tools.reduce(
     (sum, tool) => sum + tool.bytes,
     0,
   );

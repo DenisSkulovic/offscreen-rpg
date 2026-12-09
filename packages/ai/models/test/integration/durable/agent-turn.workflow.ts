@@ -14,7 +14,7 @@ import {
 } from '@temporalio/workflow';
 import { fixtureTurnLimits, runTurn } from '@offscreen/agents/turn';
 import type {
-  AgentManifest,
+  ExecutionDefinition,
   StepObservation,
   ToolOutcome,
   TurnOutcome,
@@ -28,7 +28,7 @@ import type {
 
 export interface AgentTurnInput {
   readonly agent: AgentSpec;
-  readonly manifest: AgentManifest;
+  readonly definition: ExecutionDefinition;
   readonly instructions: string;
   /** Admitted task identity; `operationRef` is `taskId:runId:turnId` (computed by the turn core). */
   readonly taskId: string;
@@ -138,7 +138,7 @@ export async function executeAgentTurn(
       ? {}
       : { executor: input.plantedExecutor };
   const toolKind = (name: string): 'read' | 'write' | undefined =>
-    input.manifest.tools.find((t) => t.name === name)?.kind;
+    input.definition.tools.find((t) => t.name === name)?.kind;
 
   /** Non-cancellable readback of a mutating tool's effect, mapped to the settled ToolOutcome. */
   const resolveByReadback = async (
@@ -234,7 +234,7 @@ export async function executeAgentTurn(
 
   const deadlineAt = Date.now() + input.deadlineMs;
   const outcome = await runTurn(
-    { manifest: input.manifest, instructions: input.instructions },
+    { ...input.definition, instructions: input.instructions },
     {
       taskId: input.taskId,
       runId: input.runId,

@@ -1,122 +1,57 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { assembleAgent } from '../../dist/composition/assemble.js';
-import { resolveBindings } from '../../dist/composition/bindings.js';
-import { createEditingTools } from '../fixtures/local-tools/editing.mjs';
-import { validateManifest } from '../../dist/composition/manifest.js';
+import { z } from 'zod';
+import { composeAgent, describeTool } from '../../dist/composition/compose.js';
 import {
-  BASE_REF,
-  ENV_REF,
+  DEFINITION_CAPS,
+  validateExecutionDefinition,
+} from '../../dist/composition/definition.js';
+import { createEditingTools } from '../fixtures/local-tools/editing.mjs';
+import {
   createCatalogInput,
   groupToolName,
   readTool,
   unadmittedToolNames,
 } from '../fixtures/local-tools/catalog.mjs';
 
-const assembled = (input = createCatalogInput()) => {
-  const result = assembleAgent(input);
+const composed = (input = createCatalogInput()) => {
+  const result = composeAgent(input);
   assert.ok(result.ok, JSON.stringify(result));
   return result;
 };
 const ctx = () => ({ effectKey: 'e1', signal: new AbortController().signal });
 
-test('assembly is ordered, deterministic and records attachment provenance', () => {
-  const { manifest } = assembled();
-  assert.equal(manifest.tools.length, 101);
-  assert.deepEqual(manifest.attachments, [BASE_REF, ENV_REF]);
-  assert.equal(manifest.tools[0].name, 'catalog_ping_v1');
-  assert.equal(manifest.tools[0].attachment, BASE_REF.id);
-  assert.equal(manifest.tools[1].name, groupToolName(1, 1));
-  assert.ok(manifest.tools.slice(1).every((t) => t.attachment === ENV_REF.id));
-  assert.equal('groups' in manifest, false);
-  assert.equal('selector' in manifest, false);
-  assert.equal(JSON.stringify(assembled().manifest), JSON.stringify(manifest));
-});
-
-test('a cross-attachment name collision refuses the whole assembly', () => {
-  const input = createCatalogInput();
-  input.contributions[0].tools.push({
-    binding: readTool(groupToolName(1, 1)),
-    version: '1.0.0',
-  });
-  const result = assembleAgent(input);
-  assert.equal(result.ok, false);
-  assert.equal(result.code, 'tool-collision');
-});
-
-test('missing or reordered attachments refuse', () => {
-  const missing = createCatalogInput();
-  missing.contributions.pop();
-  assert.equal(assembleAgent(missing).code, 'attachment-mismatch');
-  const reordered = createCatalogInput();
-  reordered.contributions.reverse();
-  assert.equal(assembleAgent(reordered).code, 'attachment-mismatch');
-});
-
-test('allowlists narrow only: they drop tools and never add or invent one', () => {
-  const keep = ['catalog_ping_v1', groupToolName(2, 1), groupToolName(2, 2)];
-  const narrowed = assembled(
-    createCatalogInput(
-      undefined,
-      { allowedTools: keep },
-      { taskId: 't', allowedTools: keep.slice(0, 2) },
-    ),
-  ).manifest;
+test('composition follows declared order and is deterministic', () => {
+  const { definition, bindings } = composed();
+  assert.deepEqual(Object.keys(definition), ['tools', 'terminal', 'limits']);
+  assert.equal(definition.tools.length, 101);
+  assert.equal(definition.tools[0].name, 'catalog_ping_v1');
+  assert.equal(definition.tools[1].name, groupToolName(1, 1));
+  assert.equal(definition.tools[100].name, groupToolName(10, 10));
   assert.deepEqual(
-    narrowed.tools.map((t) => t.name),
-    keep.slice(0, 2),
-  );
-
-  const widened = assembleAgent(
-    createCatalogInput(undefined, undefined, {
-      taskId: 't',
-      allowedTools: [...keep, ...unadmittedToolNames()],
-    }),
-  );
-  assert.equal(widened.ok, false);
-  assert.equal(widened.code, 'allowlist-unknown-tool');
-});
-
-test('the manifest round-trips through JSON and validation is canonical', () => {
-  const { manifest } = assembled();
-  const parsed = JSON.parse(JSON.stringify(manifest));
-  assert.deepEqual(parsed, manifest);
-  const validated = validateManifest(parsed);
-  assert.ok(validated.ok);
-  assert.equal(JSON.stringify(validated.manifest), JSON.stringify(manifest));
-  assert.equal(validateManifest({ ...parsed, extra: 1 }).ok, false);
-  assert.equal(
-    validateManifest({ ...parsed, groups: [], selector: null }).ok,
-    false,
+    bindings.names,
+    definition.tools.map((t) => t.name),
   );
   assert.equal(
-    validateManifest({ ...parsed, tools: [...parsed.tools, parsed.tools[0]] })
-      .code,
-    'duplicate',
+    JSON.stringify(composed().definition),
+    JSON.stringify(definition),
   );
-  assert.equal(validateManifest(null).ok, false);
 });
 
-test('resolveBindings rebuilds identical bindings in a fresh import', async () => {
-  const { manifest, bindings } = assembled();
-  const carried = JSON.parse(JSON.stringify(manifest));
+test('a fresh import composes an identical definition and working bindings', async () => {
+  const { definition } = composed();
   const fresh = await import(
-    `../../dist/composition/bindings.js?fresh=${Date.now()}`
+    `../../dist/composition/compose.js?fresh=${Date.now()}`
   );
   const catalog = await import(
     `../fixtures/local-tools/catalog.mjs?fresh=${Date.now()}`
   );
   const counters = {};
-  const resolved = fresh.resolveBindings(
-    carried,
-    catalog.createCatalogInput(counters),
-  );
-  assert.ok(resolved.ok, JSON.stringify(resolved));
-  assert.deepEqual(resolved.manifest, manifest);
-  assert.deepEqual(resolved.bindings.names, bindings.names);
-  const names = manifest.tools.map((t) => t.name);
-  assert.deepEqual(Object.keys(resolved.bindings.toolsFor(names)), names);
-  const result = await resolved.bindings.invoke(
+  const rebuilt = fresh.composeAgent(catalog.createCatalogInput(counters));
+  assert.ok(rebuilt.ok, JSON.stringify(rebuilt));
+  assert.equal(JSON.stringify(rebuilt.definition), JSON.stringify(definition));
+  const result = await rebuilt.bindings.invoke(
     'catalog_ping_v1',
     { key: 'a' },
     ctx(),
@@ -128,47 +63,156 @@ test('resolveBindings rebuilds identical bindings in a fresh import', async () =
   assert.equal(counters.catalog_ping_v1, 1);
 });
 
-test('resolveBindings refuses an added tool, a different version or digest, and malformed data', () => {
-  const { manifest } = assembled();
-  const carried = () => JSON.parse(JSON.stringify(manifest));
-  const trusted = () => createCatalogInput();
-  assert.ok(resolveBindings(carried(), trusted()).ok);
-
-  const added = carried();
-  added.tools.push({ ...added.tools[0], name: 'extra_tool_v1' });
-  assert.equal(resolveBindings(added, trusted()).code, 'manifest-mismatch');
-  const version = carried();
-  version.tools[0].version = '2.0.0';
-  assert.equal(resolveBindings(version, trusted()).code, 'manifest-mismatch');
-  const digest = carried();
-  digest.tools[3].digest = 'f'.repeat(64);
-  assert.equal(resolveBindings(digest, trusted()).code, 'manifest-mismatch');
-  const policy = carried();
-  policy.modelPolicy.version = '9';
-  assert.equal(resolveBindings(policy, trusted()).code, 'manifest-mismatch');
-  assert.equal(
-    resolveBindings({ ...carried(), tools: 'x' }, trusted()).code,
-    'invalid-manifest',
-  );
-
-  // A changed trusted contract (different description) changes the digest, so the old manifest is refused.
-  const changed = trusted();
-  changed.contributions[0].tools[0] = {
-    binding: readTool('catalog_ping_v1', 'Different description.'),
+test('a duplicate tool name refuses the whole composition', () => {
+  const input = createCatalogInput();
+  input.tools.push({
+    binding: readTool(groupToolName(1, 1)),
     version: '1.0.0',
-  };
-  assert.equal(resolveBindings(carried(), changed).code, 'manifest-mismatch');
+  });
+  const result = composeAgent(input);
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'tool-collision');
+  assert.equal(result.detail, groupToolName(1, 1));
 });
 
-test('bindings expose only the requested step tools and refuse unadmitted names', async () => {
-  const { bindings } = assembled();
+test('an allowlist narrows only: it keeps declared order, never adds or invents a tool', () => {
+  const keep = [groupToolName(2, 2), 'catalog_ping_v1', groupToolName(2, 1)];
+  const declared = ['catalog_ping_v1', groupToolName(2, 1), groupToolName(2, 2)];
+  const narrowed = composed(
+    createCatalogInput(undefined, { allowedTools: keep }),
+  );
+  assert.deepEqual(
+    narrowed.definition.tools.map((t) => t.name),
+    declared,
+  );
+  assert.deepEqual(narrowed.bindings.names, declared);
+
+  const widened = composeAgent(
+    createCatalogInput(undefined, {
+      allowedTools: [...keep, ...unadmittedToolNames()],
+    }),
+  );
+  assert.equal(widened.ok, false);
+  assert.equal(widened.code, 'allowlist-unknown-tool');
+  assert.equal(widened.detail, unadmittedToolNames()[0]);
+
+  const empty = composed(createCatalogInput(undefined, { allowedTools: [] }));
+  assert.deepEqual(empty.definition.tools, []);
+});
+
+test('a descriptor digest and bytes derive from the native schema, description, version and kind', () => {
+  const binding = readTool('catalog_ping_v1', 'Synthetic base ping.');
+  const descriptor = JSON.stringify({
+    name: 'catalog_ping_v1',
+    description: 'Synthetic base ping.',
+    inputSchema: z.toJSONSchema(binding.definition.inputSchema),
+  });
+  const expected = {
+    name: 'catalog_ping_v1',
+    version: '1.0.0',
+    kind: 'read',
+    digest: createHash('sha256')
+      .update(JSON.stringify({ version: '1.0.0', kind: 'read', descriptor }))
+      .digest('hex'),
+    bytes: Buffer.byteLength(descriptor),
+  };
+  assert.deepEqual(describeTool({ binding, version: '1.0.0' }), expected);
+  assert.deepEqual(composed().definition.tools[0], expected);
+
+  const differs = (other) => assert.notEqual(other.digest, expected.digest);
+  differs(describeTool({ binding, version: '1.0.1' }));
+  differs(
+    describeTool({
+      binding: readTool('catalog_ping_v1', 'Different description.'),
+      version: '1.0.0',
+    }),
+  );
+  differs(
+    describeTool({ binding: { ...binding, kind: 'write' }, version: '1.0.0' }),
+  );
+});
+
+test('the definition round-trips through JSON and validation is strict', () => {
+  const { definition } = composed();
+  const carried = () => JSON.parse(JSON.stringify(definition));
+  const validated = validateExecutionDefinition(carried());
+  assert.ok(validated.ok);
+  assert.equal(
+    JSON.stringify(validated.definition),
+    JSON.stringify(definition),
+  );
+
+  const code = (value) => validateExecutionDefinition(value).code;
+  const withTool = (patch) => {
+    const value = carried();
+    value.tools[0] = { ...value.tools[0], ...patch };
+    return value;
+  };
+  const withoutDigest = carried();
+  delete withoutDigest.tools[0].digest;
+  assert.equal(code(null), 'malformed');
+  assert.equal(code({ ...carried(), extra: 1 }), 'malformed');
+  assert.equal(code({ tools: [], terminal: 'text' }), 'malformed');
+  assert.equal(code({ ...carried(), tools: 'x' }), 'malformed');
+  assert.equal(code(withTool({ attachment: 'base' })), 'malformed');
+  assert.equal(code(withoutDigest), 'malformed');
+  assert.equal(code(withTool({ name: 'Bad-Name' })), 'malformed');
+  assert.equal(code(withTool({ name: 'a'.repeat(65) })), 'malformed');
+  assert.equal(code(withTool({ version: ' 1' })), 'malformed');
+  assert.equal(code(withTool({ digest: 'F'.repeat(64) })), 'malformed');
+  assert.equal(code(withTool({ digest: 'f'.repeat(63) })), 'malformed');
+  assert.equal(code(withTool({ kind: 'admin' })), 'malformed');
+  assert.equal(
+    code(withTool({ bytes: DEFINITION_CAPS.descriptorBytes + 1 })),
+    'malformed',
+  );
+  assert.equal(code({ ...carried(), terminal: 'stream' }), 'malformed');
+
+  const value = carried();
+  assert.equal(
+    code({ ...value, tools: [...value.tools, value.tools[0]] }),
+    'duplicate',
+  );
+  const many = Array.from({ length: DEFINITION_CAPS.tools + 1 }, (_, i) => ({
+    ...value.tools[0],
+    name: `tool_${i}`,
+  }));
+  assert.equal(code({ ...value, tools: many }), 'oversized');
+});
+
+test('limits are exactly maxSteps and maxToolCalls: non-negative safe integers within the cap', () => {
+  const { definition } = composed();
+  const cap = DEFINITION_CAPS.limitValue;
+  const check = (limits) =>
+    validateExecutionDefinition({ ...definition, limits });
+  assert.equal(check({ maxSteps: cap, maxToolCalls: 0 }).ok, true);
+  for (const limits of [
+    { maxSteps: cap + 1, maxToolCalls: 1 },
+    { maxSteps: -1, maxToolCalls: 1 },
+    { maxSteps: 1.5, maxToolCalls: 1 },
+    { maxSteps: Number.NaN, maxToolCalls: 1 },
+    { maxSteps: '4', maxToolCalls: 1 },
+    { maxSteps: 4 },
+    { maxSteps: 4, maxToolCalls: 4, extra: 1 },
+    null,
+  ]) {
+    assert.equal(check(limits).code, 'malformed', JSON.stringify(limits));
+  }
+  assert.equal(
+    composeAgent(
+      createCatalogInput(undefined, {
+        limits: { maxSteps: cap + 1, maxToolCalls: 1 },
+      }),
+    ).code,
+    'malformed',
+  );
+});
+
+test('bindings expose only the requested step tools and refuse uncomposed names', async () => {
+  const { bindings } = composed();
   assert.deepEqual(Object.keys(bindings.toolsFor(['catalog_ping_v1'])), [
     'catalog_ping_v1',
   ]);
-  assert.throws(
-    () => bindings.toolsFor(['select_tool_group_v1']),
-    /not admitted/,
-  );
   assert.throws(
     () => bindings.toolsFor([unadmittedToolNames()[0]]),
     /not admitted/,
@@ -184,32 +228,14 @@ test('bindings expose only the requested step tools and refuse unadmitted names'
   });
 });
 
-test('the definition exposes its authorized tool set: every admitted tool, narrowed by allowlists', () => {
-  const { manifest } = assembled();
-  assert.equal(manifest.tools.length, 101);
-  const narrowed = assembled(
-    createCatalogInput(undefined, undefined, {
-      taskId: 't',
-      allowedTools: ['catalog_ping_v1'],
-    }),
-  ).manifest;
-  assert.deepEqual(
-    narrowed.tools.map((t) => t.name),
-    ['catalog_ping_v1'],
-  );
-  const empty = assembled(
-    createCatalogInput(undefined, { allowedTools: [] }),
-  ).manifest;
-  assert.deepEqual(empty.tools, []);
-});
-
-test('an unauthorized tool name is refused by the invoker before dispatch', async () => {
+test('a tool removed by the allowlist is refused by the invoker before dispatch', async () => {
   const counters = {};
-  const { bindings } = assembled(
-    createCatalogInput(counters, undefined, {
-      taskId: 't',
-      allowedTools: ['catalog_ping_v1'],
-    }),
+  const { bindings } = composed(
+    createCatalogInput(counters, { allowedTools: ['catalog_ping_v1'] }),
+  );
+  assert.throws(
+    () => bindings.toolsFor([groupToolName(1, 1)]),
+    /not admitted/,
   );
   const refused = await bindings.invoke(
     groupToolName(1, 1),
@@ -236,27 +262,29 @@ test("a tool terminal must name one of the definition's own write tools", () => 
       terminal,
       ...(allowedTools ? { allowedTools } : {}),
     });
-    input.contributions[0].tools.push(
+    input.tools.push(
       { binding: write, version: '1.0.0' },
       { binding: read, version: '1.0.0' },
     );
-    return assembleAgent(input);
+    return composeAgent(input);
   };
   const accepted = build({ tool: write.name });
   assert.ok(accepted.ok, JSON.stringify(accepted));
-  assert.deepEqual(accepted.manifest.terminal, { tool: write.name });
+  assert.deepEqual(accepted.definition.terminal, { tool: write.name });
   assert.equal(build({ tool: read.name }).code, 'invalid-terminal');
   assert.equal(build({ tool: 'not_a_tool_v1' }).code, 'invalid-terminal');
   assert.equal(
     build({ tool: write.name }, ['catalog_ping_v1']).code,
     'invalid-terminal',
   );
-  assert.equal(build({ tool: write.name, extra: 1 }).ok, false);
+  assert.equal(build({ tool: write.name, extra: 1 }).code, 'malformed');
   assert.equal(build('text').ok, true);
-  const carried = JSON.parse(JSON.stringify(accepted.manifest));
-  assert.ok(validateManifest(carried).ok);
+  assert.equal(build('object').ok, true);
+  const carried = JSON.parse(JSON.stringify(accepted.definition));
+  assert.ok(validateExecutionDefinition(carried).ok);
   assert.equal(
-    validateManifest({ ...carried, terminal: { tool: read.name } }).code,
+    validateExecutionDefinition({ ...carried, terminal: { tool: read.name } })
+      .code,
     'invalid-terminal',
   );
 });

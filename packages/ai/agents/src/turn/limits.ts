@@ -1,6 +1,6 @@
-// Workflow-safe turn limits (AGT §6/§6a). Pure: no imports beyond the manifest type.
+// Workflow-safe turn limits (AGT §6/§6a). Pure: no imports beyond the definition types.
 // Every numeric value is a fixture limit, not a product default. No limit is model-controlled.
-import type { AgentLimits, Terminal } from '../composition/manifest.js';
+import type { AgentLimits, Terminal } from '../composition/definition.js';
 
 export type TurnLimits = Readonly<{
   deadlineAt: number; // original absolute deadline (ms, host clock)
@@ -63,7 +63,7 @@ const POSITIVE: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Validates untrusted admitted limits and lowers them to the manifest ceilings. Non-finite,
+ * Validates untrusted admitted limits and lowers them to the definition ceilings. Non-finite,
  * non-integer, negative, missing or extra values are refused (no clamping), so nothing is sent
  * or invoked under an unusable budget.
  */

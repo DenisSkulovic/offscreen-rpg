@@ -378,7 +378,7 @@ async function generatedLaunch(
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
     executionMode,
-    compositionDigest: admissionCompositionDigest(
+    compositionDigest: await admissionCompositionDigest(
       policy,
       'initialization',
       capture,

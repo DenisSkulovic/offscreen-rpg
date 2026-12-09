@@ -248,7 +248,11 @@ export async function createFundedAdmission(
     memberId: context.memberId,
     configurationRevision: capture.configurationRevision,
     intent: context.intent,
-    compositionDigest: admissionCompositionDigest(policy, purpose, capture),
+    compositionDigest: await admissionCompositionDigest(
+      policy,
+      purpose,
+      capture,
+    ),
   });
   await insertFundedAttempt(tx, {
     attemptId,

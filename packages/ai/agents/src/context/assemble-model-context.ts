@@ -92,8 +92,8 @@ export function assembleModelContext(
       content: JSON.stringify({
         mission,
         input: userInput,
-        environment: overview,
-        approvedProcedures: hostProcedures,
+        environment: [...overview],
+        approvedProcedures: [...hostProcedures],
       }),
     };
     return {
