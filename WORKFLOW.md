@@ -2,7 +2,7 @@
 
 This is the human and agent navigation map for the sequence of engineering work. [AGENTS.md](AGENTS.md) is the shared entrypoint; [work authority](.agents/rules/work-authority.md), [review policy](.agents/rules/review-policy.md) and [Git lifecycle](.agents/rules/git-lifecycle.md) own the respective shared policies; [repository structure](REPOSITORY-STRUCTURE.md) owns placement and retention; [engineering tour](ENGINEERING.md) explains the system. Follow detailed standards by decision point, not as universal preload.
 
-**Principle:** agree what must be true, ratify consequential new contracts, inspect real source, implement the smallest sufficient working outcome, verify and retire temporary work. The [compact direct route](.agents/rules/review-policy.md#investigation-depth) is the default for newly commissioned settled work. Proposed, selected, implemented and proven are distinct. Design, planning, documentation and review exist to accelerate correct, safe and maintainable software. [AGENTS.md](AGENTS.md#delivery-over-procedure-owner-decision-2026-11-27) owns that principle; [review policy](.agents/rules/review-policy.md) owns finding severity and investigation depth. [Progressive resolution](.agents/rules/target-driven-renewal.md#progressive-resolution-owner-decision-2026-11-27) selects the next sufficient evolution, implements it, and learns. Do not wait for a comprehensive final architecture.
+**Principle:** agree what must be true, ratify consequential new contracts, inspect real source, implement the smallest sufficient working outcome, verify and retire temporary work. The [compact direct route](.agents/rules/review-policy.md#investigation-depth) is the default for newly commissioned settled work. Proposed, selected, implemented and proven are distinct. Design, planning, documentation and review exist to accelerate correct, safe and maintainable software. [AGENTS.md](AGENTS.md) owns that principle; [review policy](.agents/rules/review-policy.md) owns finding severity and investigation depth. [Progressive resolution](.agents/rules/target-driven-renewal.md#progressive-resolution) selects the next sufficient evolution, implements it, and learns. Do not wait for a comprehensive final architecture.
 
 ## Dependency readiness is not a planner blocker
 
@@ -45,24 +45,24 @@ An Undertaking is optional and does not imply a separate integration branch. Set
 
 ### Roles and read budgets
 
-| Role | Responsibility and route |
-| --- | --- |
-| All agents | [AGENTS](AGENTS.md), actual branch/HEAD, [QUEUE](work/QUEUE.md), relevant owners |
-| Designer/planner | [Design method](.agents/rules/target-driven-renewal.md), [planner investigation](.agents/references/planner-investigation-standard.md); settle expensive decisions. Client adapters only when that client is selected |
-| Implementation coordinator | Selected CHANGE + TASKS index, [parent procedure](.agents/references/bounded-parent-orchestration.md); one commissioned Change |
-| Implementation task | One T-ID, exact anchors, [task format](.agents/references/task-execution-standard.md) when used; focused edit and checks. Without native subagents, the same card is a bounded direct execution path |
-| Independent reviewer | [Design committee](.agents/rules/target-driven-renewal.md#mandatory-independent-design-committee) when the depth requires it, or [packet readiness](.agents/references/packet-readiness-review.md); [severity](.agents/rules/review-policy.md#finding-severity-and-blocking); no self-certification |
-| Acceptance lead | Acceptance lead and owner for substantial proof; exact tested revision, actual result and limitations |
+| Role                       | Responsibility and route                                                                                                                                                                                                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All agents                 | [AGENTS](AGENTS.md), actual branch/HEAD, [QUEUE](work/QUEUE.md), relevant owners                                                                                                                                                                                                                    |
+| Designer/planner           | [Design method](.agents/rules/target-driven-renewal.md), [planner investigation](.agents/references/planner-investigation-standard.md); settle expensive decisions. Client adapters only when that client is selected                                                                               |
+| Implementation coordinator | Selected CHANGE + TASKS index, [parent procedure](.agents/references/bounded-parent-orchestration.md); one commissioned Change                                                                                                                                                                      |
+| Implementation task        | One T-ID, exact anchors, [task format](.agents/references/task-execution-standard.md) when used; focused edit and checks. Without native subagents, the same card is a bounded direct execution path                                                                                                |
+| Independent reviewer       | [Design committee](.agents/rules/target-driven-renewal.md#mandatory-independent-design-committee) when the depth requires it, or [packet readiness](.agents/references/packet-readiness-review.md); [severity](.agents/rules/review-policy.md#finding-severity-and-blocking); no self-certification |
+| Acceptance lead            | Acceptance lead and owner for substantial proof; exact tested revision, actual result and limitations                                                                                                                                                                                               |
 
 ### Example: three-lane coordination
 
 One currently used owner workflow (2026-12-06) keeps three screens/lanes active. It is a practical example, not a required UI, client, vendor, model or staffing arrangement. The repository and exact evidence remain the source of truth; [work authority](.agents/rules/work-authority.md) defines roles and permissions.
 
-| Lane | Example arrangement | Accountability |
-| --- | --- | --- |
-| Overall engineering supervision (screen 1) | Owner + ChatGPT supervisor | Product/architecture decisions, portfolio sequencing, cross-lane dependencies, policy and delivery health |
-| Current construction batch (screen 2) | ChatGPT supervisor/planner/reviewer + repository-side Claude Code coordinator | Source-grounded packets, independent reviews where qualified, authorized construction, native checks, receipts, guarded integration and timely release of eligible Changes |
-| Next design batch (screen 3) | ChatGPT architecture supervisor/challenger/reviewer + repository-side Claude Code central design coordinator | Research, experiments, shared-contract convergence, independent defense, scoped ratification and implementation-ready handoff |
+| Lane                                       | Example arrangement                                                                                          | Accountability                                                                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overall engineering supervision (screen 1) | Owner + ChatGPT supervisor                                                                                   | Product/architecture decisions, portfolio sequencing, cross-lane dependencies, policy and delivery health                                                                  |
+| Current construction batch (screen 2)      | ChatGPT supervisor/planner/reviewer + repository-side Claude Code coordinator                                | Source-grounded packets, independent reviews where qualified, authorized construction, native checks, receipts, guarded integration and timely release of eligible Changes |
+| Next design batch (screen 3)               | ChatGPT architecture supervisor/challenger/reviewer + repository-side Claude Code central design coordinator | Research, experiments, shared-contract convergence, independent defense, scoped ratification and implementation-ready handoff                                              |
 
 Before central design convergence, use separate dedicated design investigation chats (in this example ChatGPT) to establish individual foundations. When independent investigations reach genuine shared-contract boundaries, hand their current dossiers, decisions, evidence and outstanding seams to the central design coordinator for batch reconciliation. The construction lane can execute an earlier authorized batch while the design lane prepares the next one; the overall lane resolves actual conflicts and owner decisions. Do not serialize independent work merely because it belongs to a later batch. Preserve exclusive write ownership, integration ordering and independent review identity: a supervisor who authored a candidate cannot certify its own work, and a repository-side coordinator may obtain independent reviews rather than review its own implementation as if independent. Use a fresh independent context where needed. Choose the execution tools and model routing for the assignment, not from this example.
 
@@ -70,14 +70,14 @@ Every lane and every bounded agent applies [active lifecycle ownership and conti
 
 ## 2. What kind of work is this?
 
-| Desired output | Unit and home | Exit |
-| --- | --- | --- |
-| Coordinated transformation | [Undertaking](work/undertakings/README.md) | Accepted integrated outcome; retire dossier |
-| Unsettled architecture/product decision | [Design](work/designs/README.md) | Defend, ratify, promote or defer/retire |
-| Lasting executable or substantive normative-doc diff | [Change](work/changes/README.md) | Required proof, reconciliation and integration |
-| Independent operation with no planned lasting diff | [Task](work/tasks/README.md) | Actual operation receipt |
-| Small assignment inside a Change | T-ID in TASKS.md | Child receipt, parent owns closure |
-| Unknown fact or hypothesis | Investigation/experiment in appropriate Design, research or evidence | Actual finding, limitations and decision if applicable |
+| Desired output                                       | Unit and home                                                        | Exit                                                   |
+| ---------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------ |
+| Coordinated transformation                           | [Undertaking](work/undertakings/README.md)                           | Accepted integrated outcome; retire dossier            |
+| Unsettled architecture/product decision              | [Design](work/designs/README.md)                                     | Defend, ratify, promote or defer/retire                |
+| Lasting executable or substantive normative-doc diff | [Change](work/changes/README.md)                                     | Required proof, reconciliation and integration         |
+| Independent operation with no planned lasting diff   | [Task](work/tasks/README.md)                                         | Actual operation receipt                               |
+| Small assignment inside a Change                     | T-ID in TASKS.md                                                     | Child receipt, parent owns closure                     |
+| Unknown fact or hypothesis                           | Investigation/experiment in appropriate Design, research or evidence | Actual finding, limitations and decision if applicable |
 
 Classify by result, not verbs. "Test the Storyteller" may mean add a maintained assertion (Change), run an existing check (Task or acceptance), or discover a cause (investigation). A small link correction or read-only inspection needs no manufactured packet. [Work taxonomy](work/WORK-TAXONOMY.md) and [repository geography](REPOSITORY-STRUCTURE.md) own details.
 
@@ -95,7 +95,7 @@ When the selected integrated outcome passes, provide final before/after overview
 
 Choose [investigation depth](.agents/rules/review-policy.md#investigation-depth) from risk, novelty, uncertainty, blast radius and cost of failure. Focused work under settled contracts cites the accepted contract and proceeds to a compact Change or direct implementation. Evolutionary subsystem work investigates the affected subsystem, preserves relevant behavior and uses proportionate review of consequential boundaries. Material new architecture follows the [adaptive workshop](.agents/rules/target-driven-renewal.md): posture, real source and upstream research, alternatives, specimens, feasible proof, self-defense and an independent committee on the exact candidate.
 
-The design freezes the current evolution and its integration boundaries. Safely excluded later capabilities are not missing proof. Apply [submission quality](.agents/references/planning-artifact-quality.md) through the severity policy. Only Critical and High findings block the affected scope. The reviewer delivers a SHA-bound verdict; the reviewing session or the local custodian persists it, and promotion waits until that verdict is in the repository and matched to the reviewed candidate. Passed defense plus separate owner acceptance permits promotion of the selected scope. Indispensable missing evidence gates the affected scope. No packet wave as a substitute for an unresolved material architecture. Medium and Low findings do not start another design iteration.
+The design freezes the current evolution and its integration boundaries. Safely excluded later capabilities are not missing proof. Apply [submission quality](.agents/references/planner-investigation-standard.md#packet-files-and-submission-scale) through the severity policy. Only Critical and High findings block the affected scope. The reviewer delivers a SHA-bound verdict; the reviewing session or the local custodian persists it, and promotion waits until that verdict is in the repository and matched to the reviewed candidate. Passed defense plus separate owner acceptance permits promotion of the selected scope. Indispensable missing evidence gates the affected scope. No packet wave as a substitute for an unresolved material architecture. Medium and Low findings do not start another design iteration.
 
 [Product docs](docs/product/README.md) own intent; [technical docs](docs/technical/README.md) own guarantees (including authority, identity, transactions, retry/failure and compatibility). Source, tests, STATUS and evidence show realization. Promote newly accepted behavior/architecture to canonical owners before commissioning implementation. Existing accepted small-fix contracts need only citation. Reconcile realized claims after code and proof; no premature implemented claim or silent product rewrite to match code.
 
@@ -114,13 +114,13 @@ flowchart TD
   C --> J["Accepted integrated outcome"]
 ```
 
-Map a Design's Change dependency graph before writing its task cards. Record the operational edges in that Design's group README under `work/changes/open/<design-slug>/`. Each commissioned Change joins through the serialized lifecycle in [Git lifecycle](.agents/rules/git-lifecycle.md#mandatory-change-branch-policy). [Parallel scheduling standard](.agents/references/change-work-unit-standard.md#batch-execution-and-parallel-change-orchestration-2026-11-19) owns the relationship rules and isolation checks.
+Map a Design's Change dependency graph before writing its task cards. Record the operational edges in that Design's group README under `work/changes/open/<design-slug>/`. Each commissioned Change joins through the serialized lifecycle in [Git lifecycle](.agents/rules/git-lifecycle.md#mandatory-change-branch-policy). [Parallel scheduling standard](.agents/references/planner-investigation-standard.md#dependencies-and-parallel-dispatch) owns the relationship rules and isolation checks.
 
 ## 6. After design convergence: cheap execution
 
 After the selected evolution has converged, choose direct planner work, delegated implementation or a hybrid by actual access, scope, cost and proof needs. All routes retain Git ownership, permission and acceptance. No client is compulsory. Batch necessary owner-terminal checks; no hidden manual prerequisites or invented execution results.
 
-For delegation, apply [source investigation](.agents/references/planner-investigation-standard.md), [packet construction](.agents/references/packet-design-manual.md), [task format](.agents/references/task-execution-standard.md), then [independent readiness](.agents/references/packet-readiness-review.md). One Change prefers one measurable outcome, normally 5–10 minutes of active implementation and 1–5 tasks. Seven actual assignments is a strong default, with the narrow exception in [artifact standard](.agents/references/planning-artifact-quality.md#4-submission-scale-and-measurement). [Submission standard](.agents/references/planning-artifact-quality.md) owns folder roles, scale signals and mandatory context. Tiny work needs no empty companions. Repartition work whose size prevents reliable execution. Do not delegate missing architecture, and do not split a coherent bounded Change merely to satisfy a count.
+For delegation, apply [source investigation](.agents/references/planner-investigation-standard.md), [packet construction](.agents/references/planner-investigation-standard.md#the-mechanism-map), [task format](.agents/references/task-execution-standard.md), then [independent readiness](.agents/references/packet-readiness-review.md). One Change prefers one measurable outcome, normally 5–10 minutes of active implementation and 1–5 tasks. Seven actual assignments is a strong default, with the narrow exception in [artifact standard](.agents/references/planner-investigation-standard.md#packet-files-and-submission-scale). [Submission standard](.agents/references/planner-investigation-standard.md#packet-files-and-submission-scale) owns folder roles, scale signals and mandatory context. Tiny work needs no empty companions. Repartition work whose size prevents reliable execution. Do not delegate missing architecture, and do not split a coherent bounded Change merely to satisfy a count.
 
 A ready packet supplies selected algorithm, authority, exact source owners, prerequisites, task-specific anchors, the assigned proof boundary and its owner. A construction task may name no executable check. Ready is not commission.
 
@@ -156,7 +156,7 @@ At a full Change close: demonstrate its accepted Goal; reconcile the Change's pr
 
 **Compact direct work uses one independent actual-diff/evidence review before join;** reuse required acceptance review rather than duplicating it. For the existing formal route, independent implementation-diff review beyond required acceptance is normally post-merge. Precommission design defense and packet readiness remain mandatory where applicable. A full Change commission authorizes its coordinator to complete the assigned checks and inspect the focused diff; reconcile and integrate when that Change's own gate passes. Heavy acceptance stays with the acceptance lead and owner and is required at the boundary that owns it, which may be a later qualification Change or the design-level closure. Outside the compact direct route and required acceptance, an additional owner-selected pre-merge review is exceptional. Failed indispensable negative tests, credible unresolved material authorization/financial/data integrity issues and unsafe Git/resource operations still stop the affected integration or dependency release; a diagnosed nonblocking test defect may remain in an owned qualification Change under the source checkpoint criteria. The planner or independent reviewer reviews source and evidence when that adds judgment: challenge what could fail, audit interfaces, permissions and acceptance holes, and create a new bounded Change for a genuine persistent fix or revise remaining tasks. Do not force the implementation agent to repeat that audit. A review result is not a permission grant or a claim of passed live tests.
 
-**Standalone operational Tasks** handle genuinely independent verification, approved one-off migrations, environment acceptance, cleanup/housekeeping runs or scheduled experiments where the outcome is an *action receipt* rather than persistent new code/docs. If a missing runner or permanent repair is needed, create a separate Change. [Tasks standard](work/tasks/README.md) · [Task workflow](.agents/skills/task-workflow/SKILL.md).
+**Standalone operational Tasks** handle genuinely independent verification, approved one-off migrations, environment acceptance, cleanup/housekeeping runs or scheduled experiments where the outcome is an _action receipt_ rather than persistent new code/docs. If a missing runner or permanent repair is needed, create a separate Change. [Tasks standard](work/tasks/README.md) · [Task workflow](.agents/skills/task-workflow/SKILL.md).
 
 ## 10. Maintenance, audits and retirement
 
@@ -168,13 +168,13 @@ Read-only triage or trivial safe correction needs no new packet. Reusable toolin
 
 ## 11. Quick start by intent
 
-| You want to... | Begin with |
-| --- | --- |
-| **Start a major new program** | [Undertakings](work/undertakings/README.md) → required `OVERVIEW.md` + `UNDERTAKING.md` → [Designs](work/designs/README.md) as needed |
-| **Explore a product/architecture idea** | [Designs](work/designs/README.md) and current [product/technical wiki](docs/README.md) |
-| **Plan implementation** | [Planner standard](.agents/references/planner-investigation-standard.md) → [Change workflow](.agents/skills/change-workflow/SKILL.md) |
-| **Commission implementation** | [QUEUE](work/QUEUE.md) or explicit commission → selected `CHANGE.md` + `TASKS.md` → [branch + dispatcher protocol](.agents/references/bounded-parent-orchestration.md) |
-| **Run independent verification/maintenance** | [standalone Task](work/tasks/README.md), only if separately tracked |
-| **Review/audit implementation** | [STATUS](STATUS.md), changed source/tests and dated evidence, then amend/create Change as warranted |
-| **Audit/clean the wiki or backlog** | [docs router](docs/README.md), [work taxonomy](work/WORK-TAXONOMY.md), [retirement rules](work/changes/archive/README.md) |
-| **Understand why this system exists** | [Engineering System Tour](ENGINEERING.md) |
+| You want to...                               | Begin with                                                                                                                                                             |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Start a major new program**                | [Undertakings](work/undertakings/README.md) → required `OVERVIEW.md` + `UNDERTAKING.md` → [Designs](work/designs/README.md) as needed                                  |
+| **Explore a product/architecture idea**      | [Designs](work/designs/README.md) and current [product/technical wiki](docs/README.md)                                                                                 |
+| **Plan implementation**                      | [Planner standard](.agents/references/planner-investigation-standard.md) → [Change workflow](.agents/skills/change-workflow/SKILL.md)                                  |
+| **Commission implementation**                | [QUEUE](work/QUEUE.md) or explicit commission → selected `CHANGE.md` + `TASKS.md` → [branch + dispatcher protocol](.agents/references/bounded-parent-orchestration.md) |
+| **Run independent verification/maintenance** | [standalone Task](work/tasks/README.md), only if separately tracked                                                                                                    |
+| **Review/audit implementation**              | [STATUS](STATUS.md), changed source/tests and dated evidence, then amend/create Change as warranted                                                                    |
+| **Audit/clean the wiki or backlog**          | [docs router](docs/README.md), [work taxonomy](work/WORK-TAXONOMY.md), [retirement rules](work/changes/archive/README.md)                                              |
+| **Understand why this system exists**        | [Engineering System Tour](ENGINEERING.md)                                                                                                                              |

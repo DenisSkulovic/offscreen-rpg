@@ -1,88 +1,93 @@
 # Documentation and discovery maintenance
 
-**Owns:** authority, semantic quality and maintenance of repository documentation. [Navigation standard](../references/documentation-navigation-standard.md) owns retrieval structure; [repository geography](../../REPOSITORY-STRUCTURE.md) owns placement/retirement; [submission standard](../references/planning-artifact-quality.md) owns Design/Change quality and scale.
+**Owns:** authority, current-state editing, semantic quality and maintenance of repository documentation, including documentation-only Changes. The [navigation standard](../references/documentation-navigation-standard.md) owns retrieval structure; [repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retirement; the [planner standard](../references/planner-investigation-standard.md#packet-files-and-submission-scale) owns packet files and scale.
 
-## Documentation is the product bible — non-negotiable
+## Documentation is the product bible
 
-Product docs own intended behavior, rights and acceptance. Technical docs translate these into owned contracts, identity, authority, failure/retry, concurrency and cost guarantees. Code/tests/evidence describe realization, not product authority. A green suite with materially stale permanent owners is not successful delivery.
+Product docs own intended behavior, rights and acceptance. Technical docs translate them into owned contracts: identity, authority, failure and retry, concurrency and cost guarantees. Code, tests and evidence describe realization, not product authority. A green suite with materially stale permanent owners is not successful delivery.
 
-### Admission: ratified target versus realization
+Promote owner-accepted meaning into its canonical heading, even before code exists, and distinguish the selected future from what is implemented and proven. Unratified ideas stay in the Design. Path placement grants no authority. For a settled defect, cite the accepted contract, repair the code and reconcile realization, maps, STATUS and evidence; do not rewrite unchanged intent to announce a passing test. If implementation contradicts authority, return the exact file, symbol, conflict and negative case to the owner or planner.
 
-Promote owner-accepted meaning into its canonical heading, even before code exists; distinguish selected future from implemented/proven. Unratified ideas stay in Design. Path placement alone grants no authority. For a settled defect, cite the accepted contract, repair code, reconcile actual realization and affected maps/STATUS/evidence. Do not rewrite unchanged product intent just to announce a passing test. If implementation contradicts authority, return exact file/symbol, conflict and negative case to owner/planner.
+## Current state, not an edit log
 
-### Living documentation: replace, do not append corrections
+**Edit the owning statement in place, in every iteration.** This applies to everything maintained: `docs/`, rules, runbooks, READMEs, source comments, active Designs and convergence documents, author defenses, decision tables and every Change packet, even between closely spaced review passes. When a fact or decision changes, find its current owner, replace the affected sentences, tables, examples, diagrams, commands and tests, reconcile dependents and delete what is now wrong.
 
-The universal [current-state rule](../../AGENTS.md#current-state-editing-and-preproduction-replacement-owner-direction-2026-12-06) governs all maintained documents. A document in `docs/`, a current rule/runbook, source README, active Design/committee convergence or Change packet must read as a coherent current publication. When facts, decisions or designs evolve, edit the original owning text and every affected table, example, diagram, reference and proof obligation. Delete invalid passages rather than keeping them with "superseded", "partly withdrawn", "R2 overrides R1" or "see the correction below". Do not append a second current specification beside the first, or leave a nominal consolidated summary that depends on a contradictory older body. New files are justified by a distinct responsibility or genuine evidence, not by reluctance to edit. Consolidate the affected current scope before handoff, even during rapid iteration.
+- **Never** deliver an override appendix, supersession banner, "R2 overrides R1", "see the correction below", correction file or chain of amendments. A correction that only adds an overriding section or companion file is not a correction.
+- **A reader must not reconstruct today's behavior** from a precedence chain of drafts, exceptions and supersessions. One coherent current candidate per selected evolution; it may link other coherent current owners.
+- **A new material candidate** is distinguished from accepted authority and is not a dispatchable algorithm until ratified. Do not silently promote an amendment. Editorial consolidation is not ratification of changed meaning.
+- **Git is the history.** Use a full-SHA path link when provenance matters. Real research, rejected alternatives with lasting lessons, measured results, unique counterexamples, committee verdicts and execution receipts are evidence: keep them in clearly labeled history, research or evidence locations, or promote unique knowledge to its permanent owner. Historical verdicts stay bound to their revision; they are not edited to match a new candidate and do not carry over automatically. Keep stable finding IDs and current dispositions in one concise existing review record when needed; no amendment ledger that mirrors Git.
+- **Every maintained file has one purpose,** one audience, a clear owner and an entry route. A summary may repeat a critical invariant briefly; never copy a whole contract into another active file. New files need a distinct responsibility or genuine evidence, not reluctance to edit. Split by responsibility and reader, not character count.
 
-Use Git commit history and exact SHA/path links for prior drafts, rejected wording and previously reviewed bytes. A prior review remains bound to its original revision; current candidate edits do not rewrite that historical evidence or inherit the verdict automatically. Preserve a genuinely required historical receipt, distinct research finding, unique rationale or unresolved obligation in its existing appropriate owner. A current document can distinguish a selected target from actual implementation, or present genuinely open alternatives; neither is permission to retain contradictory obsolete instructions. Keep necessary status and provenance compact. Do not create a decision ledger merely to duplicate Git history.
+Existing archives are historical and are not retroactively reformatted.
 
-### Local maintenance annotations
+| Reject                                                                                | Accept                                                                                      |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| "R4 says 900s. R5 overrides R4 to 1500s. Repair17 suspends R5."                       | One current deadline table with unit, owner and arithmetic; prior revisions linked by SHA.  |
+| "The old plan is superseded" appended below an unchanged algorithm.                   | Replace the algorithm and its caller, test, card and proof references.                      |
+| SOURCE-MAP grows by appending every grep and repair citation.                         | Current caller → callee → invariant → edit/test rows, inspected SHA, named gaps.            |
+| Exact safety and failure proof replaced by "use best practices" to hit a word target. | Keep authority, custody, failure semantics and negatives; remove only noise and redundancy. |
 
-Keep ordinary Markdown and one owner per claim. Explicitly distinguish accepted/selected intent from proposed/candidate meaning; illustrative examples, historical decisions and observed realization are separate evidence standing, not automatic authority. A historical decision may still constrain a successor; a historical PASS does not certify current source. Mixed-standing pages name the governing scope before the affected claim, including when a section is read alone. Search/ranking results are advisory, not ratification.
+## Local maintenance annotations
 
-Use a short searchable blockquote only to flag a genuinely unresolved problem that cannot yet be corrected in the authorized scope, with a precise reason and link to the actual owning heading or Design. It must not be used as an amendment, supersession mechanism, or substitute for an edit that can be made now. For example:
+Keep ordinary Markdown and one owner per claim. Distinguish accepted intent from proposed meaning; examples, historical decisions and observed realization are evidence, not authority. A historical PASS does not certify current source. Mixed-standing pages name the governing scope before the affected claim.
+
+A short searchable blockquote may flag a genuinely unresolved problem that cannot be corrected in the authorized scope, with the reason and a link to the owning heading or Design. It is never an amendment or a substitute for an edit that can be made now:
 
 > **Wiki: Needs tracing.** The previous implementation is retired; verify its exact historical guarantee before changing the selected target. See [documentation navigation](../references/documentation-navigation-standard.md).
 
-Useful labels are Needs clarification, Needs tracing, Needs design, Needs rework, Potential contradiction and Outdated. Combine only where helpful; do not mandate frontmatter, inline IDs, a registry, a new parser, universal banners or a new work selector. A note cannot revoke a selected guarantee or authorize a proposed feature. Resolve the note through the owning decision or scoped editorial Change; preserve provenance and known contract dependencies. Use immutable full-SHA historical links after verifying the referenced content and fragment. Current authority uses live relative links. See [navigation standard](../references/documentation-navigation-standard.md#contract-dependencies) and [maintenance](../references/documentation-navigation-standard.md#maintenance-without-documentation-theater).
+Useful labels: Needs clarification, Needs tracing, Needs design, Needs rework, Potential contradiction, Outdated. No frontmatter, inline IDs, registry, parser or universal banners. A note cannot revoke a guarantee or authorize a feature. Current authority uses live relative links; history uses verified full-SHA links ([contract dependencies](../references/documentation-navigation-standard.md#contract-dependencies)).
 
-### Hard failure modes (including editorial Changes)
+## Hard failure modes
 
-Reject stale or contradictory permanent authority, silent policy changes to match code, lost unique constraints during restructuring, and Done without required impact reconciliation. Reject affected living documents that require an override chain or a second correction specification to recover current meaning; this is incomplete editorial/design work, not careful preservation of history. Review the actual corrected text and its dependent instructions before closure. A documentation-only Change must preserve intended meaning or explicitly ratify changed meaning; link checks alone cannot establish correctness. Required proof that is NOT RUN cannot be called PASS or Done; any extended-assurance deferral follows [acceptance policy](../../WORKFLOW.md#9-verification-review-and-the-next-loop).
+Reject stale or contradictory permanent authority, silent policy changes to match code, unique constraints lost in restructuring, and Done without impact reconciliation. A living document that needs an override chain to recover its meaning is incomplete work. A documentation-only Change preserves intended meaning or explicitly ratifies a change; link checks alone do not establish correctness. Required proof that is NOT RUN is not PASS or Done.
 
-### Documentation impact review is mandatory for every material Change
+## Documentation-only Changes
 
-Follow [work-unit admission and proof](../references/change-work-unit-standard.md#documentation-only-change-admission-and-proof) and [reconciliation skill](../skills/documentation-reconciliation/SKILL.md). Before Ready use planned-impact.v1 Product/Technical/Code/Related dispositions; each changed row names owner, each unchanged row gives concrete reason. Documentation kind has Code unchanged and semantic negative. New selected behavior/architecture/authority is promoted before implementation commission; settled fixes need no manufactured doc rewrite. Before closure reconcile actual diff and all known dependent claims in existing ledger, update affected owners and status. Scope to affected headings; no full wiki rewrite.
+A documentation Change has one bounded canonical-text outcome, the exact affected headings, a before/after claim map, the known dependents and a falsifying counterexample. Brainstorming, a benchmark run, a typo or an unratified policy choice is not a Change; a newly found requirement stays Proposed until the owner ratifies it. If documentation work reveals a needed executable change, return it to the planner as separate scope.
+
+Every material Change fills the template's `planned-impact.v1` table before Ready: **Product, Technical, Code, Related** rows, each changed with its owner or unchanged with a concrete reason. A documentation Change records `Code | unchanged because no executable modifications are in scope; negative: ...`. Structural operations (`CREATE`, `SPLIT`, `MERGE`, `MOVE`, `RETIRE`, `NO-OP`) and the migration receipt follow the [CHANGE template](../skills/change-workflow/assets/CHANGE.md#document-shape). Proof is link and heading health, semantic before/after counterexamples and independent review of the normative meaning; do not invent code tests.
+
+At closure compare the actual diff with the planned dispositions and complete the reconciliation ledger for every affected authority heading and known dependent: changed with owner and delta, or unchanged with a concrete reason, inspected revision, evidence tier, negative and map update. "Docs unaffected" alone is insufficient. Run [documentation reconciliation](../skills/documentation-reconciliation/SKILL.md) on changed or drifted owners only. New selected behavior is promoted before implementation commission; settled fixes need no manufactured rewrite.
 
 ## Source-adjacent retrieval maps: required when ownership is complex
 
-For complex/high-traffic code, maintain nearest README with current source vs selected target, source-inspected revision/date, 2–5 useful starting symbols/paths and contract/test links; include meaningful risk or counterexample. Use [L0–L4 retrieval](../references/documentation-navigation-standard.md#2026-11-12-explicit-layered-retrieval-contract-for-cheap-coding-agents) for long documents and narrow reads. Update map when owner, route, public export, schema/status, async/retry or authority boundary changes. No rewrite for irrelevant local rename, no universal file banners.
+For complex or high-traffic code, keep the nearest README current: source versus selected target, inspected revision and date, two to five useful starting symbols or paths, and contract and test links, with any meaningful risk or counterexample. Use [layered retrieval](../references/documentation-navigation-standard.md#2026-11-12-explicit-layered-retrieval-contract-for-cheap-coding-agents) for long documents. Update the map when an owner, route, public export, schema, async or retry behavior or authority boundary changes; not for an irrelevant rename.
 
-Knowledge-coverage review flags new public API route, exported contract, persisted entity, content package kind or command authority using Git change inventory. Record exact source path and disposition: already owned heading, add section, new authoritative owner, proposed design, task guide, or reasoned documented no-op (include `because` and admission reason on same line). Unlinked public endpoint remains review needed. Candidate is not canon; internal helpers with known owner need no new page.
+Knowledge-coverage review flags a new public route, exported contract, persisted entity, content package kind or command authority from the Git change inventory, and records its disposition: existing owner, new section, new owner, proposed design, task guide, or a reasoned no-op on the same line. An unlinked public endpoint still needs review. Use [navigation checks](../references/documentation-navigation-standard.md#maintenance-without-documentation-theater) when moving headings. A valid link does not prove the guarantee is still correct.
 
-Use [navigation checks](../references/documentation-navigation-standard.md#maintenance-without-documentation-theater) when moving headings/paths. A valid link does not prove the referenced symbol or guarantee remains correct.
+## Editorial craft
 
-## Editorial craft and semantic clarity
+Every paragraph adds a distinct claim, rationale, exception, example or evidence. Define terms and units, and put authority, exceptions and ordering next to the rule. _Must_ binds, _may_ permits without authorizing live action, _should_ recommends; a modal or quantity change that alters selected meaning needs ratification. Date measured results.
 
-Every paragraph contributes a distinct claim, rationale, exception, example or evidence. Define terms and units; place authority, exceptions and consequential ordering next to the rule. Must/must not express binding behavior; may expresses permitted choice, not live authorization; should is recommendation. Modal or quantity changes that alter selected meaning need ratification. Date measured results; distinguish illustrative thresholds and proposed settings.
-
-Product prose explains player/operator promise, agency, consequences and unacceptable surprise. Technical prose explains exact guarantee, why it exists, owned state/identity/revision and normal/diagnostic negative trace when complexity warrants. Link exact governing headings. Preserve essential nuance and counterexamples; delete generic slogans, repeated disclaimers, invented detail and obsolete instructions. Review whether a fresh reader could infer wrong behavior. Do not force every section into a template.
+Product prose explains the player or operator promise, agency, consequences and unacceptable surprise. Technical prose explains the exact guarantee, why it exists, the owned state and revision, and a normal and negative trace when complexity warrants. Delete slogans, repeated disclaimers, invented detail and obsolete instructions. Ask whether a fresh reader could infer the wrong behavior.
 
 ## One explanation, several useful levels
 
-| Changed information | Maintained owner |
-| --- | --- |
-| Product purpose, behavior and rights | Existing product heading; root README only if orientation changes |
-| Technical contract, domain/state authority | Existing technical heading, constrained by product |
-| Actual capability or test outcome | STATUS and dated evidence with revision, environment and limits |
-| Current work | QUEUE, selected CHANGE/TASK and optional current checkpoint |
-| Code location or cross-file route | Nearest source map; link contract |
-| Non-obvious local invariant | Comment beside governing code |
-| Repeated operating mistake | Existing agent rule or skill; one policy owner |
-| Human decision, alternatives and handoff | Session history; promote enduring meaning separately |
+| Changed information                      | Maintained owner                                                  |
+| ---------------------------------------- | ----------------------------------------------------------------- |
+| Product purpose, behavior and rights     | Existing product heading; root README only if orientation changes |
+| Technical contract, state authority      | Existing technical heading, constrained by product                |
+| Actual capability or test outcome        | STATUS and dated evidence with revision, environment and limits   |
+| Current work                             | QUEUE, the selected Change or Task, optional checkpoint           |
+| Code location or cross-file route        | Nearest source map, linking the contract                          |
+| Non-obvious local invariant              | Comment beside the governing code                                 |
+| Repeated operating mistake               | The existing agent rule or skill; one policy owner                |
+| Human decision, alternatives and handoff | Session history; promote lasting meaning separately               |
 
-Find existing owner before creating one. Summaries are useful for distinct questions; copied contracts create drift. Update impacted links and known dependency rows. Active plans/specs are current statements, not amendment diaries. Keep real historical results and unique rationale with immutable provenance; see [retirement gate](../../REPOSITORY-STRUCTURE.md#promotion-and-deletion-gate).
-
-At closure complete the existing affected-claim ledger: heading, changed/unchanged reason, inspected source/SHA, evidence tier, negative proof, map update. Guard verifies structural completeness and known dependencies, not semantic truth. [Reconciliation](../skills/documentation-reconciliation/SKILL.md) applies to changed/drifted owners only. Undertaking OVERVIEW is required when applicable; [workflow](../../WORKFLOW.md#3-undertaking-group-a-real-transformation) owns its progress and cadence.
+Find the existing owner before creating one. Undertaking `OVERVIEW.md` is required when applicable; [workflow](../../WORKFLOW.md#3-undertaking-group-a-real-transformation) owns its progress and cadence.
 
 ## Keep the entry cheap
 
-Root README gives short orientation; STATUS Orientation describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work. [Work taxonomy](../../work/WORK-TAXONOMY.md) defines valid selection. When resuming, read QUEUE and `git status`. Legacy initiative docs are historical.
-
-Keep orientation around 200 words and current checkpoint around 300 as review signals, not rigid caps. [Submission scale](../references/planning-artifact-quality.md#4-submission-scale-and-measurement) governs entire Change/Design. A coherent permanent contract can be long if owned and selectively navigable. Do not fragment files to game sizes.
-
-## Daily session continuity
-
-Follow [session minutes](session-minutes.md): meaningful working-day entries use Europe/Vilnius date, actual decisions, alternatives, exclusions and observed results; update session index. History may record chronological corrections, unlike current normative instructions. Minutes are neither contract nor commission.
+The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work ([work taxonomy](../../work/WORK-TAXONOMY.md)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Session continuity follows [session minutes](session-minutes.md); history may record chronological corrections, unlike current instructions.
 
 ## Fresh-context discovery
 
-Follow [mechanical retrieval](../references/documentation-navigation-standard.md#mechanical-retrieval-protocol-including-windows). Name uncertainty, locate exact file/heading/symbol, narrow output, expand only to immediate caller or relevant failure path. If output truncates, retrieve missing range; no claim unseen text was inspected.
+Follow [mechanical retrieval](../references/documentation-navigation-standard.md#mechanical-retrieval-protocol-including-windows): name the uncertainty, locate the exact file, heading or symbol, narrow output, and expand only to the immediate caller or failure path. If output truncates, retrieve the missing range; never claim unseen text was inspected.
 
-Distinguish designed, source-inspected, fixture-exercised, live-observed and human-accepted. Date monetary/runtime observations. In diagnosis separate proposal, committed state, selected evidence and final consumer input; saved response is not publication, omitted context is not deleted history, empty delta is not empty state. State observation, inferred cause and falsifying counterexample. Preserve private raw run artifacts appropriately; never commit secrets or player payloads.
+Distinguish designed, source-inspected, fixture-exercised, live-observed and human-accepted. Date monetary and runtime observations. In diagnosis separate proposal, committed state, evidence and final consumer input; state observation, inferred cause and a falsifying counterexample. Never commit secrets or player payloads.
 
-For substantial navigation changes walk representative routes: product recap, next coding slice, failure/spend and unrelated domain. Link health does not certify clarity or semantic coverage. Documentation alone cannot repair confused code ownership.
+For substantial navigation changes walk representative routes (product recap, next coding slice, failure and spend, an unrelated domain). Link health does not certify clarity. Documentation cannot repair confused code ownership.
 
 ## Reconciliation within authorized work
 
-Product and technical owners may be edited in a practical order with source during one authorized Change; permanent owners must not stay materially stale after closure. For changed behavior update accepted product and technical meaning, then align code; for a settled defect preserve the contract and add regression evidence; for an internal structural change confirm unchanged product and reconcile the moved technical responsibility. Every planned Change and material code change includes a documentation impact pass within the authorized work; complete the required reconciliation ledger and promote durable facts before archive/join. A missing, empty or dishonest required reconciliation ledger is not Done. Permanent-document freshness is a correctness requirement, not optional polish. Classify consequences under [review policy](review-policy.md), not automatic severity rhetoric. Use one current owning statement, not duplicate exploratory transcripts.
+Product and technical owners may be edited alongside source during one authorized Change; they must not stay materially stale after closure. For changed behavior update product and technical meaning, then align code; for a settled defect keep the contract and add regression evidence; for an internal structural change confirm product is unchanged and reconcile the moved technical responsibility. A missing, empty or dishonest reconciliation ledger is not Done. Classify consequences under [review policy](review-policy.md).

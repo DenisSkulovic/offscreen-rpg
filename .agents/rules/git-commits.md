@@ -1,6 +1,6 @@
 # Commit messages | history as an evidence index
 
-**Authority:** This rule governs **new commits** by humans or agents, including direct GitHub API writes. Selected after [reviewing 1,040 historical commit messages](../references/commit-history-audit-2026-11-20.md). Do not rewrite history. This rule does not authorize an implementation Change or override product/technical design.
+**Authority:** This rule governs **new commits** by humans or agents, including direct GitHub API writes. Selected after [reviewing 1,040 historical commit messages](https://github.com/DenisSkulovic/offscreen-rpg/blob/1575d0aa7c3d8e2305255d976eb21526583819a5/.agents/references/commit-history-audit-2026-11-20.md). Do not rewrite history. This rule does not authorize an implementation Change or override product/technical design.
 
 ## Required shape
 

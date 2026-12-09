@@ -20,4 +20,4 @@ Anchors are matched against the current file. Each `old` must occur exactly once
 
 ## Change footprint
 
-`pnpm repo:footprint --base <ref>` prints lines added, removed and net since the current branch left `<ref>`, split into code and config, tests, docs, work records and generated files. It includes uncommitted and new files. [Review policy](../../.agents/rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08) says how reviewers read the numbers.
+`pnpm repo:footprint --base <ref>` prints lines added, removed and net since the current branch left `<ref>`, split into code and config, tests, docs, work records and generated files. It includes uncommitted and new files. [Review policy](../../.agents/rules/review-policy.md#what-every-review-checks) says how reviewers read the numbers.

@@ -18,10 +18,10 @@
 > **Current-source map:** [nearest document hub or source README; inspected SHA/date].  
 > **Primary governing heading:** [exact selected product/technical claim with Markdown link/fragment; distinguish proposals].  
 > **Known trap / contrary case:** [one explicit reason a plausible edit would be wrong].  
-> **Scope/permission:** [for documentation: named canonical heading edits and links only; for implementation: source/tests/config files; no unapproved side effects]. A construction Change names its source gate and downstream proof owner. It does not invent a negative test.
-> **Route card:** [2–5 source or test paths, and either the assigned verification commands or an explicit source-only gate]. The executor reads this card and the primary heading. It does not preload the change-workflow skill or guard source.
+> **Scope/permission:** [for documentation: named canonical heading edits and links only; for implementation: the owned mechanism and its tests; no unapproved side effects]. A construction Change names its downstream proof owner and always runs `pnpm check:structure`.
+> **Mechanism card:** [outcome; owned mechanism; verified starting points and callers; what disappears; concurrent-write boundaries; assigned checks]. Format: [task card](../../../references/task-execution-standard.md).
 
-The parent reads the front door and dispatch index; each child reads its selected card and exact mandatory contract/source/test anchors. The full packet remains binding but is not mandatory preload. Permanent product/technical owners, not this handoff, hold authority. Avoid copying whole historical audits or lengthy research.
+The parent reads the front door and dispatch index; each worker reads its mechanism card and the whole mechanism it names. The full packet remains binding but is not mandatory preload. Permanent product/technical owners, not this handoff, hold authority. Avoid copying whole historical audits or lengthy research.
 
 ## Target alignment (mandatory for portfolio-modernization work)
 
@@ -33,7 +33,7 @@ The parent reads the front door and dispatch index; each child reads its selecte
 
 ## Outcome and motivation
 
-One coherent, independently reviewable outcome. For `documentation`, specify *which reader inference becomes more accurate* and which existing meaning must remain intact. For `implementation`, specify *which executable behavior/invariant changes* and how it will be proved. Do not invent code merely to qualify an editorial change.
+One coherent, independently reviewable outcome. For `documentation`, specify _which reader inference becomes more accurate_ and which existing meaning must remain intact. For `implementation`, specify _which executable behavior/invariant changes_ and how it will be proved. Do not invent code merely to qualify an editorial change.
 
 ## Authority and baseline
 
@@ -55,13 +55,13 @@ One coherent, independently reviewable outcome. For `documentation`, specify *wh
 
 - **Existing code:** replaces and deletes [paths] / builds beside [paths; why, who removes it, when] / replaces nothing.
 
-| Lines | Expected added | Expected removed | Actual added | Actual removed |
-| --- | --- | --- | --- | --- |
-| Product code and config | | | | |
-| Tests | | | | |
-| Documentation | | | | |
+| Lines                   | Expected added | Expected removed | Actual added | Actual removed |
+| ----------------------- | -------------- | ---------------- | ------------ | -------------- |
+| Product code and config |                |                  |              |                |
+| Tests                   |                |                  |              |                |
+| Documentation           |                |                  |              |                |
 
-Estimate before building. At close fill the actuals from `pnpm repo:footprint --base <ref>` and explain the [signals](../../../rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08).
+Estimate before building. At close fill the actuals from `pnpm repo:footprint --base <ref>` and explain the [signals](../../../rules/review-policy.md#what-every-review-checks).
 
 ## Acceptance and assigned proof
 
@@ -72,14 +72,14 @@ Estimate before building. At close fill the actuals from `pnpm repo:footprint --
 
 ## Planned specification and implementation delta | planned-impact.v1
 
-This is a *prospective design*, mandatory before Ready and separate from the retrospective ledger. **All four planes exist for both Change kinds.** A `documentation` Change may legitimately mark Code as `unchanged because`, with a concrete reason and no fabricated executable delta.
+This is a _prospective design_, mandatory before Ready and separate from the retrospective ledger. **All four planes exist for both Change kinds.** A `documentation` Change may legitimately mark Code as `unchanged because`, with a concrete reason and no fabricated executable delta.
 
-| Plane | Selected authority and exact change/no-op | Related documents/maps to inspect | Evidence/decision |
-| --- | --- | --- | --- |
-| Product | changed: [exact docs/product/...#heading] and scope, **or** unchanged because [specific unaffected promise] | [dependent claims or none because...] | [owner review / negative] |
-| Technical | changed: [exact docs/technical/...#heading] and contract consequence, **or** unchanged because [specific unaffected contract] | [dependent claims or none because...] | [source or assertion proof] |
-| Code | changed: [exact source/test/config path]; negative: [disproving case, or the downstream Change that owns it], **or** unchanged because [no executable modification authorized and why] | [source map or no impact because...] | [assigned test, source inspection, or inspected no-code diff] |
-| Related | changed: [exact inbound or hub Markdown path] and routing, **or** unchanged because [reviewed dependents do not change] | [actual reverse dependency/heading set] | [links/negative independent review] |
+| Plane     | Selected authority and exact change/no-op                                                                                                                                              | Related documents/maps to inspect       | Evidence/decision                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------- |
+| Product   | changed: [exact docs/product/...#heading] and scope, **or** unchanged because [specific unaffected promise]                                                                            | [dependent claims or none because...]   | [owner review / negative]                                     |
+| Technical | changed: [exact docs/technical/...#heading] and contract consequence, **or** unchanged because [specific unaffected contract]                                                          | [dependent claims or none because...]   | [source or assertion proof]                                   |
+| Code      | changed: [exact source/test/config path]; negative: [disproving case, or the downstream Change that owns it], **or** unchanged because [no executable modification authorized and why] | [source map or no impact because...]    | [assigned test, source inspection, or inspected no-code diff] |
+| Related   | changed: [exact inbound or hub Markdown path] and routing, **or** unchanged because [reviewed dependents do not change]                                                                | [actual reverse dependency/heading set] | [links/negative independent review]                           |
 
 `N/A` and `docs updated` are not dispositions. For a documentation Change, the negative semantic proof remains mandatory even though its Code row says unchanged. A proposal may not be promoted merely by residing under `docs/product`.
 
@@ -104,8 +104,8 @@ Use an optional `PLAN.md` only for meaningfully multi-step work or a resumable c
 
 **Product documentation is the bible; technical docs second; code is the artifact.** Fill a row for every changed selected claim and material known dependent, including a reasoned `unchanged` disposition. For documentation-only work, name the **canonical Markdown path, headings, revision and evidence**; a source code SHA is not mandatory when **no source behavior changed**. Link/heading health and semantic preservation are actual verification requirements, not substitutes for owner ratification.
 
-| Affected selected claim/heading | Authority | Target delta (changed/unchanged; reason) | Source delta & inspected SHA | Status/evidence tier | Negative proof | Map/link update or N/A |
-| --- | --- | --- | --- | --- | --- | --- |
+| Affected selected claim/heading                                         | Authority                      | Target delta (changed/unchanged; reason)          | Source delta & inspected SHA                                                         | Status/evidence tier                                                            | Negative proof                        | Map/link update or N/A            |
+| ----------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------- |
 | [docs/product/...#claim / docs/technical/...#claim / related dependent] | product / technical / evidence | changed: [new precise meaning] / unchanged: [why] | [document path @ SHA; source path @ SHA if consulted; or no source behavior changed] | reviewed / source-observed / fixture-tested / blocked (never not run when Done) | [counterexample with observed result] | [inbound route or reasoned no-op] |
 
 **Closing:** compare actual files against planned P/T/C/Related; check every known reverse dependency and ambiguity, verify anchors and meaningful link routes, and challenge whether any meaning changed unintentionally. If a change needs ratification, remain Proposed/Blocked and do not promote it through prose. Run [documentation-reconciliation](../../documentation-reconciliation/SKILL.md) for changed or drifted owners. `pnpm docs:check` proves links only, not meaning. Record commands that actually ran, then archive and repair queue links.

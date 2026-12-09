@@ -4,7 +4,7 @@
 
 **Lifecycle walkthrough:** [How we work](../WORKFLOW.md) connects these types to the practical docs-first / planner prepares / selected implementation agent executes / verification and branch workflow. This file remains the precise classification reference.
 
-**Status:** selected repository operating convention, 2026-11-20. **Owner:** engineering work management, not game product behavior. [One selection queue](QUEUE.md) · [Change standard](../.agents/references/change-work-unit-standard.md) · [Task execution standard](../.agents/references/task-execution-standard.md) · [Tasks](tasks/README.md).
+**Status:** selected repository operating convention, 2026-11-20. **Owner:** engineering work management, not game product behavior. [One selection queue](QUEUE.md) · [Change standard](../.agents/references/planner-investigation-standard.md#work-units) · [Task execution standard](../.agents/references/task-execution-standard.md) · [Tasks](tasks/README.md).
 
 ## Words that mean different things
 
