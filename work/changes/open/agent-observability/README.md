@@ -9,7 +9,7 @@
 | [OBS-03](obs-03-durable-trajectory/CHANGE.md) | One metadata span per story Activity, grouped by attempt (no connected tree in ordinary runs); launcher binding | [READY](obs-03-durable-trajectory/READINESS-CONFIRMATION.md); owner released construction 2026-12-09; built-result acceptance and source join pending |
 | OBS-04 | Required authorized protected inspection | PLANNER-BLOCKED: DWB per-read audit, revocation and derived-copy erasure custody; separate design, no activation |
 | OBS-05 | Historical inventory/import | Safe metadata inventory reported complete (§8.5); no protected import, no new model calls; metadata projection optional after A |
-| OBS-06 | Joint provider-free local UI acceptance | After OBS-03 source. Carries what OBS-01/02 did not prove: egress and relay on the final source, memory and storage headroom, login, key and ingest, browser, retention expiry, full store, real export from the tracer, byte ceiling and load; no new broad experiment |
+| [OBS-06](obs-06-local-acceptance/CHANGE.md) | Joint provider-free local UI acceptance | Planned, not commissioned. After OBS-03 source. Carries what OBS-01/02 did not prove: egress and relay on the final source, memory and storage headroom, login, key and ingest, browser, retention expiry, full store, real export from the tracer, byte ceiling and load; no new broad experiment |
 
 ## Delivery
 
