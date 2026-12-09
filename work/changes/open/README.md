@@ -88,6 +88,8 @@
 
 **DEV-07F batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-backend-quality-batch-1/CHANGE.md), source join 2026-12-09; 26 native rules permanently enforced on the nineteen backend production scopes and structural audit thresholds added to `eslint.quality.config.mjs`; review ACCEPT at `5c498bf87`; squash join `597dea8d3`. Next: remaining mechanical preset families by package, then promote qualified structural scopes.
 
+**DEV-07F batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-batch-2-control-flow/CHANGE.md), source join 2026-12-09; `prefer-optional-chain` and `array-type` permanent (33 native rules), 45 files net −29 lines; review ACCEPT at `0c2b9e619`. Inherited story-play (13) and document-collections (3) integration failures remain open. Next: remaining type-quality families by package.
+
 **DEV-07E-06:** [archived read-only qualification](../archive/2026-12/other/2026-12-09--dev-07e-06-remaining-backend-typed-qualification/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `66f841d75`; joined `main` at `ceb4c431d`; fourteen backend production `src/` globs (**162** files); standard **0**/**0**, typed selected **4** errors; executable source delta **0**; corrections cleared by DEV-07E-07.
 
 **DEV-07E-03:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `dc97429a5`; permanent `offscreen/backend-type-aware` block + `pnpm lint:typed` on five backend production `src/` scopes; join-tree five-rule findings **0**; `pnpm lint:typed` exit **1** on standard debt only; `pnpm lint:web` PASS.

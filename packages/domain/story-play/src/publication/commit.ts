@@ -80,8 +80,7 @@ export async function commitPublication(
     from story_play_admission where id = ${p.admissionId}`);
   const admission = admissions[0];
   if (
-    admission === undefined ||
-    admission.story_id !== p.storyId ||
+    admission?.story_id !== p.storyId ||
     admission.publication_provenance !== input.provenance
   ) {
     throw new PublicationRefusal('foreign-admission');
@@ -158,7 +157,7 @@ export async function commitPublication(
       select status, executor_ref, sealed_digest from story_play_attempt
       where id = ${p.attemptId} and admission_id = ${p.admissionId} for update`);
     const attempt = rows[0];
-    if (attempt === undefined || attempt.status !== 'sealed') {
+    if (attempt?.status !== 'sealed') {
       throw new PublicationRefusal('attempt-not-sealed');
     }
     if (

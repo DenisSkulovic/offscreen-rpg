@@ -50,7 +50,7 @@ async function withAdmin(
       return NOT_AVAILABLE;
     }
     const admin = await lockMember(tx, storyId, actor.userId, 'update');
-    if (!admin || !admin.canAdmin) {
+    if (!admin?.canAdmin) {
       return NOT_AVAILABLE;
     }
     const target =

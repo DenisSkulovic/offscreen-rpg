@@ -137,7 +137,7 @@ function assertWithinRoot(root: string, candidate: string) {
 
 export async function readWorldImportDirectory(sourceDirectory: string) {
   const root = await realpath(resolve(sourceDirectory));
-  const files: Array<{ path: string; content: string }> = [];
+  const files: { path: string; content: string }[] = [];
   const ignoredPaths: string[] = [];
   let totalBytes = 0;
 

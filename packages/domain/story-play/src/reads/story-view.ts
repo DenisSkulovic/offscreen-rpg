@@ -151,7 +151,7 @@ export async function readStoryView(
           actions: await headActions(tx, storyId, participant, head),
         },
         retry:
-          state && state.attemptId && state.publicationId === null
+          state?.attemptId && state.publicationId === null
             ? retryCandidate(
                 { id: state.admissionId, purpose: state.purpose },
                 {

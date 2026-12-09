@@ -76,7 +76,7 @@ export const preparedWorldPackageSchema = z
     const orientation = bundle.entries.find(
       (entry) => entry.documentId === bundle.orientationDocumentId,
     );
-    if (!orientation || orientation.kind !== 'orientation') {
+    if (orientation?.kind !== 'orientation') {
       context.addIssue({
         code: 'custom',
         path: ['orientationDocumentId'],

@@ -134,8 +134,7 @@ export const preparedStartPackageSchema = z
       (entry) => entry.documentId === bundle.orientationDocumentId,
     );
     if (
-      !orientation ||
-      orientation.kind !== 'orientation' ||
+      orientation?.kind !== 'orientation' ||
       orientation.activation !== 'initial-canon'
     ) {
       context.addIssue({

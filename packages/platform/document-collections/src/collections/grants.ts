@@ -173,7 +173,7 @@ async function runGrantWrite(
 
   // 1. Serialize all membership writers on the root; hide absence and non-membership alike.
   const root = await lockRoot(tx, collectionId);
-  if (root === undefined || root.mode !== 'ordinary') {
+  if (root?.mode !== 'ordinary') {
     return NOT_AVAILABLE;
   }
   const actorRole = await readGrantRole(tx, collectionId, actor.userId);
