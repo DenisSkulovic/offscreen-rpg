@@ -222,3 +222,23 @@ test('a disabled payer or a lane that does not match the route is refused', () =
     /does not match the configured route/,
   );
 });
+
+test('a receipt resumes its half-built lane and disabled payer, but no other payer or lane', () => {
+  const first = plan({});
+  const receipt = { email: 'a@example.com', ...first.ids };
+  const halfBuilt = {
+    ...ROUTE_LANE,
+    id: first.ids.laneId,
+    route_approvals: [],
+  };
+  const own = { id: first.ids.accountId, enabled: false };
+  assert.deepEqual(
+    plan({ receipt, lane: halfBuilt, payer: own }).commands,
+    first.commands,
+  );
+  assert.throws(
+    () => plan({ receipt, lane: halfBuilt, payer: { ...own, id: 'other' } }),
+    /not the one in the bootstrap receipt/,
+  );
+  assert.throws(() => plan({ payer: { id: 'x', enabled: false } }), /disabled/);
+});

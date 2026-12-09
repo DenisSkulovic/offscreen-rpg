@@ -16,10 +16,18 @@ import {
 } from '@offscreen/db';
 import type { Actor } from '@offscreen/document-collections';
 import {
+  authorizeDispatch,
+  bindRun,
   closeOperation,
   financeTransaction,
+  observeAttempt,
+  reserveAttempt,
+  type AttemptBinding,
   type FinanceLock,
+  type Observation,
+  type Quote,
 } from '@offscreen/usage/composition';
+import { storyPlayTrustedContext } from '../../src/writing/usage.js';
 import { admitDecision } from '../../src/commands/decision.js';
 import type { CommandDeps } from '../../src/commands/run-command.js';
 import { admitOpeningStart } from '../../src/commands/start-opening.js';
@@ -637,8 +645,8 @@ export async function quotedCommand(
   const quote = await quoteCommand(
     h.db,
     {
-      authority: SCRIPTED_DEV_AUTHORITY,
-      storyRuntime: SCRIPTED_DEV_RUNTIME,
+      authority: h.deps().authority,
+      storyRuntime: h.deps().storyRuntime,
       keys: KEYS,
       ttlSeconds,
     },
@@ -723,6 +731,129 @@ export async function closeAttemptOperation(
     ),
   );
   assert.equal(result.status, 'closed', JSON.stringify(result));
+}
+
+const RUN = { namespace: 'test', workflowId: 'wf', runId: 'run-1' };
+
+/** One physical dispatch, committed and not yet observed. */
+export async function dispatched(
+  h: Harness,
+  attemptId: string,
+  { route = ROUTE, policy = POLICY } = {},
+) {
+  const op = await operationOf(h, attemptId);
+  const execution = {
+    executionInvocationId: op.execution_binding.executionInvocationId,
+    method: 'POST',
+    endpoint: route.endpoint,
+    headerDigest: sha('headers'),
+    bytesDigest: sha(attemptId),
+  };
+  const quote: Quote = {
+    version: 1,
+    currency: 'USD',
+    priceDigest: op.price_digest,
+    routeId: op.route_id,
+    routeVersion: op.route_version,
+    issuer: route.issuer,
+    billingNamespace: route.billingNamespace,
+    boundMicrousd: '2',
+    expiresAt: new Date(Date.now() + 20 * 60_000).toISOString(),
+    nativeUnitMaxima: [],
+    wireDigest: execution.bytesDigest,
+    executionBinding: execution,
+  };
+  const binding: AttemptBinding = {
+    taskNamespace: op.task_namespace,
+    taskId: op.task_id,
+    operationId: op.id,
+    logicalAttemptId: 'logical-1',
+    physicalDispatchKey: `phys-${attemptId}`,
+    execution,
+    routeId: op.route_id,
+    routeVersion: op.route_version,
+    priceDigest: op.price_digest,
+    issuer: route.issuer,
+    billingNamespace: route.billingNamespace,
+    quoteDigest: canonicalDigest(quote),
+    deadline: new Date(Date.now() + 10 * 60_000).toISOString(),
+  };
+  const physical = await committed(h, async (tx, fin) => {
+    const context = storyPlayTrustedContext(policy, fin);
+    const bound = await bindRun(tx, fin, op.id, RUN);
+    assert.equal(bound.status, 'bound');
+    const reserved = await reserveAttempt(
+      tx,
+      fin,
+      context,
+      RUN,
+      op.id,
+      binding,
+      quote,
+    );
+    assert.ok(reserved.status === 'reserved', JSON.stringify(reserved));
+    const authorized = await authorizeDispatch(
+      tx,
+      fin,
+      context,
+      RUN,
+      reserved.attemptId,
+      binding,
+      binding.deadline,
+    );
+    assert.equal(authorized.status, 'dispatchCommitted');
+    return reserved.attemptId;
+  });
+
+  /** `null` amount is non-final uncertain evidence; otherwise the final charge in USD. */
+  const observe = async (
+    tx: Tx,
+    fin: FinanceLock,
+    amount: string | null,
+  ): Promise<void> => {
+    const observation: Observation = {
+      kind: amount === null ? 'uncertain' : 'final_charge',
+      evidence: {
+        version: 1,
+        operationId: op.id,
+        physicalDispatchKey: binding.physicalDispatchKey,
+        logicalAttemptId: binding.logicalAttemptId,
+        executionInvocationId: execution.executionInvocationId,
+        routeId: binding.routeId,
+        issuer: binding.issuer,
+        billingNamespace: binding.billingNamespace,
+        providerEffectId: amount === null ? null : `effect-${attemptId}`,
+        amountLexeme: amount,
+        final: amount !== null,
+        measurements: [],
+        evidenceDigest: sha(`${attemptId}|${amount}`),
+      },
+      actorId: 'guard-1',
+      source: 'guard',
+      observedAt: new Date().toISOString(),
+      requiresHold: false,
+      holdLaneRevision: null,
+    };
+    const result = await observeAttempt(
+      tx,
+      fin,
+      { authenticate: async () => ({ ok: true }) },
+      RUN,
+      physical,
+      {
+        operationId: op.id,
+        physicalDispatchKey: binding.physicalDispatchKey,
+        logicalAttemptId: binding.logicalAttemptId,
+        executionInvocationId: execution.executionInvocationId,
+        routeId: binding.routeId,
+        issuer: binding.issuer,
+        billingNamespace: binding.billingNamespace,
+      },
+      observation,
+    );
+    assert.notEqual(result.status, 'denied', JSON.stringify(result));
+  };
+  return { observe };
 }
 
 /* ---------- Lock overlap ---------- */

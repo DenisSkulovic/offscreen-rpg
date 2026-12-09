@@ -33,6 +33,8 @@ export function evidenceDigest(commandId, kind) {
   return createHash('sha256').update(`${commandId}:${kind}`).digest('hex');
 }
 
+const payerKey = (userId) => `acct-user-${userId}`;
+
 const ID_KEYS = [
   'laneId',
   'accountId',
@@ -78,7 +80,7 @@ const createPayerCommands = (ids, userId) => [
   {
     kind: 'create_account',
     commandId: ids.accountId,
-    accountKey: `acct-${ids.accountId}`,
+    accountKey: ids.accountKey,
     ownerUserId: userId,
     laneId: ids.laneId,
   },
@@ -213,44 +215,41 @@ export function planLiveProvisioning({
   newId,
 }) {
   const { lane, payer } = state;
+  const own = receipt?.email === email ? receipt : undefined;
+  if (receipt && !own && !lane) {
+    throw new Error('bootstrap receipt is for a different user');
+  }
+  if (own) {
+    return replayReceipt(own, { lane, payer, route, priceDigest, userId });
+  }
   if (payer && !payer.enabled) {
     throw new Error(
       'the Usage account for that user is disabled; enable it deliberately first',
     );
   }
-  const own = receipt?.email === email ? receipt : undefined;
-  if (own && lane && lane.id !== own.laneId) {
-    throw new Error('the live lane is not the one in the bootstrap receipt');
-  }
-  if (receipt && !own && !lane) {
-    throw new Error('bootstrap receipt is for a different user');
-  }
-  const ids = Object.fromEntries(
-    ID_KEYS.map((key) => [key, own ? own[key] : newId()]),
-  );
-  if (lane) {
-    assertLaneMatchesRoute(lane, route, priceDigest);
-    ids.laneId = lane.id;
-  }
-  if (!own && payer) ids.accountId = payer.id;
-  const reusesAccount = own ? own.reusesAccount === true : Boolean(payer);
-  if (own || !lane) {
+  const ids = Object.fromEntries(ID_KEYS.map((key) => [key, newId()]));
+  // One key per user: two enrollments racing for the same user cannot both create a payer.
+  ids.accountKey = payerKey(userId);
+  if (payer) ids.accountId = payer.id;
+  if (!lane) {
     return {
       ids,
-      reusesAccount,
-      initializesLane: !own,
+      reusesAccount: Boolean(payer),
+      initializesLane: true,
       commands: buildLiveBootstrapCommands({
         ...ids,
         route,
         priceDigest,
         userId,
-        reusesAccount,
+        reusesAccount: Boolean(payer),
       }),
     };
   }
+  assertLaneMatchesRoute(lane, route, priceDigest);
+  ids.laneId = lane.id;
   return {
     ids,
-    reusesAccount,
+    reusesAccount: Boolean(payer),
     initializesLane: false,
     commands: [
       ...(state.hasPolicy('platform', 'platform')
@@ -264,14 +263,43 @@ export function planLiveProvisioning({
   };
 }
 
-/** Adds the bootstrap operator and its evidence digest to each command. */
-export const stampLiveCommands = (commands) =>
-  commands.map((command) => ({
-    operatorId: LIVE_OPERATOR_ID,
-    reason: LIVE_OPERATOR_REASON,
-    evidenceDigest: evidenceDigest(command.commandId, command.kind),
-    ...command,
-  }));
+/**
+ * The original approved commands of this user's receipt, so an interrupted bootstrap can
+ * finish. Replaying a committed command is a no-op and an uncommitted one is the one that
+ * was approved, so a disabled payer or a half-built lane of this receipt is expected here.
+ * Anything else (another lane, another payer) is refused.
+ */
+function replayReceipt(receipt, { lane, payer, route, priceDigest, userId }) {
+  if (lane && lane.id !== receipt.laneId) {
+    throw new Error('the live lane is not the one in the bootstrap receipt');
+  }
+  const reusesAccount = receipt.reusesAccount === true;
+  if (payer && payer.id !== receipt.accountId) {
+    throw new Error(
+      'the Usage account is not the one in the bootstrap receipt',
+    );
+  }
+  if (payer && reusesAccount && !payer.enabled) {
+    throw new Error(
+      'the Usage account for that user is disabled; enable it deliberately first',
+    );
+  }
+  const ids = Object.fromEntries(ID_KEYS.map((key) => [key, receipt[key]]));
+  // Receipts written before the per-user key named the account after its id.
+  ids.accountKey = receipt.accountKey ?? `acct-${receipt.accountId}`;
+  return {
+    ids,
+    reusesAccount,
+    initializesLane: false,
+    commands: buildLiveBootstrapCommands({
+      ...ids,
+      route,
+      priceDigest,
+      userId,
+      reusesAccount,
+    }),
+  };
+}
 
 export function manifestDigest({ target, routeDigest, commandDigests }) {
   const body = {

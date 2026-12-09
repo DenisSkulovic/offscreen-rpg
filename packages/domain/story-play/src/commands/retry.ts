@@ -24,11 +24,10 @@ import {
   type CommandResult,
 } from './run-command.js';
 
-export const retryInputSchema = z.strictObject({
+const retryInputSchema = z.strictObject({
   ...commandFields,
   ...retryRequestSchema.shape,
 });
-export type RetryInput = z.input<typeof retryInputSchema>;
 
 type Inspection = NonNullable<Awaited<ReturnType<typeof inspectOperation>>>;
 
@@ -166,11 +165,7 @@ export async function admitRetry(
     storyId,
     operationId,
     quoteToken,
-    plan: (tx, policy) => {
-      if (policy.initialization.transport === 'live') {
-        return refuse('retry_not_eligible');
-      }
-      return retryPlan(tx, policy, actor, storyId, tuple.expectedAttemptId);
-    },
+    plan: (tx, policy) =>
+      retryPlan(tx, policy, actor, storyId, tuple.expectedAttemptId),
   });
 }

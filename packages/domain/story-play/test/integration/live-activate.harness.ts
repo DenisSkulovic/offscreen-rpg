@@ -189,6 +189,10 @@ export interface LiveActivateHarness {
     request?: Record<string, unknown>,
   ): Promise<LaunchResult>;
   liveDeps(over?: Partial<LaunchDeps>): LaunchDeps;
+  /** Command dependencies, so the shared command helpers run against the live lane. */
+  deps: LiveActivateHarness['liveDeps'];
+  /** Replaces the sponsored lifetime allowance published by `player`. */
+  allowance(player: Player, limitMicrousd: string): Promise<void>;
   /**
    * Rewrites the attempt's Usage operation as one admitted under a retired mission permission
    * (association columns and admission digest), the way historical rows look.
@@ -439,6 +443,23 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
         });
       },
       liveDeps,
+      deps: liveDeps,
+      async allowance(who, limitMicrousd) {
+        const [current] = await rows<{ revision: string }>(
+          `select max(revision)::text as revision from usage_policy_revision
+            where lane_id = $1 and scope_kind = 'account' and scope_key = $2`,
+          [laneId, who.accountId],
+        );
+        await run({
+          kind: 'publish_policy',
+          commandId: randomUUID(),
+          laneId,
+          scopeKind: 'account',
+          scopeKey: who.accountId,
+          expectedRevision: current!.revision,
+          rules: [lifetime('sponsored-lifetime', limitMicrousd)],
+        });
+      },
       async markMissionBound(attemptId) {
         const [op] = await rows<Record<string, any>>(
           `select o.* from usage_operation o

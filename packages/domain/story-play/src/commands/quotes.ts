@@ -399,7 +399,11 @@ export type CommandQuoteResult =
   | (Quote & { readonly commandKey: string })
   | {
       readonly status: 'refused';
-      readonly code: 'invalid_input' | 'not_available' | 'retry_not_eligible';
+      readonly code:
+        | 'invalid_input'
+        | 'not_available'
+        | 'retry_not_eligible'
+        | 'execution_mode_unavailable';
     };
 
 /** The one phase of the admission that a retry would run again. */
@@ -471,9 +475,9 @@ export async function quoteCommand(
     if (storyMode === undefined) {
       return { status: 'refused', code: 'not_available' };
     }
-    const commandPolicy = requirePolicyForMode(deps.authority, storyMode);
-    if (commandPolicy.initialization.transport !== storyMode) {
-      return { status: 'refused', code: 'not_available' };
+    const commandPolicy = deps.authority[storyMode];
+    if (commandPolicy === undefined) {
+      return { status: 'refused', code: 'execution_mode_unavailable' };
     }
     return {
       ...signed(deps.keys, {

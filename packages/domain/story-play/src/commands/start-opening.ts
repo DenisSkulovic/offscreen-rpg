@@ -13,11 +13,10 @@ import {
 } from './run-command.js';
 import { eligibilityRefusalCode, refuse } from './refusals.js';
 
-export const openingStartInputSchema = z.strictObject({
+const openingStartInputSchema = z.strictObject({
   ...commandFields,
   ...openingStartRequestSchema.shape,
 });
-export type OpeningStartInput = z.input<typeof openingStartInputSchema>;
 
 /**
  * Starts the opening of a foundation that is held or blocked, under a fresh quote. A loser
@@ -41,10 +40,7 @@ export async function admitOpeningStart(
     storyId,
     operationId,
     quoteToken,
-    plan: async (tx, policy) => {
-      if (policy.initialization.transport === 'live') {
-        return refuse('not_available');
-      }
+    plan: async (tx) => {
       const eligibility = await openingStartEligibility(tx, storyId);
       return {
         phase: 'opening',

@@ -3,18 +3,11 @@
 // Direct SQL only for states no operation produces yet: attempt `held`/`failed_known`, a
 // revoked or second participant, and an aged initialization attempt.
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, test } from 'node:test';
 import {
-  authorizeDispatch,
-  bindRun,
   financeTransaction,
-  observeAttempt,
-  reserveAttempt,
-  type AttemptBinding,
   type FinanceLock,
-  type Observation,
-  type Quote,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
 import { admitDecision } from '../../src/commands/decision.js';
@@ -25,7 +18,6 @@ import {
   readLaunchStatus,
   readOperationStatus,
 } from '../../src/commands/status.js';
-import { storyPlayTrustedContext } from '../../src/writing/usage.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { publishGenerated } from '../../src/publication/publish-attempt.js';
 import {
@@ -37,19 +29,17 @@ import {
 } from '../fixtures/publish.js';
 import { addMember } from '../fixtures/rows.js';
 import {
-  canonicalDigest,
   closeAttemptOperation,
   commandDeps as depsFor,
   committed as committedIn,
+  dispatched as dispatchedIn,
   createHarness,
   holding,
   launchedRef,
   operationOf as operationFor,
   overlap as overlapIn,
   POLICY,
-  SCRIPTED_DEV_AUTHORITY,
   quotedCommand as quotedFor,
-  scriptedWriterAuthority,
   ROUTE,
   type Harness,
   type LaunchedRef as Ref,
@@ -90,7 +80,6 @@ const overlap = <A, B>(
   holder: (hold: () => Promise<void>) => Promise<A>,
   waiter: () => Promise<B>,
 ) => overlapIn(h, holder, waiter);
-const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
 async function writesNothing<T>(run: () => Promise<T>): Promise<T> {
   const before = await h.counts();
@@ -162,124 +151,8 @@ async function passage(intentions?: { label: string; intent: string }[]) {
 
 /* ---------- Usage through its own operations ---------- */
 
-const RUN = { namespace: 'test', workflowId: 'wf', runId: 'run-1' };
-
 /** One physical dispatch, committed and not yet observed. */
-async function dispatched(attemptId: string) {
-  const op = await operationOf(attemptId);
-  const execution = {
-    executionInvocationId: op.execution_binding.executionInvocationId,
-    method: 'POST',
-    endpoint: ROUTE.endpoint,
-    headerDigest: sha('headers'),
-    bytesDigest: sha(attemptId),
-  };
-  const quote: Quote = {
-    version: 1,
-    currency: 'USD',
-    priceDigest: op.price_digest,
-    routeId: op.route_id,
-    routeVersion: op.route_version,
-    issuer: ROUTE.issuer,
-    billingNamespace: ROUTE.billingNamespace,
-    boundMicrousd: '2',
-    expiresAt: new Date(Date.now() + 20 * 60_000).toISOString(),
-    nativeUnitMaxima: [],
-    wireDigest: execution.bytesDigest,
-    executionBinding: execution,
-  };
-  const binding: AttemptBinding = {
-    taskNamespace: op.task_namespace,
-    taskId: op.task_id,
-    operationId: op.id,
-    logicalAttemptId: 'logical-1',
-    physicalDispatchKey: `phys-${attemptId}`,
-    execution,
-    routeId: op.route_id,
-    routeVersion: op.route_version,
-    priceDigest: op.price_digest,
-    issuer: ROUTE.issuer,
-    billingNamespace: ROUTE.billingNamespace,
-    quoteDigest: canonicalDigest(quote),
-    deadline: new Date(Date.now() + 10 * 60_000).toISOString(),
-  };
-  const physical = await committed(async (tx, fin) => {
-    const context = storyPlayTrustedContext(POLICY, fin);
-    const bound = await bindRun(tx, fin, op.id, RUN);
-    assert.equal(bound.status, 'bound');
-    const reserved = await reserveAttempt(
-      tx,
-      fin,
-      context,
-      RUN,
-      op.id,
-      binding,
-      quote,
-    );
-    assert.ok(reserved.status === 'reserved', JSON.stringify(reserved));
-    const authorized = await authorizeDispatch(
-      tx,
-      fin,
-      context,
-      RUN,
-      reserved.attemptId,
-      binding,
-      binding.deadline,
-    );
-    assert.equal(authorized.status, 'dispatchCommitted');
-    return reserved.attemptId;
-  });
-
-  /** `null` amount is non-final uncertain evidence; otherwise the final charge in USD. */
-  const observe = async (
-    tx: Tx,
-    fin: FinanceLock,
-    amount: string | null,
-  ): Promise<void> => {
-    const observation: Observation = {
-      kind: amount === null ? 'uncertain' : 'final_charge',
-      evidence: {
-        version: 1,
-        operationId: op.id,
-        physicalDispatchKey: binding.physicalDispatchKey,
-        logicalAttemptId: binding.logicalAttemptId,
-        executionInvocationId: execution.executionInvocationId,
-        routeId: binding.routeId,
-        issuer: binding.issuer,
-        billingNamespace: binding.billingNamespace,
-        providerEffectId: amount === null ? null : `effect-${attemptId}`,
-        amountLexeme: amount,
-        final: amount !== null,
-        measurements: [],
-        evidenceDigest: sha(`${attemptId}|${amount}`),
-      },
-      actorId: 'guard-1',
-      source: 'guard',
-      observedAt: new Date().toISOString(),
-      requiresHold: false,
-      holdLaneRevision: null,
-    };
-    const result = await observeAttempt(
-      tx,
-      fin,
-      { authenticate: async () => ({ ok: true }) },
-      RUN,
-      physical,
-      {
-        operationId: op.id,
-        physicalDispatchKey: binding.physicalDispatchKey,
-        logicalAttemptId: binding.logicalAttemptId,
-        executionInvocationId: execution.executionInvocationId,
-        routeId: binding.routeId,
-        issuer: binding.issuer,
-        billingNamespace: binding.billingNamespace,
-      },
-      observation,
-    );
-    assert.notEqual(result.status, 'denied', JSON.stringify(result));
-  };
-  return { observe };
-}
+const dispatched = (attemptId: string) => dispatchedIn(h, attemptId);
 
 const setStatus = (attemptId: string, status: 'held' | 'failed_known') =>
   h.rows('update story_play_attempt set status = $2 where id = $1', [

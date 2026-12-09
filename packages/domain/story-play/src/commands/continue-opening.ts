@@ -13,10 +13,7 @@ import {
   storyPlayCommand,
   type OPENING_BLOCKS,
 } from '../db/tables/index.js';
-import {
-  requirePolicyForMode,
-  type StoryPlayAuthorityByTransport,
-} from '../execution/story-authority.js';
+import type { StoryPlayAuthorityByTransport } from '../execution/story-authority.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
 import {
   currentPlayer,
@@ -163,7 +160,7 @@ export async function admitOpeningInTransaction(
   if (storyMode === undefined) {
     return { status: 'refused', code: 'not_available' };
   }
-  const policy = requirePolicyForMode(deps.authority, storyMode);
+  const policy = deps.authority[storyMode];
 
   const payer = await lockActorAndPayer(tx, fin, actorId);
   if (!(await lockStoryRoot(tx, storyId))) {
@@ -190,6 +187,16 @@ export async function admitOpeningInTransaction(
   }
   if (holdPolicy === 'hold') {
     return { status: 'not_due', reason: 'held' };
+  }
+  // The story's mode is not configured here: keep the foundation recoverable by the
+  // explicit opening start, never another transport.
+  if (policy === undefined) {
+    return blockOpening(
+      tx,
+      storyId,
+      initializationAdmissionId,
+      'funding_unavailable',
+    );
   }
 
   const consent = readConsent(launch.intent);

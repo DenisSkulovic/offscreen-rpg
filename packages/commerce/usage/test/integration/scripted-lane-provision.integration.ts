@@ -49,14 +49,22 @@ const live = createRequire(__filename)(
     initializesLane: boolean;
     commands: Array<Record<string, unknown>>;
   };
-  stampLiveCommands(
-    commands: Array<Record<string, unknown>>,
-  ): Array<Record<string, unknown> & { commandId: string }>;
+  LIVE_OPERATOR_ID: string;
+  LIVE_OPERATOR_REASON: string;
   manifestOperatorAuthority(digests: string[]): OperatorAuthority;
   runManifest(
     execute: (command: never) => Promise<{ status: string }>,
     commands: unknown[],
   ): Promise<unknown>;
+};
+const { stampCommand } = createRequire(__filename)(
+  join(__dirname, '../../../../../../infra/development/live-operator.mjs'),
+) as {
+  stampCommand(
+    command: Record<string, unknown>,
+    operatorId: string,
+    reason: string,
+  ): Record<string, unknown> & { commandId: string };
 };
 const {
   createSponsoredAccount,
@@ -313,15 +321,20 @@ const liveRoute = {
 };
 const PRICE = 'a'.repeat(64);
 
-/** `provision-live` without its file and prompt: the real state read, plan and protected run. */
-async function provisionLive(
-  ctx: Awaited<ReturnType<typeof setup>>,
+type Setup = Awaited<ReturnType<typeof setup>>;
+type PlanOptions = {
+  receipt?: Record<string, unknown>;
+  route?: typeof liveRoute;
+};
+
+/** The real state read and plan of `provision-live`, without its file and prompt. */
+async function planLive(
+  ctx: Setup,
   email: string,
   userId: string,
-  receipt?: Record<string, unknown>,
-  route = liveRoute,
+  { receipt, route = liveRoute }: PlanOptions = {},
 ) {
-  const plan = live.planLiveProvisioning({
+  return live.planLiveProvisioning({
     state: await live.readLiveSetupState({ query: ctx.query }, userId),
     receipt,
     email,
@@ -330,17 +343,38 @@ async function provisionLive(
     priceDigest: PRICE,
     newId: randomUUID,
   });
-  const stamped = live.stampLiveCommands(plan.commands);
+}
+
+/** The approved, protected run of a plan; `stopAfter` models an interruption. */
+async function runPlan(
+  ctx: Setup,
+  plan: Awaited<ReturnType<typeof planLive>>,
+  stopAfter = Infinity,
+) {
+  const stamped = plan.commands.map((command) =>
+    stampCommand(command, live.LIVE_OPERATOR_ID, live.LIVE_OPERATOR_REASON),
+  );
   const authority = live.manifestOperatorAuthority(
     stamped.map((command) => canonicalDigest(command as never)),
   );
   const results = (await live.runManifest(
     (command) => executeAdminCommand(ctx.db, authority, command),
-    stamped,
+    stamped.slice(0, stopAfter),
   )) as Array<{ result: { status: string } }>;
+  return results.map((r) => r.result.status);
+}
+
+async function provisionLive(
+  ctx: Setup,
+  email: string,
+  userId: string,
+  options: PlanOptions & { stopAfter?: number } = {},
+) {
+  const plan = await planLive(ctx, email, userId, options);
+  const statuses = await runPlan(ctx, plan, options.stopAfter);
   return {
     plan,
-    statuses: results.map((r) => r.result.status),
+    statuses,
     receipt: { email, reusesAccount: plan.reusesAccount, ...plan.ids },
   };
 }
@@ -387,7 +421,9 @@ test('a scripted payer is reused by live setup, which adds only a zero live allo
   assert.deepEqual(await policies(ctx.query, scripted.laneId), scriptedBefore);
 
   // The receipt replays exactly, and setup never changes what it already created.
-  const replay = await provisionLive(ctx, 'a@example.com', user, first.receipt);
+  const replay = await provisionLive(ctx, 'a@example.com', user, {
+    receipt: first.receipt,
+  });
   assert.deepEqual(replay.plan.commands, first.plan.commands);
   assert.ok(replay.statuses.every((status) => status === 'sameCommand'));
   assert.deepEqual(await policies(ctx.query, liveLane.id as string), liveRows);
@@ -423,12 +459,9 @@ test('another user joins an existing live lane and nobody else changes', async (
   );
   const before = await policies(ctx.query, lane);
 
-  const second = await provisionLive(
-    ctx,
-    'b@example.com',
-    userB,
-    first.receipt,
-  );
+  const second = await provisionLive(ctx, 'b@example.com', userB, {
+    receipt: first.receipt,
+  });
   assert.equal(second.plan.initializesLane, false);
   assert.deepEqual(
     second.plan.commands.map((c) => c.kind),
@@ -484,11 +517,137 @@ test('live setup refuses a live lane that does not match the configured route', 
   const ctx = await setup(t);
   await provisionLive(ctx, 'a@example.com', randomUUID());
   await assert.rejects(
-    provisionLive(ctx, 'b@example.com', randomUUID(), undefined, {
-      ...liveRoute,
-      issuer: 'someone-else',
+    provisionLive(ctx, 'b@example.com', randomUUID(), {
+      route: { ...liveRoute, issuer: 'someone-else' },
     }),
     /does not match the configured route/,
   );
   assert.equal(await count(ctx, 'usage_account'), 1, 'nothing was created');
+});
+
+test('an interrupted first bootstrap resumes from its approved receipt after the lane was created', async (t) => {
+  const ctx = await setup(t);
+  const user = randomUUID();
+  const interrupted = await provisionLive(ctx, 'a@example.com', user, {
+    stopAfter: 1,
+  });
+  assert.equal(await count(ctx, 'usage_account'), 0);
+  const resumed = await provisionLive(ctx, 'a@example.com', user, {
+    receipt: interrupted.receipt,
+  });
+  assert.deepEqual(resumed.statuses, [
+    'sameCommand',
+    'applied',
+    'applied',
+    'applied',
+    'applied',
+    'applied',
+  ]);
+  const lane = (
+    await ctx.query(
+      `SELECT mode::text, jsonb_array_length(route_approvals)::int AS routes
+       FROM usage_lane WHERE transport = 'live'`,
+    )
+  ).rows[0]!;
+  assert.deepEqual([lane.mode, lane.routes], ['disabled', 1]);
+});
+
+test('an interrupted first bootstrap resumes after its payer was created disabled; other disabled payers stay refused', async (t) => {
+  const ctx = await setup(t);
+  const user = randomUUID();
+  const interrupted = await provisionLive(ctx, 'a@example.com', user, {
+    stopAfter: 4,
+  });
+  assert.equal(
+    (await ctx.query(`SELECT enabled FROM usage_account`)).rows[0]!.enabled,
+    false,
+  );
+  const resumed = await provisionLive(ctx, 'a@example.com', user, {
+    receipt: interrupted.receipt,
+  });
+  assert.deepEqual(resumed.statuses.slice(0, 4), Array(4).fill('sameCommand'));
+  assert.equal(
+    (await ctx.query(`SELECT enabled FROM usage_account`)).rows[0]!.enabled,
+    true,
+  );
+  // A new enrollment still refuses a disabled payer it did not create.
+  const stranger = randomUUID();
+  await ctx.live({
+    kind: 'create_account',
+    commandId: randomUUID(),
+    accountKey: `acct-${randomUUID()}`,
+    ownerUserId: stranger,
+    laneId: resumed.plan.ids.laneId,
+  });
+  await assert.rejects(
+    provisionLive(ctx, 's@example.com', stranger),
+    /disabled/,
+  );
+});
+
+test('repeating a completed setup neither replenishes, re-enables nor overwrites', async (t) => {
+  const ctx = await setup(t);
+  const user = randomUUID();
+  const first = await provisionLive(ctx, 'a@example.com', user);
+  const { laneId, accountId } = first.plan.ids;
+  const changed = await ctx.live({
+    kind: 'publish_policy',
+    laneId,
+    scopeKind: 'account',
+    scopeKey: accountId,
+    expectedRevision: '1',
+    rules: [
+      {
+        key: 'sponsored-lifetime',
+        limitMicrousd: '7',
+        window: { kind: 'lifetime' },
+      },
+    ],
+  });
+  assert.equal(changed.status, 'applied');
+  const disabled = await ctx.live({
+    kind: 'control_account',
+    accountId,
+    laneId,
+    expectedRevision: '2',
+    enabled: false,
+  });
+  assert.equal(disabled.status, 'applied');
+  const before = await policies(ctx.query, laneId!);
+
+  const again = await provisionLive(ctx, 'a@example.com', user, {
+    receipt: first.receipt,
+  });
+  assert.ok(again.statuses.every((status) => status === 'sameCommand'));
+  assert.deepEqual(await policies(ctx.query, laneId!), before);
+  assert.equal(
+    (await ctx.query(`SELECT enabled FROM usage_account`)).rows[0]!.enabled,
+    false,
+    'the replay does not enable what the operator disabled',
+  );
+});
+
+test('two enrollments racing for one user create one payer', async (t) => {
+  const ctx = await setup(t);
+  await provisionLive(ctx, 'a@example.com', randomUUID());
+  const user = randomUUID();
+  const one = await planLive(ctx, 'b@example.com', user);
+  const two = await planLive(ctx, 'b@example.com', user);
+  const results = await Promise.allSettled([
+    runPlan(ctx, one),
+    runPlan(ctx, two),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [
+    'fulfilled',
+    'rejected',
+  ]);
+  assert.equal(
+    (
+      await ctx.query(
+        `SELECT count(*)::int AS n FROM usage_account WHERE owner_user_id = $1`,
+        [user],
+      )
+    ).rows[0]!.n,
+    1,
+  );
 });

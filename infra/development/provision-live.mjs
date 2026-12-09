@@ -2,11 +2,8 @@
 // with zero live allowance, creating the disabled live lane first when there is none. An
 // existing payer is reused and existing policies are kept. Migrator role only.
 import { randomUUID } from 'node:crypto';
-import { createInterface } from 'node:readline/promises';
 import { createRequire } from 'node:module';
-import { stdin as input, stdout as output } from 'node:process';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import {
   assertLivePlayProvisioning,
   readLiveBootstrapReceipt,
@@ -14,25 +11,26 @@ import {
   writeLiveBootstrapReceipt,
 } from './config.mjs';
 import {
+  LIVE_OPERATOR_ID,
+  LIVE_OPERATOR_REASON,
   manifestDigest,
   manifestOperatorAuthority,
   planLiveProvisioning,
   readLiveSetupState,
   runManifest,
-  stampLiveCommands,
 } from './live-funding.mjs';
+import {
+  loadUsageAdmin,
+  promptExactDigest,
+  stampCommand,
+} from './live-operator.mjs';
 import { ensureScriptedPolicies } from './synthetic-funding.mjs';
 
 const root = process.cwd();
 const email = process.argv[2];
-const usage = join(root, 'packages/commerce/usage');
-const load = (path) => import(pathToFileURL(path).href);
-const { createDatabase, readDatabaseConfig } = await load(
-  join(root, 'packages/foundation/db/dist/src/index.js'),
-);
-const { executeAdminCommand } = await load(join(usage, 'dist/src/admin.js'));
-const { canonicalDigest } = await load(join(usage, 'dist/src/schemas.js'));
-const { Client } = createRequire(join(usage, 'package.json'))('pg');
+const { Client } = createRequire(
+  join(root, 'packages/commerce/usage/package.json'),
+)('pg');
 
 const fail = (message) => {
   console.error(`dev provision-live: ${message}`);
@@ -43,10 +41,8 @@ async function main() {
   if (!email) throw new Error('usage: provision-live.mjs <email>');
   const guards = assertLivePlayProvisioning(root);
   const { route, priceDigest } = await validateLivePlayRoute(root);
-  const database = createDatabase(
-    readDatabaseConfig({ ...process.env, DB_POOL_MAX: '1' }),
-    () => undefined,
-  );
+  const usage = await loadUsageAdmin(root);
+  const { database, executeAdminCommand, canonicalDigest } = usage;
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   try {
     await client.connect();
@@ -68,7 +64,9 @@ async function main() {
       priceDigest,
       newId: randomUUID,
     });
-    const stamped = stampLiveCommands(plan.commands);
+    const stamped = plan.commands.map((command) =>
+      stampCommand(command, LIVE_OPERATOR_ID, LIVE_OPERATOR_REASON),
+    );
     const commandDigests = stamped.map((command) => canonicalDigest(command));
     const digest = manifestDigest({
       target: guards.target,
@@ -89,7 +87,7 @@ async function main() {
       console.log(priceDigest);
       const approved =
         process.env.OFFSCREEN_LIVE_BOOT_APPROVE === digest ||
-        (await promptApproval(digest));
+        (await promptExactDigest(digest));
       if (!approved) {
         throw new Error('operator did not approve the configuration digest');
       }
@@ -140,22 +138,7 @@ async function main() {
     );
   } finally {
     await client.end().catch(() => undefined);
-    await database.close();
-  }
-}
-
-async function promptApproval(expected) {
-  if (!process.stdin.isTTY) {
-    return false;
-  }
-  const rl = createInterface({ input, output });
-  try {
-    const answer = await rl.question(
-      `Type the configuration digest to approve provisioning (${expected}): `,
-    );
-    return answer.trim() === expected;
-  } finally {
-    rl.close();
+    await usage.close();
   }
 }
 

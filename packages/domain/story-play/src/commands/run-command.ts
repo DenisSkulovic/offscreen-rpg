@@ -15,10 +15,7 @@ import {
 } from '../schemas/commands.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import type { WriterPurpose } from '../writing/policy.js';
-import {
-  requirePolicyForMode,
-  type StoryPlayAuthorityByTransport,
-} from '../execution/story-authority.js';
+import { type StoryPlayAuthorityByTransport } from '../execution/story-authority.js';
 import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
 import {
@@ -167,7 +164,10 @@ export async function acceptStoryCommand(
       if (storyMode === undefined) {
         return refuse('not_available');
       }
-      const policy = requirePolicyForMode(deps.authority, storyMode);
+      const policy = deps.authority[storyMode];
+      if (policy === undefined) {
+        return refuse('execution_mode_unavailable');
+      }
       const plan = await command.plan(tx, policy);
       await requireLiveQuote(tx, deps.keys, quoteToken, {
         actorId: userId,
