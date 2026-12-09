@@ -16,7 +16,7 @@ Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consum
 
 ## Selected-operation expense read
 
-`@offscreen/usage/composition` exports `readOperationExpense(tx, scope, after?)`, a read-only projection of one operation's dispatch rows, exact booked USD, micro-USD totals, final-observation token coverage and the admitted sponsored-lifetime limit. Run it inside the caller's repeatable-read transaction. It takes no finance lock and writes nothing. The scope must be well formed and match the stored operation exactly, and the account must be owned by `actorId`; otherwise the result is `unavailable`. An `after` cursor beyond the operation's admitted dispatch bound gives `invalid-after`.
+`@offscreen/usage/composition` exports `readOperationExpense(tx, scope, after?)`, a read-only projection of one operation's dispatch rows, exact booked USD, micro-USD totals, final-observation token coverage and the admitted sponsored-lifetime limit. Run it inside the caller's repeatable-read transaction. It takes no finance lock and writes nothing. The scope must be well formed and match the stored operation exactly, and the account must be owned by `actorId`; otherwise the result is `unavailable`. An `after` cursor beyond the operation's admitted dispatch bound gives `invalid-after`. The current Workbench caller is local `development-poc` only, using the existing `play prepare` grant profile in `infra/development/usage-custody-grants.sql`; the shipped game_runtime role is not qualified for this read. Reconcile its unbounded incident EXISTS predicate with the owning incident/disposition and totals semantics whenever those change. No new financial authority or production activation follows from this interface.
 
 ## Local account administration
 
