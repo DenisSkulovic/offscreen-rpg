@@ -172,7 +172,9 @@ previews; the writer knows only the preview shape in `writing/preview.ts`.
 
 Everything else is internal and tests reach it by relative import. Cross-package foreign keys
 use only the public `./db` exports of the owning packages. Only `writing/steps/settle.ts` may
-import `observeAttempt` from Usage (enforced by lint).
+import `observeAttempt` from Usage (enforced by lint). Story Play reads Usage facts only through
+`@offscreen/usage/composition` (`readOperationIdentity`, `findUsageLane` and the finance forms),
+never by querying Usage tables.
 
 ## Codec saturation
 

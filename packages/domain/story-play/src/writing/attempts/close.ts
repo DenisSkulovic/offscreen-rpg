@@ -1,12 +1,12 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   closeOperation,
   financeTransaction,
   inspectOperation,
+  readOperationIdentity,
   type FinanceResult,
 } from '@offscreen/usage/composition';
-import { usageOperation } from '@offscreen/usage/db';
 import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
 import { isClearedForRetry } from '../../commands/retry.js';
@@ -156,25 +156,17 @@ async function close_(
       if (operationId === null) {
         throw new Error('story play attempt has no funded operation');
       }
-      const [operation] = await tx
-        .select({
-          actorId: usageOperation.actorId,
-          accountId: usageOperation.accountId,
-          purpose: usageOperation.purpose,
-          executionBinding: usageOperation.executionBinding,
-        })
-        .from(usageOperation)
-        .where(eq(usageOperation.id, operationId));
-      if (!operation) {
+      const operation = await readOperationIdentity(tx, operationId);
+      if (operation?.executionInvocationId === undefined) {
         throw new Error('story play operation is missing');
       }
 
       const closed = await close(
         tx,
         fin,
-        buildTrustedClose(
-          operation.executionBinding as { executionInvocationId: string },
-        ),
+        buildTrustedClose({
+          executionInvocationId: operation.executionInvocationId,
+        }),
         operationId,
         CLOSE_REASON,
       );

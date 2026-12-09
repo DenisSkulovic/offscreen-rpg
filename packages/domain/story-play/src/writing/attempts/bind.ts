@@ -3,12 +3,12 @@ import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   bindRun,
   financeTransaction,
+  readOperationIdentity,
   type FinanceResult,
   type RunRef,
 } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
 import {
-  readOperationIdentity,
   readStoryExecutionMode,
   routeIdentityMatchesPolicy,
 } from '../../commands/story-execution-mode.js';

@@ -9,10 +9,10 @@ Provider-expense custody: whole-task envelopes, reservations, one-use dispatch p
 | Subpath | Content | Consumers |
 | --- | --- | --- |
 | `@offscreen/usage` | `inspectOperation` (read-only) and the types `DenyReason`, `OperationLocator`, `ReadScope`, `OperationInspection`, `FinancialDisposition` | Story Play (`commands/retry.ts`, `writing/attempts/close.ts`, refusal-code types) |
-| `@offscreen/usage/composition` | `financeTransaction` and the transaction-scoped forms: open, reserve, authorize, claim and consume permit, observe, release, close, inspect, `bindRun`, `lockActorAndPayer`, `discoverMonetaryPolicy`, `checkCombinedAffordability`, `publicationClearance`, `readOperationExpense` | Story Play only; ESLint (`eslint.config.mjs`) and dependency-cruiser (`usage-composition-importers`) restrict importers |
+| `@offscreen/usage/composition` | `financeTransaction` and the transaction-scoped forms: open, reserve, authorize, claim and consume permit, observe, release, close, inspect, `bindRun`, `lockActorAndPayer`, `discoverMonetaryPolicy`, `checkCombinedAffordability`, `publicationClearance`, `readOperationExpense`; the plain reads `findUsageLane` (lane discovery, not eligibility) and `readOperationIdentity` (immutable operation metadata on the caller's executor, not clearance, authorization or permission to dispatch) | Story Play only; ESLint (`eslint.config.mjs`) and dependency-cruiser (`usage-composition-importers`) restrict importers |
 | `@offscreen/usage/administration` | Server only: `createAccountAdministration(db, { environment, grants })` with `readAccountUsage` and `setAccountAllowance` | `@offscreen/admin`, composed by the API's local Offscreen Control (`apps/api/src/bootstrap/local-admin.ts`) |
 | `@offscreen/usage/reconcile-held-generation` | Prepare and run the protected `reconcile_attempt` for a held live attempt from qualified supplier metadata | `infra/development/reconcile-held-openrouter-generation.mjs` (loads the built file); Story Play live-finality tests |
-| `@offscreen/usage/db` | The seven Drizzle tables | `tools/db-migrations` schema registry; Story Play reads `usage_operation` and `usage_lane` directly (`commands/story-execution-mode.ts`, `commands/continue-opening.ts`, `publication/publish-attempt.ts`, `writing/attempts/close.ts`, `writing/steps/reserve.ts`, `writing/usage.ts`) |
+| `@offscreen/usage/db` | The seven Drizzle tables | `tools/db-migrations` schema registry and its identity test. No production consumer queries Usage tables |
 
 Operator commands (`executeAdminCommand`: create and configure lanes, create and control accounts, publish policy, reconcile, acknowledge, resume) are package-private, reached only through the subpaths above and the local scripts below. There is no public permit or command API.
 
@@ -35,10 +35,10 @@ Adjacent owners: [Entitlements](../entitlements/CONTRACT.md) (capability permiss
 | `src/settlement.ts` | Observations, final charge, hold reasons and incidents |
 | `src/admin.ts` | Protected operator commands and policy publication |
 | `src/account-administration.ts` | Local allowance read and write |
-| `src/db/queries.ts` | Finance lock, the shared A/P/U/H expressions for totals and rule sums, windows, the trusted latest-policy read, lane eligibility, and the exact unresolved-incident predicate |
+| `src/db/queries.ts` | Finance lock, the shared A/P/U/H expressions for totals and rule sums, windows, the trusted latest-policy read, lane eligibility, the exact unresolved-incident predicate, and the operation identity read for the composer |
 | `src/budgets.ts` | Pure rule, snapshot and continuity logic; `deriveTotals` is a test-only specification of the SQL totals |
 | `src/money.ts` | Exact decimal and micro-USD arithmetic |
-| `src/composition/*` | Admission helpers, clearance, durable run binding, expense read |
+| `src/composition/*` | Admission helpers including lane lookup, clearance, durable run binding, expense read |
 | `src/db/tables.ts` | Schema; CHECKs constrain shape only, transitions are owned by the code above |
 
 Starting symbols: `financeTransaction`, `openIn`, `authorizeDispatch`, `observeAttempt`, `executeAdminCommand`.
@@ -55,7 +55,7 @@ Starting symbols: `financeTransaction`, `openIn`, `authorizeDispatch`, `observeA
 - **Expense read.** The only caller is Story Play's local `development-poc` inspection, under the `play prepare` grant profile; the shipped `game_runtime` role is not qualified for it.
 - **Administration lane binding (High, with Admin; source-derived, not native-reproduced).** `setAccountAllowance()` in `src/account-administration.ts` calls `pickAdministrativeLane()` again for a new publication instead of using the lane the operator read, so a live lane provisioned after a scripted read can receive the change. With an ambiguous lane set, `readUsageSnapshot()` reports zero totals and missing policies instead of `unavailable`. Both are recorded in [Admin limits](../../domain/admin/README.md#limits).
 - **Administration.** The allowance login cannot insert `usage_admin_action.attempt_id` or `incident_id`, so it cannot acknowledge or reconcile. With no free Admin connection for 2 s a write is reported unconfirmed although nothing was sent; resending is safe. Holding the allowance login's password still allows inserting any policy row, so it is for a trusted local host only.
-- **Tests.** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10. A finance-lock expiry test depends on a 600 ms sleep and can flake on WSL2. Five Story Play `usage-binding` unit fixtures fail because their fake transaction lacks `selectDistinctOn` (open since the 2026-12-09 checkpoint). Story Play unit fakes answer Usage's private SQL by its text, so they must follow any change to it.
+- **Tests.** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10. A finance-lock expiry test depends on a 600 ms sleep and can flake on WSL2. Story Play unit fakes answer Usage's private SQL by its text, so they must follow any change to it.
 
 Administration read, measured on one developer machine with synthetic history (2 attempts and 2 observations per operation, 2 account and 1 platform rule), PostgreSQL 18. Not a capacity claim.
 

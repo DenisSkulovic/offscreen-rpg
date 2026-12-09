@@ -58,6 +58,7 @@ import {
   quoteSchema,
   readScopeSchema,
   reasonText,
+  operationBindingSchema,
   scopeRevisionSchema,
   textId,
   digestSchema,
@@ -244,9 +245,7 @@ const sortVector = (vector: readonly ScopeRevision[]): ScopeRevision[] =>
 
 /** The immutable admission reconstructed from its stored operation row. */
 export function admissionOf(row: OperationRow): Admission | undefined {
-  const binding = z
-    .strictObject({ executionInvocationId: z.uuid() })
-    .safeParse(row.executionBinding);
+  const binding = operationBindingSchema.safeParse(row.executionBinding);
   const vector = z
     .array(scopeRevisionSchema)
     .max(100)
