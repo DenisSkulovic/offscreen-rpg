@@ -3,11 +3,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Actor } from '@offscreen/document-collections';
-import {
-  AuthorityDenied,
-  INVENTION_DOMAINS,
-  requireCurrentParticipant,
-} from '@offscreen/stories';
+import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
+import { INVENTION_DOMAINS } from '@offscreen/stories/schemas';
 import {
   defaultProfile,
   requireSelectableProfileInTransaction,

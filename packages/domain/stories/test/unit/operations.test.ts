@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import {
-  AuthorityDenied,
-  requireCurrentParticipant,
-  deriveAlias,
-  slugify,
-} from '../../src/index.js';
+import { AuthorityDenied, requireCurrentParticipant } from '../../src/index.js';
+import { deriveAlias, slugify } from '../../src/configuration/alias.js';
 import {
   MANAGED_COLLECTION_OPERATION_LABEL,
   STORY_ID_LABEL,
@@ -13,7 +10,6 @@ import {
   deriveManagedCollectionOperationId,
   deriveStoryId,
   intentDigest,
-  requestDigest,
   requestIntent,
 } from '../../src/stories/identity.js';
 import {
@@ -192,21 +188,20 @@ test('derived ids are deterministic, valid UUIDs, and domain-separated', () => {
 
 test('request digest is deterministic, order-insensitive for keys, and action-scoped', () => {
   const actor = { userId: 'u1' };
-  const d1 = requestDigest('create-story', actor, { a: 1, b: [1, 2] });
-  assert.equal(d1, requestDigest('create-story', actor, { b: [1, 2], a: 1 }));
+  const digest = (
+    action: 'create-story' | 'save-configuration',
+    who: { userId: string },
+    input: unknown,
+  ) => intentDigest(requestIntent(action, who, input));
+  const d1 = digest('create-story', actor, { a: 1, b: [1, 2] });
+  assert.equal(d1, digest('create-story', actor, { b: [1, 2], a: 1 }));
   assert.match(d1, /^[0-9a-f]{64}$/);
+  assert.notEqual(d1, digest('save-configuration', actor, { a: 1, b: [1, 2] }));
   assert.notEqual(
     d1,
-    requestDigest('save-configuration', actor, { a: 1, b: [1, 2] }),
+    digest('create-story', { userId: 'u2' }, { a: 1, b: [1, 2] }),
   );
-  assert.notEqual(
-    d1,
-    requestDigest('create-story', { userId: 'u2' }, { a: 1, b: [1, 2] }),
-  );
-  assert.notEqual(
-    d1,
-    requestDigest('create-story', actor, { a: 1, b: [2, 1] }),
-  );
+  assert.notEqual(d1, digest('create-story', actor, { a: 1, b: [2, 1] }));
 });
 
 test('intent is canonical JSON and its digest is the sha256 of it', () => {
@@ -215,7 +210,7 @@ test('intent is canonical JSON and its digest is the sha256 of it', () => {
   assert.equal(i1, requestIntent('create-story', actor, { a: 'x\0', b: 1 }));
   assert.equal(
     intentDigest(i1),
-    requestDigest('create-story', actor, { a: 'x\0', b: 1 }),
+    createHash('sha256').update(i1, 'utf8').digest('hex'),
   );
   assert.ok(i1.includes('\\u0000'));
   assert.notEqual(
