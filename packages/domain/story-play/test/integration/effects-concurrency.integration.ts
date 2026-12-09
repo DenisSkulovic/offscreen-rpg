@@ -94,12 +94,13 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
       ordinalOf.get(c.effectKey)!,
     ]);
   }
-  for (const list of perWriter.values())
+  for (const list of perWriter.values()) {
     assert.deepEqual(
       list,
       [...list].sort((a, b) => a - b),
       'one writer commits in ordinal order',
     );
+  }
   const sortedByCommit = [...commits]
     .sort((a, b) => (a.at < b.at ? -1 : 1))
     .map((c) => ordinalOf.get(c.effectKey)!);

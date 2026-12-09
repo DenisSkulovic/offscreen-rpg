@@ -126,7 +126,9 @@ export async function runScripted(
   const ports: TurnPorts = {
     async generateStep() {
       const step = steps[generateCalls++];
-      if (step === undefined) throw new Error('unscripted generateStep');
+      if (step === undefined) {
+        throw new Error('unscripted generateStep');
+      }
       return step(results);
     },
     async invokeTool(c) {
@@ -178,8 +180,9 @@ export async function profileWithSkills(
       skillVersionIds: [...skillVersionIds],
     },
   });
-  if (r.status !== 'applied' || r.revisionId === null)
+  if (r.status !== 'applied' || r.revisionId === null) {
     throw new Error(`profile refused: ${JSON.stringify(r)}`);
+  }
   return { profileId: r.profileId, revisionId: r.revisionId };
 }
 
@@ -206,7 +209,9 @@ export async function startAttempt(
   },
   userId = launched.owner?.userId ?? 'alice',
 ): Promise<StartedAttempt> {
-  if (launched.attemptId === null) throw new Error('no attempt to start');
+  if (launched.attemptId === null) {
+    throw new Error('no attempt to start');
+  }
   const attemptId = launched.attemptId;
   const executorRef = `exec-${randomUUID()}`;
   const setId = randomUUID();
@@ -324,15 +329,18 @@ async function readBaseByDigest(
          where collection_id = ${started.collectionId} and body_sha256 = ${digest} limit 1`,
   );
   const row = rows[0];
-  if (row === undefined) throw new Error(`no base document ${digest}`);
+  if (row === undefined) {
+    throw new Error(`no base document ${digest}`);
+  }
   const r = await readDocumentAt(tx, {
     ref: { collectionId: started.collectionId, edition: started.baseEdition },
     documentId: row.document_id,
     versionId: row.version_id,
     authorize: async () => undefined,
   } as never);
-  if ((r as { kind: string }).kind !== 'ok')
+  if ((r as { kind: string }).kind !== 'ok') {
     throw new Error(`base read: ${(r as { kind: string }).kind}`);
+  }
   return (r as unknown as { text: string }).text;
 }
 
@@ -348,8 +356,9 @@ export async function storyCollectionId(
       [storyId],
     );
     const id = result.rows[0]?.id;
-    if (typeof id !== 'string')
+    if (typeof id !== 'string') {
       throw new Error(`no managed collection for ${storyId}`);
+    }
     return id;
   });
 }
@@ -442,10 +451,13 @@ export async function competingEdition(
       },
     ],
   });
-  if (prepared.kind !== 'ok') throw new Error('competing edition invalid');
+  if (prepared.kind !== 'ok') {
+    throw new Error('competing edition invalid');
+  }
   await db.transaction(async (tx) => {
     const r = await commitManagedEdition(tx, manager, prepared.prepared);
-    if ((r as { kind: string }).kind !== 'committed')
+    if ((r as { kind: string }).kind !== 'committed') {
       throw new Error(`competing edition: ${JSON.stringify(r)}`);
+    }
   });
 }

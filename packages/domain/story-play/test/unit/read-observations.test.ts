@@ -71,12 +71,13 @@ test('read, external write, then edit is stale', async () => {
   // A write racing past the check is stopped by the provider's compare-and-swap.
   assert.equal(tokenMatches(record!.modifiedAtRead, current.revision), false);
   assert.throws(() => {
-    if (!tokenMatches(record!.modifiedAtRead, current.revision))
+    if (!tokenMatches(record!.modifiedAtRead, current.revision)) {
       throw new StaleFileError(
         'chapter/one.md',
         record!.modifiedAtRead,
         new Date(current.revision),
       );
+    }
   }, StaleFileError);
 });
 
@@ -176,7 +177,8 @@ test('a bad snapshot is refused whole and changes nothing', () => {
       served(`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, 0),
     ),
   ];
-  for (const snapshot of bad)
+  for (const snapshot of bad) {
     assert.throws(() => tracker.restore(snapshot), JSON.stringify(snapshot));
+  }
   assert.deepEqual(tracker.snapshot(), [served(DOC_1, 3)]);
 });

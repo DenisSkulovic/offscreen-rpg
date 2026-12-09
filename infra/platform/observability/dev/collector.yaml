@@ -46,8 +46,9 @@ processors:
     - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
     - resource.attributes["deployment.environment.name"] != "development"
     - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-    # Two meters are admitted: Node runtime from every service and the request duration of game-api.
-    - (scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0") and scope.name != "offscreen.http"
+    # Three meters are admitted: Node runtime from every service, the request duration of
+    # game-api and the database pools of game-api and game-worker.
+    - (scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0") and scope.name != "offscreen.http" and scope.name != "offscreen.db.pool"
     - scope.name == "offscreen.http" and (resource.attributes["service.name"] != "game-api" or metric.name != "http.server.request.duration")
     - scope.name == "offscreen.http" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_HISTOGRAM or metric.aggregation_temporality != AGGREGATION_TEMPORALITY_CUMULATIVE)
     # A request duration point has a method, an outcome, a status if the headers were sent, a route
@@ -63,7 +64,7 @@ processors:
     - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and datapoint.attributes["http.route"] != nil and Len(datapoint.attributes) != 3
     - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and datapoint.attributes["http.route"] == nil and Len(datapoint.attributes) != 3
     - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and datapoint.attributes["http.route"] != nil and Len(datapoint.attributes) != 4
-    - scope.name != "offscreen.http" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
+    - scope.name != "offscreen.http" and scope.name != "offscreen.db.pool" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
     - metric.name == "nodejs.eventloop.time" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
       != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != true)
     - metric.name == "nodejs.eventloop.time" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["nodejs.eventloop.state"])
@@ -94,6 +95,20 @@ processors:
     # (`apps/api/src/bootstrap/request-metrics.ts`) and its operation child spans.
     # A span of another shape is dropped, not repaired. Type checks come first so that no
     # comparison can raise.
+    # The pool metrics of `packages/foundation/observability/src/pool-metrics.ts`. As for the
+    # request duration, a point of another shape is dropped, not stripped.
+    - scope.name == "offscreen.db.pool" and resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"
+    - scope.name == "offscreen.db.pool" and not IsMatch(metric.name, "^(db[.]client[.]connection[.]count|db[.]client[.]connection[.]limit|db[.]client[.]connection[.]pending_requests)$")
+    - scope.name == "offscreen.db.pool" and (metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != false)
+    - scope.name == "offscreen.db.pool" and metric.name == "db.client.connection.pending_requests" and metric.unit != "{request}"
+    - scope.name == "offscreen.db.pool" and metric.name != "db.client.connection.pending_requests" and metric.unit != "{connection}"
+    - scope.name == "offscreen.db.pool" and (not IsString(datapoint.attributes["db.client.connection.pool.name"]) or not IsMatch(datapoint.attributes["db.client.connection.pool.name"], "^(runtime|admin)$"))
+    - scope.name == "offscreen.db.pool" and datapoint.attributes["db.client.connection.pool.name"] == "admin" and resource.attributes["service.name"] != "game-api"
+    - scope.name == "offscreen.db.pool" and metric.name == "db.client.connection.count" and (Len(datapoint.attributes) != 2 or not IsString(datapoint.attributes["db.client.connection.state"]) or not IsMatch(datapoint.attributes["db.client.connection.state"], "^(idle|used)$"))
+    - scope.name == "offscreen.db.pool" and metric.name != "db.client.connection.count" and Len(datapoint.attributes) != 1
+    # A value is zero or more and bounded; NaN and infinity fail the comparison. The unused one
+    # of the two value fields reads as zero.
+    - scope.name == "offscreen.db.pool" and (datapoint.flags != 0 or not (datapoint.value_double >= 0.0 and datapoint.value_double <= 1000000.0) or datapoint.value_int < 0 or datapoint.value_int > 1000000)
     trace_conditions:
     - resource.attributes["service.name"] != "game-api"
     - resource.attributes["deployment.environment.name"] != "development"

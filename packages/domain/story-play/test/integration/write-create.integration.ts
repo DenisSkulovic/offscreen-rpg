@@ -61,12 +61,16 @@ function mountFs(
   );
   const readBase = async (tx: Tx, digest: string): Promise<string> => {
     const documentId = byDigest.get(digest);
-    if (documentId === undefined) throw new Error(`no base document ${digest}`);
+    if (documentId === undefined) {
+      throw new Error(`no base document ${digest}`);
+    }
     const r = await readDocument(tx, h.owner, {
       ref: { collectionId: h.base.collectionId, edition: h.base.edition },
       documentId,
     });
-    if (r.kind !== 'ok') throw new Error(`base read: ${r.kind}`);
+    if (r.kind !== 'ok') {
+      throw new Error(`base read: ${r.kind}`);
+    }
     return r.text;
   };
   return workingFilesystem({
@@ -97,8 +101,9 @@ async function boundWriteFile(h: WorkingHarness) {
     resolve: async (path) => {
       const mount = splitMountPath(path);
       const rest = mount === undefined ? undefined : toWorkingPath(mount.rest);
-      if (mount === undefined || rest === undefined || rest === '')
+      if (mount === undefined || rest === undefined || rest === '') {
         return undefined;
+      }
       const docs = await h.fx.runtime.transaction(async (tx) => {
         await readFence(tx);
         return effectiveDocuments(tx, h.setId, mount.area, { path: rest });
@@ -132,7 +137,9 @@ async function boundWriteFile(h: WorkingHarness) {
       }),
   });
   const write = bindings.find((b) => b.name === 'write_file');
-  if (write === undefined) throw new Error('write_file binding missing');
+  if (write === undefined) {
+    throw new Error('write_file binding missing');
+  }
   return write;
 }
 

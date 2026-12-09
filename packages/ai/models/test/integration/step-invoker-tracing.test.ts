@@ -188,7 +188,9 @@ function syntheticModel(parts: LanguageModelV4StreamPart[]) {
       return {
         stream: new ReadableStream<LanguageModelV4StreamPart>({
           start(controller) {
-            for (const part of parts) controller.enqueue(part);
+            for (const part of parts) {
+              controller.enqueue(part);
+            }
             controller.close();
           },
         }),
@@ -208,7 +210,9 @@ function dropReasoningMiddleware(): LanguageModelV4Middleware {
         LanguageModelV4StreamPart
       >({
         transform(part, controller) {
-          if (part.type.startsWith('reasoning-')) return;
+          if (part.type.startsWith('reasoning-')) {
+            return;
+          }
           controller.enqueue(part);
         },
       });
@@ -406,7 +410,9 @@ test('filtered output matches unfiltered on answer text, tool calls and usage on
   );
   assert.equal(filtered.kind, 'ok');
   assert.equal(unfiltered.kind, 'ok');
-  if (filtered.kind !== 'ok' || unfiltered.kind !== 'ok') return;
+  if (filtered.kind !== 'ok' || unfiltered.kind !== 'ok') {
+    return;
+  }
   assert.equal(
     filtered.content
       .filter((part) => part.type === 'text')

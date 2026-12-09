@@ -450,14 +450,16 @@ test('retry concurrent with Stories removeMember or setCapabilities completes or
     const before = await count('usage_operation');
     const results = await bounded(Promise.allSettled([retry.send(), mutate()]));
     for (const r of results) {
-      if (r.status === 'rejected')
+      if (r.status === 'rejected') {
         assert.fail(
           `unexpected rejection (code ${(r.reason as { code?: string }).code}): ${String(r.reason)}`,
         );
+      }
     }
     const ra = (results[0] as PromiseFulfilledResult<{ status: string }>).value;
-    if (ra.status !== 'admitted')
+    if (ra.status !== 'admitted') {
       assert.deepEqual(ra, refused('not_available'), h.errors.join());
+    }
     const added = ra.status === 'admitted' ? 1 : 0;
     assert.equal(
       await count('story_play_attempt', 'admission_id = $1', [s.admissionId]),
@@ -555,7 +557,7 @@ test('CHECK refusals by raw insert: each purpose takes only its own base, policy
     [{ ...continuation, chosen: -1 }, 'chosen_option'],
     [{ purpose: 'epilogue', base: 1, baseKind: null }, 'purpose'],
   ];
-  for (const [values, check] of refusals)
+  for (const [values, check] of refusals) {
     await assert.rejects(
       insert(values),
       (e: { code?: string; constraint?: string }) =>
@@ -563,6 +565,7 @@ test('CHECK refusals by raw insert: each purpose takes only its own base, policy
         e.constraint === `story_play_admission_${check}_check`,
       `${check}: ${JSON.stringify(values)}`,
     );
+  }
   // Controls: an initialization may carry a block, and a continuation on a passage is accepted.
   await admin.query(
     "update story_play_admission set opening_block = 'consent_expired' where id = $1",

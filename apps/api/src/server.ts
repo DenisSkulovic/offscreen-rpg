@@ -1,4 +1,5 @@
 import { createLogger } from '@offscreen/observability';
+import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import type { OpenLocalAdmin } from './bootstrap/local-admin.js';
 import type { LocalAdmin } from './modules/admin/admin.module.js';
@@ -25,8 +26,11 @@ export async function run(
     const httpsOptions = readHostTlsOptions(process.env);
     const authConfig = readAuthConfig(process.env);
     story = await createStoryRuntime(process.env, logger);
-    database = createDatabase(readDatabaseConfig(process.env), () =>
-      logger.error('database connection error outside a request'),
+    database = withPoolMetrics(
+      createDatabase(readDatabaseConfig(process.env), () =>
+        logger.error('database connection error outside a request'),
+      ),
+      'runtime',
     );
     admin = await openLocalAdmin?.({
       env: process.env,

@@ -94,16 +94,21 @@ function intercepted(options: {
   const wrap = (tx: Tx): Tx =>
     new Proxy(tx, {
       get(target, property) {
-        if (property === 'execute')
+        if (property === 'execute') {
           return async (query: ReturnType<typeof sql>) => {
             const { sql: text, params } = dialect.sqlToQuery(query);
-            if (options.skip(text, params)) return { rows: [] };
+            if (options.skip(text, params)) {
+              return { rows: [] };
+            }
             if (options.meet(text)) {
-              if (++arrived === 2) release();
+              if (++arrived === 2) {
+                release();
+              }
               await bounded(both, 10_000);
             }
             return target.execute(query);
           };
+        }
         const value = Reflect.get(target, property, target) as unknown;
         return typeof value === 'function' ? value.bind(target) : value;
       },
@@ -210,12 +215,13 @@ test('the same key with another intent, policy or consent is another command', a
     { selection },
     { openingPolicy: 'hold' },
     { quoteToken: consent },
-  ])
+  ]) {
     assert.deepEqual(
       await writesNothing(() => h.launch(p, q, permitted, request)),
       conflict,
       JSON.stringify(Object.keys(request)),
     );
+  }
   // The identical command still replays the first receipt.
   assert.equal(
     (await writesNothing(() => h.launch(p, q, permitted))).status,
@@ -241,8 +247,9 @@ test('erasing a command premise digest leaves the command receipt replay equal',
       [first.storyId],
     );
   const receiptBefore = await receipt();
-  for (const body of bodies)
+  for (const body of bodies) {
     await eraseContent(h.fx.runtime, first.storyId, body.digest);
+  }
   const [gone] = await h.rows<{ n: number }>(
     'select count(*)::int as n from story_play_content where story_id = $1 and erased_at is not null',
     [first.storyId],
@@ -312,8 +319,9 @@ test('another actor, launch id, selection or caps are refused', async () => {
       h.launch(p, q, {}, { selection: { ...q.selection, premise: 'Else.' } }),
     caps: () => h.launch(p, q, { policy: caps }),
   };
-  for (const [name, run] of Object.entries(cases))
+  for (const [name, run] of Object.entries(cases)) {
     assert.deepEqual(await writesNothing(run), invalid, name);
+  }
 });
 
 test('a previous key verifies while it is in the ring', async () => {
@@ -506,7 +514,9 @@ async function pausedLaunch(who: Player) {
 
 async function waitForWaiter(): Promise<void> {
   for (let i = 0; i < 100; i += 1) {
-    if ((await commandLocks()).waiting > 0) return;
+    if ((await commandLocks()).waiting > 0) {
+      return;
+    }
     await new Promise((r) => setTimeout(r, 15));
   }
   assert.fail('the status read never waited on the command-key lock');
@@ -534,7 +544,7 @@ test('while the quote lives the status read takes no advisory lock', async () =>
   }
 });
 
-for (const commit of [true, false])
+for (const commit of [true, false]) {
   test(`an expired status read waits for a T0 that ${commit ? 'commits' : 'rolls back'}`, async () => {
     const p = await h.player();
     const { q, t0, release } = await pausedLaunch(p);
@@ -567,6 +577,7 @@ for (const commit of [true, false])
       );
     }
   });
+}
 
 test('a status read that waits over two seconds for the lock stays unknown', async () => {
   const p = await h.player();
