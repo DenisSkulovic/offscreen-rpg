@@ -12,7 +12,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { StarterReleaseError, readStarterRelease } from '../dist/index.js';
+import {
+  StarterReleaseError,
+  maximumStarterBodyBytes,
+  readStarterRelease,
+} from '../dist/index.js';
 
 const fixture = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -152,5 +156,21 @@ test('a symlinked body is refused', async () => {
     await unlink(join(root, bodyPath));
     await symlink(target, join(root, bodyPath));
     await assert.rejects(readStarterRelease(root), /symbolic link/);
+  });
+});
+
+test('unreadable descriptors and an oversized body are refused', async () => {
+  for (const bytes of [Buffer.from([0xff, 0xfe]), Buffer.from('{')]) {
+    await withCopy(async (root) => {
+      await writeFile(join(root, 'releases.json'), bytes);
+      await assert.rejects(readStarterRelease(root), /releases\.json is not/);
+    });
+  }
+  await withCopy(async (root) => {
+    await writeFile(
+      join(root, bodyPath),
+      Buffer.alloc(maximumStarterBodyBytes + 1, 0x61),
+    );
+    await assert.rejects(readStarterRelease(root), /exceeds byte limit/);
   });
 });

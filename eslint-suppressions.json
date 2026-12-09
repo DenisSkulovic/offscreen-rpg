@@ -417,11 +417,6 @@
       "count": 2
     }
   },
-  "packages/domain/content-packages/src/rules/import.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/domain/content-packages/src/shared/source-files.ts": {
     "complexity": {
       "count": 1
@@ -430,31 +425,7 @@
       "count": 1
     }
   },
-  "packages/domain/content-packages/src/start/import.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/content-packages/src/start/schema.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/domain/content-packages/src/starter-release/read.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/content-packages/src/world/import.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
