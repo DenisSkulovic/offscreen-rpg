@@ -89,8 +89,9 @@ test(
       assert.equal(await withRedisDeadline(client, (r) => r.get(key)), 'v');
       for (let i = 0; i < 20; i += 1) {
         await wait(250);
-        if ((await withRedisDeadline(client, (r) => r.get(key))) === null)
+        if ((await withRedisDeadline(client, (r) => r.get(key))) === null) {
           return;
+        }
       }
       assert.fail('key did not expire');
     } finally {

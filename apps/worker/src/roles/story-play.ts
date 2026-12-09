@@ -46,12 +46,13 @@ async function transportFor(config: WorkerConfig) {
     baseURL: config.providerBaseUrl,
     endpointPath: '/chat/completions',
   } as const;
-  if (config.MODELS_TRANSPORT === 'live')
+  if (config.MODELS_TRANSPORT === 'live') {
     return createTransport({
       ...bounds,
       kind: 'live',
       apiKey: config.MODELS_API_KEY!,
     });
+  }
   // The sender belongs to whoever runs the test; this host ships none.
   let loaded: { script?: ScriptedTransportConfig['script'] } = {};
   try {
@@ -61,10 +62,11 @@ async function transportFor(config: WorkerConfig) {
   } catch {
     // Refused below.
   }
-  if (typeof loaded.script !== 'function')
+  if (typeof loaded.script !== 'function') {
     throw new ConfigurationError(
       'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
     );
+  }
   return createTransport({
     ...bounds,
     kind: 'scripted',
@@ -144,7 +146,9 @@ export async function createStoryPlayRole(
   );
 
   const redisFor = (url: string | undefined) => {
-    if (url === undefined) return undefined;
+    if (url === undefined) {
+      return undefined;
+    }
     const redis = createRedisClient(url, () => void log('redis error'));
     void redis.connect().catch(() => log('redis connection error'));
     return redis;

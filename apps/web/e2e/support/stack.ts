@@ -100,7 +100,9 @@ async function retried(
     try {
       return await step();
     } catch (error) {
-      if (Date.now() > deadline) throw error;
+      if (Date.now() > deadline) {
+        throw error;
+      }
       await new Promise((done) => setTimeout(done, 1_000));
     }
   }
@@ -110,7 +112,9 @@ export async function startStack(
   pre: Preconditions,
   options: StackOptions = {},
 ): Promise<Stack> {
-  if (options.build !== false) await buildWorkspace();
+  if (options.build !== false) {
+    await buildWorkspace();
+  }
 
   const workDir = mkdtempSync(join(tmpdir(), 'offscreen-e2e-'));
   const modelLog = join(workDir, 'model.log');
@@ -157,7 +161,9 @@ export async function startStack(
 
   const get = (name: ServiceName): ManagedProcess => {
     const found = processes.get(name);
-    if (!found) throw new Error(`unknown stack process ${name}`);
+    if (!found) {
+      throw new Error(`unknown stack process ${name}`);
+    }
     return found;
   };
   const add = async (

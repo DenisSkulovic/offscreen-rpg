@@ -65,7 +65,9 @@ function nextWithin(requestContext: Context, next: () => void) {
     });
   } catch (error) {
     // A failure of the application is not ours to handle.
-    if (passedOn) throw error;
+    if (passedOn) {
+      throw error;
+    }
     next();
   }
 }
@@ -112,10 +114,14 @@ export function requestMetricsAndSpan() {
     const started = performance.now();
     const method = knownMethod(req) ?? '_OTHER';
     const traced = startRequestSpan(tracer, method);
-    if (traced) bindResponse(traced.requestContext, res);
+    if (traced) {
+      bindResponse(traced.requestContext, res);
+    }
     let recorded = false;
     const record = () => {
-      if (recorded) return;
+      if (recorded) {
+        return;
+      }
       recorded = true;
       const status = sentStatus(res);
       const route = knownRoute(req);
@@ -131,14 +137,19 @@ export function requestMetricsAndSpan() {
         // A telemetry fault never reaches the response.
       }
       try {
-        if (traced) endRequestSpan(traced.span, method, route, status, outcome);
+        if (traced) {
+          endRequestSpan(traced.span, method, route, status, outcome);
+        }
       } catch {
         // The same for the span.
       }
     };
     res.once('finish', record);
     res.once('close', record);
-    if (traced) nextWithin(traced.requestContext, next);
-    else next();
+    if (traced) {
+      nextWithin(traced.requestContext, next);
+    } else {
+      next();
+    }
   };
 }

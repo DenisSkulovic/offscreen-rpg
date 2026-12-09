@@ -30,8 +30,9 @@ test('a delayed body of an earlier selection is never shown', async ({
   const held = new Promise<void>((resolve) => (release = resolve));
   let first = true;
   await page.route(DOCUMENT, async (route) => {
-    if (route.request().url().includes('/history') || !first)
+    if (route.request().url().includes('/history') || !first) {
       return route.fallback();
+    }
     first = false;
     const response = await route.fetch();
     const body = (await response.json()) as object;
@@ -107,7 +108,9 @@ test('hostile Markdown renders as safe text without a network request', async ({
     '[outside](https://example.com/page)',
   ].join('\n\n');
   await page.route(DOCUMENT, async (route) => {
-    if (route.request().url().includes('/history')) return route.fallback();
+    if (route.request().url().includes('/history')) {
+      return route.fallback();
+    }
     const response = await route.fetch();
     const body = (await response.json()) as object;
     await route.fulfill({
@@ -117,8 +120,9 @@ test('hostile Markdown renders as safe text without a network request', async ({
   });
   const outside: string[] = [];
   context.on('request', (request) => {
-    if (new URL(request.url()).hostname !== '127.0.0.1')
+    if (new URL(request.url()).hostname !== '127.0.0.1') {
       outside.push(request.url());
+    }
   });
   await documents(page).first().click();
   await expect(viewer(page).getByText('[image: pixel]')).toBeVisible();

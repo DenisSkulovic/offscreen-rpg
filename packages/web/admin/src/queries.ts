@@ -104,6 +104,8 @@ const NOT_SAVED: Partial<Record<string, string>> = {
  * timeout, 503, refused access, unreadable success) may follow a saved change.
  */
 export function notSavedReason(error: unknown): string | undefined {
-  if (!(error instanceof ApiError)) return undefined;
+  if (!(error instanceof ApiError)) {
+    return undefined;
+  }
   return NOT_SAVED[`${error.status} ${error.code}`];
 }

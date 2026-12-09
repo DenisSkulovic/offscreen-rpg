@@ -67,7 +67,9 @@ function dropUnadmitted(
       } catch {
         // Unreadable spans are not exported.
       }
-      if (admitted) next.onEnd(span);
+      if (admitted) {
+        next.onEnd(span);
+      }
     },
     forceFlush: () => next.forceFlush(),
     shutdown: () => next.shutdown(),

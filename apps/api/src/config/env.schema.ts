@@ -216,11 +216,15 @@ export function readPreviewSubscriberUrl(
   env: Record<string, string | undefined>,
 ): string | undefined {
   const raw = env.PREVIEW_SUBSCRIBER_REDIS_URL;
-  if (raw === undefined) return undefined;
+  if (raw === undefined) {
+    return undefined;
+  }
   const refuse = (): never => {
     throw new Error('Invalid API configuration: PREVIEW_SUBSCRIBER_REDIS_URL');
   };
-  if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') return refuse();
+  if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
+    return refuse();
+  }
   let url: string;
   try {
     url = readRedisConfig({ REDIS_URL: raw })!.url;

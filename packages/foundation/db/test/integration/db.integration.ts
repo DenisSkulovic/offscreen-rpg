@@ -117,10 +117,12 @@ async function provisionExact(t: TestContext): Promise<Fixture> {
   const pw = randomBytes(8).toString('hex');
   const mine = { db: false, roles: [] as string[] };
   t.after(async () => {
-    if (mine.db)
+    if (mine.db) {
       await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
-    for (const role of mine.roles)
+    }
+    for (const role of mine.roles) {
       await admin.query(`DROP ROLE IF EXISTS ${role}`);
+    }
   });
   const ordinary =
     'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
@@ -220,10 +222,12 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  for (const db of created.dbs)
+  for (const db of created.dbs) {
     await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
-  for (const role of created.roles)
+  }
+  for (const role of created.roles) {
     await admin.query(`DROP ROLE IF EXISTS ${role}`);
+  }
   await admin.end();
 });
 
@@ -674,10 +678,14 @@ test('execution timeout cancels the statement and the connection stays usable; a
     sockets.add(client);
     sockets.add(server);
     client.on('data', (d) => {
-      if (!stalled) server.write(d);
+      if (!stalled) {
+        server.write(d);
+      }
     });
     server.on('data', (d) => {
-      if (!stalled) client.write(d);
+      if (!stalled) {
+        client.write(d);
+      }
     });
     client.on('error', () => server.destroy());
     server.on('error', () => client.destroy());
@@ -709,7 +717,9 @@ test('execution timeout cancels the statement and the connection stays usable; a
     assert.equal(database.db.$client.totalCount, 1);
   } finally {
     await database.close();
-    for (const socket of sockets) socket.destroy();
+    for (const socket of sockets) {
+      socket.destroy();
+    }
     await new Promise((r) => proxy.close(r));
   }
 });

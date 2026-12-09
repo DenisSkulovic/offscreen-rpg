@@ -67,7 +67,9 @@ test('messages reach the listener, a reconnect sends null, release is exact', as
   const release = await subscriber.subscribe('a', (m) => first.push(m));
   await subscriber.subscribe('a', (m) => second.push(m));
   assert.deepEqual(first, [], 'the initial connection is not a reconnect');
-  for (const listener of redis.channels.get('a')!) listener('1');
+  for (const listener of redis.channels.get('a')!) {
+    listener('1');
+  }
   redis.events.emit('error', new Error('drop'));
   redis.events.emit('ready');
   assert.deepEqual(first, ['1', null]);
