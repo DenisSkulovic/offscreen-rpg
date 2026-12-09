@@ -353,11 +353,7 @@ export async function sealProposal(
         join story_play_admission ad on ad.id = at.admission_id
         where ws.id = ${ctx.setId} for update of ws`);
       const set = rows[0];
-      if (
-        set === undefined ||
-        set.attempt_id !== grant.attemptId ||
-        set.status !== 'open'
-      ) {
+      if (set?.attempt_id !== grant.attemptId || set.status !== 'open') {
         throw new AuthorityDenied();
       }
       const replay = await lookupReceipt(
@@ -599,7 +595,7 @@ async function resolveRetained(
       path: logical,
     });
     // Only an exact working body is a retainable snapshot (an untouched base document is not).
-    if (doc === undefined || doc.origin !== 'working') {
+    if (doc?.origin !== 'working') {
       throw new SealRefusal('retain-not-found');
     }
     out.push({ path, digest: doc.digest, byteLength: doc.byteLength });

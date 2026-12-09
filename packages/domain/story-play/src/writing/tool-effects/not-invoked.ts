@@ -34,8 +34,7 @@ export async function recordNotInvoked(
       where id = ${input.attemptId} for no key update`);
     const attempt = rows[0];
     if (
-      attempt === undefined ||
-      attempt.executor_ref !== input.executorRef ||
+      attempt?.executor_ref !== input.executorRef ||
       (attempt.status !== 'running' && attempt.status !== 'sealed')
     ) {
       throw new AuthorityDenied();

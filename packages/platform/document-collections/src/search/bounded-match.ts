@@ -41,7 +41,7 @@ export interface BoundedMatcher {
 
 // A per-process semaphore (FIFO). Waiting is bounded by the caller's deadline and signal.
 let active = 0;
-const waiters: Array<() => void> = [];
+const waiters: (() => void)[] = [];
 
 function acquire(
   deadlineAt: number,

@@ -211,7 +211,7 @@ function matchesToolsConfig(workspace: Workspace): boolean {
         | undefined
       >
     | undefined;
-  if (actual === undefined || actual.enabled !== false) {
+  if (actual?.enabled !== false) {
     return false;
   }
   // Code-owned tools run inline and unhooked: no lifecycle hooks and no background defaults.

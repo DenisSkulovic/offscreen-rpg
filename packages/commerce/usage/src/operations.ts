@@ -530,7 +530,7 @@ async function checkAccountAndLane(
   context: LaneAdmissionContext,
 ): Promise<DenyReason | undefined> {
   const account = await findAccount(tx, accountId);
-  if (account === undefined || !account.enabled) {
+  if (!account?.enabled) {
     return 'account_unavailable';
   }
   return laneEligible(tx, laneId, context);
@@ -1273,8 +1273,7 @@ export async function inspectIn(
       : await findOperationByTask(tx, where.taskNamespace, where.taskId);
   // Missing and unauthorized are the same bounded refusal.
   if (
-    row === undefined ||
-    row.actorId !== bound.actorId ||
+    row?.actorId !== bound.actorId ||
     row.accountId !== bound.accountId ||
     row.purpose !== bound.purpose
   ) {

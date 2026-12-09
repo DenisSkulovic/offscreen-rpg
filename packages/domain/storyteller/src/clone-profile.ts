@@ -68,7 +68,7 @@ export async function cloneProfile(
       }
       if (role === null) {
         const head = await headRevision(tx, sourceProfileId);
-        if (!head || head.id !== revision.id) {
+        if (head?.id !== revision.id) {
           return {
             status: 'stale-revision',
             headRevisionId: head?.id ?? revision.id,

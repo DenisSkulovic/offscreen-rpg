@@ -792,7 +792,7 @@ export async function executeAdminCommand(
 
       case 'reconcile_attempt': {
         const context = await loadAttemptContext(tx, cmd.attemptId);
-        if (context === undefined || context.lane.id !== cmd.laneId) {
+        if (context?.lane.id !== cmd.laneId) {
           return refuse('attempt_missing');
         }
         const { observation } = cmd;
@@ -833,7 +833,7 @@ export async function executeAdminCommand(
           return refuse('revision_mismatch');
         }
         const context = await loadAttemptContext(tx, cmd.attemptId);
-        if (context === undefined || context.lane.id !== lane.id) {
+        if (context?.lane.id !== lane.id) {
           return refuse('attempt_missing');
         }
         const [incident] = await tx
@@ -845,7 +845,7 @@ export async function executeAdminCommand(
               eq(usageObservation.attemptId, cmd.attemptId),
             ),
           );
-        if (incident === undefined || !incident.requiresHold) {
+        if (!incident?.requiresHold) {
           return refuse('incident_missing');
         }
         const reason = holdReasonOf(incident.evidence);

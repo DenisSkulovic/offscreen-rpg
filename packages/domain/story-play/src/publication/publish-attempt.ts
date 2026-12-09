@@ -85,7 +85,7 @@ export async function publishAttempt(
       select status, executor_ref, admission_id, usage_operation_id
       from story_play_attempt where id = ${input.attemptId}`);
     const row = rows[0];
-    if (row === undefined || row.executor_ref !== input.executorRef) {
+    if (row?.executor_ref !== input.executorRef) {
       throw new AuthorityDenied();
     }
     const operationId = row.usage_operation_id;

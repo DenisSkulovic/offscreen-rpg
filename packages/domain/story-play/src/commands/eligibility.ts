@@ -133,7 +133,7 @@ export function checkDecision(input: {
   readonly slotTaken: boolean;
 }): PlayRefusal | undefined {
   const { head } = input;
-  if (!head || head.id !== input.expectedPublicationId) {
+  if (head?.id !== input.expectedPublicationId) {
     return refuse('stale-head');
   }
   if (head.kind !== 'passage') {

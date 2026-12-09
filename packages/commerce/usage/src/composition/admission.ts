@@ -51,7 +51,7 @@ export async function lockActorAndPayer(
     .limit(2)
     .for('share');
   const [only] = rows;
-  if (rows.length !== 1 || only === undefined || !only.enabled) {
+  if (rows.length !== 1 || !only?.enabled) {
     return { status: 'denied', reason: 'account_unavailable' };
   }
   return { status: 'locked', accountId: only.id, revision: only.revision };
