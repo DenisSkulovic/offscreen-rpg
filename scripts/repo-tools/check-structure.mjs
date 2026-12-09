@@ -1,11 +1,15 @@
-// Structure gate. Blocks new structural lint violations, unused exports in enforced packages,
-// a growing suppression baseline and edits to the quality controls. Prints how existing
-// violations changed size in the files you touched, for review.
+// Structure gate. Fails on quality-control changes that were not authorized, new structural
+// lint violations, a growing suppression baseline and unused exports in enforced packages.
+// Prints, for review, how existing violations changed size and what is unused in the files
+// you touched in other packages.
 //
-// Usage: pnpm check:structure [--target <ref>] [--prune] [--allow-control-change]
+// Usage: pnpm check:structure [--target <ref>] [--prune] [--allow-control-change <revision>]
 //   --target                compare with the merge base of <ref> and HEAD (default origin/main)
 //   --prune                 shrink eslint-suppressions.json after fixing inherited debt
-//   --allow-control-change  only for an explicitly authorized tooling or harness Change
+//   --allow-control-change  the reviewed revision of an authorized tooling Change; controls
+//                           must be exactly as they are there
+// The locked join runs the target's copy of this script, not the candidate's:
+//   git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
@@ -31,75 +35,107 @@ const KNIP_ENFORCED = [
   'packages/web/admin',
   'packages/web/authn',
 ];
+const KNIP = ['exec', 'knip', '--production', '--include-entry-exports'];
 
 const args = process.argv.slice(2);
 const option = (name) =>
   args.includes(name) ? (args[args.indexOf(name) + 1] ?? '') : undefined;
 const target = option('--target') ?? 'origin/main';
-const allowControlChange = args.includes('--allow-control-change');
+const authorized = option('--allow-control-change');
 
 const git = (...a) =>
-  execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 << 20 }).trim();
+  execFileSync('git', a, {
+    encoding: 'utf8',
+    maxBuffer: 64 << 20,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  }).trim();
+const lines = (text) => text.split('\n').filter(Boolean);
 const run = (cmd, a) => spawnSync(cmd, a, { stdio: 'inherit' }).status;
-const atBase = (path) => {
+const fail = (problems) => {
+  console.error(
+    `\ncheck:structure FAILED against ${target} (${base.slice(0, 9)}):\n- ${problems.join('\n- ')}`,
+  );
+  process.exit(1);
+};
+// A file at a revision, or in the working tree when no revision is given.
+const read = (revision, path) => {
   try {
-    return git('show', `${base}:${path}`);
+    return revision
+      ? git('show', `${revision}:${path}`)
+      : readFileSync(path, 'utf8');
   } catch {
     return undefined;
   }
 };
-const changedSince = (...paths) =>
-  [
-    ...git('diff', '--name-only', base, '--', ...paths).split('\n'),
-    ...git('ls-files', '--others', '--exclude-standard', '--', ...paths).split(
-      '\n',
-    ),
-  ].filter(Boolean);
 
 process.chdir(git('rev-parse', '--show-toplevel'));
 const base = git('merge-base', target, 'HEAD');
-const failures = [];
+const changedSince = (revision, ...paths) => [
+  ...lines(git('diff', '--name-only', revision, '--', ...paths)),
+  ...lines(git('ls-files', '--others', '--exclude-standard', '--', ...paths)),
+];
 
-// 1. Quality controls: unchanged, or changed only by an authorized tooling Change.
-const controlled = (pkg) =>
-  JSON.stringify([
-    pkg.scripts?.['check:structure'],
-    pkg.devDependencies?.eslint,
-    pkg.devDependencies?.knip,
-    pkg.devDependencies?.['typescript-eslint'],
-  ]);
-const controlChanges = changedSince(...CONTROL_FILES);
-const basePackage = atBase('package.json');
+// 1. Quality controls. Without authorization they must match the base. With it, they must
+// match the reviewed revision exactly, so later commits cannot reuse the authorization.
+const ancestor = (a, b) =>
+  spawnSync('git', ['merge-base', '--is-ancestor', a, b]).status === 0;
 if (
-  basePackage &&
-  controlled(JSON.parse(basePackage)) !==
-    controlled(JSON.parse(readFileSync('package.json', 'utf8')))
+  authorized !== undefined &&
+  !(ancestor(base, authorized) && ancestor(authorized, 'HEAD'))
 )
+  fail([
+    `--allow-control-change ${authorized} is not a revision between ${target} and HEAD.`,
+  ]);
+const reference = authorized ? git('rev-parse', authorized) : base;
+// The gate command, and how the lockfile resolves the tools it runs (version, peers, patches,
+// overrides). Unrelated dependency edits do not touch these lines.
+const settings = (revision) => {
+  const lock = read(revision, 'pnpm-lock.yaml') ?? '';
+  const root = /\n {2}\.:\n([\s\S]*?)(\n {2}\S|$)/.exec(lock)?.[1] ?? '';
+  return JSON.stringify([
+    JSON.parse(read(revision, 'package.json') ?? '{}').scripts?.[
+      'check:structure'
+    ],
+    root.match(/^ {6}(eslint|knip|typescript-eslint):\n.*\n.*$/gm),
+    lines(lock.slice(0, lock.indexOf('\nimporters:'))).filter((l) =>
+      /eslint|knip/.test(l),
+    ),
+  ]);
+};
+const controlChanges = changedSince(reference, ...CONTROL_FILES);
+if (settings(reference) !== settings())
   controlChanges.push(
-    'package.json (check:structure script or eslint/knip/typescript-eslint version)',
+    'package.json check:structure script or pnpm-lock.yaml tool resolution',
   );
-const baseSuppressions = JSON.parse(atBase(SUPPRESSIONS) ?? '{}');
-const suppressions = JSON.parse(readFileSync(SUPPRESSIONS, 'utf8'));
-const grown = Object.entries(suppressions).flatMap(([file, rules]) =>
+const suppressionsAt = (revision) =>
+  JSON.parse(read(revision, SUPPRESSIONS) ?? '{}');
+const allowed = suppressionsAt(reference);
+const grown = Object.entries(suppressionsAt()).flatMap(([file, rules]) =>
   Object.entries(rules)
-    .filter(
-      ([rule, { count }]) =>
-        count > (baseSuppressions[file]?.[rule]?.count ?? 0),
-    )
+    .filter(([rule, { count }]) => count > (allowed[file]?.[rule]?.count ?? 0))
     .map(([rule]) => `${file} ${rule}`),
 );
 if (grown.length)
   controlChanges.push(
     `${SUPPRESSIONS} grew for ${grown.length} file/rule pairs, e.g. ${grown.slice(0, 3).join(', ')}`,
   );
-if (controlChanges.length && !allowControlChange)
-  failures.push(
-    `Quality controls changed (needs an authorized tooling Change):\n  ${controlChanges.join('\n  ')}`,
+// Fail before --prune can write anything.
+if (controlChanges.length)
+  fail([
+    `Quality controls changed ${authorized ? `after the authorized revision ${authorized}` : 'without an authorized tooling Change'}:\n  ${controlChanges.join('\n  ')}`,
+  ]);
+if (authorized)
+  console.log(
+    `Authorized control changes up to ${authorized}:\n  ${[
+      ...changedSince(base, ...CONTROL_FILES),
+      ...(settings(base) === settings()
+        ? []
+        : ['gate command or tool resolution']),
+    ].join('\n  ')}`,
   );
-else if (controlChanges.length)
-  console.log(`Authorized control changes:\n  ${controlChanges.join('\n  ')}`);
 
 // 2. Structural lint against the baseline: no new violations, no more per file and rule.
+const failures = [];
 const eslintArgs = [
   'exec',
   'eslint',
@@ -109,11 +145,10 @@ const eslintArgs = [
   '--quiet',
   ...SOURCE_GLOBS,
 ];
-const readSuppressions = () => JSON.parse(readFileSync(SUPPRESSIONS, 'utf8'));
 if (args.includes('--prune')) {
   run('pnpm', [...eslintArgs, '--prune-suppressions']);
   // ESLint only prunes files it lints, so drop entries for deleted files here.
-  const kept = Object.entries(readSuppressions()).filter(([file]) =>
+  const kept = Object.entries(suppressionsAt()).filter(([file]) =>
     existsSync(file),
   );
   writeFileSync(
@@ -122,10 +157,10 @@ if (args.includes('--prune')) {
   );
 }
 const lint = run('pnpm', eslintArgs);
-const stale = Object.keys(readSuppressions()).filter(
-  (file) => !existsSync(file),
-);
-if (lint === 2 || stale.length)
+if (
+  lint === 2 ||
+  Object.keys(suppressionsAt()).some((file) => !existsSync(file))
+)
   failures.push(
     'Inherited debt was fixed; run `pnpm check:structure --prune` to shrink the baseline.',
   );
@@ -134,38 +169,66 @@ else if (lint !== 0)
     'New structural violations (listed above). Fix the code; never edit controls to pass.',
   );
 
-// 3. Unused production exports in enforced packages.
-const knip = [
-  'exec',
-  'knip',
-  '--production',
-  '--include-entry-exports',
-  '--no-progress',
-];
-if (run('pnpm', [...knip, ...KNIP_ENFORCED.flatMap((p) => ['-W', p])]) !== 0)
+// 3. Unused production exports: blocking in enforced packages.
+if (
+  run('pnpm', [
+    ...KNIP,
+    '--no-progress',
+    ...KNIP_ENFORCED.flatMap((p) => ['-W', p]),
+  ]) !== 0
+)
   failures.push(
     'Unused production exports in an enforced package (listed above).',
   );
 
-// 4. For review: how existing violations in changed files changed size (not blocking).
+// 4. For review, not blocking.
+const changed = changedSince(base);
+// Unused exports and files in the files this Change touched in other packages.
+const touched = [
+  ...new Set(
+    changed.map((f) => /^(apps\/[^/]+|packages\/[^/]+\/[^/]+)\//.exec(f)?.[1]),
+  ),
+].filter(
+  (w) => w && !KNIP_ENFORCED.includes(w) && existsSync(`${w}/package.json`),
+);
+if (touched.length) {
+  const report = JSON.parse(
+    execFileSync(
+      'pnpm',
+      [
+        ...KNIP,
+        '--no-exit-code',
+        '--reporter',
+        'json',
+        ...touched.flatMap((w) => ['-W', w]),
+      ],
+      {
+        encoding: 'utf8',
+        maxBuffer: 64 << 20,
+      },
+    ),
+  );
+  for (const issue of report.issues.filter((i) => changed.includes(i.file))) {
+    const found = Object.entries(issue).flatMap(([kind, items]) =>
+      Array.isArray(items) ? items.map((item) => `${kind}: ${item.name}`) : [],
+    );
+    if (found.length)
+      console.log(
+        `Unused in ${issue.file} (not blocking):\n  ${found.join('\n  ')}`,
+      );
+  }
+}
+// How existing violations in changed files changed size, including growth the count misses.
 const eslint = new ESLint({ overrideConfigFile: CONFIG });
 const shape = (m) => `${m.ruleId}: ${m.message.replace(/\d+/g, '#')}`;
 const messages = (results) =>
   results.flatMap((r) => r.messages.filter((m) => m.ruleId));
-for (const file of git(
-  'diff',
-  '--name-only',
-  '--diff-filter=M',
-  base,
-  '--',
-  '*.ts',
-  '*.tsx',
-)
-  .split('\n')
-  .filter(Boolean)) {
+for (const file of lines(
+  git('diff', '--name-only', '--diff-filter=M', base, '--', '*.ts', '*.tsx'),
+)) {
   if (!(await eslint.calculateConfigForFile(file))) continue;
   const before = messages(
-    await eslint.lintText(atBase(file) ?? '', { filePath: file }),
+    await eslint.lintText(read(base, file) ?? '', { filePath: file }),
   );
   const after = messages(await eslint.lintFiles([file]));
   const unmatched = [...before];
@@ -180,12 +243,7 @@ for (const file of git(
     console.log(`Structure changed in ${file}:\n${report.join('\n')}`);
 }
 
-if (failures.length) {
-  console.error(
-    `\ncheck:structure FAILED against ${target} (${base.slice(0, 9)}):\n- ${failures.join('\n- ')}`,
-  );
-  process.exit(1);
-}
+if (failures.length) fail(failures);
 console.log(
   `\ncheck:structure passed against ${target} (${base.slice(0, 9)}).`,
 );
