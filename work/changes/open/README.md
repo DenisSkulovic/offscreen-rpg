@@ -64,7 +64,9 @@
 
 **DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-4 batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-2/CHANGE.md), owner source join 2026-12-09; accepted candidate `48ff4a2b8`; joined `main` at `f13bcb9f2`. Mandatory curly in `packages/ai/models/`, `packages/ai/agents/` (**34** files, **578** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS. Batch 3 (`packages/commerce/`, `packages/platform/`) not started.
+**DEV-07C-4 batch 3:** [compact Change](monorepo-engineering/dev-07c-4-eslint-mandatory-braces-batch-3/CHANGE.md), on `change/DEV-07C-4-eslint-mandatory-braces`; mandatory curly in `packages/commerce/` and `packages/platform/`; inventory **681** `curly` in **78** files; scoped quality `curly` **0**; root standard ESLint **84** errors / **5** warnings / **0** fatal unchanged; Commerce and Platform typecheck and unit tests PASS; `pnpm lint:web` PASS. Awaiting ChatGPT review (not joined to `main`).
+
+**DEV-07C-4 batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-2/CHANGE.md), owner source join 2026-12-09; accepted candidate `48ff4a2b8`; joined `main` at `f13bcb9f2`. Mandatory curly in `packages/ai/models/`, `packages/ai/agents/` (**34** files, **578** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
 **DEV-07C-4 batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-1/CHANGE.md), owner source join 2026-12-09; accepted candidate `3960644e8`; joined `main` at `15376e99b`. Mandatory curly in `apps/`, `packages/foundation/`, `packages/web/` (**84** files, **235** fixes); scoped quality `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
