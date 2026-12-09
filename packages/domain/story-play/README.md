@@ -30,6 +30,11 @@ code, so open `attemptWorkflow` executions must be drained before it is activate
   withdrawal.
 - **Unbound attempts.** Ending an attempt that never bound, with a fenced no-effect proof, is
   not built.
+- **Database operating preconditions (owner: database).** Conclusive launch non-admission
+  ([CONVERGENCE §2.2](../../../work/designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0))
+  depends on a single fenced writable primary, acknowledged durable commits and a primary clock
+  that never steps back. The database owner must state these canonically; their implementation
+  and qualification are outside Story Play.
 
 ## From a player's request to a published passage
 
