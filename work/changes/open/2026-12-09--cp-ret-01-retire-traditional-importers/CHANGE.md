@@ -79,7 +79,7 @@ About 1,600 lines removed: roughly 1,060 source lines (987 in the deleted files,
 
 ## Construction receipt (2026-12-09)
 
-Source commit `16b5fff28`, refreshed with `main` `373a7b5cf`. Reachability rechecked at `main` `4af8e6438`: no removed symbol or path is imported outside the package (two data-field hits, `startPackageId` in a fixture and `startPackage` in a trace script, are not imports).
+Source commit `6a26f8e03`, refreshed with `main` `373a7b5cf`. Reachability rechecked at `main` `4af8e6438`: no removed symbol or path is imported outside the package (two data-field hits, `startPackageId` in a fixture and `startPackage` in a trace script, are not imports).
 
 | Gate                | Result                                                                                                                                                                                                                                                                                                         |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
