@@ -121,18 +121,26 @@ export function positiveTerms(query: string): string[] {
       continue;
     }
     const negated = query[index] === '-';
-    if (negated) index += 1;
+    if (negated) {
+      index += 1;
+    }
     if (query[index] === '"') {
       const close = query.indexOf('"', index + 1);
       const end = close === -1 ? query.length : close;
-      if (!negated) terms.push(...words(query.slice(index + 1, end)));
+      if (!negated) {
+        terms.push(...words(query.slice(index + 1, end)));
+      }
       index = end + 1;
       continue;
     }
     let end = index;
-    while (end < query.length && !/\s/u.test(query[end] as string)) end += 1;
+    while (end < query.length && !/\s/u.test(query[end] as string)) {
+      end += 1;
+    }
     const token = query.slice(index, end);
-    if (!negated && token.toLowerCase() !== 'or') terms.push(...words(token));
+    if (!negated && token.toLowerCase() !== 'or') {
+      terms.push(...words(token));
+    }
     index = end;
   }
   return terms;
@@ -143,14 +151,18 @@ export function validateQuery(
   query: string,
   mode: SearchMode,
 ): InvalidQuery | undefined {
-  if (typeof query !== 'string' || query.trim() === '')
+  if (typeof query !== 'string' || query.trim() === '') {
     return { kind: 'invalid-query', reason: 'empty' };
-  if (query.length > MAX_QUERY_LENGTH)
+  }
+  if (query.length > MAX_QUERY_LENGTH) {
     return { kind: 'invalid-query', reason: 'too-long' };
-  if (query.includes('\0') || !query.isWellFormed())
+  }
+  if (query.includes('\0') || !query.isWellFormed()) {
     return { kind: 'invalid-query', reason: 'nul' };
-  if (mode === 'content' && positiveTerms(query).length === 0)
+  }
+  if (mode === 'content' && positiveTerms(query).length === 0) {
     return { kind: 'invalid-query', reason: 'no-positive-terms' };
+  }
   return undefined;
 }
 
@@ -193,7 +205,9 @@ export function encodeCursor(binding: string, key: CursorKey): string {
     p: key.path,
     d: key.documentId,
   };
-  if (key.score !== undefined) payload['s'] = key.score;
+  if (key.score !== undefined) {
+    payload['s'] = key.score;
+  }
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
 
@@ -208,27 +222,40 @@ export function decodeCursor(
     cursor.length === 0 ||
     cursor.length > MAX_CURSOR_LENGTH ||
     !/^[A-Za-z0-9_-]+$/.test(cursor)
-  )
+  ) {
     return undefined;
+  }
   let value: unknown;
   try {
     value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
   } catch {
     return undefined;
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
+  }
   const { h, p, d, s, ...rest } = value as Record<string, unknown>;
-  if (Object.keys(rest).length > 0) return undefined;
-  if (h !== binding) return undefined;
-  if (typeof p !== 'string' || p.length === 0 || p.length > 320)
+  if (Object.keys(rest).length > 0) {
     return undefined;
-  if (typeof d !== 'string' || !UUID.test(d)) return undefined;
+  }
+  if (h !== binding) {
+    return undefined;
+  }
+  if (typeof p !== 'string' || p.length === 0 || p.length > 320) {
+    return undefined;
+  }
+  if (typeof d !== 'string' || !UUID.test(d)) {
+    return undefined;
+  }
   if (mode === 'content') {
-    if (typeof s !== 'string' || !SCORE_TEXT.test(s)) return undefined;
+    if (typeof s !== 'string' || !SCORE_TEXT.test(s)) {
+      return undefined;
+    }
     return { score: s, path: p, documentId: d };
   }
-  if (s !== undefined) return undefined;
+  if (s !== undefined) {
+    return undefined;
+  }
   return { path: p, documentId: d };
 }
 
@@ -390,7 +417,9 @@ const isStatementTimeout = (error: unknown): boolean => {
     e && depth < 5;
     depth++
   ) {
-    if (e.code === QUERY_CANCELED) return true;
+    if (e.code === QUERY_CANCELED) {
+      return true;
+    }
     e = e.cause as typeof e;
   }
   return false;
@@ -403,7 +432,9 @@ export function localizeLine(
   linesBefore: number,
 ): number | null {
   const [term] = positiveTerms(query);
-  if (term === undefined || chunkText === null) return null;
+  if (term === undefined || chunkText === null) {
+    return null;
+  }
   const found = extractLines(chunkText, new RegExp(escapeRegExp(term), 'i'), {
     maxCountPerFile: 1,
   }).matches[0];
@@ -469,7 +500,9 @@ async function searchOnDemand(
 
   const texts = new Map<string, string>();
   for (let from = 0; from < prefix.length;) {
-    if (performance.now() >= deadline) return none;
+    if (performance.now() >= deadline) {
+      return none;
+    }
     const digests: string[] = [];
     let bytes = 0;
     for (
@@ -479,7 +512,9 @@ async function searchOnDemand(
     ) {
       const row = prefix[from]!;
       const size = Number(row.byte_length);
-      if (digests.length > 0 && bytes + size > DECODE_BATCH_BYTES) break;
+      if (digests.length > 0 && bytes + size > DECODE_BATCH_BYTES) {
+        break;
+      }
       digests.push(row.digest);
       bytes += size;
     }
@@ -487,11 +522,14 @@ async function searchOnDemand(
       tx,
       scope.collectionId,
       digests,
-    ))
+    )) {
       texts.set(digest, text);
+    }
   }
   const remaining = deadline - performance.now();
-  if (remaining <= 0) return none;
+  if (remaining <= 0) {
+    return none;
+  }
   await setStatementTimeout(tx, remaining);
 
   const bodies = prefix.map((row) => ({
@@ -499,8 +537,9 @@ async function searchOnDemand(
     text: texts.get(row.digest) ?? '',
   }));
   const ranked = await rankWorkingBodies(tx, bodies, input.query);
-  if (ranked.kind !== 'ok')
+  if (ranked.kind !== 'ok') {
     throw new Error(`on-demand ranking refused: ${ranked.kind}`);
+  }
   const byId = new Map(prefix.map((row) => [row.document_id, row]));
   const afterScore =
     after?.score === undefined ? undefined : Number(after.score);
@@ -570,16 +609,21 @@ function planSearch(
   | { readonly plan: SearchPlan }
   | { readonly refused: InvalidQuery | InvalidCursor } {
   const invalid = validateQuery(input.query, input.mode);
-  if (invalid !== undefined) return { refused: invalid };
+  if (invalid !== undefined) {
+    return { refused: invalid };
+  }
   const normalized = normalizeMaskedIds(input.maskedDocumentIds);
-  if (!normalized.ok)
+  if (!normalized.ok) {
     return { refused: { kind: 'invalid-query', reason: normalized.reason } };
+  }
   const limit = Math.min(Math.max(Math.floor(input.limit) || 1, 1), MAX_PAGE);
   const binding = cursorBinding(scope, input.mode, input.query);
   let after: CursorKey | undefined;
   if (input.cursor !== undefined) {
     after = decodeCursor(input.cursor, binding, input.mode);
-    if (after === undefined) return { refused: { kind: 'invalid-cursor' } };
+    if (after === undefined) {
+      return { refused: { kind: 'invalid-cursor' } };
+    }
   }
   const timeoutMs = Math.max(
     1,
@@ -595,7 +639,9 @@ async function rankInSnapshot(
   { masked, limit, binding, after, timeoutMs }: SearchPlan,
   startedAt: number,
 ): Promise<SearchResult> {
-  if (!(await editionExists(tx, scope))) return NOT_AVAILABLE;
+  if (!(await editionExists(tx, scope))) {
+    return NOT_AVAILABLE;
+  }
   const indexed =
     input.mode === 'metadata' || (await isIndexedEdition(tx, scope));
   await setStatementTimeout(tx, timeoutMs);
@@ -659,8 +705,9 @@ async function rankInSnapshot(
       }));
     }
   } catch (error) {
-    if (isStatementTimeout(error))
+    if (isStatementTimeout(error)) {
       return { kind: 'ok', items: [], incomplete: true };
+    }
     throw error;
   }
   const page = items.slice(0, limit);
@@ -686,7 +733,9 @@ export async function searchDocumentsAt(
 ): Promise<SearchResult> {
   const startedAt = performance.now();
   const planned = planSearch(scope, input);
-  if ('refused' in planned) return planned.refused;
+  if ('refused' in planned) {
+    return planned.refused;
+  }
   const { rows } = await tx.execute<{ level: string }>(
     sql`select current_setting('transaction_isolation') as level`,
   );
@@ -704,7 +753,9 @@ export async function searchDocuments(
   input: SearchInput,
 ): Promise<SearchResult> {
   const planned = planSearch(scope, input);
-  if ('refused' in planned) return planned.refused;
+  if ('refused' in planned) {
+    return planned.refused;
+  }
 
   const startedAt = performance.now();
   const run = (): Promise<SearchResult> =>
@@ -751,28 +802,35 @@ export function workingChunkRows(
 ):
   | { rows: { id: string; ord: number; chunk: string }[] }
   | Extract<RankWorkingResult, { kind: 'invalid-bodies' }> {
-  if (bodies.length > MAX_WORKING_BODIES)
+  if (bodies.length > MAX_WORKING_BODIES) {
     return { kind: 'invalid-bodies', reason: 'too-many' };
+  }
   const seen = new Set<string>();
   const rows: { id: string; ord: number; chunk: string }[] = [];
   let total = 0;
   for (const body of bodies) {
-    if (seen.has(body.id))
+    if (seen.has(body.id)) {
       return { kind: 'invalid-bodies', reason: 'duplicate-id' };
+    }
     seen.add(body.id);
     // Bound on UTF-16 length first so an absurd string is never hashed or split.
-    if (body.text.length > MAX_BODY_BYTES)
+    if (body.text.length > MAX_BODY_BYTES) {
       return { kind: 'invalid-bodies', reason: 'too-large' };
+    }
     const bytes = Buffer.byteLength(body.text, 'utf8');
-    if (bytes > MAX_BODY_BYTES)
+    if (bytes > MAX_BODY_BYTES) {
       return { kind: 'invalid-bodies', reason: 'too-large' };
+    }
     total += bytes;
-    if (total > MAX_WORKING_TOTAL_BYTES)
+    if (total > MAX_WORKING_TOTAL_BYTES) {
       return { kind: 'invalid-bodies', reason: 'total-too-large' };
-    if (!body.text.isWellFormed())
+    }
+    if (!body.text.isWellFormed()) {
       return { kind: 'invalid-bodies', reason: 'ill-formed' };
-    if (body.text.includes('\0'))
+    }
+    if (body.text.includes('\0')) {
       return { kind: 'invalid-bodies', reason: 'nul' };
+    }
     const chunks = chunkTexts(body.text, chunkBounds(body.text));
     chunks.forEach((chunk, ord) => rows.push({ id: body.id, ord, chunk }));
   }
@@ -805,10 +863,16 @@ export async function rankWorkingBodies(
   query: string,
 ): Promise<RankWorkingResult> {
   const invalid = validateQuery(query, 'content');
-  if (invalid !== undefined) return invalid;
+  if (invalid !== undefined) {
+    return invalid;
+  }
   const prepared = workingChunkRows(bodies);
-  if ('kind' in prepared) return prepared;
-  if (prepared.rows.length === 0) return { kind: 'ok', ranked: [] };
+  if ('kind' in prepared) {
+    return prepared;
+  }
+  if (prepared.rows.length === 0) {
+    return { kind: 'ok', ranked: [] };
+  }
   const { rows } = await tx.execute<{
     id: string;
     score: string;

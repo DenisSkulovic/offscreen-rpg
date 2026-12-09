@@ -46,8 +46,9 @@ function prose(random: () => number, bytes: number): string {
   while (size < bytes) {
     const n = 6 + Math.floor(random() * 10);
     const words: string[] = [];
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n; i++) {
       words.push(VOCAB[Math.floor(random() ** 2 * VOCAB.length)] as string);
+    }
     const line = words.join(' ') + (random() < 0.15 ? '\n' : '');
     lines.push(line);
     size += line.length + 1;
@@ -260,7 +261,9 @@ perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
           await db.execute(sql`select 1`);
           break;
         } catch (error) {
-          if (attempt > 60) throw error;
+          if (attempt > 60) {
+            throw error;
+          }
           await new Promise((r) => setTimeout(r, 1000));
         }
       }
@@ -273,8 +276,12 @@ perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
   const warm: Record<string, number[]> = { search: [], grep: [] };
   for (let pass = 0; pass < 20; pass++) {
     for (const set of sets) {
-      for (const q of set.searches) warm.search!.push(await run('search', q));
-      for (const q of set.greps) warm.grep!.push(await run('grep', q));
+      for (const q of set.searches) {
+        warm.search!.push(await run('search', q));
+      }
+      for (const q of set.greps) {
+        warm.grep!.push(await run('grep', q));
+      }
     }
   }
   const setting = async (name: string) =>

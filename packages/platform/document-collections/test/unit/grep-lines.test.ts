@@ -48,12 +48,14 @@ async function mastraGrep(
     for (const row of out.split('\n').slice(2)) {
       const m = /^\.\/a\.txt:(\d+):(\d+): (.*)$/s.exec(row);
       const c = /^\.\/a\.txt:(\d+)- (.*)$/s.exec(row);
-      if (m)
+      if (m) {
         seen.matches.set(Number(m[1]), {
           column: Number(m[2]) - 1,
           text: m[3] as string,
         });
-      else if (c) seen.context.set(Number(c[1]), c[2] as string);
+      } else if (c) {
+        seen.context.set(Number(c[1]), c[2] as string);
+      }
     }
     return seen;
   } finally {
@@ -93,7 +95,9 @@ for (const [b, body] of CORPUS.entries()) {
           (m.before ?? []).forEach((t, i) => context.set(first + i, t));
           (m.after ?? []).forEach((t, i) => context.set(m.line + 1 + i, t));
         }
-        for (const line of matches.map((m) => m.line)) context.delete(line);
+        for (const line of matches.map((m) => m.line)) {
+          context.delete(line);
+        }
         assert.deepEqual(context, expected.context);
       });
     }

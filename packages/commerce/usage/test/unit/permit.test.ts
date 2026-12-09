@@ -92,7 +92,9 @@ function send(
   counter: { sends: number },
 ) {
   const result = vault.consume(permit, bound, signal, WIRE);
-  if (result.status === 'consumed') counter.sends += 1;
+  if (result.status === 'consumed') {
+    counter.sends += 1;
+  }
   return result;
 }
 
@@ -338,7 +340,9 @@ const fakeDb = (commitError?: unknown): Db =>
   ({
     transaction: async (work: (tx: Tx) => Promise<unknown>) => {
       const value = await work(fakeTx());
-      if (commitError !== undefined) throw commitError;
+      if (commitError !== undefined) {
+        throw commitError;
+      }
       return value;
     },
   }) as unknown as Db;
@@ -373,7 +377,9 @@ test('claim: refused inside the body, then mints once after the commit', async (
 
   const claimed = claimPermit(pending, live);
   assert.equal(claimed.status, 'authorized');
-  if (claimed.status !== 'authorized') return;
+  if (claimed.status !== 'authorized') {
+    return;
+  }
   assert.equal(
     consumePermit(claimed.permit, binding(), live, WIRE).status,
     'consumed',

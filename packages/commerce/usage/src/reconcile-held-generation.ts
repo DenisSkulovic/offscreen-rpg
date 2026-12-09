@@ -139,7 +139,9 @@ export async function loadReconcileTargetByProviderEffect(
      where a.provider_effect_id = ${providerEffectId}
      order by a.created_at desc
      limit 2`);
-  if (rows.length !== 1) return undefined;
+  if (rows.length !== 1) {
+    return undefined;
+  }
   const row = rows[0]!;
   return {
     attemptId: row.attempt_id,
@@ -176,7 +178,9 @@ export async function prepareReconcileHeldGeneration(
     .select()
     .from(usageAttempt)
     .where(eq(usageAttempt.id, input.target.attemptId));
-  if (attempt === undefined) throw new Error('attempt is missing');
+  if (attempt === undefined) {
+    throw new Error('attempt is missing');
+  }
   const correlation = await db.transaction(async (tx) => {
     const operation = await findOperationById(tx, attempt.operationId);
     const lane = await findLane(tx, attempt.laneId);

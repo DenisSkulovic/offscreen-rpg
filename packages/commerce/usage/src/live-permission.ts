@@ -71,8 +71,12 @@ export function associationsEqual(
   left: LivePermissionAssociation | undefined,
   right: LivePermissionAssociation | undefined,
 ): boolean {
-  if (left === undefined && right === undefined) return true;
-  if (left === undefined || right === undefined) return false;
+  if (left === undefined && right === undefined) {
+    return true;
+  }
+  if (left === undefined || right === undefined) {
+    return false;
+  }
   return (
     left.livePermissionId === right.livePermissionId &&
     left.livePermissionDigest === right.livePermissionDigest &&
@@ -103,8 +107,12 @@ export function openingMatchesInitialization(
   if (initAssociation === undefined || initAssociation === 'corrupt') {
     return false;
   }
-  if (!associationsEqual(association, initAssociation)) return false;
-  if (initialization.purpose !== 'initialization') return false;
+  if (!associationsEqual(association, initAssociation)) {
+    return false;
+  }
+  if (initialization.purpose !== 'initialization') {
+    return false;
+  }
   return (
     admission.actorId === initialization.actorId &&
     admission.accountId === initialization.accountId &&
@@ -120,8 +128,12 @@ export function rootPermissionConsumed(
   purpose: string,
   existingOperationCount: number,
 ): LivePermissionDenyReason | undefined {
-  if (!isRootLivePurpose(purpose)) return undefined;
-  if (existingOperationCount > 0) return 'live_permission_consumed';
+  if (!isRootLivePurpose(purpose)) {
+    return undefined;
+  }
+  if (existingOperationCount > 0) {
+    return 'live_permission_consumed';
+  }
   return undefined;
 }
 
@@ -145,9 +157,13 @@ export async function checkLivePermissionAdmission(
     authority.transport,
     association,
   );
-  if (transportRefusal !== undefined) return transportRefusal;
+  if (transportRefusal !== undefined) {
+    return transportRefusal;
+  }
 
-  if (association === undefined) return undefined;
+  if (association === undefined) {
+    return undefined;
+  }
 
   const currentAssociation = authority.livePermissionAssociation;
   if (

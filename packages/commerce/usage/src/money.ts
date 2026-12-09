@@ -60,9 +60,13 @@ export function parseDecimal(lexeme: string): Decimal {
 
 /** Canonical plain decimal text: no exponent, no redundant zeros, "0" for zero. */
 export function canonicalDecimal(value: Decimal): string {
-  if (value.coefficient === 0n) return '0';
+  if (value.coefficient === 0n) {
+    return '0';
+  }
   const digits = value.coefficient.toString();
-  if (value.exponent >= 0) return digits + '0'.repeat(value.exponent);
+  if (value.exponent >= 0) {
+    return digits + '0'.repeat(value.exponent);
+  }
   const scale = -value.exponent;
   if (digits.length > scale) {
     return `${digits.slice(0, digits.length - scale)}.${digits.slice(digits.length - scale)}`;
@@ -76,7 +80,9 @@ export function canonicalDecimal(value: Decimal): string {
  */
 export function microusdCeil(value: Decimal): bigint {
   const shift = value.exponent + MICROUSD_PER_USD_EXPONENT;
-  if (shift >= 0) return value.coefficient * 10n ** BigInt(shift);
+  if (shift >= 0) {
+    return value.coefficient * 10n ** BigInt(shift);
+  }
   const divisor = 10n ** BigInt(-shift);
   return (value.coefficient + divisor - 1n) / divisor;
 }

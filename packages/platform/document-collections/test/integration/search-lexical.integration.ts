@@ -70,7 +70,9 @@ async function items(
 ): Promise<SearchItem[]> {
   const result = await search(ref, query, { masked });
   assert.equal(result.kind, 'ok', JSON.stringify(result));
-  if (result.kind !== 'ok') throw new Error('unreachable');
+  if (result.kind !== 'ok') {
+    throw new Error('unreachable');
+  }
   assert.equal(result.incomplete, undefined);
   assert.equal(result.nextCursor, undefined);
   return [...result.items];
@@ -308,9 +310,11 @@ function scanKeys(
   masked: Set<string> = new Set(),
 ): string[] {
   const found = new Set<string>();
-  for (const ref of sc(scope))
+  for (const ref of sc(scope)) {
     for (const row of writerBodies) {
-      if (row.coll !== collOf(ref)) continue;
+      if (row.coll !== collOf(ref)) {
+        continue;
+      }
       // live at edition: the row is the version opened at row.edition; it ends at the next version of its key.
       const next = writerBodies
         .filter(
@@ -325,9 +329,11 @@ function scanKeys(
         ref.edition < Math.min(end, removedAt) &&
         !masked.has(row.documentId) &&
         row.body.includes(query)
-      )
+      ) {
         found.add(row.key);
+      }
     }
+  }
   return [...found].sort();
 }
 
@@ -344,8 +350,9 @@ async function grepKeys(
       caseSensitive: true,
       maskedDocumentIds: masked,
     });
-    for (const f of r.results)
+    for (const f of r.results) {
       found.add(keyOfPath.get(f.path) ?? `gen:${f.path}`);
+    }
   }
   return [...found].sort();
 }
@@ -495,7 +502,9 @@ describe('46-case port', () => {
     return Number(rows[0]?.n);
   };
   port(++n, 'initial eligible coverage complete', async () => {
-    for (const id of [W, B, H]) assert.equal(await coverage(id), 0);
+    for (const id of [W, B, H]) {
+      assert.equal(await coverage(id), 0);
+    }
   });
   port(
     ++n,
@@ -625,7 +634,7 @@ describe('46-case port', () => {
     ['common', 'harbor'],
     ['short', 'a'],
   ];
-  for (const [name, q] of trigram)
+  for (const [name, q] of trigram) {
     port(++n, `trigram equivalence ${name}`, async () => {
       const r = await runGrep(db, refOf(W, 5), {
         pattern: escapeRegex(q),
@@ -637,8 +646,11 @@ describe('46-case port', () => {
       const bodies = new Map<string, string>(
         generated(600).map((d) => [d.path, d.body]),
       );
-      for (const s of Object.values(SPEC))
-        if (!bodies.has(s.path)) bodies.set(s.path, s.body);
+      for (const s of Object.values(SPEC)) {
+        if (!bodies.has(s.path)) {
+          bodies.set(s.path, s.body);
+        }
+      }
       // W@5 holds the writer documents of edition 2 plus the generated ones; the specimen's
       // scan is the JavaScript includes over the same live set.
       const live = new Set(
@@ -655,7 +667,9 @@ describe('46-case port', () => {
           SPEC.deleted,
         ].map((s) => s.path),
       );
-      for (const d of generated(600)) live.add(d.path);
+      for (const d of generated(600)) {
+        live.add(d.path);
+      }
       const expected = [...live]
         .filter((p) => (bodies.get(p) as string).includes(q))
         .sort(byPathC);
@@ -667,6 +681,7 @@ describe('46-case port', () => {
         name === 'rare' ? expected.length === 0 : expected.length > 100,
       );
     });
+  }
   port(
     ++n,
     'a failed publication leaves no prepared body behind (after indexes)',
@@ -709,16 +724,22 @@ describe('specimen quality questions under passage-level semantics', () => {
     ['Русский маяк', ['multi'], []],
     ['familial obligation', [], ['sister']],
   ];
-  for (const [query, expected, documentedMiss] of cases)
+  for (const [query, expected, documentedMiss] of cases) {
     test(`RET-Q3 recall: ${query}`, async () => {
       const got = new Set<string>();
-      for (const ref of sc('writer'))
-        for (const k of keysOf(await items(ref, query))) got.add(k);
-      for (const k of expected)
+      for (const ref of sc('writer')) {
+        for (const k of keysOf(await items(ref, query))) {
+          got.add(k);
+        }
+      }
+      for (const k of expected) {
         assert.ok(got.has(k), `${query}: expected ${k}, got ${[...got]}`);
-      for (const k of documentedMiss)
+      }
+      for (const k of documentedMiss) {
         assert.equal(got.has(k), false, `${query}: documented miss ${k}`);
+      }
     });
+  }
 });
 
 // ======================================================================= websearch semantics
@@ -808,11 +829,12 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       ['-alpha', 'no-positive-terms'],
       ['x'.repeat(1001), 'too-long'],
       ['a\0b', 'nul'],
-    ] as const)
+    ] as const) {
       assert.deepEqual(await search(big.ref, query), {
         kind: 'invalid-query',
         reason,
       });
+    }
   });
   test('8 MiB body: AND, OR, phrase and -term, passage level', async () => {
     assert.ok(Buffer.byteLength(big.text) > 8_300_000);
@@ -932,8 +954,11 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     });
     assert.ok(result.kind === 'ok');
     // either the planner was fast enough (then complete) or the bound is reported
-    if (result.incomplete) assert.deepEqual(result.items, []);
-    else assert.ok(result.items.length > 0);
+    if (result.incomplete) {
+      assert.deepEqual(result.items, []);
+    } else {
+      assert.ok(result.items.length > 0);
+    }
     console.log(
       `RET-Q3 timeout probe: incomplete=${result.incomplete === true}`,
     );
@@ -1037,7 +1062,9 @@ describe('ranking order and keyset cursor', () => {
         assert.ok(page.items.length <= limit);
         seen.push(...page.items.map((i) => i.documentId));
         cursor = page.nextCursor;
-        if (cursor === undefined) break;
+        if (cursor === undefined) {
+          break;
+        }
         assert.equal(page.items.length, limit);
       }
       assert.deepEqual(seen, want, `limit ${limit}`);
@@ -1127,7 +1154,9 @@ describe('metadata mode over path, title and labels', () => {
       assert.ok(page.kind === 'ok');
       seen.push(...pathsOf(page.items));
       cursor = page.nextCursor;
-      if (!cursor) break;
+      if (!cursor) {
+        break;
+      }
     }
     assert.deepEqual(seen, all);
     const first = await search(ref, 'notes/', { mode: 'metadata' });
@@ -1160,12 +1189,13 @@ describe('masked ids are case-insensitive UUIDs', () => {
         masked: new Set([id.toUpperCase()]),
       });
       assert.equal(r.kind, 'ok');
-      if (r.kind === 'ok')
+      if (r.kind === 'ok') {
         assert.equal(
           r.items.some((i) => i.documentId === id),
           false,
           mode,
         );
+      }
     }
     assert.deepEqual(await search(ref, 'Mara', { masked: new Set(['nope']) }), {
       kind: 'invalid-query',
@@ -1227,8 +1257,9 @@ describe('authorize first, nonexistent and future editions', () => {
         documentHistory(db, ref, idOfKey.get('m') as string, {
           authorize: refusingAuthorize,
         }),
-    ])
+    ]) {
       await assert.rejects(run(), /not authorized/);
+    }
   });
   test('a nonexistent or future edition is not-available for search and history, never current content', async () => {
     const head = await commit(db, await newCollection(db, 'future'), [

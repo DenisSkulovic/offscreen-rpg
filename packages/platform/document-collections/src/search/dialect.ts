@@ -42,55 +42,78 @@ export function toCandidateSql(
   const refuse = (reason: string): never => {
     throw new UnsupportedGrepPatternError(pattern, reason);
   };
-  if (pattern.includes('\0')) refuse('NUL character');
+  if (pattern.includes('\0')) {
+    refuse('NUL character');
+  }
   // Per open group: does its body hold an unbounded quantifier or an alternation?
   const risky: boolean[] = [];
   const markRisky = (): void => {
-    if (risky.length > 0) risky[risky.length - 1] = true;
+    if (risky.length > 0) {
+      risky[risky.length - 1] = true;
+    }
   };
   let depth = 0;
   for (let i = 0; i < pattern.length; i++) {
     const c = pattern[i] as string;
     if (c === '\\') {
       const next = pattern[i + 1];
-      if (next === undefined || !PUNCTUATION.includes(next))
+      if (next === undefined || !PUNCTUATION.includes(next)) {
         refuse('escape sequence');
+      }
       i++;
     } else if (c === '[') {
       i = skipBracket(pattern, i, refuse);
     } else if (c === '(') {
-      if (pattern[i + 1] === '?') refuse('group modifier or lookaround');
+      if (pattern[i + 1] === '?') {
+        refuse('group modifier or lookaround');
+      }
       depth++;
       risky.push(false);
     } else if (c === ')') {
-      if (--depth < 0) refuse('unbalanced parenthesis');
+      if (--depth < 0) {
+        refuse('unbalanced parenthesis');
+      }
       const bodyRisky = risky.pop() === true;
       if (bodyRisky) {
-        if (isRepeatedMoreThanOnce(pattern.slice(i + 1)))
+        if (isRepeatedMoreThanOnce(pattern.slice(i + 1))) {
           refuse(
             'nested quantifiers (quantified group containing *, +, {m,} or |)',
           );
+        }
         markRisky();
       }
     } else if (c === '|') {
       markRisky();
     } else if (c === '{') {
       const quant = /^\{(\d{1,3})(?:,(\d{0,3}))?\}/.exec(pattern.slice(i));
-      if (!quant) refuse('literal brace');
+      if (!quant) {
+        refuse('literal brace');
+      }
       const [text = '', min = '', max = ''] = quant ?? [];
-      if (Number(min) > MAX_REPEAT || Number(max) > MAX_REPEAT)
+      if (Number(min) > MAX_REPEAT || Number(max) > MAX_REPEAT) {
         refuse('repeat count');
+      }
       i += text.length - 1;
-      if (pattern[i + 1] === '?') refuse('lazy quantifier');
-      if (text.includes(',') && max === '') markRisky();
+      if (pattern[i + 1] === '?') {
+        refuse('lazy quantifier');
+      }
+      if (text.includes(',') && max === '') {
+        markRisky();
+      }
     } else if (c === '*' || c === '+' || c === '?') {
-      if (pattern[i + 1] === '?') refuse('lazy quantifier');
-      if (c !== '?') markRisky();
+      if (pattern[i + 1] === '?') {
+        refuse('lazy quantifier');
+      }
+      if (c !== '?') {
+        markRisky();
+      }
     } else if (c === '}') {
       refuse('literal brace');
     }
   }
-  if (depth !== 0) refuse('unbalanced parenthesis');
+  if (depth !== 0) {
+    refuse('unbalanced parenthesis');
+  }
   let regex: RegExp;
   try {
     regex = new RegExp(pattern, caseSensitive ? 'g' : 'gi');
@@ -112,9 +135,13 @@ export function toCandidateSql(
  */
 function isRepeatedMoreThanOnce(rest: string): boolean {
   const first = rest[0];
-  if (first === '*' || first === '+') return true;
+  if (first === '*' || first === '+') {
+    return true;
+  }
   const quant = /^\{(\d{1,3})(?:(,)(\d{0,3}))?\}/.exec(rest);
-  if (!quant) return false;
+  if (!quant) {
+    return false;
+  }
   const [, min = '', comma, max = ''] = quant;
   return comma === undefined ? Number(min) > 1 : max === '' || Number(max) > 1;
 }
@@ -126,13 +153,23 @@ function skipBracket(
   refuse: (reason: string) => never,
 ): number {
   let i = open + 1;
-  if (pattern[i] === '^') i++;
-  if (pattern[i] === ']') refuse('empty or leading-] bracket expression');
+  if (pattern[i] === '^') {
+    i++;
+  }
+  if (pattern[i] === ']') {
+    refuse('empty or leading-] bracket expression');
+  }
   for (; i < pattern.length; i++) {
     const c = pattern[i] as string;
-    if (c === ']') return i;
-    if (c === '\\') refuse('escape inside bracket expression');
-    if (c === '[') refuse('nested bracket or character class');
+    if (c === ']') {
+      return i;
+    }
+    if (c === '\\') {
+      refuse('escape inside bracket expression');
+    }
+    if (c === '[') {
+      refuse('nested bracket or character class');
+    }
   }
   return refuse('unterminated bracket expression');
 }

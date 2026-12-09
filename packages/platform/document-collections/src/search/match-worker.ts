@@ -13,8 +13,9 @@ export type WorkerRequest =
       readonly bounds: LineBounds;
     };
 
-if (parentPort === null)
+if (parentPort === null) {
   throw new Error('match-worker must run in a worker thread');
+}
 const port = parentPort;
 let regex: RegExp | undefined;
 
@@ -23,7 +24,9 @@ port.on('message', (message: WorkerRequest) => {
     regex = new RegExp(message.source, message.flags);
     return;
   }
-  if (regex === undefined) throw new Error('match-worker used before init');
+  if (regex === undefined) {
+    throw new Error('match-worker used before init');
+  }
   port.postMessage({
     id: message.id,
     ...extractLines(message.text, regex, message.bounds),

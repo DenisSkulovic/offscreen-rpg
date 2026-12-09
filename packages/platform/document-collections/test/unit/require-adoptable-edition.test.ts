@@ -11,9 +11,12 @@ const pin = { collectionId: ID, edition: 0 };
 function chain<T>(value: T) {
   const link: unknown = new Proxy(() => link, {
     get: (_target, key) => {
-      if (key === 'then')
+      if (key === 'then') {
         return (resolve: (v: unknown) => void) => resolve(value);
-      if (key === 'for') return () => Promise.resolve(value);
+      }
+      if (key === 'for') {
+        return () => Promise.resolve(value);
+      }
       return () => link;
     },
   });

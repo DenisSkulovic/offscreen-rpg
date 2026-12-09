@@ -41,8 +41,9 @@ export interface ClearanceFacts {
 
 /** The ordered decision over exact facts; the first applicable reason wins. */
 export function clearanceOf(facts: ClearanceFacts): ClearanceResult {
-  if (!facts.closedToNew)
+  if (!facts.closedToNew) {
     return { status: 'blocked', reason: 'operation_open' };
+  }
   if (facts.attemptStates.some((state) => IN_FLIGHT.has(state))) {
     return { status: 'blocked', reason: 'attempt_in_flight' };
   }
@@ -70,7 +71,9 @@ export async function publicationClearance(
     return { status: 'blocked', reason: 'operation_missing' };
   }
   const lane = await findLane(tx, operation.laneId);
-  if (lane === undefined) return { status: 'blocked', reason: 'lane_missing' };
+  if (lane === undefined) {
+    return { status: 'blocked', reason: 'lane_missing' };
+  }
   const totals = await readTotals(tx, operation.id);
   if (totals === undefined) {
     return { status: 'blocked', reason: 'operation_missing' };

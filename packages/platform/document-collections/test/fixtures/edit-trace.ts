@@ -73,7 +73,9 @@ export function* editTrace(
   const seenWords = new Set<string>();
   while (vocabulary.length < VOCABULARY_SIZE) {
     let word = '';
-    for (let n = ri(2, 4); n > 0; n -= 1) word += pick(syllables);
+    for (let n = ri(2, 4); n > 0; n -= 1) {
+      word += pick(syllables);
+    }
     if (!seenWords.has(word)) {
       seenWords.add(word);
       vocabulary.push(word);
@@ -84,7 +86,9 @@ export function* editTrace(
   const fresh = (): string => {
     for (;;) {
       const words: string[] = [];
-      for (let n = ri(8, 60); n > 0; n -= 1) words.push(pick(vocabulary));
+      for (let n = ri(8, 60); n > 0; n -= 1) {
+        words.push(pick(vocabulary));
+      }
       const paragraph = `${words.join(' ')}.`;
       if (!usedParagraphs.has(paragraph)) {
         usedParagraphs.add(paragraph);
@@ -94,7 +98,9 @@ export function* editTrace(
   };
   const freshSpan = (length: number): string => {
     let span = '';
-    while (span.length < length) span += (span ? ' ' : '') + fresh();
+    while (span.length < length) {
+      span += (span ? ' ' : '') + fresh();
+    }
     const from = ri(0, Math.max(0, span.length - length));
     return span.slice(from, from + length);
   };
@@ -116,36 +122,47 @@ export function* editTrace(
   const operations: Record<Exclude<TraceOperation, 'initial'>, () => void> = {
     small,
     append: () => {
-      for (let k = ri(1, 3); k > 0; k -= 1) paragraphs.push(fresh());
+      for (let k = ri(1, 3); k > 0; k -= 1) {
+        paragraphs.push(fresh());
+      }
     },
     insertNearStart: () => {
       paragraphs.splice(ri(0, Math.min(3, paragraphs.length)), 0, fresh());
     },
     scattered: () => {
-      for (let k = ri(3, 10); k > 0; k -= 1) small();
+      for (let k = ri(3, 10); k > 0; k -= 1) {
+        small();
+      }
     },
     rewrite: () => {
       if (paragraphs.length > 400) {
         const len = ri(20, 120);
         const from = ri(0, paragraphs.length - len);
-        for (let i = from; i < from + len; i += 1) paragraphs[i] = fresh();
+        for (let i = from; i < from + len; i += 1) {
+          paragraphs[i] = fresh();
+        }
         return;
       }
       const fraction = 0.3 + rnd() * 0.3;
       for (let i = 0; i < paragraphs.length; i += 1) {
-        if (rnd() < fraction) paragraphs[i] = fresh();
+        if (rnd() < fraction) {
+          paragraphs[i] = fresh();
+        }
       }
     },
     move: () => {
-      if (paragraphs.length < 6) return;
+      if (paragraphs.length < 6) {
+        return;
+      }
       const len = ri(2, Math.max(2, Math.floor(paragraphs.length / 8)));
       const from = ri(0, paragraphs.length - len);
       const section = paragraphs.splice(from, len);
       paragraphs.splice(ri(0, paragraphs.length), 0, ...section);
     },
     deleteSection: () => {
-      if (paragraphs.length > 6)
+      if (paragraphs.length > 6) {
         paragraphs.splice(ri(0, paragraphs.length - 3), ri(1, 3));
+      }
     },
   };
   const mixTotal = EDIT_MIX.reduce((sum, [, weight]) => sum + weight, 0);
@@ -153,7 +170,9 @@ export function* editTrace(
     let r = rnd() * mixTotal;
     for (const [name, weight] of EDIT_MIX) {
       r -= weight;
-      if (r < 0) return name;
+      if (r < 0) {
+        return name;
+      }
     }
     return EDIT_MIX[0]![0];
   };

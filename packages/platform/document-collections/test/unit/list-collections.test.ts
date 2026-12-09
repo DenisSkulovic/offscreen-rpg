@@ -24,8 +24,9 @@ function listFakeDb(rows: unknown[]) {
   const log: string[] = [];
   const chain: unknown = new Proxy(() => chain, {
     get: (_target, key) => {
-      if (key === 'then')
+      if (key === 'then') {
         return (resolve: (value: unknown) => void) => resolve(rows);
+      }
       return () => chain;
     },
   });
@@ -152,7 +153,9 @@ test('listing is select-only and maps rows with keyset continuation', async () =
     limit: 2,
   });
   assert.equal(first.kind, 'ok');
-  if (first.kind !== 'ok') return;
+  if (first.kind !== 'ok') {
+    return;
+  }
   assert.deepEqual(first.items, rows.slice(0, 2));
   assert.equal(
     first.nextCursor,

@@ -47,8 +47,9 @@ function acquire(
   deadlineAt: number,
   signal: AbortSignal | undefined,
 ): Promise<void> {
-  if (signal?.aborted === true)
+  if (signal?.aborted === true) {
     return Promise.reject(new BoundedMatchStopped('aborted'));
+  }
   if (active < MAX_GREP_WORKERS) {
     active += 1;
     return Promise.resolve();
@@ -62,7 +63,9 @@ function acquire(
     const stop = (reason: BoundedMatchStop): void => {
       cleanup();
       const at = waiters.indexOf(grant);
-      if (at !== -1) waiters.splice(at, 1);
+      if (at !== -1) {
+        waiters.splice(at, 1);
+      }
       reject(new BoundedMatchStopped(reason));
     };
     const onAbort = (): void => stop('aborted');
@@ -122,7 +125,9 @@ export async function boundedMatch(
     current?.reject(error);
   };
   const stop = (reason: BoundedMatchStop): void => {
-    if (stopped !== undefined) return;
+    if (stopped !== undefined) {
+      return;
+    }
     stopped = reason;
     settleWith(new BoundedMatchStopped(reason));
     void close();
@@ -149,7 +154,9 @@ export async function boundedMatch(
   signal?.addEventListener('abort', onAbort, { once: true });
 
   worker.on('message', (message: { id: number } & ExtractedLines) => {
-    if (pending?.id !== message.id) return;
+    if (pending?.id !== message.id) {
+      return;
+    }
     const current = pending;
     pending = undefined;
     current.resolve({
@@ -160,28 +167,38 @@ export async function boundedMatch(
     });
   });
   worker.on('error', (error) => {
-    if (isResourceFailure(error)) return stop('resource');
+    if (isResourceFailure(error)) {
+      return stop('resource');
+    }
     failure = error instanceof Error ? error : new Error(String(error));
     settleWith(failure);
     void close();
   });
   worker.on('exit', () => {
-    if (stopped === undefined && failure === undefined) stop('resource');
+    if (stopped === undefined && failure === undefined) {
+      stop('resource');
+    }
   });
   worker.postMessage({ type: 'init', source, flags });
-  if (signal?.aborted === true) stop('aborted');
+  if (signal?.aborted === true) {
+    stop('aborted');
+  }
 
   return {
     matchBody(text, bounds = {}) {
-      if (stopped !== undefined)
+      if (stopped !== undefined) {
         return Promise.reject(new BoundedMatchStopped(stopped));
-      if (failure !== undefined) return Promise.reject(failure);
+      }
+      if (failure !== undefined) {
+        return Promise.reject(failure);
+      }
       if (performance.now() >= deadlineAt) {
         stop('deadline');
         return Promise.reject(new BoundedMatchStopped('deadline'));
       }
-      if (pending !== undefined)
+      if (pending !== undefined) {
         return Promise.reject(new Error('one body at a time'));
+      }
       return new Promise<ExtractedLines>((resolve, reject) => {
         nextId += 1;
         pending = { id: nextId, resolve, reject };

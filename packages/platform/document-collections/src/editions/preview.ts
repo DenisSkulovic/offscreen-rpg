@@ -33,14 +33,17 @@ export async function previewDocuments(
   const view = [ref.collectionId, ref.edition];
   const afterPath =
     cursor === undefined ? undefined : decodePathCursor(view, cursor);
-  if (cursor !== undefined && afterPath === undefined)
+  if (cursor !== undefined && afterPath === undefined) {
     return { kind: 'invalid-cursor' };
+  }
   const page = await listDocuments(db, actor, {
     ref,
     ...(afterPath === undefined ? {} : { afterPath }),
     ...(limit === undefined ? {} : { limit }),
   });
-  if (page.kind !== 'ok') return page;
+  if (page.kind !== 'ok') {
+    return page;
+  }
   return {
     kind: 'ok',
     ...ref,
@@ -69,9 +72,13 @@ export async function previewDocument(
     documentId,
     ...(versionId === undefined ? {} : { versionId }),
   });
-  if (read.kind !== 'ok') return read;
+  if (read.kind !== 'ok') {
+    return read;
+  }
   const window = windowUtf16(read.text, input.start, input.end);
-  if (window.kind !== 'ok') return window;
+  if (window.kind !== 'ok') {
+    return window;
+  }
   return {
     ...window,
     ...ref,

@@ -109,7 +109,9 @@ test('allowed result uses the minimum of each limit including bigint microusd', 
     requestedFundingMode: 'prepaid',
   });
   assert.equal(result.kind, 'allowed');
-  if (result.kind !== 'allowed') return;
+  if (result.kind !== 'allowed') {
+    return;
+  }
 
   for (const key of usageLimitKeys) {
     const values = [
@@ -190,7 +192,9 @@ test('windows follow source order and keep source labels', () => {
     requestedFundingMode: 'prepaid',
   });
   assert.equal(result.kind, 'allowed');
-  if (result.kind !== 'allowed') return;
+  if (result.kind !== 'allowed') {
+    return;
+  }
 
   assert.deepEqual(
     result.policy.windows.map(({ id, source }) => ({ id, source })),
@@ -234,7 +238,9 @@ test('generated-token ceiling lowers reasoning and records limitSources', () => 
     requestedFundingMode: 'prepaid',
   });
   assert.equal(result.kind, 'allowed');
-  if (result.kind !== 'allowed') return;
+  if (result.kind !== 'allowed') {
+    return;
+  }
 
   assert.equal(result.policy.limits.maxGeneratedTokensPerRequest, 100);
   assert.equal(result.policy.limits.maxReasoningTokensPerRequest, 100);

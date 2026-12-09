@@ -61,11 +61,12 @@ test('empty, negation-only and symbol-only content queries are refused before SQ
     '!!! ???',
     '-"red dragon"',
     'or',
-  ])
+  ]) {
     assert.deepEqual(validateQuery(query, 'content'), {
       kind: 'invalid-query',
       reason: query.trim() === '' ? 'empty' : 'no-positive-terms',
     });
+  }
   assert.equal(validateQuery('dragon -castle', 'content'), undefined);
   assert.equal(validateQuery('-castle', 'metadata'), undefined);
   assert.equal(
@@ -130,12 +131,13 @@ test('cursors round-trip and every malformed form is rejected', () => {
       path: 'p'.repeat(5000),
       documentId: ID,
     }),
-  ])
+  ]) {
     assert.equal(
       decodeCursor(bad, binding, 'content'),
       undefined,
       bad.slice(0, 20),
     );
+  }
 });
 
 test('content statement is scoped, masked before ranking, per chunk and keyset ordered', () => {
@@ -391,8 +393,9 @@ test('a statement timeout is reported as incomplete, not as no matches', async (
         transaction: async (f: (sp: unknown) => Promise<unknown>) => f(inner),
         execute: async () => {
           calls += 1;
-          if (calls === 2)
+          if (calls === 2) {
             throw Object.assign(new Error('x'), { cause: { code: '57014' } });
+          }
           return { rows: [] };
         },
       };
@@ -504,16 +507,19 @@ function onDemandDb(opts: {
   const chain: Record<string, unknown> = {
     then: (resolve: (v: unknown) => void) => resolve([{ edition: 3 }]),
   };
-  for (const method of ['from', 'where']) chain[method] = () => chain;
+  for (const method of ['from', 'where']) {
+    chain[method] = () => chain;
+  }
   const tx: Record<string, unknown> = {
     select: () => chain,
     transaction: async (fn: (sp: unknown) => Promise<unknown>) => fn(tx),
     execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
       const text = render(query).sql;
       statements.push(text);
-      if (text.includes('collection_indexed_edition'))
+      if (text.includes('collection_indexed_edition')) {
         return { rows: [{ indexed: false }] };
-      if (text.includes('as byte_length'))
+      }
+      if (text.includes('as byte_length')) {
         return {
           rows: opts.versions.map((v) => ({
             document_id: DOC(v.id),
@@ -523,6 +529,7 @@ function onDemandDb(opts: {
             byte_length: v.bytes,
           })),
         };
+      }
       if (text.includes('from collection_search_text')) {
         await new Promise((r) => setTimeout(r, opts.decodeDelayMs ?? 0));
         return {
@@ -532,7 +539,7 @@ function onDemandDb(opts: {
           })),
         };
       }
-      if (text.includes('jsonb_to_recordset'))
+      if (text.includes('jsonb_to_recordset')) {
         return {
           rows: Object.entries(opts.scores).map(([id, score]) => ({
             id: DOC(Number(id)),
@@ -540,6 +547,7 @@ function onDemandDb(opts: {
             best_chunk: 0,
           })),
         };
+      }
       return { rows: [] };
     },
   };
@@ -663,7 +671,9 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   let calls = 0;
   assert.equal(
     await retryOnSerializationFailure(async () => {
-      if (++calls === 1) throw wrapped();
+      if (++calls === 1) {
+        throw wrapped();
+      }
       return 'ok';
     }),
     'ok',
@@ -689,8 +699,9 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   assert.equal(calls, 1, 'other errors are not retried');
   calls = 0;
   await retryOnSerializationFailure(async () => {
-    if (++calls === 1)
+    if (++calls === 1) {
       throw Object.assign(new Error('direct'), { code: '40001' });
+    }
   });
   assert.equal(calls, 2);
 });
