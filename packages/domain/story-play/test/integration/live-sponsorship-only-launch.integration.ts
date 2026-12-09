@@ -17,7 +17,6 @@ import {
 import { quoteCommand } from '../../src/commands/quotes.js';
 import {
   closeAttemptOperation,
-  commandDeps,
   KEYS,
   type Harness,
 } from './launch-admission.harness.js';
@@ -130,9 +129,14 @@ test('database-backed live admits launch, opening advance, and continuation with
   );
   assert.equal(openingOp?.livePermissionId, null);
 
-  await sealPassage(working, 'opening');
-  const prepared = await prepareOf(h.fx, working);
-  const { publicationId: passageId } = await publish(h.fx, working, {
+  const openingWorking = await openManaged(
+    h.fx,
+    { ...ref, attemptId: opening.value.attemptId },
+    { owner: who.actor },
+  );
+  await sealPassage(openingWorking, 'opening');
+  const prepared = await prepareOf(h.fx, openingWorking);
+  const { publicationId: passageId } = await publish(h.fx, openingWorking, {
     prepared,
   });
   await closeAttemptOperation(asHarness(h), opening.value.attemptId!);
@@ -152,7 +156,7 @@ test('database-backed live admits launch, opening advance, and continuation with
   assert.ok('quoteToken' in quoted, JSON.stringify(quoted));
   const decision = await admitDecision(
     h.db,
-    commandDeps(asHarness(h), deps),
+    deps,
     who.actor,
     {
       storyId: ref.storyId,
@@ -163,6 +167,8 @@ test('database-backed live admits launch, opening advance, and continuation with
     },
   );
   assert.equal(decision.status, 'admitted', JSON.stringify(decision));
+  assert.ok(decision.attemptId);
+  await closeAttemptOperation(asHarness(h), decision.attemptId);
 
   const [contOp] = await h.rows<{ livePermissionId: string | null; purpose: string }>(
     `select live_permission_id as "livePermissionId", purpose::text as purpose

@@ -67,12 +67,15 @@ function associationStateOfOperationRow(
   };
 }
 
-/** Opening admission binding from the initialization Usage row and current authority. */
+/**
+ * Opening advance binding from the initialization Usage row.
+ * Database-sponsored authority passes no `authority`; mission-bound initialization then refuses.
+ */
 export async function liveOpeningPermissionFromInitialization(
   tx: Tx,
   fin: FinanceLock,
-  authority: LocalLiveAuthority,
   usageOperationId: string,
+  authority?: LocalLiveAuthority,
 ): Promise<LivePermissionBinding | undefined> {
   const [row] = await tx
     .select({
@@ -87,14 +90,14 @@ export async function liveOpeningPermissionFromInitialization(
     return refuse('live_permission_missing');
   }
   const configuredPermission =
-    authority.authorization.spendingPermission !== undefined;
+    authority?.authorization.spendingPermission !== undefined;
   if (state === 'unbound') {
     if (configuredPermission) {
       return refuse('live_permission_mismatch');
     }
     return undefined;
   }
-  if (!configuredPermission) {
+  if (!configuredPermission || authority === undefined) {
     return refuse('live_permission_mismatch');
   }
   return liveBindingFromInitializationOperation(

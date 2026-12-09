@@ -222,24 +222,21 @@ export async function admitOpeningInTransaction(
   try {
     const admitted = isLiveTransport(deps)
       ? await (async () => {
-          let livePermission: LivePermissionBinding | undefined;
-          if (isLiveAuthority(deps)) {
-            const [initAttempt] = await tx
-              .select({
-                usageOperationId: storyPlayAttempt.usageOperationId,
-              })
-              .from(storyPlayAttempt)
-              .where(eq(storyPlayAttempt.id, beginAttemptId));
-            if (!initAttempt?.usageOperationId) {
-              return refuse('live_permission_missing');
-            }
-            livePermission = await liveOpeningPermissionFromInitialization(
-              tx,
-              fin,
-              deps.liveAuthority,
-              initAttempt.usageOperationId,
-            );
+          const [initAttempt] = await tx
+            .select({
+              usageOperationId: storyPlayAttempt.usageOperationId,
+            })
+            .from(storyPlayAttempt)
+            .where(eq(storyPlayAttempt.id, beginAttemptId));
+          if (!initAttempt?.usageOperationId) {
+            return refuse('live_permission_missing');
           }
+          const livePermission = await liveOpeningPermissionFromInitialization(
+            tx,
+            fin,
+            initAttempt.usageOperationId,
+            isLiveAuthority(deps) ? deps.liveAuthority : undefined,
+          );
           const attemptId = randomUUID();
           const usageOperationId = await openAttemptOperation(tx, fin, deps, {
             purpose: 'opening',
