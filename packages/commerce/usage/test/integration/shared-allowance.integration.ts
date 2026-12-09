@@ -491,6 +491,43 @@ test('a story policy that still holds rules refuses new funding for that story o
   });
   // An explicitly empty historical policy never bound anything.
   await openedId(await admission('story-old', 'empty-history', '1'));
+
+  // Only each lane's latest revision counts: a limit that was later cleared is gone, and a
+  // limit retained in any other lane still binds.
+  const otherLane = randomUUID();
+  await query(
+    `INSERT INTO usage_lane (id, issuer, billing_namespace, transport, mode, revision,
+       last_resume_revision, route_approvals, changed_at)
+     VALUES ($1::uuid, 'other', 'other', 'live', 'disabled', 1, 0, '[]'::jsonb, now())`,
+    [otherLane],
+  );
+  const revise = (
+    lane: string,
+    storyId: string,
+    revision: number,
+    rules: MoneyRule[],
+  ) =>
+    query(
+      `INSERT INTO usage_policy_revision (lane_id, scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
+       VALUES ($1, 'story', $2, $3, $4::jsonb, $5, 'operator-1', $6, now())`,
+      [
+        lane,
+        storyId,
+        revision,
+        JSON.stringify(rules),
+        policyDigest('story', storyId, BigInt(revision), rules),
+        sha(`${lane}:${storyId}:${revision}`),
+      ],
+    );
+  await revise(w.laneId, 'story-cleared', 1, [LIFETIME('s-life', '5')]);
+  await revise(w.laneId, 'story-cleared', 2, []);
+  assert.equal((await discover('story-cleared')).status, 'discovered');
+  await revise(w.laneId, 'story-elsewhere', 1, []);
+  await revise(otherLane, 'story-elsewhere', 2, [LIFETIME('s-life', '5')]);
+  assert.deepEqual(await discover('story-elsewhere'), {
+    status: 'denied',
+    reason: 'story_policy_cutover',
+  });
 });
 
 test('the composing role can write no policy or operator record', async () => {

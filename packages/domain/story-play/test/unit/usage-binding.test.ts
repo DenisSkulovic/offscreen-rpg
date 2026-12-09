@@ -301,7 +301,8 @@ test('live routes refuse missing or invalid input token bounds', () => {
       maxInputTokensPerStep: 1.5,
     } as unknown as WriterRouteConfiguration),
   );
-  const { maxInputTokensPerStep: _omit, ...withoutInputCeiling } = LIVE_ROUTE;
+  const withoutInputCeiling: Record<string, unknown> = { ...LIVE_ROUTE };
+  delete withoutInputCeiling.maxInputTokensPerStep;
   assert.throws(() =>
     writerAdmissionPolicy(
       withoutInputCeiling as unknown as WriterRouteConfiguration,

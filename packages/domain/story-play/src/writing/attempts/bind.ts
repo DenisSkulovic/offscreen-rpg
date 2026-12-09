@@ -114,7 +114,7 @@ export async function bindAttempt(
         return refused('manifest_mismatch');
       }
       const operation = await readOperationIdentity(tx, operationId);
-      if (!operation || operation.transport !== storyMode) {
+      if (operation?.transport !== storyMode) {
         return refused('manifest_mismatch');
       }
       const policy = requirePolicyForMode(deps.authority, storyMode);

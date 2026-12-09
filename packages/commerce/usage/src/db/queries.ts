@@ -22,7 +22,6 @@ export type OperationRow = typeof usageOperation.$inferSelect;
 export type AttemptRow = typeof usageAttempt.$inferSelect;
 export type LaneRow = typeof usageLane.$inferSelect;
 export type AccountRow = typeof usageAccount.$inferSelect;
-export type PolicyRow = typeof usagePolicyRevision.$inferSelect;
 
 /** One serialization point for every finance mutation. */
 const FINANCE_LOCK_KEY = 714092631;
@@ -205,11 +204,6 @@ export function findLanesForAdministration(tx: Tx) {
     .limit(LANE_ADMIN_LIST_LIMIT);
 }
 
-/** At most two lanes: enough to tell "exactly one" from none or several. */
-export function findUpToTwoLanes(tx: Tx) {
-  return findLanesForAdministration(tx);
-}
-
 export type AdministrativeLanePick =
   | { readonly status: 'missing' }
   | { readonly status: 'ambiguous_same_transport' }
@@ -291,8 +285,7 @@ export async function retiredStoryPolicyRules(
   storyId: string,
 ): Promise<unknown[]> {
   const rows = await tx
-    .select({
-      laneId: usagePolicyRevision.laneId,
+    .selectDistinctOn([usagePolicyRevision.laneId], {
       rules: usagePolicyRevision.rules,
     })
     .from(usagePolicyRevision)
@@ -302,15 +295,8 @@ export async function retiredStoryPolicyRules(
         eq(usagePolicyRevision.scopeKey, storyId),
       ),
     )
-    .orderBy(desc(usagePolicyRevision.revision))
-    .limit(100);
-  const latestByLane = new Map<string, unknown>();
-  for (const row of rows) {
-    if (!latestByLane.has(row.laneId)) {
-      latestByLane.set(row.laneId, row.rules);
-    }
-  }
-  return [...latestByLane.values()];
+    .orderBy(usagePolicyRevision.laneId, desc(usagePolicyRevision.revision));
+  return rows.map((row) => row.rules);
 }
 
 /** A database instant as the UTC ISO text that leaves the package. */

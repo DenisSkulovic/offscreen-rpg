@@ -216,6 +216,49 @@ test('0018 refuses a revision whose receipts name two lanes', async (t) => {
   await assert.rejects(ambiguous.p.migrate(), /lane backfill refused/);
 });
 
+test('0018 refuses to make an older live policy with different rules effective again', async (t) => {
+  const revived = await legacyDatabase(t);
+  await revived.publish(revived.ids.live, 'platform', 'platform', 1n, [
+    LIFETIME('p', '9000'),
+  ]);
+  await revived.publish(revived.ids.scripted, 'platform', 'platform', 2n, [
+    LIFETIME('p', '3'),
+  ]);
+  await assert.rejects(
+    revived.p.migrate(),
+    (error: Error & { cause?: Error }) =>
+      /older live policy would take effect again: platform\/platform live revision 1, superseded by revision 2/.test(
+        error.cause?.message ?? error.message,
+      ),
+  );
+  assert.equal(
+    (
+      await revived.run(
+        `SELECT count(*)::int AS n FROM information_schema.columns
+         WHERE table_name = 'usage_policy_revision' AND column_name = 'lane_id'`,
+      )
+    )[0]!.n,
+    0,
+    'the refused migration changed nothing',
+  );
+});
+
+test('0018 keeps a superseded live policy whose rules equal the later revision', async (t) => {
+  const same = await legacyDatabase(t);
+  await same.publish(same.ids.live, 'platform', 'platform', 1n, [
+    LIFETIME('p', '3'),
+  ]);
+  await same.publish(same.ids.scripted, 'platform', 'platform', 2n, [
+    LIFETIME('p', '3'),
+  ]);
+  await same.p.migrate();
+  assert.equal(
+    (await same.run(`SELECT count(*)::int AS n FROM usage_policy_revision`))[0]!
+      .n,
+    2,
+  );
+});
+
 test('an operation whose lane lost its policy still settles and closes, and spends nothing new', async (t) => {
   const p = await provision(admin, 'dev');
   t.after(() => p.cleanup());
@@ -242,6 +285,15 @@ test('an operation whose lane lost its policy still settles and closes, and spen
   );
   assert.equal(reserved.status, 'reserved');
   const attemptId = (reserved as { attemptId: string }).attemptId;
+  const authorized = await authorizeDispatch(
+    rt,
+    auth,
+    attemptId,
+    inputs.binding,
+    new AbortController().signal,
+    new Date(Date.now() + 60_000).toISOString(),
+  );
+  assert.equal(authorized.status, 'authorized', JSON.stringify(authorized));
 
   // The state a migrated database can hold: the lane's policy now belongs to another lane.
   const otherLane = randomUUID();
@@ -263,15 +315,6 @@ test('an operation whose lane lost its policy still settles and closes, and spen
     );
   });
 
-  const refused = await authorizeDispatch(
-    rt,
-    auth,
-    attemptId,
-    inputs.binding,
-    new AbortController().signal,
-    new Date(Date.now() + 60_000).toISOString(),
-  );
-  assert.equal(refused.status, 'denied', 'no new expenditure without a policy');
   const next = await openOperation(
     rt,
     auth,
@@ -304,8 +347,36 @@ test('an operation whose lane lost its policy still settles and closes, and spen
       correlationOf(inputs.binding),
       final,
     );
+  const attemptRow = async () =>
+    (
+      await withClient(p.urlOf(MIGRATOR), (c) =>
+        c.query(
+          `SELECT state, actual_usd::text, dispatch_committed_at::text AS sent_at,
+                  (SELECT count(*)::int FROM usage_attempt) AS attempts,
+                  (SELECT count(*)::int FROM usage_observation) AS observations
+           FROM usage_attempt WHERE id = $1`,
+          [attemptId],
+        ),
+      )
+    ).rows[0];
+  const sent = await attemptRow();
+  assert.equal(sent.state, 'dispatch_committed');
+
   const settled = await settle();
-  assert.notEqual(settled.status, 'denied', JSON.stringify(settled));
+  assert.equal(settled.status, 'applied', JSON.stringify(settled));
+  const booked = await attemptRow();
+  assert.equal(booked.state, 'settled');
+  assert.equal(
+    Number(booked.actual_usd),
+    0.000001,
+    'the final charge is booked',
+  );
+  assert.equal(booked.sent_at, sent.sent_at);
+  assert.equal(booked.attempts, 1, 'settling dispatches nothing new');
+
+  const replay = await settle();
+  assert.equal(replay.status, 'applied', JSON.stringify(replay));
+  assert.deepEqual(await attemptRow(), booked, 'the replay changes nothing');
   const close = await closeOperation(rt, trust, opened.operationId, 'done');
   assert.equal(close.status, 'closed', JSON.stringify(close));
   assert.equal(

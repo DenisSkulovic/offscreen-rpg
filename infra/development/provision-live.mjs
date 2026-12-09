@@ -1,5 +1,6 @@
-// `pnpm dev:play provision-live <email>`: provisions one disabled live lane and a real
-// Usage payer with zero allowance for an existing signed-up user. Migrator role only.
+// `pnpm dev:play provision-live <email>`: gives an existing signed-up user a real Usage payer
+// with zero live allowance, creating the disabled live lane first when there is none. An
+// existing payer is reused and existing policies are kept. Migrator role only.
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { createRequire } from 'node:module';
@@ -13,14 +14,12 @@ import {
   writeLiveBootstrapReceipt,
 } from './config.mjs';
 import {
-  LIVE_OPERATOR_ID,
-  LIVE_OPERATOR_REASON,
-  buildLiveBootstrapCommands,
-  assertCustodyReady,
-  evidenceDigest,
   manifestDigest,
   manifestOperatorAuthority,
+  planLiveProvisioning,
+  readLiveSetupState,
   runManifest,
+  stampLiveCommands,
 } from './live-funding.mjs';
 import { ensureScriptedPolicies } from './synthetic-funding.mjs';
 
@@ -40,37 +39,6 @@ const fail = (message) => {
   process.exitCode = 1;
 };
 
-function stampCommand(command) {
-  return {
-    operatorId: LIVE_OPERATOR_ID,
-    reason: LIVE_OPERATOR_REASON,
-    evidenceDigest: evidenceDigest(command.commandId, command.kind),
-    ...command,
-  };
-}
-
-function idsFromReceipt(receipt) {
-  return {
-    laneId: receipt.laneId,
-    accountId: receipt.accountId,
-    configureLaneCommandId: receipt.configureLaneCommandId,
-    platformPolicyCommandId: receipt.platformPolicyCommandId,
-    controlAccountCommandId: receipt.controlAccountCommandId,
-    accountPolicyCommandId: receipt.accountPolicyCommandId,
-  };
-}
-
-function newIds() {
-  return {
-    laneId: randomUUID(),
-    accountId: randomUUID(),
-    configureLaneCommandId: randomUUID(),
-    platformPolicyCommandId: randomUUID(),
-    controlAccountCommandId: randomUUID(),
-    accountPolicyCommandId: randomUUID(),
-  };
-}
-
 async function main() {
   if (!email) throw new Error('usage: provision-live.mjs <email>');
   const guards = assertLivePlayProvisioning(root);
@@ -89,20 +57,18 @@ async function main() {
       throw new Error('no signed-up user has that email; sign up first');
     }
     const userId = users.rows[0].id;
-    await assertCustodyReady(client, userId);
-
-    let receipt = readLiveBootstrapReceipt(root);
-    if (receipt && receipt.email !== email) {
-      throw new Error('bootstrap receipt is for a different user');
-    }
-    const ids = receipt ? idsFromReceipt(receipt) : newIds();
-    const bare = buildLiveBootstrapCommands({
-      ...ids,
+    const state = await readLiveSetupState(client, userId);
+    const receipt = readLiveBootstrapReceipt(root);
+    const plan = planLiveProvisioning({
+      state,
+      receipt,
+      email,
+      userId,
       route,
       priceDigest,
-      userId,
+      newId: randomUUID,
     });
-    const stamped = bare.map(stampCommand);
+    const stamped = stampLiveCommands(plan.commands);
     const commandDigests = stamped.map((command) => canonicalDigest(command));
     const digest = manifestDigest({
       target: guards.target,
@@ -110,8 +76,14 @@ async function main() {
       commandDigests,
     });
 
-    if (!receipt) {
-      console.log('Live bootstrap configuration digest:');
+    if (receipt?.email === email) {
+      if (receipt.manifestDigest !== digest) {
+        throw new Error(
+          'bootstrap receipt does not match the current route and database; inspect before continuing',
+        );
+      }
+    } else if (stamped.length > 0) {
+      console.log('Live provisioning configuration digest:');
       console.log(digest);
       console.log('Route price digest:');
       console.log(priceDigest);
@@ -121,23 +93,22 @@ async function main() {
       if (!approved) {
         throw new Error('operator did not approve the configuration digest');
       }
-      receipt = {
-        version: 1,
-        email,
-        manifestDigest: digest,
-        routeDigest: priceDigest,
-        target: guards.target,
-        commandDigests,
-        ...ids,
-      };
-      writeLiveBootstrapReceipt(root, receipt);
-    } else if (receipt.manifestDigest !== digest) {
-      throw new Error(
-        'bootstrap receipt does not match the current route and database; inspect before continuing',
-      );
+      // Only the first bootstrap keeps a receipt, so it can be replayed exactly.
+      if (plan.initializesLane) {
+        writeLiveBootstrapReceipt(root, {
+          version: 1,
+          email,
+          manifestDigest: digest,
+          routeDigest: priceDigest,
+          target: guards.target,
+          commandDigests,
+          reusesAccount: plan.reusesAccount,
+          ...plan.ids,
+        });
+      }
     }
 
-    const authority = manifestOperatorAuthority(receipt.commandDigests);
+    const authority = manifestOperatorAuthority(commandDigests);
     await runManifest(
       (command) => executeAdminCommand(database.db, authority, command),
       stamped,
@@ -165,7 +136,7 @@ async function main() {
     }
 
     console.log(
-      'Live bootstrap complete. The lane stays disabled until activate-live-lane.',
+      "Live provisioning complete. A new lane stays disabled until activate-live-lane; the payer's live allowance is zero.",
     );
   } finally {
     await client.end().catch(() => undefined);

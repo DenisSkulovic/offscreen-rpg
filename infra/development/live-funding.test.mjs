@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  assertCustodyReady,
   buildLiveBootstrapCommands,
   buildResumeLaneCommand,
   evidenceDigest,
   manifestDigest,
   manifestOperatorAuthority,
+  planLiveProvisioning,
 } from './live-funding.mjs';
 
 const route = {
@@ -121,45 +121,104 @@ test('manifest authority allows only approved digests', async () => {
   );
 });
 
-/** A client that answers the four custody reads from a described database. */
-const custodyClient = ({ lanes = [], accounts = 0, unresolved = 0 }) => ({
-  query: async (text) => {
-    if (text.includes('GROUP BY transport')) {
-      return {
-        rows: lanes.map(([transport, count]) => ({ transport, count })),
-      };
-    }
-    if (text.includes('owner_user_id')) {
-      return { rowCount: accounts, rows: Array(accounts).fill({ id: 'a' }) };
-    }
-    return { rowCount: unresolved, rows: [] };
-  },
+const ROUTE_LANE = {
+  id: '11111111-1111-4111-8111-111111111111',
+  issuer: route.issuer,
+  billing_namespace: route.billingNamespace,
+  route_approvals: [
+    {
+      routeId: route.routeId,
+      routeVersion: route.routeVersion,
+      providerId: route.providerId,
+      modelId: route.modelId,
+      priceDigest: 'a'.repeat(64),
+    },
+  ],
+};
+const plan = ({ lane, payer, policies = [], receipt }) =>
+  planLiveProvisioning({
+    state: {
+      lane,
+      payer,
+      hasPolicy: (kind, key) => policies.includes(`${kind}:${key}`),
+    },
+    receipt,
+    email: 'a@example.com',
+    userId: 'user-1',
+    route,
+    priceDigest: 'a'.repeat(64),
+    newId: randomUUID,
+  });
+const kinds = (p) => p.commands.map((command) => command.kind);
+
+test('first bootstrap creates the lane, and only creates a payer when the user has none', () => {
+  assert.deepEqual(kinds(plan({})), [
+    'create_lane',
+    'configure_lane',
+    'publish_policy',
+    'create_account',
+    'control_account',
+    'publish_policy',
+  ]);
+  const reused = plan({ payer: { id: 'acct-1', enabled: true } });
+  assert.deepEqual(kinds(reused), [
+    'create_lane',
+    'configure_lane',
+    'publish_policy',
+    'publish_policy',
+  ]);
+  assert.equal(reused.commands[3].scopeKey, 'acct-1');
+  assert.equal(reused.initializesLane, true);
 });
 
-test('live bootstrap accepts scripted beside live and refuses real custody conflicts', async () => {
-  const ok = (db) => assertCustodyReady(custodyClient(db), 'user-1');
-  await ok({});
-  await ok({ lanes: [['scripted', 1]] });
-  await ok({ lanes: [['scripted', 1]], accounts: 0 });
-  await ok({
-    lanes: [
-      ['live', 1],
-      ['scripted', 1],
-    ],
-    accounts: 1,
+test('an existing live lane gets only what this user is missing', () => {
+  const lane = ROUTE_LANE;
+  assert.deepEqual(kinds(plan({ lane, policies: ['platform:platform'] })), [
+    'create_account',
+    'control_account',
+    'publish_policy',
+  ]);
+  const payer = { id: 'acct-1', enabled: true };
+  assert.deepEqual(kinds(plan({ lane, payer, policies: [] })), [
+    'publish_policy',
+    'publish_policy',
+  ]);
+  assert.deepEqual(
+    plan({
+      lane,
+      payer,
+      policies: ['platform:platform', 'account:acct-1'],
+    }).commands,
+    [],
+    'a complete user changes nothing',
+  );
+});
+
+test('a receipt replays its historical bootstrap exactly and only for its own user', () => {
+  const first = plan({});
+  const receipt = { email: 'a@example.com', ...first.ids };
+  const again = plan({
+    receipt,
+    lane: { ...ROUTE_LANE, id: first.ids.laneId },
   });
-  await assert.rejects(ok({ lanes: [['live', 2]] }), /multiple live/);
-  await assert.rejects(ok({ lanes: [['scripted', 2]] }), /multiple scripted/);
-  await assert.rejects(
-    ok({ lanes: [['live', 1]], accounts: 2 }),
-    /multiple Usage accounts/,
+  assert.deepEqual(again.commands, first.commands);
+  assert.throws(
+    () => plan({ receipt: { ...receipt, email: 'b@example.com' } }),
+    /different user/,
   );
-  await assert.rejects(
-    ok({ lanes: [['scripted', 1]], accounts: 1 }),
-    /without a live lane/,
+  assert.throws(
+    () => plan({ receipt, lane: ROUTE_LANE }),
+    /not the one in the bootstrap receipt/,
   );
-  await assert.rejects(
-    ok({ lanes: [['live', 1]], unresolved: 1 }),
-    /unresolved live Usage custody/,
+});
+
+test('a disabled payer or a lane that does not match the route is refused', () => {
+  assert.throws(
+    () => plan({ payer: { id: 'acct-1', enabled: false } }),
+    /disabled/,
+  );
+  assert.throws(
+    () => plan({ lane: { ...ROUTE_LANE, issuer: 'other' } }),
+    /does not match the configured route/,
   );
 });

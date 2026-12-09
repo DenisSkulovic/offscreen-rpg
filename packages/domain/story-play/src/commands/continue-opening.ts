@@ -228,7 +228,7 @@ export async function admitOpeningInTransaction(
       eq(usageOperation.id, storyPlayAttempt.usageOperationId),
     )
     .where(eq(storyPlayAttempt.id, beginAttemptId));
-  if (!initialization || initialization.missionPermissionId !== null) {
+  if (initialization?.missionPermissionId !== null) {
     return unfunded();
   }
   try {
