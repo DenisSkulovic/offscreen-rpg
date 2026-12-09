@@ -11,9 +11,13 @@ export function errorCode(error: unknown): string {
   let current = error;
   // Drivers and Drizzle put the code on the error or on one of its causes.
   for (let depth = 0; depth < 3; depth += 1) {
-    if (typeof current !== 'object' || current === null) break;
+    if (typeof current !== 'object' || current === null) {
+      break;
+    }
     const { code, cause } = current as { code?: unknown; cause?: unknown };
-    if (typeof code === 'string' && /^\w{1,32}$/.test(code)) return code;
+    if (typeof code === 'string' && /^\w{1,32}$/.test(code)) {
+      return code;
+    }
     current = cause;
   }
   return 'unknown';

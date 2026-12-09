@@ -17,14 +17,18 @@ export function loseCommitAcknowledgement(
   let killed: number | undefined;
   pool.on('acquire', (acquired) => {
     const client = acquired as Wired;
-    if (hooked.has(client)) return;
+    if (hooked.has(client)) {
+      return;
+    }
     hooked.add(client);
     const query = client.query.bind(client) as (...args: unknown[]) => unknown;
     let armed = false;
     client.query = ((...args: unknown[]) => {
       const first = args[0] as string | { text: string };
       const text = typeof first === 'string' ? first : first.text;
-      if (text.includes(marker)) armed = true;
+      if (text.includes(marker)) {
+        armed = true;
+      }
       const sent = query(...args);
       if (armed && killed === undefined && /^commit$/i.test(text.trim())) {
         // node-postgres has written the message by the time `query` returns.

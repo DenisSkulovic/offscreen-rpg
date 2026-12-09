@@ -77,10 +77,14 @@ export async function checkTarget(
 ) {
   const { access } = dependencies;
   const shell = access.findGrant(caller.actorId, ENTER_CONTROL);
-  if (!shell) return refused('forbidden');
+  if (!shell) {
+    return refused('forbidden');
+  }
   const permission: Permission = { action, resourceUserId: targetUserId };
   const grant = access.findGrant(caller.actorId, permission);
-  if (!grant) return refuseTarget(dependencies, caller, action, shell);
+  if (!grant) {
+    return refuseTarget(dependencies, caller, action, shell);
+  }
   return { ok: true as const, shell, grant, permission };
 }
 
@@ -106,7 +110,9 @@ export async function listAccounts(
 ): Promise<AdminResult<AdminAccounts>> {
   const { db, environment, access, now } = dependencies;
   const shell = access.findGrant(caller.actorId, ENTER_CONTROL);
-  if (!shell) return refused('forbidden');
+  if (!shell) {
+    return refused('forbidden');
+  }
   const summaryGrants = new Map(
     access
       .unexpiredGrantsOf(caller.actorId)
@@ -128,7 +134,9 @@ export async function listAccounts(
   const correlationId = randomUUID();
   const disclosed = response.accounts.map(({ userId }) => {
     const grant = summaryGrants.get(userId);
-    if (!grant) throw new Error('AuthN returned a user that was not asked for');
+    if (!grant) {
+      throw new Error('AuthN returned a user that was not asked for');
+    }
     return disclosureOf(
       caller,
       grant,
@@ -170,7 +178,9 @@ export async function readAccount(
   const { db, environment, access, now } = dependencies;
   const action = 'account.summary.read';
   const allowed = await checkTarget(dependencies, caller, action, targetUserId);
-  if (!allowed.ok) return allowed;
+  if (!allowed.ok) {
+    return allowed;
+  }
   const account = await inStep(
     'account-lookup',
     readAdminAccount(db, targetUserId),
@@ -200,7 +210,9 @@ export async function readUsage(
   const { db, accountAdministration, environment, access } = dependencies;
   const action = 'account.usage.read';
   const allowed = await checkTarget(dependencies, caller, action, targetUserId);
-  if (!allowed.ok) return allowed;
+  if (!allowed.ok) {
+    return allowed;
+  }
   if (!(await inStep('account-lookup', readAdminAccount(db, targetUserId)))) {
     return refuseTarget(dependencies, caller, action, allowed.shell);
   }
@@ -208,9 +220,13 @@ export async function readUsage(
     actorId: caller.actorId,
     targetUserId,
   });
-  if (usage.status === 'unavailable') return refused('unavailable');
+  if (usage.status === 'unavailable') {
+    return refused('unavailable');
+  }
   // Usage checks the grants itself, against the database clock.
-  if (usage.status === 'denied') return refused('not_available');
+  if (usage.status === 'denied') {
+    return refused('not_available');
+  }
   const response = accountUsageSchema.parse(usage);
   await writeAccessAudit(db, environment, [
     disclosureOf(caller, allowed.grant, action, targetUserId, randomUUID()),

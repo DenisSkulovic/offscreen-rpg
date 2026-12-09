@@ -60,8 +60,12 @@ async function skillSetRefusal(
   tx: Tx,
   ids: readonly string[],
 ): Promise<PublishBuiltinRefusalCode | undefined> {
-  if (!(await allSkillVersionsExist(tx, ids))) return 'unknown-skill';
-  if (ids.length < 2) return undefined;
+  if (!(await allSkillVersionsExist(tx, ids))) {
+    return 'unknown-skill';
+  }
+  if (ids.length < 2) {
+    return undefined;
+  }
   const rows = await tx
     .select({ name: skillVersion.name })
     .from(skillVersion)
@@ -88,8 +92,9 @@ async function appendBuiltinRevision(
   content: ProfileContent,
   createdBy: string,
 ): Promise<string> {
-  if (head.revision >= 2_147_483_647)
+  if (head.revision >= 2_147_483_647) {
     throw new Error('profile revision counter exhausted');
+  }
   const revisionId = crypto.randomUUID();
   await insertRevision(tx, {
     revisionId,
@@ -239,7 +244,9 @@ export async function publishBuiltinProfile(
         tx,
         profileContent.skillVersionIds,
       );
-      if (skillRefusal) return { status: 'refused', code: skillRefusal };
+      if (skillRefusal) {
+        return { status: 'refused', code: skillRefusal };
+      }
 
       const head = await headRevision(tx, profileId);
       let revisionId: string;

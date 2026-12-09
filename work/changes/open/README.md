@@ -64,7 +64,9 @@
 
 **DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-4 batch 3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-3/CHANGE.md), owner source join 2026-12-09; accepted candidate `b7117fdeb`; joined `main` at `9294fc083`. Mandatory curly in `packages/commerce/`, `packages/platform/` (**78** files, **681** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS. Batch 4 (`packages/domain/` excluding `story-play/`) not started.
+**DEV-07C-4 batch 4:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-4/CHANGE.md), owner source join 2026-12-09; accepted candidate `47e6f661`; joined `main` at `62764a46e`. Mandatory curly in `packages/domain/` excluding `story-play/` (**53** files, **233** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS. Story Play batch not started.
+
+**DEV-07C-4 batch 3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-3/CHANGE.md), owner source join 2026-12-09; accepted candidate `b7117fdeb`; joined `main` at `9294fc083`. Mandatory curly in `packages/commerce/`, `packages/platform/` (**78** files, **681** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
 **DEV-07C-4 batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-2/CHANGE.md), owner source join 2026-12-09; accepted candidate `48ff4a2b8`; joined `main` at `f13bcb9f2`. Mandatory curly in `packages/ai/models/`, `packages/ai/agents/` (**34** files, **578** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 

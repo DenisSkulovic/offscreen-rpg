@@ -20,10 +20,14 @@ export function slugify(title: string): string {
  */
 export function deriveAlias(title: string, taken: ReadonlySet<string>): string {
   const base = slugify(title);
-  if (!taken.has(base)) return base;
+  if (!taken.has(base)) {
+    return base;
+  }
   for (let n = 2; ; n += 1) {
     const suffix = `-${n}`;
     const candidate = `${base.slice(0, ALIAS_MAX - suffix.length).replace(/-+$/g, '')}${suffix}`;
-    if (!taken.has(candidate)) return candidate;
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
   }
 }

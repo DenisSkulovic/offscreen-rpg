@@ -16,13 +16,17 @@ export function memorySource(files: Record<string, string>): SkillSource {
     stat: async (path) => stat(path, path in files ? 'file' : 'directory'),
     readFile: async (path) => {
       const content = files[path];
-      if (content === undefined) throw new Error(`ENOENT ${path}`);
+      if (content === undefined) {
+        throw new Error(`ENOENT ${path}`);
+      }
       return content;
     },
     readdir: async (path) => {
       const names = new Map<string, 'file' | 'directory'>();
       for (const p of paths) {
-        if (!p.startsWith(`${path}/`)) continue;
+        if (!p.startsWith(`${path}/`)) {
+          continue;
+        }
         const rest = p.slice(path.length + 1);
         const [head] = rest.split('/');
         names.set(head as string, rest.includes('/') ? 'directory' : 'file');

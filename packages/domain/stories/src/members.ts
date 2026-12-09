@@ -46,14 +46,20 @@ async function withAdmin(
   ) => Promise<MemberResult>,
 ): Promise<MemberResult> {
   return db.transaction(async (tx) => {
-    if (!(await lockStory(tx, storyId, 'no key update'))) return NOT_AVAILABLE;
+    if (!(await lockStory(tx, storyId, 'no key update'))) {
+      return NOT_AVAILABLE;
+    }
     const admin = await lockMember(tx, storyId, actor.userId, 'update');
-    if (!admin || !admin.canAdmin) return NOT_AVAILABLE;
+    if (!admin || !admin.canAdmin) {
+      return NOT_AVAILABLE;
+    }
     const target =
       userId === actor.userId
         ? admin
         : await lockMember(tx, storyId, userId, 'update');
-    if (!target) return NOT_AVAILABLE;
+    if (!target) {
+      return NOT_AVAILABLE;
+    }
     return apply(tx, target);
   });
 }
@@ -77,15 +83,17 @@ export async function removeMember(
 ): Promise<MemberResult> {
   const trusted = actorSchema.safeParse(actor);
   const parsed = targetSchema.safeParse(input);
-  if (!trusted.success || !parsed.success)
+  if (!trusted.success || !parsed.success) {
     return {
       kind: 'invalid-input',
       issues: issuesOf((trusted.error ?? parsed.error) as never),
     };
+  }
   const { storyId, userId } = parsed.data;
   return withAdmin(db, actor, storyId, userId, async (tx, target) => {
-    if (target.canAdmin && (await otherAdmins(tx, storyId)) < 1)
+    if (target.canAdmin && (await otherAdmins(tx, storyId)) < 1) {
       return { kind: 'last-admin' };
+    }
     await tx.delete(storyMember).where(eq(storyMember.id, target.id));
     return { kind: 'removed' };
   });
@@ -99,15 +107,17 @@ export async function setCapabilities(
 ): Promise<MemberResult> {
   const trusted = actorSchema.safeParse(actor);
   const parsed = capabilitiesSchema.safeParse(input);
-  if (!trusted.success || !parsed.success)
+  if (!trusted.success || !parsed.success) {
     return {
       kind: 'invalid-input',
       issues: issuesOf((trusted.error ?? parsed.error) as never),
     };
+  }
   const { storyId, userId, canAdmin, canRead, canPlay } = parsed.data;
   return withAdmin(db, actor, storyId, userId, async (tx, target) => {
-    if (target.canAdmin && !canAdmin && (await otherAdmins(tx, storyId)) < 1)
+    if (target.canAdmin && !canAdmin && (await otherAdmins(tx, storyId)) < 1) {
       return { kind: 'last-admin' };
+    }
     await tx
       .update(storyMember)
       .set({ canAdmin, canRead, canPlay })
