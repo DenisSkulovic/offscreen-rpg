@@ -1,6 +1,6 @@
 # OBS-06 | tasks
 
-[Contract](CHANGE.md). Corrected plan candidate, not commissioned; incomplete independent review must finish. OBS-03 source joined on main `abdf4866131bdd40c413783042dbf73d96866867`. All NOT RUN. Refresh against main `ca14bf4f0cc6e29923ceb4b4e54b665127ad8bd9` (ordinary live DB sponsorship now present). See precise execution choices in CHANGE.md.
+[Contract](CHANGE.md). **PLANNER-BLOCKED, not commissioned** at reviewed candidate `400ccefe8ff0d69314adf2682ccc45d2c7ad2a4a`; [readiness review](READINESS.md) requires H01/H03/H04/H05 correction before focused confirmation. OBS-03 source joined on main `abdf4866131bdd40c413783042dbf73d96866867`. All NOT RUN. Refresh against main `ca14bf4f0cc6e29923ceb4b4e54b665127ad8bd9` (ordinary live DB sponsorship now present). See precise execution choices in CHANGE.md.
 
 | T-ID | Do                                                                                                                                                                                                                             | Done when                                                                                        |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
