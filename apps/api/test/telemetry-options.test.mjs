@@ -1,4 +1,4 @@
-// Where the API turns tracing on. Own process (node --test runs each file separately):
+// Where the API turns tracing and query metrics on. Own process (node --test runs each file separately):
 // telemetry is process-global.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -19,10 +19,12 @@ const options = (deployment) =>
 test('only the development deployment traces; export stays on elsewhere', () => {
   assert.equal(options('development').traces, true);
   assert.equal(options('development').sampleRatio, 1);
+  assert.equal(options('development').postgres, true);
   for (const deployment of [undefined, 'development-poc', 'production']) {
     const chosen = options(deployment);
     assert.equal(chosen.enabled, true, String(deployment));
     assert.equal(chosen.traces, false, String(deployment));
+    assert.equal(chosen.postgres, false, String(deployment));
   }
 });
 

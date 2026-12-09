@@ -19,6 +19,7 @@ function startup() {
       endpoint: config.endpoint,
       deployment: config.deployment,
       traces: false,
+      postgres: config.deployment === 'development',
     });
     return { level: config.level, telemetry };
   } catch {

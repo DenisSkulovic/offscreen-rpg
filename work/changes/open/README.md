@@ -92,6 +92,10 @@
 
 **GAME-OBS-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06b-aborted-requests/CHANGE.md), owner source join 2026-12-09; accepted candidate `693693c06`. Aborted HTTP requests logged as `request aborted`; Loki query and Grafana panel NOT RUN.
 
+**GAME-OBS-09B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-09b-pg-duration/CHANGE.md), owner source join 2026-12-09; accepted candidate `eb79b04d0`. PostgreSQL query duration metrics, development deployment only; database failure metrics still required; running stack NOT RUN.
+
+**GAME-OBS-09A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-09a-pool-metrics/CHANGE.md), owner source join 2026-12-09; accepted candidate `f485c353a`. API and Worker database pool metrics; Grafana rendering and a real local Admin process NOT RUN.
+
 **GAME-OBS-08B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-08b-operation-spans/CHANGE.md), owner source join 2026-12-09; accepted candidate `133ee5b02`. API operation child spans, development deployment only; running stack NOT RUN.
 
 **GAME-OBS-08A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-08a-api-request-traces/CHANGE.md), owner source join 2026-12-09; accepted candidate `5b1552ec7`. API request traces in Tempo and log-to-trace links, development deployment only; abort delivery to Loki, Grafana link, overhead and storage growth NOT RUN.

@@ -27,6 +27,7 @@ export function apiTelemetryOptions(
     traces: config.deployment === 'development',
     sampleRatio: 1,
     admitSpan: isApiSpan,
+    postgres: config.deployment === 'development',
   };
 }
 
