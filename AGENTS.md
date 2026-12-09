@@ -24,6 +24,8 @@ There is no third class in which behavior changes and the specification is forgo
 5. Verify completeness, necessity and correctness against the requirements, not against inherited behavior or the author's summary.
 6. Before closure, reconcile realization status, evidence, source maps and affected dependents. That reconciliation records what was built. It does not create the requirement.
 
+Reading the requirements first does not forbid read-only source discovery, consumer inspection, or an authorized isolated specimen when that evidence is needed to establish or evaluate the target requirements. Discovery is not construction. Do not begin production implementation of changed behavior until the accepted target is written into its canonical owners.
+
 **Requirements integrity is a hard gate.** Missing, materially stale, ambiguous or contradictory requirements that affect the assigned scope stop the affected design, construction, simplification or acceptance until their meaning and authority are settled. Do not infer that existing behavior is required because the code implements it. Do not rewrite requirements to legitimize incorrect code. Do not remove undocumented behavior merely because its requirement is not yet recorded; resolve a potentially intended capability or protected guarantee with its owner. No one may call the affected work Ready, accepted, Done or eligible for integration while those requirements are unresolved or materially stale.
 
 Read the requirements. Establish the requirements. Implement the requirements. Verify the requirements. The code serves the specification.
