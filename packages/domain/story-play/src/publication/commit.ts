@@ -60,15 +60,18 @@ export async function commitPublication(
 
   // 1. Story root FOR NO KEY UPDATE, member FOR SHARE, shared story content scope lock.
   const root = await lockStoryRoot(tx, p.storyId);
-  if (root === undefined) throw new PublicationRefusal('story-not-found');
+  if (root === undefined) {
+    throw new PublicationRefusal('story-not-found');
+  }
   await requireCurrentParticipant(tx, {
     storyId: p.storyId,
     userId: p.userId,
     capability: 'play',
   });
   await lockContentScopeShared(tx, p.storyId);
-  if (root.managedCollectionId !== p.collectionId)
+  if (root.managedCollectionId !== p.collectionId) {
     throw new PublicationRefusal('foreign-collection');
+  }
 
   // Immutable admission facts, read under the root lock.
   const { rows: admissions } = await tx.execute<AdmissionRow>(sql`
@@ -80,24 +83,28 @@ export async function commitPublication(
     admission === undefined ||
     admission.story_id !== p.storyId ||
     admission.publication_provenance !== input.provenance
-  )
+  ) {
     throw new PublicationRefusal('foreign-admission');
+  }
   const sequence = Number(admission.publication_sequence);
   const baseSequence = Number(admission.base_sequence);
 
   // 2. Replay by admission, before the stale-base check and before any body is needed.
   const { rows: existing } = await tx.execute<{ id: string }>(sql`
     select id from story_publication where admission_id = ${p.admissionId}`);
-  if (existing[0] !== undefined)
+  if (existing[0] !== undefined) {
     return { publicationId: existing[0].id, sequence, replayed: true };
+  }
 
   if (input.provenance === 'authored') {
-    if (admission.purpose !== 'prepared-opening' || baseSequence !== 0)
+    if (admission.purpose !== 'prepared-opening' || baseSequence !== 0) {
       throw new PublicationRefusal('not-prepared-opening');
+    }
     const { rows } = await tx.execute<{ n: string | number }>(sql`
       select count(*) as n from story_play_attempt where admission_id = ${p.admissionId}`);
-    if (Number(rows[0]?.n ?? 0) > 0)
+    if (Number(rows[0]?.n ?? 0) > 0) {
       throw new PublicationRefusal('has-attempt');
+    }
   } else if (p.attemptId === null) {
     throw new PublicationRefusal('foreign-admission');
   }
@@ -110,7 +117,9 @@ export async function commitPublication(
     const { rows } = await tx.execute<{ id: string }>(sql`
       select id from story_publication
       where story_id = ${p.storyId} and sequence = ${baseSequence}`);
-    if (rows[0] === undefined) throw new PublicationRefusal('base-missing');
+    if (rows[0] === undefined) {
+      throw new PublicationRefusal('base-missing');
+    }
     priorId = rows[0].id;
   }
   let ordinal: number | null = null;
@@ -129,12 +138,15 @@ export async function commitPublication(
     { scopeId: `story:${p.storyId}`, actorId: p.userId },
     p.edition,
   );
-  if (edition.kind === 'conflict' && edition.reason === 'base-edition')
+  if (edition.kind === 'conflict' && edition.reason === 'base-edition') {
     throw new PublicationRefusal('stale-base');
-  if (edition.kind === 'no-op')
+  }
+  if (edition.kind === 'no-op') {
     throw new PublicationRefusal('edition-no-effect');
-  if (edition.kind !== 'committed')
+  }
+  if (edition.kind !== 'committed') {
     throw new PublicationRefusal('edition-refused');
+  }
 
   // 5. Generated only: the attempt FOR UPDATE, sealed, exact executor, matching digest.
   if (input.provenance === 'generated') {
@@ -146,18 +158,21 @@ export async function commitPublication(
       select status, executor_ref, sealed_digest from story_play_attempt
       where id = ${p.attemptId} and admission_id = ${p.admissionId} for update`);
     const attempt = rows[0];
-    if (attempt === undefined || attempt.status !== 'sealed')
+    if (attempt === undefined || attempt.status !== 'sealed') {
       throw new PublicationRefusal('attempt-not-sealed');
+    }
     if (
       input.executorRef === null ||
       attempt.executor_ref !== input.executorRef
-    )
+    ) {
       throw new PublicationRefusal('executor-mismatch');
+    }
     if (
       attempt.sealed_digest === null ||
       attempt.sealed_digest !== p.sealedDigest
-    )
+    ) {
       throw new PublicationRefusal('digest-mismatch');
+    }
   }
 
   // 6. story_publication and its documents.
@@ -169,8 +184,12 @@ export async function commitPublication(
             ? c.path === p.passage.path
             : c.documentId === p.passage?.documentId,
         );
-  if (admission.publication_kind === 'passage' && passageVersion === undefined)
+  if (
+    admission.publication_kind === 'passage' &&
+    passageVersion === undefined
+  ) {
     throw new PublicationRefusal('edition-no-effect');
+  }
   const publicationId = randomUUID();
   await tx.insert(storyPublication).values({
     id: publicationId,
@@ -192,7 +211,7 @@ export async function commitPublication(
     preparedReleaseVersion: p.release?.version ?? null,
     preparedReleaseDigest: p.release?.digest ?? null,
   });
-  if (edition.changed.length > 0)
+  if (edition.changed.length > 0) {
     await tx.insert(storyPublicationDocument).values(
       edition.changed.map((c) => ({
         publicationId,
@@ -204,6 +223,7 @@ export async function commitPublication(
             : 'supporting',
       })),
     );
+  }
 
   // 7. At-hand rows (R1-3), immutable.
   const atHand = await computeAtHand(tx, {
@@ -217,7 +237,7 @@ export async function commitPublication(
       .map((c) => c.documentId),
     removed: edition.removed,
   });
-  if (atHand.length > 0)
+  if (atHand.length > 0) {
     await tx.insert(storyPublicationAtHand).values(
       atHand.map((row, ordinalAt) => ({
         publicationId,
@@ -227,6 +247,7 @@ export async function commitPublication(
         versionId: row.versionId,
       })),
     );
+  }
 
   // 8. Retained drafts.
   try {
@@ -237,8 +258,9 @@ export async function commitPublication(
       release: p.releaseDrafts,
     });
   } catch (error) {
-    if (error instanceof UnknownDraftError)
+    if (error instanceof UnknownDraftError) {
       throw new PublicationRefusal('unknown-draft');
+    }
     throw error;
   }
 
@@ -262,13 +284,17 @@ async function requireLiveContent(
   storyId: string,
   digests: readonly string[],
 ): Promise<void> {
-  if (digests.length === 0) return;
+  if (digests.length === 0) {
+    return;
+  }
   const wanted = [...new Set(digests)];
   const { rows } = await tx.execute<{ digest: string; erased: boolean }>(sql`
     select digest, erased_at is not null as erased from story_play_content
     where story_id = ${storyId} and digest = any(${sql.param(wanted)}::text[])`);
-  if (rows.some((r) => r.erased))
+  if (rows.some((r) => r.erased)) {
     throw new PublicationRefusal('content-erased');
-  if (rows.length !== wanted.length)
+  }
+  if (rows.length !== wanted.length) {
     throw new PublicationRefusal('content-missing');
+  }
 }

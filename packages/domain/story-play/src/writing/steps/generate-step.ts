@@ -56,7 +56,9 @@ async function purposePolicyForStep(
   return db.transaction(async (tx) => {
     const attempt = await lockStepAttempt(tx, identity);
     const purpose = WRITER_PURPOSES.find((p) => p === attempt.purpose);
-    if (!purpose) throw new Error('story play attempt has no funded operation');
+    if (!purpose) {
+      throw new Error('story play attempt has no funded operation');
+    }
     return deps.policy[purpose];
   });
 }
@@ -304,7 +306,9 @@ export async function generateStep(
     },
   );
   if (checked.kind === 'unstable') {
-    if (checked.recorded.status !== 'committed') throw new StepUnacknowledged();
+    if (checked.recorded.status !== 'committed') {
+      throw new StepUnacknowledged();
+    }
     return { kind: 'failed', code: 'wire-unstable' };
   }
   const { wire } = checked;
@@ -363,7 +367,9 @@ export async function generateStep(
       monoNow: () => performance.now(),
       sleep: (ms, stop) =>
         new Promise<boolean>((resolve) => {
-          if (stop.aborted) return resolve(false);
+          if (stop.aborted) {
+            return resolve(false);
+          }
           const onAbort = () => {
             clearTimeout(timer);
             resolve(false);
@@ -431,7 +437,9 @@ export async function generateStep(
           return 'denied';
         }
         // The try already ended: only its stored row may speak for it.
-        if (reserved.reason !== 'content-erased') unacknowledged = true;
+        if (reserved.reason !== 'content-erased') {
+          unacknowledged = true;
+        }
         override = { kind: 'failed', code: 'content-erased' };
         return 'denied';
       }),
@@ -473,7 +481,9 @@ export async function generateStep(
           custody.consumePermit(permit!, binding!, signal, bytes).status ===
           'consumed',
         onEffectId: (id) => {
-          if (identityConflict !== undefined) return;
+          if (identityConflict !== undefined) {
+            return;
+          }
           if (effectId === undefined) {
             effectId = id;
             const builder = ensureLiveReceiptBuilder();
@@ -501,7 +511,9 @@ export async function generateStep(
               .catch(() => undefined);
             return;
           }
-          if (effectId === id) return;
+          if (effectId === id) {
+            return;
+          }
           identityConflict = { first: effectId, second: id };
           ensureLiveReceiptBuilder()?.withUnresolved({
             stage: 'unresolved',
@@ -524,8 +536,12 @@ export async function generateStep(
           reason: 'possibly-dispatched',
         } as const;
         if (!seen.sent) {
-          if (seen.authorized) return open;
-          if (binding === undefined) return notSent;
+          if (seen.authorized) {
+            return open;
+          }
+          if (binding === undefined) {
+            return notSent;
+          }
           const released = await custody.releaseUnsentStep(db, {
             ...step,
             run: input.run,
@@ -533,8 +549,9 @@ export async function generateStep(
           if (
             released.status === 'committed' &&
             released.value.kind === 'released'
-          )
+          ) {
             return notSent;
+          }
           unacknowledged = true;
           return open;
         }
@@ -659,7 +676,9 @@ export async function generateStep(
           }));
         // Null: an erasure is pending, so the answer was not stored and is not returned.
         const erased = stored === null;
-        if (erased) override = { kind: 'failed', code: 'content-erased' };
+        if (erased) {
+          override = { kind: 'failed', code: 'content-erased' };
+        }
         const observedAt = new Date().toISOString();
         const builtReceipt = liveReceiptBuilder?.build();
         const observationKind = settlementObservationKind(
@@ -707,14 +726,19 @@ export async function generateStep(
           unacknowledged = true;
           return open;
         }
-        if (settled.value.kind === 'refused') return open;
+        if (settled.value.kind === 'refused') {
+          return open;
+        }
         // An erased result is settled but never returned.
-        if (settled.value.reason === 'content-erased')
+        if (settled.value.reason === 'content-erased') {
           override = { kind: 'failed', code: 'content-erased' };
-        if (settled.value.financialDisposition === 'held')
+        }
+        if (settled.value.financialDisposition === 'held') {
           return { kind: 'settled-held', reason: 'incompatible' };
-        if (settled.value.financialDisposition === 'unresolved')
+        }
+        if (settled.value.financialDisposition === 'unresolved') {
           return { kind: 'unresolved', reason: 'pending' };
+        }
         if (identityConflict !== undefined) {
           return { kind: 'unresolved', reason: 'pending' };
         }
@@ -737,6 +761,8 @@ export async function generateStep(
     ports,
     signal,
   );
-  if (unacknowledged) throw new StepUnacknowledged();
+  if (unacknowledged) {
+    throw new StepUnacknowledged();
+  }
   return override ?? (result as StepObservation);
 }

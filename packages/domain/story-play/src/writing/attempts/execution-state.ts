@@ -34,7 +34,9 @@ export async function loadAttemptForRun(
     left join working_set w on w.attempt_id = a.id
     where a.id = ${attemptId}`);
   const row = rows[0];
-  if (row === undefined) throw new AuthorityDenied();
+  if (row === undefined) {
+    throw new AuthorityDenied();
+  }
   return { ...row, run, executorRef, bound: row.executor_ref };
 }
 
@@ -45,13 +47,16 @@ export async function requireOwnedAttempt(
 ) {
   const found = await loadAttemptForRun(db, run, attemptId);
   const operationId = found.usage_operation_id;
-  if (found.bound !== found.executorRef || operationId === null)
+  if (found.bound !== found.executorRef || operationId === null) {
     throw new AuthorityDenied();
+  }
   const [operation] = await db
     .select({ userId: usageOperation.actorId })
     .from(usageOperation)
     .where(eq(usageOperation.id, operationId));
-  if (!operation) throw new AuthorityDenied();
+  if (!operation) {
+    throw new AuthorityDenied();
+  }
   return {
     ...found,
     storyId: found.story_id,

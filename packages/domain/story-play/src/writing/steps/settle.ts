@@ -45,7 +45,9 @@ export async function storeResult(
   return db.transaction(async (tx) => {
     await lockContentScopeShared(tx, identity.storyId);
     const attempt = await lockStepAttempt(tx, identity);
-    if (attempt.erasurePending) return null;
+    if (attempt.erasurePending) {
+      return null;
+    }
     const [stored] = await insertBodies(tx, identity.storyId, prepared);
     return stored!;
   });
@@ -114,8 +116,12 @@ function financialDispositionOf(
       }
     | { readonly status: 'conflict' },
 ): FinancialDisposition {
-  if (result.status === 'conflict' || result.held) return 'held';
-  if (result.state === 'settled') return 'compatible';
+  if (result.status === 'conflict' || result.held) {
+    return 'held';
+  }
+  if (result.state === 'settled') {
+    return 'compatible';
+  }
   return 'unresolved';
 }
 
@@ -171,9 +177,12 @@ function observeStep(
       select status, reason, usage_attempt_id from story_play_step
       where ${stepRow(input)} for update`);
     const row = rows[0];
-    if (row === undefined) throw new Error('story play step is missing');
-    if (row.usage_attempt_id === null || row.status === 'reserved')
+    if (row === undefined) {
+      throw new Error('story play step is missing');
+    }
+    if (row.usage_attempt_id === null || row.status === 'reserved') {
       return { kind: 'refused', reason: 'not_dispatched' };
+    }
 
     const result = await observe(
       tx,
@@ -187,11 +196,13 @@ function observeStep(
       correlationOf(input.binding),
       observationForStep(deps, input, kind, evidence),
     );
-    if (result.status === 'denied')
+    if (result.status === 'denied') {
       return { kind: 'refused', reason: result.reason };
+    }
     // A recorded conflict has an observation to commit; a bare one wrote nothing.
-    if (result.status !== 'applied' && !('observationId' in result))
+    if (result.status !== 'applied' && !('observationId' in result)) {
       return { kind: 'refused', reason: result.status };
+    }
     const financialDisposition = financialDispositionOf(
       result.status === 'conflict' ? result : result,
     );
@@ -211,7 +222,9 @@ function observeStep(
 const settled = (
   result: FinanceResult<Observed>,
 ): FinanceResult<SettledStep> => {
-  if (result.status !== 'committed') return result;
+  if (result.status !== 'committed') {
+    return result;
+  }
   const { value } = result;
   return {
     status: 'committed',
@@ -248,7 +261,9 @@ export async function settleStep(
       settlementObservationKind(policy, input.evidence, deps.liveReceipt),
       input.evidence,
       async (tx, step, erasurePending, financialDisposition) => {
-        if (step.status !== 'dispatched') return step;
+        if (step.status !== 'dispatched') {
+          return step;
+        }
         let status: StoredStep['status'];
         let reason: string | null;
         let digest: string | null;
@@ -269,13 +284,16 @@ export async function settleStep(
             reason = 'content-erased';
             digest = null;
           };
-          if (digest !== null && erasurePending) dropResult();
-          else if (digest !== null) {
+          if (digest !== null && erasurePending) {
+            dropResult();
+          } else if (digest !== null) {
             try {
               await referenceContent(tx, input.storyId, digest);
             } catch (error) {
               // Thrown before any write, so the transaction stays usable.
-              if (!(error instanceof ContentErasedError)) throw error;
+              if (!(error instanceof ContentErasedError)) {
+                throw error;
+              }
               dropResult();
             }
           }

@@ -38,7 +38,9 @@ export function draftsFilesystem(
   const find = async (path: string): Promise<DraftFile> => {
     const wanted = norm(path);
     const draft = (await options.load()).find((d) => d.path === wanted);
-    if (draft === undefined) throw new FileNotFoundError(path);
+    if (draft === undefined) {
+      throw new FileNotFoundError(path);
+    }
     return draft;
   };
   const fs = {
@@ -76,7 +78,9 @@ export function draftsFilesystem(
       const prefix = norm(path) === '' ? '' : `${norm(path)}/`;
       const entries = new Map<string, FileEntry>();
       for (const d of await options.load()) {
-        if (!d.path.startsWith(prefix)) continue;
+        if (!d.path.startsWith(prefix)) {
+          continue;
+        }
         const rest = d.path.slice(prefix.length);
         const slash = rest.indexOf('/');
         const name = slash < 0 ? rest : rest.slice(0, slash);
@@ -87,20 +91,23 @@ export function draftsFilesystem(
             : { name, type: 'directory' },
         );
       }
-      if (entries.size === 0 && prefix !== '')
+      if (entries.size === 0 && prefix !== '') {
         throw new DirectoryNotFoundError(path);
+      }
       return [...entries.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
     },
     async exists(path: string) {
       const p = norm(path);
-      if (p === '') return true;
+      if (p === '') {
+        return true;
+      }
       return (await options.load()).some(
         (d) => d.path === p || d.path.startsWith(`${p}/`),
       );
     },
     async stat(path: string): Promise<FileStat> {
       const p = norm(path);
-      if (p === '')
+      if (p === '') {
         return {
           name: '',
           path: '/',
@@ -109,9 +116,10 @@ export function draftsFilesystem(
           createdAt: new Date(0),
           modifiedAt: new Date(0),
         };
+      }
       const drafts = await options.load();
       const file = drafts.find((d) => d.path === p);
-      if (file !== undefined)
+      if (file !== undefined) {
         return {
           name: p.split('/').pop() as string,
           path: `/${p}`,
@@ -120,7 +128,8 @@ export function draftsFilesystem(
           createdAt: file.createdAt,
           modifiedAt: file.createdAt,
         };
-      if (drafts.some((d) => d.path.startsWith(`${p}/`)))
+      }
+      if (drafts.some((d) => d.path.startsWith(`${p}/`))) {
         return {
           name: p.split('/').pop() as string,
           path: `/${p}`,
@@ -129,6 +138,7 @@ export function draftsFilesystem(
           createdAt: new Date(0),
           modifiedAt: new Date(0),
         };
+      }
       throw new FileNotFoundError(path);
     },
   };

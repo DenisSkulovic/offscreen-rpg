@@ -19,7 +19,9 @@ export function isRolledBackConflict(error: unknown): boolean {
     e && d < 5;
     d++
   ) {
-    if (e.code === '40P01' || e.code === '40001') return true;
+    if (e.code === '40P01' || e.code === '40001') {
+      return true;
+    }
     e = e.cause as typeof e;
   }
   return false;

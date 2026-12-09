@@ -130,10 +130,13 @@ async function replayExisting(
   storyId: string,
   prepared: PreparedIntent,
 ): Promise<AdmitResult> {
-  if (!(await lockStoryAndCheckReadAccess(tx, storyId, userId)))
+  if (!(await lockStoryAndCheckReadAccess(tx, storyId, userId))) {
     return NOT_AVAILABLE;
+  }
   const receipt = await findCommand(tx, userId, commandKey);
-  if (!receipt) throw new Error('command receipt vanished under its lock');
+  if (!receipt) {
+    throw new Error('command receipt vanished under its lock');
+  }
   return sameCommandIntent(receipt, prepared)
     ? replayed(receipt)
     : OPERATION_CONFLICT;

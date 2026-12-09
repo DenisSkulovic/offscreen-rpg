@@ -39,19 +39,23 @@ export function canonicalIntentJson(value: JsonValue): string {
 }
 
 function canonical(value: JsonValue | undefined): string {
-  if (value === null || value === undefined) return 'null';
+  if (value === null || value === undefined) {
+    return 'null';
+  }
   switch (typeof value) {
     case 'string':
     case 'boolean':
       return JSON.stringify(value);
     case 'number':
-      if (!Number.isFinite(value))
+      if (!Number.isFinite(value)) {
         throw new RangeError('intent numbers must be finite');
+      }
       return JSON.stringify(value);
     default:
   }
-  if (Array.isArray(value))
+  if (Array.isArray(value)) {
     return `[${(value as readonly JsonValue[]).map(canonical).join(',')}]`;
+  }
   const entries = Object.entries(value as Record<string, JsonValue | undefined>)
     .filter(([, member]) => member !== undefined)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -84,12 +88,13 @@ export async function prepareIntent(input: {
   for (const [name, text] of Object.entries(input.texts)) {
     const digest = digestOf(text);
     digests[name] = digest;
-    if (!byDigest.has(digest))
+    if (!byDigest.has(digest)) {
       byDigest.set(digest, {
         digest,
         byteLength: Buffer.byteLength(text, 'utf8'),
         frame: await encodeFull(text),
       });
+    }
   }
   const intent = canonicalIntentJson({ ...input.envelope, texts: digests });
   return {
@@ -114,7 +119,7 @@ export async function storeIntentContent(
   storyId: string,
   contents: readonly IntentContent[],
 ): Promise<void> {
-  for (const c of contents)
+  for (const c of contents) {
     await tx
       .insert(storyPlayContent)
       .values({
@@ -130,4 +135,5 @@ export async function storeIntentContent(
         class: 'authoritative',
       })
       .onConflictDoNothing();
+  }
 }

@@ -210,7 +210,9 @@ function buildAuthority(
       return spendingPermission?.selectionDigest === value;
     },
     purposeAllowed(purpose) {
-      if (spendingPermission === undefined) return false;
+      if (spendingPermission === undefined) {
+        return false;
+      }
       switch (spendingPermission.missionKind) {
         case 'begin':
           return purpose === 'initialization' || purpose === 'opening';
@@ -222,7 +224,9 @@ function buildAuthority(
       }
     },
     phaseMaximum(purpose) {
-      if (spendingPermission === undefined) return undefined;
+      if (spendingPermission === undefined) {
+        return undefined;
+      }
       const maxima = spendingPermission.phaseMaxima as Partial<
         Record<WriterPurpose, z.infer<typeof phaseMaximumSchema>>
       >;
@@ -263,7 +267,9 @@ export function readLocalLiveAuthority(
     throw new Error(`Invalid live authorization: ${[...names].join(', ')}`);
   }
   const { STORY_LIVE_AUTHORIZATION, WRITER_ROUTE } = parsed.data;
-  if (STORY_LIVE_AUTHORIZATION === undefined) return undefined;
+  if (STORY_LIVE_AUTHORIZATION === undefined) {
+    return undefined;
+  }
   const raw = json.safeParse(STORY_LIVE_AUTHORIZATION);
   if (!raw.success) {
     throw new Error('Invalid live authorization: STORY_LIVE_AUTHORIZATION');
