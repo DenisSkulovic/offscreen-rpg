@@ -1,7 +1,7 @@
 # STO-META-01 | Presentation authoring bound and final package necessity assessment
 
-**State:** Accepted ([review 01](review-pass-01.md), ACCEPT of `99abe1966`); joined to `main`. Closes the initial Storyteller renewal.
-**Landed SHA:** pending
+**State:** Accepted ([review 01](review-pass-01.md), ACCEPT of `99abe1966`); joined to `main` at `171584111`. Closes the initial Storyteller renewal.
+**Landed SHA:** `1715841118fa93e89767b6eacbce2e42b0a00678` (squash join on `main`)
 **Kind:** implementation, compact direct route. The final planned Storyteller renewal pass.
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-PUB-01 and finish the package renewal", parts B and C), with the owner-selected presentation policy.
 **Integration:** `main`, standalone squash, from `9746cfb4b`. Branch `change/sto-meta-01-presentation-bound`, worktree `../offscreen-rpg-sto-meta-01`.
