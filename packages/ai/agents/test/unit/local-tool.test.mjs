@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import {
-  bindLocalTool,
-  createLocalToolInvoker,
-} from '../../dist/tools/local-tool.js';
+import { bindLocalTool } from '../../dist/tools/local-tool.js';
+import { invokerOf } from '../fixtures/invoker.mjs';
 import { createEditingTools } from '../fixtures/local-tools/editing.mjs';
 import { createResearchTools } from '../fixtures/local-tools/research.mjs';
 
@@ -39,7 +37,7 @@ const records = new Map([
 test('definitions are schema-only: no execute, frozen, same map derived from bindings', () => {
   const { bindings } = createResearchTools(newScope(['a']), records);
   const ed = editing().bindings;
-  const invoker = createLocalToolInvoker([...bindings, ...ed]);
+  const invoker = invokerOf([...bindings, ...ed]);
   assert.deepEqual(Object.keys(invoker.definitions), [
     'read_record_v1',
     'search_records_v1',
@@ -53,12 +51,7 @@ test('definitions are schema-only: no execute, frozen, same map derived from bin
   }
 });
 
-test('construction refuses duplicates, unsafe names and non-strict input schemas', () => {
-  const { bindings } = createResearchTools(newScope(['a']), records);
-  assert.throws(
-    () => createLocalToolInvoker([bindings[0], bindings[0]]),
-    /duplicate/,
-  );
+test('construction refuses unsafe names and non-strict input schemas', () => {
   const make = (name, inputSchema) =>
     bindLocalTool(
       {
@@ -76,9 +69,9 @@ test('construction refuses duplicates, unsafe names and non-strict input schemas
   assert.throws(() => make('loose_v1', z.object({})), /strict/);
 });
 
-test('unknown name, extra field, oversize UTF-8, unsafe and duplicate keys are refused before the operation', async () => {
+test('unknown name, extra field, oversize UTF-8 and unsafe keys are refused before the operation', async () => {
   const fx = editing();
-  const invoker = createLocalToolInvoker(fx.bindings);
+  const invoker = invokerOf(fx.bindings);
   const good = edit('r1', 1, 'new');
   assert.deepEqual((await invoker.invoke('nope_v1', good, ctx())).outcome, {
     kind: 'recoverable',
@@ -98,27 +91,16 @@ test('unknown name, extra field, oversize UTF-8, unsafe and duplicate keys are r
       ctx(),
     ),
     await fx.replace.invoke({ ...good, constructor: 'x' }, ctx()),
-    await fx.replace.invokeText(
-      '{"recordId":"r1","expectedRevision":1,"label":"x","label":"y"}',
-      ctx(),
-    ),
-    await fx.replace.invokeText(
-      '{"recordId":"r1","expectedRevision":1,"label":"x","__proto__":{"a":1}}',
-      ctx(),
-    ),
-    await fx.replace.invokeText('{not json', ctx()),
   ];
   for (const result of refused) {
     assert.equal(result.outcome.kind, 'recoverable');
     assert.equal(result.disposition.kind, 'known-no-effect');
   }
   assert.equal(refused[1].outcome.code, 'input-too-large');
-  assert.equal(refused[4].outcome.detail, 'duplicate-key');
+  assert.equal(refused[2].outcome.detail, 'unsafe-key');
   assert.equal(fx.counters.writes, 0);
   assert.equal(fx.slot.bound, undefined);
-  // valid text still passes through the same path
-  const ok = await fx.replace.invokeText(JSON.stringify(good), ctx());
-  assert.equal(ok.outcome.kind, 'ok');
+  assert.equal((await fx.replace.invoke(good, ctx())).outcome.kind, 'ok');
 });
 
 test('per-call authorization recheck: revoked scope is denied with effect none and binds no slot', async () => {

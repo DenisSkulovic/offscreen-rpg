@@ -106,7 +106,5 @@ export function recordedFileWrite(
     ...binding,
     invoke: async (input: unknown, context: InvocationContext) =>
       record(await binding.invoke(input, context), context),
-    invokeText: async (text: string, context: InvocationContext) =>
-      record(await binding.invokeText(text, context), context),
   });
 }

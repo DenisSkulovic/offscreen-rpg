@@ -19,9 +19,7 @@ const dist = path.resolve(
 const builtins = new Set(builtinModules.map((m) => m.replace(/^node:/, '')));
 const forbiddenFiles = [
   'tools/',
-  'skills/',
-  'composition/assemble.js',
-  'composition/bindings.js',
+  'composition/compose.js',
   'composition/index.js',
 ];
 
@@ -85,7 +83,7 @@ test('turn closure has no Node built-ins and no heavy runtime dependencies', () 
   }
 });
 
-test('turn closure never reaches Node-side tools, skills or composition modules', () => {
+test('turn closure never reaches Node-side tools or composition modules', () => {
   const { files } = closure();
   for (const file of files) {
     const rel = path.relative(dist, file).split(path.sep).join('/');

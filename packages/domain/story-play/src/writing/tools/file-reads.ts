@@ -103,24 +103,20 @@ export function settledFileRead(
     return result;
   };
 
-  const run = async (
-    context: InvocationContext,
-    call: () => Promise<InvocationResult>,
-  ): Promise<InvocationResult> => {
-    const disclosures: Disclosure[] = [];
-    host.buffers.set(context.effectKey, disclosures);
-    try {
-      return await settle(await call(), context, disclosures);
-    } finally {
-      host.buffers.delete(context.effectKey);
-    }
-  };
-
   return Object.freeze({
     ...binding,
-    invoke: (input: unknown, context: InvocationContext) =>
-      run(context, () => binding.invoke(input, context)),
-    invokeText: (text: string, context: InvocationContext) =>
-      run(context, () => binding.invokeText(text, context)),
+    invoke: async (input: unknown, context: InvocationContext) => {
+      const disclosures: Disclosure[] = [];
+      host.buffers.set(context.effectKey, disclosures);
+      try {
+        return await settle(
+          await binding.invoke(input, context),
+          context,
+          disclosures,
+        );
+      } finally {
+        host.buffers.delete(context.effectKey);
+      }
+    },
   });
 }

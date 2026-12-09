@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
-import { bindLocalTool, describeTool } from '@offscreen/agents/composition';
+import {
+  bindLocalTool,
+  composeAgent,
+  type LocalToolBinding,
+} from '@offscreen/agents/composition';
 import type { ExecutionDefinition } from '@offscreen/agents/turn';
 import {
   admissionCompositionDigest,
@@ -109,6 +113,19 @@ function legacyDigest(purpose: WriterPurpose, capture: Capture, p = policy) {
   });
 }
 
+/** The descriptor `composeAgent` admits for one tool at `version`. */
+function descriptorOf(binding: LocalToolBinding, version: string) {
+  const composed = composeAgent({
+    tools: [{ binding, version }],
+    terminal: 'text',
+    limits: { maxSteps: 1, maxToolCalls: 1 },
+  });
+  assert.ok(composed.ok);
+  const [descriptor] = composed.definition.tools;
+  assert.ok(descriptor);
+  return descriptor;
+}
+
 /** One tool of `definition` rebuilt with a changed contract. */
 function alteredTool(
   definition: ExecutionDefinition,
@@ -130,8 +147,8 @@ function alteredTool(
     },
     async () => ({}),
   );
-  const base = describeTool({ binding, version: '1.0.0' });
-  const next = describeTool({ binding, version: change.version ?? '1.0.0' });
+  const base = descriptorOf(binding, '1.0.0');
+  const next = descriptorOf(binding, change.version ?? '1.0.0');
   assert.ok(change.version === undefined || base.digest !== next.digest);
   return {
     ...definition,

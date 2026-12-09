@@ -17,12 +17,9 @@ import {
 } from '@mastra/core/workspace';
 import { createHash } from 'node:crypto';
 import { composeAgent } from '../../dist/composition/compose.js';
+import { bindLocalTool } from '../../dist/tools/local-tool.js';
+import { invokerOf } from '../fixtures/invoker.mjs';
 import {
-  createLocalToolInvoker,
-  bindLocalTool,
-} from '../../dist/tools/local-tool.js';
-import {
-  AUTHORITY_DENIED_MARKER,
   MASTRA_TOOL_VERSION,
   WORKSPACE_TOOLS_CONFIG,
   skillToolBindings,
@@ -60,7 +57,7 @@ async function harness({
       return workspace;
     },
   });
-  const invoker = createLocalToolInvoker(bindings);
+  const invoker = invokerOf(bindings);
   const by = Object.fromEntries(bindings.map((b) => [b.name, b]));
   return {
     bindings,
@@ -179,22 +176,7 @@ test('unknown, unsafe, duplicate-key, not-object and over-size inputs are refuse
     { kind: 'recoverable', code: 'invalid-input', detail: 'unsafe-key' },
   );
   assert.deepEqual(
-    await kinds(by.read_file.invokeText('{"path":"a","path":"b"}', ctx())),
-    { kind: 'recoverable', code: 'invalid-input', detail: 'duplicate-key' },
-  );
-  assert.deepEqual(await kinds(by.read_file.invokeText('not json', ctx())), {
-    kind: 'recoverable',
-    code: 'invalid-input',
-    detail: 'not-json',
-  });
-  assert.deepEqual(
     await kinds(by.read_file.invoke({ path: 'a'.repeat(200) }, ctx())),
-    { kind: 'recoverable', code: 'input-too-large' },
-  );
-  assert.deepEqual(
-    await kinds(
-      by.read_file.invokeText(`{"path":"${'a'.repeat(200)}"}`, ctx()),
-    ),
     { kind: 'recoverable', code: 'input-too-large' },
   );
   assert.equal(
@@ -217,7 +199,7 @@ const contentBusy = () =>
 const denial = () =>
   Object.assign(new Error('x'), {
     name: 'AuthorityDenied',
-    [AUTHORITY_DENIED_MARKER]: true,
+    [Symbol.for('offscreen.authority-denied')]: true,
   });
 
 const errors = [
@@ -331,7 +313,7 @@ const errors = [
     () =>
       Object.assign(new Error('x'), {
         name: 'AuthorityDenied',
-        [AUTHORITY_DENIED_MARKER]: true,
+        [Symbol.for('offscreen.authority-denied')]: true,
       }),
     { kind: 'denied', code: 'authority-denied', effect: 'none' },
   ],
@@ -666,7 +648,7 @@ test('skill and skill_read serve the pinned bytes; both are reads; skill_search 
       ['skill_read', 'read'],
     ],
   );
-  const invoker = createLocalToolInvoker(bindings);
+  const invoker = invokerOf(bindings);
   assert.equal('skill_search' in invoker.definitions, false);
   const activated = await invoker.invoke(
     'skill',
@@ -872,27 +854,21 @@ test('a workspace tool configuration with hooks or background is refused', async
   }
 });
 
-test('invokeText maps a thrown mutator through the same settlement as invoke', async () => {
+test('a thrown mutator settles as a known no-effect failure with proof and unknown without it', async () => {
   const proven = await harness({
     hooks: { refuseWith: () => new PermissionError('n.txt', 'write') },
   });
-  const text = JSON.stringify({ path: 'n.txt', content: 'x' });
-  const viaText = await proven.by.write_file.invokeText(text, ctx());
-  const viaInvoke = await proven.by.write_file.invoke(
-    { path: 'n.txt', content: 'x' },
-    ctx(),
-  );
-  assert.deepEqual(viaText.outcome, {
+  const input = { path: 'n.txt', content: 'x' };
+  assert.deepEqual((await proven.by.write_file.invoke(input, ctx())).outcome, {
     kind: 'failed',
     code: 'permission-error',
     effect: 'none',
   });
-  assert.deepEqual(viaText.outcome, viaInvoke.outcome);
   const silent = await silentThrowHarness({});
-  assert.deepEqual(
-    (await silent.by.write_file.invokeText(text, ctx())).outcome,
-    { kind: 'unknown', recoveryRef: 'effect-1' },
-  );
+  assert.deepEqual((await silent.by.write_file.invoke(input, ctx())).outcome, {
+    kind: 'unknown',
+    recoveryRef: 'effect-1',
+  });
 });
 
 test('a saturated provider read is recoverable busy, also where Mastra swallows the error, and succeeds on retry', async () => {

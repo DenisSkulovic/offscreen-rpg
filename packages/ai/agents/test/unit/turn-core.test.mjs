@@ -140,11 +140,10 @@ test('valid limits are lowered to the definition ceilings and never raised', () 
 });
 
 test('the closed code table covers every code once and matches the record', () => {
-  assert.equal(Object.keys(TURN_CODE_STATE).length, 18);
+  assert.equal(Object.keys(TURN_CODE_STATE).length, 17);
   assert.equal(TURN_CODE_STATE.ok, 'completed');
   assert.equal(TURN_CODE_STATE['duplicate-conflict'], 'denied');
   assert.equal(TURN_CODE_STATE.deadline, 'limit-reached');
-  assert.equal(TURN_CODE_STATE['cleanup-unconfirmed'], 'failed');
   assert.equal(TURN_CODE_STATE.cancelled, 'cancelled');
 });
 
@@ -158,7 +157,7 @@ test('outcome: first sticky stop wins and later text cannot overwrite a fault', 
   assert.equal(outcome.answer, undefined);
 });
 
-test('outcome: completed requires no unresolved effect and positive cleanup', () => {
+test('outcome: completed requires no unresolved effect, which also leaves cleanup unconfirmed', () => {
   const clean = createOutcomeRecorder(IDS);
   assert.equal(clean.finish({ answer: 'done' }).code, 'ok');
 
@@ -171,12 +170,6 @@ test('outcome: completed requires no unresolved effect and positive cleanup', ()
   );
   assert.deepEqual(a.effects.unresolvedEffectRefs, ['ref-1']);
 
-  const quarantined = createOutcomeRecorder(IDS);
-  quarantined.quarantine();
-  assert.equal(
-    quarantined.finish({ answer: 'done' }).code,
-    'cleanup-unconfirmed',
-  );
 
   assert.equal(createOutcomeRecorder(IDS).finish().code, 'step-limit');
 });

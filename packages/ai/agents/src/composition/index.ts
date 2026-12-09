@@ -1,4 +1,4 @@
-export { composeAgent, describeTool } from './compose.js';
+export { composeAgent } from './compose.js';
 export type {
   AgentBindings,
   ComposeInput,
@@ -8,7 +8,6 @@ export type {
 } from './compose.js';
 export {
   bindLocalTool,
-  createLocalToolInvoker,
   LocalToolRefusal,
   settleInvocation,
 } from '../tools/local-tool.js';
@@ -26,7 +25,6 @@ export {
   workspaceToolBindings,
   skillToolBindings,
   MASTRA_TOOL_VERSION,
-  AUTHORITY_DENIED_MARKER,
   WORKSPACE_TOOLS_CONFIG,
 } from '../tools/workspace-tools.js';
 export type {
