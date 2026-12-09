@@ -47,10 +47,13 @@ export function selectChanges(
       found = changes.find(
         (c) => c.kind === 'removed' && c.basePath === entry.removed,
       );
-      if (found === undefined) throw new CaptureRefusal('not-removed', entry);
+      if (found === undefined) {
+        throw new CaptureRefusal('not-removed', entry);
+      }
     } else {
-      if (SCRATCH.test(entry.path))
+      if (SCRATCH.test(entry.path)) {
         throw new CaptureRefusal('scratch-path', entry);
+      }
       const logical = entry.path.replace(STORY, '').replace(/^\/+/, '');
       if (
         changes.some(
@@ -59,16 +62,20 @@ export function selectChanges(
             c.path === logical &&
             !changes.some((o) => o.kind !== 'scratch' && o.path === logical),
         )
-      )
+      ) {
         throw new CaptureRefusal('scratch-path', entry);
+      }
       found = changes.find(
         (c) =>
           c.kind !== 'scratch' && c.kind !== 'removed' && c.path === logical,
       );
-      if (found === undefined) throw new CaptureRefusal('no-change', entry);
+      if (found === undefined) {
+        throw new CaptureRefusal('no-change', entry);
+      }
     }
-    if (taken.has(found.documentId))
+    if (taken.has(found.documentId)) {
       throw new CaptureRefusal('duplicate-document', entry);
+    }
     taken.add(found.documentId);
     return {
       documentId: found.documentId,

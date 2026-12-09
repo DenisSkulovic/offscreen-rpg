@@ -56,11 +56,15 @@ export async function provision(): Promise<StorytellerFixture> {
   const mine = { db: undefined as string | undefined, roles: [] as string[] };
   const pools: Database[] = [];
   const cleanup = async () => {
-    for (const pool of pools) await pool.close().catch(() => undefined);
-    if (mine.db)
+    for (const pool of pools) {
+      await pool.close().catch(() => undefined);
+    }
+    if (mine.db) {
       await admin.query(`DROP DATABASE IF EXISTS ${mine.db} WITH (FORCE)`);
-    for (const role of mine.roles.reverse())
+    }
+    for (const role of mine.roles.reverse()) {
       await admin.query(`DROP ROLE IF EXISTS ${role}`);
+    }
     await admin.end();
   };
 

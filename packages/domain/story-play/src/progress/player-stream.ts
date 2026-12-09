@@ -31,18 +31,24 @@ export function createStreamLimits() {
       if (
         held >= PLAYER_STREAM_LIMITS.perUserStory ||
         total >= PLAYER_STREAM_LIMITS.perProcess
-      )
+      ) {
         throw new PlayerStreamLimitError();
+      }
       perKey.set(key, held + 1);
       total += 1;
       let released = false;
       return () => {
-        if (released) return;
+        if (released) {
+          return;
+        }
         released = true;
         total -= 1;
         const left = perKey.get(key)! - 1;
-        if (left === 0) perKey.delete(key);
-        else perKey.set(key, left);
+        if (left === 0) {
+          perKey.delete(key);
+        } else {
+          perKey.set(key, left);
+        }
       };
     },
   };
@@ -91,18 +97,26 @@ export async function openPlayerStream(
   let revision = '';
 
   const close = (): void => {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     closed = true;
     queue.length = 0;
-    if (timer !== undefined) clearInterval(timer);
+    if (timer !== undefined) {
+      clearInterval(timer);
+    }
     unsubscribe?.().catch(() => undefined);
     release();
     wake?.();
   };
   const push = (event: PlayerEvent): void => {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     // A consumer this far behind is ended; it reconnects to a fresh snapshot.
-    if (queue.length >= PLAYER_STREAM_LIMITS.queuedEvents) return close();
+    if (queue.length >= PLAYER_STREAM_LIMITS.queuedEvents) {
+      return close();
+    }
     queue.push(event);
     wake?.();
   };
@@ -116,18 +130,25 @@ export async function openPlayerStream(
       return deps.readPhase(tx, storyId);
     });
   const pump = async (): Promise<void> => {
-    if (!live || reading) return;
+    if (!live || reading) {
+      return;
+    }
     reading = true;
     try {
       while (!closed && (hinted || beat)) {
         const wasHinted = hinted;
         const wasBeat = beat;
         hinted = beat = false;
-        if (wasBeat && !(await deps.verifySession())) return close();
+        if (wasBeat && !(await deps.verifySession())) {
+          return close();
+        }
         const next = await read();
-        if (wasBeat) push({ type: 'heartbeat' });
-        if (wasHinted || next.revision !== revision)
+        if (wasBeat) {
+          push({ type: 'heartbeat' });
+        }
+        if (wasHinted || next.revision !== revision) {
           push({ type: 'phase', phase: next.phase });
+        }
         revision = next.revision;
       }
     } catch {
@@ -160,10 +181,11 @@ export async function openPlayerStream(
   const done = { done: true, value: undefined } as const;
   const stream: PlayerStream = {
     async next() {
-      while (queue.length === 0 && !closed)
+      while (queue.length === 0 && !closed) {
         await new Promise<void>((resolve) => {
           wake = resolve;
         });
+      }
       wake = undefined;
       const value = queue.shift();
       return value === undefined ? done : { done: false, value };

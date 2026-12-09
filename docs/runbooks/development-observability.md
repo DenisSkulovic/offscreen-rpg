@@ -116,16 +116,18 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 
 ### Request traces
 
-Each API request is one trace with one span: method, route template, status and whether the response completed. There are no child spans, so a trace shows how long the request took, not where the time went.
+Each API request is one trace. Its root span has method, route template, status and whether the response completed. Under it are [child spans](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) for the session check and for story quotes, commands, reads and the request to start an attempt. Time outside those spans is not broken down: there are no database, Redis or Temporal spans.
+
+A child's `returned` means the call came back, not that it succeeded: a refusal is returned too. `story.request_attempt_start` returning does not mean a Workflow started; look for the `story play attempt start failed; left to the reconciler` record and the Worker's `activity` records.
 
 - From a log: in Explore with Loki, open a `game-api` record and use **Open trace** beside `trace_id`.
 - From a trace ID to its records: `{service_name="game-api"} | trace_id="<id>"`.
 - To find abandoned requests in Tempo: `{ span.offscreen.http.outcome = "aborted" }`.
 - A trace can be fetched by ID within seconds; Tempo's search may lag behind it.
 
-Taking the change that added traces needs the [steps for mounted files](#pulling-changes-to-mounted-files). An older Collector drops **every** log record of a traced request and has nowhere to put the spans, and an older Grafana has no **Open trace** link. To check: call the API, then find its `request completed` record in Loki with the link beside `trace_id`.
+Taking the change that added traces needs the [steps for mounted files](#pulling-changes-to-mounted-files). An older Collector drops **every** log record of a traced request and has nowhere to put the spans, and an older Grafana has no **Open trace** link. To check: call the API, then find its `request completed` record in Loki with the link beside `trace_id`. The change that added child spans needs the same steps; an older Collector drops every child span. To check it, call `GET /api/me` signed in and see `auth.verify_session` in the trace.
 
-**Seen** (2026-12-09): traces read back from a throwaway pinned Tempo by ID, and their records from Loki, fed by the built API code; the link's configuration loaded by a throwaway pinned Grafana. **Not verified:** the link clicked in Grafana, either query above in a running Grafana, and traces from the running applications.
+**Seen** (2026-12-09): traces read back from a throwaway pinned Tempo by ID, and their records from Loki, fed by the built API code; the link's configuration loaded by a throwaway pinned Grafana. Child spans were read back the same way from a throwaway pinned Tempo. **Not verified:** the link clicked in Grafana, either query above in a running Grafana, and traces from the running applications.
 
 ### HTTP and gameplay panels
 

@@ -111,7 +111,9 @@ export function isHoldReason(value: unknown): value is HoldReason {
 /** The bounded sanitized reason carried by a stored hold observation, if any. */
 export function holdReasonOf(evidence: unknown): HoldReason | undefined {
   const parsed = evidenceSchema.safeParse(evidence);
-  if (!parsed.success) return undefined;
+  if (!parsed.success) {
+    return undefined;
+  }
   const entry = parsed.data.measurements.find(
     (item) => item.name === HOLD_REASON_MEASUREMENT && item.state === 'known',
   );
@@ -151,7 +153,9 @@ export function claimOf(
   evidence: EffectTriplet | null,
   heldByOtherAttempt: boolean,
 ): EffectClaim {
-  if (evidence === null) return stored === null ? 'none' : 'stored_only';
+  if (evidence === null) {
+    return stored === null ? 'none' : 'stored_only';
+  }
   if (stored !== null) {
     return stored.issuer === evidence.issuer &&
       stored.billingNamespace === evidence.billingNamespace &&
@@ -211,8 +215,12 @@ export function planFinal(f: FinalFacts): FinalPlan {
       reasons: ['effect_conflict'],
     };
   }
-  if (f.amount === undefined) return retain('malformed_evidence');
-  if (!f.final) return retain('not_final');
+  if (f.amount === undefined) {
+    return retain('malformed_evidence');
+  }
+  if (!f.final) {
+    return retain('not_final');
+  }
   if (!f.evidenceHasEffectId) {
     const zero =
       f.source === 'operator' &&
@@ -229,8 +237,12 @@ export function planFinal(f: FinalFacts): FinalPlan {
       : retain('missing_effect_id');
   }
   const reasons: HoldReason[] = [];
-  if (f.routeAnomaly) reasons.push('route_anomaly');
-  if (f.missingMetering) reasons.push('missing_metering');
+  if (f.routeAnomaly) {
+    reasons.push('route_anomaly');
+  }
+  if (f.missingMetering) {
+    reasons.push('missing_metering');
+  }
   return {
     action: 'book',
     assignEffect: f.claim === 'assign',
@@ -244,7 +256,9 @@ export function planSettledRepeat(f: {
   readonly amountEqual: boolean | undefined;
   readonly claim: EffectClaim;
 }): { readonly same: true } | { readonly reason: HoldReason } {
-  if (f.amountEqual === undefined) return { reason: 'malformed_evidence' };
+  if (f.amountEqual === undefined) {
+    return { reason: 'malformed_evidence' };
+  }
   if (f.claim === 'other_attempt' || f.claim === 'different_own') {
     return { reason: 'effect_conflict' };
   }
@@ -304,11 +318,15 @@ export function missingMetering(
 ): string[] {
   const missing: string[] = [];
   for (const item of quoted) {
-    if (item.state !== 'known') continue;
+    if (item.state !== 'known') {
+      continue;
+    }
     const reported = measurements.some(
       (entry) => entry.state === 'known' && entry.name === item.unit,
     );
-    if (!reported) missing.push(item.unit);
+    if (!reported) {
+      missing.push(item.unit);
+    }
   }
   return missing;
 }
@@ -394,7 +412,9 @@ const sameCorrelation = (a: Correlation, b: Correlation): boolean =>
 
 /** Exact amount, or undefined for absent or malformed text (never throws). */
 function amountOf(evidence: Evidence): Decimal | undefined {
-  if (evidence.amountLexeme === null) return undefined;
+  if (evidence.amountLexeme === null) {
+    return undefined;
+  }
   try {
     return parseDecimal(evidence.amountLexeme);
   } catch {
@@ -418,10 +438,14 @@ export async function loadAttemptContext(
     .select()
     .from(usageAttempt)
     .where(eq(usageAttempt.id, attemptId));
-  if (attempt === undefined) return undefined;
+  if (attempt === undefined) {
+    return undefined;
+  }
   const operation = await findOperationById(tx, attempt.operationId);
   const lane = await findLane(tx, attempt.laneId);
-  if (operation === undefined || lane === undefined) return undefined;
+  if (operation === undefined || lane === undefined) {
+    return undefined;
+  }
   return { operation, lane, attempt };
 }
 
@@ -448,7 +472,9 @@ async function appendObservation(
   row: typeof usageObservation.$inferInsert,
 ): Promise<string> {
   const existing = await findObservationId(tx, row.attemptId, row.digest);
-  if (existing !== undefined) return existing;
+  if (existing !== undefined) {
+    return existing;
+  }
   await tx.insert(usageObservation).values(row);
   return row.id;
 }
@@ -553,7 +579,9 @@ async function finish(
     .select({ state: usageAttempt.state })
     .from(usageAttempt)
     .where(eq(usageAttempt.id, attemptId));
-  if (row === undefined) throw new Rollback({ status: 'conflict' });
+  if (row === undefined) {
+    throw new Rollback({ status: 'conflict' });
+  }
   return {
     status: 'applied',
     attemptId,
@@ -624,7 +652,9 @@ async function moveToUncertain(tx: Tx, attemptId: string): Promise<void> {
       ),
     )
     .returning({ id: usageAttempt.id });
-  if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+  if (moved.length !== 1) {
+    throw new Rollback({ status: 'conflict' });
+  }
 }
 
 async function assignEffect(
@@ -646,7 +676,9 @@ async function assignEffect(
       ),
     )
     .returning({ id: usageAttempt.id });
-  if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+  if (moved.length !== 1) {
+    throw new Rollback({ status: 'conflict' });
+  }
 }
 
 export async function numericEqual(
@@ -713,7 +745,9 @@ export async function applyObservation(
         ),
       )
       .returning({ id: usageAttempt.id });
-    if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+    if (moved.length !== 1) {
+      throw new Rollback({ status: 'conflict' });
+    }
     return finish(tx, attempt.id, id, false, false);
   }
 
@@ -740,7 +774,9 @@ export async function applyObservation(
     // to uncertain, and an effect is assigned at most once.
     const plan = planNonFinal({ state: attempt.state, claim });
     const id = await plain();
-    if (plan.toUncertain) await moveToUncertain(tx, attempt.id);
+    if (plan.toUncertain) {
+      await moveToUncertain(tx, attempt.id);
+    }
     if (plan.assignEffect && effect !== null) {
       await assignEffect(tx, attempt.id, effect);
     }
@@ -760,7 +796,9 @@ export async function applyObservation(
         : await numericEqual(tx, settled, canonicalDecimal(amount));
     const repeat = planSettledRepeat({ amountEqual: equal, claim });
     const id = await plain();
-    if ('same' in repeat) return finish(tx, attempt.id, id, true, false);
+    if ('same' in repeat) {
+      return finish(tx, attempt.id, id, true, false);
+    }
     await appendHold(tx, context, repeat.reason, observation, now);
     return finish(
       tx,
@@ -829,7 +867,9 @@ export async function applyObservation(
       ),
     )
     .returning({ id: usageAttempt.id });
-  if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+  if (moved.length !== 1) {
+    throw new Rollback({ status: 'conflict' });
+  }
 
   const reasons: HoldReason[] = [...plan.reasons];
   const totals = await readTotals(tx, operation.id);
@@ -870,7 +910,9 @@ export async function observeAttempt(
   observation: Observation,
 ): Promise<ObserveResult> {
   const parsed = parseObservation(attemptId, exactCorrelation, observation);
-  if ('status' in parsed) return parsed;
+  if ('status' in parsed) {
+    return parsed;
+  }
   return runTransaction<ApplyOutcome>(db, (tx, fin) =>
     observeIn(tx, fin, trusted, parsed, undefined),
   );
@@ -923,10 +965,14 @@ export async function observeIn(
   assertActive(fin, tx);
   const now = await sampleNow(tx);
   const context = await loadAttemptContext(tx, input.attemptId);
-  if (context === undefined) return denied('attempt_missing');
+  if (context === undefined) {
+    return denied('attempt_missing');
+  }
   if (run !== undefined) {
     const mismatch = requireRun(context.operation, run);
-    if (mismatch !== undefined) return denied(mismatch);
+    if (mismatch !== undefined) {
+      return denied(mismatch);
+    }
   }
   if (
     !sameCorrelation(
@@ -943,6 +989,8 @@ export async function observeIn(
     correlation: input.correlation,
     evidenceDigest: input.observation.evidence.evidenceDigest,
   });
-  if (!authenticated.ok) return denied('evidence_unauthenticated');
+  if (!authenticated.ok) {
+    return denied('evidence_unauthenticated');
+  }
   return applyObservation(tx, context, input.observation, now);
 }

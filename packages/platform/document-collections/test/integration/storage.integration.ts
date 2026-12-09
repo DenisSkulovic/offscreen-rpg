@@ -44,13 +44,17 @@ async function newCollection(): Promise<string> {
     title: 'Storage',
   });
   assert.equal(result.kind, 'created');
-  if (result.kind !== 'created') throw new Error('unreachable');
+  if (result.kind !== 'created') {
+    throw new Error('unreachable');
+  }
   return result.collectionId;
 }
 
 function committed(result: EditResult) {
   assert.equal(result.kind, 'committed', JSON.stringify(result));
-  if (result.kind !== 'committed') throw new Error('unreachable');
+  if (result.kind !== 'committed') {
+    throw new Error('unreachable');
+  }
   return result;
 }
 
@@ -92,7 +96,9 @@ async function createAndEdit(
       versions.push({ edition: made.edition, ...current });
       continue;
     }
-    if (text === current.text) continue;
+    if (text === current.text) {
+      continue;
+    }
     const result = committed(
       await editDocument(db, alice, {
         collectionId,

@@ -87,7 +87,9 @@ async function readEventPage(tx: Tx, attemptId: string, from: EventPosition) {
       full ||=
         rows === INSPECTION_EVENTS_MAX ||
         (rows > 0 && bytes + size > INSPECTION_PAGE_BYTES);
-      if (full) break;
+      if (full) {
+        break;
+      }
       rows += 1;
       bytes += size;
       taken.push(row);
@@ -124,13 +126,18 @@ async function readEventPage(tx: Tx, attemptId: string, from: EventPosition) {
 export const readDevEvents: ReadDevEvents = async (tx, storyId, after) => {
   const [current] = await readAttempts(tx, storyId, undefined, 1);
   const attemptId = current?.attemptId ?? null;
-  if (after && after.attemptId !== attemptId) return null;
-  if (attemptId === null)
+  if (after && after.attemptId !== attemptId) {
+    return null;
+  }
+  if (attemptId === null) {
     return { attemptId, steps: [], effects: [], more: false };
+  }
   if (after) {
     const steps = await recordedRows(tx, storyPlayStep, attemptId);
     const effects = await recordedRows(tx, storyPlayToolEffect, attemptId);
-    if (after.step > steps.last || after.effect > effects.last) return null;
+    if (after.step > steps.last || after.effect > effects.last) {
+      return null;
+    }
   }
   const page = await readEventPage(
     tx,
@@ -173,7 +180,9 @@ export async function listAttemptEvents(
   },
 ): Promise<ListAttemptEventsResult> {
   const parsed = inputSchema.safeParse(input);
-  if (!parsed.success) return NOT_FOUND;
+  if (!parsed.success) {
+    return NOT_FOUND;
+  }
   const { storyId, attemptId, after, requestCorrelation } = parsed.data;
   return inspectedRead(
     db,
@@ -195,12 +204,16 @@ export async function listAttemptEvents(
             eq(storyPlayAdmission.storyId, storyId),
           ),
         );
-      if (!owned) return NOT_FOUND;
+      if (!owned) {
+        return NOT_FOUND;
+      }
       const from =
         after === undefined
           ? { step: 0, effect: 0 }
           : decodeEventCursor(storyId, attemptId, after);
-      if (!from) return { kind: 'invalid-cursor' };
+      if (!from) {
+        return { kind: 'invalid-cursor' };
+      }
 
       const page = await readEventPage(tx, attemptId, from);
       return {

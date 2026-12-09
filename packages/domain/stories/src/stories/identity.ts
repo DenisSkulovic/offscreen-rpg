@@ -36,9 +36,12 @@ export const deriveManagedCollectionOperationId = (
 ): string => deriveId(MANAGED_COLLECTION_OPERATION_LABEL, actor, key);
 
 function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object')
+  if (value === null || typeof value !== 'object') {
     return JSON.stringify(value ?? null);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
   const entries = Object.entries(value)
     .filter(([, member]) => member !== undefined)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

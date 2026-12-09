@@ -43,8 +43,9 @@ test('valid paths pass and the envelope rules each reject', () => {
     ['a'.repeat(321), 'too-long'],
     ['\ud800', 'ill-formed'],
   ];
-  for (const [path, reason] of bad)
+  for (const [path, reason] of bad) {
     assert.equal(pathViolation(path), reason, JSON.stringify(path));
+  }
   assert.equal(pathViolation('x/'.repeat(15) + 'y'), undefined);
   // 161 astral characters are 322 UTF-16 units; 300 two-byte characters fit.
   assert.equal(pathViolation('😀'.repeat(161)), 'too-long');

@@ -59,6 +59,8 @@ export type WriterFacingSettingsV1 = z.infer<typeof writerFacingSettingsSchema>;
 export function canonicalCreativeDefaults(
   value: WriterFacingSettingsV1 | null,
 ): WriterFacingSettingsV1 | null {
-  if (value === null || Object.keys(value).length === 0) return null;
+  if (value === null || Object.keys(value).length === 0) {
+    return null;
+  }
   return value;
 }

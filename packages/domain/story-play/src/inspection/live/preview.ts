@@ -21,7 +21,9 @@ export type PreviewMessage = z.infer<typeof previewMessageSchema>;
 
 /** Splits on code points so each piece is at most `PREVIEW_BATCH_BYTES` of UTF-8. */
 function pieces(text: string): string[] {
-  if (Buffer.byteLength(text) <= PREVIEW_BATCH_BYTES) return [text];
+  if (Buffer.byteLength(text) <= PREVIEW_BATCH_BYTES) {
+    return [text];
+  }
   const out: string[] = [];
   let piece = '';
   let bytes = 0;
@@ -52,7 +54,11 @@ export function createPreviewPublisher(
   const disclosable = async (storyId: string): Promise<boolean> => {
     let answer = answers.get(storyId);
     if (!answer || !fresh(answer.at)) {
-      for (const [key, old] of answers) if (!fresh(old.at)) answers.delete(key);
+      for (const [key, old] of answers) {
+        if (!fresh(old.at)) {
+          answers.delete(key);
+        }
+      }
       answer = {
         at: Date.now(),
         allowed: (async () => (await canDisclose?.(storyId)) === true)().catch(
@@ -69,7 +75,9 @@ export function createPreviewPublisher(
       return async (text) => {
         try {
           for (const piece of text === '' ? [] : pieces(text)) {
-            if (!(await disclosable(storyId))) return false;
+            if (!(await disclosable(storyId))) {
+              return false;
+            }
             const message: PreviewMessage = {
               attemptId,
               stepId,
@@ -96,7 +104,9 @@ export function createPreviewDisclosure(
   cfg: InspectionConfig,
 ): (storyId: string) => Promise<boolean> {
   return async (storyId) => {
-    if (cfg.OFFSCREEN_DEPLOYMENT !== 'development-poc') return false;
+    if (cfg.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
+      return false;
+    }
     for (const userId of cfg.DEV_INSPECTORS ?? []) {
       try {
         await db.transaction((tx) =>
@@ -104,7 +114,9 @@ export function createPreviewDisclosure(
         );
         return true;
       } catch (error) {
-        if (!(error instanceof AuthorityDenied)) throw error;
+        if (!(error instanceof AuthorityDenied)) {
+          throw error;
+        }
       }
     }
     return false;
@@ -120,7 +132,8 @@ export function installPreviewPublisher(
   cfg: InspectionConfig,
   redis: Parameters<typeof createPreviewPublisher>[0] | undefined,
 ): PreviewPublisher | undefined {
-  if (cfg.OFFSCREEN_DEPLOYMENT !== 'development-poc' || redis === undefined)
+  if (cfg.OFFSCREEN_DEPLOYMENT !== 'development-poc' || redis === undefined) {
     return undefined;
+  }
   return createPreviewPublisher(redis, createPreviewDisclosure(db, cfg));
 }

@@ -28,15 +28,20 @@ const schema = z
     const refuse = (name: string) =>
       context.addIssue({ code: 'custom', path: [name] });
     if (env.STORY_SYNTHETIC_FUNDING === undefined) {
-      if (env.STORY_SYNTHETIC_FUNDING_ACCOUNTS !== undefined)
+      if (env.STORY_SYNTHETIC_FUNDING_ACCOUNTS !== undefined) {
         refuse('STORY_SYNTHETIC_FUNDING');
+      }
       return;
     }
-    if (env.STORY_SYNTHETIC_FUNDING_ACCOUNTS === undefined)
+    if (env.STORY_SYNTHETIC_FUNDING_ACCOUNTS === undefined) {
       refuse('STORY_SYNTHETIC_FUNDING_ACCOUNTS');
-    if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc')
+    }
+    if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
       refuse('OFFSCREEN_DEPLOYMENT');
-    if (env.MODELS_TRANSPORT !== 'scripted') refuse('MODELS_TRANSPORT');
+    }
+    if (env.MODELS_TRANSPORT !== 'scripted') {
+      refuse('MODELS_TRANSPORT');
+    }
   });
 
 /**
@@ -53,7 +58,9 @@ export function readSyntheticFunding(
   }
   const { STORY_SYNTHETIC_FUNDING, STORY_SYNTHETIC_FUNDING_ACCOUNTS } =
     parsed.data;
-  if (STORY_SYNTHETIC_FUNDING === undefined) return undefined;
+  if (STORY_SYNTHETIC_FUNDING === undefined) {
+    return undefined;
+  }
   const accounts = new Set(STORY_SYNTHETIC_FUNDING_ACCOUNTS);
   return async (_tx, { accountId }) =>
     accounts.has(accountId)

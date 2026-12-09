@@ -29,7 +29,9 @@ export async function loadBuiltinContent(): Promise<PreparedBuiltinProfile[]> {
         manifest.skills.map(async (entry) => {
           const prepared = await prepareSkill(source, entry.name);
           assert.equal(prepared.status, 'prepared', entry.name);
-          if (prepared.status !== 'prepared') throw new Error('unreachable');
+          if (prepared.status !== 'prepared') {
+            throw new Error('unreachable');
+          }
           assert.equal(prepared.skill.digest, entry.treeDigest, entry.name);
           return prepared.skill;
         }),

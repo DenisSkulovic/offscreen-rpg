@@ -235,7 +235,9 @@ const INSTANT_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 
 /** Millisecond ISO UTC, so stored text, replay comparison and digests agree. */
 function normalizeInstant(value: string): string | undefined {
-  if (!INSTANT_MS.test(value)) return undefined;
+  if (!INSTANT_MS.test(value)) {
+    return undefined;
+  }
   const time = Date.parse(value);
   return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 }
@@ -265,9 +267,13 @@ function admissionOf(row: OperationRow): Admission | undefined {
     .array(scopeRevisionSchema)
     .max(100)
     .safeParse(row.scopeRevisions);
-  if (!binding.success || !vector.success) return undefined;
+  if (!binding.success || !vector.success) {
+    return undefined;
+  }
   const rowAssociation = associationFromOperationRow(row);
-  if (rowAssociation === 'corrupt') return undefined;
+  if (rowAssociation === 'corrupt') {
+    return undefined;
+  }
   const parsed = admissionSchema.safeParse({
     version: 1,
     taskNamespace: row.taskNamespace,
@@ -297,7 +303,9 @@ function admissionOf(row: OperationRow): Admission | undefined {
           liveMissionKey: rowAssociation.liveMissionKey,
         }),
   });
-  if (!parsed.success) return undefined;
+  if (!parsed.success) {
+    return undefined;
+  }
   return admissionDigest(parsed.data) === row.admissionDigest
     ? parsed.data
     : undefined;
@@ -335,9 +343,13 @@ async function checkAuthority(
     }
 > {
   const answer = await context.checkCurrentAdmission(tx, admission, binding);
-  if (!answer.ok) return { ok: false, reason: 'authority_refused' };
+  if (!answer.ok) {
+    return { ok: false, reason: 'authority_refused' };
+  }
   const parsed = currentAdmissionSchema.safeParse(answer.current);
-  if (!parsed.success) return { ok: false, reason: 'authority_refused' };
+  if (!parsed.success) {
+    return { ok: false, reason: 'authority_refused' };
+  }
   const current = parsed.data;
   const wanted: CurrentFacts = admission;
   const fields = [
@@ -417,7 +429,9 @@ export interface Snapshot {
  */
 async function storyAwaitsCutover(tx: Tx, storyId: string): Promise<boolean> {
   const row = await latestPolicy(tx, { kind: 'story', key: storyId });
-  if (row === undefined) return false;
+  if (row === undefined) {
+    return false;
+  }
   const rules = policyRulesSchema.safeParse(row.rules);
   return !rules.success || rules.data.length > 0;
 }
@@ -435,7 +449,9 @@ export async function readSnapshot(
   const required = requiredScopes(facts);
   if (vector !== undefined) {
     const refusal = checkRevisionVector(vector, required);
-    if (refusal !== undefined) return { refusal };
+    if (refusal !== undefined) {
+      return { refusal };
+    }
   }
   if (facts.storyId !== null && (await storyAwaitsCutover(tx, facts.storyId))) {
     return { refusal: 'story_policy_cutover' };
@@ -475,7 +491,9 @@ export async function readSnapshot(
     });
   }
   const refusal = resolveSnapshot(required, stored);
-  if (refusal !== undefined) return { refusal };
+  if (refusal !== undefined) {
+    return { refusal };
+  }
   for (const scope of required) {
     const rules = stored.get(scopeId(scope)) ?? [];
     if (mandatoryRuleGap(scope.kind, rules) !== undefined) {
@@ -506,14 +524,18 @@ export async function checkRules(
   | { readonly windows: readonly MoneyRule['window'][] }
 > {
   const snapshot = await readSnapshot(tx, facts, facts.scopeRevisions);
-  if ('refusal' in snapshot) return snapshot;
+  if ('refusal' in snapshot) {
+    return snapshot;
+  }
   const windows: MoneyRule['window'][] = [];
   for (const scope of requiredScopes(facts) as ScopeRef[]) {
     for (const rule of snapshot.rules.get(scopeId(scope)) ?? []) {
       const matching = proposals.filter((proposal) =>
         selectorMatches(rule.selector, proposal),
       );
-      if (matching.length === 0) continue;
+      if (matching.length === 0) {
+        continue;
+      }
       const needed = matching.reduce((sum, p) => sum + p.capMicrousd, 0n);
       const projection = await projectRule(tx, rule, scope, now);
       const remaining = ruleRemaining({
@@ -523,7 +545,9 @@ export async function checkRules(
         settledInWindow: projection.settledInWindow,
         held: projection.held,
       });
-      if (remaining < needed) return { refusal: 'rule_headroom' };
+      if (remaining < needed) {
+        return { refusal: 'rule_headroom' };
+      }
       windows.push(rule.window);
     }
   }
@@ -538,7 +562,9 @@ async function checkAccountAndLane(
   context: LaneAdmissionContext,
 ): Promise<DenyReason | undefined> {
   const account = await findAccount(tx, accountId);
-  if (account === undefined || !account.enabled) return 'account_unavailable';
+  if (account === undefined || !account.enabled) {
+    return 'account_unavailable';
+  }
   return laneEligible(tx, laneId, context);
 }
 
@@ -550,7 +576,9 @@ export async function openOperation(
   input: Admission,
 ): Promise<OpenResult> {
   const parsed = parseOpen(input);
-  if ('status' in parsed) return parsed;
+  if ('status' in parsed) {
+    return parsed;
+  }
   return committedValue<OpenResult, Failure>(
     await financeTransaction(db, (tx, fin) => openIn(tx, fin, context, parsed)),
   );
@@ -565,9 +593,13 @@ export interface ParsedOpen {
 /** Validation before any transaction opens; the same parse serves both entry points. */
 export function parseOpen(input: Admission): ParsedOpen | Refusal {
   const parsed = admissionSchema.safeParse(input);
-  if (!parsed.success) return denied('invalid_input');
+  if (!parsed.success) {
+    return denied('invalid_input');
+  }
   const expiresAt = normalizeInstant(parsed.data.expiresAt);
-  if (expiresAt === undefined) return denied('invalid_input');
+  if (expiresAt === undefined) {
+    return denied('invalid_input');
+  }
   const admission: Admission = { ...parsed.data, expiresAt };
   return {
     admission,
@@ -608,14 +640,18 @@ export async function openIn(
     undefined,
     now,
   );
-  if (!authority.ok) return denied(authority.reason);
+  if (!authority.ok) {
+    return denied(authority.reason);
+  }
   const lane = await checkAccountAndLane(
     tx,
     admission.accountId,
     admission.laneId,
     laneAdmissionOf(admission, authority.current.transport),
   );
-  if (lane !== undefined) return denied(lane);
+  if (lane !== undefined) {
+    return denied(lane);
+  }
   if (
     authority.current.transport === 'live' &&
     (await laneHasOpenOperation(tx, admission.laneId))
@@ -628,7 +664,9 @@ export async function openIn(
     [{ ...admission, capMicrousd: BigInt(admission.capMicrousd) }],
     now,
   );
-  if ('refusal' in rules) return denied(rules.refusal);
+  if ('refusal' in rules) {
+    return denied(rules.refusal);
+  }
 
   const permission = await checkLivePermissionAdmission(tx, fin, admission, {
     transport: authority.current.transport,
@@ -639,7 +677,9 @@ export async function openIn(
             authority.current.livePermissionAssociation,
         }),
   });
-  if (permission !== undefined) return denied(permission);
+  if (permission !== undefined) {
+    return denied(permission);
+  }
 
   await tx.insert(usageOperation).values({
     id: operationId,
@@ -703,7 +743,9 @@ function bindingMatches(
   quoteDigest: string,
 ): DenyReason | undefined {
   const admission = admissionOf(row);
-  if (admission === undefined) return 'operation_integrity';
+  if (admission === undefined) {
+    return 'operation_integrity';
+  }
   if (
     binding.operationId !== row.id ||
     binding.taskNamespace !== row.taskNamespace ||
@@ -746,7 +788,9 @@ export async function reserveAttempt(
   quoteInput: Quote,
 ): Promise<ReserveResult> {
   const parsed = parseReserve(operationId, bindingInput, quoteInput);
-  if ('status' in parsed) return parsed;
+  if ('status' in parsed) {
+    return parsed;
+  }
   return committedValue<ReserveResult, Failure>(
     await financeTransaction(db, (tx, fin) =>
       reserveIn(tx, fin, context, parsed, undefined),
@@ -802,13 +846,19 @@ export async function reserveIn(
   const now = await sampleNow(tx);
 
   const row = await findOperationById(tx, operationId);
-  if (row === undefined) return denied('operation_missing');
+  if (row === undefined) {
+    return denied('operation_missing');
+  }
   if (run !== undefined) {
     const mismatch = requireRun(row, run);
-    if (mismatch !== undefined) return denied(mismatch);
+    if (mismatch !== undefined) {
+      return denied(mismatch);
+    }
   }
   const lane = await findLane(tx, row.laneId);
-  if (lane === undefined) return denied('lane_missing');
+  if (lane === undefined) {
+    return denied('lane_missing');
+  }
 
   // Exact replay is decided before any current-state check and adds no count.
   const prior = await findAttemptByKey(
@@ -838,12 +888,19 @@ export async function reserveIn(
     quoteData,
     quoteDigest,
   );
-  if (mismatch !== undefined) return denied(mismatch);
+  if (mismatch !== undefined) {
+    return denied(mismatch);
+  }
   const admission = admissionOf(row);
-  if (admission === undefined) return denied('operation_integrity');
-  if (row.closedToNewAt !== null) return denied('operation_closed');
-  if (!(await isAfter(tx, row.expiresAt, now)))
+  if (admission === undefined) {
+    return denied('operation_integrity');
+  }
+  if (row.closedToNewAt !== null) {
+    return denied('operation_closed');
+  }
+  if (!(await isAfter(tx, row.expiresAt, now))) {
     return denied('operation_expired');
+  }
   if (!(await isAfter(tx, quoteData.expiresAt, now))) {
     return denied('quote_expired');
   }
@@ -854,25 +911,35 @@ export async function reserveIn(
     bindingData,
     now,
   );
-  if (!authority.ok) return denied(authority.reason);
+  if (!authority.ok) {
+    return denied(authority.reason);
+  }
   const gate = await checkAccountAndLane(
     tx,
     row.accountId,
     row.laneId,
     laneAdmissionOf(admission, authority.current.transport),
   );
-  if (gate !== undefined) return denied(gate);
+  if (gate !== undefined) {
+    return denied(gate);
+  }
   const rules = await checkRules(
     tx,
     admission,
     [{ ...admission, capMicrousd: 0n }],
     now,
   );
-  if ('refusal' in rules) return denied(rules.refusal);
+  if ('refusal' in rules) {
+    return denied(rules.refusal);
+  }
 
   const totals = await readTotals(tx, row.id);
-  if (totals === undefined) return denied('operation_missing');
-  if (bound > totals.unreserved) return denied('cap_exceeded');
+  if (totals === undefined) {
+    return denied('operation_missing');
+  }
+  if (bound > totals.unreserved) {
+    return denied('cap_exceeded');
+  }
   const attempts = await listAttempts(tx, row.id);
   if (attempts.length >= row.maxPhysicalDispatches) {
     return denied('dispatch_limit');
@@ -960,7 +1027,9 @@ export async function releaseReservedAttempt(
       and(eq(usageAttempt.id, attempt.id), eq(usageAttempt.state, 'reserved')),
     )
     .returning({ id: usageAttempt.id });
-  if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+  if (moved.length !== 1) {
+    throw new Rollback({ status: 'conflict' });
+  }
 }
 
 export type ReleaseReservedResult =
@@ -995,19 +1064,26 @@ export async function releaseReservedIn(
     .from(usageAttempt)
     .where(eq(usageAttempt.id, attemptId))
     .for('update');
-  if (attempt === undefined)
+  if (attempt === undefined) {
     return { status: 'denied', reason: 'attempt_missing' };
+  }
   if (attempt.state !== 'reserved') {
     return { status: 'denied', reason: 'not_reserved' };
   }
   const operation = await findOperationById(tx, attempt.operationId);
-  if (operation === undefined) return denied('operation_missing');
+  if (operation === undefined) {
+    return denied('operation_missing');
+  }
   if (run !== undefined) {
     const mismatch = requireRun(operation, run);
-    if (mismatch !== undefined) return denied(mismatch);
+    if (mismatch !== undefined) {
+      return denied(mismatch);
+    }
   }
   const lane = await findLane(tx, operation.laneId);
-  if (lane === undefined) return denied('lane_missing');
+  if (lane === undefined) {
+    return denied('lane_missing');
+  }
   const releaseDigest = canonicalDigest({ version: 1, attemptId, reason });
   await releaseReservedAttempt(
     tx,
@@ -1027,7 +1103,9 @@ export async function closeOperation(
   reason: string,
 ): Promise<CloseResult> {
   const parsed = parseClose(trusted, operationId, reason);
-  if ('status' in parsed) return parsed;
+  if ('status' in parsed) {
+    return parsed;
+  }
   return committedValue<CloseResult, Failure>(
     await financeTransaction(db, (tx, fin) => closeIn(tx, fin, parsed)),
   );
@@ -1079,11 +1157,15 @@ export async function closeIn(
   const now = await sampleNow(tx);
 
   const row = await findOperationById(tx, operationId);
-  if (row === undefined) return denied('operation_missing');
+  if (row === undefined) {
+    return denied('operation_missing');
+  }
   const owner = z
     .strictObject({ executionInvocationId: z.uuid() })
     .safeParse(row.executionBinding);
-  if (!owner.success) return denied('operation_integrity');
+  if (!owner.success) {
+    return denied('operation_integrity');
+  }
   // Only the owning fresh invocation closes; observers cannot.
   if (owner.data.executionInvocationId !== trusted.executionInvocationId) {
     return denied('not_owner');
@@ -1097,7 +1179,9 @@ export async function closeIn(
       : { status: 'conflict' };
   }
   const lane = await findLane(tx, row.laneId);
-  if (lane === undefined) return denied('lane_missing');
+  if (lane === undefined) {
+    return denied('lane_missing');
+  }
 
   const closed = await tx
     .update(usageOperation)
@@ -1106,7 +1190,9 @@ export async function closeIn(
       and(eq(usageOperation.id, row.id), isNull(usageOperation.closedToNewAt)),
     )
     .returning({ id: usageOperation.id });
-  if (closed.length !== 1) throw new Rollback({ status: 'conflict' });
+  if (closed.length !== 1) {
+    throw new Rollback({ status: 'conflict' });
+  }
 
   // Only reserved (never sent) rows are released; committed and uncertain
   // attempts keep their pending bound.
@@ -1130,9 +1216,15 @@ export function dispositionOf(input: {
   readonly conflict: boolean;
   readonly unresolvedIncident: boolean;
 }): FinancialDisposition {
-  if (input.state === 'released') return 'definitelyUnsent';
-  if (input.conflict) return 'conflict';
-  if (input.state === 'uncertain') return 'uncertain';
+  if (input.state === 'released') {
+    return 'definitelyUnsent';
+  }
+  if (input.conflict) {
+    return 'conflict';
+  }
+  if (input.state === 'uncertain') {
+    return 'uncertain';
+  }
   if (input.state === 'settled') {
     return input.unresolvedIncident ? 'held' : 'settled';
   }
@@ -1152,7 +1244,9 @@ export function operationDisposition(
   attempts: readonly FinancialDisposition[],
   closedToNew: boolean,
 ): FinancialDisposition {
-  if (attempts.length === 0) return closedToNew ? 'settled' : 'pending';
+  if (attempts.length === 0) {
+    return closedToNew ? 'settled' : 'pending';
+  }
   return PRIORITY.find((item) => attempts.includes(item)) ?? 'pending';
 }
 
@@ -1162,7 +1256,9 @@ export async function inspectOperation(
   scope: ReadScope,
 ): Promise<OperationInspection | null> {
   const parsed = parseInspect(locator, scope);
-  if (parsed === null) return null;
+  if (parsed === null) {
+    return null;
+  }
   const outcome = await financeTransaction(db, (tx, fin) =>
     inspectIn(tx, fin, parsed),
   );
@@ -1181,7 +1277,9 @@ export function parseInspect(
 ): ParsedInspect | null {
   const where = operationLocatorSchema.safeParse(locator);
   const bound = readScopeSchema.safeParse(scope);
-  if (!where.success || !bound.success) return null;
+  if (!where.success || !bound.success) {
+    return null;
+  }
   return { where: where.data, bound: bound.data };
 }
 

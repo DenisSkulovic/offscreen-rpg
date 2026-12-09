@@ -50,23 +50,30 @@ export async function cloneProfile(
     digest,
     beforeInsert: async (tx) => {
       const source = await lockRoot(tx, sourceProfileId, 'share');
-      if (!source) return { status: 'not-available' };
+      if (!source) {
+        return { status: 'not-available' };
+      }
       const role = await roleOf(tx, sourceProfileId, input.actorId);
       const access = accessOf(source, role);
-      if (!canCopy(access)) return { status: 'not-available' };
+      if (!canCopy(access)) {
+        return { status: 'not-available' };
+      }
       const revision = await exactRevision(
         tx,
         sourceProfileId,
         sourceRevisionId,
       );
-      if (!revision) return { status: 'not-available' };
+      if (!revision) {
+        return { status: 'not-available' };
+      }
       if (role === null) {
         const head = await headRevision(tx, sourceProfileId);
-        if (!head || head.id !== revision.id)
+        if (!head || head.id !== revision.id) {
           return {
             status: 'stale-revision',
             headRevisionId: head?.id ?? revision.id,
           };
+        }
       }
       return {
         status: 'ok',

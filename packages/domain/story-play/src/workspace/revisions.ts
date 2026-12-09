@@ -25,8 +25,9 @@ export async function allocateRevision(
     set === undefined ||
     set.attempt_id !== attemptId ||
     set.status !== 'open'
-  )
+  ) {
     throw new AuthorityDenied();
+  }
   return { revisionSeq: Number(set.revision_seq) + 1 };
 }
 

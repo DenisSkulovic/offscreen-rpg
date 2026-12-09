@@ -32,8 +32,9 @@ export type Fence = (tx: Tx) => Promise<FenceGrant>;
  * caller's transaction ends.
  */
 export function createFence(identity: FenceIdentity): Fence {
-  if (identity.executorRef.length === 0)
+  if (identity.executorRef.length === 0) {
     throw new RangeError('executorRef must not be empty');
+  }
   return async (tx) => {
     const participant = await requireCurrentParticipant(tx, {
       storyId: identity.storyId,
@@ -66,8 +67,9 @@ export function createFence(identity: FenceIdentity): Fence {
       attempt.status !== 'running' ||
       attempt.executorRef !== identity.executorRef ||
       attempt.erasurePendingAt
-    )
+    ) {
       throw new AuthorityDenied();
+    }
     return {
       memberId: participant.memberId,
       admissionId: attempt.admissionId,

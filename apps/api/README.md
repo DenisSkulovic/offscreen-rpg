@@ -61,7 +61,9 @@ Held or synthetic capabilities (synthetic funding, unfunded writer routes, missi
 
 ## Request telemetry
 
-`bootstrap/request-metrics.ts` records one duration and one server span for every request, and `bootstrap/request-logging.ts` one terminal log record; `bootstrap/request-outcome.ts` describes the request for all three. `bootstrap/request-span-admission.ts` lets only that span leave the process. Spans are made only when `DEPLOYMENT_ENVIRONMENT` is `development`; logs written inside a request then carry its trace ID. [The platform contract](../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns what is exported.
+`bootstrap/request-metrics.ts` records one duration and one server span for every request, and `bootstrap/request-logging.ts` one terminal log record; `bootstrap/request-outcome.ts` describes the request for all three. `bootstrap/operation-tracing.ts` adds child spans where a controller or guard wraps a call in `traceOperation`. `bootstrap/request-span-admission.ts` lets only those two kinds of span leave the process. Spans are made only when `DEPLOYMENT_ENVIRONMENT` is `development`; logs written inside a request then carry its trace ID. [The platform contract](../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns what is exported.
+
+Two things a trace does not tell you. A child span marked `returned` only came back: a refusal is returned too, and `story.request_attempt_start` returns when a failed start has been left to the reconciler, so it is not proof that a Workflow started. And a known, nonblocking gap: an operation that begins after the request's span has ended gets no span, for example the start request when the client leaves during admission. The command itself runs as it would otherwise.
 
 ## Adding an endpoint
 
@@ -71,6 +73,7 @@ Held or synthetic capabilities (synthetic funding, unfunded writer routes, missi
 4. Bind dependencies through the feature module: operation tables in `<capability>.providers.ts`, runtime bags from `bootstrap/` or `createApp({ story })`.
 5. Apply `AuthGuard`, `OwnerTagGuard` (or query-tag variant for SSE) and `VALIDATE` / `VALIDATE_SEMANTIC` as siblings do — see `quotes.controller.ts` and `collections.controller.ts`.
 6. Add its method and route template to `ROUTES` in `bootstrap/request-outcome.ts`, to the three lists in the development Collector (`infra/platform/observability/dev/collector.yaml`: metrics, logs, traces) and to `test/request-route.test.mjs`. A route left out still works; its metrics, request logs and spans just carry no route.
+7. To see an operation of the route in its trace, wrap the call in `traceOperation`. A new span name also goes into `OPERATION_NAMES` and the Collector's list; without that it does not compile or is dropped.
 7. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`).
 
 ## Running and testing

@@ -96,9 +96,11 @@ function fakeTx(
       }
       if (sql.includes('group by base_digest')) {
         const counts = new Map<string, number>();
-        for (const r of stored)
-          if (r.base && digests.includes(r.base))
+        for (const r of stored) {
+          if (r.base && digests.includes(r.base)) {
             counts.set(r.base, (counts.get(r.base) ?? 0) + 1);
+          }
+        }
         return {
           rows: [...counts].map(([base_digest, n]) => ({
             base_digest,

@@ -107,9 +107,9 @@ test('RET-Q1 identical line, UTF-16 column, text, context and per-file maximum t
   try {
     const fs = providerFs(db, refOf(collectionId, edition));
     let cases = 0;
-    for (const pattern of PATTERNS)
-      for (const caseSensitive of [true, false])
-        for (const contextLines of [0, 2])
+    for (const pattern of PATTERNS) {
+      for (const caseSensitive of [true, false]) {
+        for (const contextLines of [0, 2]) {
           for (const maxCount of [undefined, 2]) {
             const label = `/${pattern}/ ci=${!caseSensitive} ctx=${contextLines} max=${maxCount}`;
             const expected = await mastra.grep({
@@ -130,6 +130,9 @@ test('RET-Q1 identical line, UTF-16 column, text, context and per-file maximum t
             assertSameView(providerView(results), expected.view, label);
             cases += 1;
           }
+        }
+      }
+    }
     assert.equal(cases, PATTERNS.length * 8);
   } finally {
     await mastra.cleanup();
@@ -270,11 +273,15 @@ test('RET-Q1 total maximum across files is the C-order prefix and per-file maxim
     const expected: [string, number[]][] = [];
     let remaining = total;
     for (const [p, body] of order) {
-      if (remaining <= 0) break;
+      if (remaining <= 0) {
+        break;
+      }
       const found = extractLines(body, /foo/g, {
         maxCountPerFile: Math.min(3, remaining),
       }).matches;
-      if (found.length > 0) expected.push([p, found.map((m) => m.line)]);
+      if (found.length > 0) {
+        expected.push([p, found.map((m) => m.line)]);
+      }
       remaining -= found.length;
     }
     assert.deepEqual(
@@ -540,7 +547,7 @@ test('RET-Q1 scan-byte bound: deterministic identical prefix, incomplete reason 
   const bytes = Buffer.byteLength(docs[0]!.body);
   const limit = bytes * 5 + 3;
   const runs = [];
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < 4; i++) {
     runs.push(
       await runGrep(db, ref, {
         pattern: 'foo',
@@ -550,6 +557,7 @@ test('RET-Q1 scan-byte bound: deterministic identical prefix, incomplete reason 
         limits: { maxScanBytes: limit, statementTimeoutMs: 10_000 },
       }),
     );
+  }
   for (const run of runs) {
     assert.equal(run.incomplete, 'scan-bytes');
     assert.deepEqual(
@@ -596,7 +604,7 @@ test('RET-Q1 statement-timeout bound: deterministic empty prefix on repeated cal
   ).edition;
   const ref = refOf(id, e);
   const outcomes = [];
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < 3; i++) {
     outcomes.push(
       await runGrep(db, ref, {
         pattern: '.',
@@ -606,6 +614,7 @@ test('RET-Q1 statement-timeout bound: deterministic empty prefix on repeated cal
         limits: { statementTimeoutMs: 1 },
       }),
     );
+  }
   for (const outcome of outcomes) {
     assert.equal(outcome.incomplete, 'statement-timeout');
     assert.deepEqual(outcome.results, []);
@@ -685,8 +694,9 @@ function generateBody(random: () => number): string {
   for (let l = 0; l < lines; l++) {
     const len = Math.floor(random() * 9);
     let line = '';
-    for (let i = 0; i < len; i++)
+    for (let i = 0; i < len; i++) {
       line += ALPHABET[Math.floor(random() * ALPHABET.length)];
+    }
     out.push(line);
   }
   return out.join(random() < 0.3 ? '\r\n' : '\n');
@@ -723,9 +733,13 @@ function generatePattern(random: () => number, depth = 0): string {
     items[Math.floor(random() * items.length)] as T;
   const atom = (): string => {
     const r = random();
-    if (r < 0.45) return pick(LITERALS);
-    if (r < 0.58) return '.';
-    if (r < 0.7)
+    if (r < 0.45) {
+      return pick(LITERALS);
+    }
+    if (r < 0.58) {
+      return '.';
+    }
+    if (r < 0.7) {
       return pick([
         '[ab]',
         '[^a]',
@@ -738,26 +752,47 @@ function generatePattern(random: () => number, depth = 0): string {
         '[ ß]',
         '[🚀a]',
       ]);
-    if (r < 0.8 && depth < 2) return `(${generatePattern(random, depth + 1)})`;
+    }
+    if (r < 0.8 && depth < 2) {
+      return `(${generatePattern(random, depth + 1)})`;
+    }
     return pick(LITERALS);
   };
   const piece = (): string => {
     const a = atom();
     const r = random();
-    if (r < 0.15) return `${a}*`;
-    if (r < 0.28) return `${a}+`;
-    if (r < 0.4) return `${a}?`;
-    if (r < 0.46) return `${a}{1,2}`;
-    if (r < 0.5) return `${a}{2}`;
-    if (r < 0.53) return `${a}{0,1}`;
+    if (r < 0.15) {
+      return `${a}*`;
+    }
+    if (r < 0.28) {
+      return `${a}+`;
+    }
+    if (r < 0.4) {
+      return `${a}?`;
+    }
+    if (r < 0.46) {
+      return `${a}{1,2}`;
+    }
+    if (r < 0.5) {
+      return `${a}{2}`;
+    }
+    if (r < 0.53) {
+      return `${a}{0,1}`;
+    }
     return a;
   };
   const branch = (): string => {
     let out = '';
-    if (random() < 0.15) out += '^';
+    if (random() < 0.15) {
+      out += '^';
+    }
     const n = 1 + Math.floor(random() * 3);
-    for (let i = 0; i < n; i++) out += piece();
-    if (random() < 0.15) out += '$';
+    for (let i = 0; i < n; i++) {
+      out += piece();
+    }
+    if (random() < 0.15) {
+      out += '$';
+    }
     return out;
   };
   const alternatives = random() < 0.2 ? 2 : 1;
@@ -798,7 +833,9 @@ test('RET-Q1 property: PostgreSQL narrowing never misses a JavaScript match over
     const pattern = generatePattern(random);
     for (const caseSensitive of [true, false]) {
       const key = `${caseSensitive}:${pattern}`;
-      if (seen.has(key)) continue;
+      if (seen.has(key)) {
+        continue;
+      }
       seen.add(key);
       let actual;
       try {
@@ -839,11 +876,13 @@ test('RET-Q1 property: PostgreSQL narrowing never misses a JavaScript match over
         '|',
         '(',
       ]) {
-        if (pattern.includes(feature))
+        if (pattern.includes(feature)) {
           classes.set(feature, (classes.get(feature) ?? 0) + 1);
+        }
       }
-      if (expected.length > 0)
+      if (expected.length > 0) {
         classes.set('with-matches', (classes.get('with-matches') ?? 0) + 1);
+      }
     }
   }
   console.log(
@@ -879,7 +918,7 @@ test('RET-Q1 each dialect feature, hand-written, against pure JavaScript over ev
     'k',
     'İ',
   ];
-  for (const pattern of features)
+  for (const pattern of features) {
     for (const caseSensitive of [true, false]) {
       const actual = await runGrep(db, ref, {
         pattern,
@@ -899,6 +938,7 @@ test('RET-Q1 each dialect feature, hand-written, against pure JavaScript over ev
         `/${pattern}/ ci=${!caseSensitive}`,
       );
     }
+  }
 });
 
 test('RET-Q1 bulk equivalence on a generated multi-directory corpus, with masking', async () => {

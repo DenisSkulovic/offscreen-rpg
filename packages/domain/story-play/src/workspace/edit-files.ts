@@ -92,9 +92,12 @@ export async function applyWorkingEdit(
       invocation.effectKey,
       invocation.intentSha256,
     );
-    if (replay.kind === 'different')
+    if (replay.kind === 'different') {
       throw new EffectHeldError(invocation.effectKey);
-    if (replay.kind === 'same') return;
+    }
+    if (replay.kind === 'same') {
+      return;
+    }
     await requireOwnEffectKey(tx, grant.attemptId, invocation);
     const result = await apply(tx, { revisionSeq });
     await commitRevision(tx, setId, revisionSeq);
@@ -135,7 +138,9 @@ export function workingEdits(
       await applyWorkingEdit({ db, storyId, setId, fence, invocation }, apply);
     } catch (error) {
       const refusal = refusalFor(error, path);
-      if (refusal === undefined) throw error;
+      if (refusal === undefined) {
+        throw error;
+      }
       await recordRefusal(refusal);
       throw refusal;
     }
@@ -167,7 +172,9 @@ export function workingEdits(
       candidateBytesAfter:
         Number(rows[0]?.live ?? 0) - input.replacedBytes + input.bytes,
     });
-    if (violation !== undefined) throw new WorkingQuotaError(path, violation);
+    if (violation !== undefined) {
+      throw new WorkingQuotaError(path, violation);
+    }
   };
 
   /** A path may not be a directory, and no ancestor of it may be a file. */
@@ -178,13 +185,15 @@ export function workingEdits(
   ): Promise<void> => {
     if (
       (await effectiveDocuments(tx, setId, area, { under: logical })).length > 0
-    )
+    ) {
       throw new IsDirectoryError(path);
+    }
     const segments = logical.split('/');
     for (let i = 1; i < segments.length; i += 1) {
       const ancestor = segments.slice(0, i).join('/');
-      if ((await findOne(tx, ancestor)) !== undefined)
+      if ((await findOne(tx, ancestor)) !== undefined) {
         throw new NotDirectoryError(path);
+      }
     }
   };
 
@@ -262,15 +271,18 @@ export function workingEdits(
       try {
         const captured = await readTx(async (tx, budget) => {
           const doc = await findOne(tx, logical);
-          if (doc === undefined || doc.origin !== 'working') return undefined;
+          if (doc === undefined || doc.origin !== 'working') {
+            return undefined;
+          }
           await budget();
           try {
             return { digest: doc.digest, text: await bodyOf(tx, doc) };
           } catch (error) {
             // An erased or corrupt base is no base: the write is a full frame.
             const failure = contentFailureClass(error);
-            if (failure === 'content-erased' || failure === 'corrupt')
+            if (failure === 'content-erased' || failure === 'corrupt') {
               return undefined;
+            }
             throw error;
           }
         });
@@ -283,33 +295,39 @@ export function workingEdits(
           error instanceof RangeError
             ? new WorkingQuotaError(path, 'file-bytes')
             : refusalFor(error, path);
-        if (refusal === undefined) throw error;
+        if (refusal === undefined) {
+          throw error;
+        }
         await recordRefusal(refusal);
         throw refusal;
       }
       await mutate(path, async (tx, { revisionSeq }) => {
         const existing = await findOne(tx, logical);
-        if (existing !== undefined && area === 'candidate')
+        if (existing !== undefined && area === 'candidate') {
           await refuseIfPublishedPassage(
             tx,
             storyId,
             existing.documentId,
             path,
           );
-        if (existing === undefined) await requireFreePath(tx, logical, path);
-        else if (writeOptions?.overwrite === false)
+        }
+        if (existing === undefined) {
+          await requireFreePath(tx, logical, path);
+        } else if (writeOptions?.overwrite === false) {
           throw new FileExistsError(path);
+        }
         const expected = writeOptions?.expectedMtime;
         if (
           existing === undefined
             ? expected !== undefined
             : !tokenMatches(expected, existing.revision)
-        )
+        ) {
           throw new StaleFileError(
             path,
             expected!,
             new Date(existing?.revision ?? 0),
           );
+        }
         await quota(tx, path, {
           createsEntry:
             existing === undefined ||
@@ -343,9 +361,12 @@ export function workingEdits(
       }
       await mutate(path, async (tx, { revisionSeq }) => {
         const doc = await findOne(tx, logical);
-        if (doc === undefined) throw new FileNotFoundError(path);
-        if (area === 'candidate')
+        if (doc === undefined) {
+          throw new FileNotFoundError(path);
+        }
+        if (area === 'candidate') {
           await refuseIfPublishedPassage(tx, storyId, doc.documentId, path);
+        }
         // A base document leaves a tombstone (candidate only); a new document is discarded.
         const state =
           area === 'candidate' && doc.baseVersionId !== null
@@ -413,33 +434,44 @@ export function workingEdits(
       try {
         peek = await readTx(async (tx, budget) => {
           const doc = await findOne(tx, from);
-          if (doc === undefined) return undefined;
+          if (doc === undefined) {
+            return undefined;
+          }
           await budget();
           return {
             doc,
             text: doc.origin === 'base' ? await bodyOf(tx, doc) : undefined,
           };
         });
-        if (peek?.text !== undefined)
+        if (peek?.text !== undefined) {
           baseBody = await prepareContent({ text: peek.text });
+        }
       } catch (error) {
         const refusal = refusalFor(error, src);
-        if (refusal === undefined) throw error;
+        if (refusal === undefined) {
+          throw error;
+        }
         await recordRefusal(refusal);
         throw refusal;
       }
       await mutate(src, async (tx, { revisionSeq }) => {
         const doc = await findOne(tx, from);
-        if (doc === undefined) throw new FileNotFoundError(src);
-        if (area === 'candidate')
+        if (doc === undefined) {
+          throw new FileNotFoundError(src);
+        }
+        if (area === 'candidate') {
           await refuseIfPublishedPassage(tx, storyId, doc.documentId, src);
-        if (peek?.doc.digest !== doc.digest)
+        }
+        if (peek?.doc.digest !== doc.digest) {
           throw new StaleFileError(
             src,
             new Date(peek?.doc.revision ?? 0),
             new Date(doc.revision),
           );
-        if (from === to) throw new FileExistsError(dest);
+        }
+        if (from === to) {
+          throw new FileExistsError(dest);
+        }
         if ((await findOne(tx, to)) !== undefined) {
           throw new FileExistsError(dest);
         }

@@ -2,7 +2,7 @@ import {
   startTelemetry,
   type TelemetryOptions,
 } from '@offscreen/observability/startup';
-import { isRequestSpan } from './bootstrap/request-span-admission.js';
+import { isApiSpan } from './bootstrap/request-span-admission.js';
 import { readTelemetryConfig } from './config/telemetry.js';
 import type { OpenLocalAdmin } from './bootstrap/local-admin.js';
 import type { LocalInspectionRegistration } from './app.module.js';
@@ -26,7 +26,7 @@ export function apiTelemetryOptions(
     // Elsewhere logs and metrics still follow `enabled`.
     traces: config.deployment === 'development',
     sampleRatio: 1,
-    admitSpan: isRequestSpan,
+    admitSpan: isApiSpan,
   };
 }
 

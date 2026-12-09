@@ -49,6 +49,6 @@ No new standard-rule error counts (per `ruleId`); fatals remain **0** before and
 | `@offscreen/agents` unit tests | **135/135** PASS |
 | `pnpm lint:web` | PASS |
 
-NOT RUN: full root `pnpm lint` clean baseline; batch 3+.
+NOT RUN: full root `pnpm lint` clean baseline; batch 3 joined separately; batch 4+.
 
 **Joined-tree proof (main at `f13bcb9f2`):** root `eslint . -f json` **84** errors, **5** warnings, **0** fatal; `pnpm lint:web` PASS.

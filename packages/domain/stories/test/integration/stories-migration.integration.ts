@@ -46,7 +46,9 @@ before(async () => {
 after(async () => {
   await admin?.end().catch(() => undefined);
   await fx?.cleanup();
-  if (history) rmSync(history, { recursive: true, force: true });
+  if (history) {
+    rmSync(history, { recursive: true, force: true });
+  }
 });
 
 test('0010 backfills existing revisions with the custom-world default and keeps no default', async () => {

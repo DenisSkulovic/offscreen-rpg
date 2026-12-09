@@ -138,10 +138,12 @@ export function prepareBatch(
   const data = parsed.data;
   const issues: string[] = [];
   // Only a managed checkpoint may publish an intentionally empty edition.
-  if (data.changes.length === 0 && options.allowEmpty !== true)
+  if (data.changes.length === 0 && options.allowEmpty !== true) {
     issues.push('changes: at least one change is required');
-  if (data.changes.length > MAX_BATCH_CHANGES)
+  }
+  if (data.changes.length > MAX_BATCH_CHANGES) {
     issues.push(`changes: more than ${MAX_BATCH_CHANGES}`);
+  }
 
   const seen = new Set<string>();
   let totalBytes = 0;
@@ -151,19 +153,26 @@ export function prepareBatch(
   data.changes.forEach((change, index) => {
     const at = `changes.${index}`;
     if (change.kind !== 'create') {
-      if (seen.has(change.documentId))
+      if (seen.has(change.documentId)) {
         issues.push(`${at}: second change to one document`);
+      }
       seen.add(change.documentId);
     }
     if ('path' in change && change.path !== undefined) {
       const violation = pathViolation(change.path);
-      if (violation !== undefined) issues.push(`${at}.path: ${violation}`);
+      if (violation !== undefined) {
+        issues.push(`${at}.path: ${violation}`);
+      }
     }
     const body = bodyOf(change, at, issues);
-    if (body !== undefined) totalBytes += body.utf8Bytes;
+    if (body !== undefined) {
+      totalBytes += body.utf8Bytes;
+    }
 
     if (change.kind === 'create') {
-      if (body === undefined) return;
+      if (body === undefined) {
+        return;
+      }
       changes.push({
         kind: 'create',
         documentId: randomUUID(),
@@ -200,9 +209,12 @@ export function prepareBatch(
       digestChanges.push(change);
     }
   });
-  if (totalBytes > MAX_BATCH_BYTES)
+  if (totalBytes > MAX_BATCH_BYTES) {
     issues.push(`changes: bodies exceed ${MAX_BATCH_BYTES} bytes`);
-  if (issues.length > 0) return { kind: 'invalid-input', issues };
+  }
+  if (issues.length > 0) {
+    return { kind: 'invalid-input', issues };
+  }
 
   return {
     kind: 'ok',
@@ -230,7 +242,9 @@ function bodyOf(
   at: string,
   issues: string[],
 ): PreparedBody | undefined {
-  if (!('body' in change) || change.body === undefined) return undefined;
+  if (!('body' in change) || change.body === undefined) {
+    return undefined;
+  }
   const checked = prepareBody(change.body);
   if (checked.kind === 'invalid') {
     issues.push(`${at}.body: ${checked.reason}`);

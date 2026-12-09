@@ -37,7 +37,9 @@ export const OPERATION_CONFLICT: OperationConflict = {
 
 /** PostgreSQL `serialization_failure`. Drizzle wraps the driver error as `cause`. */
 export function isSerializationFailure(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const { cause } = error as { cause?: unknown };
   const source = (cause ?? error) as { code?: unknown } | null;
   return source?.code === '40001';
@@ -53,7 +55,9 @@ export async function retryOnSerializationFailure<T>(
   try {
     return await run();
   } catch (error) {
-    if (!isSerializationFailure(error)) throw error;
+    if (!isSerializationFailure(error)) {
+      throw error;
+    }
     return run();
   }
 }
@@ -64,7 +68,9 @@ export function canonicalDigest(
   actor: Actor,
   input: unknown,
 ): string {
-  if (input === undefined) throw new Error('Digest input is undefined');
+  if (input === undefined) {
+    throw new Error('Digest input is undefined');
+  }
   return createHash('sha256')
     .update(canonicalJson({ v: 1, action, actor: actor.userId, input }))
     .digest('hex');
@@ -72,10 +78,14 @@ export function canonicalDigest(
 
 function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') {
-    if (value === undefined) throw new Error('Digest input holds undefined');
+    if (value === undefined) {
+      throw new Error('Digest input holds undefined');
+    }
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
   const entries = Object.entries(value)
     .filter(([, member]) => member !== undefined)
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));

@@ -79,10 +79,16 @@ export async function readHome(db: Db, actor: Actor): Promise<HomeView> {
     async (tx): Promise<HomeView> => {
       // Two rows tell zero, one and several apart.
       const page = await listMemberStories(tx, actor, { limit: 2 });
-      if (page.kind !== 'ok') throw new Error('a cursorless list refused');
+      if (page.kind !== 'ok') {
+        throw new Error('a cursorless list refused');
+      }
       const launches = await unfinishedLaunches(tx, actor.userId);
-      if (page.items.length === 0) return { view: 'begin', ...launches };
-      if (page.items.length > 1) return { view: 'my-stories', ...launches };
+      if (page.items.length === 0) {
+        return { view: 'begin', ...launches };
+      }
+      if (page.items.length > 1) {
+        return { view: 'my-stories', ...launches };
+      }
       const [only] = await summarizeStories(tx, page.items);
       return { view: 'continue', story: only!, ...launches };
     },

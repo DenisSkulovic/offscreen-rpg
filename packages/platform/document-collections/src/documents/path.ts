@@ -19,19 +19,35 @@ const FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\\:]/u;
 
 /** Returns the first violated rule, or `undefined` for a valid path. Never normalizes. */
 export function pathViolation(path: string): PathReason | undefined {
-  if (typeof path !== 'string') return 'not-string';
-  if (!path.isWellFormed()) return 'ill-formed';
-  if (path.normalize('NFC') !== path) return 'not-nfc';
-  if (path.length === 0 || path.length > MAX_PATH_UTF16)
+  if (typeof path !== 'string') {
+    return 'not-string';
+  }
+  if (!path.isWellFormed()) {
+    return 'ill-formed';
+  }
+  if (path.normalize('NFC') !== path) {
+    return 'not-nfc';
+  }
+  if (path.length === 0 || path.length > MAX_PATH_UTF16) {
     return path.length === 0 ? 'empty-segment' : 'too-long';
-  if (Buffer.byteLength(path, 'utf8') > MAX_PATH_BYTES) return 'too-long';
-  if (FORBIDDEN.test(path)) return 'forbidden-character';
+  }
+  if (Buffer.byteLength(path, 'utf8') > MAX_PATH_BYTES) {
+    return 'too-long';
+  }
+  if (FORBIDDEN.test(path)) {
+    return 'forbidden-character';
+  }
   const segments = path.split('/');
-  if (segments.length > MAX_PATH_SEGMENTS) return 'too-many-segments';
+  if (segments.length > MAX_PATH_SEGMENTS) {
+    return 'too-many-segments';
+  }
   // An empty segment covers leading, trailing and doubled slashes.
-  if (segments.some((segment) => segment === '')) return 'empty-segment';
-  if (segments.some((segment) => segment === '.' || segment === '..'))
+  if (segments.some((segment) => segment === '')) {
+    return 'empty-segment';
+  }
+  if (segments.some((segment) => segment === '.' || segment === '..')) {
     return 'dot-segment';
+  }
   return undefined;
 }
 
@@ -51,7 +67,9 @@ export function pathSetCollision(
 ): PathCollision | undefined {
   const seen = new Set<string>();
   for (const path of paths) {
-    if (seen.has(path)) return { path, kind: 'duplicate', other: path };
+    if (seen.has(path)) {
+      return { path, kind: 'duplicate', other: path };
+    }
     seen.add(path);
   }
   for (const path of paths) {
@@ -61,8 +79,9 @@ export function pathSetCollision(
       slash = path.indexOf('/', slash + 1)
     ) {
       const ancestor = path.slice(0, slash);
-      if (seen.has(ancestor))
+      if (seen.has(ancestor)) {
         return { path, kind: 'file-under-file', other: ancestor };
+      }
     }
   }
   return undefined;

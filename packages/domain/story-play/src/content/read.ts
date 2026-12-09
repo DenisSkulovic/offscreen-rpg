@@ -75,26 +75,37 @@ export async function readContentTexts(
 ): Promise<Map<string, string>> {
   const wanted = [...new Set(digests)];
   const texts = new Map<string, string>();
-  if (wanted.length === 0) return texts;
+  if (wanted.length === 0) {
+    return texts;
+  }
   const grouped = new Map<string, ChainRow[]>();
   for (const row of await chainRows(tx, storyId, wanted)) {
     const list = grouped.get(row.target);
-    if (list) list.push(row);
-    else grouped.set(row.target, [row]);
+    if (list) {
+      list.push(row);
+    } else {
+      grouped.set(row.target, [row]);
+    }
   }
   for (const digest of wanted) {
     const chain = grouped.get(digest);
-    if (chain === undefined || chain[chain.length - 1]?.digest !== digest)
+    if (chain === undefined || chain[chain.length - 1]?.digest !== digest) {
       throw new CorruptContentError('content row is missing');
-    if (chain[chain.length - 1]!.erased) throw new ContentErasedError(digest);
-    if (chain.length > MAX_CHAIN_ROWS)
+    }
+    if (chain[chain.length - 1]!.erased) {
+      throw new ContentErasedError(digest);
+    }
+    if (chain.length > MAX_CHAIN_ROWS) {
       throw new CorruptContentError('chain is too long');
-    if (chain[0]!.baseDigest !== null)
+    }
+    if (chain[0]!.baseDigest !== null) {
       throw new CorruptContentError('chain does not end in a full frame');
+    }
     const frames: Frame[] = [];
     for (const row of chain) {
-      if (row.erased || row.frame === undefined)
+      if (row.erased || row.frame === undefined) {
         throw new CorruptContentError('chain has an erased base');
+      }
       frames.push(row.frame);
     }
     texts.set(digest, await decodeChain(frames, digest));
@@ -111,14 +122,19 @@ export async function readUnerasedTexts(
   try {
     return await readContentTexts(tx, storyId, digests);
   } catch (error) {
-    if (!(error instanceof ContentErasedError)) throw error;
+    if (!(error instanceof ContentErasedError)) {
+      throw error;
+    }
     const texts = new Map<string, string>();
     for (const digest of new Set(digests)) {
       try {
-        for (const [d, t] of await readContentTexts(tx, storyId, [digest]))
+        for (const [d, t] of await readContentTexts(tx, storyId, [digest])) {
           texts.set(d, t);
+        }
       } catch (inner) {
-        if (!(inner instanceof ContentErasedError)) throw inner;
+        if (!(inner instanceof ContentErasedError)) {
+          throw inner;
+        }
       }
     }
     return texts;

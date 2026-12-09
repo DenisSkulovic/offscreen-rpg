@@ -54,8 +54,9 @@ export async function settleDrafts(
       select digest from story_play_content
       where story_id = ${input.storyId} and digest = any(${sql.param(digests)}::text[])
       order by digest for no key update`);
-    for (const digest of digests)
+    for (const digest of digests) {
       await referenceContent(tx, input.storyId, digest);
+    }
   }
   if (input.release.length > 0) {
     const { rows } = await tx.execute<{ id: string }>(sql`
@@ -63,10 +64,11 @@ export async function settleDrafts(
       where story_id = ${input.storyId} and released_at_sequence is null
         and id = any(${sql.param([...input.release])}::uuid[])
       returning id`);
-    if (rows.length !== new Set(input.release).size)
+    if (rows.length !== new Set(input.release).size) {
       throw new UnknownDraftError();
+    }
   }
-  if (input.retain.length > 0)
+  if (input.retain.length > 0) {
     await tx.insert(storyRetainedDraft).values(
       input.retain.map((r) => ({
         id: randomUUID(),
@@ -76,4 +78,5 @@ export async function settleDrafts(
         createdAtSequence: input.sequence,
       })),
     );
+  }
 }

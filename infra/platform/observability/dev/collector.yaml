@@ -90,31 +90,42 @@ processors:
     - metric.name == "v8js.resource.active" and (metric.unit != "{resource}" or metric.type != METRIC_DATA_TYPE_GAUGE)
     - metric.name == "v8js.resource.active" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.resource.type"]) or
       not IsMatch(datapoint.attributes["v8js.resource.type"], "^(PipeWrap|PipeServerWrap|TCPWrap|TCPServerWrap|TCPSocketWrap|TLSWrap|Timeout|Immediate|TTYWrap|SignalWrap|FSReqCallback|FSReqPromise|GetAddrInfoReqWrap|GetNameInfoReqWrap|ProcessWrap|UDPWrap|MessagePort|Worker|FileHandleCloseReq|StatWatcher|FSEventWrap|ShutdownWrap|ConnectWrap|WriteWrap|Zlib|HTTPParser|HttpClientRequest|HttpServerResponse)$"))
-    # One span is admitted: the server span of game-api (`apps/api/src/bootstrap/request-metrics.ts`).
+    # Two span shapes of game-api are admitted: the request's server span
+    # (`apps/api/src/bootstrap/request-metrics.ts`) and its operation child spans.
     # A span of another shape is dropped, not repaired. Type checks come first so that no
     # comparison can raise.
     trace_conditions:
     - resource.attributes["service.name"] != "game-api"
     - resource.attributes["deployment.environment.name"] != "development"
     - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-    - scope.name != "offscreen.http" or scope.version != ""
-    - span.kind != SPAN_KIND_SERVER or not IsEmpty(span.parent_span_id) or span.trace_state != ""
+    - scope.name != "offscreen.http" and scope.name != "offscreen.api.operations"
+    - scope.version != ""
+    - span.trace_state != ""
     - Len(span.events) != 0 or Len(span.links) != 0
     - span.status.message != "" or span.status.code == STATUS_CODE_OK
-    - not IsString(span.attributes["http.request.method"]) or not IsMatch(span.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$")
-    - not IsString(span.attributes["offscreen.http.outcome"]) or not IsMatch(span.attributes["offscreen.http.outcome"], "^(completed|aborted)$")
-    - span.attributes["http.response.status_code"] != nil and (not IsInt(span.attributes["http.response.status_code"]) or span.attributes["http.response.status_code"] < 100 or span.attributes["http.response.status_code"] > 599)
-    - span.attributes["http.response.status_code"] == nil and span.attributes["offscreen.http.outcome"] == "completed"
-    - span.attributes["http.route"] != nil and (not IsString(span.attributes["http.route"]) or not IsMatch(Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " "), "^(GET /healthz/live|GET /healthz/ready|GET /api/me|GET /api/auth/callback/github|GET /api/admin/me|GET /api/admin/accounts|GET /api/admin/accounts/:userId|GET /api/admin/accounts/:userId/usage|GET /api/collections|GET /api/collections/:collectionId/editions/:edition/documents|GET /api/collections/:collectionId/editions/:edition/documents/:documentId|GET /api/dev/capabilities|GET /api/dev/stories/:storyId/events|GET /api/dev/stories/:storyId/workbench|GET /api/dev/stories/:storyId/attempts/:attemptId/events|GET /api/storyteller/profiles|GET /api/creative-settings/options|GET /api/starter/templates|GET /api/starter/experiences|GET /api/stories/home|GET /api/stories|GET /api/stories/:storyId/archive|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history|GET /api/stories/launches/:launchId|GET /api/stories/:storyId|GET /api/stories/:storyId/operations/:operationId|GET /api/stories/:storyId/publications|GET /api/stories/:storyId/publications/:sequence|GET /api/stories/:storyId/events|POST /api/auth/sign-in/social|POST /api/auth/sign-out|POST /api/stories/launch-quotes|POST /api/stories/:storyId/quotes|PUT /api/admin/accounts/:userId/usage/allowance/:commandId|PUT /api/stories/launches/:launchId|PUT /api/stories/:storyId/decisions/:operationId|PUT /api/stories/:storyId/opening-start/:operationId|PUT /api/stories/:storyId/retries/:operationId)$"))
-    - span.status.code == STATUS_CODE_ERROR and (span.attributes["offscreen.http.outcome"] != "completed" or span.attributes["http.response.status_code"] < 500)
-    - span.status.code != STATUS_CODE_ERROR and span.attributes["offscreen.http.outcome"] == "completed" and span.attributes["http.response.status_code"] >= 500
-    - span.attributes["http.route"] == nil and span.attributes["http.request.method"] != "_OTHER" and span.name != span.attributes["http.request.method"]
-    - span.attributes["http.route"] == nil and span.attributes["http.request.method"] == "_OTHER" and span.name != "HTTP"
-    - span.attributes["http.route"] != nil and span.name != Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " ")
-    - span.attributes["http.response.status_code"] == nil and span.attributes["http.route"] == nil and Len(span.attributes) != 2
-    - span.attributes["http.response.status_code"] == nil and span.attributes["http.route"] != nil and Len(span.attributes) != 3
-    - span.attributes["http.response.status_code"] != nil and span.attributes["http.route"] == nil and Len(span.attributes) != 3
-    - span.attributes["http.response.status_code"] != nil and span.attributes["http.route"] != nil and Len(span.attributes) != 4
+    # The request span.
+    - scope.name == "offscreen.http" and (span.kind != SPAN_KIND_SERVER or not IsEmpty(span.parent_span_id))
+    - scope.name == "offscreen.http" and (not IsString(span.attributes["http.request.method"]) or not IsMatch(span.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$"))
+    - scope.name == "offscreen.http" and (not IsString(span.attributes["offscreen.http.outcome"]) or not IsMatch(span.attributes["offscreen.http.outcome"], "^(completed|aborted)$"))
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] != nil and (not IsInt(span.attributes["http.response.status_code"]) or span.attributes["http.response.status_code"] < 100 or span.attributes["http.response.status_code"] > 599))
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] == nil and span.attributes["offscreen.http.outcome"] == "completed")
+    - scope.name == "offscreen.http" and (span.attributes["http.route"] != nil and (not IsString(span.attributes["http.route"]) or not IsMatch(Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " "), "^(GET /healthz/live|GET /healthz/ready|GET /api/me|GET /api/auth/callback/github|GET /api/admin/me|GET /api/admin/accounts|GET /api/admin/accounts/:userId|GET /api/admin/accounts/:userId/usage|GET /api/collections|GET /api/collections/:collectionId/editions/:edition/documents|GET /api/collections/:collectionId/editions/:edition/documents/:documentId|GET /api/dev/capabilities|GET /api/dev/stories/:storyId/events|GET /api/dev/stories/:storyId/workbench|GET /api/dev/stories/:storyId/attempts/:attemptId/events|GET /api/storyteller/profiles|GET /api/creative-settings/options|GET /api/starter/templates|GET /api/starter/experiences|GET /api/stories/home|GET /api/stories|GET /api/stories/:storyId/archive|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history|GET /api/stories/launches/:launchId|GET /api/stories/:storyId|GET /api/stories/:storyId/operations/:operationId|GET /api/stories/:storyId/publications|GET /api/stories/:storyId/publications/:sequence|GET /api/stories/:storyId/events|POST /api/auth/sign-in/social|POST /api/auth/sign-out|POST /api/stories/launch-quotes|POST /api/stories/:storyId/quotes|PUT /api/admin/accounts/:userId/usage/allowance/:commandId|PUT /api/stories/launches/:launchId|PUT /api/stories/:storyId/decisions/:operationId|PUT /api/stories/:storyId/opening-start/:operationId|PUT /api/stories/:storyId/retries/:operationId)$")))
+    - scope.name == "offscreen.http" and (span.status.code == STATUS_CODE_ERROR and (span.attributes["offscreen.http.outcome"] != "completed" or span.attributes["http.response.status_code"] < 500))
+    - scope.name == "offscreen.http" and (span.status.code != STATUS_CODE_ERROR and span.attributes["offscreen.http.outcome"] == "completed" and span.attributes["http.response.status_code"] >= 500)
+    - scope.name == "offscreen.http" and (span.attributes["http.route"] == nil and span.attributes["http.request.method"] != "_OTHER" and span.name != span.attributes["http.request.method"])
+    - scope.name == "offscreen.http" and (span.attributes["http.route"] == nil and span.attributes["http.request.method"] == "_OTHER" and span.name != "HTTP")
+    - scope.name == "offscreen.http" and (span.attributes["http.route"] != nil and span.name != Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " "))
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] == nil and span.attributes["http.route"] == nil and Len(span.attributes) != 2)
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] == nil and span.attributes["http.route"] != nil and Len(span.attributes) != 3)
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] != nil and span.attributes["http.route"] == nil and Len(span.attributes) != 3)
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] != nil and span.attributes["http.route"] != nil and Len(span.attributes) != 4)
+    # Its operation child spans (`apps/api/src/bootstrap/operation-tracing.ts`).
+    - scope.name == "offscreen.api.operations" and (span.kind != SPAN_KIND_INTERNAL or IsEmpty(span.parent_span_id))
+    - scope.name == "offscreen.api.operations" and not IsMatch(span.name, "^(auth[.]verify_session|story[.]quote_launch|story[.]quote_command|story[.]launch|story[.]admit_decision|story[.]admit_opening_start|story[.]admit_retry|story[.]read_launch_status|story[.]read_operation_status|story[.]read_view|story[.]list_publications|story[.]read_publication|story[.]read_home|story[.]list|story[.]request_attempt_start)$")
+    - scope.name == "offscreen.api.operations" and (not IsString(span.attributes["offscreen.operation.outcome"]) or not IsMatch(span.attributes["offscreen.operation.outcome"], "^(returned|threw)$"))
+    - scope.name == "offscreen.api.operations" and Len(span.attributes) != 1
+    - scope.name == "offscreen.api.operations" and span.status.code == STATUS_CODE_ERROR and span.attributes["offscreen.operation.outcome"] != "threw"
+    - scope.name == "offscreen.api.operations" and span.status.code != STATUS_CODE_ERROR and span.attributes["offscreen.operation.outcome"] == "threw"
   transform/sanitize:
     error_mode: propagate
     log_statements:

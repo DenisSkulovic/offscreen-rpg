@@ -323,7 +323,9 @@ async function holdReasons(p: Profile, attemptId: string): Promise<string[]> {
 }
 
 function percentile(sorted: number[], p: number): number {
-  if (sorted.length === 0) return 0;
+  if (sorted.length === 0) {
+    return 0;
+  }
   const idx = Math.ceil((p / 100) * sorted.length) - 1;
   return sorted[Math.max(0, idx)]!;
 }
@@ -430,11 +432,19 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           ]).catch((e) => (cleanup ??= e));
         }
         await p.cleanup().catch((e) => (cleanup ??= e));
-        if (role) await role.drop(admin.client).catch((e) => (cleanup ??= e));
-        if (cleanup !== undefined) halted = cleanup;
-        if (failure === undefined && cleanup !== undefined) failure = cleanup;
+        if (role) {
+          await role.drop(admin.client).catch((e) => (cleanup ??= e));
+        }
+        if (cleanup !== undefined) {
+          halted = cleanup;
+        }
+        if (failure === undefined && cleanup !== undefined) {
+          failure = cleanup;
+        }
       }
-      if (failure !== undefined) throw failure;
+      if (failure !== undefined) {
+        throw failure;
+      }
     });
 
   await scenario(
@@ -539,7 +549,9 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           ri.binding,
           ri.deadline,
         );
-        if (result.status === 'dispatchCommitted') pending = result.pending;
+        if (result.status === 'dispatchCommitted') {
+          pending = result.pending;
+        }
         return result;
       });
       // The commit is acknowledged lost: the caller learns nothing, the permit stays unclaimable.
@@ -1679,7 +1691,9 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           ri.binding,
           ri.deadline,
         );
-        if (a.status === 'dispatchCommitted') pending = a.pending;
+        if (a.status === 'dispatchCommitted') {
+          pending = a.pending;
+        }
         throw new Error('caller-rollback');
       });
       assert.fail('expected rollback');

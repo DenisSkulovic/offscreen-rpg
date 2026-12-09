@@ -74,7 +74,9 @@ test('named constraints are present', () => {
       ...c.checks.map((k) => k.name),
       ...c.primaryKeys.map((p) => p.getName()),
     ]);
-    for (const name of names) assert.ok(present.has(name), name);
+    for (const name of names) {
+      assert.ok(present.has(name), name);
+    }
   }
 });
 
@@ -128,8 +130,9 @@ test('configuration carries settings and one revision-1 origin', () => {
     'settings_schema_version',
     'one_origin',
     'origin_revision',
-  ])
+  ]) {
     assert.ok(checks.has(`story_configuration_${name}_check`), name);
+  }
 });
 
 test('story has no foreign key from current_configuration_revision', () => {
@@ -148,8 +151,11 @@ test('no deep import of another package src', () => {
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
-      if (statSync(path).isDirectory()) walk(path);
-      else if (path.endsWith('.ts')) files.push(path);
+      if (statSync(path).isDirectory()) {
+        walk(path);
+      } else if (path.endsWith('.ts')) {
+        files.push(path);
+      }
     }
   };
   walk(root);

@@ -13,8 +13,9 @@ export const encodeDirection = (direction: string): string =>
 
 export function decodeDirection(stored: string): string {
   const value: unknown = JSON.parse(stored);
-  if (typeof value !== 'string')
+  if (typeof value !== 'string') {
     throw new Error('stored direction is not a JSON string');
+  }
   return value;
 }
 
@@ -52,7 +53,9 @@ export async function writeConfiguration(
     preparedVersion: prepared?.version,
     preparedDigest: prepared?.digest,
   });
-  if (input.references.length === 0) return;
+  if (input.references.length === 0) {
+    return;
+  }
   await tx.insert(storyConfigurationReference).values(
     input.references.map((ref) => ({
       storyId: input.storyId,

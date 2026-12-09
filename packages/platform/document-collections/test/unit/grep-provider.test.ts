@@ -61,7 +61,9 @@ function stubFetcher(rows: CandidateRow[]) {
     const kept: CandidateRow[] = [];
     for (const r of window) {
       running += r.utf8Bytes;
-      if (kept.length > 0 && running > maxBytes) break;
+      if (kept.length > 0 && running > maxBytes) {
+        break;
+      }
       kept.push(r);
     }
     const next = window[kept.length];
@@ -230,7 +232,9 @@ test('a statement timeout (57014, also wrapped as a cause) is incomplete, keepin
   for (const wrap of [false, true]) {
     let n = 0;
     const fetch: PageFetcher = async () => {
-      if (n++ === 0) return [row('a', 'foo'), row('b', 'foo')];
+      if (n++ === 0) {
+        return [row('a', 'foo'), row('b', 'foo')];
+      }
       const err = Object.assign(new Error('canceling statement'), {
         code: '57014',
       });
@@ -258,10 +262,12 @@ test('relative paths: directory root strips the prefix, file root yields the bas
 });
 
 test('narrowing decision: astral-sensitive `.`/`[^` and non-ASCII /i fall back to no narrowing', () => {
-  for (const p of ['foo', 'a\\.b', '[.]x', '[a-z]+', '^a|b$', 'é'])
+  for (const p of ['foo', 'a\\.b', '[.]x', '[a-z]+', '^a|b$', 'é']) {
     assert.equal(isPgNarrowable(p, true), true, p);
-  for (const p of ['a.b', '[^x]', 'a\\\\.b', '[unterminated'])
+  }
+  for (const p of ['a.b', '[^x]', 'a\\\\.b', '[unterminated']) {
     assert.equal(isPgNarrowable(p, true), false, p);
+  }
   assert.equal(isPgNarrowable('é', false), false);
   assert.equal(isPgNarrowable('[🚀a]{2}', true), false);
   assert.equal(isPgNarrowable('abc', false), true);
@@ -301,9 +307,12 @@ function snapshotTx(level = 'repeatable read', indexed = true): Tx {
   return {
     execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
       const text = new PgDialect().sqlToQuery(query).sql;
-      if (text.includes('transaction_isolation')) return { rows: [{ level }] };
-      if (text.includes('collection_indexed_edition'))
+      if (text.includes('transaction_isolation')) {
+        return { rows: [{ level }] };
+      }
+      if (text.includes('collection_indexed_edition')) {
         return { rows: [{ indexed }] };
+      }
       return { rows: [] };
     },
   } as unknown as Tx;

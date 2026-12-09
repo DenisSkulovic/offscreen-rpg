@@ -62,7 +62,9 @@ export async function readWorkbench(
   },
 ): Promise<ReadWorkbenchResult> {
   const parsed = inputSchema.safeParse(input);
-  if (!parsed.success) return NOT_FOUND;
+  if (!parsed.success) {
+    return NOT_FOUND;
+  }
   const { storyId, attemptId, requestCorrelation } = parsed.data;
   return inspectedRead(
     db,
@@ -80,7 +82,9 @@ export async function readWorkbench(
         attemptId === undefined
           ? rows[0]
           : (await readAttempts(tx, storyId, attemptId, 1))[0];
-      if (attemptId !== undefined && selected === undefined) return NOT_FOUND;
+      if (attemptId !== undefined && selected === undefined) {
+        return NOT_FOUND;
+      }
 
       const id = selected?.attemptId ?? null;
       const none = { count: 0, last: 0 };

@@ -15,8 +15,14 @@ export class ContentErasedError extends Error {
 export function contentFailureClass(
   error: unknown,
 ): 'content-erased' | 'corrupt' | 'busy' | undefined {
-  if (error instanceof ContentErasedError) return 'content-erased';
-  if (error instanceof CorruptContentError) return 'corrupt';
-  if (error instanceof CodecBusyError) return 'busy';
+  if (error instanceof ContentErasedError) {
+    return 'content-erased';
+  }
+  if (error instanceof CorruptContentError) {
+    return 'corrupt';
+  }
+  if (error instanceof CodecBusyError) {
+    return 'busy';
+  }
   return undefined;
 }
