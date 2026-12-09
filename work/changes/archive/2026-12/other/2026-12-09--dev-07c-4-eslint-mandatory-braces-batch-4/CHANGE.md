@@ -1,6 +1,6 @@
 # DEV-07C-4 batch 4 | ESLint mandatory braces (domain except Story Play)
 
-Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `47e6f66153060b663ff73dd6432850b3df809f82` independently accepted by ChatGPT on 2026-12-09. Base `main` after batch 3 join (`6272ba925`). `packages/domain/story-play/` intentionally untouched.
+Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `47e6f66153060b663ff73dd6432850b3df809f82` independently accepted by ChatGPT on 2026-12-09. Joined `main` at `62764a46eea0d44a20018df5add4ad77911b5314`. Base `main` after batch 3 join (`6272ba925`). Build joined at `1db712a785bffd2edfe51065b2a9da37aa2d3943`. `packages/domain/story-play/` intentionally untouched.
 
 ## Outcome
 
@@ -54,3 +54,5 @@ No new standard-rule error counts (per `ruleId`) within the scoped paths; fatals
 | `pnpm lint:web` | PASS |
 
 NOT RUN: full root `pnpm lint` clean baseline; Story Play batch.
+
+**Joined-tree proof (main at `62764a46e`):** root `eslint . -f json` **84** errors, **5** warnings, **0** fatal; `pnpm lint:web` PASS.
