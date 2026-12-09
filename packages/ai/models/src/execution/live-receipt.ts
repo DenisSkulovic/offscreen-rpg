@@ -23,13 +23,18 @@ function canonicalJson(value: unknown): string {
   ) {
     return JSON.stringify(value);
   }
-  if (typeof value === 'bigint') return JSON.stringify(value.toString());
+  if (typeof value === 'bigint') {
+    return JSON.stringify(value.toString());
+  }
   if (typeof value === 'number') {
-    if (!Number.isSafeInteger(value))
+    if (!Number.isSafeInteger(value)) {
       throw new TypeError('Non-integer number is not canonical');
+    }
     return String(value);
   }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
   if (
     typeof value === 'object' &&
     Object.getPrototypeOf(value) === Object.prototype
@@ -37,8 +42,9 @@ function canonicalJson(value: unknown): string {
     const members = Object.entries(value as Record<string, unknown>)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, entry]) => {
-        if (entry === undefined)
+        if (entry === undefined) {
           throw new TypeError('undefined is not canonical');
+        }
         return `${JSON.stringify(key)}:${canonicalJson(entry)}`;
       });
     return `{${members.join(',')}}`;
@@ -179,7 +185,9 @@ function measurementsMatch(
   expected: readonly LiveReceiptMeasurement[],
   actual: readonly LiveReceiptMeasurement[],
 ): boolean {
-  if (expected.length !== actual.length) return false;
+  if (expected.length !== actual.length) {
+    return false;
+  }
   return expected.every((left, index) => {
     const right = actual[index]!;
     return (
@@ -226,17 +234,28 @@ export function runtimeObservationAuthentic(
   evidenceDigest: string,
 ): boolean {
   const commitment = receipt.runtimeObservationCommitments.get(evidenceDigest);
-  if (commitment === undefined) return false;
-  if (!correlationMatchesBinding(correlation, receipt.binding)) return false;
+  if (commitment === undefined) {
+    return false;
+  }
+  if (!correlationMatchesBinding(correlation, receipt.binding)) {
+    return false;
+  }
   if (digestForCommitment(correlation, commitment) !== evidenceDigest) {
     return false;
   }
-  if (commitment.kind === 'uncertain') return true;
+  if (commitment.kind === 'uncertain') {
+    return true;
+  }
   const classification = receipt.classification;
-  if (!isQualifiedMetadata(classification)) return false;
-  if (commitment.providerEffectId !== classification.providerEffectId)
+  if (!isQualifiedMetadata(classification)) {
     return false;
-  if (commitment.amountLexeme !== classification.amountLexeme) return false;
+  }
+  if (commitment.providerEffectId !== classification.providerEffectId) {
+    return false;
+  }
+  if (commitment.amountLexeme !== classification.amountLexeme) {
+    return false;
+  }
   return measurementsMatch(
     classification.measurements,
     commitment.measurements,

@@ -72,15 +72,18 @@ export function resolveTurnLimits(
   ceiling: AgentLimits,
   terminal: Terminal = 'text',
 ): LimitsResolution {
-  if (value === null || typeof value !== 'object' || Array.isArray(value))
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return { ok: false, detail: 'limits' };
+  }
   const raw = value as Record<string, unknown>;
   const toolTerminal = typeof terminal === 'object';
   const allowed: readonly string[] = toolTerminal
     ? [...KEYS, 'submissionAttempts']
     : KEYS;
   const extra = Object.keys(raw).filter((key) => !allowed.includes(key));
-  if (extra.length > 0) return { ok: false, detail: `limits.${extra[0]}` };
+  if (extra.length > 0) {
+    return { ok: false, detail: `limits.${extra[0]}` };
+  }
   for (const key of KEYS) {
     const v = raw[key];
     if (
@@ -108,15 +111,20 @@ export function resolveTurnLimits(
     maxSteps: Math.min(admitted.maxSteps, ceiling.maxSteps),
     maxToolAttempts: Math.min(admitted.maxToolAttempts, ceiling.maxToolCalls),
   };
-  if (limits.maxSteps < 1) return { ok: false, detail: 'limits.maxSteps' };
+  if (limits.maxSteps < 1) {
+    return { ok: false, detail: 'limits.maxSteps' };
+  }
   if (limits.maxCumulativeOutputTokens <= limits.finalOutputTokens) {
     return { ok: false, detail: 'limits.finalOutputTokens' };
   }
   if (toolTerminal) {
     const need = (reserved as number) + 1;
-    if (limits.maxToolAttempts < need)
+    if (limits.maxToolAttempts < need) {
       return { ok: false, detail: 'limits.maxToolAttempts' };
-    if (limits.maxSteps < need) return { ok: false, detail: 'limits.maxSteps' };
+    }
+    if (limits.maxSteps < need) {
+      return { ok: false, detail: 'limits.maxSteps' };
+    }
   }
   return { ok: true, limits: Object.freeze(limits) };
 }

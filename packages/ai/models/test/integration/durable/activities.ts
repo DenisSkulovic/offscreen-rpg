@@ -61,8 +61,9 @@ export function executorFromActivityInfo(info: ExecutorInfo): RunExecutor {
   const namespace = info.namespace;
   const workflowId = info.workflowExecution?.workflowId;
   const runId = info.workflowExecution?.runId;
-  if (!namespace || !workflowId || !runId)
+  if (!namespace || !workflowId || !runId) {
     throw new Error('EXECUTOR_IDENTITY_REFUSED');
+  }
   return { namespace, workflowId, runId };
 }
 const currentExecutor = (): RunExecutor =>
@@ -184,8 +185,9 @@ function researchBindings(): LocalToolBinding[] {
     },
     async ({ id }) => {
       const record = RESEARCH_RECORDS.get(id);
-      if (record === undefined)
+      if (record === undefined) {
         throw new LocalToolRefusal('recoverable', 'not-available');
+      }
       return { id, title: record.title, excerpt: record.excerpt };
     },
   );
@@ -207,9 +209,12 @@ function researchBindings(): LocalToolBinding[] {
     async ({ query, limit }) => {
       const hits: { id: string; title: string }[] = [];
       for (const [id, record] of RESEARCH_RECORDS) {
-        if (hits.length >= limit) break;
-        if (record.title.includes(query))
+        if (hits.length >= limit) {
+          break;
+        }
+        if (record.title.includes(query)) {
           hits.push({ id, title: record.title });
+        }
       }
       return { hits };
     },
@@ -235,8 +240,9 @@ function editingBindings(fixtureUrl: string): LocalToolBinding[] {
       const parsed = fixtureRecord.safeParse(
         await callFixtureTool(fixtureUrl, 'read', { recordId }, signal),
       );
-      if (!parsed.success)
+      if (!parsed.success) {
         throw new LocalToolRefusal('recoverable', 'not-available');
+      }
       return {
         recordId: parsed.data.recordId,
         revision: parsed.data.revision,
@@ -268,7 +274,9 @@ function editingBindings(fixtureUrl: string): LocalToolBinding[] {
         signal,
       );
       const parsed = fixtureWrite.safeParse(raw);
-      if (!parsed.success) throw new Error('unrecognized write reply'); // no owner fact: unknown
+      if (!parsed.success) {
+        throw new Error('unrecognized write reply');
+      } // no owner fact: unknown
       if (parsed.data.state === 'rejected') {
         observe({ kind: 'known-no-effect' }); // the fixture owner positively reports no mutation
         throw new LocalToolRefusal('recoverable', parsed.data.code);
@@ -341,11 +349,13 @@ export async function buildAgent(
     contributions: [base, env],
   };
   const assembled = assembleAgent(input);
-  if (!assembled.ok)
+  if (!assembled.ok) {
     throw new Error(`assemble: ${assembled.code} ${assembled.detail}`);
+  }
   const resolved = resolveBindings(assembled.manifest, input);
-  if (!resolved.ok)
+  if (!resolved.ok) {
     throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
+  }
   const role =
     spec.kind === 'research'
       ? 'a bounded research agent'
@@ -382,7 +392,9 @@ const clock: GenerationClock = {
   monoNow: () => performance.now(),
   sleep: (ms, signal) =>
     new Promise<boolean>((resolve) => {
-      if (signal.aborted) return resolve(false);
+      if (signal.aborted) {
+        return resolve(false);
+      }
       const timer = setTimeout(() => {
         signal.removeEventListener('abort', onAbort);
         resolve(true);
@@ -476,8 +488,9 @@ export function createActivities(config: ActivityConfig) {
       input: GenerateAgentStepInput,
     ): Promise<StepObservation> {
       const executor = currentExecutor();
-      if (refusedPlant(input.executor, executor))
+      if (refusedPlant(input.executor, executor)) {
         return { kind: 'refused', code: 'executor-mismatch' };
+      }
       const agent = await agentFor(
         input.agent,
         input.taskId,
@@ -546,8 +559,9 @@ export function createActivities(config: ActivityConfig) {
 
     async executeAgentTool(input: ExecuteAgentToolInput): Promise<ToolOutcome> {
       const executor = currentExecutor();
-      if (refusedPlant(input.executor, executor))
+      if (refusedPlant(input.executor, executor)) {
         return { kind: 'denied', code: 'executor-mismatch', effect: 'none' };
+      }
       const agent = await agentFor(
         input.agent,
         input.taskId,
@@ -570,9 +584,13 @@ export function createActivities(config: ActivityConfig) {
     async readbackAgentTool(
       input: ReadbackAgentToolInput,
     ): Promise<ReadbackResult> {
-      if (config.failReadback === true) throw new Error('READBACK_FAILED');
+      if (config.failReadback === true) {
+        throw new Error('READBACK_FAILED');
+      }
       const recordId = (input.input as { recordId?: unknown } | null)?.recordId;
-      if (typeof recordId !== 'string') return { state: 'unknown' };
+      if (typeof recordId !== 'string') {
+        return { state: 'unknown' };
+      }
       try {
         const raw = z
           .discriminatedUnion('state', [

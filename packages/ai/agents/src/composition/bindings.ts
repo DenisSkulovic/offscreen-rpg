@@ -23,16 +23,19 @@ export function resolveBindings(
 ): ResolveResult {
   // 1. Structurally validate the carried manifest; malformed data never reaches the comparison.
   const carried = validateManifest(manifest);
-  if (!carried.ok)
+  if (!carried.ok) {
     return {
       ok: false,
       code: 'invalid-manifest',
       detail: `${carried.code}:${carried.detail}`,
     };
+  }
 
   // 2. Rebuild from trusted code; a current refusal (e.g. a revoked attachment) stops the Activity.
   const rebuilt = assembleAgent(trusted);
-  if (!rebuilt.ok) return rebuilt;
+  if (!rebuilt.ok) {
+    return rebuilt;
+  }
 
   // 3. Both sides are normalized with a fixed key order, so canonical JSON equality is identity.
   if (JSON.stringify(carried.manifest) !== JSON.stringify(rebuilt.manifest)) {

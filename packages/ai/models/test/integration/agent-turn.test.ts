@@ -475,8 +475,12 @@ describe('5 failure and admission matrix', () => {
               ? args[1]
               : (args[0] as { ordinal?: number } | undefined)?.ordinal;
           if (name === 'afterInvoke' || name === 'beforeInvoke') {
-            if (agentInvokes++ === at) controller.abort();
-          } else if (ordinal === at) controller.abort();
+            if (agentInvokes++ === at) {
+              controller.abort();
+            }
+          } else if (ordinal === at) {
+            controller.abort();
+          }
         },
       };
       let agentInvokes = 0;
@@ -587,7 +591,9 @@ describe('6 lane and port', () => {
       controller.signal,
     );
     assert.equal(opened.kind, 'owner');
-    if (opened.kind !== 'owner') return;
+    if (opened.kind !== 'owner') {
+      return;
+    }
     const probe = await runOne({ agent, wire: openRouter([text('template')]) });
     const template = probe.requests[0];
     assert.ok(template);
@@ -659,7 +665,9 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
     assert.equal(run.outcome?.code, 'ok');
     const first = run.observations[0];
     assert.equal(first?.kind, 'proposals');
-    if (first?.kind !== 'proposals') return;
+    if (first?.kind !== 'proposals') {
+      return;
+    }
     const parts = first.responseMessages.flatMap((m) =>
       Array.isArray(m.content)
         ? (m.content as unknown as Record<string, unknown>[])
@@ -761,7 +769,9 @@ describe('8 import hygiene and offline guard', () => {
         s,
       );
     }
-    for (const s of specifiers) assert.ok(!/agents\/(src|dist)\b/.test(s), s);
+    for (const s of specifiers) {
+      assert.ok(!/agents\/(src|dist)\b/.test(s), s);
+    }
   });
   it('no unexpected network attempt happened', () => {
     assert.equal(networkAttempts(), 0);

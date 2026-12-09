@@ -182,9 +182,12 @@ export async function executeAgentTurn(
   const ports: TurnPorts = {
     async generateStep(request): Promise<StepObservation> {
       const info = workflowInfo();
-      if (info.continueAsNewSuggested || info.historySize > budget)
+      if (info.continueAsNewSuggested || info.historySize > budget) {
         return { kind: 'refused', code: 'context-limit' };
-      if (cancelled) return { kind: 'cancelled', code: 'workflow-cancelled' };
+      }
+      if (cancelled) {
+        return { kind: 'cancelled', code: 'workflow-cancelled' };
+      }
       try {
         await variant.beforeGeneration?.(control, input);
         return await generation.generateAgentStep({
@@ -195,8 +198,9 @@ export async function executeAgentTurn(
           ...plantedFor('step'),
         });
       } catch (error) {
-        if (isCancellation(error) || cancelled)
+        if (isCancellation(error) || cancelled) {
           return { kind: 'cancelled', code: 'workflow-cancelled' };
+        }
         return { kind: 'unknown', code: 'generation-activity-failed' };
       }
     },
@@ -212,15 +216,17 @@ export async function executeAgentTurn(
         });
       } catch (error) {
         const wasCancelled = isCancellation(error) || cancelled;
-        if (toolKind(call.toolName) === 'write')
+        if (toolKind(call.toolName) === 'write') {
           return resolveByReadback(call, wasCancelled);
+        }
         return wasCancelled
           ? { kind: 'cancelled', effect: 'none' }
           : { kind: 'failed', code: 'tool-activity-failed', effect: 'none' };
       }
       // A mutating tool whose effect is unproven is resolved by readback, never assumed.
-      if (outcome.kind === 'unknown' && toolKind(call.toolName) === 'write')
+      if (outcome.kind === 'unknown' && toolKind(call.toolName) === 'write') {
         return resolveByReadback(call, cancelled);
+      }
       return outcome;
     },
     now: () => Date.now(),

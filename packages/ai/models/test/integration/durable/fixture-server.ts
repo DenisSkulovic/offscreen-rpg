@@ -52,11 +52,13 @@ export function assertDurableIsolation(
     interfaces.length !== 1 ||
     interfaces[0] !== 'lo' ||
     !envOk
-  )
+  ) {
     throw new Error('AGENT_DURABLE_ISOLATION_REQUIRED');
+  }
   const cli = env['TEMPORAL_CLI'];
-  if (cli === undefined || cli === '' || !cli.startsWith('/'))
+  if (cli === undefined || cli === '' || !cli.startsWith('/')) {
     throw new Error('AGENT_DURABLE_CLI_PATH_REQUIRED');
+  }
   return cli;
 }
 
@@ -65,8 +67,9 @@ export function verifyTemporalCli(cliPath: string): void {
   const digest = createHash('sha256')
     .update(readFileSync(cliPath))
     .digest('hex');
-  if (digest !== TEMPORAL_CLI_SHA256)
+  if (digest !== TEMPORAL_CLI_SHA256) {
     throw new Error('AGENT_DURABLE_CLI_DIGEST_MISMATCH');
+  }
 }
 
 // ---- (d) ephemeral Temporal dev server (existing-path, loopback only) ----------------------------------------
@@ -133,7 +136,9 @@ export class Barrier {
   }
   /** Resolves once at least one reply is parked; rejects after `timeoutMs`. */
   reached(timeoutMs = 60_000): Promise<void> {
-    if (this.parked > 0) return Promise.resolve();
+    if (this.parked > 0) {
+      return Promise.resolve();
+    }
     return new Promise<void>((resolve, reject) => {
       const timer = setTimeout(
         () => reject(new Error('BARRIER_NOT_REACHED')),
@@ -153,9 +158,13 @@ export class Barrier {
   }
   /** Called by the server on the reply path. */
   async hold(): Promise<void> {
-    if (!this.armed || this.gate === undefined) return;
+    if (!this.armed || this.gate === undefined) {
+      return;
+    }
     this.parked += 1;
-    for (const waiter of this.waiters.splice(0)) waiter();
+    for (const waiter of this.waiters.splice(0)) {
+      waiter();
+    }
     await this.gate;
   }
 }
@@ -457,7 +466,9 @@ export async function startFixtureServer(
     const namespace = str(b['namespace']);
     const workflowId = str(b['workflowId']);
     const runId = str(b['runId']);
-    if (!namespace || !workflowId || !runId) return undefined;
+    if (!namespace || !workflowId || !runId) {
+      return undefined;
+    }
     return { namespace, workflowId, runId };
   };
   const fenced = (
@@ -471,7 +482,9 @@ export async function startFixtureServer(
       executor.namespace === operation.executor.namespace &&
       executor.workflowId === operation.executor.workflowId &&
       executor.runId === operation.executor.runId;
-    if (!ok) counters.executorRefusals += 1;
+    if (!ok) {
+      counters.executorRefusals += 1;
+    }
     return ok;
   };
   const attemptOf = (
@@ -547,19 +560,32 @@ export async function startFixtureServer(
         counters.bindDenied += 1;
         return { kind: 'denied', reason };
       };
-      if (!fenced(operation, b['executor'])) return deny('executor');
-      if (!logicalAttemptId) return deny('duplicate');
-      if (operation.closed) return deny('closed');
-      if (operation.sticky !== undefined) return deny('sticky-stop');
-      if (operation.inFlight !== undefined) return deny('in-flight');
-      if (operation.attempts.has(logicalAttemptId)) return deny('duplicate');
+      if (!fenced(operation, b['executor'])) {
+        return deny('executor');
+      }
+      if (!logicalAttemptId) {
+        return deny('duplicate');
+      }
+      if (operation.closed) {
+        return deny('closed');
+      }
+      if (operation.sticky !== undefined) {
+        return deny('sticky-stop');
+      }
+      if (operation.inFlight !== undefined) {
+        return deny('in-flight');
+      }
+      if (operation.attempts.has(logicalAttemptId)) {
+        return deny('duplicate');
+      }
       const { policy } = operation;
       if (
         operation.logical >= policy.maxLogicalAttempts ||
         operation.physical >= policy.maxPhysicalOrdinals ||
         operation.quantity >= policy.quantityCeiling
-      )
+      ) {
         return deny('limit');
+      }
       operation.logical += 1;
       operation.physical += 1;
       const lease = `lease-${operation.operationId}-${operation.logical}`;
@@ -644,19 +670,26 @@ export async function startFixtureServer(
         return { kind: 'ack-unknown' };
       }
       // Item 10: accepted after closeTask, so attributable expense is never left unsettled.
-      if (operation.closed) counters.settlesAfterClose += 1;
+      if (operation.closed) {
+        counters.settlesAfterClose += 1;
+      }
       attempt.settled = true;
-      if (operation.inFlight === attempt.ref.logicalAttemptId)
+      if (operation.inFlight === attempt.ref.logicalAttemptId) {
         operation.inFlight = undefined;
-      if (observation.quantity.state === 'known')
+      }
+      if (observation.quantity.state === 'known') {
         operation.quantity += observation.quantity.value;
+      }
       let result: FinancialDisposition;
-      if (!observation.sent) result = NOT_SENT;
-      else if (observation.cleanup !== 'confirmed')
+      if (!observation.sent) {
+        result = NOT_SENT;
+      } else if (observation.cleanup !== 'confirmed') {
         result = { kind: 'unresolved', reason: 'cleanup-unconfirmed' };
-      else if (observation.quantity.state !== 'known')
+      } else if (observation.quantity.state !== 'known') {
         result = { kind: 'settled-held', reason: 'missing-metering' };
-      else result = COMPATIBLE;
+      } else {
+        result = COMPATIBLE;
+      }
       // Sticky stops are derived here, from the settled observation (contract item 6).
       const stop =
         observation.stop ??
@@ -669,12 +702,16 @@ export async function startFixtureServer(
         (attempt.authorized && !observation.sent
           ? 'authorized-not-sent'
           : undefined);
-      if (stop !== undefined) operation.sticky ??= stop;
+      if (stop !== undefined) {
+        operation.sticky ??= stop;
+      }
       return result;
     },
     close(b) {
       const operation = byTask.get(str(b['taskId']) ?? '');
-      if (!fenced(operation, b['executor'])) return 'conflict';
+      if (!fenced(operation, b['executor'])) {
+        return 'conflict';
+      }
       counters.closes += 1;
       operation.closeReasons.push(str(b['reason']) ?? '');
       operation.closed = true;
@@ -691,7 +728,9 @@ export async function startFixtureServer(
         record === undefined
           ? { state: 'not-available' }
           : { state: 'ok', recordId: id, ...record };
-      if (holds.read !== undefined) await barriers[holds.read].hold();
+      if (holds.read !== undefined) {
+        await barriers[holds.read].hold();
+      }
       return result;
     },
     async write(b) {
@@ -745,13 +784,17 @@ export async function startFixtureServer(
         };
       }
       // The commit is already durable here: a held (B2) reply models "committed, acknowledgement not yet seen".
-      if (holds.write !== undefined) await barriers[holds.write].hold();
+      if (holds.write !== undefined) {
+        await barriers[holds.write].hold();
+      }
       return result;
     },
     async readback(b) {
       counters.readbacks += 1;
       const intentId = str(b['intentId']) ?? '';
-      if (readbackMode === 'indeterminate') return { state: 'unknown' };
+      if (readbackMode === 'indeterminate') {
+        return { state: 'unknown' };
+      }
       const entry = commitLog.find((e) => e.intentId === intentId);
       return entry === undefined
         ? { state: 'absent' }
@@ -782,7 +825,9 @@ export async function startFixtureServer(
     void (async () => {
       try {
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-        if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+        if (req.method !== 'POST') {
+          return send(res, 405, { error: 'method' });
+        }
         const body = asBody(await readJson(req));
         const [, group, name] = url.pathname.split('/');
         if (
@@ -827,8 +872,9 @@ export async function startFixtureServer(
     server.listen(0, '127.0.0.1', resolve); // loopback only, random port
   });
   const address = server.address() as AddressInfo;
-  if (address.address !== '127.0.0.1')
+  if (address.address !== '127.0.0.1') {
     throw new Error('FIXTURE_SERVER_NOT_LOOPBACK');
+  }
   const url = `http://127.0.0.1:${address.port}`;
 
   return {
@@ -909,7 +955,9 @@ export function createUsagePorts(
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ taskId, executor, ...body }),
       });
-      if (!response.ok) return undefined;
+      if (!response.ok) {
+        return undefined;
+      }
       return asBody(await response.json())['result'];
     } catch {
       return undefined;
@@ -986,6 +1034,8 @@ export async function callFixtureTool(
     body: JSON.stringify(body),
     ...(signal === undefined ? {} : { signal }),
   });
-  if (!response.ok) throw new Error(`FIXTURE_TOOL_HTTP_${response.status}`);
+  if (!response.ok) {
+    throw new Error(`FIXTURE_TOOL_HTTP_${response.status}`);
+  }
   return asBody(await response.json())['result'];
 }

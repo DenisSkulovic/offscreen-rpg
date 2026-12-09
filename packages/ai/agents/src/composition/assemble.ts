@@ -149,11 +149,12 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
         c.ref.id === definition.attachments[i]?.id &&
         c.ref.version === definition.attachments[i]?.version,
     );
-  if (!sameRefs)
+  if (!sameRefs) {
     return refuse(
       'attachment-mismatch',
       'contributions differ from definition attachments',
     );
+  }
 
   // 2. Collect in declared order. A name or id seen twice is a collision, never last-writer-wins.
   const bindingByName = new Map<string, LocalToolBinding>();
@@ -163,18 +164,20 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
   for (const contribution of contributions) {
     for (const entry of contribution.tools) {
       const { name } = entry.binding;
-      if (owner.has(name))
+      if (owner.has(name)) {
         return refuse(
           'tool-collision',
           `${name}: ${owner.get(name)} and ${contribution.ref.id}`,
         );
+      }
       owner.set(name, contribution.ref.id);
       bindingByName.set(name, entry.binding);
       tools.push(describeTool(contribution, entry));
     }
     for (const skill of contribution.skills ?? []) {
-      if (skills.some((existing) => existing.id === skill.id))
+      if (skills.some((existing) => existing.id === skill.id)) {
         return refuse('skill-collision', skill.id);
+      }
       skills.push({ ...skill, attachment: contribution.ref.id });
     }
   }
@@ -185,9 +188,13 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
     definition.allowedTools,
     admittedTask.allowedTools,
   ]) {
-    if (allowlist === undefined) continue;
+    if (allowlist === undefined) {
+      continue;
+    }
     const unknown = allowlist.find((name) => !owner.has(name));
-    if (unknown !== undefined) return refuse('allowlist-unknown-tool', unknown);
+    if (unknown !== undefined) {
+      return refuse('allowlist-unknown-tool', unknown);
+    }
     allowed = new Set(allowlist.filter((name) => allowed.has(name)));
   }
   const narrowedTools = tools.filter((t) => allowed.has(t.name));
@@ -203,7 +210,9 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
     limits: definition.limits,
     terminal: definition.terminal,
   });
-  if (!validated.ok) return refuse(validated.code, validated.detail);
+  if (!validated.ok) {
+    return refuse(validated.code, validated.detail);
+  }
 
   // 5. Process-local bindings for exactly the admitted tools.
   const admitted = narrowedTools.map(
@@ -216,8 +225,9 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
       return Object.fromEntries(
         exposure.map((name) => {
           const definitionOf = invoker.definitions[name];
-          if (definitionOf === undefined)
+          if (definitionOf === undefined) {
             throw new Error(`tool is not admitted: ${name}`);
+          }
           return [name, definitionOf];
         }),
       );

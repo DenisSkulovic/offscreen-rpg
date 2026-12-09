@@ -75,7 +75,9 @@ test('accepts explicit zero total_cost lexeme', async () => {
     async () => new Response(okBody({ total_cost: 0 }), { status: 200 }),
   );
   assert.equal(result.kind, 'ok');
-  if (result.kind === 'ok') assert.equal(result.totalCostLexeme, '0');
+  if (result.kind === 'ok') {
+    assert.equal(result.totalCostLexeme, '0');
+  }
 });
 
 test('refuses missing, malformed and truncated responses', async () => {
@@ -224,7 +226,9 @@ test('retries transient 404 then incomplete metadata before qualified success', 
   const result = await lookup(
     async () => {
       calls += 1;
-      if (calls === 1) return new Response('', { status: 404 });
+      if (calls === 1) {
+        return new Response('', { status: 404 });
+      }
       if (calls === 2) {
         return new Response(okBody({ total_cost: undefined }), { status: 200 });
       }
@@ -263,8 +267,9 @@ test('stops retrying affirmative identity mismatch after one fetch', async () =>
   );
   assert.equal(result.kind, 'unresolved');
   assert.equal(calls, 1);
-  if (result.kind === 'unresolved')
+  if (result.kind === 'unresolved') {
     assert.equal(result.reason, 'identity-mismatch');
+  }
 });
 
 test('remains unresolved after exhausting the retry budget', async () => {
@@ -294,7 +299,9 @@ test('honours caller cancellation during lookup backoff', async () => {
       apiKey: 'fixture-key',
       fetch: async () => {
         calls += 1;
-        if (calls === 1) return new Response('', { status: 404 });
+        if (calls === 1) {
+          return new Response('', { status: 404 });
+        }
         return new Response(okBody(), { status: 200 });
       },
     },
@@ -303,7 +310,8 @@ test('honours caller cancellation during lookup backoff', async () => {
   setTimeout(() => controller.abort(), 5);
   const result = await resultPromise;
   assert.equal(result.kind, 'unresolved');
-  if (result.kind === 'unresolved')
+  if (result.kind === 'unresolved') {
     assert.equal(result.reason, 'lookup-cancelled');
+  }
   assert.equal(calls, 1);
 });

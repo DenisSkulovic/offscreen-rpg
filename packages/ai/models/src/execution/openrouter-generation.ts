@@ -65,7 +65,9 @@ export function openRouterMetadataProviderMatchesRoute(
   metadataProviderName: string,
 ): boolean {
   const verified = VERIFIED_OPENROUTER_PROVIDER_NAMES[selectedProviderId];
-  if (verified !== undefined) return metadataProviderName === verified;
+  if (verified !== undefined) {
+    return metadataProviderName === verified;
+  }
   return metadataProviderName === selectedProviderId;
 }
 
@@ -150,7 +152,9 @@ function extractTotalCostLexeme(
   data: Record<string, unknown>,
 ): string | 'missing' {
   const wrapped = data['total_cost'];
-  if (wrapped === undefined || wrapped === null) return 'missing';
+  if (wrapped === undefined || wrapped === null) {
+    return 'missing';
+  }
   if (
     typeof wrapped === 'object' &&
     wrapped !== null &&
@@ -178,7 +182,9 @@ function isRetryableLookupFailure(reason: string): boolean {
   ) {
     return false;
   }
-  if (reason === 'deadline-elapsed') return false;
+  if (reason === 'deadline-elapsed') {
+    return false;
+  }
   if (
     reason === 'transport-error' ||
     reason === 'timeout' ||
@@ -186,11 +192,17 @@ function isRetryableLookupFailure(reason: string): boolean {
   ) {
     return true;
   }
-  if (INCOMPLETE_METADATA_RETRYABLE.has(reason)) return true;
+  if (INCOMPLETE_METADATA_RETRYABLE.has(reason)) {
+    return true;
+  }
   if (reason.startsWith('http-')) {
     const status = Number(reason.slice(5));
-    if (status === 401 || status === 403) return false;
-    if (status === 404 || status === 408 || status === 429) return true;
+    if (status === 401 || status === 403) {
+      return false;
+    }
+    if (status === 404 || status === 408 || status === 429) {
+      return true;
+    }
     return status >= 500 && status < 600;
   }
   return false;
@@ -230,8 +242,12 @@ async function delayBeforeRetry(
   signal: AbortSignal | undefined,
   sequenceDeadlineMs: number,
 ): Promise<'ok' | 'aborted' | 'deadline'> {
-  if (ms <= 0) return 'ok';
-  if (Date.now() >= sequenceDeadlineMs) return 'deadline';
+  if (ms <= 0) {
+    return 'ok';
+  }
+  if (Date.now() >= sequenceDeadlineMs) {
+    return 'deadline';
+  }
   return new Promise((resolve) => {
     const remaining = sequenceDeadlineMs - Date.now();
     const waitMs = Math.min(ms, remaining);
@@ -288,14 +304,22 @@ async function lookupOpenRouterGenerationOnce(
       signal,
     });
   } catch {
-    if (input.signal?.aborted) return unresolved('lookup-cancelled');
-    if (signal.aborted) return unresolved('timeout');
+    if (input.signal?.aborted) {
+      return unresolved('lookup-cancelled');
+    }
+    if (signal.aborted) {
+      return unresolved('timeout');
+    }
     return unresolved('transport-error');
   }
 
-  if (!response.ok) return unresolved(`http-${response.status}`);
+  if (!response.ok) {
+    return unresolved(`http-${response.status}`);
+  }
 
-  if (response.body === null) return unresolved('empty-body');
+  if (response.body === null) {
+    return unresolved('empty-body');
+  }
 
   const reader = response.body.getReader();
   const parts: Uint8Array[] = [];
@@ -303,14 +327,22 @@ async function lookupOpenRouterGenerationOnce(
   try {
     for (;;) {
       const next = await reader.read();
-      if (next.done) break;
+      if (next.done) {
+        break;
+      }
       received += next.value.byteLength;
-      if (received > MAX_RESPONSE_BYTES) return unresolved('response-size');
+      if (received > MAX_RESPONSE_BYTES) {
+        return unresolved('response-size');
+      }
       parts.push(next.value);
     }
   } catch {
-    if (input.signal?.aborted) return unresolved('lookup-cancelled');
-    if (signal.aborted) return unresolved('timeout');
+    if (input.signal?.aborted) {
+      return unresolved('lookup-cancelled');
+    }
+    if (signal.aborted) {
+      return unresolved('timeout');
+    }
     return unresolved('read-error');
   }
 
@@ -366,8 +398,12 @@ async function lookupOpenRouterGenerationOnce(
   }
 
   const costLexeme = extractTotalCostLexeme(row);
-  if (costLexeme === 'missing') return unresolved('missing-total-cost');
-  if (costLexeme === 'malformed') return unresolved('malformed-total-cost');
+  if (costLexeme === 'missing') {
+    return unresolved('missing-total-cost');
+  }
+  if (costLexeme === 'malformed') {
+    return unresolved('malformed-total-cost');
+  }
   try {
     validateUsdDecimalLexeme(costLexeme);
   } catch {
