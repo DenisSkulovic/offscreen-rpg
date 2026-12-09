@@ -1,24 +1,30 @@
 #!/usr/bin/env node
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import {
-  publishBuiltinProfile,
-  readRelease,
-  type PublishBuiltinResult,
+  builtinManifestSchema,
+  setBuiltinAvailability,
 } from '@offscreen/storyteller';
 import { validateReleaseTree } from './validate-release-tree.js';
 import { ReleaseValidationError } from './read-bounded.js';
+import { availabilityOutcome, publishProfile } from './outcome.js';
+
+const COMMANDS = ['check', 'publish', 'archive', 'restore'] as const;
+type Command = (typeof COMMANDS)[number];
 
 function usage(): string {
   return [
     'Usage:',
     '  storyteller-publish check <content-dir>',
     '  storyteller-publish publish <content-dir> --operator <id> [--source-ref <sha>]',
+    '  storyteller-publish archive <key> --operator <id>',
+    '  storyteller-publish restore <key> --operator <id>',
   ].join('\n');
 }
 
 function parseArgs(argv: string[]) {
-  const [command, rootDir, ...rest] = argv;
-  if (!command || (command !== 'check' && command !== 'publish') || !rootDir) {
+  const [name, target, ...rest] = argv;
+  const command = COMMANDS.find((candidate) => candidate === name);
+  if (!command || !target) {
     throw new Error(usage());
   }
   let operator: string | undefined;
@@ -30,12 +36,15 @@ function parseArgs(argv: string[]) {
       index += 1;
       continue;
     }
-    if (token === '--source-ref') {
+    if (token === '--source-ref' && command === 'publish') {
       sourceRef = rest[index + 1] ?? '';
       index += 1;
       continue;
     }
     throw new Error(`unknown argument: ${token}`);
+  }
+  if (command !== 'check' && !operator) {
+    throw new Error(`${command} requires --operator <id>`);
   }
   // `builtin:<operator>` is stored as the revision author, within 256 characters.
   if (operator !== undefined && operator.length > 248) {
@@ -44,9 +53,14 @@ function parseArgs(argv: string[]) {
   if (sourceRef !== null && (sourceRef.length < 1 || sourceRef.length > 256)) {
     throw new Error('--source-ref must be 1 to 256 characters');
   }
-  return { command, rootDir, operator, sourceRef };
+  if (
+    (command === 'archive' || command === 'restore') &&
+    !builtinManifestSchema.shape.key.safeParse(target).success
+  ) {
+    throw new Error(`invalid built-in key: ${JSON.stringify(target)}`);
+  }
+  return { command, target, operator: operator ?? '', sourceRef };
 }
-
 async function runCheck(rootDir: string): Promise<number> {
   const result = await validateReleaseTree(rootDir);
   if (!result.ok) {
@@ -69,19 +83,6 @@ async function runCheck(rootDir: string): Promise<number> {
   return 0;
 }
 
-async function resolveUnknown(
-  db: ReturnType<typeof createDatabase>['db'],
-  key: string,
-  sourceSequence: number,
-  manifestDigest: string,
-): Promise<PublishBuiltinResult['status']> {
-  const release = await readRelease(db, key, sourceSequence);
-  if (release && release.manifestDigest === manifestDigest) {
-    return 'replayed';
-  }
-  return 'unknown';
-}
-
 async function runPublish(
   rootDir: string,
   operator: string,
@@ -98,69 +99,66 @@ async function runPublish(
   }
 
   const database = createDatabase(readDatabaseConfig(process.env), () => {});
-  const context = { operator, sourceRef };
   let exitCode = 0;
-
   try {
+    // One profile's failure never hides the others.
     for (const profile of validated.profiles) {
-      const key = profile.manifest.key;
-      // One profile's failure, including a failed resolution, never hides the others.
-      try {
-        const outcome = await publishBuiltinProfile(database.db, context, {
-          manifest: profile.manifest,
-          body: profile.body,
-          skills: profile.skills,
-        });
-
-        let status: PublishBuiltinResult['status'] = outcome.status;
-        if (status === 'unknown') {
-          status = await resolveUnknown(
-            database.db,
-            key,
-            profile.manifest.sourceSequence,
-            profile.manifestDigest,
-          );
-        }
-
-        let label: string;
-        if (status === 'published' || status === 'replayed') {
-          label = status;
-        } else if (outcome.status === 'refused') {
-          label = `refused:${outcome.code}`;
-        } else {
-          label = 'unknown';
-        }
-
-        console.log(`${key} ${label}`);
-        if (status !== 'published' && status !== 'replayed') {
-          exitCode = 1;
-        }
-      } catch (error) {
-        console.log(`${key} unknown`);
-        console.error(error instanceof Error ? error.message : String(error));
+      const outcome = await publishProfile(
+        database.db,
+        { operator, sourceRef },
+        profile,
+      );
+      console.log(outcome.line);
+      if (!outcome.ok) {
         exitCode = 1;
       }
     }
   } finally {
     await database.close();
   }
-
   return exitCode;
+}
+
+/** Archive or restore one built-in; an uncertain outcome is reported, never replayed. */
+async function runAvailability(
+  key: string,
+  operator: string,
+  archived: boolean,
+): Promise<number> {
+  const database = createDatabase(readDatabaseConfig(process.env), () => {});
+  try {
+    const result = await setBuiltinAvailability(database.db, key, archived);
+    const outcome = availabilityOutcome(key, operator, result);
+    console.log(outcome.line);
+    return outcome.ok ? 0 : 1;
+  } finally {
+    await database.close();
+  }
+}
+
+async function run(
+  command: Command,
+  target: string,
+  operator: string,
+  sourceRef: string | null,
+): Promise<number> {
+  switch (command) {
+    case 'check':
+      return runCheck(target);
+    case 'publish':
+      return runPublish(target, operator, sourceRef);
+    case 'archive':
+    case 'restore':
+      return runAvailability(target, operator, command === 'archive');
+  }
 }
 
 async function main() {
   try {
-    const { command, rootDir, operator, sourceRef } = parseArgs(
+    const { command, target, operator, sourceRef } = parseArgs(
       process.argv.slice(2),
     );
-    if (command === 'check') {
-      process.exitCode = await runCheck(rootDir);
-      return;
-    }
-    if (!operator) {
-      throw new Error('publish requires --operator <id>');
-    }
-    process.exitCode = await runPublish(rootDir, operator, sourceRef);
+    process.exitCode = await run(command, target, operator, sourceRef);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

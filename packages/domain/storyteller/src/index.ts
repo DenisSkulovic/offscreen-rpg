@@ -9,6 +9,7 @@ export type {
   PreparedBuiltinProfile,
   PublishBuiltinRefusalCode,
   PublishBuiltinResult,
+  PublishFailure,
 } from './builtins/publish.js';
 export { setBuiltinAvailability } from './builtins/availability.js';
 export type { SetBuiltinAvailabilityResult } from './builtins/availability.js';

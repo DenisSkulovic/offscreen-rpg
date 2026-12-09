@@ -155,6 +155,6 @@ Product-facing gaps as of this writing:
 - The editor does not yet expose **narrative initiative**, a campaign **narrative-direction** revision, or **canon-invention** permissions per domain.
 - Existing emphasis, encounter-frequency, and guidance fields are **not** silently reinterpreted as those authorities.
 - The **resource-policy** editor is not implemented.
-- **Reusable profiles** (2026-12-09): built-in publication, the selectable list, the default and exact story pins are built. Custom profile creation, editing, paged history, collaborators, public visibility, copying, archive and the archived-profile list exist only as server operations: no player route or screen reaches them. Portraits are not built. See the [Storyteller package](../../../packages/domain/storyteller/README.md#known-gaps).
+- **Reusable profiles** (2026-12-09): built-in publication, operator archive and restore of built-ins, the selectable list, the default and exact story pins are built. Custom profile creation, editing, paged history, collaborators, public visibility, copying, archive and the archived-profile list exist only as server operations: no player route or screen reaches them. Portraits are not built. See the [Storyteller package](../../../packages/domain/storyteller/README.md#known-gaps).
 
 Current tasks therefore receive canonical material without a captured per-domain answer for how freely gaps may be filled. That missing capture is a known blocker before meaningful long-run evaluation in a private or sparsely documented world.

@@ -154,18 +154,33 @@ export async function prepareSkill(
   }
 
   // 3. Stored bytes must match their hash: the digest names exactly these bytes.
-  for (const blob of blobs) {
-    const actual = createHash('sha256')
-      .update(blob.content, 'utf8')
-      .digest('hex');
-    if (actual !== blob.hash) {
-      return refuse('unreadable-skill');
-    }
+  if (!blobsMatchHashes(blobs)) {
+    return refuse('unreadable-skill');
   }
 
   // Identity is the canonical tree; absent optional fields are dropped.
   const digest = canonicalDigest(tree);
   return { status: 'prepared', skill: { name, digest, tree, blobs } };
+}
+
+const blobsMatchHashes = (blobs: StorageBlobEntry[]) =>
+  blobs.every(
+    (blob) =>
+      createHash('sha256').update(blob.content, 'utf8').digest('hex') ===
+      blob.hash,
+  );
+
+/** Whether a prepared skill's tree has the claimed digest and its blobs are exactly the tree's bytes. */
+async function preparedSkillIntact(skill: PreparedSkill): Promise<boolean> {
+  const blobs = new Map(skill.blobs.map((blob) => [blob.hash, blob]));
+  return (
+    blobsMatchHashes(skill.blobs) &&
+    (await verifySkillTreeBlobs(
+      { getMany: async () => blobs },
+      skill.tree,
+      skill.digest,
+    ))
+  );
 }
 
 export type PublishResult =
@@ -181,15 +196,20 @@ export type PublishResult =
     };
 
 /**
- * Publish one skill version: strict check, then blobs and version in one
- * transaction. The digest is the identity, so republishing identical content
- * returns the existing version. A per-name advisory lock serializes version
- * numbering.
+ * Publish one skill version: blobs and version in one transaction. The digest
+ * is the identity, so republishing identical content returns the existing
+ * version. A per-name advisory lock serializes version numbering. A version is
+ * recorded only when the prepared tree has its claimed digest and the stored
+ * blobs, including any reused from earlier versions, are exactly its bytes;
+ * stored blobs are never rewritten.
  */
 export async function persistPreparedSkill(
   db: Db,
   skill: PreparedSkill,
 ): Promise<PublishResult> {
+  if (!(await preparedSkillIntact(skill))) {
+    return { status: 'refused', code: 'integrity-mismatch' };
+  }
   return db.transaction(async (tx): Promise<PublishResult> => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${'skill_version:' + skill.name}, 0))`,
@@ -199,26 +219,25 @@ export async function persistPreparedSkill(
       .select()
       .from(skillVersion)
       .where(eq(skillVersion.digest, skill.digest));
+    if (!existing) {
+      await blobStore.putMany(skill.blobs);
+    }
+    // Inserting keeps any stored copy of a hash, so the stored bytes are what is checked.
+    const tree = (existing?.tree ?? skill.tree) as SkillVersionTree;
+    if (!(await verifySkillTreeBlobs(blobStore, tree, skill.digest))) {
+      return { status: 'refused', code: 'integrity-mismatch' };
+    }
     if (existing) {
-      const intact = await verifySkillTreeBlobs(
-        blobStore,
-        existing.tree as SkillVersionTree,
-        skill.digest,
-      );
-      if (!intact) {
-        return { status: 'refused', code: 'integrity-mismatch' };
-      }
+      const { id: skillVersionId, name, version, digest } = existing;
       return {
         status: 'published',
-        skillVersionId: existing.id,
-        name: existing.name,
-        version: existing.version,
-        digest: existing.digest,
+        skillVersionId,
+        name,
+        version,
+        digest,
         created: false,
       };
     }
-
-    await blobStore.putMany(skill.blobs);
     const [latest] = await tx
       .select({
         version: sql<number>`coalesce(max(${skillVersion.version}), 0)`,
