@@ -15,6 +15,7 @@ import {
   type ReadableSpan,
   type SpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
+import { postgresMetrics } from './postgres-metrics.js';
 
 export type { ReadableSpan } from '@opentelemetry/sdk-trace-base';
 
@@ -30,6 +31,8 @@ export interface TelemetryOptions {
   readonly admitSpan?: ((span: ReadableSpan) => boolean) | undefined;
   /** Trace sample ratio in [0, 1]; default 0.1. */
   readonly sampleRatio?: number | undefined;
+  /** `pg` query durations, and no `pg` spans; API and Worker set it in development. */
+  readonly postgres?: boolean | undefined;
   /** Deployment environment name, for example `development`. */
   readonly deployment?: string | undefined;
   /**
@@ -122,6 +125,7 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
 
   const url = endpoint.origin;
   const traces = options.traces === true;
+  const postgres = options.postgres === true ? postgresMetrics() : undefined;
   const sdk = new NodeSDK({
     // Explicit identity only: no host, process or environment-derived resource attributes.
     autoDetectResources: false,
@@ -156,9 +160,12 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
     instrumentations: [
       new PinoInstrumentation(),
       new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),
+      ...(postgres ? [postgres.instrumentation] : []),
     ],
+    ...(postgres ? { views: postgres.views } : {}),
   });
   sdk.start();
+  postgres?.withoutSpans();
 
   let stopped: Promise<void> | undefined;
   return {

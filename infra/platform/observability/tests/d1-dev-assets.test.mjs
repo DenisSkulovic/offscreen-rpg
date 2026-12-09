@@ -538,6 +538,13 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
       ['timeseries', 'Pool connection limit'],
       ['timeseries', 'Non-idle pool utilization'],
       ['timeseries', 'Requests waiting for a pool connection'],
+      [
+        'row',
+        'PostgreSQL client queries | measured in each process, not on the server',
+      ],
+      ['timeseries', 'Observed PostgreSQL client queries per second'],
+      ['timeseries', 'PostgreSQL client query duration p50 / p95'],
+      ['timeseries', 'PostgreSQL client query duration mean'],
     ],
   );
   assert.equal(telemetry.panels.length, 3);
@@ -580,6 +587,9 @@ test('metric queries select only actual families and jobs, without trace or RED 
     'db_client_connection_count',
     'db_client_connection_limit',
     'db_client_connection_pending_requests',
+    'db_client_operation_duration_seconds_bucket',
+    'db_client_operation_duration_seconds_count',
+    'db_client_operation_duration_seconds_sum',
     'nodejs_eventloop_utilization_ratio',
     'otelcol_exporter_sent_log_records',
     'otelcol_exporter_sent_metric_points',
@@ -737,6 +747,25 @@ test('pool queries read current values per process and pool, and invent none', (
     panels[2].targets[0].expr,
     /^100 \* \(.+state="used".+\) \/ ignoring \(db_client_connection_state\) \(db_client_connection_limit/,
   );
+});
+
+test('query duration panels aggregate per process, with no outcome and no invented value', () => {
+  const [, runtime] = dashboards();
+  const queries = runtime.panels
+    .flatMap((p) => p.targets ?? [])
+    .map((t) => t.expr)
+    .filter((expr) => expr.includes('db_client_operation_duration'));
+  assert.equal(queries.length, 4);
+  for (const expr of queries) {
+    assert.doesNotMatch(expr, /vector\(|\bor\b|error|status|outcome/);
+    assert.match(expr, /sum by \((le, )?job, instance\) \(rate\(/);
+    for (const [selector] of expr.matchAll(
+      /db_client\w+\{(?:\$\{[^}]*\}|[^}$])*\}/g,
+    )) {
+      assert.ok(selector.includes('job=~"${job:regex}"'));
+      assert.ok(selector.includes('instance=~"${instance:regex}"'));
+    }
+  }
 });
 
 test('the PromQL fixture keeps nine assertions over the actual runtime queries', () => {

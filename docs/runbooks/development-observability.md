@@ -91,7 +91,7 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | Where                       | What to check                                                                                                   |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `Offscreen \| Overview`     | Last runtime sample age, backend scrape success (1 succeeded, 0 failed), and the [HTTP and gameplay panels](#http-and-gameplay-panels). |
-| `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU), observed fresh heap (not RSS) and [database connection pools](#database-pool-panels). Filter by `job` and `instance`. |
+| `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU), observed fresh heap (not RSS), [database connection pools](#database-pool-panels) and [query durations](#postgresql-query-panels). Filter by `job` and `instance`. |
 | `Offscreen \| Telemetry`    | Metric points and log records per second at each pipeline stage. No exact loss figure.                          |
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
 | Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
@@ -138,6 +138,16 @@ Each line is one pool of one process: `job` (API or Worker), `instance` and pool
 - **Waiting above 0** with utilization at 100% means callers are queueing for that pool. Readings are 15 seconds apart, so short waits are missed; no waiting in the panel is not proof of none.
 - These are the application's pools, not PostgreSQL's connection limit or other clients of the server.
 - A stopped process disappears after 60 seconds. Nothing is shown as zero in its place.
+
+### PostgreSQL query panels
+
+Queries per second, p50 / p95 and mean, one line per process (`job`, `instance`), measured by the API's and Worker's own `pg` client in `development`.
+
+- **There is no failure signal.** Failed and successful queries are counted alike. A refused connection or an exhausted pool is not counted at all: look at the pool panels and the logs.
+- A duration leaves out waiting for a pool connection and includes waiting behind another query on the same connection.
+- Each statement counts, `begin` and `commit` included. All pools of a process are one line.
+- The smallest bucket is 1 ms, so p50 and p95 below that are estimates inside it. Read the mean there.
+- A change to the Collector file or a dashboard needs the [steps for mounted files](#pulling-changes-to-mounted-files): an older Collector drops every query point.
 
 ### HTTP and gameplay panels
 

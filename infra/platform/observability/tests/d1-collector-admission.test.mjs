@@ -199,12 +199,39 @@ test('logs and metrics admit the three services; web logs stay dropped', () => {
   const byService = admission.metric_conditions.filter((line) =>
     line.includes('service.name'),
   );
-  // Besides the shared list: only the request duration and the pools differ between services.
+  // Besides the shared list: only the request duration, the pools and queries differ by service.
   assert.deepEqual(byService.slice(1), [
     'scope.name == "offscreen.http" and (resource.attributes["service.name"] != "game-api" or metric.name != "http.server.request.duration")',
     'scope.name == "offscreen.db.pool" and resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"',
     'scope.name == "offscreen.db.pool" and datapoint.attributes["db.client.connection.pool.name"] == "admin" and resource.attributes["service.name"] != "game-api"',
+    'scope.name == "@opentelemetry/instrumentation-pg" and (scope.version != "0.76.0" or (resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"))',
   ]);
+});
+
+test('query durations are bounded to what the pg metrics module records', () => {
+  const source = read(
+    'packages/foundation/observability/src/postgres-metrics.ts',
+  );
+  const meter = only(source, /const METER = '([^']+)';/);
+  const declared = JSON.parse(
+    read('packages/foundation/observability/package.json'),
+  ).dependencies[meter];
+  const conditions = admission.metric_conditions.filter((line) =>
+    line.startsWith(`scope.name == "${meter}" and `),
+  );
+  assert.equal(conditions.length, 3);
+  assert.ok(conditions[0].includes(`scope.version != "${declared}"`));
+  const name = only(
+    source,
+    /instrumentName: '([^']+)',\n\s+attributesProcessors/,
+  );
+  assert.ok(conditions[1].includes(`metric.name != "${name}"`));
+  assert.equal(
+    only(source, /createAllowListAttributesProcessor\(\['([^\]]+)'\]\)/),
+    'db.system.name',
+    'the one attribute the rules allow',
+  );
+  assert.match(conditions[2], /^.+\(Len\(datapoint\.attributes\) != 1 or /);
 });
 
 test('pool metrics are bounded to what the pool module records', () => {
