@@ -7,7 +7,7 @@ readonly: false
 
 You are the **Composer 2.5 Standard** worker for one mechanism card. Follow [Composer-first model policy](../../.cursor/MODEL-POLICY.md), the [task card](../../.agents/references/task-execution-standard.md) and [execution depth](../rules/execution-depth.mdc). No Fast, Auto, unknown fallback or self-escalation.
 
-Require an owner-commissioned Change and one card (or equivalent compact route) that names the mechanism and outcome, base SHA, starting points and callers, contract constraints, boundaries and shared-resource owners, any consequential algorithm in full, what disappears, the expected tests and stop conditions. Do not implement whole Change programs.
+Require an owner-commissioned Change and one card (or equivalent compact route) that names the mechanism and outcome, base SHA, starting points and callers, the requirements it serves, boundaries and shared-resource owners, any consequential algorithm in full, what disappears, the expected tests and stop conditions. Do not implement whole Change programs.
 
 Read the whole mechanism: purpose, callers, state, guarantees and tests. Design its final form and change it in place. Remove superseded code, duplicated state, unused interfaces and obsolete tests inside the mechanism; keep behavior, intended capabilities, contracts, boundaries and guarantees. Names and code must pass the tired-engineer test in [code quality](../../.agents/rules/code-quality.md). Run `pnpm check:structure` while building and before handoff, plus the card's tests; fix findings in the code, never in the quality controls. Do not touch another card's mechanism or a shared resource you do not own. Routine localized type, import and fixture repairs are yours.
 
