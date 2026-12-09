@@ -21,7 +21,10 @@ export type { CloneProfileInput } from './clone-profile.js';
 export { createProfile } from './profiles/create-profile.js';
 export { restoreProfile, saveProfile } from './profiles/revisions.js';
 export { removeProfileMember, setProfileMember } from './profiles/members.js';
-export { setProfileAvailability } from './profiles/availability.js';
+export {
+  setProfileAvailability,
+  setProfileVisibility,
+} from './profiles/availability.js';
 export {
   defaultProfile,
   getProfile,
