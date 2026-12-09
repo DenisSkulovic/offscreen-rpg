@@ -64,7 +64,7 @@
 
 **DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-5:** [read-only inventory](monorepo-engineering/dev-07c-5-eslint-standard-remaining/CHANGE.md) on refreshed `main` after batch 7; root standard ESLint JSON **84** errors, **5** warnings; full grouped inventory for ChatGPT slice selection. No commission or source edits.
+**DEV-07C-5:** [read-only inventory](monorepo-engineering/dev-07c-5-eslint-standard-remaining/CHANGE.md) on refreshed `main` after batch 7; root standard ESLint JSON **84** errors, **5** warnings; violation inventory plus [`--print-config` capability comparison](monorepo-engineering/dev-07c-5-eslint-standard-remaining/ESLINT-CAPABILITY-COMPARISON.json) for ChatGPT slice selection. No commission or source edits.
 
 **DEV-07C-4 batch 7:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-7/CHANGE.md), owner source join 2026-12-09; accepted candidate `dd0c1f023`; receipt `14dac208b`; joined `main` at `966f4d045`; build joined `73457cbe2`. Tools `curly` (**15** fixes in 3 files) plus standard `curly` enforcement (`work/designs/**` excluded); maintained standard `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 

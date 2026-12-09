@@ -60,6 +60,15 @@ ChatGPT selects the next targeted standard-ESLint corrections from a complete jo
 
 Every finding with path, line, severity and source excerpt, grouped by rule then workspace: [INVENTORY.md](./INVENTORY.md).
 
+## ESLint capability inventory (read-only)
+
+Installed-toolchain and `--print-config` effective rules for eight representative paths, plus preset deltas from installed `typescript-eslint` and `eslint-plugin-react-hooks` flat exports (no config or dependency changes):
+
+| Artifact | Purpose |
+| --- | --- |
+| [ESLINT-CAPABILITY-INVENTORY.md](./ESLINT-CAPABILITY-INVENTORY.md) | Compact human scan: versions, per-file enabled rule counts and names, preset delta highlights |
+| [ESLINT-CAPABILITY-COMPARISON.json](./ESLINT-CAPABILITY-COMPARISON.json) | Full machine-generated comparison for ChatGPT inspection |
+
 ## Out of scope (this packet)
 
 - `eslint.quality.config.mjs` findings (`no-nested-ternary`, `@typescript-eslint/no-non-null-assertion`, and the rest).
