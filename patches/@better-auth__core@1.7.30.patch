@@ -1,0 +1,44 @@
+diff --git a/dist/social-providers/github.mjs b/dist/social-providers/github.mjs
+index 75465101dd640602418fd59dbc9a9ce4924f17bb..330501150b6e1513a98005477321308be75beb3a 100644
+--- a/dist/social-providers/github.mjs
++++ b/dist/social-providers/github.mjs
+@@ -39,7 +39,8 @@ const github = (options) => {
+ 			const { data, error } = await fetchRefusingRedirects(tokenEndpoint, {
+ 				method: "POST",
+ 				body,
+-				headers: requestHeaders
++				headers: requestHeaders,
++				signal: AbortSignal.timeout(5e3)
+ 			});
+ 			if (error) {
+ 				logger.error("GitHub OAuth token exchange failed:", error);
+@@ -64,15 +65,21 @@ const github = (options) => {
+ 		},
+ 		async getUserInfo(token) {
+ 			if (options.getUserInfo) return options.getUserInfo(token);
+-			const { data: profile, error } = await betterFetch("https://api.github.com/user", { headers: {
+-				"User-Agent": "better-auth",
+-				authorization: `Bearer ${token.accessToken}`
+-			} });
++			const { data: profile, error } = await betterFetch("https://api.github.com/user", {
++				headers: {
++					"User-Agent": "better-auth",
++					authorization: `Bearer ${token.accessToken}`
++				},
++				signal: AbortSignal.timeout(5e3)
++			});
+ 			if (error) return null;
+-			const { data: emails } = await betterFetch("https://api.github.com/user/emails", { headers: {
+-				Authorization: `Bearer ${token.accessToken}`,
+-				"User-Agent": "better-auth"
+-			} });
++			const { data: emails } = await betterFetch("https://api.github.com/user/emails", {
++				headers: {
++					Authorization: `Bearer ${token.accessToken}`,
++					"User-Agent": "better-auth"
++				},
++				signal: AbortSignal.timeout(5e3)
++			});
+ 			if (!profile.email && emails) profile.email = (emails.find((e) => e.primary) ?? emails[0])?.email;
+ 			const emailVerified = emails?.find((e) => e.email === profile.email)?.verified ?? false;
+ 			const userMap = await options.mapProfileToUser?.(profile);
