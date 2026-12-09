@@ -1,6 +1,6 @@
 # DEV-07E-02C1 | Story Play stream promise safety (four floating promises)
 
-**State: Done at source scope (2026-12-09).** Accepted candidate `66b30058d` (L01-corrected after review of `53d932256`). Squash-joined to `main` at `93980ee00`. Compact direct Change. First batch of DEV-07E-02C Story Play typed-rule corrections. No Design, packet-readiness review or task DAG.
+**State: Done at source scope (2026-12-09).** Accepted candidate `66b30058d` (L01-corrected after review of `53d932256`). Squash-joined to `main` at `b876ef149`. Compact direct Change. First batch of DEV-07E-02C Story Play typed-rule corrections. No Design, packet-readiness review or task DAG.
 
 ## Authority
 
@@ -46,7 +46,7 @@ ChatGPT focused independent diff review 2026-12-09: **ACCEPT WITH MINOR CORRECTI
 | Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js` (initial candidate `53d932256`)        | **28** pass                                                                                                                                                                               |
 | Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js` (**L01-corrected** candidate)        | **28** pass (hint-throw / preview-success witness; direct two-slot `limits.acquire` capacity check after close)                                                                           |
 | Prettier on changed paths                                                                                  | PASS                                                                                                                                                                                      |
-| Joined-tree `93980ee00` — typecheck, `dev-stream` + `progress-stream` unit tests, five-rule eslint on production files | PASS — **28** tests; **0** typed-rule findings on `stream.ts` and `player-stream.ts`                                                                                                    |
+| Joined-tree `b876ef149` — typecheck, `dev-stream` + `progress-stream` unit tests, five-rule eslint on production files | PASS — **28** tests; **0** typed-rule findings on `stream.ts` and `player-stream.ts`                                                                                                    |
 
 **Regression witnesses added**
 
@@ -59,4 +59,4 @@ ChatGPT focused independent diff review 2026-12-09: **ACCEPT WITH MINOR CORRECTI
 | Revision     | Role                                                                                                                                 |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `53d932256`  | Initial published candidate; production accepted; L01 on inspection sync-unsubscribe test.                                         |
-| `66b30058d`  | L01-corrected candidate accepted for join; joined to `main` at `93980ee00`.                                                                              |
+| `66b30058d`  | L01-corrected candidate accepted for join; joined to `main` at `b876ef149`.                                                                              |
