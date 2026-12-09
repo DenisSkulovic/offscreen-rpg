@@ -48,11 +48,18 @@ export function closeVerdict(
     operation.attempts.some(
       ({ state }) => state !== 'settled' && state !== 'released',
     )
-  )
+  ) {
     return held('unsettled_attempt');
-  if (operation.held) return held('open_incident');
-  if (!isClearedForRetry(operation)) return held('finance_not_cleared');
-  if (unresolvedToolEffect) return held('unresolved_tool_effect');
+  }
+  if (operation.held) {
+    return held('open_incident');
+  }
+  if (!isClearedForRetry(operation)) {
+    return held('finance_not_cleared');
+  }
+  if (unresolvedToolEffect) {
+    return held('unresolved_tool_effect');
+  }
   return { status: 'failed_known' };
 }
 
@@ -120,7 +127,9 @@ async function close_(
         select m.story_id from story_play_attempt a
         join story_play_admission m on m.id = a.admission_id
         where a.id = ${input.attemptId}`);
-      if (owner.rows[0] === undefined) throw new AuthorityDenied();
+      if (owner.rows[0] === undefined) {
+        throw new AuthorityDenied();
+      }
       await lockContentScopeShared(tx, owner.rows[0].story_id);
 
       const { rows } = await tx.execute<{
@@ -133,15 +142,20 @@ async function close_(
         from story_play_attempt where id = ${input.attemptId}
         for no key update`);
       const attempt = rows[0];
-      if (attempt === undefined || attempt.executor_ref !== input.executorRef)
+      if (attempt === undefined || attempt.executor_ref !== input.executorRef) {
         throw new AuthorityDenied();
-      if (attempt.status === 'published') return { kind: 'published' };
-      if (attempt.status === 'failed_known')
+      }
+      if (attempt.status === 'published') {
+        return { kind: 'published' };
+      }
+      if (attempt.status === 'failed_known') {
         return { kind: 'failed_known', failureCode: attempt.failure_code };
+      }
 
       const operationId = attempt.usage_operation_id;
-      if (operationId === null)
+      if (operationId === null) {
         throw new Error('story play attempt has no funded operation');
+      }
       const [operation] = await tx
         .select({
           actorId: usageOperation.actorId,
@@ -151,7 +165,9 @@ async function close_(
         })
         .from(usageOperation)
         .where(eq(usageOperation.id, operationId));
-      if (!operation) throw new Error('story play operation is missing');
+      if (!operation) {
+        throw new Error('story play operation is missing');
+      }
 
       const closed = await close(
         tx,
@@ -162,11 +178,12 @@ async function close_(
         operationId,
         CLOSE_REASON,
       );
-      if (closed.status !== 'closed' && closed.status !== 'sameClose')
+      if (closed.status !== 'closed' && closed.status !== 'sameClose') {
         return {
           kind: 'close_refused',
           reason: closed.status === 'denied' ? closed.reason : closed.status,
         };
+      }
 
       const inspected = await inspect(
         tx,
@@ -179,21 +196,25 @@ async function close_(
         },
       );
       // Thrown, so the close rolls back with it.
-      if (inspected === null)
+      if (inspected === null) {
         throw new Error('story play operation cannot be inspected');
+      }
 
       // Usage released its reserved tries without knowing the step rows.
       const released = inspected.attempts
         .filter(({ state }) => state === 'released')
         .map(({ attemptId }) => attemptId);
-      if (released.length > 0)
+      if (released.length > 0) {
         await tx.execute(sql`
           update story_play_step
           set status = 'failed', reason = 'released_unsent', terminal_at = now()
           where attempt_id = ${input.attemptId} and status = 'reserved'
             and usage_attempt_id = any(${sql.param(released)}::uuid[])`);
+      }
 
-      if (attempt.status === 'sealed') return { kind: 'sealed' };
+      if (attempt.status === 'sealed') {
+        return { kind: 'sealed' };
+      }
 
       const effects = await tx.execute(sql`
         select 1 from story_play_tool_effect

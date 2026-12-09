@@ -55,14 +55,19 @@ export const profileContentSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length)
     .default([]),
   creativeDefaults: z.preprocess((value) => {
-    if (value === undefined) return undefined;
-    if (value === null) return null;
+    if (value === undefined) {
+      return undefined;
+    }
+    if (value === null) {
+      return null;
+    }
     if (
       typeof value === 'object' &&
       value !== null &&
       Object.keys(value as object).length === 0
-    )
+    ) {
       return null;
+    }
     return value;
   }, writerFacingSettingsSchema.nullable().default(null)),
 });

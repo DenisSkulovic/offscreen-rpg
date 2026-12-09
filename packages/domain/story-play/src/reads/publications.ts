@@ -40,12 +40,15 @@ export async function passageText(
   try {
     result = await read();
   } catch (error) {
-    if (error instanceof CodecBusyError)
+    if (error instanceof CodecBusyError) {
       throw new StoryReadRefusal('content_busy');
+    }
     throw error;
   }
   // Collections reports an erased or corrupt body as not available.
-  if (result.kind !== 'ok') throw new StoryReadRefusal('content_unavailable');
+  if (result.kind !== 'ok') {
+    throw new StoryReadRefusal('content_unavailable');
+  }
   return result.text;
 }
 
@@ -182,7 +185,9 @@ export async function listPublications(
     let before: number | undefined;
     if (cursor !== undefined) {
       before = decodePublicationCursor(storyId, cursor);
-      if (before === undefined) return { kind: 'invalid-cursor' };
+      if (before === undefined) {
+        return { kind: 'invalid-cursor' };
+      }
     }
     const rows = await tx
       .select()
@@ -199,7 +204,9 @@ export async function listPublications(
       .limit(size + 1);
     const pageRows = rows.slice(0, size);
     const publications: Publication[] = [];
-    for (const row of pageRows) publications.push(await publication(row));
+    for (const row of pageRows) {
+      publications.push(await publication(row));
+    }
     const last = pageRows[pageRows.length - 1];
     return rows.length > size && last !== undefined
       ? {

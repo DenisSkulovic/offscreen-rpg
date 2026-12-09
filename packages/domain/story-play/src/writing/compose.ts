@@ -213,10 +213,11 @@ export async function composeWriter(
       { ref, tools: tools.map((binding) => ({ binding, version: '1.0.0' })) },
     ],
   });
-  if (!assembled.ok)
+  if (!assembled.ok) {
     throw new Error(
       `writer manifest refused: ${assembled.code}: ${assembled.detail}`,
     );
+  }
 
   const catalog =
     base.skills === undefined

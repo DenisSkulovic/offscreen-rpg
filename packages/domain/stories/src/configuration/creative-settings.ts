@@ -74,16 +74,20 @@ export function validateSettings(
   const issues: SettingsIssue[] = [];
   const preset = expandPreset(next.inventionPreset, ceiling);
   for (const domain of INVENTION_DOMAINS) {
-    if (rank(next.invention[domain]) > rank(ceiling[domain]))
+    if (rank(next.invention[domain]) > rank(ceiling[domain])) {
       issues.push({ code: 'above-ceiling', domain });
-    if (preset && next.invention[domain] !== preset[domain])
+    }
+    if (preset && next.invention[domain] !== preset[domain]) {
       issues.push({ code: 'preset-conflict', domain });
+    }
   }
   for (const lock of locks) {
     const domain = INVENTION_DOMAINS.find((d) => lock === `invention.${d}`);
-    if (!domain) issues.push({ code: 'unsupported-lock', lock });
-    else if (next.invention[domain] !== lockedValues?.[domain])
+    if (!domain) {
+      issues.push({ code: 'unsupported-lock', lock });
+    } else if (next.invention[domain] !== lockedValues?.[domain]) {
       issues.push({ code: 'locked-value', domain });
+    }
   }
   return issues.length === 0
     ? { kind: 'ok' }

@@ -96,27 +96,36 @@ export function validateShape(
   const passage = record.passage;
   const intentions = record.offeredIntentions;
   if (purpose === 'initialization') {
-    if (passage !== undefined) throw new SealRefusal('passage-not-allowed');
-    if (intentions !== undefined)
+    if (passage !== undefined) {
+      throw new SealRefusal('passage-not-allowed');
+    }
+    if (intentions !== undefined) {
       throw new SealRefusal('intentions-not-allowed');
+    }
     return;
   }
-  if (passage === undefined) throw new SealRefusal('passage-required');
+  if (passage === undefined) {
+    throw new SealRefusal('passage-required');
+  }
   if (
     !Array.isArray(intentions) ||
     intentions.length < 1 ||
     intentions.length > 4
-  )
+  ) {
     throw new SealRefusal('intentions-required');
+  }
 }
 
 /** `/story/a.md` → candidate `a.md`; any other mount or a malformed path is refused. */
 function candidatePath(path: string): string {
   const mount = splitMountPath(path);
-  if (mount === undefined) throw new SealRefusal('unknown-mount');
+  if (mount === undefined) {
+    throw new SealRefusal('unknown-mount');
+  }
   const logical = toWorkingPath(mount.rest);
-  if (logical === undefined || logical === '')
+  if (logical === undefined || logical === '') {
     throw new SealRefusal('invalid-path');
+  }
   return logical;
 }
 
@@ -133,19 +142,24 @@ export function proposalSelections(proposal: Proposal): {
   const selections = proposal.changes.map((entry): Selection => {
     const shown = 'removed' in entry ? entry.removed : entry.path;
     const mount = splitMountPath(shown);
-    if (mount === undefined) throw new SealRefusal('unknown-mount');
-    if (mount.area === 'scratch')
+    if (mount === undefined) {
+      throw new SealRefusal('unknown-mount');
+    }
+    if (mount.area === 'scratch') {
       throw new CaptureRefusal('scratch-path', entry);
+    }
     const logical = candidatePath(shown);
     return 'removed' in entry
       ? { removed: logical }
       : { path: `/story/${logical}` };
   });
   const passage = (proposal as { passage?: Passage }).passage;
-  if (passage?.kind !== 'selected-file')
+  if (passage?.kind !== 'selected-file') {
     return { selections, passageSelected: false };
-  if (splitMountPath(passage.path)?.area !== 'candidate')
+  }
+  if (splitMountPath(passage.path)?.area !== 'candidate') {
     throw new SealRefusal('passage-outside-candidate');
+  }
   selections.push({ path: `/story/${candidatePath(passage.path)}` });
   return { selections, passageSelected: true };
 }
@@ -155,8 +169,9 @@ export function refusePublishedPassages(
   captured: readonly CapturedChange[],
   published: ReadonlySet<string>,
 ): void {
-  if (captured.some((c) => published.has(c.documentId)))
+  if (captured.some((c) => published.has(c.documentId))) {
     throw new SealRefusal('published-passage');
+  }
 }
 
 /** Pure: duplicate retain paths and release ids are refused. */
@@ -164,10 +179,12 @@ export function validateDraftLists(
   retainPaths: readonly string[],
   release: readonly string[],
 ): void {
-  if (new Set(retainPaths).size !== retainPaths.length)
+  if (new Set(retainPaths).size !== retainPaths.length) {
     throw new SealRefusal('duplicate-retain');
-  if (new Set(release).size !== release.length)
+  }
+  if (new Set(release).size !== release.length) {
     throw new SealRefusal('duplicate-release');
+  }
 }
 
 /** Pure: capacity of the active draft set after the release and the retain. */
@@ -177,10 +194,13 @@ export function validateDraftCapacity(
   retainBytes: readonly number[],
 ): void {
   const known = new Set(active.map((d) => d.id));
-  if (release.some((id) => !known.has(id)))
+  if (release.some((id) => !known.has(id))) {
     throw new SealRefusal('unknown-draft');
+  }
   const violation = checkDraftCapacity({ active, release, retainBytes });
-  if (violation !== undefined) throw new SealRefusal(violation);
+  if (violation !== undefined) {
+    throw new SealRefusal(violation);
+  }
 }
 
 /**
@@ -196,8 +216,9 @@ export function validateDraftPaths(
   const held = new Set(
     active.filter((d) => !released.has(d.id)).map((d) => d.path),
   );
-  if (retainPaths.some((p) => held.has(p)))
+  if (retainPaths.some((p) => held.has(p))) {
     throw new SealRefusal('draft-path-active');
+  }
 }
 
 /** Pure: the locked rows must agree with the context the seal was composed for. */
@@ -205,9 +226,12 @@ export function validateSealContext(
   ctx: { readonly purpose: string; readonly baseEdition: number },
   locked: { readonly purpose: string; readonly baseEdition: number },
 ): void {
-  if (ctx.purpose !== locked.purpose) throw new SealRefusal('purpose-mismatch');
-  if (ctx.baseEdition !== locked.baseEdition)
+  if (ctx.purpose !== locked.purpose) {
+    throw new SealRefusal('purpose-mismatch');
+  }
+  if (ctx.baseEdition !== locked.baseEdition) {
     throw new SealRefusal('base-edition-mismatch');
+  }
 }
 
 export interface SealedPassage {
@@ -333,20 +357,26 @@ export async function sealProposal(
         set === undefined ||
         set.attempt_id !== grant.attemptId ||
         set.status !== 'open'
-      )
+      ) {
         throw new AuthorityDenied();
+      }
       const replay = await lookupReceipt(
         tx,
         ctx.setId,
         invocation.effectKey,
         invocation.intentSha256,
       );
-      if (replay.kind === 'different')
+      if (replay.kind === 'different') {
         throw new EffectHeldError(invocation.effectKey);
-      if (replay.kind === 'same') return replay.result.digest ?? '';
+      }
+      if (replay.kind === 'same') {
+        return replay.result.digest ?? '';
+      }
       await requireOwnEffectKey(tx, grant.attemptId, invocation);
       progress.newEffect = true;
-      if (preflight.kind === 'out-of-time') throw new SealStopped();
+      if (preflight.kind === 'out-of-time') {
+        throw new SealStopped();
+      }
       await stopIfOutOfTime(tx, ctx.deadline, signal);
       validateSealContext(ctx, {
         purpose: set.purpose,
@@ -394,8 +424,9 @@ export async function sealProposal(
       // The lock waits are over: last check before the first write.
       await stopIfOutOfTime(tx, ctx.deadline, signal);
 
-      if (direct !== undefined)
+      if (direct !== undefined) {
         await putContent(tx, ctx.storyId, direct, MEDIA_TYPE, 'authoritative');
+      }
       const sealed: SealedProposal = {
         purpose: ctx.purpose,
         baseEdition: ctx.baseEdition,
@@ -443,7 +474,9 @@ export async function sealProposal(
     const stopped =
       error instanceof SealStopped ||
       (progress.newEffect && !progress.committing && isSqlTimeout(error));
-    if (!stopped) throw await refuse(ctx, invocation, error);
+    if (!stopped) {
+      throw await refuse(ctx, invocation, error);
+    }
     // Rolled back. Nothing is recorded: the call was stopped, the proposal was not refused.
     invocation.observe({ kind: 'known-no-effect', reason: 'busy' });
     throw new LocalToolRefusal('recoverable', 'busy');
@@ -471,12 +504,15 @@ async function stopIfOutOfTime(
   deadline: Date,
   signal: AbortSignal,
 ): Promise<void> {
-  if (signal.aborted || Number.isNaN(deadline.getTime()))
+  if (signal.aborted || Number.isNaN(deadline.getTime())) {
     throw new SealStopped();
+  }
   const { rows } = await tx.execute<{ late: boolean }>(
     sql`select clock_timestamp() >= ${deadline.toISOString()}::timestamptz as late`,
   );
-  if (rows[0]?.late !== false || signal.aborted) throw new SealStopped();
+  if (rows[0]?.late !== false || signal.aborted) {
+    throw new SealStopped();
+  }
 }
 
 /** `statement_timeout` (57014) or `lock_timeout` (55P03), at any cause depth. */
@@ -485,8 +521,11 @@ function isSqlTimeout(error: unknown): boolean {
     let e = error as { code?: unknown; cause?: unknown } | undefined;
     e;
     e = e.cause as typeof e
-  )
-    if (e.code === '57014' || e.code === '55P03') return true;
+  ) {
+    if (e.code === '57014' || e.code === '55P03') {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -498,13 +537,18 @@ function requirePublishable(
   preflight: Preflight,
   current: SelectionIdentity,
 ): PreparedContent | undefined {
-  if (preflight.kind === 'refused') throw new SealRefusal(preflight.code);
-  if (preflight.kind === 'failed') throw preflight.error;
+  if (preflight.kind === 'refused') {
+    throw new SealRefusal(preflight.code);
+  }
+  if (preflight.kind === 'failed') {
+    throw preflight.error;
+  }
   if (
     preflight.kind !== 'publishable' ||
     preflight.fingerprint !== selectionFingerprint(current)
-  )
+  ) {
     throw new SealRefusal('selection-changed');
+  }
   return preflight.direct;
 }
 
@@ -517,13 +561,17 @@ async function requireUnerased(
   const digests = captured.flatMap((c) =>
     c.bodySha256 === null ? [] : [c.bodySha256],
   );
-  if (digests.length === 0) return;
+  if (digests.length === 0) {
+    return;
+  }
   const { rows } = await tx.execute<{ digest: string }>(sql`
     select digest from story_play_content
     where story_id = ${storyId} and digest = any(${sql.param(digests)}::text[])
       and erased_at is not null
     limit 1`);
-  if (rows[0] !== undefined) throw new ContentErasedError(rows[0].digest);
+  if (rows[0] !== undefined) {
+    throw new ContentErasedError(rows[0].digest);
+  }
 }
 
 async function resolveRetained(
@@ -535,19 +583,25 @@ async function resolveRetained(
   const seen = new Set<string>();
   for (const path of paths) {
     const mount = splitMountPath(path);
-    if (mount === undefined) throw new SealRefusal('unknown-mount');
+    if (mount === undefined) {
+      throw new SealRefusal('unknown-mount');
+    }
     const logical = toWorkingPath(mount.rest);
-    if (logical === undefined || logical === '')
+    if (logical === undefined || logical === '') {
       throw new SealRefusal('invalid-path');
+    }
     const key = `${mount.area}:${logical}`;
-    if (seen.has(key)) throw new SealRefusal('duplicate-retain');
+    if (seen.has(key)) {
+      throw new SealRefusal('duplicate-retain');
+    }
     seen.add(key);
     const [doc] = await effectiveDocuments(tx, setId, mount.area, {
       path: logical,
     });
     // Only an exact working body is a retainable snapshot (an untouched base document is not).
-    if (doc === undefined || doc.origin !== 'working')
+    if (doc === undefined || doc.origin !== 'working') {
       throw new SealRefusal('retain-not-found');
+    }
     out.push({ path, digest: doc.digest, byteLength: doc.byteLength });
   }
   return out;
@@ -564,20 +618,26 @@ async function refuse(
   error: unknown,
 ): Promise<unknown> {
   let refusal: LocalToolRefusal | undefined;
-  if (error instanceof SealRefusal)
+  if (error instanceof SealRefusal) {
     refusal = new LocalToolRefusal('recoverable', error.code);
-  else if (contentFailureClass(error) === 'content-erased')
+  } else if (contentFailureClass(error) === 'content-erased') {
     refusal = new LocalToolRefusal('recoverable', 'content-erased');
-  else if (contentFailureClass(error) === 'corrupt')
+  } else if (contentFailureClass(error) === 'corrupt') {
     refusal = new LocalToolRefusal('failed', 'corrupt');
-  else if (contentFailureClass(error) === 'busy')
-    // Codec saturation: raised before or inside the transaction, never by its commit.
+  } else if (contentFailureClass(error) === 'busy')
+  // Codec saturation: raised before or inside the transaction, never by its commit.
+  {
     refusal = new LocalToolRefusal('recoverable', 'busy');
-  else if (isRolledBackConflict(error))
-    // Deadlock or serialization failure: the server rolled the transaction back, nothing applied.
+  } else if (isRolledBackConflict(error))
+  // Deadlock or serialization failure: the server rolled the transaction back, nothing applied.
+  {
     refusal = new LocalToolRefusal('recoverable', 'busy');
-  else refusal = refusalOf(error);
-  if (refusal === undefined) return error;
+  } else {
+    refusal = refusalOf(error);
+  }
+  if (refusal === undefined) {
+    return error;
+  }
   invocation.observe({ kind: 'known-no-effect', reason: refusal.code });
   if (refusal.refusal !== 'denied' && !(error instanceof EffectHeldError)) {
     try {

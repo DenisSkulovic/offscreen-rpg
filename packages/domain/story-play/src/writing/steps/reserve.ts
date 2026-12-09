@@ -68,7 +68,9 @@ export async function recordUnreservedStep(
     select status, reason from story_play_step
     where attempt_id = ${step.attemptId} and step_id = ${step.stepId}
       and logical_attempt_id = ${logicalAttemptId}`);
-  if (existing.rows[0] !== undefined) return existing.rows[0];
+  if (existing.rows[0] !== undefined) {
+    return existing.rows[0];
+  }
   await tx.execute(sql`
     with allocated as (
       update story_play_attempt set next_event_ordinal = next_event_ordinal + 1
@@ -107,8 +109,9 @@ export async function prepareStableWire(
 ): Promise<WireCheck> {
   const wire = await invoker.prepareWire(request);
   const again = await invoker.prepareWire(request);
-  if (Buffer.compare(wire.bytes, again.bytes) === 0)
+  if (Buffer.compare(wire.bytes, again.bytes) === 0) {
     return { kind: 'stable', wire };
+  }
   const recorded = await financeTransaction(db, async (tx) => {
     await lockContentScopeShared(tx, step.storyId);
     await createFence(step)(tx);
@@ -148,8 +151,9 @@ export async function lockStepAttempt(
     where a.id = ${identity.attemptId} and m.story_id = ${identity.storyId}
     for no key update of a`);
   const row = rows[0];
-  if (row === undefined || row.executor_ref !== identity.executorRef)
+  if (row === undefined || row.executor_ref !== identity.executorRef) {
     throw new AuthorityDenied();
+  }
   return {
     status: row.status,
     usageOperationId: row.usage_operation_id,
@@ -222,12 +226,13 @@ async function reserveIn(
     const existing = rows.find(
       (r) => r.logical_attempt_id === logicalAttemptId,
     );
-    if (existing !== undefined && existing.status !== 'reserved')
+    if (existing !== undefined && existing.status !== 'reserved') {
       return {
         kind: 'ended',
         status: existing.status,
         reason: existing.reason,
       };
+    }
     if (existing === undefined && input.try !== 1) {
       const previous = rows.find(
         (r) => r.logical_attempt_id === String(input.try - 1),
@@ -235,8 +240,9 @@ async function reserveIn(
       if (
         previous?.status !== 'failed' ||
         previous.reason !== 'released_unsent'
-      )
+      ) {
         return { kind: 'refused', reason: 'try_not_allowed' };
+      }
     }
     const manifest: StepManifest = {
       inputDigests: input.inputDigests,
@@ -255,8 +261,9 @@ async function reserveIn(
     }
 
     const purpose = WRITER_PURPOSES.find((p) => p === attempt.purpose);
-    if (!purpose || attempt.usageOperationId === null)
+    if (!purpose || attempt.usageOperationId === null) {
       throw new Error('story play attempt has no funded operation');
+    }
     const [operation] = await tx
       .select({
         executionBinding: usageOperation.executionBinding,
@@ -264,7 +271,9 @@ async function reserveIn(
       })
       .from(usageOperation)
       .where(eq(usageOperation.id, attempt.usageOperationId));
-    if (!operation) return { kind: 'refused', reason: 'operation_missing' };
+    if (!operation) {
+      return { kind: 'refused', reason: 'operation_missing' };
+    }
     const expiresAt = new Date(
       Math.min(Date.parse(input.deadline), Date.parse(operation.expiresAt)),
     ).toISOString();
@@ -297,14 +306,16 @@ async function reserveIn(
       binding,
       quote,
     );
-    if (result.status === 'conflict')
+    if (result.status === 'conflict') {
       return { kind: 'refused', reason: 'conflict' };
-    if (result.status !== 'reserved' && result.status !== 'sameReservation')
+    }
+    if (result.status !== 'reserved' && result.status !== 'sameReservation') {
       return {
         kind: 'refused',
         reason: result.status === 'denied' ? result.reason : result.status,
       };
-    if (existing === undefined)
+    }
+    if (existing === undefined) {
       await tx.execute(sql`
         with allocated as (
           update story_play_attempt set next_event_ordinal = next_event_ordinal + 1
@@ -321,6 +332,7 @@ async function reserveIn(
                ${physicalDispatchKey(input.attemptId, input.stepId, input.try)},
                ${JSON.stringify({ ...manifest, binding })}::jsonb
         from allocated`);
+    }
     return {
       kind: 'reserved',
       usageAttemptId: result.attemptId,

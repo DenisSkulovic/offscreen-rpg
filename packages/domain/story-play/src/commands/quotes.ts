@@ -183,15 +183,19 @@ async function resolveSelection(
 ): Promise<Resolution> {
   if (selection.kind === 'custom') {
     const { templatePin } = selection;
-    if (templatePin && release.resolveTemplate(templatePin).status !== 'ok')
+    if (templatePin && release.resolveTemplate(templatePin).status !== 'ok') {
       return stale;
+    }
     let { profilePin } = selection;
     if (profilePin) {
-      if (!(await selectable(db, actor, profilePin))) return stale;
+      if (!(await selectable(db, actor, profilePin))) {
+        return stale;
+      }
     } else {
       const found = await defaultProfile(db);
-      if (found.status !== 'available')
+      if (found.status !== 'available') {
         return { ok: false, code: 'default_profile_unavailable' };
+      }
       profilePin = found.pin;
     }
     return {
@@ -206,15 +210,20 @@ async function resolveSelection(
 
   const { experiencePin, supportedCustomization = {} } = selection;
   // Verification proves the held bytes; the summary below supplies the release metadata.
-  if (verifyPreparedRelease(release, experiencePin).status !== 'verified')
+  if (verifyPreparedRelease(release, experiencePin).status !== 'verified') {
     return stale;
+  }
   const found = release.resolveExperience(experiencePin);
-  if (found.status !== 'ok') return stale;
+  if (found.status !== 'ok') {
+    return stale;
+  }
   const experience = found.value;
   const profilePin =
     supportedCustomization.profilePin ??
     (await resolveBuiltinRelease(db, experience.recommendedProfile));
-  if (!profilePin || !(await selectable(db, actor, profilePin))) return stale;
+  if (!profilePin || !(await selectable(db, actor, profilePin))) {
+    return stale;
+  }
   return {
     ok: true,
     selection: {
@@ -236,8 +245,12 @@ async function resolveSelection(
 
 function refusalOf(error: z.ZodError): LaunchQuoteRefusal {
   for (const issue of error.issues) {
-    if (issue.message === 'premise_too_long') return 'premise_too_long';
-    if (issue.message === 'too_many_references') return 'too_many_references';
+    if (issue.message === 'premise_too_long') {
+      return 'premise_too_long';
+    }
+    if (issue.message === 'too_many_references') {
+      return 'too_many_references';
+    }
   }
   return 'invalid_selection';
 }
@@ -248,7 +261,9 @@ async function expiryFrom(db: Db | Tx, ttlSeconds: number): Promise<string> {
     sql`select floor(extract(epoch from clock_timestamp() + make_interval(secs => ${ttlSeconds}::double precision)) * 1000)::bigint::text as "expiresAtMs"`,
   );
   const [row] = rows;
-  if (!row) throw new Error('the database clock returned no row');
+  if (!row) {
+    throw new Error('the database clock returned no row');
+  }
   return new Date(Number(row.expiresAtMs)).toISOString();
 }
 
@@ -276,10 +291,13 @@ export async function quoteLaunch(
 ): Promise<LaunchQuoteResult> {
   const ttl = quoteTtlSecondsSchema.parse(deps.ttlSeconds);
   const parsed = launchSelectionSchema.safeParse(selection);
-  if (!parsed.success)
+  if (!parsed.success) {
     return { status: 'refused', code: refusalOf(parsed.error) };
+  }
   const resolved = await resolveSelection(db, deps.release, actor, parsed.data);
-  if (!resolved.ok) return { status: 'refused', code: resolved.code };
+  if (!resolved.ok) {
+    return { status: 'refused', code: resolved.code };
+  }
   const effectiveSelection = resolved.selection;
   const terms =
     effectiveSelection.kind === 'prepared'
@@ -358,8 +376,9 @@ export async function quoteCommand(
 ): Promise<CommandQuoteResult> {
   const ttl = quoteTtlSecondsSchema.parse(deps.ttlSeconds);
   const parsed = commandQuoteSchema.safeParse(request);
-  if (!parsed.success || !z.uuid().safeParse(storyId).success)
+  if (!parsed.success || !z.uuid().safeParse(storyId).success) {
     return { status: 'refused', code: 'invalid_input' };
+  }
   const command = parsed.data;
 
   // Not a read-only transaction: the member row is read `FOR SHARE`.
@@ -371,8 +390,9 @@ export async function quoteCommand(
         capability: 'play',
       });
     } catch (error) {
-      if (error instanceof AuthorityDenied)
+      if (error instanceof AuthorityDenied) {
         return { status: 'refused', code: 'not_available' };
+      }
       throw error;
     }
     const phase =
@@ -381,7 +401,9 @@ export async function quoteCommand(
         : command.purpose === 'opening-start'
           ? 'opening'
           : await retryPhase(tx, storyId, command.tuple.expectedAttemptId);
-    if (!phase) return { status: 'refused', code: 'retry_not_eligible' };
+    if (!phase) {
+      return { status: 'refused', code: 'retry_not_eligible' };
+    }
     return {
       ...signed(deps.keys, {
         actorId: actor.userId,

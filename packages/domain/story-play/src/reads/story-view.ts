@@ -37,8 +37,9 @@ async function activeOperation(
   state: StoryState | undefined,
   head: Head | undefined,
 ): Promise<StoryView['activeOperation']> {
-  if (!state?.attemptId || !state.status || state.publicationId !== null)
+  if (!state?.attemptId || !state.status || state.publicationId !== null) {
     return null;
+  }
   const receipts = await tx
     .select({
       operationId: storyPlayCommand.commandKey,
@@ -53,7 +54,9 @@ async function activeOperation(
     );
   // A launch has its own status read.
   const receipt = receipts.find(({ kind }) => kind !== 'launch');
-  if (!receipt) return null;
+  if (!receipt) {
+    return null;
+  }
   // An unpublished admission is based on the head.
   const label =
     state.chosenOptionOrdinal === null
@@ -80,7 +83,9 @@ async function headActions(
   participant: CurrentParticipant,
   head: Head | undefined,
 ): Promise<StoryView['actions']> {
-  if (!participant.canPlay || !head) return {};
+  if (!participant.canPlay || !head) {
+    return {};
+  }
   if (head.kind === 'foundation') {
     const { refusal } = await openingStartEligibility(tx, storyId);
     return refusal

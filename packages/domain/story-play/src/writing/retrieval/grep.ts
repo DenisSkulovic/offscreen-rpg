@@ -135,7 +135,9 @@ const errorCode = (error: unknown): unknown => {
     e && d < 5;
     d++
   ) {
-    if (e.code !== undefined) return e.code;
+    if (e.code !== undefined) {
+      return e.code;
+    }
     e = e.cause as typeof e;
   }
   return undefined;
@@ -173,8 +175,9 @@ export function mergeHits(
   for (const { hit, match } of candidates) {
     const entry: GrepMatch = { path: hit.path, ...match };
     const size = Buffer.byteLength(JSON.stringify(entry)) + 1; // the separator
-    if (matches.length >= maxResults || bytes + size > maxBytes)
+    if (matches.length >= maxResults || bytes + size > maxBytes) {
       return { matches, docs: [...docs], truncated: true };
+    }
     bytes += size;
     matches.push(entry);
     docs.add(hit);
@@ -211,8 +214,9 @@ export async function snapshotChecks(tx: Tx, o: FenceIdentity): Promise<void> {
     attempt.status !== 'running' ||
     attempt.executorRef !== o.executorRef ||
     attempt.erasurePendingAt !== null
-  )
+  ) {
     throw new AuthorityDenied();
+  }
 }
 
 /**
@@ -235,14 +239,16 @@ export function statementCanceller(
   let settled = false;
   const pending: Promise<unknown>[] = [];
   const cancel = (): void => {
-    if (inFlight > 0 && !settled)
+    if (inFlight > 0 && !settled) {
       pending.push(cancelBackend().catch(() => undefined));
+    }
   };
   signal.addEventListener('abort', cancel, { once: true });
   return {
     async track<T>(run: () => Promise<T>): Promise<T> {
-      if (signal.aborted)
+      if (signal.aborted) {
         throw Object.assign(new Error('aborted'), { code: QUERY_CANCELED });
+      }
       inFlight += 1;
       try {
         return await run();
@@ -280,13 +286,16 @@ async function collectHits(
     signal.aborted || performance.now() >= deadlineAt;
   const bound = async (tx: Tx): Promise<void> => {
     const remaining = deadlineAt - performance.now();
-    if (remaining <= 0)
+    if (remaining <= 0) {
       throw Object.assign(new Error('deadline'), { code: QUERY_CANCELED });
+    }
     await tx.execute(
       sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
     );
   };
-  if (expired()) return { hits, stop: timedOut() };
+  if (expired()) {
+    return { hits, stop: timedOut() };
+  }
 
   let matcher: BoundedMatcher;
   try {
@@ -298,7 +307,9 @@ async function collectHits(
     });
   } catch (error) {
     const reason = stopOf(error);
-    if (reason === undefined) throw error;
+    if (reason === undefined) {
+      throw error;
+    }
     return { hits, stop: reason };
   }
 
@@ -339,7 +350,9 @@ async function collectHits(
             }),
           );
         } catch (error) {
-          if (errorCode(error) !== QUERY_CANCELED) throw error;
+          if (errorCode(error) !== QUERY_CANCELED) {
+            throw error;
+          }
           halt(timedOut());
         }
       }
@@ -367,9 +380,12 @@ async function collectHits(
           !opened &&
           attempt === 0 &&
           errorCode(error) === SERIALIZATION_FAILURE
-        )
+        ) {
           continue;
-        if (errorCode(error) !== QUERY_CANCELED) throw error;
+        }
+        if (errorCode(error) !== QUERY_CANCELED) {
+          throw error;
+        }
         halt(timedOut());
         break;
       }
@@ -390,8 +406,9 @@ export async function grepSnapshot(
   mounts: readonly GrepMount[],
   request: GrepRequest,
 ): Promise<GrepOutput> {
-  if (request.pattern.length > 1000)
+  if (request.pattern.length > 1000) {
     return refuseRead(host, new GrepRefusal('pattern-too-long', request.path));
+  }
   try {
     new RegExp(request.pattern, request.caseSensitive ? 'g' : 'gi');
   } catch {
@@ -446,13 +463,18 @@ export async function editionCandidates(
         matcher: (text, bounds) => scan.matcher.matchBody(text, bounds),
       }),
     );
-    if (out.incomplete === 'scan-bytes') scan.stop('scan-limit');
-    else if (out.incomplete === 'statement-timeout') scan.stop('deadline');
-    else if (out.incomplete !== undefined) scan.stop(out.incomplete);
+    if (out.incomplete === 'scan-bytes') {
+      scan.stop('scan-limit');
+    } else if (out.incomplete === 'statement-timeout') {
+      scan.stop('deadline');
+    } else if (out.incomplete !== undefined) {
+      scan.stop(out.incomplete);
+    }
     return out.results;
   } catch (error) {
-    if (error instanceof UnsupportedGrepPatternError)
+    if (error instanceof UnsupportedGrepPatternError) {
       throw new GrepRefusal('unsupported-pattern', request.path);
+    }
     throw error;
   }
 }
@@ -470,14 +492,19 @@ export async function matchContent<T extends { readonly digest: string }>(
     await scan.budget();
     for (const [d, t] of await scan.track(() =>
       readUnerasedTexts(scan.tx, storyId, digests.slice(i, i + 16)),
-    ))
+    )) {
       texts.set(d, t);
+    }
   }
   let remaining = scan.limit;
   for (const document of documents) {
-    if (remaining <= 0) break;
+    if (remaining <= 0) {
+      break;
+    }
     const text = texts.get(document.digest);
-    if (text === undefined) continue;
+    if (text === undefined) {
+      continue;
+    }
     try {
       const out = await scan.matcher.matchBody(text, {
         maxTotalMatches: remaining,
@@ -489,7 +516,9 @@ export async function matchContent<T extends { readonly digest: string }>(
       }
     } catch (error) {
       const reason = stopOf(error);
-      if (reason === undefined) throw error;
+      if (reason === undefined) {
+        throw error;
+      }
       scan.stop(reason);
       break;
     }
@@ -529,8 +558,9 @@ export function workingGrepMount(options: {
         set === undefined ||
         set.attempt_id !== attemptId ||
         set.status !== 'open'
-      )
+      ) {
         throw new AuthorityDenied();
+      }
 
       if (area === 'candidate') {
         // Candidate overlay: identity masking (a discarded base document shows its base again,
@@ -550,7 +580,7 @@ export function workingGrepMount(options: {
             edition: Number(set.base_edition),
           },
           new Set(rows.map((row) => row.document_id)),
-        ))
+        )) {
           scan.add({
             path: r.documentPath,
             source: {
@@ -560,6 +590,7 @@ export function workingGrepMount(options: {
             },
             matches: r.matches as LineMatch[],
           });
+        }
       }
 
       await scan.budget();

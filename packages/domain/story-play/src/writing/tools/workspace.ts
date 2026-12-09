@@ -72,8 +72,9 @@ export async function refusing<T>(run: () => Promise<T>): Promise<T> {
 
 /** Every effect row is keyed by the call's effect key; a missing one is a binding defect, never `''`. */
 export const requireEffectKey = (effectKey: string | undefined): string => {
-  if (effectKey === undefined || effectKey.length === 0)
+  if (effectKey === undefined || effectKey.length === 0) {
     throw new RangeError('effectKey must not be empty');
+  }
   return effectKey;
 };
 
@@ -88,9 +89,11 @@ export const invocationOf = (
   toolName,
   toolVersion: TOOL_VERSION,
   observe: (o) => {
-    if (o.kind === 'known-applied')
+    if (o.kind === 'known-applied') {
       observe({ kind: 'known-applied', receiptRef: effectKey });
-    else if (o.kind === 'known-no-effect') observe({ kind: 'known-no-effect' });
+    } else if (o.kind === 'known-no-effect') {
+      observe({ kind: 'known-no-effect' });
+    }
   },
 });
 

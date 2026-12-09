@@ -21,7 +21,9 @@ export function markdownTitle(path: string, content: string) {
     .split(/\r?\n/u)
     .map((line) => /^#\s+(.+?)\s*$/u.exec(line)?.[1]?.trim())
     .find((value) => value);
-  if (heading) return heading;
+  if (heading) {
+    return heading;
+  }
   const name = basename(path, extname(path)).replaceAll(/[-_]+/gu, ' ').trim();
   return name || 'Untitled document';
 }
@@ -29,7 +31,9 @@ export function markdownTitle(path: string, content: string) {
 export function markdownSections(content: string) {
   return content.split(/\r?\n/u).flatMap((line, index) => {
     const match = /^(#{1,6})\s+(.+?)\s*$/u.exec(line);
-    if (!match?.[1] || !match[2]) return [];
+    if (!match?.[1] || !match[2]) {
+      return [];
+    }
     return [
       {
         heading: match[2].trim().slice(0, 240),

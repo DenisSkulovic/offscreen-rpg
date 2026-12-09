@@ -82,8 +82,9 @@ function participantOf(
     | undefined,
   capability: 'read' | 'play',
 ): CurrentParticipant {
-  if (!member || !(capability === 'read' ? member.canRead : member.canPlay))
+  if (!member || !(capability === 'read' ? member.canRead : member.canPlay)) {
     throw new AuthorityDenied();
+  }
   return {
     memberId: member.id,
     canAdmin: member.canAdmin,

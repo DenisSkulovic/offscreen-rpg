@@ -38,14 +38,19 @@ export const builtinManifestSchema = z.strictObject({
   profileByteLength: z.number().int().min(1).max(PROFILE_LIMITS.bodyBytes),
   profileBodySha256: z.string().regex(hex64),
   creativeDefaults: z.preprocess((value) => {
-    if (value === undefined) return undefined;
-    if (value === null) return null;
+    if (value === undefined) {
+      return undefined;
+    }
+    if (value === null) {
+      return null;
+    }
     if (
       typeof value === 'object' &&
       value !== null &&
       Object.keys(value as object).length === 0
-    )
+    ) {
       return null;
+    }
     return value;
   }, writerFacingSettingsSchema.nullable().default(null)),
   skills: z

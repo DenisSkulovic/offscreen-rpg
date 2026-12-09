@@ -130,9 +130,13 @@ export async function overlaySearch(
 ): Promise<SearchResult> {
   const deadlineAt = parts.deadlineAt ?? performance.now() + GREP_DEADLINE_MS;
   const remaining = (): number => remainingMs(deadlineAt);
-  if (parts.signal.aborted) return { kind: 'ok', items: [], incomplete: true };
+  if (parts.signal.aborted) {
+    return { kind: 'ok', items: [], incomplete: true };
+  }
   const base = await parts.base(remaining());
-  if (base.kind !== 'ok' || parts.query.cursor !== undefined) return base;
+  if (base.kind !== 'ok' || parts.query.cursor !== undefined) {
+    return base;
+  }
   const working: WorkingRank =
     parts.signal.aborted || performance.now() >= deadlineAt
       ? { items: [], incomplete: true }
@@ -146,7 +150,9 @@ const hasCode = (error: unknown, code: string): boolean => {
     e && d < 5;
     d++
   ) {
-    if (e.code === code) return true;
+    if (e.code === code) {
+      return true;
+    }
     e = e.cause as typeof e;
   }
   return false;
@@ -209,24 +215,31 @@ export async function rankLiveWorking(
         .flatMap((r) =>
           r.digest === null ? [] : [{ ...r, digest: r.digest }],
         );
-      if (live.length === 0) return { items: [], incomplete };
+      if (live.length === 0) {
+        return { items: [], incomplete };
+      }
       const texts = new Map<string, string>();
       const digests = [...new Set(live.map((r) => r.digest))];
       for (let i = 0; i < digests.length; i += 16) {
-        if (o.signal.aborted || performance.now() >= o.deadlineAt) return none;
+        if (o.signal.aborted || performance.now() >= o.deadlineAt) {
+          return none;
+        }
         await boundStatements(tx, o.deadlineAt);
         for (const [d, t] of await readContentTexts(
           tx,
           o.storyId,
           digests.slice(i, i + 16),
-        ))
+        )) {
           texts.set(d, t);
+        }
       }
       let total = 0;
       const bodies: { id: string; text: string }[] = [];
       for (const r of live) {
         const text = texts.get(r.digest);
-        if (text === undefined) continue;
+        if (text === undefined) {
+          continue;
+        }
         total += Buffer.byteLength(text);
         if (total > MAX_WORKING_TOTAL_BYTES) {
           incomplete = true;
@@ -234,17 +247,23 @@ export async function rankLiveWorking(
         }
         bodies.push({ id: r.documentId, text });
       }
-      if (o.signal.aborted || performance.now() >= o.deadlineAt) return none;
+      if (o.signal.aborted || performance.now() >= o.deadlineAt) {
+        return none;
+      }
       await boundStatements(tx, o.deadlineAt);
       const ranked = await rankWorkingBodies(tx, bodies, o.query);
-      if (ranked.kind !== 'ok') return none;
+      if (ranked.kind !== 'ok') {
+        return none;
+      }
       const byId = new Map(live.map((r) => [r.documentId, r]));
       return {
         incomplete,
         items: ranked.ranked.flatMap((hit) => {
           const row = byId.get(hit.id);
           const text = texts.get(row?.digest ?? '');
-          if (row === undefined || text === undefined) return [];
+          if (row === undefined || text === undefined) {
+            return [];
+          }
           const chunks = chunkTexts(text, chunkBounds(text));
           const linesBefore = chunks
             .slice(0, hit.bestChunk)
@@ -267,7 +286,9 @@ export async function rankLiveWorking(
       };
     });
   } catch (error) {
-    if (isCanceled(error)) return none;
+    if (isCanceled(error)) {
+      return none;
+    }
     throw error;
   }
 }
@@ -318,7 +339,9 @@ export async function matchLiveMetadata(o: {
       };
     });
   } catch (error) {
-    if (isCanceled(error)) return { items: [], incomplete: true };
+    if (isCanceled(error)) {
+      return { items: [], incomplete: true };
+    }
     throw error;
   }
 }
@@ -343,8 +366,9 @@ async function requireOpenSet(
     .select({ attemptId: workingSet.attemptId, status: workingSet.status })
     .from(workingSet)
     .where(eq(workingSet.id, setId));
-  if (set?.attemptId !== attemptId || set.status !== 'open')
+  if (set?.attemptId !== attemptId || set.status !== 'open') {
     throw new AuthorityDenied();
+  }
 }
 
 /** One search's result with what it discloses, from one snapshot; nothing is recorded. */
@@ -367,7 +391,9 @@ function disclosed(
   const sources: string[] = [];
   const served = items.map(({ documentId }) => {
     const source = ranked.get(documentId);
-    if (source?.digest !== undefined) sources.push(source.digest);
+    if (source?.digest !== undefined) {
+      sources.push(source.digest);
+    }
     return {
       scope: 'working:candidate',
       document_id: documentId,
@@ -440,15 +466,17 @@ export function createOverlaySearch(
           { isolationLevel: 'repeatable read', accessMode: 'read only' },
         );
       } catch (error) {
-        if (!opened && attempt === 0 && hasCode(error, SERIALIZATION_FAILURE))
+        if (!opened && attempt === 0 && hasCode(error, SERIALIZATION_FAILURE)) {
           continue;
+        }
         // A statement outside the savepoints met the deadline: bounded, never a silent miss.
-        if (isCanceled(error))
+        if (isCanceled(error)) {
           return {
             result: { kind: 'ok', items: [], incomplete: true },
             served: [],
             sources: [],
           };
+        }
         throw error;
       }
     }

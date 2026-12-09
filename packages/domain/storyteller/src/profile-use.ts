@@ -35,12 +35,17 @@ export async function requireSelectableProfileInTransaction(
 ): Promise<SelectionResult> {
   const { profileId, revisionId } = profilePinSchema.parse(pin);
   const root = await lockRoot(tx, profileId, 'share');
-  if (!root) return { status: 'not-available' };
+  if (!root) {
+    return { status: 'not-available' };
+  }
   const role = await roleOf(tx, profileId, selectorId);
   const decision = decideSelection(accessOf(root, role));
-  if (decision !== 'selectable') return { status: decision };
-  if (!(await exactRevision(tx, profileId, revisionId)))
+  if (decision !== 'selectable') {
+    return { status: decision };
+  }
+  if (!(await exactRevision(tx, profileId, revisionId))) {
     return { status: 'not-available' };
+  }
   return { status: 'selectable', pin: { profileId, revisionId } };
 }
 
@@ -71,9 +76,12 @@ export async function readProfileRevision(
 ): Promise<ProfileRevisionCapture> {
   const { profileId, revisionId } = profilePinSchema.parse(pin);
   const row = await exactRevision(db, profileId, revisionId);
-  if (!row) throw new Error('profile revision missing');
-  if (bodySha256(row.body) !== row.bodySha256)
+  if (!row) {
+    throw new Error('profile revision missing');
+  }
+  if (bodySha256(row.body) !== row.bodySha256) {
     throw new Error('profile revision body does not match its digest');
+  }
   return {
     profileId,
     revisionId,

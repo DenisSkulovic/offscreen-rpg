@@ -1,6 +1,6 @@
 # OBS-03 | source map
 
-Inspected 2026-12-09, `main` `d4f3271df78c2a686c1c0366084499462db6f716`. Source reading plus one loopback check; no Change source was built or tested. The later commit `af9ba3e8e` changes only observability planning documents and the design dossier.
+Inspected 2026-12-09; reconciled with the joined source at `bf6cabcd5dc6e27c8fc66c06ad0a32f556a8c932`. Source reading plus two loopback checks; no OBS-03 source was built or tested.
 
 ## Seams
 
@@ -19,9 +19,21 @@ Inspected 2026-12-09, `main` `d4f3271df78c2a686c1c0366084499462db6f716`. Source 
 | `infra/development/config.mjs::playWorker`, `scripts/dev-actions.sh::run_worker` | Worker environment. `observability_projection` is the existing optional, fail-open binding pattern |
 | `scripts/dev.sh` | Clears the environment before every action |
 
+## Joined predecessors
+
+| Where | Fact |
+| --- | --- |
+| `scripts/dev-actions.sh::phoenix_state` (OBS-01) | Prints `absent` or `present <phoenixStatus> <phoenixHealth> <haproxyStatus> <haproxyHealth>`; refuses (exits) on anything not owned, including extra network members and changed limits (`infra/development/phoenix-ownership.mjs`). Each Docker command is bounded at 15 s, the whole check is not. Loads its own roles, so call it in a subshell |
+| `.env.phoenix.ports`, `.env.phoenix`, role `phoenixPorts` | Port, and the signing secret and admin password. No API key |
+| `infra/development/launcher.test.mjs::withPlayWorker` | The fake Worker writes its environment variable names to the receipts |
+| `observability/src/agent-tracing.ts` (OBS-02) | Names and kinds in `SPAN_KIND_BY_NAME`, attribute keys in the `switch` of `isValidAttributes`, closed resource and scope checks |
+| `ai/models/src/execution/step-invoker.ts::prepareWire` | Whole body runs with tracing suppressed |
+| `story-play/test/integration/durable/setup.ts::script` | The scripted completion has tool calls and usage, no reasoning field |
+| `story-play/test/integration/durable/` | Not matched by the package's `test:integration` glob; run by file |
+
 ## Tracer API
 
-Seen **uncommitted** in `/home/dskul/projects/offscreen-rpg-obs-02`, matching OBS-02 T01: `startAgentTracing({ deployment, endpoint, apiKey, onDiagnostic })` returns `{ tracer, rejectedSpanCount(), shutdown() }` or `undefined`; `isAdmittedSpan(span)`. Service name `game-worker`, scope `offscreen-agent-metadata`. The provider and processor are not exposed. Recheck after the join.
+Export `@offscreen/observability/agent-tracing`: `startAgentTracing({ deployment, endpoint, apiKey, onDiagnostic })` returns `{ tracer, rejectedSpanCount(), shutdown() }` or `undefined`; `isAdmittedSpan(span)`. Service name `game-worker`, scope `offscreen-agent-metadata`. The provider and processor are not exposed. The launcher gives the Worker `OTEL_SDK_DISABLED=true` unless Grafana export is on; the agent tracer still exports with it (loopback check 2026-12-09, one request received).
 
 With Grafana export on, the Worker also gets `OTEL_EXPORTER_OTLP_CERTIFICATE`, `_CLIENT_CERTIFICATE`, `_CLIENT_KEY` and `_ENDPOINT`. Checked with the installed exporter 0.223.1 and a loopback server, using unusable certificate files: an explicit `http://` URL and Authorization header still arrive. No headers variable is set by the launcher.
 
@@ -44,7 +56,6 @@ Specimen `/home/dskul/offscreen-eval-specimens/obs-native-1/`: `app/temporal.mjs
 | Branch | Overlap |
 | --- | --- |
 | `change/temporal-ops-01-operator-visibility` (`336eb6d38`, 86 behind) | Adds `activities/report.ts`, `writing/steps/settlement-report.ts`, a `settled` report event, `reportSettlement` on `GenerateStepContext`; `abandon` returns the close result; edits the attempt workflow and dev scripts. Conflicts with `main` in `create-activities.ts`, `types.ts`, `dev-actions.sh`, two READMEs |
-| `change/obs-01-phoenix-service` (`1924ecb64`) | `phoenixPorts` role, `.env.phoenix.ports`, `.env.phoenix` (signing secret and admin password only; no API key) |
 | `change/dwb-e3-01-embedded-workbench` | `config.mjs`, `dev-actions.sh` |
 
 Older worktrees with edits to these paths are far behind `main` and were not assessed.

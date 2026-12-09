@@ -88,7 +88,9 @@ async function authorize(
   profileId: string,
 ): Promise<{ root: ProfileRoot; access: ProfileAccess } | undefined> {
   const root = await lockRoot(tx, uuidSchema.parse(profileId), 'share');
-  if (!root) return undefined;
+  if (!root) {
+    return undefined;
+  }
   return {
     root,
     access: accessOf(root, await roleOf(tx, profileId, actorId)),
@@ -102,10 +104,14 @@ export function getProfile(
 ): Promise<ReadResult<ProfileView>> {
   return db.transaction(async (tx): Promise<ReadResult<ProfileView>> => {
     const found = await authorize(tx, actorId, profileId);
-    if (!found) return notAvailable;
+    if (!found) {
+      return notAvailable;
+    }
     const { root, access } = found;
     const head = await headRevision(tx, profileId);
-    if (!canReadCurrent(access) || !head) return notAvailable;
+    if (!canReadCurrent(access) || !head) {
+      return notAvailable;
+    }
     return {
       status: 'ok',
       value: {
@@ -129,7 +135,9 @@ export function listProfileHistory(
 ): Promise<ReadResult<RevisionView[]>> {
   return db.transaction(async (tx): Promise<ReadResult<RevisionView[]>> => {
     const found = await authorize(tx, actorId, profileId);
-    if (!found || !canReadHistory(found.access)) return notAvailable;
+    if (!found || !canReadHistory(found.access)) {
+      return notAvailable;
+    }
     const rows = await tx
       .select()
       .from(storytellerProfileRevision)
@@ -155,16 +163,22 @@ export function getProfileRevision(
       tx,
     ): Promise<ReadResult<RevisionView> | { status: 'stale-revision' }> => {
       const found = await authorize(tx, actorId, profileId);
-      if (!found || !canReadCurrent(found.access)) return notAvailable;
+      if (!found || !canReadCurrent(found.access)) {
+        return notAvailable;
+      }
       const row = await exactRevision(
         tx,
         profileId,
         uuidSchema.parse(revisionId),
       );
-      if (!row) return notAvailable;
+      if (!row) {
+        return notAvailable;
+      }
       if (!canReadHistory(found.access)) {
         const head = await headRevision(tx, profileId);
-        if (head?.id !== row.id) return { status: 'stale-revision' };
+        if (head?.id !== row.id) {
+          return { status: 'stale-revision' };
+        }
       }
       return { status: 'ok', value: await viewOf(tx, row) };
     },
@@ -198,8 +212,9 @@ function decodeCursor(cursor: string): [string, string] | undefined {
       Array.isArray(value) &&
       typeof value[0] === 'string' &&
       typeof value[1] === 'string'
-    )
+    ) {
       return [value[0], uuidSchema.parse(value[1])];
+    }
   } catch {
     return undefined;
   }
@@ -222,8 +237,9 @@ export async function listProfiles(
   );
   const after =
     options.cursor === undefined ? undefined : decodeCursor(options.cursor);
-  if (options.cursor !== undefined && !after)
+  if (options.cursor !== undefined && !after) {
     return { status: 'invalid-cursor' };
+  }
 
   const p = storytellerProfile;
   const r = storytellerProfileRevision;
@@ -271,7 +287,9 @@ export async function listProfiles(
   // archive change committed before them is seen and a later one waits for this read.
   const rows = await db.transaction(async (tx) => {
     const candidates = await pageQuery(tx);
-    if (candidates.length === 0) return candidates;
+    if (candidates.length === 0) {
+      return candidates;
+    }
     await tx
       .select({ id: p.id })
       .from(p)
@@ -370,8 +388,9 @@ export async function listSelectableProfiles(
   );
   const after =
     options.cursor === undefined ? undefined : decodeCursor(options.cursor);
-  if (options.cursor !== undefined && !after)
+  if (options.cursor !== undefined && !after) {
     return { status: 'invalid-cursor' };
+  }
 
   const p = storytellerProfile;
   const r = storytellerProfileRevision;
@@ -404,7 +423,9 @@ export async function listSelectableProfiles(
       .limit(limit + 1);
   const rows = await db.transaction(async (tx) => {
     const candidates = await pageQuery(tx);
-    if (candidates.length === 0) return candidates;
+    if (candidates.length === 0) {
+      return candidates;
+    }
     await tx
       .select({ id: p.id })
       .from(p)
@@ -462,8 +483,12 @@ export async function defaultProfile(db: Db): Promise<DefaultProfileResult> {
     .innerJoin(r, headRevisionJoin(p))
     .where(and(eq(p.id, profileId), eq(p.builtinKey, DEFAULT_BUILTIN_KEY)))
     .limit(1);
-  if (!row || row.isArchived) return { status: 'unavailable' };
-  if (bodySha256(row.body) !== row.bodySha256) return { status: 'unavailable' };
+  if (!row || row.isArchived) {
+    return { status: 'unavailable' };
+  }
+  if (bodySha256(row.body) !== row.bodySha256) {
+    return { status: 'unavailable' };
+  }
   let creativeDefaults: WriterFacingSettingsV1 | null;
   try {
     creativeDefaults = creativeDefaultsOf(row.creativeDefaults);
