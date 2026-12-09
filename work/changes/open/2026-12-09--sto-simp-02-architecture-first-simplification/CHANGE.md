@@ -3,7 +3,7 @@
 **State:** Built, awaiting independent built-result review. Not joined.
 **Kind:** implementation, compact direct route, plus a bounded evidence specimen (Part B).
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Storyteller | Architecture-first simplification"). The owner reopened Storyteller's architectural necessity assessment: the earlier renewal improved correctness and completeness but did not challenge retained machinery enough. The completed Changes and their guarantees stay; machinery that the requirements do not need goes.
-**Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d33284482`. Branch `change/sto-simp-02-architecture`, worktree `../offscreen-rpg-sto-simp-02`.
+**Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d45111547` (no Storyteller, database or migration files changed by either merge). Branch `change/sto-simp-02-architecture`, worktree `../offscreen-rpg-sto-simp-02`.
 
 ## Outcome (Part A)
 
