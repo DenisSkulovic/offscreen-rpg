@@ -45,7 +45,7 @@ Engineering also works under uncertainty. Name what is unknown, decide what can 
 
 ## 2. From need to proof: keep the levels apart
 
-A common and costly reasoning error is collapsing different levels into one sentence. Each level has a different owner and a different kind of evidence.
+A common and costly reasoning error is collapsing different levels into one sentence. Each level has a different owner and a different kind of evidence. The binding order is the [requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact): when the required behavior changes, write the accepted target first; when the implementation is corrected or simplified, judge it against requirements that stay valid. A specification left stale while behavior changed is an engineering failure, not a documentation style.
 
 | Level               | Example (story resume)                                                                                    | Owner                                       | Evidence that it holds                |
 | ------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------- |

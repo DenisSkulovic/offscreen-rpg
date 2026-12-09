@@ -61,7 +61,7 @@ Depth follows risk, not file count. Record common source facts once in the group
 
 ## The mechanism map
 
-Before writing cards, compare the existing implementation with the target and give each affected mechanism (a coherent unit such as "the writer-turn loop, its counters, limits and their tests") one disposition, tied to the requirements it serves:
+Before writing cards, name the canonical current requirements and the target delta, or the justified unchanged disposition, for every affected owner. The map is not valid without that reading. A summary of the code is not the requirement set. Then compare the existing implementation with the target and give each affected mechanism (a coherent unit such as "the writer-turn loop, its counters, limits and their tests") one disposition, tied to the requirements it serves:
 
 - **Retain:** it already meets a target requirement. Name the requirement, consumer, protected capability or necessary boundary.
 - **Remove:** it serves no target requirement: superseded code, duplicated state, unnecessary interfaces, unconsumed generality and obsolete tests. Leaving unnecessary machinery in place is what needs justification.

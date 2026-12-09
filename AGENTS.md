@@ -1,11 +1,39 @@
 # Offscreen RPG | agent entry
 
+## Requirements are the authority. Code is an artifact.
+
+**CRITICAL.** This is the binding engineering law of this repository. It applies to every agent, every role, every task, every design, every review, every simplification and every implementation. Passing tests, a green structure gate, a successful build, an accepted plan and a previous review do not waive it.
+
+**Product requirements and technical requirements are the normative source of truth for what the system must accomplish. Code is the implementation artifact. Tests and observations are evidence. Code, tests, historical designs and existing behavior cannot establish or override a requirement.**
+
+A manufactured microwave does not define what its buttons must do. Its specification does. If the microwave differs from that specification, correct the microwave, or revise the specification first and then manufacture to the revision. Do not treat the appliance as the authority because it exists. Changing required behavior in code without first establishing the changed requirements is the same failure as editing `/dist` and neglecting `/src`: the artifact has diverged from its authority. The analogy is about authority. Requirements are not compiled source code.
+
+**There are only two legitimate classes of implementation change.**
+
+- **Requirements evolution.** The required behavior, guarantee or contractual boundary changes. Establish and write the complete accepted target across every affected product, technical and package owner **before** production implementation. Then bring the implementation and its proof into conformance.
+- **Implementation correction or improvement.** The requirements stay valid. Correct defects, complete missing behavior, simplify the mechanism or remove machinery that no requirement needs. Do not change the required outcomes or guarantees. Name the unchanged requirements the result will be judged against. A private rename or an internal refactoring needs no manufactured specification edit.
+
+There is no third class in which behavior changes and the specification is forgotten. A stale normative requirement is an engineering failure to repair, not an ordinary documentation lag. Repairing it is recovery, not a normal way to develop.
+
+**Order, every time, before assessing, designing, planning, implementing, simplifying or reviewing a mechanism:**
+
+1. Locate and read the authoritative product, technical and package requirements for the assignment, including the non-functional requirements that apply: security, authorization, privacy, financial integrity, concurrency, durability, recovery, idempotency, performance, production capacity and operability. Do this before analyzing the implementation. A planner summary, a card summary or the current code is not that reading.
+2. Decide whether those requirements must change or remain authoritative.
+3. If they must change, establish the target across every affected boundary, obtain the owner decisions that kind of change requires, and write the accepted target into the canonical owners before production implementation. Specify required behavior and public contracts. Do not freeze incidental structure (private helpers, component counts, file layout) as requirements; that would make simplification rewrite the specification for no change in what the system must do.
+4. Only then assess and change the code against those requirements. Build the simplest implementation that satisfies all of them.
+5. Verify completeness, necessity and correctness against the requirements, not against inherited behavior or the author's summary.
+6. Before closure, reconcile realization status, evidence, source maps and affected dependents. That reconciliation records what was built. It does not create the requirement.
+
+**Requirements integrity is a hard gate.** Missing, materially stale, ambiguous or contradictory requirements that affect the assigned scope stop the affected design, construction, simplification or acceptance until their meaning and authority are settled. Do not infer that existing behavior is required because the code implements it. Do not rewrite requirements to legitimize incorrect code. Do not remove undocumented behavior merely because its requirement is not yet recorded; resolve a potentially intended capability or protected guarantee with its owner. No one may call the affected work Ready, accepted, Done or eligible for integration while those requirements are unresolved or materially stale.
+
+Read the requirements. Establish the requirements. Implement the requirements. Verify the requirements. The code serves the specification.
+
 ## Start
 
 1. Check the actual repository, branch, HEAD, assignment and any uncommitted work.
 2. If you are resuming, read the [session continuity rule](.agents/rules/session-minutes.md) and the latest relevant [session entry](work/sessions/README.md).
 3. Treat memory, summaries, receipts and earlier verdicts as claims with limits, not proof. Check the premises of your next action against the source.
-4. Know which source owns what. Product docs own intended behavior. Technical docs own guarantees. Code and tests show what is built.
+4. Know which source owns what. The [requirements law](#requirements-are-the-authority-code-is-an-artifact) is the authority order. Product docs own intended behavior. Technical docs own guarantees. Package requirement sets own what each package must provide. Code and tests show what is built.
 5. An accepted design binds execution, but it is still open to challenge on evidence.
 6. As you work, notice stalls and diminishing returns. Move on to the next authorized step, and bring the owner only the exact decisions they need to make.
 
@@ -13,7 +41,7 @@
 
 **Build the simplest implementation that satisfies all of the required behavior and guarantees.** Completeness is a fixed constraint. Simplicity, plain naming, conventional shape and little retained machinery are what you optimize, ahead of speed. Optimize the system that remains after your work, not the number of lines you edit.
 
-- **Start from the requirements, not the implementation.** Code, designs and plans are replaceable; every mechanism must earn its place against the requirements. Before you design, change or simplify a mechanism, read its [requirement set](REPOSITORY-STRUCTURE.md#where-requirements-live): purpose, required behavior, invariants, bounds, best-effort obligations and exclusions. Include the non-functional requirements that apply: security, authorization, privacy, financial integrity, concurrency, durability, recovery, idempotency, performance, production capacity and operability. For new or changed behavior, state the target requirements first, then design the simplest mechanism for them, then plan the move from what exists ([design method](.agents/rules/target-driven-renewal.md#governing-rule)). Current code, historical helpers and test assertions are not requirements, and behavior does not become one because it exists. Equally, a capability is not unnecessary just because nothing calls it yet. If the requirement set is missing, stale or contradictory, settle it with its owner before you change the behavior. Each requirement has one canonical owner.
+- **Start from the requirements, not the implementation.** Follow the [requirements law](#requirements-are-the-authority-code-is-an-artifact) before you design, change, simplify or review a mechanism, and read its [requirement set](REPOSITORY-STRUCTURE.md#where-requirements-live). For new or changed behavior, write the target requirements first, then design the simplest mechanism, then plan the move from what exists ([design method](.agents/rules/target-driven-renewal.md#governing-rule)). A capability is not unnecessary just because nothing calls it yet. Each requirement has one canonical owner.
 - **Both halves must hold.** An implementation that misses a requirement has failed, however simple it is. One that meets every requirement with avoidable machinery has also failed. Success is a simple implementation that meets all of them, and if it can be simplified further without losing anything required, simplify it. Necessary sophistication is legitimate.
 - **What does not prove quality:** passing tests, type safety, a coherent design and a small diff. Several sensible-looking mechanisms can still add up to a system nobody can maintain.
 
@@ -29,7 +57,7 @@ Act as a professional software engineer working for the owner, not as an executo
 
 ## Before you change code (every role)
 
-1. **Understand the whole mechanism before you change it.** That means its purpose, callers, state, guarantees and tests, not just the lines a task names.
+1. **Read the requirements, then understand the whole mechanism.** Open the authoritative requirement headings before you assess the implementation. Then read its purpose, callers, state, guarantees and tests, not just the lines a task names. The [requirements law](#requirements-are-the-authority-code-is-an-artifact) is the order.
 2. **Design its final form, then change it in place.**
    - Say what changes, what disappears and what stays, and why.
    - Within the authorized outcome, remove superseded code, duplicated state, unnecessary interfaces and obsolete tests. That includes code your own change leaves unused: a narrowly worded request, such as "fix this bug", is not a reason to leave dead machinery behind. Check its consumers first, delete it in the same Change and report the removal.

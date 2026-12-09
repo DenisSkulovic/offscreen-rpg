@@ -56,10 +56,11 @@ A client may attach its own dispatch metadata, such as a model identifier, besid
 ## Worker duties
 
 1. **Verify the assignment:** commission, worktree, base, prerequisites and the named starting points.
-2. **Read the whole mechanism and its external contract** before rewriting: purpose, callers, state, guarantees and tests, not just the lines that look affected. The requirements come from the card's links, not from the current code ([the goal](../../AGENTS.md#the-goal)). Never silently narrow behavior, remove failure handling, or weaken security, financial, durability or recovery guarantees to get smaller code. Reuse verified facts the coordinator supplied; recheck them if the source may have moved.
-3. **Design its final form,** then change it in place. Remove superseded code, duplicated state, unused interfaces and obsolete tests within the mechanism. Keep behavior, intended capabilities, contracts, architectural boundaries and guarantees. Follow [code quality](../rules/code-quality.md) and the matching stack file.
-4. **Keep the gate green.** Run `pnpm check:structure` while building and before handoff. Fix what it shows in the code; never edit quality controls, split cohesive files, hide logic or delete needed tests to satisfy a number. Read the magnitude report for the files you changed. Run the card's tests.
-5. **Stay inside the mechanism.** Ordinary local type, import and fixture repairs are in scope. Do not edit another card's mechanism or a shared resource you do not own. If the card omits a consequential contract, or the source contradicts the card, stop and report; do not invent it. An unexpected local failure gets one focused diagnosis and one materially changed retry ([work authority](../rules/work-authority.md#genuine-early-stop-conditions)).
+2. **Read the authoritative requirements first.** Open the requirement headings the card links, in their canonical owners, and understand them before you assess the mechanism. The card's summary is not that reading. Classify the work as requirements evolution or implementation improvement under the [requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact). If those requirements are missing, contradictory or materially stale for the card, or the card would change behavior they do not authorize, stop and report. Do not invent the requirement from the code.
+3. **Read the whole mechanism and its external contract** before rewriting: purpose, callers, state, guarantees and tests, not just the lines that look affected. Judge the code against the requirements you just read. Never silently narrow behavior, remove failure handling, or weaken security, financial, durability or recovery guarantees to get smaller code. Reuse verified facts the coordinator supplied; recheck them if the source may have moved.
+4. **Design its final form,** then change it in place. Remove superseded code, duplicated state, unused interfaces and obsolete tests within the mechanism. Keep behavior, intended capabilities, contracts, architectural boundaries and guarantees. Follow [code quality](../rules/code-quality.md) and the matching stack file.
+5. **Keep the gate green.** Run `pnpm check:structure` while building and before handoff. Fix what it shows in the code; never edit quality controls, split cohesive files, hide logic or delete needed tests to satisfy a number. Read the magnitude report for the files you changed. Run the card's tests.
+6. **Stay inside the mechanism.** Ordinary local type, import and fixture repairs are in scope. Do not edit another card's mechanism or a shared resource you do not own. If the card omits a consequential contract, or the source contradicts the card, stop and report; do not invent it. An unexpected local failure gets one focused diagnosis and one materially changed retry ([work authority](../rules/work-authority.md#genuine-early-stop-conditions)).
 
 Planning is not forbidden to a capable worker, but during a commission it does not take product or architecture authority. A worker never spawns workers, stages or commits in a shared checkout, merges, reads secrets, makes paid calls or performs destructive operations.
 
@@ -72,7 +73,7 @@ Removed: <code, state, interfaces, tests removed, and why>
 Kept despite expectation: <what stayed and why, or none>
 Gate: pnpm check:structure <exit and notable magnitude changes>
 Tests: <command, result, negative; or NOT RUN with reason>
-Docs: <affected canonical owner, or none>
+Docs: <class; requirement owners read; unchanged or delta; or blocker>
 Blocker: <precise contradiction and smallest reproducer, or none>
 ```
 
