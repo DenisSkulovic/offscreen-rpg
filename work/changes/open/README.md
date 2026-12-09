@@ -92,7 +92,7 @@
 
 **DEV-07E-08:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-08-backend-typed-enforcement/CHANGE.md), source join 2026-12-09; review ACCEPT WITH MINOR CORRECTIONS `4b93c289f`; implementation `dc2ab21da`; CI exercise `dc2ab21da` run [48339607480](https://github.com/DenisSkulovic/offscreen-rpg/actions/runs/48339607480) — prerequisite build, lint web, expanded lint typed production **success**; nineteen-scope **407** files, **6** suppressions unchanged; joined `main` at `476400d101caaf564213664110c5b7217ae242d9`.
 
-**Monorepo engineering requirements:** [archived compact Change](../archive/2026-12/other/2026-12-09--monorepo-engineering-requirements/CHANGE.md), 2026-12-09; canonical [requirement set](../../../docs/technical/platform/monorepo-engineering.md); focused ACCEPT of `a2fd99c81`; D1–D3 recorded as targets, no tooling commissioned.
+**Monorepo engineering requirements:** [archived compact Change](../archive/2026-12/other/2026-12-09--monorepo-engineering-requirements/CHANGE.md), 2026-12-09; canonical [requirement set](../../../docs/technical/platform/monorepo-engineering.md); focused ACCEPT of `a2fd99c81`; squash join `87048158e`; D1–D3 recorded as targets, no tooling commissioned.
 
 **DEV-07F batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-backend-quality-batch-1/CHANGE.md), source join 2026-12-09; 26 native rules permanently enforced on the nineteen backend production scopes and structural audit thresholds added to `eslint.quality.config.mjs`; review ACCEPT at `5c498bf87`; squash join `597dea8d3`. Next: remaining mechanical preset families by package, then promote qualified structural scopes.
 
