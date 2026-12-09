@@ -67,4 +67,4 @@
 - **M02** (review): the publicly derivable managed collection key that shares the actor's collection namespace is recorded as an investigation lead in the [Stories README known gaps](../../../../../../packages/domain/stories/README.md#known-gaps); no redesign.
 - The initial Stories requirements and simplification programme closes with this Change. Erasure and retention, lifecycle, participation reads and list performance stay with their canonical owners: the README known gaps and the player-data-lifecycle gate.
 
-**Final tree:** `main` had not moved from `c359f5b92` when this Change closed. The reviewed candidate plus the review record, the README lead and this closure were checked again before the join (see the archive ledger row).
+**Final tree:** reconciled with `main` `3814e639e`, which added only MON-REP-01 (monitoring scripts and records, outside every Stories dependency). On the final tree: Stories typecheck PASS, unit 42/42, `check:structure` PASS. Native integration 34/34 ran on the candidate; Stories code is unchanged since, with only documentation and records added.
