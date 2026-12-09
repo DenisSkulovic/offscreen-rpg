@@ -1,6 +1,6 @@
 # GAME-OBS-08B | API operation child spans
 
-**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `133ee5b02`, zero blocking findings; squash-joined to `main`. The running stack is NOT RUN.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `133ee5b02`, zero blocking findings; squash-joined to `main` at `d0e9c0e99`. The running stack is NOT RUN.
 
 ## Authority
 
