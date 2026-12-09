@@ -1,0 +1,184 @@
+// The Workflow-safe execution definition: the authorized tool descriptors, the terminal and the
+// ceilings. Pure data and validation; no Node, I/O or `ai` runtime imports.
+
+export type AgentLimits = Readonly<{ maxSteps: number; maxToolCalls: number }>;
+
+export type Terminal = 'text' | 'object' | Readonly<{ tool: string }>;
+
+/** One authorized tool as the model sees it, identified by the digest of its native descriptor. */
+export type ToolDescriptor = Readonly<{
+  name: string;
+  /** Semantic version of the tool contract. */
+  version: string;
+  kind: 'read' | 'write';
+  /** SHA-256 of the version, kind and model-visible descriptor (name, description, input schema). */
+  digest: string;
+  /** UTF-8 bytes of the model-visible descriptor. */
+  bytes: number;
+}>;
+
+export type ExecutionDefinition = Readonly<{
+  tools: readonly ToolDescriptor[];
+  terminal: Terminal;
+  limits: AgentLimits;
+}>;
+
+export const DEFINITION_CAPS = Object.freeze({
+  tools: 128,
+  descriptorBytes: 64 * 1024,
+  limitValue: 10_000,
+  serializedBytes: 64 * 1024,
+});
+
+export type DefinitionRefusal =
+  'malformed' | 'oversized' | 'duplicate' | 'invalid-terminal';
+export type DefinitionValidation =
+  | { ok: true; definition: ExecutionDefinition }
+  | { ok: false; code: DefinitionRefusal; detail: string };
+
+export const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/;
+const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
+
+class Malformed extends Error {
+  constructor(
+    readonly code: DefinitionRefusal,
+    detail: string,
+  ) {
+    super(detail);
+  }
+}
+
+const fail = (code: DefinitionRefusal, detail: string): never => {
+  throw new Malformed(code, detail);
+};
+
+/** A plain object with exactly `keys`. */
+function record(
+  value: unknown,
+  keys: readonly string[],
+  where: string,
+): Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return fail('malformed', where);
+  }
+  const actual = Object.keys(value);
+  if (
+    actual.length !== keys.length ||
+    !keys.every((key) => Object.hasOwn(value, key))
+  ) {
+    return fail('malformed', where);
+  }
+  return value as Record<string, unknown>;
+}
+
+function text(value: unknown, pattern: RegExp, where: string): string {
+  return typeof value === 'string' && pattern.test(value)
+    ? value
+    : fail('malformed', where);
+}
+
+function count(value: unknown, max: number, where: string): number {
+  return typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= max
+    ? value
+    : fail('malformed', where);
+}
+
+function descriptor(value: unknown, i: number): ToolDescriptor {
+  const t = record(
+    value,
+    ['name', 'version', 'kind', 'digest', 'bytes'],
+    `tools[${i}]`,
+  );
+  if (t.kind !== 'read' && t.kind !== 'write') {
+    return fail('malformed', `tools[${i}].kind`);
+  }
+  return {
+    name: text(t.name, TOOL_NAME_PATTERN, `tools[${i}].name`),
+    version: text(t.version, VERSION_PATTERN, `tools[${i}].version`),
+    kind: t.kind,
+    digest: text(t.digest, DIGEST_PATTERN, `tools[${i}].digest`),
+    bytes: count(t.bytes, DEFINITION_CAPS.descriptorBytes, `tools[${i}].bytes`),
+  };
+}
+
+/** A submission tool must be one of the definition's own write tools. */
+function terminalOf(
+  value: unknown,
+  tools: readonly ToolDescriptor[],
+): Terminal {
+  if (value === 'text' || value === 'object') {
+    return value;
+  }
+  const name = text(
+    record(value, ['tool'], 'terminal').tool,
+    TOOL_NAME_PATTERN,
+    'terminal.tool',
+  );
+  if (tools.find((t) => t.name === name)?.kind !== 'write') {
+    return fail('invalid-terminal', name);
+  }
+  return { tool: name };
+}
+
+function normalize(value: unknown): ExecutionDefinition {
+  const raw = record(value, ['tools', 'terminal', 'limits'], 'definition');
+  if (!Array.isArray(raw.tools)) {
+    return fail('malformed', 'tools');
+  }
+  if (raw.tools.length > DEFINITION_CAPS.tools) {
+    return fail('oversized', 'tools');
+  }
+  const tools = raw.tools.map(descriptor);
+  const names = new Set<string>();
+  for (const t of tools) {
+    if (names.has(t.name)) {
+      fail('duplicate', `tools:${t.name}`);
+    }
+    names.add(t.name);
+  }
+  const limits = record(raw.limits, ['maxSteps', 'maxToolCalls'], 'limits');
+  return {
+    tools,
+    terminal: terminalOf(raw.terminal, tools),
+    limits: {
+      maxSteps: count(
+        limits.maxSteps,
+        DEFINITION_CAPS.limitValue,
+        'limits.maxSteps',
+      ),
+      maxToolCalls: count(
+        limits.maxToolCalls,
+        DEFINITION_CAPS.limitValue,
+        'limits.maxToolCalls',
+      ),
+    },
+  };
+}
+
+/**
+ * Validates untrusted definition data and returns a normalized copy with a fixed key order.
+ * Extra or missing keys, duplicate tool names and a terminal that is not a write tool are refused.
+ */
+export function validateExecutionDefinition(
+  value: unknown,
+): DefinitionValidation {
+  try {
+    const definition = normalize(value);
+    if (
+      new TextEncoder().encode(JSON.stringify(definition)).length >
+      DEFINITION_CAPS.serializedBytes
+    ) {
+      return fail('oversized', 'definition');
+    }
+    return { ok: true, definition };
+  } catch (error) {
+    if (error instanceof Malformed) {
+      return { ok: false, code: error.code, detail: error.message };
+    }
+    throw error;
+  }
+}

@@ -7,6 +7,7 @@ import {
   type SelectorFacts,
 } from '../budgets.js';
 import {
+  operationBindingSchema,
   policyRulesSchema,
   routeApprovalsSchema,
   type MoneyRule,
@@ -180,6 +181,61 @@ export function findOwnerAccounts(tx: Tx, ownerUserId: string) {
     .from(usageAccount)
     .where(eq(usageAccount.ownerUserId, ownerUserId))
     .limit(2);
+}
+
+/**
+ * Immutable metadata of one operation for its trusted composer. Not clearance,
+ * authorization or permission to dispatch. `executionInvocationId` is undefined
+ * when the stored binding does not parse, so callers that need it refuse.
+ */
+export interface OperationIdentity {
+  readonly transport: LaneTransport;
+  readonly routeId: string;
+  readonly routeVersion: string;
+  readonly priceDigest: string;
+  readonly actorId: string;
+  readonly accountId: string;
+  readonly purpose: string;
+  readonly expiresAt: string;
+  readonly executionInvocationId: string | undefined;
+  /** Admitted under a retired live mission permission. */
+  readonly missionAdmitted: boolean;
+}
+
+/** Runs on the caller's executor; undefined when the operation does not exist. */
+export async function readOperationIdentity(
+  db: Db | Tx,
+  operationId: string,
+): Promise<OperationIdentity | undefined> {
+  const [row] = await db
+    .select({
+      transport: usageLane.transport,
+      routeId: usageOperation.routeId,
+      routeVersion: usageOperation.routeVersion,
+      priceDigest: usageOperation.priceDigest,
+      actorId: usageOperation.actorId,
+      accountId: usageOperation.accountId,
+      purpose: usageOperation.purpose,
+      expiresAt: usageOperation.expiresAt,
+      executionBinding: usageOperation.executionBinding,
+      livePermissionId: usageOperation.livePermissionId,
+    })
+    .from(usageOperation)
+    .innerJoin(usageLane, eq(usageLane.id, usageOperation.laneId))
+    .where(eq(usageOperation.id, operationId));
+  if (!row) {
+    return undefined;
+  }
+  const { executionBinding, livePermissionId, transport, ...identity } = row;
+  const binding = operationBindingSchema.safeParse(executionBinding);
+  return {
+    ...identity,
+    transport: transport as LaneTransport,
+    executionInvocationId: binding.success
+      ? binding.data.executionInvocationId
+      : undefined,
+    missionAdmitted: livePermissionId !== null,
+  };
 }
 
 const LANE_ADMIN_LIST_LIMIT = 3;

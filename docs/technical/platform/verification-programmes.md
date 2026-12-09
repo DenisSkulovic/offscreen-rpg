@@ -62,7 +62,7 @@ Web/API currently need authentication and identity checks, cookie/owner isolatio
 
 ## Authorization and eligibility integration obligations
 
-AUTHZ-D01 source-free E1 and ENT-D01 pure E1 owner-ratified 2026-12-04; independent design defense is not behavior or integration proof. [AUTHZ contract](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1), [ENT contract](../../../packages/commerce/entitlements/CONTRACT.md#selected-pure-account-eligibility-ent-d01-e1). Pure ENT construction requires strict positive/negative fixture, existing legacy tests, cold build and export proof at its Change. Native/funded proof NOT RUN; no real consumer activation.
+AUTHZ-D01 source-free E1 and ENT-D01 pure E1 owner-ratified 2026-12-04; independent design defense is not behavior or integration proof. [AUTHZ contract](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1), [ENT requirements](../../../packages/commerce/entitlements/CONTRACT.md). The pure evaluator is built with offline positive/negative fixtures (ENT-D01-01); its component tests do not establish production integration. Native/funded proof NOT RUN; no composer evaluates eligibility.
 
 | Owner / gate | Discriminating evidence before affected integration |
 | --- | --- |
@@ -77,8 +77,8 @@ Use actual consumer schemas, approved resources and existing test conventions; n
 
 The nine-Design foundation batch (DB, OBS, AUTHN, API, WEB, DEV, INFRA, WRK, TMP) is source-integrated at `c2ba99442c0bff7461635fa89c694f10bfb2f6a3` and owner-accepted as the pre-POC baseline. It is **not** operationally qualified. Outstanding, owned here:
 
-- **AuthN source correction:** `packages/platform/authn/src/auth.ts` does not configure the selected Better Auth `transaction: true`. Fix before any external activation.
-- **AuthN outstanding:** Better Auth stays at 1.7.5 (upgrade to 1.7.29, provider deadline and `onAPIError.throw` open); native transaction, authoritative revocation, provider settlement and real OAuth proof NOT RUN. External activation must not be certified until these hold.
+- **AuthN source corrections:** `packages/platform/authn/src/auth.ts` does not configure the selected Better Auth `transaction: true`; native sign-out reports success when revocation fails; caller-supplied OAuth `scopes` and `additionalParams` are not refused ([Authn known gaps](../../../packages/platform/authn/README.md#known-gaps)). Fix before any external activation.
+- **AuthN outstanding:** Better Auth stays at 1.7.5 (the upgrade to 1.7.30 selected for AUTHN-SAFE-01, the provider deadline and `onAPIError.throw` open); native transaction, authoritative revocation, provider settlement and real OAuth proof NOT RUN. External activation must not be certified until these hold.
 - **Native proof NOT RUN for the final integrated baseline:** Docker image build, Compose, PostgreSQL, Kind/CNPG, migration Job, Helm install, browser, DB-backed tests and repeatable N→N+1 release.
 - **Later retirement (coordinate with MONO-D01):** legacy `web-e1-artifact-{fixture,qualification}` files, legacy stack paths, `infra/images/distribution` and release-acceptance remnants.
 - **Development limit (current E1 source):** the dev API port is fixed at 3001 by WEB A1, so two checkouts cannot run their APIs concurrently. Ratified DEV-D01 E2 owns the correction; no new native proof implied.

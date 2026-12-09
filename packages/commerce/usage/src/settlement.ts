@@ -35,6 +35,7 @@ import {
   canonicalDigest,
   evidenceSchema,
   observationSchema,
+  operationBindingSchema,
   quoteSchema,
   type Observation,
 } from './schemas.js';
@@ -372,9 +373,8 @@ export const observationDigest = (observation: Observation): string =>
   });
 
 const invocationOf = (operation: OperationRow): string =>
-  z
-    .strictObject({ executionInvocationId: z.uuid() })
-    .parse(operation.executionBinding).executionInvocationId;
+  operationBindingSchema.parse(operation.executionBinding)
+    .executionInvocationId;
 
 export function storedCorrelation(
   operation: OperationRow,

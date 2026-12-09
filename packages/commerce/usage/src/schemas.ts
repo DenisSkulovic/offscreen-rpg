@@ -102,6 +102,11 @@ export const executionBindingSchema = z.strictObject({
 });
 export type ExecutionBinding = z.infer<typeof executionBindingSchema>;
 
+/** What an operation stores as its execution binding: the invocation id only. */
+export const operationBindingSchema = z.strictObject({
+  executionInvocationId: z.uuid(),
+});
+
 const measurementSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('known'),

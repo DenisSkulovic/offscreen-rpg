@@ -1,7 +1,7 @@
 // Design specimen: real nested turn core, synthetic public data and effect facts only.
 import { condition, defineQuery, defineSignal, proxyActivities, setHandler, workflowInfo } from '@temporalio/workflow';
 import { fixtureTurnLimits, runTurn } from '@offscreen/agents/turn';
-import type { AgentManifest, StepObservation, StepRequest, ToolOutcome } from '@offscreen/agents/turn';
+import type { ExecutionDefinition, StepObservation, StepRequest, ToolOutcome } from '@offscreen/agents/turn';
 
 export type Mode = 'normal' | 'lost' | 'unknown';
 export type StepInput = { taskId: string; request: StepRequest; mode: Mode };
@@ -17,13 +17,11 @@ const progress = defineQuery<{ paused: boolean; runId: string }>('progress');
 const resume = defineSignal('resume');
 const READ = 'read_doc_v1';
 const RESEARCH = 'research_v1';
-const manifest = (child: boolean): AgentManifest => ({
-  format: 'agent-manifest-v1', definition: { id: child ? 'child' : 'parent', version: '1' },
-  attachments: [{ id: 'base', version: '1' }],
-  tools: [{ name: child ? READ : RESEARCH, kind: child ? 'read' : 'write', attachment: 'base',
-    version: '1', digest: 'a'.repeat(64), bytes: 100 }],
-  groups: [], skills: [], selector: null, modelPolicy: { id: 'fixture', version: '1' },
-  limits: { maxSteps: 2, maxToolCalls: 1 }, terminal: child ? 'object' : 'text',
+const executionDefinition = (child: boolean): ExecutionDefinition => ({
+  tools: [{ name: child ? READ : RESEARCH, version: '1', kind: child ? 'read' : 'write',
+    digest: 'a'.repeat(64), bytes: 100 }],
+  terminal: child ? 'object' : 'text',
+  limits: { maxSteps: 2, maxToolCalls: 1 },
 });
 export async function nestedProbe(taskId: string, mode: Mode) {
   const runId = workflowInfo().runId;
@@ -55,7 +53,7 @@ export async function nestedProbe(taskId: string, mode: Mode) {
       return { kind: 'unknown', code: 'fixture-unresolved' };
     }
   }
-  const definition = (child: boolean) => ({ manifest: manifest(child), instructions: child ? 'Research only.' : 'Write.' });
+  const definition = (child: boolean) => ({ ...executionDefinition(child), instructions: child ? 'Research only.' : 'Write.' });
   const admitted = (child: boolean, turnId: string) => ({
     taskId, runId, turnId, mission: child ? 'Find the lamp.' : 'Write the passage.',
     userInput: child ? 'Find the color.' : 'PARENT_PRIVATE_FIXTURE',

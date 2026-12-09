@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   checkCombinedAffordability,
   discoverMonetaryPolicy,
+  findUsageLane,
   openOperation,
   type FinanceLock,
   type RuleProposal,
@@ -9,11 +10,7 @@ import {
 import type { Tx } from '@offscreen/db';
 import type { WriterPurpose } from '../writing/policy.js';
 import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
-import {
-  buildAdmission,
-  findUsageLane,
-  storyPlayTrustedContext,
-} from '../writing/usage.js';
+import { buildAdmission, storyPlayTrustedContext } from '../writing/usage.js';
 import { fundingRefusalCode, refuse } from './refusals.js';
 
 const ATTEMPT_DEADLINE_HOURS = 24;

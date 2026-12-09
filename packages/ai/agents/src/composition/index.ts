@@ -1,17 +1,11 @@
-export { assembleAgent } from './assemble.js';
+export { composeAgent, describeTool } from './compose.js';
 export type {
-  AdmittedTask,
   AgentBindings,
-  AgentDefinition,
-  AssembleInput,
-  AssembleResult,
-  AssemblyRefusal,
-  Contribution,
-  SkillContribution,
-  ToolContribution,
-} from './assemble.js';
-export { resolveBindings } from './bindings.js';
-export type { ResolveRefusal, ResolveResult } from './bindings.js';
+  ComposeInput,
+  CompositionRefusal,
+  CompositionResult,
+  VersionedTool,
+} from './compose.js';
 export {
   bindLocalTool,
   createLocalToolInvoker,
