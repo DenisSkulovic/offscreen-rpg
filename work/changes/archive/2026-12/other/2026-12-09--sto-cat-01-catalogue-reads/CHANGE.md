@@ -3,7 +3,7 @@
 **State:** Done at source scope (2026-12-09). Accepted ([review 01](review-pass-01.md)), M01 and L01 applied.
 **Kind:** implementation, compact direct route.
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-LIFE-01 and simplify catalogue reads", part B). The owner approved the catalogue snapshot cutoff on 2026-12-09; it is recorded in the [package requirements](../../../../../../packages/domain/storyteller/README.md#invariants) ("Catalogue snapshot"). Carries STO-LIFE-01 review M01 (`reads.ts` size) and L01 (history cursor hardening).
-**Integration:** `main`, standalone squash, from `53090524f`, refreshed with `49f07e317` before join. Branch `change/sto-cat-01-catalogue-reads`, worktree `../offscreen-rpg-sto-cat-01`.
+**Integration:** `main`, standalone squash, from `53090524f`, refreshed with `49f07e317` and `3a7b49f53` before join. **Landed SHA:** `40b56d87a4a21f8729fe33415fd043ef8a8cbd28`. Branch `change/sto-cat-01-catalogue-reads`, worktree `../offscreen-rpg-sto-cat-01`.
 
 ## Outcome
 
