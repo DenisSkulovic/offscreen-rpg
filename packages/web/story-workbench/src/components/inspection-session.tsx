@@ -151,6 +151,14 @@ export function InspectionSession({
       {documentsElement &&
         createPortal(
           <DocumentPanel
+            manifest={
+              manifest.isError
+                ? 'failed'
+                : manifest.isPending
+                  ? 'loading'
+                  : 'ready'
+            }
+            onRetryManifest={() => void manifest.refetch()}
             sequence={workbench?.selected?.publicationSequence ?? null}
             hasPublication={!!publicationId}
             pages={changePages}

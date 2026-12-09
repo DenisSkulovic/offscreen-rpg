@@ -513,7 +513,18 @@ test('more than 100 pinned skills show the first 100 and say so', async () => {
     manifest.kind === 'ok' &&
     manifest.workbench.context.state === 'available'
   ) {
-    assert.equal(manifest.workbench.context.skills.length, 100);
+    // The first 100 by skill version id, not just any 100.
+    const truth = await observer.query(
+      `select s.id from storyteller_profile_revision_skill l
+         join skill_version s on s.id = l.skill_version_id
+        where l.profile_revision_id = $1 order by s.id limit 100`,
+      [pin.revisionId],
+    );
+    assert.equal(truth.rows.length, 100);
+    assert.deepEqual(
+      manifest.workbench.context.skills.map((skill) => skill.skillVersionId),
+      truth.rows.map((row) => row.id),
+    );
     assert.equal(manifest.workbench.context.skillsTruncated, true);
   } else {
     assert.fail('context unavailable');
