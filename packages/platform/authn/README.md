@@ -12,9 +12,9 @@ Establish who a request is: a stable local user identity behind a verified, data
 
 ### Required behavior
 
-**Sign-in.** A person signs in with GitHub through Better Auth's native OAuth flow (state, PKCE and callback handling stay native). The first sign-in creates one local user and its GitHub account association; later sign-ins with the same GitHub identity reach the same user. A failed or abandoned sign-in creates no session.
+**Sign-in.** A person signs in with GitHub through Better Auth's native OAuth flow; state, PKCE and callback handling stay native. The first sign-in provisions one local user together with its GitHub account association, atomically, and then issues a session (provisioning atomicity not built: [known gaps](#known-gaps)). If session issuance fails after provisioning, the provisioned identity remains and a later sign-in reaches the same user. Later sign-ins with the same GitHub identity always reach the same user. Failed or uncertain provisioning never produces authenticated success. A sign-in the client abandons, or whose response is lost, may still have committed a session; nothing here promises otherwise.
 
-**Session read.** `resolveSession(auth, headers)` reads the session from the database on every call, with no cookie cache and no refresh, and returns exactly one of:
+**Session read.** Every read verifies the session against the database, with no cookie cache and no renewal, and has exactly one of three outcomes:
 
 - `authenticated`: the verified local user id as the actor, and the browser-safe projection;
 - `unauthenticated`: no session, or a missing, expired, revoked or forged one;
@@ -22,42 +22,46 @@ Establish who a request is: a stable local user identity behind a verified, data
 
 Any other failure propagates, so the host answers a sanitized error. The host maps these to 401, 503 and 500 before any operation runs ([HTTP contract](../../../docs/technical/platform/http-api-and-client-contracts.md#authenticated-actor-scope)).
 
-**Sign-out.** Sign-out revokes the current session in the database before the browser is told it succeeded. A failed revocation is a retryable failure and leaves the cookie in place (not built: [known gaps](#known-gaps)).
+**Sign-out.** Sign-out reports success only after the current session's revocation is confirmed, or the session is confirmed absent. On a failed or uncertain revocation it withholds success and does not clear the browser credential, so the player can retry. It does not promise that the session row survived an ambiguous deletion (not built: [known gaps](#known-gaps)).
 
-**Browser-safe projection.** `currentUserSchema` (`@offscreen/authn/schemas`) is exactly `{ id, name, email, ownerTag }`, strict. It carries no session id, token, cookie, provider token or secret.
+**Browser-safe projection.** The projection given to browsers is exactly the user id, display name, email and the session incarnation tag, strictly validated. It carries no session id, session token, cookie, provider token or secret.
 
-**Session incarnation tag.** `ownerTag` correlates browser state with one session: it is stable for the life of that session and changes after a new sign-in. `checkOwnerTag(values, expected)` classifies a caller's values as `missing`, `malformed` (more than one value, or not the tag format), `changed` or `ok`. The HTTP use of the tag (428, 400, 409) is owned by the [HTTP contract](../../../docs/technical/platform/http-api-and-client-contracts.md#session-incarnation), and the browser's fencing by `@offscreen/authn-web`.
+**Session incarnation tag.** The package derives, from the verified session, an opaque tag that correlates browser state with one session, and classifies a caller-supplied tag as missing, malformed, changed or matching. The tag's properties are owned by [identity and access](../../../docs/technical/platform/identities-and-access.md#session-incarnation-tag), its HTTP use and the browser fencing by the [HTTP contract](../../../docs/technical/platform/http-api-and-client-contracts.md#session-incarnation).
 
 **Admin identity reads.** For the Admin package only, after Admin has authorized the caller:
 
-- `readAdminAccounts(db, userIds)` and `readAdminAccount(db, userId)` return `{ userId, name, createdAt }` for exactly the requested ids. Unknown ids are omitted, and an empty list runs no query.
-- `findLocalAdminUserIdByEmail(db, email)` returns the id of the one user with exactly that email, for the offline local setup command (`infra/development/admin-setup.mjs`). It returns nothing when no user, or more than one, matches.
+- account summaries (id, display name, creation time) for exactly the requested user ids; unknown ids are omitted, and an empty request reads nothing;
+- for the offline local setup command only, the id of the one user with exactly a given email, and nothing when no user or more than one matches.
 
-**Configuration.** `readAuthConfig(env)` requires a canonical origin (HTTPS, or HTTP on loopback only), a secret of at least 32 characters and the GitHub client credentials. It refuses an invalid value by naming the field, never echoing its value. An optional cookie prefix is one DNS label, so two local origins cannot share a cookie.
+**Configuration.** Startup requires a canonical origin (HTTPS, or HTTP on loopback only), a secret of at least 32 characters and the GitHub client credentials. An invalid value is refused by naming the field, never echoing its value. An optional cookie prefix keeps two local origins from sharing a cookie.
 
-**Schema ownership.** `@offscreen/authn/db` declares the five Better Auth tables and their relations, generated by the Better Auth CLI. It is the only schema source for `tools/db-migrations`. Better Auth issues every query on them, except the Admin identity reads above.
+**Schema ownership.** The package declares the Better Auth tables and relations, generated by the Better Auth CLI, and is the only schema source for `tools/db-migrations`. Better Auth issues every query on them, except the Admin identity reads above.
 
 ### Invariants
 
-- **Stable identity.** The local user id never changes and does not depend on email or display name. One provider identity is associated with at most one user (`account_provider_identity_unique`), including under concurrent first sign-ins.
-- **Atomic provisioning.** Creating a user, its account association and its first session succeeds or fails as a whole (not built: [known gaps](#known-gaps)).
+- **Stable identity.** The local user id never changes and does not depend on email or display name. One provider identity maps to at most one local user, including under concurrent first sign-ins.
+- **Atomic provisioning.** A local user and its provider account association are created together or not at all (not built: [known gaps](#known-gaps)). Session issuance is a separate step after it.
 - **No caller authority.** Only the verified session establishes the actor. A browser cache, a client-supplied id, an owner tag or any request field never does. The owner tag is correlation metadata, not a credential.
 - **Authoritative expiry and revocation.** An expired or revoked session cannot authenticate at any API replica.
 - **Fail closed.** Authentication never succeeds on an error. An unavailable store is distinguished from an invalid credential.
-- **Restricted OAuth.** The GitHub scopes are fixed by configuration. A caller cannot widen them or add provider parameters (not built: [known gaps](#known-gaps)). Account linking is off, so a matching email never joins two identities. OAuth tokens are stored encrypted.
-- **Browser credential handling.** The session token is an HttpOnly cookie, secure on HTTPS origins, never readable by script, in a URL or in a response body. Cookie-authenticated mutations need a trusted origin.
-- **Minimized exposure.** No credential, token, raw session id, secret or raw SDK error reaches a browser payload, URL or log. The SDK's own logger is disabled, but its unexpected-error path still prints to the console (not built: [known gaps](#known-gaps)). The owner tag is derived by HMAC from a key derived from the secret, so it reveals neither the session id nor the secret.
-- **One SDK copy.** A server host imports Better Auth only through this package, so `resolveSession` recognizes the SDK's own errors.
+- **Restricted OAuth.** The GitHub scopes and authorization parameters are fixed by configuration; a caller cannot widen or add to them (not built: [known gaps](#known-gaps)). Account linking is off, so a matching email never joins two identities. Provider tokens are stored encrypted.
+- **Browser credential handling.** The session token is an HttpOnly cookie, secure on HTTPS origins, never readable by script and never in a URL or response body. Cookie-authenticated mutations need a trusted origin.
+- **Minimized exposure, end to end.** No application credential (session token, cookie, raw session id, provider token or secret) and no raw SDK error reaches a browser payload, a URL, or any log or telemetry on the request path. The transient OAuth protocol parameters (authorization `code` and `state`) travel in the provider redirect URLs as the native protocol requires; they are single-use and are not recorded by the application. The owner tag reveals neither the session id nor the secret. Open: the SDK's unexpected-error console output, and proof for the paths outside the API ([known gaps](#known-gaps)).
+- **SDK error recognition.** The host recognizes the SDK's own errors, so a store outage is reported as unavailable rather than as an unknown failure.
 - **Safe shutdown.** Every auth operation can be awaited by its host, so no session read or OAuth callback runs after the database closes. The API owns the draining.
 - **Workers never authenticate.** Workers hold no auth instance and never accept a session.
 
 ### Bounds
 
-- **Limit:** a session lives at most its configured lifetime and is never renewed by the API. **Policy:** 7 days, fixed.
-- **Limit:** native rate limiting of the auth routes, stored in the database so it holds across replicas. **Policy:** 60 requests per 60 s.
-- **Limit:** provider calls during a callback settle within a deadline (not built: [known gaps](#known-gaps)). No value is selected for the current SDK version.
+- **Limit:** a session lives at most its configured lifetime and is never renewed. **Policy:** 7 days, fixed.
+- **Limit:** native rate limiting of the auth routes per client address and path, stored in the database so it holds across replicas. **Policy:** 60 requests per 60 s by default (configured), and 3 per 10 s for sign-in (the SDK's native special rule, present in the installed 1.7.5 limiter and not overridden).
+- **Limit:** each provider call during sign-in settles within a deadline. **Policy:** 5 s per provider call, retained from AUTHN-D01 until an equivalent native mechanism is established (not built: [known gaps](#known-gaps)).
 
-Selected policies: GitHub is the only sign-in method; there is no email, password or anonymous access; account linking is disabled.
+Selected policies:
+
+- GitHub is the only sign-in method; there is no email, password or anonymous access. Account linking is disabled.
+- **Exposure:** private development and lab only. There, the first sign-in of a GitHub identity allowed to reach the deployment provisions a local user.
+- **Registration:** opening public registration, or exposing the product publicly, is a separate owner decision that this package does not imply. If registration is closed, the native `disableSignUp` does it, without an invitation system.
 
 ### Not required
 
@@ -91,18 +95,27 @@ Selected policies: GitHub is the only sign-in method; there is no email, passwor
 | `@offscreen/authn/schemas` | `currentUserSchema`, `CurrentUser` | API, the `apps/web` server session read, `@offscreen/authn-web` |
 | `@offscreen/authn/db` | The five tables and relations | `tools/db-migrations` |
 
+How the guarantees are met today:
+
+- `resolveSession(auth, headers)` calls the native `getSession` with `disableCookieCache` and `disableRefresh`, and maps the SDK's `FAILED_TO_GET_SESSION` error to `unavailable`. The SDK error is recognized because a server host imports Better Auth only through this package, so there is one SDK copy.
+- `ownerTag = "v1.player." + hex(HMAC-SHA-256(key, "v1|player|" + userId + "|" + sessionId))`, with the key derived from `BETTER_AUTH_SECRET` by HKDF (`src/owner-tag.ts`). `checkOwnerTag(values, expected)` returns `missing`, `malformed`, `changed` or `ok`.
+- Provider-identity uniqueness is the generated `account_provider_identity_unique` index on `(providerId, accountId)`. `@offscreen/authn/db` declares five tables.
+- `readAdminAccounts(db, userIds)` and `readAdminAccount(db, userId)` return `{ userId, name, createdAt }`. `findLocalAdminUserIdByEmail(db, email)` serves `infra/development/admin-setup.mjs`.
+
 The API mounts exactly three native operations: `POST /api/auth/sign-in/social`, `GET /api/auth/callback/github` and `POST /api/auth/sign-out`. The browser client in `@offscreen/authn-web` is a separate runtime and keeps its own `better-auth` dependency.
 
 ## Known gaps
 
 Selected corrections not yet in source. Their proof is tracked in the [foundation closure obligations](../../../docs/technical/platform/verification-programmes.md#foundation-batch-closure-obligations-2026-12-04).
 
-- **Transactions.** `authOptions` does not pass `transaction: true` to `drizzleAdapter`, so first sign-in provisioning is not atomic.
-- **Sign-out.** The installed native `/sign-out` (1.7.5) catches session read and delete failures and still clears the cookie and answers success, so a failed revocation is reported as a successful sign-out.
+- **Transactions.** `authOptions` does not pass `transaction: true` to `drizzleAdapter`, so first sign-in provisioning is not atomic. The Drizzle transaction prerequisite is already on main (`patches/drizzle-orm@0.45.2.patch`), and the installed Authn adapter resolves the patched copy.
+- **Sign-out.** The installed native `/sign-out` (1.7.5, and 1.7.30 by planner inspection) catches session read and delete failures, clears the cookie and answers success.
 - **Caller-chosen OAuth parameters.** The installed `/sign-in/social` accepts `scopes` and `additionalParams` from the request body and appends them to the GitHub authorization request. No hook refuses them.
-- **Provider deadline.** The installed GitHub provider calls (token, user, emails) have no deadline.
+- **Provider deadline.** The three installed GitHub provider calls (token, user, emails) have no deadline.
 - **SDK error output.** Unexpected errors reach Better Call's `console.error("# SERVER_ERROR: ", error)`. `onAPIError.throw` is not set.
-- **SDK version.** Better Auth is pinned at 1.7.5 (the `pnpm-workspace.yaml` catalog, with the adapter and CLI pinned beside it). The historical selection was 1.7.29; it has not been rechecked against current releases.
+- **Telemetry.** The installed SDK sends no telemetry unless configured, but the environment variable `BETTER_AUTH_TELEMETRY=true` enables it whatever the configuration says.
+- **Paths outside the API.** API request logs and spans never record URLs, so the event-stream `?owner=` tag and the OAuth callback parameters do not reach API telemetry. Whether Next rewrites, the ingress or other telemetry record them is unproved; that proof belongs to the infrastructure owner.
+- **SDK version.** Better Auth, its adapter and CLI are pinned at 1.7.5. The planner selected 1.7.30 for the corrective Change.
 
 ```bash
 pnpm --filter @offscreen/authn build

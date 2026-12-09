@@ -1,6 +1,6 @@
 # AUTHN-REQ-01 | Authn requirements consolidation
 
-**State:** documentation candidate, awaiting ChatGPT review; not joined.
+**State:** corrected documentation candidate after focused review (REVISE), awaiting focused confirmation; not joined.
 **Kind:** documentation and investigation. No source, dependency, migration or control change.
 **Authority:** the requirements-first assignment (ChatGPT planner, 2026-12-09). Historical input: the archived AUTHN-D01 dossier (last present at `5cd5118b5~1`, `work/designs/archive/authn/`), its terminal disposition, and the [foundation closure obligations](../../../../docs/technical/platform/verification-programmes.md#foundation-batch-closure-obligations-2026-12-04).
 **Integration:** `main`, from `cb095cf35`. Branch `change/authn-req-01-requirements`.
@@ -60,18 +60,59 @@ Authn's contract lives in one requirement set in the [package README](../../../.
 - `docs/technical/platform/verification-programmes.md`: the AuthN source-correction obligation names the confirmed sign-out and OAuth-parameter defects.
 - W6-08 `CHANGE.md` and `TASKS.md`: anchor fragments follow the renamed headings, and nothing else changes.
 
-## Decisions for the planner
+## Review
 
-1. **Sign-out.**
-   - Build the selected strict before-hook on `/sign-out`: a private `getSession`, then `revokeSession` with the server-resolved token, requiring confirmed revocation or absence.
-   - Or first establish whether a current Better Auth release fixes `signOut`.
-   - The 1.7.29 source inspected on 2026-12-03 was still affected.
-2. **OAuth request parameters.** Refuse `scopes`, `additionalParams`, `loginHint`, `idToken` and `additionalData` on `/sign-in/social`, in a native before-hook or by a strict body at the API mount. The historical 400 receipt came from the design's hook, not from the SDK.
-3. **Provider deadline.** Choose between an upgrade, if a release adds native deadlines, and the historically selected 5 s `AbortSignal` patch to the installed GitHub provider. Patching a dependency needs explicit approval.
-4. **Upgrade target.** 1.7.29 was the latest on 2026-12-03 and must be rechecked. An upgrade moves `better-auth`, `@better-auth/drizzle-adapter` and the `auth` CLI together. It may change generated tables, so it needs a migration review.
-5. **Transaction dependency.** AUTHN-D01 recorded DB-D01's Drizzle transaction correction as a prerequisite for `transaction: true`. Confirm that it holds on the current `@offscreen/db` before enabling the setting.
-6. **Event-stream URL outside the API.** Whether Next rewrites or the ingress log query strings is not established here. The infrastructure owner should confirm whether `?owner=` reaches those logs.
-7. **Not verified at 1.7.5:** the SDK's special sign-in rate limit (3 per 10 s) and its telemetry default. The README states only the configured 60 per 60 s.
+**Focused review (ChatGPT), 2026-12-09: REVISE** of `5b5a11e65e9e4d885d77de2cfc643bf9905e782c` against main `cb095cf359141744449c1108365df05ad4f7f2e2`. "The requirements consolidation is substantially sound." Corrections applied in one pass:
+
+| Finding               | Correction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| H01 Atomicity         | User and provider-account provisioning is atomic; session issuance follows it. A provisioned identity may outlive a failed session issuance, and a later sign-in recovers it. Failed or uncertain provisioning never yields authenticated success. No promise is made about abandoned sign-ins or lost responses.                                                                                                                                                                                                                             |
+| M01 Provider deadline | Restored the selected 5 s per-provider-call policy until an equivalent native mechanism is established.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| M02 Privacy           | Exposure is now required end to end. Application credentials are distinguished from the transient OAuth `code` and `state` parameters. The API's URL exclusion is stated as proven; proof for Next, the ingress and other telemetry is moved to the infrastructure owner.                                                                                                                                                                                                                                                                     |
+| M03 Classification    | Signatures, the table count, the one-SDK-copy mechanism and the tag derivation moved to the README's source notes; their guarantees stay as requirements. Cardinality is now "one provider identity maps to at most one local user". Sign-out withholds success and keeps the credential on failure or uncertainty, with no promise that the row survived. Rate limits are 60/60 s configured and 3/10 s native for sign-in, standing confirmed in the installed limiter. Private development exposure is separated from public registration. |
+| M04 HTTP contract     | Removed the route inventory and the obsolete "no story, play, library or developer route" statement; the inventory is the API README's. Stated the header rule with the explicit SSE exception. Tag properties (cross-replica stability, rotation) are owned by identity and access; fencing and no automatic replay by the HTTP contract; the README points to both.                                                                                                                                                                         |
+
+## Planner decisions for AUTHN-SAFE-01
+
+Recorded from the review. ChatGPT verified Better Auth, its Drizzle adapter and CLI 1.7.30 (published 2026-12-07) and inspected its tagged source.
+
+- **Target:** move directly to 1.7.30, aligning server, browser, adapter and CLI.
+- **SDK mechanisms, all native:**
+  - native `transaction: true`;
+  - a `hooks.before` restricting OAuth parameters and enforcing redirect-header safety;
+  - native session lookup and `revokeSession`, which reads back the deletion, before the normal native sign-out;
+  - `disableSessionRefresh` for the fixed seven days.
+- **Error handling:** `onAPIError.throw`, together with a demonstrated sanitized host error boundary.
+- **Telemetry:** verified and disabled through supported configuration.
+- **Provider deadline:** actual 5 s settlement per provider call. A minimal exact-version dependency patch is the preferred fallback; patch authorization is still pending.
+- **Excluded:** a global `fetch` patch, a custom OAuth provider, an authentication framework and a second session store.
+- **Database prerequisite:** already on main (`patches/drizzle-orm@0.45.2.patch`, `patchedDependencies`, `packages/foundation/db/test/unit/native-transaction.test.ts`). No new database correction.
+
+## AUTHN-SAFE-01 preparation (read-only)
+
+These facts come from public registry metadata (`npm view`) and the installed tree. Nothing was installed or changed.
+
+- **Patched Drizzle.** The installed Authn adapter and `@offscreen/db` both resolve `drizzle-orm@0.45.2_patch_hash=134537ae…`. The `@better-auth/drizzle-adapter` 1.7.30 peer range is `drizzle-orm ^0.45.2 || >=1.0.0-rc.1 <2.0.0`, so the patched copy stays eligible. The patch is keyed to the exact version, so it carries over only while Drizzle stays at 0.45.2.
+- **Zod.**
+  - `better-auth`, `@better-auth/core` and `auth` 1.7.30 require `zod ^4.6.6`, while Authn and nine other workspace packages pin `zod` 4.6.5.
+  - Unless Authn's pin moves to 4.6.6 or later, the SDK resolves its own Zod copy; the lockfile already holds 4.6.7.
+  - The one-SDK-copy invariant needs a single `better-call` resolution, since 1.4.0 already resolves twice, once per Zod version. AUTHN-SAFE-01 should verify this.
+- **Better Call.** `better-auth` 1.7.30 pins `better-call` 1.4.6, and `@better-auth/core` takes `~1.4.5`. Today's copy is 1.4.0.
+- **Telemetry.**
+  - 1.7.30 still depends on `@better-auth/telemetry`.
+  - At 1.7.5, telemetry is off unless enabled, but `BETTER_AUTH_TELEMETRY=true` in the environment enables it even when the configuration says `enabled: false` (it is an OR).
+  - Recheck this at 1.7.30. Configuration alone may not be enough.
+- **Schema compatibility:** NOT RUN. It needs the 1.7.30 CLI in a worktree: generate with `schema:generate` and diff against `src/db/tables.ts` and `0000_initial.sql`.
+- **Lockfile ownership:**
+  - No open Change on main owns `pnpm-lock.yaml` or `pnpm-workspace.yaml`. The remote branches whose lockfile still differs from their merge base are all joined or archived.
+  - The open DEV-05A and DEV-05B branches touch only `tsconfig.json`.
+  - The one unpublished local branch that changes the lockfile is `change/repo-tools-cleanup` (2026-12-08). Its standing is unknown, and its owner should confirm whether it is still live.
+
+## Remaining open
+
+- **Provider-deadline patch:** authorization is pending, owned by the planner or owner.
+- **Paths outside the API:** proof that the event-stream URL and the OAuth callback URL are not recorded outside the API, owned by infrastructure.
+- **Exposure decisions:** public registration and public exposure, owned by the owner.
 
 ## Mechanism assessment
 
@@ -99,13 +140,16 @@ Authn's contract lives in one requirement set in the [package README](../../../.
 
 **Missing required mechanisms:** strict sign-out, OAuth parameter refusal, the provider deadline and atomic provisioning, all listed in the README known gaps.
 
-**Recommended next Change: AUTHN-SAFE-01.**
+**Recommended next Change: AUTHN-SAFE-01**, on Better Auth 1.7.30 as the planner decided above.
 
-- Scope: one file, `src/auth.ts`, applying the configuration and the two before-hooks above on 1.7.5, with provider-free proof in `tools/api-integration`:
-  - failed revocation answers 503 and keeps the session;
-  - extra scopes are refused before any provider traffic;
-  - a first-login rollback leaves no partial user;
-  - an unexpected error produces no console output.
-- Precede it with a short release check of current Better Auth (decisions 1, 3 and 4). If a release fixes sign-out and deadlines, fold the upgrade into the same Change instead.
-- The provider-deadline patch stays out unless the planner approves a dependency patch.
-- Expected size: about 40–60 source lines and about 120 test lines.
+- **Scope:**
+  - the 1.7.30 alignment, across the catalog, the adapter and CLI pins and the matching Zod;
+  - a schema-generation diff;
+  - `src/auth.ts` configuration and hooks.
+- **Proof:** provider-free, in `tools/api-integration`:
+  - a failed or uncertain revocation withholds success and keeps the cookie;
+  - extra scopes and parameters are refused before any provider traffic;
+  - a failure during provisioning leaves no partial user;
+  - an unexpected error prints nothing to the console;
+  - telemetry stays off.
+- **Provider deadline:** waits on patch authorization.
