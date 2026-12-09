@@ -115,6 +115,8 @@ Temporary coexistence needs a concrete obligation (a live consumer, a data migra
 
 **Quality controls are owner-controlled:** `eslint.quality.config.mjs`, the allowances in `eslint-suppressions.json`, `knip.json`, `scripts/repo-tools/check-structure.mjs`, the `check:structure` script, how `pnpm-lock.yaml` resolves ESLint, Knip and typescript-eslint, `.githooks/pre-push` and `.github/workflows/structure.yml`. Other dependency edits are not controls. This keeps the gate's own tools from changing silently; it is not a supply-chain guarantee. Only a tooling or harness Change whose commission covers the controls changes them, bound to its reviewed revision at the join ([Git lifecycle](git-lifecycle.md#structure-gate-at-the-join)).
 
+A Change to the gate or its controls also runs `node --test scripts/repo-tools/check-structure.test.mjs`, the small witness for control authority; product Changes do not.
+
 **Do not game it.** Never edit a control to pass, split a cohesive file, hide logic or delete a needed test to satisfy a number. A Knip finding is a lead, not permission to delete: check consumers, runtime discovery, intended library interfaces and protected capabilities first. Meeting the numbers does not make a design good.
 
 **Size budgets.** Handwritten production modules aim for at most 300 lines and functions for 60 substantive lines; the gate enforces 300/60 mechanically, and anything above 500/100 needs a strong source-specific reason and a look at a simpler shape before it grows further.
