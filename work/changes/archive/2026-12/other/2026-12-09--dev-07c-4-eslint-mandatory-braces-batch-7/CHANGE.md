@@ -1,6 +1,6 @@
 # DEV-07C-4 batch 7 | ESLint mandatory braces (tools + enforcement)
 
-Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces-batch-7`. **Done at source scope.** Candidate `dd0c1f023650d9a7bd310c0dfd7fad70769a1e2b` independently accepted by ChatGPT on 2026-12-09. Change-branch receipt `14dac208b4d100fa79c3fa5991b347b465a8ee89`. Joined `main` at `TBD_ARCHIVE_JOIN`. Base `main` after batch 6 index reconcile (`5f5b90a11`). Build joined at `73457cbe2` (cherry-pick of `dd0c1f023`; preserved concurrent `main` source).
+Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces-batch-7`. **Done at source scope.** Candidate `dd0c1f023650d9a7bd310c0dfd7fad70769a1e2b` independently accepted by ChatGPT on 2026-12-09. Change-branch receipt `14dac208b4d100fa79c3fa5991b347b465a8ee89`. Joined `main` at `966f4d04532c502d642016ae8f6dc8a8fd3780ab`. Base `main` after batch 6 index reconcile (`5f5b90a11`). Build joined at `73457cbe2` (cherry-pick of `dd0c1f023`; preserved concurrent `main` source).
 
 ## Outcome
 
