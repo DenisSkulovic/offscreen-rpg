@@ -1,6 +1,6 @@
 # DEV-07E-02C3 | Story Play nonblocking preview and read settlement safety
 
-**State: Done at source scope (2026-12-09).** Accepted candidate `a8fa5eec8` (L01-corrected after review of `b86dbbe95`; implementation `43ac7037b`). Squash-joined to `main` at `547f170dfac9a2b0ca3b150e7e6029a750ee3989`. Compact direct Change. Final batch of DEV-07E-02C Story Play typed-rule corrections from the DEV-07E-01 inventory. No Design, packet-readiness review or task DAG.
+**State: Done at source scope (2026-12-09).** Accepted candidate `a8fa5eec8` (L01-corrected after review of `b86dbbe95`; implementation `43ac7037b`). Squash-joined to `main` at `a4f4215389618225c2e024f6406a2ff65910eaa2`. Compact direct Change. Final batch of DEV-07E-02C Story Play typed-rule corrections from the DEV-07E-01 inventory. No Design, packet-readiness review or task DAG.
 
 ## Authority
 
@@ -43,15 +43,16 @@ ChatGPT focused independent diff review 2026-12-09: **ACCEPT WITH MINOR CORRECTI
 
 ## Proof
 
-| Check                                                                                                     | Result                                                                 |
-| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `pnpm --filter @offscreen/story-play^... build` (workspace prerequisites)                                 | PASS                                                                   |
-| `pnpm --filter @offscreen/story-play typecheck`                                                           | PASS                                                                   |
-| Initial candidate `build/test/unit/execution-activities.test.js` + `working-tools.test.js` (**59** tests) | PASS (pre-OBS-03 joined tree on branch base)                           |
-| Rebasing candidate — same files (**74** tests: **50** + **24**)                                           | PASS (OBS-03 step-facts / activity witnesses retained)                 |
-| Prettier on changed production and test paths and CHANGE                                                  | PASS                                                                   |
-| Maintained `eslint.config.mjs` on changed production and test paths                                       | PASS                                                                   |
-| DEV-07E-01 `eslint.qualify-selected.config.mjs` on two production files                                   | **0** findings (five selected typed rules); no parser/project failures |
+| Check                                                                                                                      | Result                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm --filter @offscreen/story-play^... build` (workspace prerequisites)                                                  | PASS                                                                   |
+| `pnpm --filter @offscreen/story-play typecheck`                                                                            | PASS                                                                   |
+| Initial candidate `build/test/unit/execution-activities.test.js` + `working-tools.test.js` (**59** tests)                  | PASS (pre-OBS-03 joined tree on branch base)                           |
+| Rebasing candidate — same files (**74** tests: **50** + **24**)                                                            | PASS (OBS-03 step-facts / activity witnesses retained)                 |
+| Prettier on changed production and test paths and CHANGE                                                                   | PASS                                                                   |
+| Maintained `eslint.config.mjs` on changed production and test paths                                                        | PASS                                                                   |
+| DEV-07E-01 `eslint.qualify-selected.config.mjs` on two production files                                                    | **0** findings (five selected typed rules); no parser/project failures |
+| Joined-tree — typecheck, execution-activities **50** + working-tools **24** (**74**), five-rule eslint on production files | PASS                                                                   |
 
 **Regression witnesses added**
 
