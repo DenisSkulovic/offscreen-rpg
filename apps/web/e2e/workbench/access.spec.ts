@@ -354,7 +354,10 @@ test('@narrow at 320 px each panel is usable and the page still scrolls', async 
         document.documentElement.clientWidth,
     );
 
+  // Short enough that even the nearly empty documents panel leaves something to scroll.
+  await page.setViewportSize({ width: 320, height: 400 });
   for (const name of ['Agent execution', 'Documents'] as const) {
+    await page.evaluate(() => window.scrollTo(0, 0));
     await openPanel(page, name);
     await expect(toggle(page, 'Documents')).toBeInViewport({ ratio: 1 });
     await expect(toggle(page, 'Agent execution')).toBeInViewport({ ratio: 1 });
@@ -362,8 +365,14 @@ test('@narrow at 320 px each panel is usable and the page still scrolls', async 
     await expect(page.getByRole('separator')).toHaveCount(0);
     expect(await overflow(), name).toBeLessThanOrEqual(0);
 
-    // A wheel over the panel scrolls the page, down to the last choice and back.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    // A wheel over the panel scrolls the page, and the last choice can be reached.
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollHeight -
+          document.documentElement.clientHeight,
+      ),
+    ).toBeGreaterThan(0);
     await panel(page, name).hover({ position: { x: 20, y: 20 } });
     await page.mouse.wheel(0, 400);
     await expect
@@ -371,7 +380,6 @@ test('@narrow at 320 px each panel is usable and the page still scrolls', async 
       .toBeGreaterThan(0);
     await choices.last().scrollIntoViewIfNeeded();
     await expect(choices.last()).toBeInViewport({ ratio: 1 });
-    await page.evaluate(() => window.scrollTo(0, 0));
   }
 });
 
