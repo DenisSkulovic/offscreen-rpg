@@ -64,12 +64,7 @@ function policyFor(clock, overrides = {}) {
     maxPhysicalOrdinals: 3,
     quantityCeiling: 100,
     quantityPerAttempt: 10,
-    backoffBaseMs: 100,
-    backoffMaxMs: 1_000,
-    maxRetryAfterMs: 60_000,
     cleanupMs: 2_000,
-    maxPreviewCount: 10,
-    maxPreviewBytes: 1_024,
     ...overrides,
   };
 }

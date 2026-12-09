@@ -411,12 +411,7 @@ export async function generateStep(
         maxPhysicalOrdinals: WRITER_EXECUTION.maxStepTries,
         quantityCeiling: Number.MAX_SAFE_INTEGER,
         quantityPerAttempt: 1,
-        backoffBaseMs: 1,
-        backoffMaxMs: 1,
-        maxRetryAfterMs: 1,
         cleanupMs: 10_000,
-        maxPreviewCount: 1,
-        maxPreviewBytes: 1,
       },
     }),
     reserveAttempt: () =>

@@ -54,6 +54,13 @@ export type StepInvokerConfig = {
   readonly caps: StreamGuardCaps;
   /** Bounded wait for the source cancellation acknowledgement after a stop. Default 2000. */
   readonly cleanupMs?: number;
+  /** Native SDK stream stall bounds in ms (`timeout.firstChunkMs` / `timeout.chunkMs`); unset means no stall bound. */
+  readonly timeout?: StepTimeout;
+};
+/** The SDK's own streaming timeouts; the overall deadline stays with the lane's abort signal. */
+export type StepTimeout = {
+  readonly firstChunkMs?: number;
+  readonly chunkMs?: number;
 };
 export type StepContext = {
   /** Synchronous permit port: the exact request bytes; `false` sends nothing. */
@@ -99,40 +106,54 @@ export function nativeFailure(error: unknown): StepResultMapped {
   };
 }
 
-/** Reports the first non-empty `response-metadata` id without touching or delaying the stream. */
+/**
+ * Reports the first non-empty `response-metadata` id without touching or delaying the stream. The wrapper forwards
+ * `cancel` to the source reader, so the guard's cancel acknowledgement is the source's, not a pipe's.
+ */
 function effectIdPeek(
   onEffectId: StepContext['onEffectId'],
 ): LanguageModelV4Middleware {
   let reported = false;
+  const report = (part: LanguageModelV4StreamPart): void => {
+    if (
+      reported ||
+      part.type !== 'response-metadata' ||
+      typeof part.id !== 'string' ||
+      part.id === ''
+    ) {
+      return;
+    }
+    reported = true;
+    const id = part.id;
+    queueMicrotask(() => {
+      try {
+        void Promise.resolve(onEffectId(id)).catch(() => undefined);
+      } catch {
+        // the effect-id port never reaches the consumer path
+      }
+    });
+  };
   return {
     specificationVersion: 'v4',
     async wrapStream({ doStream }) {
       const result = await doStream();
-      const peek = new TransformStream<
-        LanguageModelV4StreamPart,
-        LanguageModelV4StreamPart
-      >({
-        transform(part, controller) {
-          if (
-            !reported &&
-            part.type === 'response-metadata' &&
-            typeof part.id === 'string' &&
-            part.id !== ''
-          ) {
-            reported = true;
-            const id = part.id;
-            queueMicrotask(() => {
-              try {
-                void Promise.resolve(onEffectId(id)).catch(() => undefined);
-              } catch {
-                // the effect-id port never reaches the consumer path
-              }
-            });
-          }
-          controller.enqueue(part);
+      const source = result.stream.getReader();
+      const stream = new ReadableStream<LanguageModelV4StreamPart>(
+        {
+          async pull(controller) {
+            const next = await source.read();
+            if (next.done) {
+              controller.close();
+              return;
+            }
+            report(next.value);
+            controller.enqueue(next.value);
+          },
+          cancel: (reason) => source.cancel(reason),
         },
-      });
-      return { ...result, stream: result.stream.pipeThrough(peek) };
+        { highWaterMark: 0 },
+      );
+      return { ...result, stream };
     },
   };
 }
@@ -140,7 +161,7 @@ function effectIdPeek(
 const utf8 = new TextEncoder();
 const CLEANUP_MS = 2000;
 
-const callOptions = (request: StepRequest) => ({
+const callOptions = (request: StepRequest, timeout?: StepTimeout) => ({
   instructions: request.instructions,
   messages: [...request.messages],
   ...(request.tools === undefined ? {} : { tools: request.tools }),
@@ -150,6 +171,7 @@ const callOptions = (request: StepRequest) => ({
   stopWhen: isStepCount(1),
   maxRetries: 0,
   abortSignal: request.abortSignal,
+  ...(timeout === undefined ? {} : { timeout }),
   include: { requestBody: false, requestMessages: false, rawChunks: false },
 });
 
@@ -163,6 +185,7 @@ async function runStep(
   request: StepRequest,
   ctx: StepContext,
   cleanupMs: number,
+  timeout?: StepTimeout,
 ): Promise<StepResultMapped> {
   const model = wrapLanguageModel({
     model: base,
@@ -171,7 +194,7 @@ async function runStep(
   let step: StepResult<ToolSet, never> | undefined;
   const errors: unknown[] = [];
   const result = streamTextLowMemory({
-    ...callOptions(request),
+    ...callOptions(request, timeout),
     model,
     onStepEnd: (event) => {
       step = event as unknown as StepResult<ToolSet, never>;
@@ -271,8 +294,16 @@ export function invokeStepOnModel(
   request: StepRequest,
   ctx: StepContext,
   cleanupMs: number = CLEANUP_MS,
+  timeout?: StepTimeout,
 ): Promise<StepResultMapped> {
-  return runStep(model, createStreamGuard(caps), request, ctx, cleanupMs);
+  return runStep(
+    model,
+    createStreamGuard(caps),
+    request,
+    ctx,
+    cleanupMs,
+    timeout,
+  );
 }
 
 /**
@@ -371,7 +402,7 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
         signal: request.abortSignal,
         guard,
       });
-      return runStep(base, guard, request, ctx, cleanupMs);
+      return runStep(base, guard, request, ctx, cleanupMs, config.timeout);
     },
   };
 }

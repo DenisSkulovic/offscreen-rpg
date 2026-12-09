@@ -145,12 +145,7 @@ function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
     maxPhysicalOrdinals: 5,
     quantityCeiling: 1_000_000,
     quantityPerAttempt: 1000,
-    backoffBaseMs: 5,
-    backoffMaxMs: 20,
-    maxRetryAfterMs: 50,
     cleanupMs: 1000,
-    maxPreviewCount: 1,
-    maxPreviewBytes: 1,
     ...over,
   };
 }

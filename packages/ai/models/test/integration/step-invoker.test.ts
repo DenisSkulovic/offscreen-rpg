@@ -12,6 +12,7 @@ import type {
 } from '@ai-sdk/provider';
 import type { ModelMessage, OutputInterface, ToolSet } from 'ai';
 import type { LaneNativeRequest } from '../../dist/execution/execute-generation.js';
+import type { StepResultMapped } from '../../dist/execution/step-invoker.js';
 import type { StreamGuardCaps } from '../../dist/execution/stream-guard.js';
 
 // ---- isolation guard: built-ins only, before any SDK import ------------------------------------------------
@@ -160,10 +161,13 @@ const request = (
 type Script = (wire: Uint8Array, index: number) => Response | Promise<Response>;
 async function makeInvoker(
   script: Script,
-  over: Partial<typeof bounds> & { caps?: StreamGuardCaps } = {},
+  over: Partial<typeof bounds> & {
+    caps?: StreamGuardCaps;
+    timeout?: { firstChunkMs?: number; chunkMs?: number };
+  } = {},
 ) {
   const wires: Uint8Array[] = [];
-  const { caps, ...boundOver } = over;
+  const { caps, timeout, ...boundOver } = over;
   const transport = await createTransport({
     kind: 'scripted',
     ...bounds,
@@ -179,6 +183,7 @@ async function makeInvoker(
     routing: ROUTING,
     caps: caps ?? CAPS,
     cleanupMs: 500,
+    ...(timeout === undefined ? {} : { timeout }),
   });
   return { invoker, wires };
 }
@@ -732,6 +737,223 @@ test('preview text is offered; a throwing, stalled or absent publisher gives the
     await invoker.invokeNative(request(), ctx({ preview: stalls })),
     baseline,
   );
+});
+
+// ---- streaming witnesses over the real adapter wire (RH08-05: transferred from the retired owner loop) -----------------
+// The scripted transport serves real OpenRouter SSE bytes; one POST, one reader and the guard are production code.
+// Caps, 500 ms cleanup and the 100 ms stall bounds below are fixture values, not production policy.
+type Frame = string | (() => Promise<string | undefined>);
+type Body = { cancelled: boolean };
+const sseFrame = (delta: Json, finish: string | null = null): string =>
+  `data: ${JSON.stringify({
+    id: 'fixture-gen-1',
+    object: 'chat.completion.chunk',
+    created: 1711115037,
+    model: MODEL,
+    provider: 'OpenAI',
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  })}\n\n`;
+const sseText = (pieces: string[], finish: string | null = 'stop'): Frame[] => [
+  sseFrame({ role: 'assistant', content: '' }),
+  ...pieces.map((piece) => sseFrame({ content: piece })),
+  ...(finish === null
+    ? []
+    : [
+        sseFrame({}, finish),
+        `data: ${JSON.stringify({ id: 'fixture-gen-1', object: 'chat.completion.chunk', created: 1711115037, model: MODEL, provider: 'OpenAI', choices: [], usage: USAGE })}\n\n`,
+        'data: [DONE]\n\n',
+      ]),
+];
+/** One pull per frame; `ack` is what the underlying HTTP body's cancel waits for (default: immediate). */
+function sseBody(frames: Frame[], body: Body, ack?: Promise<void>): Response {
+  let index = 0;
+  return new Response(
+    new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          const frame = frames[index++];
+          const text = typeof frame === 'function' ? await frame() : frame;
+          if (text === undefined) {
+            return controller.close();
+          }
+          controller.enqueue(new TextEncoder().encode(text));
+        },
+        cancel() {
+          body.cancelled = true;
+          return ack;
+        },
+      },
+      { highWaterMark: 0 },
+    ),
+    { status: 200, headers: { 'content-type': 'text/event-stream' } },
+  );
+}
+const hang = (): Promise<undefined> => new Promise(() => undefined);
+const textOf = (result: StepResultMapped): string =>
+  result.kind === 'ok'
+    ? result.content.map((part) => part.text ?? '').join('')
+    : '';
+async function runOnce(
+  frames: Frame[],
+  over: Parameters<typeof makeInvoker>[1] = {},
+  signal?: AbortSignal,
+  ack?: Promise<void>,
+) {
+  const body: Body = { cancelled: false };
+  const { invoker, wires } = await makeInvoker(
+    () => sseBody(frames, body, ack) as Response,
+    over,
+  );
+  const result = await invoker.invokeNative(
+    request(signal === undefined ? {} : { abortSignal: signal }),
+    ctx(),
+  );
+  return { result, body, wires };
+}
+
+test('selected caps: 8,192 units in 4-, 16- and 64-unit events succeed with exact text and one POST; the original restrictive M/B refuse 4- and 16-unit events with one cancel', async () => {
+  for (const units of [4, 16, 64]) {
+    const pieces = Array.from({ length: 8192 / units }, () =>
+      'a'.repeat(units),
+    );
+    const ok = await runOnce(sseText(pieces));
+    assert.equal(ok.result.kind, 'ok', `${units}-unit events`);
+    assert.equal(textOf(ok.result), 'a'.repeat(8192));
+    assert.equal(ok.wires.length, 1);
+    assert.equal(ok.body.cancelled, false);
+    if (units === 64) {
+      continue;
+    }
+    const restrictive = await runOnce(sseText(pieces), {
+      caps: { ...CAPS, metadataBytes: 64 * 1024, rawBytes: 256 * 1024 },
+    });
+    assert.equal(restrictive.result.kind, 'error', `restrictive ${units}`);
+    assert.equal(restrictive.body.cancelled, true);
+    assert.equal(restrictive.result.cleanup, 'confirmed');
+    assert.equal(restrictive.wires.length, 1, 'no resend');
+  }
+});
+
+test('stream terminals: truncated and length finishes are not a stop, an in-band error is an error, each with one POST and no resend', async () => {
+  const truncated = await runOnce(sseText(['Hel'], null));
+  assert.equal(
+    truncated.result.kind === 'ok' && truncated.result.finishReason,
+    'other',
+  );
+  assert.equal(truncated.wires.length, 1);
+  const length = await runOnce(sseText(['Hel'], 'length'));
+  assert.equal(
+    length.result.kind === 'ok' && length.result.finishReason,
+    'length',
+  );
+  assert.equal(length.wires.length, 1);
+  const inBand = await runOnce([
+    sseFrame({ role: 'assistant', content: 'Hel' }),
+    `data: ${JSON.stringify({ error: { message: 'boom', code: 500 } })}\n\n`,
+  ]);
+  assert.equal(inBand.result.kind, 'error');
+  assert.equal(inBand.wires.length, 1);
+});
+
+test('abort while a read is pending reaches the underlying HTTP body, with no resend', async () => {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 40);
+  const run = await runOnce(
+    [...sseText(['Hel', 'lo'], null), hang],
+    {},
+    controller.signal,
+  );
+  assert.equal(run.result.kind, 'error');
+  for (let waited = 0; !run.body.cancelled && waited < 1000; waited += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.equal(run.body.cancelled, true, 'the HTTP body saw cancel');
+  assert.equal(run.wires.length, 1, 'no resend');
+});
+
+test('a delayed source cancel acknowledgement is waited for and confirms; a missing one is unconfirmed at the cleanup bound', async () => {
+  const held = (ack: Promise<void>): LanguageModelV4 => ({
+    specificationVersion: 'v4',
+    provider: 'fixture',
+    modelId: 'fixture-held',
+    supportedUrls: {},
+    async doGenerate() {
+      throw new Error('GENERATE_NOT_EXPECTED');
+    },
+    async doStream() {
+      return {
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'stream-start', warnings: [] });
+            controller.enqueue({ type: 'text-start', id: 't' });
+            controller.enqueue({ type: 'text-delta', id: 't', delta: 'Hel' });
+          },
+          cancel: () => ack,
+        }),
+      };
+    },
+  });
+  for (const ack of ['delayed', 'never'] as const) {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 40);
+    const started = performance.now();
+    const result = await invokeStepOnModel(
+      held(
+        ack === 'delayed'
+          ? new Promise<void>((resolve) => setTimeout(resolve, 150))
+          : new Promise<void>(() => undefined),
+      ),
+      CAPS,
+      request({ abortSignal: controller.signal }),
+      ctx(),
+      500,
+    );
+    const elapsed = performance.now() - started;
+    assert.equal(result.kind, 'error', ack);
+    assert.equal(
+      result.cleanup,
+      ack === 'delayed' ? 'confirmed' : 'unconfirmed',
+    );
+    assert.ok(
+      ack === 'delayed'
+        ? elapsed >= 150 && elapsed < 500
+        : elapsed >= 500 && elapsed < 1500,
+      `${ack}: ${elapsed} ms`,
+    );
+  }
+});
+
+test('abort while the send is still pending: the late body is cancelled before any read and no second send happens', async () => {
+  const body: Body = { cancelled: false };
+  let release: (() => void) | undefined;
+  const late = new Promise<void>((resolve) => (release = resolve));
+  const { invoker, wires } = await makeInvoker(async () => {
+    await late;
+    return sseBody(sseText(['x']), body) as Response;
+  });
+  const controller = new AbortController();
+  const run = invoker.invokeNative(
+    request({ abortSignal: controller.signal }),
+    ctx(),
+  );
+  await tick();
+  controller.abort();
+  assert.equal((await run).kind, 'error');
+  release?.();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(wires.length, 1, 'no second send');
+});
+
+test('native stall bounds: first-chunk and chunk timeouts end the step as an error with the body cancelled and no resend', async () => {
+  const timeout = { firstChunkMs: 100, chunkMs: 100 };
+  const first = await runOnce([hang], { timeout });
+  assert.equal(first.result.kind, 'error');
+  assert.equal(first.body.cancelled, true);
+  assert.equal(first.wires.length, 1);
+  const stalled = await runOnce([...sseText(['Hel'], null), hang], { timeout });
+  assert.equal(stalled.result.kind, 'error');
+  assert.equal(stalled.body.cancelled, true);
+  assert.equal(stalled.wires.length, 1);
 });
 
 test('no unexpected network attempt happened', () => {

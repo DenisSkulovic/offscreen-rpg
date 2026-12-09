@@ -54,6 +54,8 @@
 
 **GAME-OBS-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md), owner source join 2026-12-09; accepted candidate `7248589ca`. Log-derived HTTP and gameplay panels on the Overview dashboard; Grafana rendering, real application delivery and query cost NOT RUN.
 
+**RH08-05:** [compact Change](rh08-05-models-execution-retirement/CHANGE.md), commissioned 2026-12-09 from `origin/main` `c26197511` under RH-MDL. Retires the direct Models owner loop `executeGeneration`, its five policy fields, `test:generation` and the old-loop tests; witnesses transferred to the step invoker suites. Source built on `change/RH08-05-retire-execute-generation`, not joined, review pending. `openProposalLane` is the next step.
+
 **DEV-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06a-typescript-sourcemaps/CHANGE.md), owner source join 2026-12-09; accepted candidate `d7cf7e6ea`. Node TypeScript source maps in dev/CI; API production image strips first-party dist maps.
 
 **DEV-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06b-node-debugger/CHANGE.md), owner source join 2026-12-09; accepted candidate `10788f00f`. Shared Node attach `launch.json`; Cursor process-picker attach and TypeScript breakpoints NOT RUN.
