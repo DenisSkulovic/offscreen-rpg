@@ -472,7 +472,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/domain/stories/src/configuration/write-configuration.ts": {

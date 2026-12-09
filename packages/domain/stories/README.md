@@ -24,6 +24,24 @@ with frozen collection references, and idempotency receipts.
 - **Revisions.** `story.current_configuration_revision` has no foreign key (the
   story row precedes its first configuration in one transaction); it is read and
   advanced under the story root lock. A save is a compare-and-set on it.
+- **Save transaction.** `saveConfiguration` validates, builds the intent and runs
+  `appendRevision` in one native transaction (no savepoint). Refusals decided
+  before the first write return. The two that can come after it throw the private
+  `SaveRefused` and are returned outside the transaction, which rolls back
+  everything:
+  - an unadoptable source after earlier references were pinned (`not-available`).
+    Adoption's `collection_indexed_edition` pin and search-index writes never
+    outlive a refused save.
+  - a receipt key taken by a concurrent save of the same actor and key on another
+    story (`operation-conflict`). The two stories' root locks do not serialize
+    the two saves, so the unique receipt key does.
+
+  Every other failure propagates unchanged. Before STORIES-01 the first refusal
+  committed its pin and index rows, and the second threw `save-configuration
+  receipt lost its key`. The two "4 concurrent saves of one actor and key" and "4
+  a save whose second source is unavailable" cases in
+  [`stories.integration.ts`](test/integration/stories.integration.ts) fail on
+  that implementation and pass now.
 - **Origin.** Stored as all-or-none template or prepared trios on revision 1,
   enforced by CHECKs; `readCaptureForAdmission` reads revision 1 for it.
 - **Aliases.** Slugified from the edition title when the reference is admitted,
@@ -72,12 +90,6 @@ with frozen collection references, and idempotency receipts.
 - **Participation read outside Stories.** Story Play's home read
   (`reads/home.ts`) joins `story_member` and filters `can_read` itself instead of
   calling a Stories check.
-- **Cross-story key reuse (hypothesis, source-derived, not tested).** Two
-  concurrent saves by one actor under the same client key on two different
-  stories do not share a story lock. The loser's receipt insert finds the key
-  taken and throws (`save-configuration receipt lost its key`), so the save rolls
-  back as an unexpected failure instead of returning `operation-conflict`. A
-  retry then returns `operation-conflict`. Nothing partial is committed.
 - **List performance lead.** `story_member_user_id_story_id_idx` does not match
   the list order `(created_at, story_id)` within a user, so each page sorts all
   of the actor's memberships. This is a lead for when a workload exists, not a
