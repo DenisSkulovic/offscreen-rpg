@@ -66,6 +66,7 @@ async function runStep(
   preview?: PreviewPublisher,
   invoker?: Partial<GenerateStepContext['invoker']>,
   facts: StepFacts = createStepFacts(),
+  signal: AbortSignal = new AbortController().signal,
 ) {
   const sent: unknown[] = [];
   const order: string[] = [];
@@ -151,7 +152,7 @@ async function runStep(
       run: { namespace: 'n', workflowId: 'w', runId: 'r' },
       operationId: 'op',
       try: 1,
-      signal: new AbortController().signal,
+      signal,
       tools: {
         toolsFor: () => ({
           write_file: { inputSchema: z.strictObject({ a: z.number() }) },
@@ -1391,6 +1392,139 @@ test('step facts follow custody branches', async () => {
       transport: 'scripted',
     });
   }
+});
+
+const UNRESOLVED_SETTLEMENT = async () => ({
+  status: 'committed',
+  value: {
+    kind: 'settled',
+    financialDisposition: 'unresolved',
+    status: 'failed',
+    reason: 'pending',
+  },
+});
+
+test('step facts for a scripted send carry the exact cost and known tokens', async () => {
+  const { outcome, facts, settled } = await runStep(
+    {},
+    { state: 'known', value: '0.012345' },
+    { input: 11, output: 7 },
+  );
+  assert.equal((await outcome).kind, 'proposals');
+  assert.equal(settled.length, 1);
+  assert.deepEqual(present(facts), {
+    dispatch: 'sent',
+    modelName: 'test/model',
+    transport: 'scripted',
+    settlement: 'compatible',
+    costUsd: '0.012345',
+    inputTokens: 11,
+    outputTokens: 7,
+  });
+});
+
+test('step facts for a scripted send omit tokens that were not reported', async () => {
+  const { outcome, facts } = await runStep();
+  await outcome;
+  const seen = present(facts) as StepFacts;
+  assert.equal(seen.costUsd, '0.01');
+  assert.equal(seen.inputTokens, undefined);
+  assert.equal(seen.outputTokens, undefined);
+});
+
+test('step facts for an acknowledged unsent release have no charge or settlement', async () => {
+  const { outcome, facts, order, settled } = await runStep({
+    authorizeStep: async () => ({ kind: 'denied', reason: 'x' }),
+  });
+  assert.deepEqual(await outcome, { kind: 'refused', code: 'x' });
+  assert.ok(order.includes('releaseUnsentStep'));
+  assert.deepEqual(settled, []);
+  assert.deepEqual(present(facts), {
+    dispatch: 'not_sent',
+    modelName: 'test/model',
+    transport: 'scripted',
+  });
+});
+
+test('step facts for a committed settlement refusal have no cost', async () => {
+  const { outcome, facts } = await runStep({
+    settleStep: async () => ({
+      status: 'committed',
+      value: { kind: 'refused', reason: 'x' },
+    }),
+  });
+  await outcome;
+  assert.deepEqual(present(facts), {
+    dispatch: 'sent',
+    modelName: 'test/model',
+    transport: 'scripted',
+    settlement: 'refused',
+  });
+});
+
+test('step facts for an unresolved settlement have no cost', async () => {
+  const { outcome, facts } = await runStep({
+    settleStep: UNRESOLVED_SETTLEMENT,
+  });
+  await outcome;
+  const seen = present(facts) as StepFacts;
+  assert.equal(seen.settlement, 'unresolved');
+  assert.equal(seen.costUsd, undefined);
+});
+
+test('step facts for an unknown settlement commit have no cost', async () => {
+  const { outcome, facts } = await runStep({
+    settleStep: async () => ({ status: 'commitUnknown' }),
+  });
+  await assert.rejects(outcome, StepUnacknowledged);
+  const seen = present(facts) as StepFacts;
+  assert.equal(seen.settlement, 'unacknowledged');
+  assert.equal(seen.costUsd, undefined);
+});
+
+test('step facts for a native throw without an effect identity say dispatch unknown and no cost', async () => {
+  const { outcome, facts } = await runStep(
+    { settleStep: UNRESOLVED_SETTLEMENT },
+    KNOWN,
+    undefined,
+    undefined,
+    {
+      invokeNative: async () => {
+        throw new Error('native exploded');
+      },
+    },
+  );
+  await outcome.catch(() => undefined);
+  const seen = present(facts) as StepFacts;
+  assert.equal(seen.dispatch, 'unknown');
+  assert.equal(seen.costUsd, undefined);
+});
+
+test('step facts for a never-settling native call without an effect identity say dispatch unknown and no cost', async () => {
+  const caller = new AbortController();
+  let entered!: () => void;
+  const inside = new Promise<void>((resolve) => (entered = resolve));
+  const { outcome, facts } = await runStep(
+    { settleStep: UNRESOLVED_SETTLEMENT },
+    KNOWN,
+    undefined,
+    undefined,
+    {
+      invokeNative: async () => {
+        entered();
+        return new Promise<never>(() => undefined);
+      },
+    },
+    createStepFacts(),
+    caller.signal,
+  );
+  await inside;
+  caller.abort();
+  // The real hang ends at the Models lane's own bounded cleanup deadline.
+  await outcome.catch(() => undefined);
+  const seen = present(facts) as StepFacts;
+  assert.equal(seen.dispatch, 'unknown');
+  assert.equal(seen.costUsd, undefined);
 });
 
 test('a token count is kept only when reported once, canonical and bounded', () => {

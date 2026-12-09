@@ -16,6 +16,7 @@ import {
   generateStep,
   type GenerateStepContext,
 } from '../../src/writing/steps/generate-step.js';
+import type { StepFacts } from '../../src/writing/steps/step-facts.js';
 import { recordExecutor } from '../fixtures/rows.js';
 import {
   closeAttemptOperation,
@@ -245,6 +246,7 @@ export async function qualifiedGenerateStep(
   h: LiveActivateHarness,
   lane: Awaited<ReturnType<typeof launched>>,
   generationId: string,
+  facts?: StepFacts,
 ) {
   return generateStep(
     {
@@ -256,12 +258,14 @@ export async function qualifiedGenerateStep(
       ),
     },
     stepRequest(lane, generationId.slice(-6)),
+    facts,
   );
 }
 
 export async function heldGenerateStep(
   h: LiveActivateHarness,
   generationId: string,
+  facts?: StepFacts,
 ) {
   const lane = await launched(h);
   const outcome = await generateStep(
@@ -274,6 +278,7 @@ export async function heldGenerateStep(
       ),
     },
     stepRequest(lane, 'held'),
+    facts,
   );
   assert.deepEqual(await outcome, { kind: 'unknown', code: 'pending' });
   return { ...lane, generationId };
