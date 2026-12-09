@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { policyDigest } from '../budgets.js';
-import { readTotals, type Tx } from '../db/queries.js';
+import { readTotals, unresolvedIncident, type Tx } from '../db/queries.js';
 import { dispositionOf, operationDisposition } from '../operations.js';
 import {
   policyRulesSchema,
@@ -197,20 +197,6 @@ export function allowanceOf(
     : { status: 'limit', limitMicrousd: rule.limitMicrousd };
 }
 
-/**
- * True when an unresolved hold observation of this attempt (optionally of one kind) exists.
- * This is incidentUnresolved / listIncidents in SQL, because listIncidents caps at 5000;
- * change it together with them.
- */
-const unresolvedHold = (kind?: string) => sql`exists (
-  select 1 from usage_observation h
-  where h.attempt_id = a.id and h.requires_hold
-    ${kind === undefined ? sql`` : sql`and h.kind = ${kind}`}
-    and (
-      not exists (select 1 from usage_admin_action x
-        where x.kind = 'acknowledge_incident' and x.incident_id = h.id)
-      or l.last_resume_revision <= h.hold_lane_revision))`;
-
 interface OperationFacts extends Record<string, unknown> {
   id: string;
   account_id: string;
@@ -275,7 +261,7 @@ export async function readOperationExpense(
       a.final_observation_id as final_id,
       f.kind as obs_kind, f.source as obs_source,
       f.evidence -> 'final' as obs_final, f.evidence -> 'measurements' as obs_measurements,
-      ${unresolvedHold('conflict')} as conflict, ${unresolvedHold()} as held
+      ${unresolvedIncident('conflict')} as conflict, ${unresolvedIncident()} as held
     from usage_attempt a
     join usage_lane l on l.id = a.lane_id
     left join usage_observation f on f.attempt_id = a.id and f.id = a.final_observation_id

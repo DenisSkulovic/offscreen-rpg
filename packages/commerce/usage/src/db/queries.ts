@@ -1,11 +1,16 @@
 import type { Database } from '@offscreen/db';
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import {
+  policyDigest,
   selectorEntries,
   type ScopeRef,
   type SelectorFacts,
 } from '../budgets.js';
-import { routeApprovalsSchema, type MoneyRule } from '../schemas.js';
+import {
+  policyRulesSchema,
+  routeApprovalsSchema,
+  type MoneyRule,
+} from '../schemas.js';
 import {
   usageAccount,
   usageAttempt,
@@ -277,6 +282,34 @@ export async function latestPolicy(tx: Tx, laneId: string, scope: ScopeRef) {
 }
 
 /**
+ * The latest revision of one scope, trusted only when its rules parse and match the
+ * digest stored with them. Missing and untrusted are distinct: each caller maps them.
+ */
+export async function readTrustedPolicy(
+  tx: Tx,
+  laneId: string,
+  scope: ScopeRef,
+) {
+  const row = await latestPolicy(tx, laneId, scope);
+  if (row === undefined) {
+    return { status: 'missing' } as const;
+  }
+  const rules = policyRulesSchema.safeParse(row.rules);
+  if (
+    !rules.success ||
+    policyDigest(scope.kind, scope.key, row.revision, rules.data) !== row.digest
+  ) {
+    return { status: 'untrusted' } as const;
+  }
+  return {
+    status: 'trusted',
+    revision: row.revision,
+    digest: row.digest,
+    rules: rules.data,
+  } as const;
+}
+
+/**
  * The rules of the latest retired story policy in each lane. Story policies are no
  * longer published; one that still holds rules refuses new funding for its story.
  */
@@ -315,6 +348,17 @@ export async function toUtcIso(tx: Tx, instant: string): Promise<string> {
 
 const PENDING_STATES = sql`('reserved', 'dispatch_committed', 'uncertain')`;
 
+/** An attempt's settled charge in micro-USD, rounded up per attempt before any sum. */
+const SETTLED_CHARGE = sql`ceil(a.actual_usd * 1000000)`;
+
+/** Per operation `o` over its attempts `a`, grouped by `o.id`: cap, open, A and P. */
+const OPERATION_FACTS = sql`o.cap_microusd as cap, (o.closed_to_new_at is null) as open,
+        coalesce(sum(${SETTLED_CHARGE}) filter (where a.state = 'settled'), 0) as a,
+        coalesce(sum(a.reserved_microusd) filter (where a.state in ${PENDING_STATES}), 0) as p`;
+
+/** U over a row `t` of OPERATION_FACTS: the unspent cap while open, never negative. */
+const UNRESERVED = sql`case when t.open then greatest(0, t.cap - t.a - t.p) else 0 end`;
+
 export interface OperationTotalsRead {
   readonly capMicrousd: bigint;
   readonly open: boolean;
@@ -337,11 +381,9 @@ export async function readTotals(
     u: string;
   }>(sql`
     select t.cap::text as cap, t.open, t.a::text as a, t.p::text as p,
-      (case when t.open then greatest(0, t.cap - t.a - t.p) else 0 end)::text as u
+      (${UNRESERVED})::text as u
     from (
-      select o.cap_microusd as cap, (o.closed_to_new_at is null) as open,
-        coalesce(sum(ceil(a.actual_usd * 1000000)) filter (where a.state = 'settled'), 0) as a,
-        coalesce(sum(a.reserved_microusd) filter (where a.state in ${PENDING_STATES}), 0) as p
+      select ${OPERATION_FACTS}
       from usage_operation o
       left join usage_attempt a on a.operation_id = o.id
       where o.id = ${operationId}::uuid
@@ -447,16 +489,14 @@ export async function projectRule(
   );
   const result = await tx.execute<{ settled: string; held: string }>(sql`
     select
-      (select coalesce(sum(ceil(a.actual_usd * 1000000)), 0)::text
+      (select coalesce(sum(${SETTLED_CHARGE}), 0)::text
          from usage_attempt a
          join usage_operation o on o.id = a.operation_id
          join usage_lane l on l.id = o.lane_id
          where a.state = 'settled' and ${match} and ${inWindow} and ${laneTransport}) as settled,
-      (select coalesce(sum(t.p + case when t.open then greatest(0, t.cap - t.a - t.p) else 0 end), 0)::text
+      (select coalesce(sum(t.p + ${UNRESERVED}), 0)::text
          from (
-           select o.cap_microusd as cap, (o.closed_to_new_at is null) as open,
-             coalesce(sum(ceil(a.actual_usd * 1000000)) filter (where a.state = 'settled'), 0) as a,
-             coalesce(sum(a.reserved_microusd) filter (where a.state in ${PENDING_STATES}), 0) as p
+           select ${OPERATION_FACTS}
            from usage_operation o
            join usage_lane l on l.id = o.lane_id
            left join usage_attempt a on a.operation_id = o.id
@@ -639,41 +679,49 @@ export async function laneEligible(
   );
 }
 
-/* ---------- Incidents for readback ---------- */
+/* ---------- Unresolved incidents ---------- */
 
-export interface IncidentRow {
-  readonly attemptId: string;
-  readonly observationId: string;
-  readonly kind: string;
-  readonly holdLaneRevision: bigint;
-  readonly acknowledged: boolean;
+/**
+ * An unresolved hold observation of attempt `a` on lane `l`, optionally of one kind. It
+ * is unresolved until it is acknowledged and the lane has resumed past its hold
+ * revision. Exact over every observation row; inspection, publication clearance and
+ * the expense read all decide by it.
+ */
+export const unresolvedIncident = (kind?: string): SQL => sql`exists (
+  select 1 from usage_observation h
+  where h.attempt_id = a.id and h.requires_hold
+    ${kind === undefined ? sql`` : sql`and h.kind = ${kind}`}
+    and (
+      not exists (select 1 from usage_admin_action x
+        where x.kind = 'acknowledge_incident' and x.incident_id = h.id)
+      or l.last_resume_revision <= h.hold_lane_revision))`;
+
+export interface AttemptHold {
+  /** Some hold observation of the attempt is unresolved. */
+  readonly held: boolean;
+  /** Some unresolved hold observation of the attempt is a conflict. */
+  readonly conflict: boolean;
 }
 
-/** Every hold observation of one operation's attempts, with exact acknowledgement. */
-export async function listIncidents(
+/** Exact unresolved-incident facts of every attempt of one operation, by attempt id. */
+export async function readAttemptHolds(
   tx: Tx,
   operationId: string,
-): Promise<IncidentRow[]> {
+): Promise<Map<string, AttemptHold>> {
   const result = await tx.execute<{
-    attempt_id: string;
     id: string;
-    kind: string;
-    hold: string;
-    acked: boolean;
+    held: boolean;
+    conflict: boolean;
   }>(sql`
-    select b.attempt_id, b.id, b.kind, b.hold_lane_revision::text as hold,
-      exists (select 1 from usage_admin_action x
-        where x.kind = 'acknowledge_incident' and x.incident_id = b.id) as acked
-    from usage_observation b
-    join usage_attempt a on a.id = b.attempt_id
-    where a.operation_id = ${operationId}::uuid and b.requires_hold
-    order by b.attempt_id, b.id
-    limit 5000`);
-  return result.rows.map((row) => ({
-    attemptId: row.attempt_id,
-    observationId: row.id,
-    kind: row.kind,
-    holdLaneRevision: integerText(row.hold),
-    acknowledged: row.acked,
-  }));
+    select a.id, ${unresolvedIncident()} as held,
+      ${unresolvedIncident('conflict')} as conflict
+    from usage_attempt a
+    join usage_lane l on l.id = a.lane_id
+    where a.operation_id = ${operationId}::uuid`);
+  return new Map(
+    result.rows.map((row) => [
+      row.id,
+      { held: row.held, conflict: row.conflict },
+    ]),
+  );
 }

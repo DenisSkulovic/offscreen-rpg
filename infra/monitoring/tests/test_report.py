@@ -17,6 +17,7 @@ from host import (  # noqa: E402
     FAST_WINDOW_NS,
     build_meminfo_text,
     observe_fast_window,
+    rollup_hour,
     rollup_minute,
 )
 from records import (  # noqa: E402
@@ -44,6 +45,7 @@ from report import (  # noqa: E402
     merge_host_metric_stats,
     nested_runtime_attribution,
     resolve_query_window,
+    select_host_evidence,
     top_process_peaks,
 )
 from storage import (  # noqa: E402
@@ -193,10 +195,9 @@ class ReportAggregationTest(unittest.TestCase):
     def test_nested_double_count_flag(self) -> None:
         value = 42_000
         records = [
-            {"kind": "host_window", "metrics": {"MemAvailable": {"min": value}}},
             {"kind": "docker_snapshot", "container": {"memoryBytes": value}},
         ]
-        nested = nested_runtime_attribution(records)
+        nested = nested_runtime_attribution(records, host_mem_available_min=value)
         self.assertTrue(nested["doubleCountRisk"])
 
     def test_incomplete_operation_span(self) -> None:
@@ -234,6 +235,193 @@ class ReportAggregationTest(unittest.TestCase):
         peaks = top_process_peaks(records, limit=5)
         self.assertEqual(peaks["rssTop"][0]["peakRssBytes"], 100)
         self.assertEqual(peaks["pssTop"][0]["pssBytes"], 80)
+
+
+SESSION_A = "session-a"
+SCOPE_A = build_scope_id(INSTALLATION_ID, "boot-a", "host")
+KIB = 1024
+
+
+def _session_windows(
+    first_s: int,
+    count: int,
+    mem_kib: int,
+    *,
+    session: str = SESSION_A,
+    scope: str = SCOPE_A,
+    ticks: int = 5,
+) -> list[dict]:
+    """Consecutive 1 s windows on one session's monotonic axis (start = first_s + i seconds)."""
+    windows = []
+    for index in range(count):
+        start = (first_s + index) * FAST_WINDOW_NS
+        windows.append(
+            observe_fast_window(
+                window_start_mono_ns=start,
+                clock=_clock_at(float(first_s + index)),
+                scope_id=scope,
+                collector_session=session,
+                sequence=index + 1,
+                read_meminfo=lambda: build_meminfo_text({"MemAvailable": mem_kib}),
+                tick_times_ns=[start + tick * FAST_TICK_NS for tick in range(ticks)],
+            )
+        )
+    return windows
+
+
+def _rollup(rollup, windows: list[dict], bucket_start_s: int, *, session: str = SESSION_A, scope: str = SCOPE_A) -> dict:
+    return rollup(
+        windows,
+        bucket_start_mono_ns=bucket_start_s * FAST_WINDOW_NS,
+        clock=_clock_at(float(bucket_start_s)),
+        scope_id=scope,
+        collector_session=session,
+        sequence=1,
+    )
+
+
+class HostEvidenceSelectionTest(unittest.TestCase):
+    def test_same_samples_in_raw_minute_and_hour_count_once(self) -> None:
+        raw = _session_windows(0, 60, 1000)
+        minute = _rollup(rollup_minute, raw, 0)
+        hour = _rollup(rollup_hour, raw, 0)
+        merged = merge_host_metric_stats([hour, minute, *raw], "MemAvailable")
+        self.assertEqual(merged["count"], 300)
+        self.assertEqual(merged["sum"], 300 * 1000 * KIB)
+        coverage = merged["coverage"]
+        self.assertEqual(coverage["selectedRecords"], {"raw": 60, "minute": 0, "hour": 0})
+        self.assertEqual(coverage["excludedOverlapping"], 2)
+        # The minute bucket is fully covered; the hour bucket's other 3540 nominal windows are unproven.
+        self.assertFalse(coverage["complete"])
+        detail = coverage["incompleteBuckets"]
+        self.assertEqual([(item["label"], item["windowsFromFinerEvidence"], item["nominalWindows"]) for item in detail], [("hour", 60, 3600)])
+
+    def test_older_minute_rollup_and_recent_sparse_raw_keep_weighted_mean(self) -> None:
+        older = _rollup(rollup_minute, _session_windows(0, 60, 1000), 0)
+        recent = _session_windows(60, 10, 4000, ticks=2)
+        merged = merge_host_metric_stats([older, *recent], "MemAvailable")
+        self.assertEqual(merged["count"], 300 + 20)
+        self.assertAlmostEqual(merged["mean"], (300 * 1000 + 20 * 4000) * KIB / 320)
+        self.assertNotAlmostEqual(merged["mean"], (1000 + 4000) * KIB / 2)
+        self.assertTrue(merged["coverage"]["complete"])
+
+    def test_older_hour_bucket_survives_raw_expiry(self) -> None:
+        older = _rollup(rollup_hour, _session_windows(0, 120, 1000), 0)
+        recent = _session_windows(3600, 5, 3000)
+        merged = merge_host_metric_stats([older, *recent], "MemAvailable")
+        self.assertEqual(merged["count"], 120 * 5 + 5 * 5)
+        self.assertEqual(merged["coverage"]["selectedRecords"], {"raw": 5, "minute": 0, "hour": 1})
+        self.assertEqual(merged["min"], 1000 * KIB)
+
+    def test_partially_overlapping_bucket_neither_duplicates_nor_claims_complete(self) -> None:
+        bucket = _session_windows(0, 60, 1000)
+        minute = _rollup(rollup_minute, bucket, 0)
+        retained = bucket[30:]
+        merged = merge_host_metric_stats([minute, *retained], "MemAvailable")
+        self.assertEqual(merged["count"], 30 * 5)
+        coverage = merged["coverage"]
+        self.assertFalse(coverage["complete"])
+        self.assertEqual(coverage["incompleteBucketCount"], 1)
+        detail = coverage["incompleteBuckets"][0]
+        self.assertEqual((detail["label"], detail["observedWindows"], detail["windowsFromFinerEvidence"]), ("minute", 60, 30))
+
+    def test_fully_covered_hour_bucket_counts_once_and_is_complete(self) -> None:
+        windows = _session_windows(0, 3600, 1000)
+        minutes = [_rollup(rollup_minute, windows[i : i + 60], i) for i in range(0, 3600, 60)]
+        hour = _rollup(rollup_hour, windows, 0)
+        merged = merge_host_metric_stats([hour, *minutes], "MemAvailable")
+        self.assertEqual(merged["count"], 3600 * 5)
+        self.assertEqual(merged["coverage"]["selectedRecords"], {"raw": 0, "minute": 60, "hour": 0})
+        self.assertTrue(merged["coverage"]["complete"])
+
+    def test_matching_counts_of_different_windows_are_not_a_replacement(self) -> None:
+        bucket = _session_windows(0, 60, 1000)
+        minute = _rollup(rollup_minute, bucket[:30], 0)
+        merged = merge_host_metric_stats([minute, *bucket[30:]], "MemAvailable")
+        self.assertEqual(merged["count"], 30 * 5)
+        self.assertFalse(merged["coverage"]["complete"])
+        detail = merged["coverage"]["incompleteBuckets"][0]
+        self.assertEqual((detail["observedWindows"], detail["windowsFromFinerEvidence"], detail["nominalWindows"]), (30, 30, 60))
+
+    def test_no_host_memory_evidence_is_not_complete(self) -> None:
+        self.assertFalse(merge_host_metric_stats([], "MemAvailable")["coverage"]["complete"])
+        health = {"kind": "health", "scopeId": SCOPE_A, "collectorSession": SESSION_A}
+        self.assertFalse(merge_host_metric_stats([health], "MemAvailable")["coverage"]["complete"])
+
+    def test_missing_or_zero_sample_metric_is_not_complete(self) -> None:
+        zero, missing = _session_windows(0, 2, 1000)
+        zero["metrics"]["MemAvailable"] = {"min": None, "max": None, "sum": 0, "count": 0}
+        del missing["metrics"]["MemAvailable"]
+        for record in (zero, missing):
+            merged = merge_host_metric_stats([record], "MemAvailable")
+            self.assertIsNone(merged["mean"])
+            self.assertEqual(merged["coverage"]["recordsWithoutMetric"], 1)
+            self.assertFalse(merged["coverage"]["complete"])
+
+    def test_malformed_rollup_intervals_are_unusable(self) -> None:
+        def broken(**changes: object) -> dict:
+            minute = _rollup(rollup_minute, _session_windows(0, 60, 1000), 0)
+            minute["rollup"].update(changes)
+            return minute
+
+        cases = {
+            "negative width": broken(widthNs="-60000000000"),
+            "hour width on minute tier": broken(widthNs=str(3600 * FAST_WINDOW_NS)),
+            "misaligned start": broken(startMonotonicNs=str(FAST_WINDOW_NS)),
+            "negative start": broken(startMonotonicNs=-60 * FAST_WINDOW_NS),
+            "non-ascii digits": broken(startMonotonicNs="\u0660"),
+            "more windows than the bucket holds": broken(observedWindows=61),
+            "negative windows": broken(observedWindows=-1),
+        }
+        for name, record in cases.items():
+            with self.subTest(name):
+                merged = merge_host_metric_stats([record], "MemAvailable")
+                self.assertEqual(merged["count"], 0)
+                self.assertEqual(merged["coverage"]["unusableRecords"], 1)
+                self.assertFalse(merged["coverage"]["complete"])
+
+    def test_negative_raw_window_start_is_unusable(self) -> None:
+        window = _session_windows(0, 1, 1000)[0]
+        window["window"]["startMonotonicNs"] = "-1"
+        self.assertEqual(merge_host_metric_stats([window], "MemAvailable")["coverage"]["unusableRecords"], 1)
+
+    def test_distinct_session_and_boot_identities_are_not_deduplicated(self) -> None:
+        raw_a = _session_windows(0, 60, 1000)
+        raw_b = _session_windows(0, 60, 1000, session="session-b")
+        other_boot = _rollup(
+            rollup_minute,
+            _session_windows(0, 60, 1000, scope=build_scope_id(INSTALLATION_ID, "boot-b", "host")),
+            0,
+            scope=build_scope_id(INSTALLATION_ID, "boot-b", "host"),
+        )
+        merged = merge_host_metric_stats([*raw_a, *raw_b, other_boot], "MemAvailable")
+        self.assertEqual(merged["count"], 3 * 300)
+        self.assertEqual(merged["coverage"]["excludedOverlapping"], 0)
+
+    def test_empty_and_missing_metric_evidence_stays_unknown(self) -> None:
+        empty = merge_host_metric_stats([], "MemAvailable")
+        self.assertEqual((empty["min"], empty["max"], empty["mean"], empty["count"]), (None, None, None, 0))
+        window = _session_windows(0, 1, 1000)[0]
+        window["metrics"]["MemAvailable"] = {"min": None, "max": None, "sum": 0, "count": 0}
+        unknown = merge_host_metric_stats([window], "MemAvailable")
+        self.assertIsNone(unknown["mean"])
+        self.assertIsNone(unknown["min"])
+
+    def test_record_without_interval_is_disclosed_not_counted(self) -> None:
+        window = _session_windows(0, 1, 1000)[0]
+        del window["window"]["startMonotonicNs"]
+        merged = merge_host_metric_stats([window], "MemAvailable")
+        self.assertEqual(merged["count"], 0)
+        self.assertEqual(merged["coverage"]["unusableRecords"], 1)
+        self.assertFalse(merged["coverage"]["complete"])
+
+    def test_selection_is_ordered_not_pairwise(self) -> None:
+        raw = _session_windows(0, 3600, 1000)
+        minutes = [_rollup(rollup_minute, raw[i : i + 60], i) for i in range(0, 3600, 60)]
+        selected, coverage = select_host_evidence([*minutes, *raw])
+        self.assertEqual(len(selected), 3600)
+        self.assertEqual(coverage["excludedOverlapping"], 60)
+        self.assertTrue(coverage["complete"])
 
 
 class ReportIntegrationTest(unittest.TestCase):
@@ -315,6 +503,46 @@ class ReportIntegrationTest(unittest.TestCase):
         )
         self.assertGreaterEqual(payload["recordCount"], 1)
         self.assertIn("spikeMaxRetained", payload["host"]["MemAvailable"])
+
+    def test_host_minimum_and_spike_come_from_selected_evidence(self) -> None:
+        self._write_host_segment(self.wall - 5, 500)
+        self._write_host_segment(self.wall - 3, 4_000)
+        self._write_host_segment(self.wall - 1, 2_000)
+        payload = build_report_payload(
+            window=QueryWindow(self.wall - 10, self.wall + 10),
+            state_root=self.root,
+            clock=self.clock,
+            netdata=NetdataClient(fetch_json=self._fake_netdata),
+        )
+        host = payload["host"]["MemAvailable"]
+        self.assertEqual(host["min"], 500 * KIB)
+        self.assertEqual(payload["runtime"]["hostMemAvailableMinBytes"], 500 * KIB)
+        self.assertEqual(host["spikeMaxRetained"], 4_000 * KIB)
+
+    def test_health_only_report_has_no_complete_memory_coverage(self) -> None:
+        health = {
+            "schemaVersion": SCHEMA_VERSION,
+            "kind": "health",
+            "collectorSession": new_collector_session(),
+            "source": "health.collector",
+            "scopeId": self.scope,
+            "observedAt": self.clock.observed_at_utc(),
+            "monotonicNs": str(self.clock.mono_ns()),
+            "sequence": 1,
+            "units": {},
+        }
+        _append_record(self.store, "health", health)
+        payload = build_report_payload(
+            window=QueryWindow(self.wall - 10, self.wall + 10),
+            state_root=self.root,
+            clock=self.clock,
+            netdata=NetdataClient(fetch_json=self._fake_netdata),
+        )
+        self.assertEqual(payload["recordCount"], 1)
+        host = payload["host"]["MemAvailable"]
+        self.assertIsNone(host["mean"])
+        self.assertFalse(host["coverage"]["complete"])
+        self.assertTrue(payload["partialRange"])
 
     def test_netdata_unavailable_reported(self) -> None:
         window = QueryWindow(self.wall - 300, self.wall)

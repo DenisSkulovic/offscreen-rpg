@@ -347,7 +347,7 @@
       "count": 2
     },
     "max-params": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/commerce/usage/src/money.ts": {
@@ -363,7 +363,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "max-params": {
       "count": 7
@@ -459,9 +459,6 @@
     }
   },
   "packages/domain/stories/src/stories/create-story.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 2
     }
