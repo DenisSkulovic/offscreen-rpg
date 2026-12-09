@@ -35,6 +35,12 @@ import { recordNotInvoked } from '../../src/writing/tool-effects/not-invoked.js'
 import { installPreviewPublisher } from '../../src/inspection/live/preview.js';
 import type { PreviewPublisher } from '../../src/writing/preview.js';
 import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
+import type { ExecutionDefinition } from '@offscreen/agents/turn';
+import { writerToolDefinition } from '../../src/writing/admission-tools.js';
+import {
+  admissionCompositionDigest,
+  compositionDigest,
+} from '../../src/writing/composition-digest.js';
 import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
   writerAdmissionPolicy,
@@ -612,6 +618,10 @@ interface World {
   readonly runtime?: Partial<
     ReturnType<NonNullable<StoryPlayActivityDeps['runtime']>>
   >;
+  /** The stored admission digest; the default is a current admission of the actual tools. */
+  digest?: () => Promise<string | null>;
+  /** Changes the tool definition the composed writer actually has. */
+  readonly alter?: (definition: ExecutionDefinition) => ExecutionDefinition;
   /** What the tool does; the default records one more read. */
   readonly tool?: (
     signal: AbortSignal,
@@ -619,8 +629,16 @@ interface World {
   ) => void | Promise<void>;
 }
 
+const CAPTURE = {
+  profile: { revisionId: 'profile-1', skillVersionIds: [] },
+} as unknown as Parameters<typeof admissionCompositionDigest>[2];
+
 /** The Activities over one stored attempt and a composed writer with a real tracker. */
 function writerRig(world: World = {}) {
+  const digest =
+    world.digest ??
+    (() =>
+      admissionCompositionDigest(ACTIVITY_POLICY, 'initialization', CAPTURE));
   const composed: unknown[] = [];
   const invoked: { signal: AbortSignal; seen: unknown }[] = [];
   const closes: unknown[] = [];
@@ -643,7 +661,15 @@ function writerRig(world: World = {}) {
   };
   const activities = createActivities({
     db: {
-      execute: async () => ({ rows: [row] }),
+      execute: async () => ({
+        rows: [
+          {
+            ...row,
+            composition_digest: await digest(),
+            configuration_revision: 1,
+          },
+        ],
+      }),
       select: () => ({
         from: () => ({
           where: async () => [{ userId: 'u' }],
@@ -651,12 +677,7 @@ function writerRig(world: World = {}) {
         }),
       }),
     },
-    authority: {
-      scripted: {
-        policy: ACTIVITY_POLICY,
-        funding: undefined,
-      },
-    },
+    authority: { scripted: ACTIVITY_POLICY },
     invokers: {
       scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     },
@@ -678,10 +699,13 @@ function writerRig(world: World = {}) {
         closes.push(input);
         return { status: 'committed', value: { kind: 'sealed' } };
       },
+      readCapture: async () => CAPTURE,
       composeWriterMission: async () => {
         composed.push(1);
+        const actual = await writerToolDefinition('initialization', false);
         return {
           tracker,
+          definition: world.alter ? world.alter(actual) : actual,
           bindings: {
             invoke: async (
               _name: string,
@@ -1039,11 +1063,21 @@ test('every Activity reports under its own name', async () => {
 });
 
 /** What `requireOwned` reads: a funded attempt bound to `RUN`. */
+/** A current admission of the actual initialization writer. */
+const INITIAL_DIGEST = admissionCompositionDigest(
+  ACTIVITY_POLICY,
+  'initialization',
+  CAPTURE,
+);
+
 const ownedDb = (row: object) => ({
   execute: async () => ({
     rows: [
       {
         story_id: 'secret-story',
+        purpose: 'initialization',
+        composition_digest: await INITIAL_DIGEST,
+        configuration_revision: 1,
         executor_ref: '["n","w","r"]',
         usage_operation_id: 'op',
         erasure_pending_at: null,
@@ -1154,23 +1188,22 @@ test('a bound mission reports only that it was bound', async () => {
   const reports: ActivityReport[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
-    authority: {
-      scripted: {
-        policy: ACTIVITY_POLICY,
-        funding: undefined,
-      },
-    },
+    authority: { scripted: ACTIVITY_POLICY },
     invokers: {
       scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     },
     runtime: () => ({ run: RUN }),
     reportActivity: (report: ActivityReport) => reports.push(report),
     operations: {
+      readCapture: async () => CAPTURE,
       bindAttempt: async () => ({
         status: 'committed',
         value: { kind: 'bound', deadline: '2030-01-01T00:00:00Z' },
       }),
-      composeWriterMission: async () => ({ mission: 'secret-prompt' }),
+      composeWriterMission: async () => ({
+        mission: 'secret-prompt',
+        definition: await writerToolDefinition('initialization', false),
+      }),
     },
   } as unknown as StoryPlayActivityDeps);
   const bound = await activities.bind({ attemptId: 'secret-attempt' });
@@ -1696,12 +1729,7 @@ test('a throwing trace callback does not change Activity results or reports', as
   const reports: ActivityReport[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
-    authority: {
-      scripted: {
-        policy: ACTIVITY_POLICY,
-        funding: undefined,
-      },
-    },
+    authority: { scripted: ACTIVITY_POLICY },
     invokers: {
       scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     },
@@ -1711,6 +1739,7 @@ test('a throwing trace callback does not change Activity results or reports', as
       throw new Error('trace exploded');
     },
     operations: {
+      readCapture: async () => CAPTURE,
       bindAttempt: async () => ({
         status: 'committed',
         value: {
@@ -1721,7 +1750,7 @@ test('a throwing trace callback does not change Activity results or reports', as
       }),
       composeWriterMission: async () => ({
         mission: 'secret mission',
-        definition: {},
+        definition: await writerToolDefinition('initialization', false),
         direction: '',
         tracker: new ReadObservationTracker({ resolve: async () => undefined }),
         bindings: {
@@ -1770,4 +1799,57 @@ test('wrapped Activities emit traces without input, result or error text', async
     endedAtMs: traces[0]!.endedAtMs,
   });
   assert.doesNotMatch(JSON.stringify(traces), /secret-refusal-reason/);
+});
+
+const denied = (error: unknown) =>
+  error instanceof ApplicationFailure &&
+  error.type === 'story_play_authority_denied';
+
+test('a writer runs only the tools its admission was granted, cached or rebuilt', async () => {
+  // Current and legacy admissions of the actual tools both run.
+  const legacyDigest = async () =>
+    compositionDigest({
+      profileRevisionId: 'profile-1',
+      skillVersionIds: [],
+      toolBindingVersion: ACTIVITY_POLICY.initialization.toolBindingVersion,
+      writerPolicyVersion: ACTIVITY_POLICY.initialization.writerPolicyVersion,
+      routeId: ACTIVITY_POLICY.initialization.routeId,
+      routeVersion: ACTIVITY_POLICY.initialization.routeVersion,
+      caps: {
+        capMicrousd: ACTIVITY_POLICY.initialization.capMicrousd,
+        maxSteps: ACTIVITY_POLICY.initialization.maxSteps,
+        maxPhysicalDispatches:
+          ACTIVITY_POLICY.initialization.maxPhysicalDispatches,
+      },
+    });
+  const legacy = writerRig({ digest: legacyDigest });
+  for (const rig of [writerRig(), legacy]) {
+    await rig.activities.invokeTool(toolInput());
+    assert.equal(rig.invoked.length, 1);
+  }
+
+  // Rebuilt with a changed descriptor (current or legacy admission): no tool operation runs.
+  const changed = (d: ExecutionDefinition): ExecutionDefinition => ({
+    ...d,
+    tools: d.tools.map((t, i) => (i === 0 ? { ...t, bytes: t.bytes + 1 } : t)),
+  });
+  for (const digest of [undefined, legacyDigest]) {
+    const rig = writerRig({ alter: changed, ...(digest && { digest }) });
+    for (const activity of ['invokeTool', 'seal'] as const) {
+      await assert.rejects(rig.activities[activity](toolInput()), denied);
+    }
+    assert.equal(rig.invoked.length, 0);
+  }
+
+  // A cache hit is checked again: once the admission no longer matches, nothing runs.
+  let stored: string | null = await admissionCompositionDigest(
+    ACTIVITY_POLICY,
+    'initialization',
+    CAPTURE,
+  );
+  const cached = writerRig({ digest: async () => stored });
+  await cached.activities.invokeTool(toolInput());
+  stored = '0'.repeat(64);
+  await assert.rejects(cached.activities.invokeTool(toolInput()), denied);
+  assert.deepEqual([cached.composed.length, cached.invoked.length], [1, 1]);
 });

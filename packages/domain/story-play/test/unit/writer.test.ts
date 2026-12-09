@@ -281,10 +281,10 @@ test('an edit without a prior read is refused by read-before-write', async () =>
   });
 });
 
-test('the real manifest has the writer tools and none of the retired or unsafe ones', async () => {
+test('the real tool definition has the writer tools and none of the retired or unsafe ones', async () => {
   for (const purpose of WRITER_PURPOSES) {
-    const { manifest } = await composeWriter(parts(purpose));
-    const names = manifest.tools.map((t) => t.name);
+    const { definition } = await composeWriter(parts(purpose));
+    const names = definition.tools.map((t) => t.name);
     // Full admitted-span tool list for agent tracing (OBS-03 T01) includes `skill` and
     // `skill_read` from workspace tool bindings; this manifest assertion is writer tools only.
     assert.deepEqual(names, [
@@ -310,7 +310,7 @@ test('the real manifest has the writer tools and none of the retired or unsafe o
     ]) {
       assert.equal(names.includes(absent), false, absent);
     }
-    assert.deepEqual(manifest.terminal, { tool: 'submit_proposal' });
+    assert.deepEqual(definition.terminal, { tool: 'submit_proposal' });
     // One grep, and it is the Story Play tool (its schema has `contextLines`).
     assert.equal(names.filter((n) => n === 'grep').length, 1);
   }
@@ -342,12 +342,12 @@ test('an initialization proposal has no passage; an opening has one', () => {
 for (const purpose of WRITER_PURPOSES) {
   test(`${purpose}: the maximum supported prompt is admitted and one byte more is refused`, async () => {
     const mission = await composeWriter(parts(purpose));
-    const { manifest, definition } = mission;
-    const descriptorBytes = manifest.tools.reduce((n, t) => n + t.bytes, 0);
+    const { definition } = mission;
+    const descriptorBytes = definition.tools.reduce((n, t) => n + t.bytes, 0);
     const instructionsBytes = encoder.encode(definition.instructions).length;
     const admit = (instructions: string) =>
       admitWriterContext({
-        manifest,
+        tools: definition.tools,
         instructions,
         mission: mission.mission,
         direction: mission.direction,
@@ -370,7 +370,7 @@ for (const purpose of WRITER_PURPOSES) {
     // The direction ceiling is the mission-input cap.
     assert.deepEqual(
       admitWriterContext({
-        manifest,
+        tools: definition.tools,
         instructions: definition.instructions,
         mission: mission.mission,
         direction: 'd'.repeat(CONTEXT_CAPS.missionInputBytes),

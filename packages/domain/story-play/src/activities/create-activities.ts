@@ -7,7 +7,7 @@ import type {
   OpenRouterGenerationReceipt,
   StepInvoker,
 } from '@offscreen/models/execution';
-import { AuthorityDenied } from '@offscreen/stories';
+import { AuthorityDenied, readCaptureForAdmission } from '@offscreen/stories';
 import {
   financeTransaction,
   type FinanceResult,
@@ -17,6 +17,7 @@ import { admitOpeningInTransaction } from '../commands/continue-opening.js';
 import { requirePolicyForMode } from '../execution/story-authority.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
+import { compositionMatches } from '../writing/composition-digest.js';
 import { createFence } from '../writing/attempts/fence.js';
 import {
   closeAttempt,
@@ -102,6 +103,9 @@ const OPERATIONS = {
   admitOpeningInTransaction,
   startAttempt,
   reconcile,
+  /** The admitted configuration revision of a story, for composition verification. */
+  readCapture: (db: Db, storyId: string, revision: number) =>
+    db.transaction((tx) => readCaptureForAdmission(tx, storyId, revision)),
 };
 
 /** `reconcile` hands its report to the diagnostic below; the Workflow still receives nothing. */
@@ -211,7 +215,7 @@ export function createActivities(
 
   type Working = ReturnType<typeof forNewWork>;
 
-  function getOrCreateWriter(attemptId: string, attempt: Working) {
+  function composedWriter(attemptId: string, attempt: Working) {
     const { set_id: setId, base_edition: baseEdition } = attempt;
     const collectionId = attempt.collection_id;
     if (setId === null || baseEdition === null || collectionId === null) {
@@ -251,6 +255,31 @@ export function createActivities(
       }
     }
     return composed;
+  }
+
+  /**
+   * The attempt's writer, cached or rebuilt, only if its actual tool definition is the one its
+   * admission was granted; otherwise nothing runs: no model call and no tool operation.
+   */
+  async function getOrCreateWriter(attemptId: string, attempt: Working) {
+    const writer = await composedWriter(attemptId, attempt);
+    const capture = await ops.readCapture(
+      db,
+      attempt.storyId,
+      attempt.configuration_revision,
+    );
+    if (
+      !compositionMatches({
+        stored: attempt.composition_digest,
+        policy: requirePolicyForMode(deps.authority, attempt.transport),
+        purpose: attempt.purpose,
+        capture,
+        tools: writer.definition,
+      })
+    ) {
+      throw new AuthorityDenied();
+    }
+    return writer;
   }
 
   /** One tool call, starting from exactly what the Workflow says the writer has read. */

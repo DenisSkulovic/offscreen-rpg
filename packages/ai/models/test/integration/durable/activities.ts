@@ -13,19 +13,16 @@ import { Output } from 'ai';
 import { z } from 'zod';
 import type {
   AgentBindings,
-  AssembleInput,
-  Contribution,
   InvocationResult,
   LocalToolBinding,
 } from '@offscreen/agents/composition';
 import {
-  assembleAgent,
   bindLocalTool,
+  composeAgent,
   LocalToolRefusal,
-  resolveBindings,
 } from '@offscreen/agents/composition';
 import type {
-  AgentManifest,
+  ExecutionDefinition,
   StepObservation,
   StepRequest,
   ToolOutcome,
@@ -291,67 +288,32 @@ function editingBindings(fixtureUrl: string): LocalToolBinding[] {
 
 export interface Agent {
   readonly spec: AgentSpec;
-  readonly manifest: AgentManifest;
+  readonly definition: ExecutionDefinition;
   readonly bindings: AgentBindings;
   readonly skills: PublishedSkill;
   readonly instructions: string;
 }
-const BASE_REF = { id: 'agent-base', version: '1.0.0' };
-const RESEARCH_REF = { id: 'research-env', version: '1.0.0' };
-const EDITING_REF = { id: 'editing-env', version: '1.0.0' };
 
-/** Builds one agent through `assembleAgent` then `resolveBindings`. Skills are Mastra tools over a pinned published version. */
+/** Builds one agent through `composeAgent`: the skill tools, then the world tools. Skills are Mastra tools over a pinned published version. */
 export async function buildAgent(
   spec: AgentSpec,
-  taskId: string,
   fixtureUrl: string,
 ): Promise<Agent> {
   const skills = await publishSkill(SKILL_NAMES[spec.kind]);
-  const skill = {
-    id: skills.id,
-    version: skills.version,
-    digest: skills.digest,
-  };
-  const env: Contribution =
+  const worldTools =
     spec.kind === 'research'
-      ? {
-          ref: RESEARCH_REF,
-          tools: researchBindings().map((binding) => ({
-            binding,
-            version: '1.0.0',
-          })),
-          skills: [skill],
-        }
-      : {
-          ref: EDITING_REF,
-          tools: editingBindings(fixtureUrl).map((binding) => ({
-            binding,
-            version: '1.0.0',
-          })),
-          skills: [skill],
-        };
-  const base: Contribution = {
-    ref: BASE_REF,
-    tools: skills.bindings.map((binding) => ({ binding, version: '1.0.0' })),
-  };
-  const input: AssembleInput = {
-    definition: {
-      ref: { id: `${spec.kind}-agent`, version: '1.0.0' },
-      attachments: [base.ref, env.ref],
-      modelPolicy: { id: 'policy-fixture', version: '1' },
-      limits: spec.limits ?? { maxSteps: 4, maxToolCalls: 4 },
-      terminal: spec.terminal ?? 'text',
-    },
-    admittedTask: { taskId },
-    contributions: [base, env],
-  };
-  const assembled = assembleAgent(input);
-  if (!assembled.ok) {
-    throw new Error(`assemble: ${assembled.code} ${assembled.detail}`);
-  }
-  const resolved = resolveBindings(assembled.manifest, input);
-  if (!resolved.ok) {
-    throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
+      ? researchBindings()
+      : editingBindings(fixtureUrl);
+  const composed = composeAgent({
+    tools: [...skills.bindings, ...worldTools].map((binding) => ({
+      binding,
+      version: '1.0.0',
+    })),
+    terminal: spec.terminal ?? 'text',
+    limits: spec.limits ?? { maxSteps: 4, maxToolCalls: 4 },
+  });
+  if (!composed.ok) {
+    throw new Error(`compose: ${composed.code} ${composed.detail}`);
   }
   const role =
     spec.kind === 'research'
@@ -360,27 +322,23 @@ export async function buildAgent(
   const summaries = skills.summary;
   return {
     spec,
-    manifest: resolved.manifest,
-    bindings: resolved.bindings,
+    definition: composed.definition,
+    bindings: composed.bindings,
     skills,
     instructions: `You are ${role}. Use only the tools offered.\nAvailable skills:\n${summaries}`,
   };
 }
 
-/** What the test parent hands the Workflow as input: the validated manifest and the trusted instructions. */
-export async function describeAgent(
-  spec: AgentSpec,
-  taskId: string,
-): Promise<{
-  readonly manifest: AgentManifest;
+/** What the test parent hands the Workflow as input: the execution definition and the trusted instructions. */
+export async function describeAgent(spec: AgentSpec): Promise<{
+  readonly definition: ExecutionDefinition;
   readonly instructions: string;
 }> {
-  const { manifest, instructions } = await buildAgent(
+  const { definition, instructions } = await buildAgent(
     spec,
-    taskId,
     'http://127.0.0.1:0',
   );
-  return { manifest, instructions };
+  return { definition, instructions };
 }
 
 // ---- lane composition (native invocation copied from the AGF-05 fixtures) --------------------------
@@ -428,14 +386,13 @@ export function createActivities(config: ActivityConfig) {
   const agents = new Map<string, Promise<Agent>>();
   const agentFor = (
     spec: AgentSpec,
-    taskId: string,
     operationRef: string,
     executor: RunExecutor,
   ): Promise<Agent> => {
     const key = `${executor.runId}|${operationRef}|${spec.kind}|${spec.terminal ?? 'text'}`;
     let agent = agents.get(key);
     if (agent === undefined) {
-      agent = buildAgent(spec, taskId, config.fixtureUrl);
+      agent = buildAgent(spec, config.fixtureUrl);
       agents.set(key, agent);
     }
     return agent;
@@ -471,7 +428,6 @@ export function createActivities(config: ActivityConfig) {
       }
       const agent = await agentFor(
         input.agent,
-        input.taskId,
         input.request.operationRef,
         executor,
       );
@@ -540,7 +496,6 @@ export function createActivities(config: ActivityConfig) {
       }
       const agent = await agentFor(
         input.agent,
-        input.taskId,
         input.operationRef,
         executor,
       );

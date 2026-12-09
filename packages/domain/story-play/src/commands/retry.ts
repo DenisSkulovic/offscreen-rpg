@@ -7,6 +7,8 @@ import {
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import type { Db, Tx } from '@offscreen/db';
+import { readCaptureForAdmission } from '@offscreen/stories';
+import { admittedCompositionHolds } from '../writing/composition-digest.js';
 import { lockLatestAttempt } from '../writing/attempts/records.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables/index.js';
 import { retryRequestSchema } from '../schemas/commands.js';
@@ -92,6 +94,8 @@ async function retryPlan(
     .select({
       admissionId: storyPlayAdmission.id,
       purpose: storyPlayAdmission.purpose,
+      compositionDigest: storyPlayAdmission.compositionDigest,
+      configurationRevision: storyPlayAdmission.configurationRevision,
       usageOperationId: storyPlayAttempt.usageOperationId,
     })
     .from(storyPlayAttempt)
@@ -123,6 +127,23 @@ async function retryPlan(
       }
       const scope = { actorId: actor.userId, accountId, purpose: phase };
       if (!(await retryCleared(tx, fin, usageOperationId, scope))) {
+        return refuse('retry_not_eligible');
+      }
+      // A retry runs the current writer: one the admission was not granted is refused before
+      // a new financial operation opens.
+      const capture = await readCaptureForAdmission(
+        tx,
+        storyId,
+        target.configurationRevision,
+      );
+      if (
+        !(await admittedCompositionHolds(
+          target.compositionDigest,
+          policy,
+          phase,
+          capture,
+        ))
+      ) {
         return refuse('retry_not_eligible');
       }
 
