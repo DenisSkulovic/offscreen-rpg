@@ -5,12 +5,12 @@ import {
   CREATIVE_SETTINGS_LIMITS,
   creativeSettingsInputSchema,
   expandPreset,
+  type Invention,
+} from '../../src/schemas.js';
+import {
   resolveEffectiveSettings,
   storedCreativeSettingsSchema,
-} from '../../src/index.js';
-import {
   validateSettings,
-  type Invention,
   type StoredCreativeSettings,
 } from '../../src/configuration/creative-settings.js';
 
@@ -151,6 +151,18 @@ test('a lock outside the vocabulary is unsupported and unstorable', () => {
     ).success,
     true,
   );
+});
+
+test('the stored schema is strict and requires the ceiling and the locks', () => {
+  const valid = stored();
+  assert.equal(storedCreativeSettingsSchema.safeParse(valid).success, true);
+  for (const value of [
+    { ...valid, inventionCeiling: undefined },
+    { ...valid, locks: undefined },
+    { ...valid, extra: true },
+  ]) {
+    assert.equal(storedCreativeSettingsSchema.safeParse(value).success, false);
+  }
 });
 
 test('the client schema is strict, takes no locks and allows an absent ceiling', () => {

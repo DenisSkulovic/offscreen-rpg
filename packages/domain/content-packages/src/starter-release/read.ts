@@ -1,4 +1,4 @@
-import { readdir, realpath } from 'node:fs/promises';
+import { lstat, opendir, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { readSourceFile } from '../shared/source-files.js';
 import { experienceDescriptorSchema } from '../narrative-start/schema.js';
@@ -12,31 +12,37 @@ import {
   type PreparedTemplate,
 } from '../starter-templates/validate.js';
 import {
+  inventoryIdentity,
   requireInventoryEntry,
+  requireListedItems,
   starterReleaseInventorySchema,
   type StarterPin,
 } from './inventory.js';
 
-export const maximumStarterDescriptorBytes = 64 * 1024;
-export const maximumStarterBodyBytes = 256 * 1024;
+const maximumStarterDescriptorBytes = 64 * 1024;
+const maximumStarterBodyBytes = 256 * 1024;
+/** Every file a release reads, together. */
+const maximumStarterReleaseBytes = 32 * 1024 * 1024;
+const maximumStarterExperiences = 64;
 
-export type PinResolution<T> = { status: 'ok'; value: T } | { status: 'stale' };
+export type PinResolution<T> =
+  { readonly status: 'ok'; readonly value: T } | { readonly status: 'stale' };
 
 export interface TemplateSummary {
-  key: string;
-  version: number;
-  digest: string;
-  title: string;
-  summary: string;
-  suggestedProfileKey: string | null;
+  readonly key: string;
+  readonly version: number;
+  readonly digest: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly suggestedProfileKey: string | null;
 }
 
 export interface ExperienceSummary {
-  key: string;
-  version: number;
-  digest: string;
-  title: string;
-  summary: string;
+  readonly key: string;
+  readonly version: number;
+  readonly digest: string;
+  readonly title: string;
+  readonly summary: string;
 }
 
 export interface StarterRelease {
@@ -71,28 +77,69 @@ function pinMatches(item: StarterPin, pin: StarterPin): boolean {
   );
 }
 
+/** Freezes plain prepared data and everything it holds. */
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) {
+      deepFreeze(child);
+    }
+  }
+  return value;
+}
+
+/** Experience directory names, sorted, refusing more than the release may hold. */
+async function experienceDirectories(root: string): Promise<string[]> {
+  const path = resolve(root, 'experiences');
+  const metadata = await lstat(path).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error('Starter release has no experiences directory');
+    }
+    throw error;
+  });
+  if (!metadata.isDirectory()) {
+    throw new Error('Starter release experiences must be a real directory');
+  }
+  const names: string[] = [];
+  for await (const entry of await opendir(path)) {
+    if (entry.isDirectory() || entry.isSymbolicLink()) {
+      if (names.length === maximumStarterExperiences) {
+        throw new Error(
+          `Starter release has more than ${maximumStarterExperiences} experiences`,
+        );
+      }
+      names.push(entry.name);
+    }
+  }
+  return names.sort();
+}
+
 export async function readStarterRelease(
   rootDir: string,
 ): Promise<StarterRelease> {
   const root = await realpath(resolve(rootDir));
-  const readBytes = (path: string, limit: number) =>
-    readSourceFile(root, path, limit);
+  let remainingBytes = maximumStarterReleaseBytes;
+  const readBytes = async (path: string, limit: number) => {
+    const bytes = await readSourceFile(
+      root,
+      path,
+      Math.min(limit, remainingBytes),
+    );
+    remainingBytes -= bytes.byteLength;
+    return bytes;
+  };
+  const readJson = async (path: string) =>
+    parseJson(await readBytes(path, maximumStarterDescriptorBytes), path);
 
   const inventory = starterReleaseInventorySchema.parse(
-    parseJson(
-      await readBytes('releases.json', maximumStarterDescriptorBytes),
-      'releases.json',
-    ),
+    await readJson('releases.json'),
   );
+  const matched = new Set<string>();
+  const listedTemplates: PreparedTemplate[] = [];
+  const listedExperiences: PreparedNarrativeStart[] = [];
 
   const catalogue = templateCatalogueSchema.parse(
-    parseJson(
-      await readBytes(
-        'templates/templates.json',
-        maximumStarterDescriptorBytes,
-      ),
-      'templates/templates.json',
-    ),
+    await readJson('templates/templates.json'),
   );
   const templateFiles = new Map<string, Uint8Array>();
   for (const entry of catalogue.templates) {
@@ -101,33 +148,17 @@ export async function readStarterRelease(
       await readBytes(`templates/${entry.file}`, maximumStarterBodyBytes),
     );
   }
-  const templates = validateTemplates(catalogue, templateFiles);
-  const templateListed = new Map<string, boolean>();
-  for (const template of templates) {
-    templateListed.set(
-      template.key,
-      requireInventoryEntry(inventory, 'template', template),
-    );
+  for (const template of validateTemplates(catalogue, templateFiles)) {
+    matched.add(inventoryIdentity('template', template));
+    if (requireInventoryEntry(inventory, 'template', template)) {
+      listedTemplates.push(template);
+    }
   }
 
-  const experienceDirectories = (
-    await readdir(resolve(root, 'experiences'), { withFileTypes: true })
-  )
-    .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-    .map((entry) => entry.name)
-    .sort();
-  const experiences: PreparedNarrativeStart[] = [];
-  const experienceListed = new Map<string, boolean>();
-  for (const directory of experienceDirectories) {
+  for (const directory of await experienceDirectories(root)) {
     const base = `experiences/${directory}`;
     const descriptor = experienceDescriptorSchema.parse(
-      parseJson(
-        await readBytes(
-          `${base}/experience.json`,
-          maximumStarterDescriptorBytes,
-        ),
-        `${base}/experience.json`,
-      ),
+      await readJson(`${base}/experience.json`),
     );
     if (descriptor.key !== directory) {
       throw new Error(
@@ -146,17 +177,13 @@ export async function readStarterRelease(
       );
     }
     const prepared = validateNarrativeStart(descriptor, files);
-    experienceListed.set(
-      prepared.key,
-      requireInventoryEntry(inventory, 'experience', prepared),
-    );
-    experiences.push(prepared);
+    matched.add(inventoryIdentity('experience', prepared));
+    if (requireInventoryEntry(inventory, 'experience', prepared)) {
+      listedExperiences.push(prepared);
+    }
   }
+  requireListedItems(inventory, matched);
 
-  const listedTemplates = templates.filter((t) => templateListed.get(t.key));
-  const listedExperiences = experiences.filter((e) =>
-    experienceListed.get(e.key),
-  );
   const templateSummaries = listedTemplates.map<TemplateSummary>((t) => ({
     key: t.key,
     version: t.version,
@@ -172,6 +199,12 @@ export async function readStarterRelease(
     title: e.title,
     summary: e.summary,
   }));
+  deepFreeze([
+    listedTemplates,
+    listedExperiences,
+    templateSummaries,
+    experienceSummaries,
+  ]);
 
   return Object.freeze({
     listTemplates: () => templateSummaries,

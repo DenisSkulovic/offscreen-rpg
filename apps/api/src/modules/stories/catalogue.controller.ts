@@ -12,7 +12,7 @@ import {
   INVENTION_DOMAINS,
   INVENTION_LEVELS,
   INVENTION_PRESETS,
-} from '@offscreen/stories';
+} from '@offscreen/stories/schemas';
 import { defaultProfile, listSelectableProfiles } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { DATABASE } from '../../database-token.js';

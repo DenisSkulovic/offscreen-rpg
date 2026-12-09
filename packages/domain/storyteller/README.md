@@ -32,15 +32,22 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 
 **Built-ins**
 
-- **Operator custody.** Only an operator publishes built-ins, with the runtime database credential and outside the user API. Players never create, edit or publish them.
+- **Operator custody.** Only an operator publishes, archives and restores built-ins, with the runtime database credential and outside the user API. Players never create, edit or publish them. The `--operator` label is attribution and grants nothing. A release records the operator who published it; a revision records the operator whose release created it, so a release with unchanged content leaves the existing revision's attribution as it was. An archive or restore prints the label with its outcome and records it nowhere durable.
 - **Releases.** A release is `(key, sourceSequence)` with a manifest digest over its exact content. Each recorded release is immutable and records its operator and source reference.
   - The same sequence and digest replays its original result, even after newer releases.
   - The same sequence with a different digest conflicts.
   - An unrecorded sequence at or below the highest recorded one is stale.
   - A higher unrecorded sequence records a new release. It appends a profile revision only if the content (name, description, body, presentation, creative defaults or skill set) changed; unchanged content points the new release at the existing head.
 - **Atomic per profile.** One profile's revision, skill links and release record commit together. Its skill versions are published first in their own transactions; a skill version left by a failed profile publication is inert and reusable. There is no batch-wide atomicity across profiles.
-- **Integrity refusals.** A key held by another root, stored skill bytes that do not match their identity, or a manifest whose body length or digest does not match the file are refused with no profile write.
-- **Unknown outcome.** After an unknown commit acknowledgement, the outcome is resolved by reading the exact `(key, sequence, digest)`; absence while uncertain is not evidence that nothing was written.
+- **Integrity refusals.** Before any write, including skill versions:
+  - the manifest must satisfy the built-in manifest schema (at least one skill, unique names, bounds), or the publication is refused as `invalid-manifest`;
+  - the body must satisfy the profile body schema (nonblank, well-formed, no NUL, within the size bound), or it is `invalid-content`; a valid body whose UTF-8 length or SHA-256 differs from the manifest is `body-mismatch`;
+  - the prepared skills must be exactly the manifest's skills, once each, with its tree digests, or it is `skill-mismatch`.
+
+  A skill version is recorded only when its tree has the claimed digest, the prepared blobs are exactly the tree's distinct blobs with matching bytes and UTF-8 length, and the stored blobs, including blobs reused from other versions, are exactly the tree's bytes. A refusal rolls back the blobs that skill inserted; stored bytes are never rewritten. A key held by another root is refused with no profile write.
+- **Truthful outcomes.** A failure before the profile transaction's work completes, or a COMMIT acknowledged as a rollback, is definitive nonpublication; a failure storing a skill version is too, though skill versions already stored stay, inert. A failure around COMMIT without an answer is unknown. Outcomes carry the operation, phase and SQLSTATE, never the database message or parameters.
+- **Unknown outcome.** An unknown outcome is resolved only by reading the exact `(key, sequence, digest)`; absence, a different digest or a failed read stays unknown and is never retried under another identity.
+- **Archive and restore** change only the root's archive flag: no revision or release is written, existing pins keep resolving, and repeating the current state is a no-op. An uncertain outcome is reported, never replayed, so it cannot overwrite an intervening opposite change.
 - **No implicit activation.** Publication runs only as an explicit command, never at startup or migration. The first release creates an active built-in; later releases never change its archive state. `resolveBuiltinRelease` maps an exact release to its revision, whatever the archive state.
 
 **Skills, creative defaults and portrait**
@@ -105,7 +112,7 @@ Selected policy values. Changing one is a policy change through this package, wi
 | Skill version | Limit: 32 files, 256 KiB total, 64 KiB `SKILL.md`, 32 KiB per other file, paths of at most 256 characters and 4 segments, name 64 characters, description 1024 |
 | Built-in source sequence | Limit: 1 to 2³¹−2 |
 | Creative defaults | [Schema above](#creative-defaults-schema-writerfacingsettingsv1) |
-| Presentation metadata | Must be bounded and inert. Needs clarification: no bound is selected or enforced, and no consumer writes it. |
+| Presentation metadata | Limit: an inert map of well-formed strings (no NUL), at most 1,024 UTF-8 bytes serialized as JSON, empty by default (owner policy, 2026-12-09). It carries no semantics and no consumer reads it. The bound applies to newly authored content (create, save, built-in publication). Copy and restore append a retained revision's content unchanged, so a revision written before the bound is neither rewritten nor revalidated. Create and save validate content before the receipt lookup, so an exact retry of a create or save request with oversized metadata authored before the bound would now be refused rather than replayed; no production code calls these operations and no legacy replay is provided |
 | Portrait | Proposed in [E1 §3](../../../work/designs/open/storyteller/E1-PROFILES-CANDIDATE.md#portrait-ordinary-profile-owned-image-no-new-media-service), not selected |
 
 ### Not required
@@ -126,18 +133,18 @@ Selected policy values. Changing one is a policy change through this package, wi
 - **Visibility.** `setProfileVisibility` is a `mutateExisting` action: under the root lock, enabling compares the expected revision with the head before writing `is_public` and its receipt.
 - **Receipt replay.** Create and copy replays lock the resulting root and require current history access to it (`canReadHistory`) before revealing the stored result or a conflict.
 - **Rules.** Who may do what is decided in [`sharing.ts`](src/sharing.ts). New selection requires the `OWNER` role, not just membership.
-- **Built-ins** are published from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
+- **Built-ins** are published, archived and restored from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md). Skills are prepared in [`skills/publish.ts`](src/skills/publish.ts) and stored in [`skills/persist.ts`](src/skills/persist.ts). Transaction outcomes are classified in [`builtins/transaction-outcome.ts`](src/builtins/transaction-outcome.ts), relying on the pinned Drizzle patch ([`patches/drizzle-orm@0.45.2.patch`](../../../patches/drizzle-orm@0.45.2.patch)): COMMIT is sent only after the callback returns, and an acknowledged rollback throws `TransactionRollbackError`.
 - **Skills.** Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)); version numbering per name is serialized by an advisory lock.
 
 ## Public entrypoints and consumers
 
-| Export | Content | Production consumers |
+| Export | Content | Callers in production code |
 | --- | --- | --- |
 | `@offscreen/storyteller` | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`listSelectableProfiles`, `defaultProfile`); Stories story creation and configuration save (`requireSelectableProfileInTransaction`, `readProfileRevision`); Story Play quotes, story list and writer context (`resolveBuiltinRelease`, `readProfileRevision`, `skillSourceFor`); `tools/storyteller-publish` |
 | `@offscreen/storyteller/db` | Drizzle tables | `tools/db-migrations`; read-only joins below |
 | `@offscreen/storyteller/schemas` | Browser-safe schemas: `profilePinSchema`, `writerFacingSettingsSchema` | Stories and Story Play schemas |
 
-The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) and `setBuiltinAvailability` have no production caller yet; only tests use them.
+The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no caller in production code yet; only tests use it. `setBuiltinAvailability` is called by `storyteller-publish archive` and `restore`.
 
 **Documented read-only joins:**
 
@@ -158,18 +165,46 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 | Selection and captured-revision read | [`profile-use.ts`](src/profile-use.ts) |
 | Built-ins and skills | [`builtins/`](src/builtins), [`skills/`](src/skills) |
 
-## Known gaps
+## Status and remaining obligations
 
-Inspected at `main` `19de59dea` (2026-12-09); content validation and revision writing updated by STO-SIMP-01; visibility, history pages and replay authorization by STO-LIFE-01; catalogue reads by STO-CAT-01.
+Assessed at the end of the Storyteller renewal (STO-REQ-01, SIMP-01, LIFE-01, CAT-01, PUB-01, META-01; 2026-12-09) against these requirements, the source, reverse production imports and the tests. Package-scope proof: unit 34/34, publisher tool 23/23, native integration 46/46 on a disposable PostgreSQL 18, at the STO-META-01 candidate.
 
-- **Presentation is unbounded.** `presentation` is an open string map in [`profiles/schemas.ts`](src/profiles/schemas.ts) with no size bound or database check. Every current writer stores `{}`.
-- **Member targets are unverified.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. Verification belongs to the verified-account boundary that will call it; no such route exists yet.
-- **No built-in archive command.** `setBuiltinAvailability` exists but `storyteller-publish` does not call it, and its `operator` argument is not recorded.
-- **No management routes or screens.** No API route or web screen reaches the custom profile lifecycle.
-- **Portrait not built.**
-- **No HTTP catalogue-response witness.** `apps/api` tests cover catalogue route matching only, not the response body. Add one with the management API integration ([STO-CAT-01 review](../../../work/changes/archive/2026-12/other/2026-12-09--sto-cat-01-catalogue-reads/review-pass-01.md) M02).
-- **Publisher residuals** from [W6-02](../../../work/changes/archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07): `publishBuiltinProfile` turns every failure of the profile transaction into `unknown` and drops the cause, so a deterministic database refusal is not distinguished from an uncertain commit; the CLI's unknown resolution has no committed test; `publishBuiltinProfile` called directly trusts that the prepared manifest, body and skills correspond, which only the CLI's release-tree validation checks.
-- **Evidence scope.** Native STO-Q1/Q2 cases passed at WVW-03 source scope (12/12, joined `abe70cee8`) and W6-02 G01/G02 passed; both are historical source-scope evidence, not a proof of current source. W6-02 G03 group acceptance is NOT RUN.
+"Connected" below means called by production source in `apps`, `packages` or `tools`; it does not claim deployed production execution.
+
+**1. Built, verified at package scope, and connected to production code**
+
+- Built-in publication, integrity refusals, truthful outcomes, exact recovery and archive/restore: [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
+- New story selection, exact pins and captured-revision reads (`requireSelectableProfileInTransaction`, `readProfileRevision`, `profilePinSchema`): Stories creation and configuration save, Story Play quotes, story list and writer context.
+- The selectable catalogue and the default (`listSelectableProfiles`, `defaultProfile`): `apps/api` stories catalogue, Story Play quotes.
+- Exact built-in release resolution (`resolveBuiltinRelease`) and pinned skills for the writer (`skillSourceFor`): Story Play.
+- The creative defaults schema: Stories and Story Play, through `@offscreen/storyteller/schemas` and the main entrypoint.
+
+**2. Built and verified at package scope, not yet connected to production code**
+
+Intended product operations, kept although nothing calls them yet: create, save, restore, copy, members, custom archive and restore, public visibility, `getProfile`, `getProfileRevision`, `listProfileHistory` and `listProfiles` (active and archived). `publishSkill` is the prepare-and-store wrapper that Storyteller, Stories and Story Play tests use to seed skills. The structure check lists these and their result types as unused exports; that is expected until the management API calls them.
+
+**3. Not built**
+
+- **Management API and UI.** No API route or web screen reaches the custom profile lifecycle or the active/archived catalogue.
+- **Portrait.** Proposed, not selected (bounds above).
+
+**4. Deferred platform or product obligations**
+
+- **Verified membership.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. The verified-account boundary that will call it owns verification ([AuthN](../../platform/authn/README.md)); no such route exists yet.
+- **Exceptional data lifecycle.** Lawful erasure, account closure, abuse takedown, security withdrawal and retention have no selected owner (Not required, above).
+- **Durable operator audit.** Built-in archive and restore print their operator label; no requirement selects a durable record.
+
+**5. Remaining proof gaps**
+
+- **HTTP catalogue response.** `apps/api` tests cover catalogue route matching only, not the response body. Add a witness with the management API integration ([STO-CAT-01 review](../../../work/changes/archive/2026-12/other/2026-12-09--sto-cat-01-catalogue-reads/review-pass-01.md) M02).
+- **Live publication.** The publisher is proven on disposable databases only; no publication against a real environment has run. W6-02 G03 group acceptance is NOT RUN.
+- **Commit-boundary limit.** A connection error noticed after the profile transaction's work completes but before COMMIT is sent is reported `unknown`, conservatively.
+
+**Structure and ownership**
+
+- **Inherited structural debt**, with baseline suppressions: [`skills/publish.ts`](src/skills/publish.ts) `prepareSkill` (complexity and length); `create-profile.ts` and `profiles/mutation.ts` (one long function each); `db/tables.ts` (eight tables in one file, over the length limit). Owner: this package; none blocks a requirement.
+- **Misleading name.** `skills/publish.ts` holds only preparation; persistence and `publishSkill` are in [`skills/persist.ts`](src/skills/persist.ts). Rename it when `prepareSkill` is simplified, since its suppressions are keyed by the path.
+- **Direct cross-package reads.** Only the documented read-only joins above (the Stories composite foreign key and Story Play's context metadata). The migrations live in `packages/foundation/db/migrations`, registered by `tools/db-migrations`.
 
 ## Build and test
 

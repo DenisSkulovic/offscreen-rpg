@@ -1,21 +1,18 @@
 import { createHash } from 'node:crypto';
-import {
-  maximumTemplateTextUnits,
-  starterTemplatesFormat,
-  templateCatalogueSchema,
-} from './schema.js';
+import { STORY_LIMITS } from '@offscreen/stories/schemas';
+import { starterTemplatesFormat, type TemplateCatalogue } from './schema.js';
 
 export interface PreparedTemplate {
-  key: string;
-  version: number;
-  digest: string;
-  title: string;
-  summary: string;
-  text: string;
-  suggestedProfileKey: string | null;
+  readonly key: string;
+  readonly version: number;
+  readonly digest: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly text: string;
+  readonly suggestedProfileKey: string | null;
 }
 
-export function templateDigest(entry: {
+function templateDigest(entry: {
   key: string;
   version: number;
   title: string;
@@ -38,18 +35,10 @@ export function templateDigest(entry: {
     .digest('hex');
 }
 
-const loneSurrogate =
-  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
-
-function isWellFormed(text: string): boolean {
-  return !loneSurrogate.test(text);
-}
-
 export function validateTemplates(
-  catalogueInput: unknown,
+  catalogue: TemplateCatalogue,
   files: Map<string, Uint8Array>,
 ): PreparedTemplate[] {
-  const catalogue = templateCatalogueSchema.parse(catalogueInput);
   return catalogue.templates.map((entry) => {
     const bytes = files.get(entry.file);
     if (!bytes) {
@@ -63,11 +52,10 @@ export function validateTemplates(
     } catch {
       throw new Error(`Template file is not valid UTF-8: ${entry.file}`);
     }
-    if (text.length > maximumTemplateTextUnits) {
-      throw new Error(`Template exceeds 24000 UTF-16 units: ${entry.file}`);
-    }
-    if (!isWellFormed(text)) {
-      throw new Error(`Template is not well formed Unicode: ${entry.file}`);
+    if (text.length > STORY_LIMITS.directionUnits) {
+      throw new Error(
+        `Template exceeds ${STORY_LIMITS.directionUnits} UTF-16 units: ${entry.file}`,
+      );
     }
     if (text.includes('\u0000')) {
       throw new Error(`Template contains NUL: ${entry.file}`);

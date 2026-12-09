@@ -538,9 +538,12 @@ importers:
 
   packages/domain/content-packages:
     dependencies:
+      '@offscreen/stories':
+        specifier: workspace:*
+        version: link:../stories
       zod:
-        specifier: 4.6.5
-        version: 4.6.5
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*

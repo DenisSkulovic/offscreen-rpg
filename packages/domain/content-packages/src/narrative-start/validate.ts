@@ -1,44 +1,53 @@
 import { createHash } from 'node:crypto';
 import {
   INVENTION_DOMAINS,
-  INVENTION_LEVELS,
-  experienceDescriptorSchema,
-  type ExperienceDescriptor,
-  type InventionDomain,
-  type InventionLevel,
-} from './schema.js';
+  STORY_LIMITS,
+  expandPreset,
+  rank,
+  type Invention,
+  type InventionPreset,
+} from '@offscreen/stories/schemas';
+import type { ExperienceDescriptor } from './schema.js';
 
 export interface PreparedNarrativeDocument {
-  path: string;
-  title: string;
-  text: string;
-  bytes: number;
-  sha256: string;
+  readonly path: string;
+  readonly title: string;
+  readonly text: string;
+  readonly bytes: number;
+  readonly sha256: string;
 }
 
 export interface PreparedNarrativeStart {
-  key: string;
-  version: number;
-  title: string;
-  summary: string;
-  start: { text: string; bytes: number; sha256: string };
-  documents: PreparedNarrativeDocument[];
-  opening: {
-    passage: string;
-    bytes: number;
-    sha256: string;
-    offeredIntentions: { label: string; text: string }[];
+  readonly key: string;
+  readonly version: number;
+  readonly title: string;
+  readonly summary: string;
+  readonly start: {
+    readonly text: string;
+    readonly bytes: number;
+    readonly sha256: string;
   };
-  inventionMaximum: Record<InventionDomain, InventionLevel>;
-  recommendedInvention: Record<InventionDomain, InventionLevel>;
-  inventionPreset: string;
-  locks: string[];
-  recommendedProfile: { key: string; sourceSequence: number; digest: string };
-  digest: string;
+  readonly documents: readonly PreparedNarrativeDocument[];
+  readonly opening: {
+    readonly passage: string;
+    readonly bytes: number;
+    readonly sha256: string;
+    readonly offeredIntentions: readonly {
+      readonly label: string;
+      readonly text: string;
+    }[];
+  };
+  readonly inventionMaximum: Readonly<Invention>;
+  readonly recommendedInvention: Readonly<Invention>;
+  readonly inventionPreset: InventionPreset;
+  readonly locks: readonly string[];
+  readonly recommendedProfile: {
+    readonly key: string;
+    readonly sourceSequence: number;
+    readonly digest: string;
+  };
+  readonly digest: string;
 }
-
-const lockPattern =
-  /^invention\.(characters|places|groups|worldElements|history)$/;
 
 function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -69,11 +78,20 @@ function readText(files: Map<string, Uint8Array>, path: string) {
   return { text, bytes: bytes.byteLength, sha256: sha256Hex(bytes) };
 }
 
+/** The v1 serialization fixes this domain order; it does not follow Stories' constant. */
+function v1Levels(record: Readonly<Invention>) {
+  return [
+    record.characters,
+    record.places,
+    record.groups,
+    record.worldElements,
+    record.history,
+  ];
+}
+
 export function narrativeStartDigest(
   prepared: Omit<PreparedNarrativeStart, 'digest'>,
 ): string {
-  const levels = (record: Record<InventionDomain, InventionLevel>) =>
-    INVENTION_DOMAINS.map((domain) => record[domain]);
   const tuple = [
     'offscreen-narrative-start-v1',
     prepared.key,
@@ -92,8 +110,8 @@ export function narrativeStartDigest(
       intention.label,
       intention.text,
     ]),
-    levels(prepared.inventionMaximum),
-    levels(prepared.recommendedInvention),
+    v1Levels(prepared.inventionMaximum),
+    v1Levels(prepared.recommendedInvention),
     prepared.inventionPreset,
     [...prepared.locks].sort(),
     [
@@ -105,30 +123,42 @@ export function narrativeStartDigest(
   return createHash('sha256').update(JSON.stringify(tuple)).digest('hex');
 }
 
-export function validateNarrativeStart(
-  descriptorInput: unknown,
-  files: Map<string, Uint8Array>,
-): PreparedNarrativeStart {
-  const descriptor: ExperienceDescriptor =
-    experienceDescriptorSchema.parse(descriptorInput);
-
+/** Refuses invention settings Stories would refuse for this release. */
+function checkInvention(descriptor: ExperienceDescriptor) {
+  const { inventionMaximum, recommendedInvention, inventionPreset } =
+    descriptor;
   for (const domain of INVENTION_DOMAINS) {
-    if (
-      INVENTION_LEVELS.indexOf(descriptor.recommendedInvention[domain]) >
-      INVENTION_LEVELS.indexOf(descriptor.inventionMaximum[domain])
-    ) {
+    if (rank(recommendedInvention[domain]) > rank(inventionMaximum[domain])) {
       throw new Error(
         `Recommended invention exceeds the maximum for ${domain}`,
       );
     }
   }
-  for (const lock of descriptor.locks) {
-    if (!lockPattern.test(lock)) {
-      throw new Error(`Unsupported narrative-start lock: ${lock}`);
-    }
+  const expanded = expandPreset(inventionPreset, inventionMaximum);
+  if (
+    expanded &&
+    INVENTION_DOMAINS.some(
+      (domain) => expanded[domain] !== recommendedInvention[domain],
+    )
+  ) {
+    throw new Error(
+      `Recommended invention differs from preset ${inventionPreset}`,
+    );
   }
+}
+
+export function validateNarrativeStart(
+  descriptor: ExperienceDescriptor,
+  files: Map<string, Uint8Array>,
+): PreparedNarrativeStart {
+  checkInvention(descriptor);
 
   const start = readText(files, descriptor.start);
+  if (start.text.length > STORY_LIMITS.directionUnits) {
+    throw new Error(
+      `START.md exceeds ${STORY_LIMITS.directionUnits} UTF-16 units`,
+    );
+  }
   const documents = descriptor.documents.map((declared) => {
     const read = readText(files, declared.path);
     return {

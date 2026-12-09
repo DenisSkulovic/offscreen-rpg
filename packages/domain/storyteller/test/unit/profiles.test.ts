@@ -54,6 +54,26 @@ test('blank name or body and lone surrogates are refused; exact text is kept', (
   assert.equal(parsed.body, decomposed);
 });
 
+test('presentation: empty by default, at most 1,024 UTF-8 bytes as JSON, multibyte counted in bytes', () => {
+  assert.deepEqual(profileContentSchema.parse(base).presentation, {});
+  assert.ok(parse({ presentation: {} }));
+  // `{"k":""}` is 8 bytes, so a 1,016-byte value makes exactly 1,024.
+  assert.ok(parse({ presentation: { k: 'a'.repeat(1016) } }));
+  assert.ok(!parse({ presentation: { k: 'a'.repeat(1017) } }));
+  // '€' is 3 UTF-8 bytes: 338 of them plus 2 ASCII bytes is 1,016.
+  assert.ok(parse({ presentation: { k: `${'€'.repeat(338)}aa` } }));
+  assert.ok(!parse({ presentation: { k: `${'€'.repeat(338)}aaa` } }));
+  // JSON escaping counts: each '"' serializes as 2 bytes.
+  assert.ok(!parse({ presentation: { k: '"'.repeat(509) } }));
+  assert.ok(parse({ presentation: { k: '"'.repeat(508) } }));
+  // Many small entries are bounded by the whole map, not per entry.
+  const many = Object.fromEntries(
+    Array.from({ length: 100 }, (_, i) => [`key${i}`, 'value']),
+  );
+  assert.ok(Buffer.byteLength(JSON.stringify(many), 'utf8') > 1024);
+  assert.ok(!parse({ presentation: many }));
+});
+
 test('at most 8 distinct skill versions per revision', () => {
   const id = (n: number) =>
     `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

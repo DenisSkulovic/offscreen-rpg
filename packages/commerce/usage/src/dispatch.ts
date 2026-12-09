@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { scopeId } from './budgets.js';
 import {
   findAccount,
   findLane,
@@ -23,24 +22,20 @@ import {
 import { requireRun, type RunRef } from './composition/run.js';
 import { usageAttempt } from './db/tables.js';
 import {
+  admissionOf,
+  checkAuthority,
   checkRules,
-  currentAdmissionSchema,
   type DenyReason,
   type TrustedContext,
 } from './operations.js';
 import {
-  admissionDigest,
-  admissionSchema,
   attemptBindingSchema,
   canonicalDigest,
-  missionFieldsOf,
   quoteSchema,
-  scopeRevisionSchema,
   type Admission,
   type AttemptBinding,
   type MoneyRule,
   type Quote,
-  type ScopeRevision,
 } from './schemas.js';
 
 /*
@@ -351,111 +346,6 @@ const sameDigest = (a: unknown, b: unknown): boolean =>
 const VILNIUS = sql`'Europe/Vilnius'`;
 const PERMIT_CEILING_SECONDS = 5;
 
-/** The immutable admission rebuilt from its stored row, accepted only on digest match. */
-function admissionOf(row: OperationRow): Admission | undefined {
-  const owner = z
-    .strictObject({ executionInvocationId: z.uuid() })
-    .safeParse(row.executionBinding);
-  const vector = z
-    .array(scopeRevisionSchema)
-    .max(100)
-    .safeParse(row.scopeRevisions);
-  if (!owner.success || !vector.success) {
-    return undefined;
-  }
-  const parsed = admissionSchema.safeParse({
-    version: 1,
-    taskNamespace: row.taskNamespace,
-    taskId: row.taskId,
-    accountId: row.accountId,
-    laneId: row.laneId,
-    actorId: row.actorId,
-    beneficiaryUserId: row.beneficiaryUserId,
-    purpose: row.purpose,
-    storyId: row.storyId,
-    capability: row.capability,
-    routeId: row.routeId,
-    routeVersion: row.routeVersion,
-    providerId: row.providerId,
-    modelId: row.modelId,
-    priceDigest: row.priceDigest,
-    scopeRevisions: vector.data,
-    executionInvocationId: owner.data.executionInvocationId,
-    capMicrousd: row.capMicrousd.toString(),
-    maxPhysicalDispatches: row.maxPhysicalDispatches,
-    expiresAt: new Date(row.expiresAt).toISOString(),
-    ...missionFieldsOf(row),
-  });
-  if (!parsed.success) {
-    return undefined;
-  }
-  return admissionDigest(parsed.data) === row.admissionDigest
-    ? parsed.data
-    : undefined;
-}
-
-const sortVector = (vector: readonly ScopeRevision[]): ScopeRevision[] =>
-  [...vector].sort((a, b) =>
-    scopeId({ kind: a.scopeKind, key: a.scopeKey }) <
-    scopeId({ kind: b.scopeKind, key: b.scopeKey })
-      ? -1
-      : 1,
-  );
-
-/** Fresh authority under the locks; returns its validity bound or a refusal. */
-async function freshAuthority(
-  tx: Tx,
-  context: TrustedContext,
-  admission: Admission,
-  binding: AttemptBinding,
-  now: string,
-): Promise<
-  | {
-      readonly validUntil: string;
-      readonly transport: 'scripted' | 'live';
-    }
-  | { readonly refusal: DenyReason }
-> {
-  const answer = await context.checkCurrentAdmission(tx, admission, binding);
-  if (!answer.ok) {
-    return { refusal: 'authority_refused' };
-  }
-  const parsed = currentAdmissionSchema.safeParse(answer.current);
-  if (!parsed.success) {
-    return { refusal: 'authority_refused' };
-  }
-  const current = parsed.data;
-  const fields = [
-    'accountId',
-    'actorId',
-    'beneficiaryUserId',
-    'purpose',
-    'storyId',
-    'capability',
-    'routeId',
-    'routeVersion',
-    'providerId',
-    'modelId',
-    'priceDigest',
-  ] as const;
-  if (
-    fields.some((field) => current[field] !== admission[field]) ||
-    !sameDigest(
-      sortVector(current.scopeRevisions),
-      sortVector(admission.scopeRevisions),
-    )
-  ) {
-    return { refusal: 'authority_drift' };
-  }
-  if (
-    !(await isAfter(tx, current.validUntil, now)) ||
-    Date.parse(current.validUntil) < Date.parse(admission.expiresAt)
-  ) {
-    return { refusal: 'authority_expired' };
-  }
-  return { validUntil: current.validUntil, transport: current.transport };
-}
-
 /** End of the fixed window that currently contains `now`; rolling and lifetime have none. */
 function windowEnd(window: MoneyRule['window'], now: string): SQL | undefined {
   switch (window.kind) {
@@ -675,15 +565,15 @@ export async function authorizeIn(
     return refuse('deadline_invalid');
   }
 
-  const authority = await freshAuthority(
+  const authority = await checkAuthority(
     tx,
     context,
     admission,
     bindingData,
     now,
   );
-  if ('refusal' in authority) {
-    return refuse(authority.refusal);
+  if (!authority.ok) {
+    return refuse(authority.reason);
   }
 
   const account = await findAccount(tx, operation.accountId);
@@ -691,7 +581,7 @@ export async function authorizeIn(
     return refuse('account_unavailable');
   }
   const gate = await laneEligible(tx, operation.laneId, {
-    transport: authority.transport,
+    transport: authority.current.transport,
     routeId: operation.routeId,
     routeVersion: operation.routeVersion,
     providerId: operation.providerId,
@@ -717,7 +607,7 @@ export async function authorizeIn(
   const candidates: SQL[] = [
     sql`${operation.expiresAt}::timestamptz`,
     sql`${quote.data.expiresAt}::timestamptz`,
-    sql`${authority.validUntil}::timestamptz`,
+    sql`${authority.current.validUntil}::timestamptz`,
     sql`${callerDeadline}::timestamptz`,
     sql`${bindingData.deadline}::timestamptz`,
     sql`${now}::timestamptz + ${PERMIT_CEILING_SECONDS} * interval '1 second'`,

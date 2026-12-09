@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   checkRevisionVector,
   mandatoryRuleGap,
-  policyDigest,
   requiredScopes,
   resolveSnapshot,
   ruleRemaining,
@@ -24,16 +23,15 @@ import {
   laneHasOpenOperation,
   type LaneAdmissionContext,
   type LaneTransport,
-  latestPolicy,
+  readTrustedPolicy,
   retiredStoryPolicyRules,
   listAttempts,
-  listIncidents,
+  readAttemptHolds,
   projectRule,
   readTotals,
   sampleNow,
   type AttemptRow,
   type Db,
-  type IncidentRow,
   type LaneRow,
   type OperationRow,
   type Tx,
@@ -245,7 +243,7 @@ const sortVector = (vector: readonly ScopeRevision[]): ScopeRevision[] =>
   );
 
 /** The immutable admission reconstructed from its stored operation row. */
-function admissionOf(row: OperationRow): Admission | undefined {
+export function admissionOf(row: OperationRow): Admission | undefined {
   const binding = z
     .strictObject({ executionInvocationId: z.uuid() })
     .safeParse(row.executionBinding);
@@ -305,7 +303,7 @@ type CurrentFacts = Pick<
 >;
 
 /** Authority is checked fresh under the lock; every compared field must match exactly. */
-async function checkAuthority(
+export async function checkAuthority(
   tx: Tx,
   context: TrustedContext,
   admission: Admission,
@@ -428,17 +426,12 @@ export async function readSnapshot(
   const stored = new Map<string, readonly MoneyRule[] | undefined>();
   const revisions: ScopeRevision[] = [];
   for (const scope of required) {
-    const row = await latestPolicy(tx, facts.laneId, scope);
-    if (row === undefined) {
+    const row = await readTrustedPolicy(tx, facts.laneId, scope);
+    if (row.status === 'missing') {
       stored.set(scopeId(scope), undefined);
       continue;
     }
-    const rules = policyRulesSchema.safeParse(row.rules);
-    if (
-      !rules.success ||
-      row.digest !==
-        policyDigest(scope.kind, scope.key, row.revision, rules.data)
-    ) {
+    if (row.status === 'untrusted') {
       return { refusal: 'policy_drift' };
     }
     const entry = vector?.find(
@@ -451,7 +444,7 @@ export async function readSnapshot(
     ) {
       return { refusal: 'policy_drift' };
     }
-    stored.set(scopeId(scope), rules.data);
+    stored.set(scopeId(scope), row.rules);
     revisions.push({
       scopeKind: scope.kind,
       scopeKey: scope.key,
@@ -1250,17 +1243,6 @@ export function parseInspect(
   return { where: where.data, bound: bound.data };
 }
 
-/**
- * An incident is resolved only when acknowledged and the lane has resumed past
- * its hold revision. Inspection and publication clearance share this predicate.
- */
-export const incidentUnresolved = (
-  incident: Pick<IncidentRow, 'acknowledged' | 'holdLaneRevision'>,
-  lane: Pick<LaneRow, 'lastResumeRevision'>,
-): boolean =>
-  !incident.acknowledged ||
-  lane.lastResumeRevision <= incident.holdLaneRevision;
-
 /** Transaction-scoped read-only inspection. */
 export async function inspectIn(
   tx: Tx,
@@ -1287,21 +1269,18 @@ export async function inspectIn(
     return null;
   }
   const attempts = await listAttempts(tx, row.id);
-  const incidents = await listIncidents(tx, row.id);
-  const unresolved = (attemptId: string) =>
-    incidents.filter(
-      (item) => item.attemptId === attemptId && incidentUnresolved(item, lane),
-    );
+  const holds = await readAttemptHolds(tx, row.id);
   const items = attempts.map((attempt) => {
-    const open = unresolved(attempt.id);
+    // An attempt without exact incident facts counts as held, never as clear.
+    const hold = holds.get(attempt.id) ?? { held: true, conflict: false };
     return {
       attempt,
       disposition: dispositionOf({
         state: attempt.state,
-        conflict: open.some((item) => item.kind === 'conflict'),
-        unresolvedIncident: open.length > 0,
+        conflict: hold.conflict,
+        unresolvedIncident: hold.held,
       }),
-      held: open.length > 0,
+      held: hold.held,
     };
   });
   const disposition = operationDisposition(

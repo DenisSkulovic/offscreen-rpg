@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { TextEncoder } from 'node:util';
-import { validateTemplates } from '../dist/index.js';
+import { templateCatalogueSchema } from '../dist/starter-templates/schema.js';
+import { validateTemplates as validate } from '../dist/starter-templates/validate.js';
+
+const validateTemplates = (input, bodies) =>
+  validate(templateCatalogueSchema.parse(input), bodies);
 
 const enc = (text) => new TextEncoder().encode(text);
 const keys = ['one', 'two', 'three', 'four', 'five'];
@@ -78,4 +82,27 @@ test('templates refuse oversize, malformed, duplicate and missing input', () => 
   const missing = files();
   missing.delete('three.md');
   assert.throws(() => validateTemplates(catalogue(), missing));
+});
+
+test('template metadata refuses NUL, lone surrogates and out-of-range versions', () => {
+  const withFirst = (fields) => {
+    const value = catalogue();
+    value.templates[0] = { ...value.templates[0], ...fields };
+    return value;
+  };
+  for (const fields of [
+    { title: 'a\u0000b' },
+    { summary: 'a\uD800b' },
+    { version: 0 },
+    { version: 1.5 },
+    { version: 2_147_483_648 },
+  ]) {
+    assert.throws(() => validateTemplates(withFirst(fields), files()));
+  }
+  assert.doesNotThrow(() =>
+    validateTemplates(
+      withFirst({ title: 'Paired \uD83D\uDE00', version: 2_147_483_647 }),
+      files(),
+    ),
+  );
 });

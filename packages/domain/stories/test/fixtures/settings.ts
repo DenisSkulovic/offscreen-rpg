@@ -1,5 +1,5 @@
 // Explicit creative settings for native suites: the custom-world default (OD-W6-8a).
-import type { Invention, InventionLevel } from '../../src/index.js';
+import type { Invention, InventionLevel } from '../../src/schemas.js';
 
 export const everywhere = (level: InventionLevel): Invention => ({
   characters: level,

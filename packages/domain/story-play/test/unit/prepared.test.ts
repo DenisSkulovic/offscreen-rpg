@@ -4,18 +4,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  INVENTION_DOMAINS as CONTENT_DOMAINS,
-  INVENTION_LEVELS as CONTENT_LEVELS,
-  type PreparedNarrativeStart,
-} from '@offscreen/content-packages';
-import { INVENTION_DOMAINS, INVENTION_LEVELS } from '@offscreen/stories';
-import {
   builtinManifestSchema,
   builtinReleaseDigest,
 } from '@offscreen/storyteller';
 import { verifyPreparedRelease } from '../../src/index.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 import {
+  type HeldCopy,
   REPO_ROOT,
   TAMPERED_TEXT,
   altered,
@@ -26,11 +21,6 @@ import {
 
 const corrupt = (error: unknown) =>
   error instanceof PublicationRefusal && error.code === 'corrupt';
-
-test('content-packages and Stories state the same invention vocabulary', () => {
-  assert.deepEqual([...CONTENT_DOMAINS], [...INVENTION_DOMAINS]);
-  assert.deepEqual([...CONTENT_LEVELS], [...INVENTION_LEVELS]);
-});
 
 test('the experience recommends the exact novelist release', async () => {
   const { release, pin } = await bell();
@@ -136,7 +126,7 @@ test('held content that differs from the pinned release throws', async () => {
     );
   }
   // Metadata rewritten to match the new text still fails the canonical digest.
-  const reHashed = (h: PreparedNarrativeStart) => {
+  const reHashed = (h: HeldCopy) => {
     h.opening.passage = 'Another opening.';
     h.opening.bytes = Buffer.byteLength(h.opening.passage);
     h.opening.sha256 = createHash('sha256')
@@ -145,13 +135,13 @@ test('held content that differs from the pinned release throws', async () => {
   };
   for (const alter of [
     reHashed,
-    (h: PreparedNarrativeStart) => {
+    (h: HeldCopy) => {
       h.opening.offeredIntentions[0]!.text = 'Leave town.';
     },
-    (h: PreparedNarrativeStart) => {
+    (h: HeldCopy) => {
       h.documents[0]!.title = 'Elsewhere';
     },
-    (h: PreparedNarrativeStart) => {
+    (h: HeldCopy) => {
       h.digest = 'f'.repeat(64);
     },
   ]) {

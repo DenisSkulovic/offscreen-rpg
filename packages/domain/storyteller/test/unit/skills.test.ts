@@ -1,13 +1,11 @@
+import { TransactionRollbackError } from 'drizzle-orm';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
-import {
-  persistPreparedSkill,
-  prepareSkill,
-  SKILL_LIMITS,
-} from '../../src/skills/publish.js';
+import { persistPreparedSkill } from '../../src/skills/persist.js';
+import { prepareSkill, SKILL_LIMITS } from '../../src/skills/publish.js';
 import {
   PostgresBlobStore,
   verifySkillTreeBlobs,
@@ -120,6 +118,10 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
   };
   const tx = {
     execute: async () => undefined,
+    // As in Drizzle: rolling back throws, and the transaction rethrows it.
+    rollback: () => {
+      throw new TransactionRollbackError();
+    },
     select: () => ({
       from: (table: unknown) => ({
         where: () =>
@@ -139,11 +141,6 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
   } as unknown as Db;
   const result = await persistPreparedSkill(db, skill);
   assert.deepEqual(result, { status: 'refused', code: 'integrity-mismatch' });
-});
-
-test('publishSkill still prepares then persists', async () => {
-  assert.equal(typeof persistPreparedSkill, 'function');
-  assert.equal(typeof prepareSkill, 'function');
 });
 
 test('PostgresBlobStore has no deletion path', async () => {

@@ -113,6 +113,7 @@ async function appendRevision(
     references,
     creativeSettings,
   } = save;
+  // Authority: the story root, then the actor's member row.
   const root = await lockStory(tx, storyId, 'no key update');
   if (!root) {
     return NOT_AVAILABLE;
@@ -122,6 +123,7 @@ async function appendRevision(
     return NOT_AVAILABLE;
   }
 
+  // Replay or conflict on the key, before the compare-and-set.
   const receipt = await findReceipt(tx, actor, 'save-configuration', key);
   if (receipt) {
     if (
@@ -139,6 +141,7 @@ async function appendRevision(
     };
   }
 
+  // Compare-and-set, then settings within the ceiling and locks fixed at creation.
   const current = root.currentConfigurationRevision;
   if (current !== expectedRevision) {
     return { kind: 'stale-revision', currentRevision: current };
@@ -171,6 +174,7 @@ async function appendRevision(
     return checked;
   }
 
+  // Profile: keep the current pin unless a different one is named.
   let pin = {
     profileId: config.profileId,
     revisionId: config.profileRevisionId,
@@ -194,6 +198,7 @@ async function appendRevision(
     pin = selection.pin;
   }
 
+  // Sources. Adoption may write, so every refusal from here on throws.
   const resolved = await resolveReferences(
     tx,
     actor,
@@ -204,6 +209,7 @@ async function appendRevision(
     throw new SaveRefused(NOT_AVAILABLE);
   }
 
+  // Append the revision, advance the pointer and record the receipt.
   const next = current + 1;
   await writeConfiguration(tx, {
     storyId,

@@ -459,6 +459,10 @@ async function publishWith(
           { cap: '10', open: false, a: '0', p: facts.pending ?? '0', u: '0' },
         ];
       }
+      // Usage's exact incident facts: the attempt has no unresolved hold.
+      if (/ as held/.test(text)) {
+        return [{ id: 'attempt', held: false, conflict: false }];
+      }
       return [];
     },
     {
@@ -472,7 +476,9 @@ async function publishWith(
         },
       ],
       usage_lane: [{ id: 'lane', lastResumeRevision: 0n }],
-      usage_attempt: [{ state: facts.attemptState ?? 'settled' }],
+      usage_attempt: [
+        { id: 'attempt', state: facts.attemptState ?? 'settled' },
+      ],
     },
   );
   let bodies = 0;

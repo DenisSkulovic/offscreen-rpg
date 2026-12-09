@@ -15,6 +15,7 @@ export const PROFILE_LIMITS = Object.freeze({
   skillsPerRevision: 8,
   requestKeyChars: 128,
   listMax: 50,
+  presentationBytes: 1024,
 });
 
 export const uuidSchema = z.uuid();
@@ -63,8 +64,15 @@ export const profileContentSchema = z.strictObject({
   name: profileNameSchema,
   description: profileDescriptionSchema,
   body: profileBodySchema,
+  // Inert metadata, at most 1,024 UTF-8 bytes as JSON. Applies to new
+  // content; copy and restore append a retained revision without re-parsing.
   presentation: z
     .record(z.string().refine(wellFormed), z.string().refine(wellFormed))
+    .refine(
+      (map) =>
+        Buffer.byteLength(JSON.stringify(map), 'utf8') <=
+        PROFILE_LIMITS.presentationBytes,
+    )
     .default({}),
   skillVersionIds: z
     .array(uuidSchema)

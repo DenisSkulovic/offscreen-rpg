@@ -1,16 +1,17 @@
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { publishPolicyInTransaction } from './admin.js';
-import { policyDigest, ruleRemaining, type ScopeRef } from './budgets.js';
+import { ruleRemaining, type ScopeRef } from './budgets.js';
 import {
   findOwnerAccounts,
   isAfter,
   isResumeRequired,
   pickAdministrativeLane,
   projectRule,
+  type LaneBrief,
   type LaneTransport,
   readLaneHoldFacts,
-  latestPolicy,
+  readTrustedPolicy,
   sampleNow,
   toUtcIso,
   type Db,
@@ -22,7 +23,6 @@ import {
   canonicalDigest,
   digestSchema,
   nonNegativeBigint,
-  policyRulesSchema,
   type MoneyRule,
 } from './schemas.js';
 import {
@@ -44,7 +44,10 @@ import {
 export type { CommitUnknown, Conflict, Refusal };
 
 const ALLOWANCE_RULE_KEY = 'sponsored-lifetime';
-const RECEIPT_SOURCE = 'local-account-allowance-v1';
+/** Receipts before lane binding; replayed only, never written again. */
+const RECEIPT_SOURCE_V1 = 'local-account-allowance-v1';
+/** Receipts of commands bound to the lane the operator read. */
+const RECEIPT_SOURCE_V2 = 'local-account-allowance-v2';
 const MAX_GRANTS = 200;
 
 /* ---------- Inputs ---------- */
@@ -135,6 +138,8 @@ const setRequestSchema = z.strictObject({
   limitMicrousd: decimalText,
   reason: boundedText(1024).refine((value) => value.trim() !== '', 'blank'),
   auditId: lowercaseUuid,
+  /** The lane the operator read. Absent only to recover an existing v1 receipt. */
+  laneId: lowercaseUuid.optional(),
 });
 export type SetAccountAllowanceRequest = z.infer<typeof setRequestSchema>;
 
@@ -159,28 +164,39 @@ export type PolicyUsage =
       readonly rules: readonly RuleUsage[];
     };
 
-export type AdministrativeContext =
-  | { readonly status: 'missing' | 'ambiguous' }
-  | {
-      readonly status: 'present';
-      readonly mode: 'disabled' | 'synthetic_only' | 'live_enabled';
-      readonly revision: string;
-      readonly unresolvedEffect: boolean;
-      readonly unacknowledgedHold: boolean;
-      readonly resumeRequired: boolean;
-    };
+export interface AdministrativeContext {
+  readonly status: 'present';
+  readonly mode: 'disabled' | 'synthetic_only' | 'live_enabled';
+  readonly revision: string;
+  readonly unresolvedEffect: boolean;
+  readonly unacknowledgedHold: boolean;
+  readonly resumeRequired: boolean;
+}
+
+interface AccountFacts {
+  readonly accountId: string;
+  readonly enabled: boolean;
+  readonly accountRevision: string;
+  readonly observedAt: string;
+}
 
 export type AccountUsage =
   | {
       readonly status: 'missingAccount' | 'ambiguousAccount';
       readonly observedAt: string;
     }
-  | {
+  /** No single lane to administer: no policy or money figure is known to belong here. */
+  | (AccountFacts & {
+      readonly status: 'accountWithoutLane';
+      readonly administrativeContext: {
+        readonly status: 'missing' | 'ambiguous';
+      };
+    })
+  | (AccountFacts & {
       readonly status: 'account';
-      readonly accountId: string;
-      readonly enabled: boolean;
-      readonly accountRevision: string;
-      readonly observedAt: string;
+      /** The lane every figure below belongs to; an allowance command names it. */
+      readonly laneId: string;
+      readonly transport: LaneTransport;
       readonly accountPolicy: PolicyUsage;
       readonly platformPolicy: PolicyUsage;
       readonly allowance:
@@ -190,16 +206,14 @@ export type AccountUsage =
             readonly limitMicrousd: string;
             readonly revision: string;
           };
-      /** Everything this account has spent and holds, across all stories. */
+      /** Everything this account has spent and holds in this lane, across all stories. */
       readonly lifetimeUsage: {
         readonly settledMicrousd: string;
         readonly heldMicrousd: string;
       };
       readonly administrativeContext: AdministrativeContext;
-      /** Transport selected for accounting projections (live when present). */
-      readonly transport: LaneTransport | 'unknown';
       readonly funding: 'unknown';
-    };
+    });
 
 export type ReadAccountUsageResult =
   | AccountUsage
@@ -215,8 +229,8 @@ export interface AllowanceReceipt {
 
 /**
  * `denied` reasons: invalid_input, not_authorized, account_missing,
- * account_ambiguous, account_mismatch, lane_missing, lane_ambiguous,
- * policy_integrity, revision_mismatch, allowance_rule_incompatible,
+ * account_ambiguous, account_mismatch, lane_binding_required, lane_missing,
+ * lane_ambiguous, lane_mismatch, policy_integrity, revision_mismatch, allowance_rule_incompatible,
  * rule_limit_reached, revision_exhausted, mandatory_rule_missing,
  * transaction_failed. After `commitUnknown` resend the identical request.
  */
@@ -231,26 +245,6 @@ function refuse(reason: string): never {
 
 const setTransactionTimeout = (tx: Tx) =>
   tx.execute(sql`set local transaction_timeout = '5s'`);
-
-/** The latest rules, only if they parse and match the digest stored with them. */
-async function readTrustedPolicy(tx: Tx, laneId: string, scope: ScopeRef) {
-  const row = await latestPolicy(tx, laneId, scope);
-  if (row === undefined) {
-    return { status: 'missing' } as const;
-  }
-  const rules = policyRulesSchema.safeParse(row.rules);
-  if (
-    !rules.success ||
-    policyDigest(scope.kind, scope.key, row.revision, rules.data) !== row.digest
-  ) {
-    return { status: 'untrusted' } as const;
-  }
-  return {
-    status: 'trusted',
-    revision: row.revision,
-    rules: rules.data,
-  } as const;
-}
 
 const isPlainLifetime = (rule: MoneyRule) =>
   rule.window.kind === 'lifetime' && rule.selector === undefined;
@@ -328,41 +322,22 @@ async function readLifetimeUsage(
   };
 }
 
-async function readLaneContext(tx: Tx): Promise<{
-  administrativeContext: AdministrativeContext;
-  laneId?: string;
-  transport: LaneTransport | 'unknown';
-}> {
-  const picked = await pickAdministrativeLane(tx);
-  if (picked.status === 'missing') {
-    return {
-      administrativeContext: { status: 'missing' },
-      transport: 'unknown',
-    };
-  }
-  if (picked.status === 'ambiguous_same_transport') {
-    return {
-      administrativeContext: { status: 'ambiguous' },
-      transport: 'unknown',
-    };
-  }
-  const { lane } = picked;
+async function readAdministrativeContext(
+  tx: Tx,
+  lane: LaneBrief,
+): Promise<AdministrativeContext> {
   const holds = await readLaneHoldFacts(tx, lane.id);
   return {
-    administrativeContext: {
-      status: 'present',
-      // Both columns are constrained to these values by the table's CHECKs.
-      mode: lane.mode as 'disabled' | 'synthetic_only' | 'live_enabled',
-      revision: lane.revision.toString(),
-      unresolvedEffect: holds.unresolvedEffect,
-      unacknowledgedHold: holds.unacknowledgedHold,
-      resumeRequired: isResumeRequired(
-        lane.lastResumeRevision,
-        holds.maxHoldRevision,
-      ),
-    },
-    laneId: lane.id,
-    transport: picked.transport,
+    status: 'present',
+    // Both columns are constrained to these values by the table's CHECKs.
+    mode: lane.mode as 'disabled' | 'synthetic_only' | 'live_enabled',
+    revision: lane.revision.toString(),
+    unresolvedEffect: holds.unresolvedEffect,
+    unacknowledgedHold: holds.unacknowledgedHold,
+    resumeRequired: isResumeRequired(
+      lane.lastResumeRevision,
+      holds.maxHoldRevision,
+    ),
   };
 }
 
@@ -381,26 +356,24 @@ async function readUsageSnapshot(
     return { status: 'ambiguousAccount', observedAt };
   }
 
-  const scope: ScopeRef = { kind: 'account', key: account.id };
-  const laneContext = await readLaneContext(tx);
-  const { laneId, transport } = laneContext;
-  if (transport === 'unknown' || laneId === undefined) {
+  const facts: AccountFacts = {
+    accountId: account.id,
+    enabled: account.enabled,
+    accountRevision: account.revision.toString(),
+    observedAt,
+  };
+  const picked = await pickAdministrativeLane(tx);
+  if (picked.status !== 'picked') {
     return {
-      status: 'account',
-      accountId: account.id,
-      enabled: account.enabled,
-      accountRevision: account.revision.toString(),
-      observedAt,
-      accountPolicy: { status: 'missing' },
-      platformPolicy: { status: 'missing' },
-      allowance: { status: 'missing' },
-      lifetimeUsage: { settledMicrousd: '0', heldMicrousd: '0' },
-      administrativeContext: laneContext.administrativeContext,
-      transport: 'unknown',
-      funding: 'unknown',
+      status: 'accountWithoutLane',
+      ...facts,
+      administrativeContext: {
+        status: picked.status === 'missing' ? 'missing' : 'ambiguous',
+      },
     };
   }
-  const lane = { id: laneId, transport };
+  const { lane } = picked;
+  const scope: ScopeRef = { kind: 'account', key: account.id };
   const accountPolicy = await projectPolicy(tx, lane, scope, now);
   const platformPolicy = await projectPolicy(
     tx,
@@ -417,10 +390,9 @@ async function readUsageSnapshot(
   }
   return {
     status: 'account',
-    accountId: account.id,
-    enabled: account.enabled,
-    accountRevision: account.revision.toString(),
-    observedAt,
+    ...facts,
+    laneId: lane.id,
+    transport: lane.transport,
     accountPolicy,
     platformPolicy,
     allowance:
@@ -435,11 +407,10 @@ async function readUsageSnapshot(
       tx,
       scope,
       now,
-      transport,
+      lane.transport,
       allowanceRule,
     ),
-    administrativeContext: laneContext.administrativeContext,
-    transport: laneContext.transport,
+    administrativeContext: await readAdministrativeContext(tx, lane),
     funding: 'unknown',
   };
 }
@@ -447,22 +418,56 @@ async function readUsageSnapshot(
 /* ---------- Receipt replay ---------- */
 
 const receiptEvidenceSchema = z.strictObject({
-  source: z.literal(RECEIPT_SOURCE),
+  source: z.enum([RECEIPT_SOURCE_V1, RECEIPT_SOURCE_V2]),
   requestDigest: digestSchema,
   designationId: lowercaseUuid,
   auditId: lowercaseUuid,
   environment: environmentName,
 });
+type ReceiptEvidence = z.infer<typeof receiptEvidenceSchema>;
+
+/**
+ * The receipt version a request answers to: a lane-bound request is v2, a request
+ * without a lane can only be the v1 shape written before lane binding. The digests are
+ * computed exactly as each version first stored them.
+ */
+function receiptVersionOf(request: SetAccountAllowanceRequest) {
+  const { actorId, targetUserId, accountId, commandId, laneId } = request;
+  const { expectedRevision, limitMicrousd, reason } = request;
+  const intent = {
+    actorId,
+    targetUserId,
+    accountId,
+    commandId,
+    expectedRevision,
+    limitMicrousd,
+    reason,
+  };
+  return laneId === undefined
+    ? {
+        source: RECEIPT_SOURCE_V1,
+        version: 1,
+        requestDigest: canonicalDigest({ version: 1, ...intent }),
+      }
+    : {
+        source: RECEIPT_SOURCE_V2,
+        version: 2,
+        requestDigest: canonicalDigest({ version: 2, ...intent, laneId }),
+      };
+}
 
 /** Ties the receipt to the Admin audit row and designation of the original write. */
-const receiptEvidenceDigest = ({
-  requestDigest,
-  designationId,
-  auditId,
-  environment,
-}: Omit<z.infer<typeof receiptEvidenceSchema>, 'source'>) =>
+const receiptEvidenceDigest = (
+  version: number,
+  {
+    requestDigest,
+    designationId,
+    auditId,
+    environment,
+  }: Omit<ReceiptEvidence, 'source'>,
+) =>
   canonicalDigest({
-    version: 1,
+    version,
     requestDigest,
     designationId,
     auditId,
@@ -494,15 +499,17 @@ async function findReceipt(tx: Tx, commandId: string) {
 function replayReceipt(
   receipt: NonNullable<Awaited<ReturnType<typeof findReceipt>>>,
   request: SetAccountAllowanceRequest,
-  requestDigest: string,
+  { source, version, requestDigest }: ReturnType<typeof receiptVersionOf>,
 ): AllowanceReceipt {
   const evidence = receiptEvidenceSchema.safeParse(receipt.resolutionEvidence);
   if (
     !evidence.success ||
+    evidence.data.source !== source ||
     evidence.data.requestDigest !== requestDigest ||
-    receipt.evidenceDigest !== receiptEvidenceDigest(evidence.data) ||
+    receipt.evidenceDigest !== receiptEvidenceDigest(version, evidence.data) ||
     !digestSchema.safeParse(receipt.commandDigest).success ||
     !lowercaseUuid.safeParse(receipt.laneId).success ||
+    (request.laneId !== undefined && receipt.laneId !== request.laneId) ||
     receipt.kind !== 'publish_policy' ||
     receipt.operatorId !== request.actorId ||
     receipt.scopeKind !== 'account' ||
@@ -640,8 +647,7 @@ export function createAccountAdministration(
         return denied('invalid_input');
       }
       const request = parsedRequest.data;
-      const { auditId, ...intent } = request;
-      const requestDigest = canonicalDigest({ version: 1, ...intent });
+      const receiptVersion = receiptVersionOf(request);
 
       const publish = async (tx: Tx) => {
         await setTransactionTimeout(tx);
@@ -663,13 +669,17 @@ export function createAccountAdministration(
           refuse('account_mismatch');
         }
 
-        // Replay comes before anything that may have changed since the first try.
+        // Replay comes before anything that may have changed since the first try,
+        // including which lane administration would pick now.
         const receipt = await findReceipt(tx, request.commandId);
         if (receipt !== undefined) {
-          return replayReceipt(receipt, request, requestDigest);
+          return replayReceipt(receipt, request, receiptVersion);
+        }
+        if (request.laneId === undefined) {
+          refuse('lane_binding_required');
         }
 
-        // The lane only satisfies the receipt's lane column; disabled or held is fine.
+        // Only the lane the operator read; a disabled or held lane is fine.
         const picked = await pickAdministrativeLane(tx);
         if (picked.status === 'missing') {
           refuse('lane_missing');
@@ -678,6 +688,9 @@ export function createAccountAdministration(
           refuse('lane_ambiguous');
         }
         const lane = picked.lane;
+        if (lane.id !== request.laneId) {
+          refuse('lane_mismatch');
+        }
 
         const latest = await readTrustedPolicy(tx, lane.id, {
           kind: 'account',
@@ -702,9 +715,9 @@ export function createAccountAdministration(
         const writeTime = await sampleNow(tx);
         const { designationId } = await authorize(writeTime);
         const evidence = {
-          requestDigest,
+          requestDigest: receiptVersion.requestDigest,
           designationId,
-          auditId,
+          auditId: request.auditId,
           environment,
         };
         const command = adminCommandSchema.safeParse({
@@ -712,7 +725,7 @@ export function createAccountAdministration(
           commandId: request.commandId,
           operatorId: request.actorId,
           reason: request.reason,
-          evidenceDigest: receiptEvidenceDigest(evidence),
+          evidenceDigest: receiptEvidenceDigest(2, evidence),
           laneId: lane.id,
           scopeKind: 'account',
           scopeKey: account.id,
@@ -727,7 +740,7 @@ export function createAccountAdministration(
           command: command.data,
           latest: latest.status === 'trusted' ? latest : undefined,
           accountId: account.id,
-          resolutionEvidence: { source: RECEIPT_SOURCE, ...evidence },
+          resolutionEvidence: { source: RECEIPT_SOURCE_V2, ...evidence },
           now: writeTime,
         });
         return {
