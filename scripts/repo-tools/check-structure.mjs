@@ -24,6 +24,7 @@ const SOURCE_GLOBS = [
 // Files that decide what passes. Changing them needs an authorized tooling Change.
 const CONTROL_FILES = [
   CONFIG,
+  'eslint.code-suppressions.json',
   'knip.json',
   'scripts/repo-tools/check-structure.mjs',
   '.githooks/pre-push',
@@ -87,16 +88,18 @@ if (authorized !== undefined)
       `--allow-control-change ${authorized} is not a commit in this repository.`,
     ]);
   }
-// The gate command, and how the lockfile resolves the tools it runs (version, peers, patches,
+// The gate and ordinary lint commands, and how the lockfile resolves the tools it runs (version, peers, patches,
 // overrides). Unrelated dependency edits do not touch these lines. This keeps the gate's tools
 // from changing silently; it is not a supply-chain guarantee.
+const PROTECTED_SCRIPTS = ['check:structure', 'lint', 'lint:typed', 'lint:web'];
 const settings = (revision) => {
   const lock = read(revision, 'pnpm-lock.yaml') ?? '';
   const root = /\n {2}\.:\n([\s\S]*?)(\n {2}\S|$)/.exec(lock)?.[1] ?? '';
   return JSON.stringify([
-    JSON.parse(read(revision, 'package.json') ?? '{}').scripts?.[
-      'check:structure'
-    ],
+    PROTECTED_SCRIPTS.map(
+      (name) =>
+        JSON.parse(read(revision, 'package.json') ?? '{}').scripts?.[name],
+    ),
     root.match(/^ {6}(eslint|knip|typescript-eslint):\n.*\n.*$/gm),
     lines(lock.slice(0, lock.indexOf('\nimporters:'))).filter((l) =>
       /eslint|knip/.test(l),
@@ -106,7 +109,7 @@ const settings = (revision) => {
 const controlChanges = changedSince(reference, ...CONTROL_FILES);
 if (settings(reference) !== settings())
   controlChanges.push(
-    'package.json check:structure script or pnpm-lock.yaml tool resolution',
+    'package.json check:structure, lint, lint:typed or lint:web script, or pnpm-lock.yaml tool resolution',
   );
 const suppressionsAt = (revision) =>
   JSON.parse(read(revision, SUPPRESSIONS) ?? '{}');
@@ -131,7 +134,7 @@ if (authorized)
       ...changedSince(base, ...CONTROL_FILES),
       ...(settings(base) === settings()
         ? []
-        : ['gate command or tool resolution']),
+        : ['gate or ordinary lint command, or tool resolution']),
     ].join('\n  ')}`,
   );
 
