@@ -1212,19 +1212,6 @@ describe('M4 import hygiene', () => {
   });
 });
 
-const waitUntil = async (
-  probe: () => boolean,
-  what: string,
-  timeoutMs = 30_000,
-): Promise<void> => {
-  const end = Date.now() + timeoutMs;
-  while (!probe()) {
-    if (Date.now() > end) {
-      throw new Error(`WAIT_TIMEOUT_${what}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-};
 const WRITE_INPUT = {
   recordId: 'doc-1',
   expectedRevision: 3,

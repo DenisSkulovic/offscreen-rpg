@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 // Guarded generation lane: one physical send per authorized step (`stepOperation`). Provider-neutral: no SDK
 // import, no permit, no money arithmetic. Every external fact (financial disposition, reservation,
 // authorization) arrives through a port. The owner opens and closes the operation, not this lane; admission,
@@ -50,8 +52,8 @@ async function settled<R>(work: () => Promise<R>, fallback: R): Promise<R> {
 
 // ---------------------------------------------------------------------------------------------
 // Step lane (AGF-01 T01). One owner context, many logical steps; one physical send per step.
-// Ordinals, caps, the deadline and sticky stops live in the port record behind `bindStep`, never in
-// memory here. The native call is injected (`invokeNative`), so this file keeps zero imports.
+// Admission, caps, fencing and sticky stops belong to the ports' owners (Usage and the consumer), never to
+// memory here. The native call is injected (`invokeNative`).
 // ---------------------------------------------------------------------------------------------
 
 export type LaneJson =
@@ -294,11 +296,14 @@ function responseCallIds(
 }
 
 /**
- * Exactly `{ openrouter: { reasoning_details: [] } }`: the only continuation state the lane qualifies. Compared by
- * its JSON form, because that is what is stored and replayed to the model; a throwing accessor rejects.
+ * Exactly `{ openrouter: { reasoning_details: [] } }`: the only continuation state the lane qualifies. The value
+ * comes from the SDK's parse of provider JSON and is stored and replayed as JSON, so it must be plain data.
+ * `isDeepStrictEqual` also refuses extra own enumerable keys (undefined-valued, symbol-keyed or `toJSON`) and
+ * non-plain prototypes, which `JSON.stringify` would hide. Non-enumerable properties are neither stored nor
+ * replayed. A throwing accessor rejects inside `continuationQualified`.
  */
 const isContinuationMarker = (value: unknown): boolean =>
-  JSON.stringify(value) === '{"openrouter":{"reasoning_details":[]}}';
+  isDeepStrictEqual(value, { openrouter: { reasoning_details: [] } });
 const present = (o: object, k: string): unknown =>
   k in o ? (o as Record<string, unknown>)[k] : undefined;
 
@@ -579,6 +584,9 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   if (budgetMs <= 0) {
     return stepFailure('refused', 'deadline-exhausted');
   }
+  // One deadline, two witnesses: the timer aborts the model call, and the monotonic instant is what the admission
+  // boundaries check, because a timer callback can be delayed behind a slow reserve or authorize.
+  const expiresAt = performance.now() + budgetMs;
   const expiry = new AbortController();
   const timer = setTimeout(() => {
     expiry.abort();
@@ -591,6 +599,7 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       ports,
       signal,
       expiry.signal,
+      expiresAt,
     );
   } finally {
     clearTimeout(timer);
@@ -605,13 +614,16 @@ async function runAttempt<Msg, Tools, Spec, Obj>(
   ports: StepOperationPorts<Msg, Tools, Spec, Obj>,
   signal: AbortSignal,
   expired: AbortSignal,
+  expiresAt: number,
 ): Promise<Obs<Msg, Obj>> {
   const stop = AbortSignal.any([signal, expired]);
   const causeNow = (): Cause | undefined => {
     if (signal.aborted) {
       return 'caller-abort';
     }
-    return expired.aborted ? 'deadline-exhausted' : undefined;
+    return expired.aborted || performance.now() >= expiresAt
+      ? 'deadline-exhausted'
+      : undefined;
   };
   /** Settles an attempt that never reached `invokeNative`, then maps to a refusal or cancellation. */
   const release = async (
@@ -778,35 +790,45 @@ async function sendOnce<Msg, Tools, Spec, Obj>(
   stop: AbortSignal,
   causeNow: () => Cause | undefined,
 ): Promise<{ sent: Sent<Msg, Obj> | 'hung'; cause?: Cause }> {
-  const call: Promise<Sent<Msg, Obj>> = (async () =>
-    ports.invokeNative(nativeRequest))().then(
-    (native): Sent<Msg, Obj> => ({ threw: false, native }),
-    (): Sent<Msg, Obj> => ({ threw: true }),
-  );
+  // Observe the stop before the call starts: an abort fired inside `invokeNative` is never replayed to a late listener.
+  let onStop: (() => void) | undefined;
   const stopped = new Promise<'stopped'>((resolve) => {
-    stop.addEventListener(
-      'abort',
-      () => {
-        resolve('stopped');
-      },
-      { once: true },
-    );
+    if (stop.aborted) {
+      resolve('stopped');
+      return;
+    }
+    onStop = () => {
+      resolve('stopped');
+    };
+    stop.addEventListener('abort', onStop, { once: true });
   });
-  const first = await Promise.race([call, stopped]);
-  if (first !== 'stopped') {
-    return { sent: first };
-  }
-  const cause = causeNow();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const hung = new Promise<'hung'>((resolve) => {
-    timer = setTimeout(() => {
-      resolve('hung');
-    }, CLEANUP_MS);
-  });
+  let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return { sent: await Promise.race([call, hung]), ...(cause && { cause }) };
+    const call: Promise<Sent<Msg, Obj>> = (async () =>
+      ports.invokeNative(nativeRequest))().then(
+      (native): Sent<Msg, Obj> => ({ threw: false, native }),
+      (): Sent<Msg, Obj> => ({ threw: true }),
+    );
+    let sent: Sent<Msg, Obj> | 'hung' | 'stopped' = await Promise.race([
+      call,
+      stopped,
+    ]);
+    if (sent === 'stopped') {
+      const hung = new Promise<'hung'>((resolve) => {
+        cleanupTimer = setTimeout(() => {
+          resolve('hung');
+        }, CLEANUP_MS);
+      });
+      sent = await Promise.race([call, hung]);
+    }
+    // A result that arrives after cancellation or expiry is never accepted, whichever promise won the race.
+    const cause = causeNow();
+    return { sent, ...(cause && { cause }) };
   } finally {
-    clearTimeout(timer);
+    clearTimeout(cleanupTimer);
+    if (onStop !== undefined) {
+      stop.removeEventListener('abort', onStop);
+    }
   }
 }
 

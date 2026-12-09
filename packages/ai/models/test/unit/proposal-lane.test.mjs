@@ -372,6 +372,39 @@ const contRejects = {
     { role: 'assistant', content: [{ type: 'file', data: 'x' }, callPart] },
   ]),
   'getter-throwing providerOptions': throwingOptions(),
+  'an undefined-valued extra key': marked(
+    {
+      providerOptions: {
+        openrouter: { reasoning_details: [] },
+        extra: undefined,
+      },
+    },
+    MARK(),
+  ),
+  'a symbol-keyed extra key': marked(
+    {
+      providerOptions: {
+        openrouter: { reasoning_details: [] },
+        [Symbol('x')]: 1,
+      },
+    },
+    MARK(),
+  ),
+  'an own toJSON that would rewrite the stored form': marked(
+    {
+      providerOptions: {
+        openrouter: { reasoning_details: [] },
+        toJSON: () => ({ openrouter: { reasoning_details: [] } }),
+      },
+    },
+    MARK(),
+  ),
+  'a null-prototype object': marked(
+    {
+      providerOptions: Object.assign(Object.create(null), MARK()),
+    },
+    MARK(),
+  ),
 };
 for (const [name, native] of Object.entries(contRejects)) {
   test(`continuation rejected: ${name}`, async () => {
@@ -565,6 +598,100 @@ test('a native call that ignores abort is unknown after the cleanup bound, with 
   assert.equal(o.cleanup, 'unconfirmed');
   assert.equal(o.stop, 'deadline-exhausted');
   assert.equal(s.ports.invocations.length, 1);
+});
+
+test('abort fired synchronously inside invokeNative, then a pending call that ignores it: unknown after the cleanup bound', async (t) => {
+  const time = virtualTime(t);
+  const s = setup({
+    native: [
+      () => {
+        s.ctl.abort();
+        return new Promise(() => undefined);
+      },
+    ],
+  });
+  const p = s.step();
+  await time.advance(CLEANUP_MS - 1);
+  assert.equal(s.ports.settlements.length, 0, 'abort is not completion');
+  await time.advance(1);
+  assert.deepEqual(await p, { kind: 'unknown', code: 'native-hung' });
+  const o = s.ports.settlements[0].observation;
+  assert.equal(o.stop, 'caller-abort');
+  assert.equal(o.quantity.state, 'unresolved');
+  assert.equal(s.ports.invocations.length, 1);
+});
+
+test('an abort that arrived before invokeNative returns is never replayed to a late listener', async () => {
+  const s = setup({
+    native: [
+      () => {
+        s.ctl.abort();
+        return Promise.resolve(text('late answer'));
+      },
+    ],
+  });
+  const out = await s.step();
+  assert.deepEqual(out, { kind: 'cancelled', code: 'caller-abort' });
+  assert.equal(s.ports.settlements[0].observation.result, 'interrupted');
+});
+
+test('the deadline is measured, not inferred from the timer callback: a slow reserve past the budget is released unsent', async () => {
+  // Real timers: the busy wait blocks the event loop, so the timer callback cannot have run when reserve returns.
+  const s = setup({
+    onReserve: () => {
+      const end = performance.now() + 60;
+      while (performance.now() < end) {
+        // deliberate synchronous block
+      }
+    },
+  });
+  assert.deepEqual(await s.step({}, SETTLE_MARGIN_MS + 30), {
+    kind: 'refused',
+    code: 'deadline-exhausted',
+  });
+  assert.equal(s.ports.invocations.length, 0);
+  assert.equal(s.ports.settlements[0].observation.sent, false);
+});
+
+test('a slow authorize past the budget is released with the unreleased-authorization exposure, never sent', async () => {
+  const s = setup({
+    onAuthorize: () => {
+      const end = performance.now() + 60;
+      while (performance.now() < end) {
+        // deliberate synchronous block
+      }
+    },
+  });
+  const out = await s.step({}, SETTLE_MARGIN_MS + 30);
+  assert.equal(out.kind, 'unknown');
+  assert.equal(s.ports.invocations.length, 0);
+  assert.equal(
+    s.ports.settlements[0].observation.stop,
+    'authorization-unreleased',
+  );
+});
+
+test('a native result delivered after the deadline timer fired is never accepted', async (t) => {
+  const time = virtualTime(t);
+  const s = setup({
+    native: [
+      (request) =>
+        new Promise((resolve) => {
+          request.abortSignal.addEventListener(
+            'abort',
+            () => resolve(text('late')),
+            {
+              once: true,
+            },
+          );
+        }),
+    ],
+  });
+  const p = s.step({}, 5_000);
+  await time.advance(5_000 - SETTLE_MARGIN_MS);
+  const out = await p;
+  assert.equal(out.kind, 'failed');
+  assert.equal(s.ports.settlements[0].observation.result, 'interrupted');
 });
 
 // ---------------------------------------------------------------- reserve and authorize

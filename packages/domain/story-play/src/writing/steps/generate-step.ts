@@ -656,8 +656,9 @@ export async function generateStep(
             });
           }
         }
-        // Acceptance is decided once, here, before anything recoverable is stored: a sticky stop (invalid or
-        // overrun quantity, unconfirmed cleanup) means the output is never accepted, whatever the native result says.
+        // Acceptance is decided once, here, before anything recoverable is stored: a stop (invalid
+        // quantity, unconfirmed cleanup, cancellation or the deadline) means the output is never accepted, whatever
+        // the native result says.
         const result =
           identityConflict === undefined &&
           seen.stop === undefined &&
