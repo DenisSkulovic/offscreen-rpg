@@ -309,7 +309,7 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
     ],
     skillSource: await skillSourceFor(fx.runtime, [skill.skillVersionId]),
   });
-  const skillTool = mission.manifest.tools.find((t) =>
+  const skillTool = mission.definition.tools.find((t) =>
     /skill/.test(t.name),
   )?.name;
   assert.ok(skillTool, 'the skill tool is bound');

@@ -63,7 +63,7 @@ export async function attemptWorkflow({
   }
   const { storyId, turnId, definition } = bound;
   const ids = { storyId, attemptId };
-  const toolOf = new Map(definition.manifest.tools.map((t) => [t.name, t]));
+  const toolOf = new Map(definition.tools.map((t) => [t.name, t]));
   /** Every proposed call in order: the effect key of call `n` is `<turnId>:e<n>`. */
   const proposed: { toolName: string; input: unknown }[] = [];
   let failureCode: string | undefined;
@@ -123,7 +123,7 @@ export async function attemptWorkflow({
       const exposed = new Set(request.exposure);
       const inputBytes =
         utf8Bytes([request.instructions, request.messages]) +
-        definition.manifest.tools.reduce(
+        definition.tools.reduce(
           (sum, t) => sum + (exposed.has(t.name) ? t.bytes : 0),
           0,
         );
