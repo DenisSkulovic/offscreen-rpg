@@ -23,7 +23,10 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
  * The text inside an opaque page cursor, or undefined. The length is bounded
  * before decoding, and only the canonical unpadded Base64URL form is accepted.
  */
-function cursorText(cursor: string, maxChars: number): string | undefined {
+function cursorText(
+  cursor: string,
+  maxChars: number,
+): string | undefined {
   if (cursor.length > maxChars || !BASE64URL.test(cursor)) {
     return undefined;
   }

@@ -83,15 +83,12 @@ export async function exactRevision(
   return row;
 }
 
+/** Sorted skill version ids of one revision. */
 export async function skillIdsOf(
   ex: Executor,
   revisionId: string,
 ): Promise<string[]> {
-  const rows = await ex
-    .select({ id: storytellerProfileRevisionSkill.skillVersionId })
-    .from(storytellerProfileRevisionSkill)
-    .where(eq(storytellerProfileRevisionSkill.profileRevisionId, revisionId));
-  return rows.map((row) => row.id).sort();
+  return (await skillIdsByRevision(ex, [revisionId])).get(revisionId) ?? [];
 }
 
 /**
