@@ -1,6 +1,6 @@
 # DEV-07C-4 batch 3 | ESLint mandatory braces (commerce and platform)
 
-Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `b7117fdebca70b021016f10441912ba6b79f18ea` independently accepted by ChatGPT on 2026-12-09. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-4-eslint-mandatory-braces`. Base `main` after batch 2 join (`ad416c047`).
+Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `b7117fdebca70b021016f10441912ba6b79f18ea` independently accepted by ChatGPT on 2026-12-09. Joined `main` at `9294fc083a83b207fc18cc9df99807a6e9ce0260`. Base `main` after batch 2 join (`ad416c047`).
 
 ## Outcome
 
@@ -53,4 +53,6 @@ No new standard-rule error counts (per `ruleId`); fatals remain **0** before and
 | `@offscreen/document-collections` unit tests | **186/186** PASS |
 | `pnpm lint:web` | PASS |
 
-NOT RUN: full root `pnpm lint` clean baseline; join to `main`; batch 4+.
+NOT RUN: full root `pnpm lint` clean baseline; batch 4+.
+
+**Joined-tree proof (main at `9294fc083`):** root `eslint . -f json` **84** errors, **5** warnings, **0** fatal; `pnpm lint:web` PASS.
