@@ -447,6 +447,25 @@ test('an unaffordable opening commits funding_unavailable and nothing else', asy
   assert.equal(await blockOf(s.storyId), 'funding_unavailable');
 });
 
+test('an initialization funded under a retired mission permission does not advance', async () => {
+  const s = await foundation('continue');
+  await h.rows(
+    `update usage_operation
+        set live_permission_id = gen_random_uuid(), live_permission_digest = $2,
+            live_mission_key = 'historical-mission'
+      where id = (select usage_operation_id from story_play_attempt where id = $1)`,
+    [s.attemptId, 'a'.repeat(64)],
+  );
+  const { result, delta } = await added(() => advance(s.admissionId));
+  assert.deepEqual(result, {
+    status: 'blocked',
+    storyId: s.storyId,
+    block: 'funding_unavailable',
+  });
+  assert.deepEqual(delta, {});
+  assert.equal(await blockOf(s.storyId), 'funding_unavailable');
+});
+
 test('the opening advance admits once and then reports it', async () => {
   const s = await foundation('continue');
   const first = await added(() => advance(s.admissionId));
