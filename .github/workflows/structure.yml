@@ -1,0 +1,40 @@
+name: Structure gate
+# Post-push detection on main (main has no branch protection); a failing check on pull requests.
+# The locked join is the only enforcing run.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: structure-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  structure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # merge-base needs the base revision's history
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Structure gate (the base revision's copy) against the pull request base or the previous tip
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          case "$BASE" in '' | 0000000000000000000000000000000000000000) BASE=origin/main ;; esac
+          # Detection, not authorization: this workflow and the commit text both come from the
+          # candidate. The trailer only declares which reviewed revision a tooling Change claims;
+          # the locked join checks the commissioned revision itself.
+          FLAGS=""
+          DECLARED=$(git log --format='%H %B' "$(git merge-base "$BASE" HEAD)..HEAD" | awk '/^[0-9a-f]{40} /{sha=$1} /^Quality-controls: declared/{print sha; exit}')
+          if [ -n "$DECLARED" ]; then echo "Control change declared at $DECLARED (not verified authorization)"; FLAGS="--allow-control-change $DECLARED"; fi
+          GATE=$(git show "$BASE:scripts/repo-tools/check-structure.mjs" 2>/dev/null || cat scripts/repo-tools/check-structure.mjs)
+          printf '%s\n' "$GATE" | node --input-type=module - --target "$BASE" $FLAGS

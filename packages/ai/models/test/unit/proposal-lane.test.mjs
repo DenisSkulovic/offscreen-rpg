@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import test from 'node:test';
 
-import {
-  openProposalLane,
-  stepOperation,
-} from '../../dist/execution/execute-generation.js';
+import { stepOperation } from '../../dist/execution/execute-generation.js';
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const NOT_SENT = { kind: 'not-sent', acknowledged: true };
@@ -64,12 +61,7 @@ function policyFor(clock, overrides = {}) {
     maxPhysicalOrdinals: 3,
     quantityCeiling: 100,
     quantityPerAttempt: 10,
-    backoffBaseMs: 100,
-    backoffMaxMs: 1_000,
-    maxRetryAfterMs: 60_000,
     cleanupMs: 2_000,
-    maxPreviewCount: 10,
-    maxPreviewBytes: 1_024,
     ...overrides,
   };
 }
@@ -107,14 +99,6 @@ function makePorts(clock, record, script = {}, executor = EXEC) {
         ? Object.fromEntries(names.map((n) => [n, { schemaOnly: n }]))
         : undefined,
     outputSpec: { spec: 'object' },
-    async openTask() {
-      ports.events.push('open');
-      return script.open ?? { kind: 'opened', operationId: 'op-1' };
-    },
-    async inspectTask() {
-      ports.events.push('inspect');
-      return 'running';
-    },
     async bindStep(operationId, exec, logicalAttemptId) {
       ports.events.push(`bind:${logicalAttemptId}`);
       // Serialized and atomic: no await between check and allocation.
@@ -195,12 +179,6 @@ function makePorts(clock, record, script = {}, executor = EXEC) {
         script.nativeDefault ??
         stop();
       return typeof next === 'function' ? next(request, context) : next;
-    },
-    async closeTask(reason) {
-      ports.events.push(`close:${reason}`);
-      if (key(record.executor) !== mine) return 'conflict';
-      record.closed = true;
-      return script.close ?? 'closed';
     },
   };
   return ports;
@@ -754,119 +732,9 @@ test('a held settlement is a failure and sticky', async () => {
   });
 });
 
-test('owner close runs once; a second close is refused; a closed lane refuses steps', async () => {
-  const clock = makeClock();
-  const policy = policyFor(clock);
-  const record = makeRecord(clock, policy);
-  const ports = makePorts(clock, record);
-  const lane = await openProposalLane(
-    'task-1',
-    policy,
-    ports,
-    EXEC,
-    new AbortController().signal,
-  );
-  assert.equal(lane.kind, 'owner');
-  assert.equal(lane.operationId, 'op-1');
-  assert.equal(
-    (await lane.step({ ...req(clock), logicalAttemptId: undefined })).kind,
-    'answer',
-  );
-  assert.equal(await lane.close(), 'closed');
-  assert.equal(await lane.close(), 'refused');
-  assert.equal(ports.events.filter((e) => e.startsWith('close')).length, 1);
-  const before = ports.invocations.length;
-  assert.deepEqual(await lane.step(req(clock)), {
-    kind: 'refused',
-    code: 'owner-closed',
-  });
-  assert.equal(ports.invocations.length, before);
-});
-
-test('close retries once on unknown', async () => {
-  const clock = makeClock();
-  const policy = policyFor(clock);
-  const ports = makePorts(clock, makeRecord(clock, policy), {
-    close: 'unknown',
-  });
-  const lane = await openProposalLane(
-    't',
-    policy,
-    ports,
-    EXEC,
-    new AbortController().signal,
-  );
-  assert.equal(await lane.close(), 'unknown');
-  assert.equal(ports.events.filter((e) => e.startsWith('close')).length, 2);
-});
-
 // ---------------------------------------------------------------- open
 
-test('only opened yields an owner; other results are observation-only or denied', async () => {
-  const cases = [
-    [{ kind: 'existing', operationId: 'o9' }, 'observation-only', 'existing'],
-    [{ kind: 'open-conflict' }, 'observation-only', 'open-conflict'],
-    [{ kind: 'open-unconfirmed' }, 'observation-only', 'open-unconfirmed'],
-    [
-      { kind: 'denied', noEffect: false },
-      'observation-only',
-      'observation-unavailable',
-    ],
-    [{ kind: 'denied', noEffect: true }, 'terminal', undefined],
-  ];
-  for (const [open, kind, reason] of cases) {
-    const clock = makeClock();
-    const policy = policyFor(clock);
-    const ports = makePorts(clock, makeRecord(clock, policy), { open });
-    const out = await openProposalLane(
-      't',
-      policy,
-      ports,
-      EXEC,
-      new AbortController().signal,
-    );
-    assert.equal(out.kind, kind);
-    assert.equal('step' in out, false);
-    assert.equal('close' in out, false);
-    if (reason !== undefined) assert.equal(out.reason, reason);
-    assert.equal(
-      ports.events.some((e) => e.startsWith('close') || e.startsWith('bind')),
-      false,
-    );
-  }
-  const clock = makeClock();
-  const policy = policyFor(clock);
-  const ports = makePorts(clock, makeRecord(clock, policy), {
-    open: { kind: 'existing', operationId: 'o9' },
-  });
-  const out = await openProposalLane(
-    't',
-    policy,
-    ports,
-    EXEC,
-    new AbortController().signal,
-  );
-  assert.equal(out.operationId, 'o9');
-  assert.equal(out.status, 'running');
-});
-
-test('(5) abort before open is observation-only with no step and no port call', async () => {
-  const clock = makeClock();
-  const policy = policyFor(clock);
-  const ports = makePorts(clock, makeRecord(clock, policy));
-  const ctl = new AbortController();
-  ctl.abort();
-  const out = await openProposalLane('t', policy, ports, EXEC, ctl.signal);
-  assert.deepEqual(out, {
-    kind: 'observation-only',
-    taskId: 't',
-    reason: 'observation-unavailable',
-  });
-  assert.deepEqual(ports.events, []);
-  assert.equal(ports.invocations.length, 0);
-});
-
-test('an incomplete executor tuple is rejected with zero port calls (open and step)', async () => {
+test('an incomplete executor tuple is rejected with zero port calls', async () => {
   const bad = [
     undefined,
     {},
@@ -878,16 +746,6 @@ test('an incomplete executor tuple is rejected with zero port calls (open and st
     const s = setup();
     const out = await s.step({}, exec);
     assert.deepEqual(out, { kind: 'refused', code: 'executor-incomplete' });
-    assert.deepEqual(s.ports.events, []);
-    const open = await openProposalLane(
-      't',
-      s.policy,
-      s.ports,
-      exec,
-      s.ctl.signal,
-    );
-    assert.equal(open.kind, 'terminal');
-    assert.equal(open.code, 'executor-incomplete');
     assert.deepEqual(s.ports.events, []);
   }
 });
@@ -1177,7 +1035,7 @@ test('a re-delivered authorized or uncertain attempt sends nothing', async () =>
   assert.equal(await refs.authorizeDispatch(attempt), 'denied');
 });
 
-test('a fresh lane and closures over the same record keep ordinals, caps, deadline and sticky stop', async () => {
+test('fresh port sets over the same record keep ordinals, caps, deadline and sticky stop', async () => {
   const clock = makeClock();
   const policy = policyFor(clock, {
     maxLogicalAttempts: 3,
@@ -1186,18 +1044,13 @@ test('a fresh lane and closures over the same record keep ordinals, caps, deadli
   const record = makeRecord(clock, policy);
   const run = async (script, over) => {
     const ports = makePorts(clock, record, script);
-    const lane = await openProposalLane(
-      't',
-      policy,
-      ports,
+    const out = await stepOperation(
+      'op-1',
       EXEC,
+      { ...req(clock), ...over },
+      ports,
       new AbortController().signal,
     );
-    const out = await lane.step({
-      ...req(clock),
-      ...over,
-      logicalAttemptId: over.logicalAttemptId,
-    });
     return { ports, out };
   };
   const a = await run({}, { logicalAttemptId: 'l1' });
@@ -1308,8 +1161,6 @@ test('a non-bound executor is refused on bind, reserve, authorize, settle and cl
     }),
     { kind: 'ack-unknown' },
   );
-  assert.equal(await s.ports.closeTask('x'), 'conflict');
-  assert.equal(s.record.closed, false);
   // Run, Workflow and absent-field variants through the bound port set are refused with no native call.
   const bound = setup();
   for (const exec of [
@@ -1325,7 +1176,7 @@ test('a non-bound executor is refused on bind, reserve, authorize, settle and cl
   assert.equal((await bound.step({}, EXEC)).kind, 'answer');
 });
 
-test('stepOperation shares caps with the lexical entry and refuses after close', async () => {
+test('the recorded caps hold across steps, and a closed operation refuses with no send', async () => {
   const clock = makeClock();
   const policy = policyFor(clock, {
     maxLogicalAttempts: 2,
@@ -1333,41 +1184,20 @@ test('stepOperation shares caps with the lexical entry and refuses after close',
   });
   const record = makeRecord(clock, policy);
   const ports = makePorts(clock, record);
-  const lane = await openProposalLane(
-    't',
-    policy,
-    ports,
-    EXEC,
-    new AbortController().signal,
-  );
-  assert.equal(
-    (await lane.step({ ...req(clock), logicalAttemptId: 'lex-1' })).kind,
-    'answer',
-  );
-  const durable = await stepOperation(
-    'op-1',
-    EXEC,
-    req(clock),
-    ports,
-    new AbortController().signal,
-  );
-  assert.equal(durable.kind, 'answer');
-  assert.equal(ports.invocations[1].context.attempt.logicalOrdinal, 2);
-  assert.deepEqual(
-    await lane.step({ ...req(clock), logicalAttemptId: 'lex-3' }),
-    { kind: 'refused', code: 'bind-limit' },
-  );
-  assert.equal(await lane.close(), 'closed');
-  assert.deepEqual(
-    await stepOperation(
+  const run = (over = {}) =>
+    stepOperation(
       'op-1',
       EXEC,
-      req(clock),
+      { ...req(clock), ...over },
       ports,
       new AbortController().signal,
-    ),
-    { kind: 'refused', code: 'bind-closed' },
-  );
+    );
+  assert.equal((await run()).kind, 'answer');
+  assert.equal((await run()).kind, 'answer');
+  assert.equal(ports.invocations[1].context.attempt.logicalOrdinal, 2);
+  assert.deepEqual(await run(), { kind: 'refused', code: 'bind-limit' });
+  record.closed = true;
+  assert.deepEqual(await run(), { kind: 'refused', code: 'bind-closed' });
   assert.equal(ports.invocations.length, 2);
 });
 
@@ -1460,45 +1290,6 @@ for (const [name, bad] of [
     assert.equal(s.ports.invocations.length, 1);
   });
 }
-
-test('close() waits for an in-flight step to settle before closeTask, and later steps are refused', async () => {
-  const gate = {};
-  const open = new Promise((r) => (gate.release = r));
-  const clock = makeClock();
-  const policy = policyFor(clock);
-  const record = makeRecord(clock, policy);
-  const ports = makePorts(clock, record, {
-    native: [async () => (await open, text('a'))],
-  });
-  const lane = await openProposalLane(
-    't',
-    policy,
-    ports,
-    EXEC,
-    new AbortController().signal,
-  );
-  const stepP = lane.step(req(clock));
-  await tick();
-  assert.ok(ports.events.includes('native:1'));
-  const closeP = lane.close();
-  await tick();
-  assert.equal(
-    ports.events.some((e) => e.startsWith('close:')),
-    false,
-  );
-  assert.deepEqual(await lane.step(req(clock)), {
-    kind: 'refused',
-    code: 'owner-closed',
-  });
-  gate.release();
-  assert.equal((await stepP).kind, 'answer');
-  assert.equal(await closeP, 'closed');
-  assert.ok(
-    ports.events.indexOf('settle:1') < ports.events.indexOf('close:closed'),
-  );
-  assert.equal(await lane.close(), 'refused');
-  assert.equal(ports.events.filter((e) => e.startsWith('close:')).length, 1);
-});
 
 test('sequential steps do not accumulate abort listeners on a shared signal', async () => {
   const clock = makeClock();

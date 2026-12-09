@@ -75,7 +75,9 @@ export async function createStoryRuntime(
   // Connected before Redis, so a failure here leaves nothing open.
   const connection = await Connection.connect({ address });
   const client = new Client({ connection, namespace, dataConverter });
-  const report = () => void logger.warn('redis connection error');
+  const report = (): undefined => {
+    logger.warn('redis connection error');
+  };
   const redis = createRedisClient(config.redisUrl, report);
   const subscriber = createSubscriber(redis, report);
   void redis.connect().catch(report);

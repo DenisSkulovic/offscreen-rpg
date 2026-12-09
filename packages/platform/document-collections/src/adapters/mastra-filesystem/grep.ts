@@ -88,6 +88,18 @@ export interface GrepEditionResult {
   readonly incomplete: IncompleteReason | undefined;
 }
 
+function incompleteMessage(reason: IncompleteReason): string {
+  switch (reason) {
+    case 'scan-bytes':
+      return 'grep stopped: the scan-byte bound was reached before the whole scope was searched; narrow the path or pattern';
+    case 'statement-timeout':
+      return 'grep stopped: the statement timeout was reached before the whole scope was searched; narrow the path or pattern';
+    case 'aborted':
+    case 'resource':
+      return `grep stopped: ${reason} before the whole scope was searched; narrow the path or pattern`;
+  }
+}
+
 /**
  * Thrown by the Mastra-facing `grep` when a scan bound stopped the search. Mastra 1.82.0's
  * `grep()` return type has no `incomplete` channel, so a silent prefix would look like a
@@ -100,15 +112,7 @@ export class GrepIncompleteError extends FilesystemError {
     readonly reason: IncompleteReason,
     path: string,
   ) {
-    super(
-      reason === 'scan-bytes'
-        ? 'grep stopped: the scan-byte bound was reached before the whole scope was searched; narrow the path or pattern'
-        : reason === 'statement-timeout'
-          ? 'grep stopped: the statement timeout was reached before the whole scope was searched; narrow the path or pattern'
-          : `grep stopped: ${reason} before the whole scope was searched; narrow the path or pattern`,
-      'GREP_INCOMPLETE',
-      path,
-    );
+    super(incompleteMessage(reason), 'GREP_INCOMPLETE', path);
     this.name = 'GrepIncompleteError';
   }
 }

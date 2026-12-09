@@ -47,7 +47,7 @@
     "infra:monitor:report": "python3 infra/monitoring/report.py report",
     "infra:monitor:export": "python3 infra/monitoring/export.py",
     "infra:render": "node infra/platform/common/cli.mjs render --format yaml",
-    "lint:quality": "eslint --config eslint.quality.config.mjs . --max-warnings 0",
+    "check:structure": "node scripts/repo-tools/check-structure.mjs",
     "repo:hooks:install": "git config core.hooksPath .githooks",
     "repo:commit:check": "node scripts/repo-tools/check-commit-message.mjs",
     "verify": "node tools/verification/runner/cli.mjs"

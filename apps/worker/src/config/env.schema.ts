@@ -110,8 +110,9 @@ const schema = z
     HEALTH_PORT: integer(8081, 0, 65535),
   })
   .superRefine((env, context) => {
-    const refuse = (name: string) =>
+    const refuse = (name: string) => {
       context.addIssue({ code: 'custom', path: [name] });
+    };
     const development = env.OFFSCREEN_DEPLOYMENT === 'development-poc';
     if (env.WRITER_ROUTES.scripted !== undefined) {
       if (!development) {

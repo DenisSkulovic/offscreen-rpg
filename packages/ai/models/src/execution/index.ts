@@ -1,5 +1,5 @@
 // Public `@offscreen/models/execution` entry: the guarded generation lane, the stream guard and the native mapping helpers.
-export { openProposalLane, stepOperation } from './execute-generation.js';
+export { stepOperation } from './execute-generation.js';
 export type {
   GenerationClock,
   GenerationPolicy,
@@ -19,8 +19,6 @@ export type {
   LaneStepObservation,
   LaneStepRequest,
   LaneToolCall,
-  ProposalLaneOpen,
-  ProposalLanePorts,
   StepOperationPorts,
 } from './execute-generation.js';
 export {
@@ -35,7 +33,6 @@ export type {
   PreviewHandoff,
   PreviewHandoffOptions,
 } from './preview-handoff.js';
-export type { PreviewChunk } from './execute-generation.js';
 export { createStreamGuard, StreamGuardError } from './stream-guard.js';
 export type {
   StreamGuard,
@@ -105,6 +102,7 @@ export type {
   StepContext,
   StepInvoker,
   StepInvokerConfig,
+  StepTimeout,
   StepRequest,
   StepResultMapped,
 } from './step-invoker.js';

@@ -1,4 +1,4 @@
-// AGF-01 T02: the proposal lane (openProposalLane / stepOperation) driven through the pinned native AI SDK
+// AGF-01 T02: the step lane (`stepOperation`) driven through the pinned native AI SDK
 // (`generateText` composed ONLY here, inside `invokeNative`) against the real OpenRouter adapter over a synthetic
 // local transport and an independent typed LanguageModelV4. Run only through `pnpm test:proposal`
 // (loopback-only network namespace, empty environment). No credential, provider call or real network path is
@@ -20,8 +20,7 @@ import type {
   LaneNativeResult,
   LaneObservation,
   LaneStepRequest,
-  ProposalLaneOpen,
-  ProposalLanePorts,
+  StepOperationPorts,
   SettlementResult,
 } from '../../dist/execution/execute-generation.js';
 import {
@@ -72,7 +71,7 @@ const {
   APICallError,
 } = await import('ai');
 const { z } = await import('zod');
-const { openProposalLane, stepOperation } =
+const { stepOperation } =
   await import('../../dist/execution/execute-generation.js');
 
 const MODEL = 'openai/gpt-4o-mini';
@@ -145,12 +144,7 @@ function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
     maxPhysicalOrdinals: 5,
     quantityCeiling: 1_000_000,
     quantityPerAttempt: 1000,
-    backoffBaseMs: 5,
-    backoffMaxMs: 20,
-    maxRetryAfterMs: 50,
     cleanupMs: 1000,
-    maxPreviewCount: 1,
-    maxPreviewBytes: 1,
     ...over,
   };
 }
@@ -380,18 +374,16 @@ function lane(
     reserves: [] as AttemptRef[],
     authorizes: 0,
     settles: [] as { attempt: LaneAttempt; observation: LaneObservation }[],
-    closes: [] as string[],
     requests: [] as LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>[],
     invokes: 0,
   };
-  const ports: ProposalLanePorts<
+  const ports: StepOperationPorts<
     ModelMessage,
     ToolSet,
     OutputInterface,
     unknown
   > = {
     clock,
-    openTask: async () => ({ kind: 'opened', operationId: 'op-1' }),
     reserveAttempt: async (attempt) => {
       log.reserves.push(attempt);
       return 'reserved';
@@ -399,10 +391,6 @@ function lane(
     authorizeDispatch: async () => {
       log.authorizes += 1;
       return 'authorized';
-    },
-    closeTask: async (reason) => {
-      log.closes.push(reason);
-      return 'closed';
     },
     selectTools: (exposure) => {
       const picked: Record<string, ToolSet[string]> = {};
@@ -475,11 +463,12 @@ function lane(
   };
   return { ports, log, state, recorded };
 }
-type StepInput = Omit<LaneStepRequest<ModelMessage>, 'logicalAttemptId'> & {
-  readonly logicalAttemptId?: string;
-};
-const request = (over: Partial<StepInput> = {}): StepInput => ({
+let attemptSeq = 0;
+const request = (
+  over: Partial<LaneStepRequest<ModelMessage>> = {},
+): LaneStepRequest<ModelMessage> => ({
   stepId: 'step',
+  logicalAttemptId: `a${++attemptSeq}`,
   instructions: 'Be brief.',
   messages: [{ role: 'user', content: 'hi' }],
   exposure: ['plant', 'water'],
@@ -487,24 +476,12 @@ const request = (over: Partial<StepInput> = {}): StepInput => ({
   terminal: 'text',
   ...over,
 });
-async function open(
+/** One step through the lane's production entry. */
+const step = (
   built: ReturnType<typeof lane>,
+  req: LaneStepRequest<ModelMessage>,
   signal: AbortSignal = new AbortController().signal,
-) {
-  const opened: ProposalLaneOpen<ModelMessage, unknown> =
-    await openProposalLane(
-      'task-1',
-      built.recorded,
-      built.ports,
-      EXECUTOR,
-      signal,
-    );
-  assert.equal(opened.kind, 'owner');
-  if (opened.kind !== 'owner') {
-    throw new Error('owner expected');
-  }
-  return opened;
-}
+) => stepOperation('op-1', EXECUTOR, req, built.ports, signal);
 const only = <T>(items: readonly T[]): T => {
   assert.equal(items.length, 1);
   return items[0] as T;
@@ -563,8 +540,7 @@ test('schema-only tools: exact JSON wire, one POST, proposals carry the native r
     () => toolCalls(['call-1', 'plant', '{"species":"oak"}']),
   ]);
   const built = lane(wire.model);
-  const owner = await open(built);
-  const observation = await owner.step(request({ exposure: ['plant'] }));
+  const observation = await step(built, request({ exposure: ['plant'] }));
   assert.equal(wire.posts(), 1);
   assert.equal(wire.remaining(), 0);
   assert.equal(wire.urls[0], `${BASE}/chat/completions`);
@@ -594,7 +570,6 @@ test('schema-only tools: exact JSON wire, one POST, proposals carry the native r
   const settled = only(built.log.settles).observation;
   assert.deepEqual(settled.quantity, { state: 'known', value: 7 });
   assert.deepEqual(settled.cost, { state: 'known', value: '0.000123' });
-  assert.equal(await owner.close(), 'closed');
 });
 const WIRE_TOOLS: Json = {
   model: MODEL,
@@ -627,8 +602,8 @@ const WIRE_TOOLS: Json = {
 
 test('two exposed tools both serialize as native function tools with tool_choice auto', async () => {
   const wire = openRouter([() => completion('ok')]);
-  const owner = await open(lane(wire.model));
-  await owner.step(request());
+  const built = lane(wire.model);
+  await step(built, request());
   const body = wire.bodies[0] as Json;
   assert.deepEqual(
     (body['tools'] as Json[]).map((t) => t['function']['name']),
@@ -645,8 +620,8 @@ test('two exposed tools both serialize as native function tools with tool_choice
 test('final-only step: toolChoice none, no tools key natively and on the wire', async () => {
   const wire = openRouter([() => completion('done')]);
   const built = lane(wire.model);
-  const owner = await open(built);
-  const observation = await owner.step(
+  const observation = await step(
+    built,
     request({ finalOnly: true, exposure: [] }),
   );
   assert.equal(observation.kind, 'answer');
@@ -664,8 +639,8 @@ test('final-only step: a provider tool call is an SDK ToolChoiceViolationError, 
     () => toolCalls(['call-1', 'plant', '{"species":"oak"}']),
   ]);
   const built = lane(wire.model);
-  const owner = await open(built);
-  const observation = await owner.step(
+  const observation = await step(
+    built,
     request({ finalOnly: true, exposure: [] }),
   );
   // The SDK throws before the lane sees a call, and a thrown error carries no usage: absent, never zero.
@@ -677,7 +652,7 @@ test('final-only step: a provider tool call is an SDK ToolChoiceViolationError, 
     state: 'absent',
   });
   assert.deepEqual(
-    await owner.step(request({ finalOnly: true, exposure: [] })),
+    await step(built, request({ finalOnly: true, exposure: [] })),
     {
       kind: 'refused',
       code: 'bind-sticky-stop',
@@ -689,8 +664,9 @@ test('final-only step: a provider tool call is an SDK ToolChoiceViolationError, 
 // ---- complete mode wire ------------------------------------------------------------------------------------
 test('complete mode: native messages plus instructions reach the wire in order', async () => {
   const wire = openRouter([() => completion('answer')]);
-  const owner = await open(lane(wire.model));
-  const observation = await owner.step(
+  const built = lane(wire.model);
+  const observation = await step(
+    built,
     request({
       instructions: 'You are the tester.',
       messages: [
@@ -715,8 +691,9 @@ test('complete mode: native messages plus instructions reach the wire in order',
 
 test('a replayed history with an error-json tool result is the native tool-message pairing', async () => {
   const wire = openRouter([() => completion('recovered')]);
-  const owner = await open(lane(wire.model));
-  const observation = await owner.step(
+  const built = lane(wire.model);
+  const observation = await step(
+    built,
     request({
       messages: [
         { role: 'user', content: 'plant it' },
@@ -773,8 +750,9 @@ const WIRE_REPLAY: Json[] = [
 
 test('an image URL part is not downloaded: the sentinel and the fixture stay untouched', async () => {
   const wire = openRouter([() => completion('seen')]);
-  const owner = await open(lane(wire.model));
-  const observation = await owner.step(
+  const built = lane(wire.model);
+  const observation = await step(
+    built,
     request({
       messages: [
         {
@@ -798,8 +776,8 @@ test('an image URL part is not downloaded: the sentinel and the fixture stay unt
 test('structured terminal valid: Output.object with Zod yields the parsed object and one POST', async () => {
   const wire = openRouter([() => completion('{"name":"oak"}')]);
   const built = lane(wire.model);
-  const owner = await open(built);
-  const observation = await owner.step(
+  const observation = await step(
+    built,
     request({ finalOnly: true, terminal: 'object', exposure: [] }),
   );
   assert.equal(observation.kind, 'answer');
@@ -822,8 +800,8 @@ test('structured terminal invalid: schema mismatch and malformed JSON fail with 
   ]) {
     const wire = openRouter([() => completion(content)]);
     const built = lane(wire.model);
-    const owner = await open(built);
-    const observation = await owner.step(
+    const observation = await step(
+      built,
       request({ finalOnly: true, terminal: 'object', exposure: [] }),
     );
     assert.deepEqual(
@@ -848,8 +826,8 @@ test('unknown tool name and unparsable arguments are rejected with one POST and 
     ['plant', '{"species":"oak","extra":true}'],
   ] as const) {
     const wire = openRouter([() => toolCalls(['call-1', name, args])]);
-    const owner = await open(lane(wire.model));
-    const observation = await owner.step(request({ exposure: ['plant'] }));
+    const built = lane(wire.model);
+    const observation = await step(built, request({ exposure: ['plant'] }));
     assert.equal(observation.kind, 'failed', `${name} ${args}`);
     assert.equal(wire.posts(), 1);
   }
@@ -863,8 +841,8 @@ test('duplicate provider call ids: the SDK makes the ids unique before the lane,
         ['call-1', 'water', '{"litres":2}'],
       ),
   ]);
-  const owner = await open(lane(wire.model));
-  const observation = await owner.step(request());
+  const built = lane(wire.model);
+  const observation = await step(built, request());
   assert.equal(observation.kind, 'proposals');
   if (observation.kind !== 'proposals') {
     return;
@@ -886,8 +864,8 @@ test('two proposals in one step keep both native tool calls and call ids', async
         ['call-2', 'water', '{"litres":2}'],
       ),
   ]);
-  const owner = await open(lane(wire.model));
-  const observation = await owner.step(request());
+  const built = lane(wire.model);
+  const observation = await step(built, request());
   assert.equal(observation.kind, 'proposals');
   if (observation.kind !== 'proposals') {
     return;
@@ -908,8 +886,7 @@ test('unknown, error, length and content-filter finishes classify as failed over
   ]) {
     const wire = openRouter([() => completion('partial', finish)]);
     const built = lane(wire.model);
-    const owner = await open(built);
-    const observation = await owner.step(request());
+    const observation = await step(built, request());
     assert.deepEqual(
       observation,
       { kind: 'failed', code: 'unexpected-finish' },
@@ -934,8 +911,7 @@ test('unknown and error finishes over the independent typed V4 model', async () 
       raw,
     });
     const built = lane(fake.model);
-    const owner = await open(built);
-    const observation = await owner.step(request());
+    const observation = await step(built, request());
     assert.deepEqual(
       observation,
       { kind: 'failed', code: 'unexpected-finish' },
@@ -959,8 +935,7 @@ test('the typed V4 model gets schema-only tools, toolChoice auto and one doGener
     finish: 'tool-calls',
   });
   const built = lane(fake.model);
-  const owner = await open(built);
-  const observation = await owner.step(request());
+  const observation = await step(built, request());
   assert.equal(observation.kind, 'proposals');
   assert.equal(fake.counts.doGenerate, 1);
   const options = only(fake.seen);
@@ -983,7 +958,7 @@ test('explicit zero usage is known zero; a missing usage block is absent and end
       ),
   ]);
   const zeroBuilt = lane(zero.model);
-  assert.equal((await (await open(zeroBuilt)).step(request())).kind, 'answer');
+  assert.equal((await step(zeroBuilt, request())).kind, 'answer');
   assert.deepEqual(only(zeroBuilt.log.settles).observation.quantity, {
     state: 'known',
     value: 0,
@@ -994,8 +969,7 @@ test('explicit zero usage is known zero; a missing usage block is absent and end
     () => completion('again'),
   ]);
   const built = lane(missing.model);
-  const owner = await open(built);
-  assert.deepEqual(await owner.step(request()), {
+  assert.deepEqual(await step(built, request()), {
     kind: 'unknown',
     code: 'quantity-invalid',
   });
@@ -1003,7 +977,7 @@ test('explicit zero usage is known zero; a missing usage block is absent and end
   assert.deepEqual(observed.quantity, { state: 'absent' });
   assert.equal(observed.stop, 'quantity-invalid');
   // Sticky: the next step is refused locally with zero POSTs.
-  assert.deepEqual(await owner.step(request()), {
+  assert.deepEqual(await step(built, request()), {
     kind: 'refused',
     code: 'bind-sticky-stop',
   });
@@ -1016,15 +990,14 @@ test('typed V4 usage with an undefined total is absent end to end, never zero', 
     usage: v4Usage(undefined),
   });
   const built = lane(fake.model);
-  const owner = await open(built);
-  assert.deepEqual(await owner.step(request()), {
+  assert.deepEqual(await step(built, request()), {
     kind: 'unknown',
     code: 'quantity-invalid',
   });
   assert.deepEqual(only(built.log.settles).observation.quantity, {
     state: 'absent',
   });
-  assert.deepEqual(await owner.step(request()), {
+  assert.deepEqual(await step(built, request()), {
     kind: 'refused',
     code: 'bind-sticky-stop',
   });
@@ -1042,9 +1015,8 @@ test('provider HTTP errors give an absent quantity, one POST, no SDK retry, and 
       () => completion('should never be requested'),
     ]);
     const built = lane(wire.model);
-    const owner = await open(built);
     assert.deepEqual(
-      await owner.step(request()),
+      await step(built, request()),
       { kind: 'unknown', code: 'quantity-invalid' },
       String(status),
     );
@@ -1054,7 +1026,7 @@ test('provider HTTP errors give an absent quantity, one POST, no SDK retry, and 
     assert.deepEqual(observed.quantity, { state: 'absent' });
     assert.deepEqual(observed.cost, { state: 'absent' });
     assert.equal(observed.result, 'error');
-    assert.deepEqual(await owner.step(request()), {
+    assert.deepEqual(await step(built, request()), {
       kind: 'refused',
       code: 'bind-sticky-stop',
     });
@@ -1068,8 +1040,7 @@ test('a transient classification after authorization is never resent by the lane
     () => completion('never'),
   ]);
   const built = lane(wire.model);
-  const owner = await open(built);
-  await owner.step(request());
+  await step(built, request());
   assert.equal(wire.posts(), 1);
   assert.equal(built.log.invokes, 1);
   assert.equal(built.log.authorizes, 1);
@@ -1080,8 +1051,7 @@ test('abort mid-request: exactly one POST, the request signal aborts, outcome cl
   const wire = openRouter([hang, () => completion('never')]);
   const built = lane(wire.model);
   const caller = new AbortController();
-  const owner = await open(built, caller.signal);
-  const pending = owner.step(request());
+  const pending = step(built, request(), caller.signal);
   await waitFor(() => wire.posts() === 1, 'the POST reached the fixture');
   caller.abort();
   const observation = await pending;
@@ -1092,7 +1062,7 @@ test('abort mid-request: exactly one POST, the request signal aborts, outcome cl
   assert.equal(observed.result, 'interrupted');
   assert.deepEqual(observed.quantity, { state: 'absent' });
   assert.equal(observed.stop, 'caller-abort');
-  assert.deepEqual(await owner.step(request()), {
+  assert.deepEqual(await step(built, request(), caller.signal), {
     kind: 'cancelled',
     code: 'caller-abort',
   });
@@ -1102,8 +1072,7 @@ test('abort mid-request: exactly one POST, the request signal aborts, outcome cl
 test('attempt-cap expiry mid-request: one POST, the request is aborted, settled before the outcome', async () => {
   const wire = openRouter([hang]);
   const built = lane(wire.model, { policy: { attemptCapMs: 150 } });
-  const owner = await open(built);
-  const observation = await owner.step(request());
+  const observation = await step(built, request());
   assert.deepEqual(observation, { kind: 'unknown', code: 'quantity-invalid' });
   assert.equal(wire.posts(), 1);
   const observed = only(built.log.settles).observation;
@@ -1117,8 +1086,7 @@ test('deadline expiry mid-request: one POST, classified deadline-exhausted, sett
   const built = lane(wire.model, {
     policy: { deadlineAt: Date.now() + 400, marginMs: 50 },
   });
-  const owner = await open(built);
-  const observation = await owner.step(request());
+  const observation = await step(built, request());
   assert.deepEqual(observation, { kind: 'unknown', code: 'quantity-invalid' });
   assert.equal(wire.posts(), 1);
   const observed = only(built.log.settles).observation;
@@ -1139,13 +1107,12 @@ test('ack-unknown from the disposition port: unknown, sticky, one POST, no secon
     settle: (_attempt, observation) =>
       observation.sent ? { kind: 'ack-unknown' } : undefined,
   });
-  const owner = await open(built);
-  assert.deepEqual(await owner.step(request()), {
+  assert.deepEqual(await step(built, request()), {
     kind: 'unknown',
     code: 'settlement-ack-unknown',
   });
   assert.equal(wire.posts(), 1);
-  assert.deepEqual(await owner.step(request()), {
+  assert.deepEqual(await step(built, request()), {
     kind: 'refused',
     code: 'bind-sticky-stop',
   });
@@ -1153,18 +1120,18 @@ test('ack-unknown from the disposition port: unknown, sticky, one POST, no secon
   assert.equal(built.log.invokes, 1);
 });
 
-// ---- several logical steps on one owner ---------------------------------------------------------------------
-test('two distinct admitted steps on one owner each make exactly one POST with monotonic ordinals', async () => {
+// ---- several logical steps on one operation ---------------------------------------------------------------------
+test('two distinct admitted steps on one operation each make exactly one POST with monotonic ordinals', async () => {
   const wire = openRouter([
     () => toolCalls(['call-1', 'plant', '{"species":"oak"}']),
     () => completion('all planted'),
   ]);
   const built = lane(wire.model);
-  const owner = await open(built);
-  const first = await owner.step(request({ stepId: 's1' }));
+  const first = await step(built, request({ stepId: 's1' }));
   assert.equal(first.kind, 'proposals');
   assert.equal(wire.posts(), 1);
-  const second = await owner.step(
+  const second = await step(
+    built,
     request({ stepId: 's2', finalOnly: true, exposure: [] }),
   );
   assert.equal(second.kind, 'answer');
@@ -1180,9 +1147,6 @@ test('two distinct admitted steps on one owner each make exactly one POST with m
     ],
   );
   assert.equal(built.state.quantity, 14);
-  assert.equal(await owner.close(), 'closed');
-  assert.equal(await owner.close(), 'refused');
-  assert.deepEqual(built.log.closes, ['closed']);
 });
 
 test('the durable entry on a different Run is refused before any POST', async () => {

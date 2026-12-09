@@ -54,7 +54,9 @@ export function createSubscriber(
       await connection.connect();
     },
     async subscribe(channel, listener) {
-      const onMessage = (message: string) => listener(message);
+      const onMessage = (message: string) => {
+        listener(message);
+      };
       await connection.subscribe(channel, onMessage);
       listeners.add(listener);
       return async () => {

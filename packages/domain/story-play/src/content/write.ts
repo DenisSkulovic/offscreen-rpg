@@ -19,7 +19,12 @@ import {
 } from './policy.js';
 import { readContentTexts, textArray } from './read.js';
 
-export const byDigest = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export const byDigest = (a: string, b: string) => {
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+};
 
 /** A text encoded outside any transaction, against the captured base text it was edited from. */
 export interface PreparedContent {

@@ -147,14 +147,15 @@ export async function composeWriterMission(
             await r.authorizeAlias(tx);
           },
           ...(disclose && {
-            onRead: ({ documentId }) =>
+            onRead: ({ documentId }) => {
               disclose({
                 observation: {
                   scope: `adoption:${r.edition.collectionId}@${r.edition.edition}`,
                   document_id: documentId,
                   revision: r.edition.edition,
                 },
-              }),
+              });
+            },
           }),
         }),
       ]),
@@ -162,7 +163,7 @@ export async function composeWriterMission(
     '/drafts': draftsFilesystem({
       load: activeDrafts,
       ...(disclose && {
-        onRead: (draft: DraftFile) =>
+        onRead: (draft: DraftFile) => {
           disclose({
             observation: {
               scope: 'draft',
@@ -170,7 +171,8 @@ export async function composeWriterMission(
               revision: draft.createdAtSequence,
             },
             source: draft.digest,
-          }),
+          });
+        },
       }),
     }),
   });

@@ -116,7 +116,9 @@ export async function openLocalAdmin(
       DB_STATEMENT_TIMEOUT_MS: '5000',
       DB_IDLE_TRANSACTION_TIMEOUT_MS: '5000',
     }),
-    () => logger.error('admin database connection error outside a request'),
+    () => {
+      logger.error('admin database connection error outside a request');
+    },
   );
   try {
     const { unexpected, missing } = await compareAllowanceRights(
@@ -132,8 +134,9 @@ export async function openLocalAdmin(
       );
     }
     const { grants } = profile;
-    const reportFailure = (step: string, error: unknown) =>
+    const reportFailure = (step: string, error: unknown) => {
       logger.error(`local admin: ${step} failed (${errorCode(error)})`);
+    };
     // Reported only from here: a refused login never shows up as a pool.
     const reported = withPoolMetrics(pool, 'admin');
     return {

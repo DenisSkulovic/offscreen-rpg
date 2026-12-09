@@ -160,6 +160,13 @@ export async function createTransport(
             }
           });
         }
+        // A response that arrives after the abort is reported above, then refused unread.
+        if (signal.aborted) {
+          if (response.body !== null) {
+            void response.body.cancel().catch(() => undefined);
+          }
+          throw signal.reason ?? new DOMException('aborted', 'AbortError');
+        }
         if (response.body === null) {
           return response;
         }
