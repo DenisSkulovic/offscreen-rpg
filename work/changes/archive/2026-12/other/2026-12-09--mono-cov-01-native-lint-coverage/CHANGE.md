@@ -1,6 +1,6 @@
 # MONO-COV-01 | Native automatic lint coverage
 
-**Status:** Done at source scope (2026-12-09). ChatGPT's independent built-result [review](REVIEW.md) ACCEPTED candidate `ad6d0eb5869f6419307aa401152530347fe73f94` with closure conditions, all met; locked squash join to main under `--allow-control-change ad6d0eb58`.
+**Status:** Done at source scope (2026-12-09). ChatGPT's independent built-result [review](REVIEW.md) ACCEPTED candidate `ad6d0eb5869f6419307aa401152530347fe73f94` with closure conditions, all met; locked squash join `22a50ab57` on main `a37578186` under `--allow-control-change ad6d0eb58`; the authorized target-copy structure gate PASSED against `a37578186` before the join and in the pre-push hook.
 
 **Commission:** owner, 2026-12-09, bounded tooling Change including the protected `lint:typed` script. Baseline `main` `d873ce268`; built on `main` `4af8e6438` (no control drift between them). The implementation was selected by ChatGPT from the D1 specimen at `444f66b69`. Requirement: [D1, new workspaces covered automatically](../../../../../../docs/technical/platform/monorepo-engineering.md).
 
