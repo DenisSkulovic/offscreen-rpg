@@ -1,9 +1,9 @@
 # RH08-05 | Retire the owner wrapper `openProposalLane` (step 2)
 
-**State: BUILT, awaiting independent review.** Not joined; the join needs the owner's authorization. Compact direct Change under the existing RH-MDL / RH08-05 ownership. Step 1 is accepted, joined (`d265810aa`) and closed; it is not reopened here.
+**State: DONE AT SOURCE SCOPE (Step 2 of RH08-05; RH08-05 overall is not complete).** Independent built-result review ACCEPT of candidate `3e75ab6c2`; squash-joined to `main` on the owner's authorization of 2026-12-09 (landed SHA below). Compact direct Change under the existing RH-MDL / RH08-05 ownership. Step 1 is accepted, joined (`d265810aa`) and closed; it is not reopened here.
 **Kind:** implementation (retirement of superseded executable code).
 **Baseline:** `origin/main` `e774388f8`. Branch `change/RH08-05-retire-open-proposal-lane`, worktree `../offscreen-rpg-rh08-05-s2`.
-**Integration target:** `main`, standalone squash.
+**Integration target:** `main`, standalone squash. **Landed SHA:** recorded below after the join.
 
 ## Outcome
 
@@ -53,7 +53,7 @@ Provider-free, run on this branch after `pnpm build` of Models and Agents:
 | `test:agent-durable` (Temporal CLI 1.10.1, loopback namespace)     | 29/29                                             |
 | eslint, prettier on changed files                                  | clean                                             |
 
-**Baseline failures, unchanged.** `typecheck:agent-turn` (`agent-turn/fixtures.ts` 558) and `typecheck:agent-durable` (`durable/activities.ts` 544) both report `LaneNativeRequest` not assignable to `StepRequest` (missing `maxOutputTokens`). They fail identically at `main`; this Change added none and did not touch them.
+**Baseline failures, unchanged.** The typed fixture files (`agent-turn/fixtures.ts`, `durable/activities.ts`) were edited by this Change, but the established typecheck defect in each is the same error on the same call; only its line number moved. `typecheck:agent-turn` (`agent-turn/fixtures.ts` 558) and `typecheck:agent-durable` (`durable/activities.ts` 544) both report `LaneNativeRequest` not assignable to `StepRequest` (missing `maxOutputTokens`). They fail identically at `main`; this Change added no typecheck error and did not fix them.
 
 **NOT RUN.** Usage and Story Play integration suites (`custody`, `recovery`, `step-custody`, `attempts`, `reconcile`): no Usage or Story Play source changed, and their evidence is cited as existing, not re-run. `lint:deps`, `knip`, the repository code-quality gate. No paid or live provider call.
 
@@ -77,3 +77,7 @@ Source files and docs changed by the branch: +147 / −684 lines before this pac
 - Usage reserve after close (`operation_closed` at reserve) has no test that names it; the send is still blocked at authorize, which is proven both orders. Recorded here, not widened.
 - The stall-bound values for `firstChunkMs` and `chunkMs`, and the three untested lane checks (`physical-cap`, `quantity-cap`, `policy-invalid`), remain separate open owner decisions. The `stepOperation` complexity investigation is separate successor work. Neither was started.
 - RH08-05 overall stays open until those and the investigation are dispositioned.
+
+## Built-result review (2026-12-09)
+
+ChatGPT, independent, bound to candidate `3e75ab6c2cd86038c808bb342600ad16050dd276` against baseline `e774388f87f3fa1faa75f16c40f356666ce298bd`: **ACCEPT.** It verified the candidate comparison, the deletion inventory, the direct `stepOperation` test invocation shape and the complete `stepOperation` function body, which is identical between baseline and candidate. The retirement is accepted; the financial, ownership, closure, recovery and step-execution requirements remain with their production owners. No findings. Qualification limits stand as recorded above: the production owners' suites were not re-run, the two typed-fixture failures are baseline, and `lint:deps`, `knip` and the code-quality gate were not run. No qualification was repeated for the join (no drift on `main`).

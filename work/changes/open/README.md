@@ -54,7 +54,9 @@
 
 **GAME-OBS-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md), owner source join 2026-12-09; accepted candidate `7248589ca`. Log-derived HTTP and gameplay panels on the Overview dashboard; Grafana rendering, real application delivery and query cost NOT RUN.
 
-**RH08-05:** [archived compact Change](../archive/2026-12/other/2026-12-09--rh08-05-models-execution-retirement/CHANGE.md), Step 1 owner source join 2026-12-09; accepted candidate `c604fb1b2`. Retires the direct Models owner loop `executeGeneration`, its five policy fields, `test:generation` and the old-loop tests; narrow execution-acceptance correction in Story Play. Temporal recovery proof ran; HTTP-body acknowledgement, remote termination and billing finality not established. `openProposalLane` is the next step; RH08-05 is not complete.
+**RH08-05:** [archived compact Change](../archive/2026-12/other/2026-12-09--rh08-05-models-execution-retirement/CHANGE.md), Step 1 owner source join 2026-12-09; accepted candidate `c604fb1b2`. Retires the direct Models owner loop `executeGeneration`, its five policy fields, `test:generation` and the old-loop tests; narrow execution-acceptance correction in Story Play. Temporal recovery proof ran; HTTP-body acknowledgement, remote termination and billing finality not established. RH08-05 is not complete.
+
+**RH08-05 Step 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--rh08-05-step-2-open-proposal-lane/CHANGE.md), owner source join 2026-12-09; accepted candidate `3e75ab6c2`. Retires the owner wrapper `openProposalLane` and everything only it used; `stepOperation` unchanged; open, close and unsettled-send guarantees stay with Usage and Story Play. RH08-05 overall remains open.
 
 **DEV-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06a-typescript-sourcemaps/CHANGE.md), owner source join 2026-12-09; accepted candidate `d7cf7e6ea`. Node TypeScript source maps in dev/CI; API production image strips first-party dist maps.
 
