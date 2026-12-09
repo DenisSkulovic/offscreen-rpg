@@ -1,7 +1,5 @@
 # Open Changes | current sprint / execution horizon
 
-**GAME-OBS-09A:** [compact Change](game-obs-09a-pool-metrics/CHANGE.md), commissioned 2026-12-09. API and Worker database pool metrics. Candidate on `change/game-obs-09a-pool-metrics` awaiting focused review; not on `main`.
-
 **DOM-D01 E3:** [parallel construction draft](story-play-reconstruction/README.md), prepared while focused H01/H02 confirmation runs; no ratification, plan Ready status, commission or selection.
 
 **Development pause (owner direction 2026-12-07):** all construction except this consolidation is paused while the owner and ChatGPT run the Story Play package-architecture review. `QUEUE.md` stays `Current work: none`. No new commissions follow from the frozen baseline alone.

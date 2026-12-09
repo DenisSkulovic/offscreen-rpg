@@ -1,6 +1,6 @@
 # GAME-OBS-09A | database connection pool metrics
 
-**State: candidate for focused review (2026-12-09).** Compact direct Change. Not merged to `main`.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `f485c353a`, zero blocking findings; squash-joined to `main`. Grafana rendering and a real local Admin process are NOT RUN.
 
 ## Authority
 
@@ -8,7 +8,7 @@ Owner commission 2026-12-09. Baseline `0d2e17ecbe1781b794ad5996a78df655d634c57c`
 
 ## Outcome
 
-The API and Worker report how full their own database pools are and how many callers wait. The [platform contract](../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../docs/runbooks/development-observability.md#database-pool-panels) the four Runtime panels.
+The API and Worker report how full their own database pools are and how many callers wait. The [platform contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and the [runbook](../../../../../../docs/runbooks/development-observability.md#database-pool-panels) the four Runtime panels.
 
 - `withPoolMetrics(database, name)` in `@offscreen/observability` is the one new function. It reads `database.db.$client` (the `pg` Pool itself at Drizzle 0.45.2) and removes its callback in `close`. `@offscreen/db` is unchanged apart from its README.
 - Composed in `apps/api/src/server.ts` (`runtime`), `apps/api/src/bootstrap/local-admin.ts` (`admin`, only once the login is accepted) and `apps/worker/src/roles/story-play.ts` (`runtime`). Shutdown order and database settings are unchanged.
@@ -20,13 +20,15 @@ The API and Worker report how full their own database pools are and how many cal
 
 ## Rollout
 
-Follow the [steps for mounted files](../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files): the Collector configuration and a dashboard change. An older Collector drops every pool point and the new panels show no data.
+Follow the [steps for mounted files](../../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files): the Collector configuration and a dashboard change. An older Collector drops every pool point and the new panels show no data.
 
 ## Limits
 
-- The metrics SDK repeats the last value of a series for as long as its process lives, also after its pool closed or a count stopped being readable. A pool that closes while its process keeps running would still appear. Today every pool closes with its process.
+- The metrics SDK repeats the last value of a series for as long as its process lives, also after its pool closed or a count stopped being readable. A pool that closes while its process keeps running would still appear. Today every pool closes with its process. Accepted without a workaround; **correct it when a pool is replaced or closed in a process that lives on.**
 - Readings are 15 seconds apart; a shorter wait is not seen.
 - Each process adds at most four series per pool.
+- Not verified: Grafana rendering of the panels and the Admin pool inside a real local Admin process.
+- The one request-trace test failure is recorded with [GRAF-D01](../../../../open/grafana-observability/README.md).
 
 ## Proof
 
