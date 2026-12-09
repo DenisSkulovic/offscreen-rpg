@@ -36,8 +36,9 @@ test('working paths are relative, normal and never absolute host paths', () => {
     'a\nb',
     '\ud800',
     'é',
-  ])
+  ]) {
     assert.equal(toWorkingPath(bad), undefined, JSON.stringify(bad));
+  }
   assert.equal(toWorkingPath('x'.repeat(1025)), undefined);
   assert.equal(toWorkingPath('é'.repeat(512)), 'é'.repeat(512));
 });

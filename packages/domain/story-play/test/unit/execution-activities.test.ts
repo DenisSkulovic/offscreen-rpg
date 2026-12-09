@@ -528,8 +528,11 @@ function writerRig(world: World = {}) {
               { signal }: { signal: AbortSignal },
             ) => {
               invoked.push({ signal, seen: tracker.observations() });
-              if (world.tool) await world.tool(signal, tracker);
-              else tracker.record(OTHER);
+              if (world.tool) {
+                await world.tool(signal, tracker);
+              } else {
+                tracker.record(OTHER);
+              }
               return { outcome: { kind: 'ok', output: 'done' } };
             },
           },
@@ -571,10 +574,11 @@ test('a missing or malformed read state invokes no tool', async () => {
     null,
     [{ ...OBSERVED, scope: 'adoption:x' }],
     [OBSERVED, OBSERVED],
-  ])
+  ]) {
     await assert.rejects(rig.activities.invokeTool(toolInput(observations)), {
       type: 'story_play_activity_failed',
     });
+  }
   assert.equal(rig.invoked.length, 0);
 });
 
@@ -687,8 +691,9 @@ test('not-invoked rows need the same executor on a live attempt', async () => {
     });
     return statements;
   };
-  for (const status of ['running', 'sealed'])
+  for (const status of ['running', 'sealed']) {
     assert.match((await run(status, 'e'))[1]!, /do nothing/);
+  }
   await assert.rejects(run('held', 'e'), AuthorityDenied);
   await assert.rejects(run('running', 'other'), AuthorityDenied);
 });
@@ -762,7 +767,9 @@ function recovering(
 /** The reports without their durations, which are checked here. */
 function withoutDurations(reports: readonly ActivityReport[]) {
   return reports.map((report) => {
-    if (report.event === 'started') return report;
+    if (report.event === 'started') {
+      return report;
+    }
     const { durationMs, ...rest } = report;
     assert.ok(Number.isInteger(durationMs) && durationMs >= 0);
     return rest;
@@ -807,8 +814,9 @@ test('a thrown failure is reported by its fixed code and thrown as without repor
       await thrownBy(recovering(fail)),
       await thrownBy(recovering(fail, (report) => reports.push(report))),
     ]) {
-      if (event === 'cancelled') assert.equal(thrown, cancelled);
-      else {
+      if (event === 'cancelled') {
+        assert.equal(thrown, cancelled);
+      } else {
         assert.ok(thrown instanceof ApplicationFailure);
         assert.equal(thrown.type, failureCode);
         assert.equal(thrown.message, failureCode);
@@ -853,12 +861,13 @@ test('every Activity reports under its own name', async () => {
     operations: { financeTransaction: fail, reconcile: fail },
   } as unknown as StoryPlayActivityDeps);
   assert.deepEqual(Object.keys(activities), ACTIVITY_NAMES);
-  for (const run of Object.values(activities))
+  for (const run of Object.values(activities)) {
     await assert.rejects(
       (run as (input: object) => Promise<unknown>)({
         attemptId: 'secret-attempt',
       }),
     );
+  }
   assert.deepEqual(
     withoutDurations(reports),
     ACTIVITY_NAMES.flatMap((activity) => [

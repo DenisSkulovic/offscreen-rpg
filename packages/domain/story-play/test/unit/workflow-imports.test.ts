@@ -18,7 +18,9 @@ function closure(roots: readonly string[]) {
   const violations = new Set<string>();
   const queue = [...roots];
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-    if (seen.has(file)) continue;
+    if (seen.has(file)) {
+      continue;
+    }
     seen.add(file);
     const { importedFiles } = ts.preProcessFile(
       readFileSync(file, 'utf8'),
@@ -28,7 +30,9 @@ function closure(roots: readonly string[]) {
     for (const { fileName } of importedFiles) {
       if (!fileName.startsWith('.')) {
         packages.add(fileName);
-        if (fileName === SDK) continue;
+        if (fileName === SDK) {
+          continue;
+        }
         if (fileName !== TURN_CORE) {
           violations.add(fileName);
           continue;
@@ -57,6 +61,7 @@ test('Workflow modules reach no core, SQL or provider module', () => {
 test('the walk reports what a Workflow must not import', () => {
   // `writing/compose` is the database composition of the writer.
   const { violations } = closure([join(BUILD_SRC, 'writing/compose.js')]);
-  for (const name of ['drizzle-orm', 'node:crypto'])
+  for (const name of ['drizzle-orm', 'node:crypto']) {
     assert.ok(violations.includes(name), name);
+  }
 });

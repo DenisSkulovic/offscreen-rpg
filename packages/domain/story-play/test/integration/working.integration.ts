@@ -723,8 +723,9 @@ test('every provider error maps to its class; no host or absolute path appears',
     () => m().writeFile('../x', 'x'),
     () => m().deleteFile('nothing.md'),
     () => m().readdir('nowhere'),
-  ])
+  ]) {
     await op().catch((e: Error) => seen.push(e.message));
+  }
   seen.push(JSON.stringify(await m().stat('dir/file.md')));
   seen.push(JSON.stringify(await m().readdir('/', { recursive: true })));
   for (const text of seen) {

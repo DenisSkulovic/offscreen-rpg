@@ -574,7 +574,7 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
       [await managedCollectionId(foundation.storyId)],
     )
   )[0]!.document_id as string;
-  for (const tool of ['grep', 'search_documents', 'edit_file'])
+  for (const tool of ['grep', 'search_documents', 'edit_file']) {
     await recordServed(
       fx,
       h,
@@ -582,6 +582,7 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
       'ok',
       tool,
     );
+  }
   await sealPassage(h, 'opening', {
     chapter: { path: 'chapter-1.md', text: 'Opening with served context.' },
     files: { 'picked.md': 'A selected candidate file.' },
@@ -752,7 +753,9 @@ test('archive reads label the chain, enforce membership, and keep released draft
     versionId,
   });
   assert.equal(exact.kind, 'ok');
-  if (exact.kind !== 'ok') throw new Error('unreachable');
+  if (exact.kind !== 'ok') {
+    throw new Error('unreachable');
+  }
   assert.equal(exact.text, 'First archive passage.');
 
   const history = await readDocumentHistory(fx.runtime, alice, {
@@ -761,7 +764,9 @@ test('archive reads label the chain, enforce membership, and keep released draft
     documentId,
   });
   assert.equal(history.kind, 'ok');
-  if (history.kind !== 'ok') throw new Error('unreachable');
+  if (history.kind !== 'ok') {
+    throw new Error('unreachable');
+  }
   assert.ok(history.versions.some((v) => v.versionId === versionId));
 
   await addMember(fx, storyId, bob.userId, [false, true, false]);
@@ -826,7 +831,9 @@ test('an archive read racing revocation either completes or is refused, and a la
         return 'ok' as const;
       },
       (error: unknown) => {
-        if (error instanceof AuthorityDenied) return 'denied' as const;
+        if (error instanceof AuthorityDenied) {
+          return 'denied' as const;
+        }
         throw error;
       },
     ),

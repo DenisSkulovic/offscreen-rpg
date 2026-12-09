@@ -80,7 +80,9 @@ async function duringMatching(
 test('a multi-page grep with a concurrent working rename and a Collections removal between statements returns no duplicate and no miss', async () => {
   const bodies: Record<string, string> = {};
   const name = (i: number) => `lore/d${String(i).padStart(3, '0')}.md`;
-  for (let i = 0; i < 520; i++) bodies[name(i)] = `aab ${i}`;
+  for (let i = 0; i < 520; i++) {
+    bodies[name(i)] = `aab ${i}`;
+  }
   // One batch carries at most 256 changes: seed 200, add the rest in editions, then pin the set to the last.
   const h = await openWorking(fx, {
     base: Object.fromEntries(Object.entries(bodies).slice(0, 200)),
@@ -103,12 +105,16 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
       })),
     });
     assert.equal(added.kind, 'committed', JSON.stringify(added));
-    if (added.kind === 'committed') edition = added.edition;
-    if (added.kind === 'committed')
-      for (const c of added.changed)
+    if (added.kind === 'committed') {
+      edition = added.edition;
+    }
+    if (added.kind === 'committed') {
+      for (const c of added.changed) {
         (h.base.documents as Map<string, never>).set(c.path, {
           documentId: c.documentId,
         } as never);
+      }
+    }
   }
   await migrate(`update working_set set base_edition = $2 where id = $1`, [
     h.setId,
@@ -366,8 +372,9 @@ test('AUTHZ-Q1: every provider operation refuses a non-member, a foreign executo
       ['discard', () => m().discard({ path: 'bob.md' })],
       ['grep', () => runGrep(h, { pattern: 'body', identity })],
     ];
-    for (const [op, run] of operations)
+    for (const [op, run] of operations) {
       await assert.rejects(run(), AuthorityDenied, `${name}: ${op}`);
+    }
   }
   assert.equal(
     await revisionCount(),
@@ -432,11 +439,12 @@ test('R3 / R1-10: resolveWorkingEffect after sealing, and its own authority chec
     AuthorityDenied,
     'a write after sealing is refused',
   );
-  for (const bad of [{ executorRef: 'exec-foreign' }, { userId: 'mallory' }])
+  for (const bad of [{ executorRef: 'exec-foreign' }, { userId: 'mallory' }]) {
     await assert.rejects(
       resolveWorkingEffect(fx.runtime, { ...base, ...bad, ...kept }),
       AuthorityDenied,
     );
+  }
   await migrate(
     `update story_member set can_play = false where story_id = $1 and user_id = 'bob'`,
     [h.storyId],
@@ -512,7 +520,9 @@ test('an 8 MiB working body is searched and ranked within the 5 s deadline', asy
   const line =
     'the ancient citadel stood above the frosted harbors while a dragon slept\n';
   let text = '';
-  while (text.length + line.length <= 8 * 1024 * 1024) text += line;
+  while (text.length + line.length <= 8 * 1024 * 1024) {
+    text += line;
+  }
   text += 'x'.repeat(8 * 1024 * 1024 - text.length);
   assert.equal(Buffer.byteLength(text), 8 * 1024 * 1024);
   await h.mount().fs.writeFile('big.md', text);
