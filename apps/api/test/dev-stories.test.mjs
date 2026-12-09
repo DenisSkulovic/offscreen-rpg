@@ -204,7 +204,7 @@ test('a failing dev event iterator ends the stream without exposing the error', 
       },
     }),
   };
-  await withApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
+  await withLocalApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
     const response = await raw(streamPath(owner));
     assert.equal(response.status, 200);
     const text = await response.text();

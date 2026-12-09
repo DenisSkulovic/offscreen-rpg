@@ -68,7 +68,7 @@
 
 **DEV-07E-01:** [archived read-only qualification](../archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/CHANGE.md), owner acceptance 2026-12-09; accepted candidate `b497c4eda`; joined `main` at `fc509e737`; native `projectService` proof PASS; five-rule gross inventory **16** versus **11** net additional scoped errors (five Nest `consistent-type-imports` false positives clear under type information). No maintained ESLint activation.
 
-**DEV-07E-02A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-02a-async-safety/CHANGE.md), owner source join 2026-12-09; accepted candidate `c0729085c`; four API/Worker `no-floating-promises` sites from DEV-07E-01 inventory. Join pending on `main`.
+**DEV-07E-02A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-02a-async-safety/CHANGE.md), owner source join 2026-12-09; accepted candidate `c0729085c`; joined `main` at `b7f44a00f`; API+Worker `no-floating-promises` cleared; joined-tree api **123** pass, worker **25** pass; `pnpm lint:web` PASS.
 
 **DEV-07C-4 batch 7:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-7/CHANGE.md), owner source join 2026-12-09; accepted candidate `dd0c1f023`; receipt `14dac208b`; joined `main` at `966f4d045`; build joined `73457cbe2`. Tools `curly` (**15** fixes in 3 files) plus standard `curly` enforcement (`work/designs/**` excluded); maintained standard `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
