@@ -1,6 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { policyDigest } from '../budgets.js';
+import {
+  isPlainLifetime,
+  policyDigest,
+  SPONSORED_RULE_KEY,
+} from '../budgets.js';
 import { readTotals, unresolvedIncident, type Tx } from '../db/queries.js';
 import { dispositionOf, operationDisposition } from '../operations.js';
 import {
@@ -91,7 +95,6 @@ export type OperationExpense =
       readonly next: number | null;
     };
 
-const ALLOWANCE_RULE_KEY = 'sponsored-lifetime';
 const TOKEN_COUNT = /^(?:0|[1-9]\d{0,9})$/;
 const MAX_TOKEN_COUNT = 2_147_483_647;
 const MAX_ATTEMPTS = 1000;
@@ -188,13 +191,13 @@ export function allowanceOf(
   ) {
     return { status: 'corrupt' };
   }
-  const rule = rules.data.find((item) => item.key === ALLOWANCE_RULE_KEY);
+  const rule = rules.data.find((item) => item.key === SPONSORED_RULE_KEY);
   if (rule === undefined) {
     return { status: 'not-recorded' };
   }
-  return rule.selector !== undefined || rule.window.kind !== 'lifetime'
-    ? { status: 'corrupt' }
-    : { status: 'limit', limitMicrousd: rule.limitMicrousd };
+  return isPlainLifetime(rule)
+    ? { status: 'limit', limitMicrousd: rule.limitMicrousd }
+    : { status: 'corrupt' };
 }
 
 interface OperationFacts extends Record<string, unknown> {

@@ -71,6 +71,10 @@ Usage is the sole authority over provider expense. It decides whether a task may
 **Allowances.** Three kinds of limit are distinct and never stand in for one another:
 
 - **Sponsored allowance (current):** the account's `sponsored-lifetime` rule, a nonrenewing amount the operator sets. Exhausting it never resets with time.
+  - **Shape.** Sponsored gameplay admits only when the account's current policy holds exactly one rule with key `sponsored-lifetime`, a `lifetime` window and no selector at all.
+  - **Refusals.** A missing rule refuses with `sponsored_rule_missing`; more than one refuses with `sponsored_rule_ambiguous`. A same-key rule with another window, or with any selector (an empty one included), is not the allowance.
+  - **Headroom.** The shape check grants no spending. A valid allowance of zero admits the shape, and the ordinary rule headroom still refuses any expense.
+  - **Reads and administration.** Historical expense inspection and the local administration read and change only a rule of this exact shape.
 - **Platform safety ceilings:** the platform's lifetime and local-day rules protecting the supplier lane, independent of any account allowance.
 - **Renewable customer usage (future):** a customer-facing allowance that renews. Its renewal periods, subscription terms and concrete allowance policies are not selected.
 

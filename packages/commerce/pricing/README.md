@@ -14,7 +14,7 @@ Future home for **commercial catalogue and tariff semantics**—what customers m
 ## Excludes
 
 - Payment execution, card capture, refunds, disputes, or Stripe webhook handling ([billing](../billing/README.md)).
-- Entitlement mutation, restriction intersection, or dispatch-authority capture ([@offscreen/entitlements](../entitlements/README.md)).
+- Capability eligibility and restriction interpretation ([@offscreen/entitlements](../entitlements/README.md)).
 - Consumption accounting, reserves, settlement, or provider spending counters ([@offscreen/usage](../usage/README.md)).
 
 ## Commerce model (intended)
