@@ -215,6 +215,58 @@ test('a telemetry setting is refused before the host loads', () => {
   }
 });
 
+test('health writeHead failure terminates without unhandled rejection', async () => {
+  const rejections = [];
+  const onRejection = (reason) => {
+    rejections.push(reason);
+  };
+  process.on('unhandledRejection', onRejection);
+  try {
+    const server = await listenHealth(
+      {
+        live: () => true,
+        started: () => true,
+        ready: () => Promise.resolve(true),
+      },
+      '127.0.0.1',
+      0,
+    );
+    let injectWriteHeadFailure = false;
+    let responseDestroyed = false;
+    server.prependListener('request', (request, response) => {
+      if (injectWriteHeadFailure || request.url !== '/livez') return;
+      injectWriteHeadFailure = true;
+      const destroy = response.destroy.bind(response);
+      response.destroy = (...args) => {
+        responseDestroyed = true;
+        return destroy(...args);
+      };
+      response.writeHead = () => {
+        throw new Error('writeHead failed');
+      };
+    });
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5_000);
+      try {
+        await fetch(`${base}/livez`, { signal: controller.signal });
+      } catch {
+        // Destroyed responses often reset the connection before a status arrives.
+      } finally {
+        clearTimeout(timeout);
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(responseDestroyed, true);
+      assert.equal(rejections.length, 0);
+    } finally {
+      server.close();
+    }
+  } finally {
+    process.off('unhandledRejection', onRejection);
+  }
+});
+
 test('health request-task failure does not surface as an unhandled rejection', async () => {
   const rejections = [];
   const onRejection = (reason) => {

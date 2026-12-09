@@ -18,16 +18,23 @@ export async function listenHealth(
     '/readyz': () => probes.ready(),
   };
   const finish = (response: ServerResponse, status: number) => {
-    if (response.writableEnded || response.headersSent) {
+    if (response.writableEnded || response.destroyed) {
+      return;
+    }
+    const terminate = () => {
+      if (!response.writableEnded && !response.destroyed) {
+        response.destroy();
+      }
+    };
+    if (response.headersSent) {
+      terminate();
       return;
     }
     try {
       response.writeHead(status);
       response.end();
     } catch {
-      if (!response.writableEnded) {
-        response.destroy();
-      }
+      terminate();
     }
   };
   const server = createServer((request, response) => {
