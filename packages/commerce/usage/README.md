@@ -14,6 +14,10 @@ Provider-expense custody component for Usage E1: whole-task cost envelopes, rese
 
 Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consumePermit`, `observeAttempt`, `executeAdminCommand`, `closeOperation`) is a **private API** in package-local modules under `src/`. There is no public permit or operator command.
 
+## Selected-operation expense read
+
+`@offscreen/usage/composition` exports `readOperationExpense(tx, scope, after?)`, a read-only projection of one operation's dispatch rows, exact booked USD, micro-USD totals, final-observation token coverage and the admitted sponsored-lifetime limit. Run it inside the caller's repeatable-read transaction. It takes no finance lock and writes nothing. The scope must be well formed and match the stored operation exactly, and the account must be owned by `actorId`; otherwise the result is `unavailable`. An `after` cursor beyond the operation's admitted dispatch bound gives `invalid-after`. The current Workbench caller is local `development-poc` only, using the existing `play prepare` grant profile in `infra/development/usage-custody-grants.sql`; the shipped game_runtime role is not qualified for this read. Reconcile its unbounded incident EXISTS predicate with the owning incident/disposition and totals semantics whenever those change. No new financial authority or production activation follows from this interface.
+
 ## Local account administration
 
 `readAccountUsage` reads one user's account in a single read-only repeatable-read snapshot without the finance lock. `setAccountAllowance` publishes the `sponsored-lifetime` rule of that account's policy as an absolute amount, leaving every other rule as it was. It does not enable a payer, resume a lane or touch recorded expense. Both check the caller's shell and exact-target grants at database time.

@@ -12,6 +12,7 @@ import type { Workbench } from '@offscreen/story-play/schemas';
 import { useDevEvents } from '../live/use-dev-events';
 import {
   attemptEventsOptions,
+  attemptUsageOptions,
   devKeys,
   isConcealed,
   publicationChangesOptions,
@@ -133,9 +134,23 @@ export function InspectionSession({
   });
   const changePages = changes.isError ? [] : (changes.data?.pages ?? []);
 
+  // The expense is read only while its tab is showing, for the selected attempt.
+  const usageAttemptId = tab === 'usage' ? attemptId : undefined;
+  const usage = useInfiniteQuery({
+    ...attemptUsageOptions(ownerTag, storyId, usageAttemptId ?? ''),
+    enabled: !!usageAttemptId,
+  });
+  const { refetch: refetchUsage } = usage;
+  useEffect(() => {
+    if (polling && usageAttemptId) {
+      void refetchUsage({ cancelRefetch: false });
+    }
+  }, [polling, usageAttemptId, dataUpdatedAt, refetchUsage]);
+
   const concealed =
     isConcealed(manifest.error) ||
     isConcealed(events.error) ||
+    isConcealed(usage.error) ||
     isConcealed(changes.error);
   useLayoutEffect(() => {
     if (concealed) {
@@ -189,6 +204,14 @@ export function InspectionSession({
             onPickAttempt={onPickAttempt}
             tab={tab}
             onTabChange={onTabChange}
+            usage={{
+              loading: !!usageAttemptId && usage.isPending,
+              readFailed: usage.isError,
+              onRetry: () => void usage.refetch(),
+              pages: usage.isError ? [] : (usage.data?.pages ?? []),
+              hasMore: !usage.isError && usage.hasNextPage,
+              onMore: () => void usage.fetchNextPage(),
+            }}
           />,
           agentElement,
         )}

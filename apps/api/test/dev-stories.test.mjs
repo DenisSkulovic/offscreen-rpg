@@ -20,6 +20,7 @@ const { process, URL } = globalThis;
 const WORKBENCH = `dev/stories/${ID}/workbench`;
 const EVENTS = `dev/stories/${ID}/attempts/${ID}/events`;
 
+const USAGE = `dev/stories/${ID}/attempts/${ID}/usage`;
 const CHANGES = `dev/stories/${ID}/publications/${ID}/changes`;
 
 const surface = (inspection) => ({
@@ -44,6 +45,7 @@ const DEV_PATHS = [
   WORKBENCH,
   EVENTS,
   CHANGES,
+  USAGE,
   `dev/stories/${ID}/events`,
 ];
 const assertNoDevRoutes = async (get) => {
@@ -131,6 +133,17 @@ test('shapes, validation and the cursor refusal', async () => {
       input.after
         ? { kind: 'invalid-cursor' }
         : { kind: 'ok', steps: [], effects: [], cursor: 'c', more: false },
+    readAttemptExpense: async (_db, _cfg, _actor, input) =>
+      input.after
+        ? { kind: 'invalid-cursor' }
+        : {
+            kind: 'ok',
+            page: {
+              state: 'unavailable',
+              attemptId: input.attemptId,
+              coverage: 'not-recorded',
+            },
+          },
     readPublicationChanges: async (_db, _cfg, actor, input) =>
       input.after
         ? { kind: 'invalid-cursor' }
@@ -163,6 +176,21 @@ test('shapes, validation and the cursor refusal', async () => {
       (await get(`dev/stories/${ID}/publications/not-a-uuid/changes`)).status,
       400,
     );
+    const usage = await get(USAGE);
+    assert.equal(usage.status, 200);
+    assert.deepEqual(usage.body, {
+      state: 'unavailable',
+      attemptId: ID,
+      coverage: 'not-recorded',
+    });
+    assert.equal(usage.headers.get('cache-control'), 'private, no-store');
+    assert.equal((await get(`${USAGE}?after=x`)).status, 400);
+    assert.equal((await get(`${USAGE}?after=`)).status, 400);
+    assert.equal((await get(`${USAGE}?edition=1`)).status, 400);
+    assert.equal(
+      (await get(`dev/stories/${ID}/attempts/not-a-uuid/usage`)).status,
+      400,
+    );
     assert.equal((await get(`${WORKBENCH}?hash=x`)).status, 400);
   });
 });
@@ -185,6 +213,7 @@ test('denied, missing, unaudited and broken reads are one 404', async () => {
     const devOperations = {
       readWorkbench: outcome,
       listAttemptEvents: outcome,
+      readAttemptExpense: outcome,
       readPublicationChanges: outcome,
       openDevStream: async (...args) => {
         const result = await outcome(...args);
@@ -192,7 +221,13 @@ test('denied, missing, unaudited and broken reads are one 404', async () => {
       },
     };
     await withLocalApp({ story: poc(), devOperations }, async (get, owner) => {
-      for (const path of [WORKBENCH, EVENTS, CHANGES, streamPath(owner)]) {
+      for (const path of [
+        WORKBENCH,
+        EVENTS,
+        CHANGES,
+        USAGE,
+        streamPath(owner),
+      ]) {
         const response = await get(path);
         assert.equal(response.status, 404);
         bodies.push(JSON.stringify(response.body));
@@ -227,13 +262,16 @@ test('a failing dev event iterator ends the stream without exposing the error', 
       },
     }),
   };
-  await withLocalApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
-    const response = await raw(streamPath(owner));
-    assert.equal(response.status, 200);
-    const text = await response.text();
-    assert.match(text, /changed/);
-    assert.doesNotMatch(text, /secret iterator failure/);
-  });
+  await withLocalApp(
+    { story: poc(), devOperations },
+    async (_get, owner, raw) => {
+      const response = await raw(streamPath(owner));
+      assert.equal(response.status, 200);
+      const text = await response.text();
+      assert.match(text, /changed/);
+      assert.doesNotMatch(text, /secret iterator failure/);
+    },
+  );
 });
 
 test('only a timeline row moves the event id', async () => {

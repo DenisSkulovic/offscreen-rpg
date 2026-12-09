@@ -7,6 +7,7 @@ import {
   TabsTrigger,
 } from '@offscreen/design-system';
 import type {
+  AttemptExpensePage,
   InspectionEffect,
   InspectionStep,
   Workbench,
@@ -16,8 +17,13 @@ import { AttemptSelector } from './attempt-selector';
 import { ContextView } from './context-view';
 import { PreviewPane } from './preview-pane';
 import { Timeline } from './timeline';
+import { UsageView } from './usage-view';
 
-const TABS = { execution: 'Execution', preview: 'Live preview' } as const;
+const TABS = {
+  execution: 'Execution',
+  usage: 'Usage',
+  preview: 'Live preview',
+} as const;
 export type AgentTab = keyof typeof TABS;
 
 export type AgentPanelProps = {
@@ -37,6 +43,14 @@ export type AgentPanelProps = {
   onPickAttempt: (attemptId: string | undefined) => void;
   tab: AgentTab;
   onTabChange: (tab: AgentTab) => void;
+  usage: {
+    loading: boolean;
+    readFailed: boolean;
+    onRetry: () => void;
+    pages: readonly AttemptExpensePage[];
+    hasMore: boolean;
+    onMore: () => void;
+  };
 };
 
 export function AgentPanel({
@@ -54,6 +68,7 @@ export function AgentPanel({
   onPickAttempt,
   tab,
   onTabChange,
+  usage,
 }: Readonly<AgentPanelProps>) {
   const selected = workbench?.selected;
   const attemptId = selected?.attemptId ?? undefined;
@@ -121,6 +136,9 @@ export function AgentPanel({
                 connection={connection}
                 preview={preview?.attemptId === attemptId ? preview : undefined}
               />
+            </TabsContent>
+            <TabsContent value="usage">
+              <UsageView hasAttempt={!!attemptId} {...usage} />
             </TabsContent>
             <TabsContent value="execution" className="space-y-4">
               <ContextView context={workbench.context} />
