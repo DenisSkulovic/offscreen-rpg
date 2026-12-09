@@ -2,7 +2,7 @@
 
 **Standing:** in progress, 2026-12-09. Owner direction: strengthen the repository's mechanical enforcement of engineering conventions across all coding agents. This is a working design direction and continuation register, not a new Undertaking, full design defense, blanket construction commission, or replacement for the ratified MONO-D01 design. Existing compact Changes and their receipts retain execution and acceptance custody.
 
-**Source baseline:** `DenisSkulovic/offscreen-rpg`, integration branch `main` refreshed at `3c1e737a42fe13785e4a47d24f1881331cfb322c` before DEV-07E-07 join; DEV-07E-06 joined `ceb4c431d`; DEV-07E-07 joined `c9d4837a7780d9c24e5ac664108933a62e6852a9` (see archive). Refresh published main before resuming; unrelated primary checkout not modified.
+**Source baseline:** `DenisSkulovic/offscreen-rpg`, integration branch `main` refreshed at `3c1e737a42fe13785e4a47d24f1881331cfb322c` before DEV-07E-07 join; DEV-07E-06 joined `ceb4c431d`; DEV-07E-07 joined `99191afb7` (see archive). Refresh published main before resuming; unrelated primary checkout not modified.
 
 ## 1. Owner intent
 
