@@ -189,6 +189,7 @@ export async function seedStory(
       memberId,
       configurationRevision,
       intent: SEEDED_INTENT,
+      executionMode: 'scripted',
     });
     return { storyId, admissionId };
   });

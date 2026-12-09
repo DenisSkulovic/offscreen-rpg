@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   bindRun,
@@ -6,10 +6,9 @@ import {
   type FinanceResult,
   type RunRef,
 } from '@offscreen/usage/composition';
-import { usageOperation } from '@offscreen/usage/db';
 import type { Db } from '@offscreen/db';
 import {
-  readOperationRouteIdentity,
+  readOperationIdentity,
   readStoryExecutionMode,
   routeIdentityMatchesPolicy,
 } from '../../commands/story-execution-mode.js';
@@ -114,17 +113,14 @@ export async function bindAttempt(
       if (!storyMode.ok) {
         return refused('manifest_mismatch');
       }
-      const operationIdentity = await readOperationRouteIdentity(tx, operationId);
-      if (
-        !operationIdentity ||
-        operationIdentity.transport !== storyMode.mode
-      ) {
+      const operation = await readOperationIdentity(tx, operationId);
+      if (!operation || operation.transport !== storyMode.mode) {
         return refused('manifest_mismatch');
       }
       const authority = requireAuthorityForMode(deps.authority, storyMode.mode);
       const purposePolicy = authority.policy[purpose];
       if (
-        !routeIdentityMatchesPolicy(operationIdentity, purposePolicy) ||
+        !routeIdentityMatchesPolicy(operation, purposePolicy) ||
         attempt.composition_digest === null ||
         attempt.composition_digest !==
           admissionCompositionDigest(
@@ -138,16 +134,6 @@ export async function bindAttempt(
           )
       ) {
         return refused('manifest_mismatch');
-      }
-      const [operation] = await tx
-        .select({
-          actorId: usageOperation.actorId,
-          expiresAt: usageOperation.expiresAt,
-        })
-        .from(usageOperation)
-        .where(eq(usageOperation.id, operationId));
-      if (!operation) {
-        return refused('operation_missing');
       }
 
       const bound = await bind(tx, fin, operationId, input.run);

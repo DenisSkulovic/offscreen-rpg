@@ -67,6 +67,26 @@ function customSelection(
   };
 }
 
+test('default launch quote refuses when only scripted authority is configured', async () => {
+  const who = await scriptedHarness.player();
+  const authority = dualAuthority(who.accountId);
+  const result = await quoteLaunch(
+    scriptedHarness.db,
+    {
+      authority: { scripted: authority.scripted },
+      storyRuntime: dualRuntime,
+      keys: KEYS,
+      release: scriptedHarness.release,
+    },
+    who.actor,
+    customSelection(who, undefined),
+  );
+  assert.deepEqual(result, {
+    status: 'refused',
+    code: 'execution_mode_unavailable',
+  });
+});
+
 test('dual runtime quotes default to live and honor an explicit scripted request', async () => {
   const who = await scriptedHarness.player();
   const authority = dualAuthority(who.accountId);
@@ -136,6 +156,12 @@ test('a scripted launch pins execution mode for later reads', async () => {
       mode: 'scripted',
     });
   });
+  const [row] = await scriptedHarness.rows<{ execution_mode: string }>(
+    `select execution_mode::text as execution_mode from story_play_admission
+     where story_id = $1 and base_sequence = 0`,
+    [launch.storyId],
+  );
+  assert.equal(row?.execution_mode, 'scripted');
 });
 
 test('command quotes follow the persisted story mode on dual runtime', async () => {

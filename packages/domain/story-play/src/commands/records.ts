@@ -5,6 +5,7 @@ import {
   storyPlayAttempt,
   type OPENING_POLICIES,
 } from '../db/tables/index.js';
+import type { ExecutionMode } from '../schemas/selection.js';
 import type { Head } from './eligibility.js';
 
 /** What a new admission is for, with only the facts that purpose has. */
@@ -72,11 +73,22 @@ export async function persistAdmission(
     readonly memberId: string;
     readonly configurationRevision: number;
     readonly intent: string;
+    /** Required for root admissions; must be absent for continuations. */
+    readonly executionMode?: ExecutionMode | undefined;
     /** Absent for prepared-opening, which uses no model. */
     readonly compositionDigest?: string | undefined;
   },
 ): Promise<string> {
   const admissionId = randomUUID();
+  const root =
+    input.admission.purpose === 'initialization' ||
+    input.admission.purpose === 'prepared-opening';
+  if (root && input.executionMode === undefined) {
+    throw new Error('root admissions require executionMode');
+  }
+  if (!root && input.executionMode !== undefined) {
+    throw new Error('non-root admissions must not set executionMode');
+  }
   await tx.insert(storyPlayAdmission).values({
     id: admissionId,
     storyId: input.storyId,
@@ -86,6 +98,7 @@ export async function persistAdmission(
     memberId: input.memberId,
     configurationRevision: input.configurationRevision,
     compositionDigest: input.compositionDigest ?? null,
+    executionMode: root ? input.executionMode! : null,
     intent: input.intent,
   });
   return admissionId;

@@ -94,6 +94,9 @@ function fake(world: World = {}) {
       case 'story_publication':
         return world.head ? [{ offeredIntentions: ['a'], ...world.head }] : [];
       case 'story_play_admission':
+        if (fields.includes('executionMode')) {
+          return [{ executionMode: 'scripted' }];
+        }
         if (fields.includes('intent')) {
           return [
             {

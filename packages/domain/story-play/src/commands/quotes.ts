@@ -36,10 +36,8 @@ import {
   type ExecutionMode,
 } from '../schemas/selection.js';
 import {
-  defaultLaunchExecutionMode,
   requireAuthorityForMode,
   scriptedSelectionAllowed,
-  singleConfiguredMode,
   type StoryPlayAuthorityByTransport,
   type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
@@ -197,8 +195,7 @@ function resolveExecutionMode(
   authority: StoryPlayAuthorityByTransport,
   runtime: StoryPlayRuntimeContext,
 ): ExecutionMode | 'execution_mode_unavailable' {
-  const requested = selection.executionMode;
-  if (requested === 'scripted') {
+  if (selection.executionMode === 'scripted') {
     if (
       !scriptedSelectionAllowed(runtime) ||
       authority.scripted === undefined
@@ -207,18 +204,10 @@ function resolveExecutionMode(
     }
     return 'scripted';
   }
-  if (requested === 'live') {
-    if (authority.live === undefined) {
-      return 'execution_mode_unavailable';
-    }
-    return 'live';
+  if (authority.live === undefined) {
+    return 'execution_mode_unavailable';
   }
-  const defaulted = defaultLaunchExecutionMode(authority);
-  if (defaulted !== undefined) {
-    return defaulted;
-  }
-  const only = singleConfiguredMode(authority);
-  return only ?? 'execution_mode_unavailable';
+  return 'live';
 }
 
 async function resolveSelection(

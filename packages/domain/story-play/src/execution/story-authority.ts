@@ -28,25 +28,6 @@ export function storyPlayRuntime(options: {
   };
 }
 
-export function singleConfiguredMode(
-  authority: StoryPlayAuthorityByTransport,
-): ExecutionMode | undefined {
-  const modes = (['live', 'scripted'] as const).filter(
-    (mode) => authority[mode] !== undefined,
-  );
-  return modes.length === 1 ? modes[0] : undefined;
-}
-
-/** New launches default to live when it is configured. */
-export function defaultLaunchExecutionMode(
-  authority: StoryPlayAuthorityByTransport,
-): ExecutionMode | undefined {
-  if (authority.live !== undefined) {
-    return 'live';
-  }
-  return singleConfiguredMode(authority);
-}
-
 export function authorityForMode(
   authority: StoryPlayAuthorityByTransport,
   mode: ExecutionMode,

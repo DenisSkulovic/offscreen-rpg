@@ -21,7 +21,7 @@ import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import { launchRequestSchema } from '../schemas/commands.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import {
-  defaultLaunchExecutionMode,
+  authorityForMode,
   requireAuthorityForMode,
   type StoryPlayAuthorityByTransport,
   type StoryPlayRuntimeContext,
@@ -290,10 +290,12 @@ function launchAuthority(
   deps: LaunchDeps,
   selection: EffectiveSelection,
 ): StoryPlayAuthorityDeps {
-  const mode =
-    selection.executionMode ?? defaultLaunchExecutionMode(deps.authority);
+  const mode = selection.executionMode;
   if (mode === undefined) {
     return refuse('quote_invalid');
+  }
+  if (authorityForMode(deps.authority, mode) === undefined) {
+    return refuse('execution_mode_unavailable');
   }
   return requireAuthorityForMode(deps.authority, mode);
 }
@@ -307,7 +309,6 @@ async function generatedLaunch(
   attemptId: string,
 ): Promise<Admitted> {
   const { actor, input, intent } = launch;
-  const authority = launchAuthority(deps, selection);
   await requireReadCommitted(tx);
   // A refused payer is acted on only after the replay: a committed launch stays readable.
   const payer = await lockActorAndPayer(tx, fin, actor.userId);
@@ -315,6 +316,7 @@ async function generatedLaunch(
   if (replay) {
     return replay;
   }
+  const authority = launchAuthority(deps, selection);
   await requireLiveQuote(
     tx,
     deps.keys,
@@ -396,6 +398,7 @@ async function generatedLaunch(
     memberId,
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
+    executionMode: selection.executionMode!,
     compositionDigest: admissionCompositionDigest(
       authority.policy,
       'initialization',
@@ -428,12 +431,12 @@ async function preparedLaunch(
   selection: Extract<EffectiveSelection, { kind: 'prepared' }>,
 ): Promise<Admitted> {
   const { actor, input, intent } = launch;
-  const authority = launchAuthority(deps, selection);
   await requireReadCommitted(tx);
   const replay = await lockAndReplay(tx, launch);
   if (replay) {
     return replay;
   }
+  launchAuthority(deps, selection);
   await requireLiveQuote(
     tx,
     deps.keys,
@@ -485,6 +488,7 @@ async function preparedLaunch(
     memberId,
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
+    executionMode: selection.executionMode!,
   });
   await publishPreparedOpening(tx, {
     storyId,

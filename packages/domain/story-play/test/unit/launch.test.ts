@@ -69,6 +69,7 @@ const CUSTOM = effectiveSelectionSchema.parse({
     inventionPreset: 'open-world',
     inventionCeiling: invention,
   },
+  executionMode: 'scripted',
   inspect: false,
 });
 
@@ -354,6 +355,7 @@ test('a prepared launch never reaches Usage', async () => {
   const selection = effectiveSelectionSchema.parse({
     kind: 'prepared',
     experiencePin: pin,
+    executionMode: 'scripted',
     supportedCustomization: {
       profilePin: { profileId: ID, revisionId: ID },
       references: [],

@@ -113,6 +113,8 @@ function fakeDb(over: Partial<World> = {}) {
         ];
       case 'story_play_attempt':
         return world.attemptPurpose ? [{ purpose: world.attemptPurpose }] : [];
+      case 'story_play_admission':
+        return [{ executionMode: 'scripted' }];
       default:
         throw new Error(`unexpected read of ${table}`);
     }
@@ -163,6 +165,7 @@ const deps = async (
 const CUSTOM = {
   kind: 'custom',
   premise: 'A bell \0 under the tide \u{1F30A}',
+  executionMode: 'scripted',
 };
 
 function quoted(result: LaunchQuoteResult) {
@@ -247,7 +250,7 @@ test('a prepared quote is free and pins the release defaults', async () => {
       fakeDb({ digest: found.value.recommendedProfile.digest }),
       await deps({ release }),
       ACTOR,
-      { kind: 'prepared', experiencePin: pin },
+      { kind: 'prepared', experiencePin: pin, executionMode: 'scripted' },
     ),
   );
   assert.ok(quote.effectiveSelection.kind === 'prepared');
@@ -281,12 +284,16 @@ test('stale pins, a missing default and unsupported input are refused', async ()
   };
   const wrongDigest = { ...pin, digest: 'f'.repeat(64) };
   assert.equal(
-    await refusal({ kind: 'prepared', experiencePin: wrongDigest }),
+    await refusal({
+      kind: 'prepared',
+      experiencePin: wrongDigest,
+      executionMode: 'scripted',
+    }),
     'selection_stale',
   );
   assert.equal(
     await refusal(
-      { kind: 'prepared', experiencePin: pin },
+      { kind: 'prepared', experiencePin: pin, executionMode: 'scripted' },
       {},
       await deps({ release: await delistedRelease() }),
     ),
@@ -294,7 +301,7 @@ test('stale pins, a missing default and unsupported input are refused', async ()
   );
   // The recommended built-in release is not the published one.
   assert.equal(
-    await refusal({ kind: 'prepared', experiencePin: pin }),
+    await refusal({ kind: 'prepared', experiencePin: pin, executionMode: 'scripted' }),
     'selection_stale',
   );
   assert.equal(
@@ -331,6 +338,7 @@ test('stale pins, a missing default and unsupported input are refused', async ()
     {
       kind: 'prepared',
       experiencePin: pin,
+      executionMode: 'scripted',
       supportedCustomization: { locks: [] },
     },
   ]) {

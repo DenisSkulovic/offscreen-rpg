@@ -115,8 +115,9 @@ async function bindWith(
     {
       story_play_admission: [
         {
-          intent: JSON.stringify({ selection: { executionMode: 'scripted' } }),
-          purpose: 'initialization',
+          executionMode: 'scripted',
+          baseSequence: 0,
+          storyId: 's',
         },
       ],
       usage_operation: [
@@ -196,8 +197,9 @@ test('bindAttempt refuses when the durable operation lane transport disagrees wi
     {
       story_play_admission: [
         {
-          intent: JSON.stringify({ selection: { executionMode: 'scripted' } }),
-          purpose: 'initialization',
+          executionMode: 'scripted',
+          baseSequence: 0,
+          storyId: 's',
         },
       ],
       usage_operation: [
@@ -207,6 +209,7 @@ test('bindAttempt refuses when the durable operation lane transport disagrees wi
           routeId: policy.opening.routeId,
           routeVersion: policy.opening.routeVersion,
           priceDigest: policy.opening.priceDigest,
+          transport: 'live',
         },
       ],
       usage_lane: [{ transport: 'live' }],
