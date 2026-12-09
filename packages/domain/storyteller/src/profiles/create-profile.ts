@@ -1,11 +1,11 @@
 import type { Db, Tx } from '@offscreen/db';
 import { canonicalJson } from '../canonical.js';
 import { storytellerProfile, storytellerProfileMember } from '../db/tables.js';
-import { skillSetRefusal } from './mutation.js';
 import {
   findReceipt,
   insertReceipt,
-  insertRevision,
+  appendRevision,
+  skillSetRefusal,
   lockRoot,
   roleOf,
 } from './queries.js';
@@ -88,7 +88,7 @@ export async function createRoot(
       const content = normalizeContent(prepared.content);
       const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
       if (skillRefusal) {
-        return skillRefusal;
+        return { status: skillRefusal };
       }
 
       // 3. Root, first owner, revision 1. A same-id root already in flight
@@ -119,11 +119,9 @@ export async function createRoot(
         userId: input.actorId,
         role: 'OWNER',
       });
-      const revisionId = crypto.randomUUID();
-      await insertRevision(tx, {
-        revisionId,
+      const revisionId = await appendRevision(tx, {
         profileId,
-        revision: 1,
+        head: undefined,
         content,
         createdBy: input.actorId,
       });

@@ -1,21 +1,14 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { Db, Tx } from '@offscreen/db';
+import { and, eq, sql } from 'drizzle-orm';
+import type { Db } from '@offscreen/db';
+import { storytellerBuiltinRelease, storytellerProfile } from '../db/tables.js';
 import {
-  skillVersion,
-  storytellerBuiltinRelease,
-  storytellerProfile,
-} from '../db/tables.js';
-import { canonicalJson } from '../canonical.js';
-import {
-  allSkillVersionsExist,
+  appendRevision,
   headRevision,
-  insertRevision,
   lockRoot,
-  contentOf,
-  skillIdsOf,
-  type RevisionRow,
+  matchesHead,
+  skillSetRefusal,
 } from '../profiles/queries.js';
-import { normalizeContent, type ProfileContent } from '../profiles/schemas.js';
+import { normalizeContent, profileContentSchema } from '../profiles/schemas.js';
 import {
   persistPreparedSkill,
   type PreparedSkill,
@@ -32,6 +25,7 @@ export interface PreparedBuiltinProfile {
 
 export type PublishBuiltinRefusalCode =
   | SkillRefusal
+  | 'invalid-content'
   | 'integrity'
   | 'conflict'
   | 'stale'
@@ -55,56 +49,6 @@ export type PublishBuiltinResult =
     }
   | { status: 'refused'; code: PublishBuiltinRefusalCode; path?: string }
   | { status: 'unknown' };
-
-async function skillSetRefusal(
-  tx: Tx,
-  ids: readonly string[],
-): Promise<PublishBuiltinRefusalCode | undefined> {
-  if (!(await allSkillVersionsExist(tx, ids))) {
-    return 'unknown-skill';
-  }
-  if (ids.length < 2) {
-    return undefined;
-  }
-  const rows = await tx
-    .select({ name: skillVersion.name })
-    .from(skillVersion)
-    .where(inArray(skillVersion.id, [...ids]));
-  return new Set(rows.map((row) => row.name)).size === rows.length
-    ? undefined
-    : 'ambiguous-skill';
-}
-
-async function contentMatchesHead(
-  tx: Tx,
-  head: RevisionRow,
-  content: ProfileContent,
-): Promise<boolean> {
-  const current = normalizeContent(
-    contentOf(head, await skillIdsOf(tx, head.id)),
-  );
-  return canonicalJson(current) === canonicalJson(content);
-}
-
-async function appendBuiltinRevision(
-  tx: Tx,
-  head: RevisionRow,
-  content: ProfileContent,
-  createdBy: string,
-): Promise<string> {
-  if (head.revision >= 2_147_483_647) {
-    throw new Error('profile revision counter exhausted');
-  }
-  const revisionId = crypto.randomUUID();
-  await insertRevision(tx, {
-    revisionId,
-    profileId: head.profileId,
-    revision: head.revision + 1,
-    content,
-    createdBy,
-  });
-  return revisionId;
-}
 
 export async function readRelease(
   db: Db,
@@ -160,29 +104,36 @@ export async function publishBuiltinProfile(
     skillIdsByName.set(outcome.name, outcome.skillVersionId);
   }
 
-  const skillVersionIds = manifest.skills.map(
-    (entry) => skillIdsByName.get(entry.name) as string,
-  );
-
-  const profileContent = normalizeContent({
+  // The same content contract as a custom save, before any profile write.
+  const parsed = profileContentSchema.safeParse({
     name: manifest.name,
     description: manifest.description,
     body,
     presentation: {},
-    skillVersionIds,
-    creativeDefaults: manifest.creativeDefaults ?? null,
+    skillVersionIds: manifest.skills.map((entry) =>
+      skillIdsByName.get(entry.name),
+    ),
+    creativeDefaults: manifest.creativeDefaults,
   });
+  if (!parsed.success) {
+    return { status: 'refused', code: 'invalid-content' };
+  }
+  const profileContent = normalizeContent(parsed.data);
 
   try {
     return await db.transaction(async (tx): Promise<PublishBuiltinResult> => {
-      const [keyHolder] = await tx
-        .select()
-        .from(storytellerProfile)
-        .where(eq(storytellerProfile.builtinKey, key));
-      if (keyHolder && keyHolder.id !== profileId) {
-        return { status: 'refused', code: 'integrity' };
+      // Skill versions are immutable, so checking them first means a refusal
+      // never commits a new root without its first revision.
+      const skillRefusal = await skillSetRefusal(
+        tx,
+        profileContent.skillVersionIds,
+      );
+      if (skillRefusal) {
+        return { status: 'refused', code: skillRefusal };
       }
 
+      // A root already holding this key under another id makes the insert a
+      // no-op (unique builtin_key), so the lock below finds no root.
       await tx
         .insert(storytellerProfile)
         .values({
@@ -193,11 +144,7 @@ export async function publishBuiltinProfile(
         .onConflictDoNothing();
 
       const root = await lockRoot(tx, profileId, 'update');
-      if (
-        root?.kind !== 'builtin' ||
-        root.builtinKey !== key ||
-        root.id !== profileId
-      ) {
+      if (root?.kind !== 'builtin' || root.builtinKey !== key) {
         return { status: 'refused', code: 'integrity' };
       }
 
@@ -239,35 +186,17 @@ export async function publishBuiltinProfile(
         return { status: 'refused', code: 'stale' };
       }
 
-      const skillRefusal = await skillSetRefusal(
-        tx,
-        profileContent.skillVersionIds,
-      );
-      if (skillRefusal) {
-        return { status: 'refused', code: skillRefusal };
-      }
-
+      // Unchanged content records the release against the existing head.
       const head = await headRevision(tx, profileId);
-      let revisionId: string;
-      if (!head) {
-        revisionId = crypto.randomUUID();
-        await insertRevision(tx, {
-          revisionId,
-          profileId,
-          revision: 1,
-          content: profileContent,
-          createdBy,
-        });
-      } else if (await contentMatchesHead(tx, head, profileContent)) {
-        revisionId = head.id;
-      } else {
-        revisionId = await appendBuiltinRevision(
-          tx,
-          head,
-          profileContent,
-          createdBy,
-        );
-      }
+      const revisionId =
+        head && (await matchesHead(tx, head, profileContent))
+          ? head.id
+          : await appendRevision(tx, {
+              profileId,
+              head,
+              content: profileContent,
+              createdBy,
+            });
 
       await tx.insert(storytellerBuiltinRelease).values({
         profileId,

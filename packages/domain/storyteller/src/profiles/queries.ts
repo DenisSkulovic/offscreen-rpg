@@ -15,7 +15,12 @@ import {
   writerFacingSettingsSchema,
   type WriterFacingSettingsV1,
 } from '../settings/writer-facing.js';
-import { bodySha256, type ProfileContent } from './schemas.js';
+import { canonicalJson } from '../canonical.js';
+import {
+  bodySha256,
+  normalizeContent,
+  type ProfileContent,
+} from './schemas.js';
 
 export function creativeDefaultsOf(
   stored: unknown,
@@ -121,18 +126,28 @@ export async function skillIdsOf(
   return rows.map((row) => row.id).sort();
 }
 
-export async function allSkillVersionsExist(
+/**
+ * A captured skill set must exist and mount: stored versions with distinct
+ * names, the rule `skillSourceFor` enforces, checked before any revision is
+ * written. One read establishes both; `ids` are already unique.
+ */
+export async function skillSetRefusal(
   tx: Tx,
   ids: readonly string[],
-): Promise<boolean> {
+): Promise<'unknown-skill' | 'ambiguous-skill' | undefined> {
   if (ids.length === 0) {
-    return true;
+    return undefined;
   }
   const rows = await tx
-    .select({ id: skillVersion.id })
+    .select({ name: skillVersion.name })
     .from(skillVersion)
     .where(inArray(skillVersion.id, [...ids]));
-  return rows.length === ids.length;
+  if (rows.length !== ids.length) {
+    return 'unknown-skill';
+  }
+  return new Set(rows.map((row) => row.name)).size === rows.length
+    ? undefined
+    : 'ambiguous-skill';
 }
 
 export function contentOf(
@@ -150,37 +165,55 @@ export function contentOf(
 }
 
 /** Append one immutable revision and its skill rows in the caller's transaction. */
-export async function insertRevision(
+/** Append `content` as the revision after `head` (or revision 1); returns its id. */
+export async function appendRevision(
   tx: Tx,
   input: {
-    revisionId: string;
     profileId: string;
-    revision: number;
+    head: RevisionRow | undefined;
     content: ProfileContent;
     createdBy: string;
   },
-): Promise<void> {
-  const { content } = input;
+): Promise<string> {
+  const { profileId, head, content, createdBy } = input;
+  // Root writers alone advance the number; refuse rather than wrap.
+  if (head && head.revision >= 2_147_483_647) {
+    throw new Error('profile revision counter exhausted');
+  }
+  const revisionId = crypto.randomUUID();
   await tx.insert(storytellerProfileRevision).values({
-    id: input.revisionId,
-    profileId: input.profileId,
-    revision: input.revision,
+    id: revisionId,
+    profileId,
+    revision: (head?.revision ?? 0) + 1,
     name: content.name,
     description: content.description,
     body: content.body,
     bodySha256: bodySha256(content.body),
     presentation: content.presentation,
     creativeDefaults: content.creativeDefaults ?? null,
-    createdBy: input.createdBy,
+    createdBy,
   });
   if (content.skillVersionIds.length > 0) {
     await tx.insert(storytellerProfileRevisionSkill).values(
       content.skillVersionIds.map((skillVersionId) => ({
-        profileRevisionId: input.revisionId,
+        profileRevisionId: revisionId,
         skillVersionId,
       })),
     );
   }
+  return revisionId;
+}
+
+/** Whether normalized `content` equals the head's content exactly. */
+export async function matchesHead(
+  tx: Tx,
+  head: RevisionRow,
+  content: ProfileContent,
+): Promise<boolean> {
+  const current = normalizeContent(
+    contentOf(head, await skillIdsOf(tx, head.id)),
+  );
+  return canonicalJson(current) === canonicalJson(content);
 }
 
 export interface ReceiptKey {
