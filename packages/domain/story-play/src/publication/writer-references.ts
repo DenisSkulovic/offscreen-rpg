@@ -23,7 +23,12 @@ export interface AtHandRow {
   readonly versionId: string;
 }
 
-const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const byCode = (a: string, b: string) => {
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+};
 
 /**
  * R1-3, pure. `working:scratch` is dropped. `working:candidate` becomes `managed` only for a

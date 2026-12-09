@@ -42,7 +42,9 @@ export function currentRuntime(): ActivityRuntime {
     startToCloseTimeoutMs,
     scheduledTimestampMs,
     scheduleToCloseTimeoutMs,
-    heartbeat: () => context.heartbeat(),
+    heartbeat: () => {
+      context.heartbeat();
+    },
   };
 }
 
@@ -94,7 +96,12 @@ export async function abortingAt<T>(
   if (remaining <= 0) {
     cutoff.abort();
   }
-  const timer = setTimeout(() => cutoff.abort(), Math.max(remaining, 0));
+  const timer = setTimeout(
+    () => {
+      cutoff.abort();
+    },
+    Math.max(remaining, 0),
+  );
   try {
     return await body(AbortSignal.any([signal, cutoff.signal]));
   } finally {
@@ -109,7 +116,9 @@ export async function alive<T>(
 ): Promise<T> {
   const context = runtime();
   context.heartbeat();
-  const timer = setInterval(() => context.heartbeat(), HEARTBEAT_MS);
+  const timer = setInterval(() => {
+    context.heartbeat();
+  }, HEARTBEAT_MS);
   try {
     return await body(context.signal);
   } finally {

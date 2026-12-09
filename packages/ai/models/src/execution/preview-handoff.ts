@@ -26,7 +26,9 @@ export interface PreviewHandoff<C> {
 
 const timerSleep = (ms: number, signal: AbortSignal): Promise<boolean> =>
   new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(true), ms);
+    const timer = setTimeout(() => {
+      resolve(true);
+    }, ms);
     signal.addEventListener(
       'abort',
       () => {

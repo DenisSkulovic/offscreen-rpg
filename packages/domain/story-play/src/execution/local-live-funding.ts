@@ -114,8 +114,9 @@ const envSchema = z
     WRITER_ROUTE: json.pipe(writerRouteConfigurationSchema).optional(),
   })
   .superRefine((env, context) => {
-    const refuse = (name: string) =>
+    const refuse = (name: string) => {
       context.addIssue({ code: 'custom', path: [name] });
+    };
     if (env.STORY_LIVE_AUTHORIZATION === undefined) {
       return;
     }

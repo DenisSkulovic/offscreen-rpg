@@ -128,13 +128,15 @@ export async function attemptWorkflow({
           0,
         );
       const info = workflowInfo();
-      const over =
-        inputBytes > WRITER_EXECUTION.maxStepInputBytes
-          ? 'context_over_budget'
-          : info.continueAsNewSuggested ||
-              info.historySize > WRITER_EXECUTION.maxHistoryBytes
-            ? 'history_budget'
-            : undefined;
+      let over: 'context_over_budget' | 'history_budget' | undefined;
+      if (inputBytes > WRITER_EXECUTION.maxStepInputBytes) {
+        over = 'context_over_budget';
+      } else if (
+        info.continueAsNewSuggested ||
+        info.historySize > WRITER_EXECUTION.maxHistoryBytes
+      ) {
+        over = 'history_budget';
+      }
       if (over !== undefined) {
         failureCode = over;
         return { kind: 'refused', code: 'context-limit' };

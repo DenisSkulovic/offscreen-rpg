@@ -95,8 +95,9 @@ export class FinanceLock {
 }
 
 /** Throws `FINANCE_HANDLE_REFUSED` unless `fin` is the active handle of exactly `tx`. */
-export const assertActive = (fin: unknown, tx: Tx): void =>
+export const assertActive = (fin: unknown, tx: Tx): void => {
   FinanceLock.assertActive(fin, tx);
+};
 
 export type FinanceResult<T> =
   | { readonly status: 'committed'; readonly value: T }

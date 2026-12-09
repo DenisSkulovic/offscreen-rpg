@@ -108,8 +108,9 @@ const schema = z
     STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
   })
   .superRefine((env, context) => {
-    const refuse = (name: string) =>
+    const refuse = (name: string) => {
       context.addIssue({ code: 'custom', path: [name] });
+    };
     if (env.MODELS_TRANSPORT === 'scripted') {
       // An unset deployment enables nothing.
       if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {

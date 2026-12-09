@@ -81,12 +81,10 @@ export async function effectiveDocuments(
   area: WorkingArea,
   filter: ViewFilter = {},
 ): Promise<EffectiveDocument[]> {
-  const prefix =
-    filter.under === undefined
-      ? undefined
-      : filter.under === ''
-        ? ''
-        : `${filter.under}/`;
+  let prefix: string | undefined;
+  if (filter.under !== undefined) {
+    prefix = filter.under === '' ? '' : `${filter.under}/`;
+  }
   const working = sql`
     select f.document_id, f.path, f.revision, r.content_digest as digest, c.byte_length,
            'working'::text as origin, f.base_version_id

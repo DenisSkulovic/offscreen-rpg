@@ -321,15 +321,19 @@ export function storyPlayTrustedContext(
         return refused('live_permission_forbidden');
       }
 
-      const validUntil =
-        transport === 'live'
-          ? permission !== undefined && liveAuthority !== undefined
-            ? Date.parse(permission.expiresAt) <
-              Date.parse(liveAuthority.authorization.sponsorship.expiresAt)
-              ? permission.expiresAt
-              : liveAuthority.authorization.sponsorship.expiresAt
-            : admission.expiresAt
-          : funding.validUntil;
+      let validUntil: string;
+      if (transport !== 'live') {
+        validUntil = funding.validUntil;
+      } else if (permission === undefined || liveAuthority === undefined) {
+        validUntil = admission.expiresAt;
+      } else {
+        const sponsorshipExpiry =
+          liveAuthority.authorization.sponsorship.expiresAt;
+        validUntil =
+          Date.parse(permission.expiresAt) < Date.parse(sponsorshipExpiry)
+            ? permission.expiresAt
+            : sponsorshipExpiry;
+      }
 
       const livePermissionAssociation =
         transport === 'live' && admission.livePermissionId !== undefined
