@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  builtinManifestSchema,
-  BUILTIN_MANIFEST_SCHEMA_ID,
-} from '../../src/builtins/manifest.js';
+import { builtinManifestSchema } from '../../src/builtins/manifest.js';
 import {
   builtinReleaseDigest,
   builtinRootId,
@@ -46,8 +43,7 @@ const baseManifest = {
 const parseManifest = (patch: object) =>
   builtinManifestSchema.parse({ ...baseManifest, ...patch });
 
-test('manifest schema id documents the strict v1 shape', () => {
-  assert.equal(BUILTIN_MANIFEST_SCHEMA_ID, 'offscreen.storyteller-builtin.v1');
+test('the manifest schema is strict', () => {
   assert.throws(() => parseManifest({ extra: true }));
 });
 

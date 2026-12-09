@@ -2,9 +2,9 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { lockStoryRoot } from '@offscreen/stories';
 import {
   lockActorAndPayer,
+  readOperationIdentity,
   type FinanceLock,
 } from '@offscreen/usage/composition';
-import { usageOperation } from '@offscreen/usage/db';
 import type { Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../content/locks.js';
 import {
@@ -228,14 +228,13 @@ export async function admitOpeningInTransaction(
   });
   // An initialization funded under a retired mission permission never advances automatically.
   const [initialization] = await tx
-    .select({ missionPermissionId: usageOperation.livePermissionId })
+    .select({ operationId: storyPlayAttempt.usageOperationId })
     .from(storyPlayAttempt)
-    .innerJoin(
-      usageOperation,
-      eq(usageOperation.id, storyPlayAttempt.usageOperationId),
-    )
     .where(eq(storyPlayAttempt.id, beginAttemptId));
-  if (initialization?.missionPermissionId !== null) {
+  const operation = initialization?.operationId
+    ? await readOperationIdentity(tx, initialization.operationId)
+    : undefined;
+  if (operation?.missionAdmitted !== false) {
     return unfunded();
   }
   try {

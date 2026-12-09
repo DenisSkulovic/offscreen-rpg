@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
 import { admitSponsoredFunding } from '@offscreen/entitlements';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
 import {
@@ -10,14 +9,9 @@ import {
   type ScopeRevision,
   type TrustedContext,
 } from '@offscreen/usage/composition';
-import { usageLane } from '@offscreen/usage/db';
-import type { Tx } from '@offscreen/db';
 import { canonicalIntentJson, sha256Hex } from '../commands/intent.js';
 import { WRITER_PURPOSES, type WriterPurpose } from './policy.js';
-import type {
-  WriterAdmissionPolicy,
-  WriterPurposePolicy,
-} from './route-policy.js';
+import type { WriterAdmissionPolicy } from './route-policy.js';
 
 /*
  * The only place Story Play builds Usage admission inputs. Every function runs inside
@@ -26,29 +20,6 @@ import type {
 
 const TASK_NAMESPACE = 'story-play';
 const CAPABILITY = 'play';
-
-export type LaneResult =
-  | { readonly status: 'found'; readonly laneId: string }
-  | { readonly status: 'denied'; readonly reason: 'lane_missing' };
-
-/** The lane of the configured route; Usage re-checks that it is eligible. */
-export async function findUsageLane(
-  tx: Tx,
-  route: Pick<WriterPurposePolicy, 'issuer' | 'billingNamespace'>,
-): Promise<LaneResult> {
-  const [lane] = await tx
-    .select({ id: usageLane.id })
-    .from(usageLane)
-    .where(
-      and(
-        eq(usageLane.issuer, route.issuer),
-        eq(usageLane.billingNamespace, route.billingNamespace),
-      ),
-    );
-  return lane
-    ? { status: 'found', laneId: lane.id }
-    : { status: 'denied', reason: 'lane_missing' };
-}
 
 export interface BuildAdmissionInput {
   readonly purpose: WriterPurpose;
