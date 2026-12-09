@@ -109,7 +109,6 @@ export { PLAY_LIVE_ACTIVATION_FILE as PLAY_LIVE_ACTIVATION_RECEIPT_FILE };
 const PLAY_PROVIDER_FILE = '.env.play.provider';
 const PLAY_PROVIDER_KEYS = ['MODELS_API_KEY'];
 const LIVE_MODELS_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-const FUNDING_FILE = '.env.play.funding';
 const FUNDING_KEYS = ['FUNDING_LANE_ID', 'FUNDED_ACCOUNT_IDS'];
 const OBJECTS_FILE = '.env.objects';
 const OBJECTS_KEYS = [

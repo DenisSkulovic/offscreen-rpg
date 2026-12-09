@@ -109,8 +109,6 @@ const storySchema = z
     OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
     OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
-    STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
   })
   .superRefine((env, context) => {
     if (

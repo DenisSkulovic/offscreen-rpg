@@ -34,9 +34,6 @@ export async function createStoryRuntime(
   const previewUrl = readPreviewSubscriberUrl(env);
   const config = readStoryConfig(env);
   if (!config) {
-    if (env.STORY_SYNTHETIC_FUNDING) {
-      throw new Error('Story funding requires story settings');
-    }
     return {};
   }
   const release = await readStarterRelease(config.starterContentDir);
@@ -50,13 +47,12 @@ export async function createStoryRuntime(
   if (config.writerRoutes.scripted) {
     policies.scripted = writerAdmissionPolicy(config.writerRoutes.scripted);
   }
-  const authority = composeStoryPlayAuthorities(env, policies);
+  const authority = composeStoryPlayAuthorities(policies);
   const storyRuntime = storyPlayRuntime({
     deployment: env.OFFSCREEN_DEPLOYMENT as
       'development-poc' | 'staging' | 'production' | undefined,
     scriptedRuntimeConfigured: authority.scripted !== undefined,
   });
-  // Missing funding composition blocks funded admission, not API startup (LIVE-BOOT-01).
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
     config.objectStorage;

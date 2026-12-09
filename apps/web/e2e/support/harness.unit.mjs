@@ -136,7 +136,6 @@ test('the workbench environments keep the preload, trust one certificate and add
     'PREVIEW_SUBSCRIBER_REDIS_URL',
     'WRITER_ROUTES',
     'NODE_TLS_REJECT_UNAUTHORIZED',
-    'STORY_SYNTHETIC_FUNDING',
     'OFFSCREEN_DEPLOYMENT',
   ])
     assert.throws(

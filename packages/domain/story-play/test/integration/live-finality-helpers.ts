@@ -201,7 +201,7 @@ export async function launched(h: LiveActivateHarness) {
   return { who, deps, ...row!, run, executorRef, stepIndex: 0 };
 }
 
-function stepRequest(
+export function stepRequest(
   lane: Awaited<ReturnType<typeof launched>>,
   stepSuffix: string,
 ) {
@@ -289,7 +289,6 @@ export function assertLiveLaneAuthority(
   assert.equal(LIVE_ROUTE.transport, 'live');
   const writer = liveWriterAuthority(lane.deps);
   assert.equal(writer.policy.initialization.transport, 'live');
-  assert.ok(writer.funding);
   assert.equal(
     writer.policy.initialization.capMicrousd,
     LIVE_POLICY.initialization.capMicrousd,

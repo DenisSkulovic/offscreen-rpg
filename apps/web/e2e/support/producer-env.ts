@@ -40,8 +40,6 @@ export interface EnvInput {
   readonly workDir: string;
   readonly egressLog: string;
   readonly authSecret: string;
-  /** Preset Usage account ids the test-only funding source answers for. */
-  readonly fundedAccountIds: readonly string[];
   /** Extra settled settings for a case, for example DEV_INSPECTORS; `undefined` removes a default. */
   readonly overrides?: Record<string, string | undefined>;
   /** Present only for the workbench profile. */
@@ -113,9 +111,6 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
     AWS_ACCESS_KEY_ID: input.objectStorage.accessKeyId,
     AWS_SECRET_ACCESS_KEY: input.objectStorage.secretAccessKey,
-    // Test-only funding; refused unless development-poc with a scripted writer route.
-    STORY_SYNTHETIC_FUNDING: 'enabled',
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: input.fundedAccountIds.join(','),
   };
   const merged = (env: Record<string, string>): Record<string, string> => {
     const result = { ...env };

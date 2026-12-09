@@ -18,7 +18,6 @@ import {
   canonicalDigest,
   closeAttemptOperation,
   operationOf,
-  liveWriterAuthority,
   type Harness,
 } from './launch-admission.harness.js';
 import {
@@ -65,7 +64,7 @@ async function financeCommitted<T>(
   ) => Promise<T>,
 ): Promise<T> {
   const result = await financeTransaction(h.db, async (tx, fin) => {
-    const context = storyPlayTrustedContext(liveWriterAuthority(deps), fin);
+    const context = storyPlayTrustedContext(LIVE_POLICY, fin);
     return body(tx, fin, context);
   });
   assert.equal(
@@ -231,7 +230,7 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
     authorizeDispatch(
       tx,
       fin,
-      storyPlayTrustedContext(liveWriterAuthority(deps), fin),
+      storyPlayTrustedContext(LIVE_POLICY, fin),
       run,
       usageAttemptId,
       binding,

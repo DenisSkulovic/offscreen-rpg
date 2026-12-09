@@ -204,10 +204,7 @@ async function dispatched(attemptId: string) {
     deadline: new Date(Date.now() + 10 * 60_000).toISOString(),
   };
   const physical = await committed(async (tx, fin) => {
-    const context = storyPlayTrustedContext(
-      scriptedWriterAuthority(h.deps()),
-      fin,
-    );
+    const context = storyPlayTrustedContext(POLICY, fin);
     const bound = await bindRun(tx, fin, op.id, RUN);
     assert.equal(bound.status, 'bound');
     const reserved = await reserveAttempt(
@@ -312,10 +309,7 @@ const advance = (admissionId: string, policy = POLICY) =>
       fin,
       {
         authority: {
-          scripted: {
-            policy,
-            funding: SCRIPTED_DEV_AUTHORITY.scripted!.funding,
-          },
+          scripted: policy,
         },
       },
       { initializationAdmissionId: admissionId },
@@ -669,7 +663,7 @@ test('a participant revoked after the quote is refused with no Usage row', async
   await writesNothing(() =>
     assert.rejects(
       financeTransaction(h.db, (tx, fin) =>
-        openAttemptOperation(tx, fin, scriptedWriterAuthority(h.deps()), {
+        openAttemptOperation(tx, fin, POLICY, {
           purpose: 'continuation',
           affordable: ['continuation'],
           attemptId: randomUUID(),

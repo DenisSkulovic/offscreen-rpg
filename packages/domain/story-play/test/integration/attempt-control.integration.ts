@@ -68,10 +68,7 @@ async function bind(attemptId: string, run = newRun(attemptId)) {
     h.db,
     {
       authority: {
-        scripted: {
-          policy: POLICY,
-          funding: undefined,
-        },
+        scripted: POLICY,
       },
     },
     { attemptId, run },
@@ -350,10 +347,7 @@ test('an attempt funded on another transport than its story mode is refused at b
       h.db,
       {
         authority: {
-          scripted: {
-            policy: POLICY,
-            funding: undefined,
-          },
+          scripted: POLICY,
         },
       },
       { attemptId, run: newRun(attemptId) },

@@ -13,7 +13,7 @@ import {
   routeIdentityMatchesPolicy,
 } from '../../commands/story-execution-mode.js';
 import {
-  requireAuthorityForMode,
+  requirePolicyForMode,
   type StoryPlayAuthorityByTransport,
 } from '../../execution/story-authority.js';
 import { admissionCompositionDigest } from '../composition-digest.js';
@@ -117,14 +117,14 @@ export async function bindAttempt(
       if (!operation || operation.transport !== storyMode) {
         return refused('manifest_mismatch');
       }
-      const authority = requireAuthorityForMode(deps.authority, storyMode);
-      const purposePolicy = authority.policy[purpose];
+      const policy = requirePolicyForMode(deps.authority, storyMode);
+      const purposePolicy = policy[purpose];
       if (
         !routeIdentityMatchesPolicy(operation, purposePolicy) ||
         attempt.composition_digest === null ||
         attempt.composition_digest !==
           admissionCompositionDigest(
-            authority.policy,
+            policy,
             purpose,
             await readCapture(
               tx,

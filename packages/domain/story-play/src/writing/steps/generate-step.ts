@@ -24,10 +24,12 @@ import {
 } from '@offscreen/usage/composition';
 import { z } from 'zod';
 import type { Db } from '@offscreen/db';
-import type { StoryPlayAuthorityDeps } from '../usage.js';
 import type { PreviewPublisher } from '../preview.js';
 import { WRITER_PURPOSES } from '../policy.js';
-import type { WriterPurposePolicy } from '../route-policy.js';
+import type {
+  WriterAdmissionPolicy,
+  WriterPurposePolicy,
+} from '../route-policy.js';
 import { authorizeStep } from './authorize.js';
 import { captureBodies } from './capture.js';
 import { releaseUnsentStep } from './release.js';
@@ -58,7 +60,7 @@ import {
 /** The configured writer route for the attempt's admission purpose. */
 async function purposePolicyForStep(
   db: Db,
-  deps: Pick<StoryPlayAuthorityDeps, 'policy'>,
+  deps: { readonly policy: WriterAdmissionPolicy },
   identity: Pick<FenceIdentity, 'storyId' | 'attemptId' | 'executorRef'>,
 ): Promise<WriterPurposePolicy> {
   return db.transaction(async (tx) => {
@@ -92,7 +94,8 @@ const PREVIEW_QUEUE = {
   drainMs: 1_000,
 } as const;
 
-export interface GenerateStepContext extends StoryPlayAuthorityDeps {
+export interface GenerateStepContext {
+  readonly policy: WriterAdmissionPolicy;
   readonly db: Db;
   readonly invoker: StepInvoker;
   readonly custody?: Partial<StepCustody> | undefined;

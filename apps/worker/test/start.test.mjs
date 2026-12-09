@@ -331,7 +331,7 @@ test('health endpoints follow the probes', async () => {
   }
 });
 
-test('live routes parse with database-backed funding only', () => {
+test('live routes parse into the configured live policy', () => {
   const live = {
     ...valid,
     ...database,
@@ -340,22 +340,5 @@ test('live routes parse with database-backed funding only', () => {
   };
   delete live.MODELS_SCRIPT_MODULE;
   const config = readWorkerConfig(live);
-  assert.equal(typeof config.authority.live?.funding, 'function');
-});
-
-test('synthetic funding remains test-only and parses with scripted routes', () => {
-  const funded = {
-    ...valid,
-    ...database,
-    STORY_SYNTHETIC_FUNDING: 'enabled',
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: '22222222-2222-4222-8222-222222222222',
-  };
-  assert.equal(
-    typeof readWorkerConfig(funded).authority.scripted?.funding,
-    'function',
-  );
-  assert.match(
-    refusal({ ...funded, OFFSCREEN_DEPLOYMENT: 'staging' }),
-    /Invalid Worker configuration/,
-  );
+  assert.equal(config.authority.live?.initialization.transport, 'live');
 });

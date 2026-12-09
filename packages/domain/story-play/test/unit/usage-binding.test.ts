@@ -10,8 +10,6 @@ import {
   buildAdmission,
   findUsageLane,
   storyPlayTrustedContext,
-  type CurrentFunding,
-  type StoryPlayAuthorityDeps,
 } from '../../src/writing/usage.js';
 import { canonicalIntentJson, sha256Hex } from '../../src/commands/intent.js';
 import {
@@ -23,10 +21,10 @@ import {
   writerAdmissionPolicy,
   type LiveWriterRouteConfiguration,
   type ScriptedWriterRouteConfiguration,
+  type WriterAdmissionPolicy,
   type WriterRouteConfiguration,
 } from '../../src/writing/route-policy.js';
 import { buildStepQuote } from '../../src/writing/steps/binding.js';
-import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
 
 // Usage exports no schema subpath; load its built module beside the composition entry.
 const load = createRequire(__filename);
@@ -210,20 +208,13 @@ const admission = (policy = POLICY, scopeRevisions = SCOPE_REVISIONS) =>
     policy,
   });
 
-const funding =
-  (fundingMode: CurrentFunding['fundingMode'] = 'sponsored') =>
-  async (): Promise<CurrentFunding> => ({
-    fundingMode,
-    validUntil: VALID_UNTIL,
-  });
-
 async function check(
-  deps: StoryPlayAuthorityDeps,
+  policy: WriterAdmissionPolicy,
   state: World = world(),
   wanted = admission(),
 ) {
   const result = await financeTransaction(fakeDb(state), (tx, fin) =>
-    storyPlayTrustedContext(deps, fin).checkCurrentAdmission(tx, wanted),
+    storyPlayTrustedContext(policy, fin).checkCurrentAdmission(tx, wanted),
   );
   assert.equal(result.status, 'committed');
   return (result as Extract<typeof result, { status: 'committed' }>).value;
@@ -459,7 +450,7 @@ test('a built admission parses with the Usage admission schema', () => {
 test('database-backed live uses the operation deadline as validUntil', async () => {
   const expiresAt = '2029-06-01T12:00:00.000Z';
   const answer = await check(
-    { policy: LIVE_POLICY, funding: funding() },
+    LIVE_POLICY,
     world(),
     buildAdmission({
       purpose: 'opening',
@@ -487,14 +478,14 @@ test('database-backed live uses the operation deadline as validUntil', async () 
 test('a live admission above the route cap or dispatch bound is refused', async () => {
   const live = admission(LIVE_POLICY);
   assert.deepEqual(
-    await check({ policy: LIVE_POLICY, funding: funding() }, world(), {
+    await check(LIVE_POLICY, world(), {
       ...live,
       capMicrousd: (BigInt(live.capMicrousd) + 1n).toString(),
     }),
     { ok: false, reason: 'live_cap_exceeded' },
   );
   assert.deepEqual(
-    await check({ policy: LIVE_POLICY, funding: funding() }, world(), {
+    await check(LIVE_POLICY, world(), {
       ...live,
       maxPhysicalDispatches: live.maxPhysicalDispatches + 1,
     }),
@@ -503,44 +494,34 @@ test('a live admission above the route cap or dispatch bound is refused', async 
 });
 
 test('current facts are answered under the lock', async () => {
-  const answer = await check({ policy: POLICY, funding: funding() });
+  const answer = await check(POLICY);
   assert.ok(answer.ok);
   const current = answer.current as Record<string, unknown>;
   assert.equal(current['accountId'], ACCOUNT);
-  assert.equal(current['validUntil'], VALID_UNTIL);
+  assert.equal(current['validUntil'], admission().expiresAt);
   assert.equal(current['priceDigest'], POLICY.opening.priceDigest);
   assert.deepEqual(current['scopeRevisions'], SCOPE_REVISIONS);
   assert.match(current['evidenceDigest'] as string, /^[0-9a-f]{64}$/);
 });
 
 test('each lost authority is refused with its reason', async () => {
-  const deps = { policy: POLICY, funding: funding() };
   const repriced = writerAdmissionPolicy({ ...ROUTE, priceVersion: 'p2' });
   const rerouted = writerAdmissionPolicy({ ...ROUTE, modelId: 'model-b' });
   const cases = [
-    ['participant_revoked', check(deps, world({ canPlay: false }))],
-    ['account_unavailable', check(deps, world({ payerEnabled: false }))],
-    ['price_changed', check({ ...deps, policy: repriced })],
-    ['route_changed', check({ ...deps, policy: rerouted })],
-    [
-      'funding_mode_not_sponsored',
-      check({ policy: POLICY, funding: funding('prepaid') }),
-    ],
+    ['participant_revoked', check(POLICY, world({ canPlay: false }))],
+    ['account_unavailable', check(POLICY, world({ payerEnabled: false }))],
+    ['price_changed', check(repriced)],
+    ['route_changed', check(rerouted)],
     [
       'scope_revision_stale',
       check(
-        deps,
+        POLICY,
         world(),
         admission(POLICY, [
           SCOPE_REVISIONS[0]!,
           { ...SCOPE_REVISIONS[1]!, revision: '2' },
         ]),
       ),
-    ],
-    ['authority_unavailable', check({ policy: POLICY })],
-    [
-      'authority_unavailable',
-      check({ policy: POLICY, funding: async () => undefined }),
     ],
   ] as const;
   for (const [reason, answer] of cases) {
@@ -565,81 +546,17 @@ test('a route without a Usage lane is refused', async () => {
   });
 });
 
-const SYNTHETIC = {
-  STORY_SYNTHETIC_FUNDING: 'enabled',
-  STORY_SYNTHETIC_FUNDING_ACCOUNTS: ACCOUNT,
-  OFFSCREEN_DEPLOYMENT: 'development-poc',
-};
-const synthetic = (accounts = ACCOUNT) =>
-  readSyntheticFunding({
-    ...SYNTHETIC,
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: accounts,
-  })!;
-
-test('synthetic funding is off unless explicitly enabled', () => {
-  for (const env of [
-    {},
-    { OFFSCREEN_DEPLOYMENT: 'development-poc' },
-    { OFFSCREEN_DEPLOYMENT: 'production' },
-  ]) {
-    assert.equal(readSyntheticFunding(env), undefined);
-  }
-});
-
-test('synthetic funding refuses every incompatible configuration', () => {
-  const cases: [Record<string, string | undefined>, string][] = [
-    [{ OFFSCREEN_DEPLOYMENT: undefined }, 'OFFSCREEN_DEPLOYMENT'],
-    [{ OFFSCREEN_DEPLOYMENT: 'staging' }, 'OFFSCREEN_DEPLOYMENT'],
-    [{ OFFSCREEN_DEPLOYMENT: 'production' }, 'OFFSCREEN_DEPLOYMENT'],
-    [
-      { STORY_SYNTHETIC_FUNDING_ACCOUNTS: undefined },
-      'STORY_SYNTHETIC_FUNDING_ACCOUNTS',
-    ],
-    [
-      { STORY_SYNTHETIC_FUNDING_ACCOUNTS: '' },
-      'STORY_SYNTHETIC_FUNDING_ACCOUNTS',
-    ],
-    [
-      { STORY_SYNTHETIC_FUNDING_ACCOUNTS: '*' },
-      'STORY_SYNTHETIC_FUNDING_ACCOUNTS',
-    ],
-    [{ STORY_SYNTHETIC_FUNDING: 'true' }, 'STORY_SYNTHETIC_FUNDING'],
-    // A designation without the switch is a half-made setting, not "off".
-    [{ STORY_SYNTHETIC_FUNDING: undefined }, 'STORY_SYNTHETIC_FUNDING'],
-  ];
-  for (const [over, name] of cases) {
-    assert.throws(
-      () => readSyntheticFunding({ ...SYNTHETIC, ...over }),
-      new RegExp(`Invalid synthetic funding: .*${name}`),
-      JSON.stringify(over),
-    );
-  }
-});
-
-test('synthetic funding answers only for a designated account', async () => {
-  const funded = await check({ policy: POLICY, funding: synthetic() });
-  assert.equal(funded.ok, true);
-  assert.deepEqual(
-    await check({
-      policy: POLICY,
-      funding: synthetic('44444444-4444-4444-8444-444444444444'),
-    }),
-    { ok: false, reason: 'authority_unavailable' },
-  );
-});
-
-test('synthetic funding bypasses no payer, sponsorship or revision check', async () => {
-  const deps = { policy: POLICY, funding: synthetic() };
-  assert.deepEqual(await check(deps, world({ payerEnabled: false })), {
+test('sponsored authority still needs an enabled payer, a sponsorship rule and current revisions', async () => {
+  assert.deepEqual(await check(POLICY, world({ payerEnabled: false })), {
     ok: false,
     reason: 'account_unavailable',
   });
   const unsponsored = policyRow('account', ACCOUNT, [lifetime('other')]);
-  assert.deepEqual(await check(deps, world({ accountRules: unsponsored })), {
+  assert.deepEqual(await check(POLICY, world({ accountRules: unsponsored })), {
     ok: false,
     reason: 'sponsored_rule_missing',
   });
-  assert.deepEqual(await check(deps, world(), admission(POLICY, [])), {
+  assert.deepEqual(await check(POLICY, world(), admission(POLICY, [])), {
     ok: false,
     reason: 'scope_revision_stale',
   });

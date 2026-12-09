@@ -14,7 +14,7 @@ import {
 } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
 import { admitOpeningInTransaction } from '../commands/continue-opening.js';
-import { requireAuthorityForMode } from '../execution/story-authority.js';
+import { requirePolicyForMode } from '../execution/story-authority.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
 import { createFence } from '../writing/attempts/fence.js';
@@ -323,10 +323,7 @@ export function createActivities(
     generateStep: ({ attemptId, request, try: tryNumber }, stepFacts) =>
       alive(runtime, async (signal) => {
         const attempt = forNewWork(await requireOwned(attemptId));
-        const authority = requireAuthorityForMode(
-          deps.authority,
-          attempt.transport,
-        );
+        const policy = requirePolicyForMode(deps.authority, attempt.transport);
         const invoker = deps.invokers[attempt.transport];
         if (!invoker) {
           throw new AuthorityDenied();
@@ -336,8 +333,7 @@ export function createActivities(
           {
             db,
             invoker,
-            policy: authority.policy,
-            funding: authority.funding,
+            policy,
             custody: deps.custody,
             preview: deps.preview,
             ...(attempt.transport === 'live' &&

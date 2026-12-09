@@ -39,11 +39,11 @@ import {
 } from '../../src/commands/quotes.js';
 import type { QuoteKeyRing } from '../../src/commands/quote-token.js';
 import {
-  requireAuthorityForMode,
+  requirePolicyForMode,
   storyPlayRuntime,
 } from '../../src/execution/story-authority.js';
 import type { ExecutionMode } from '../../src/schemas/selection.js';
-import type { StoryPlayAuthorityDeps } from '../../src/writing/usage.js';
+import type { WriterAdmissionPolicy } from '../../src/writing/route-policy.js';
 import {
   writerAdmissionPolicy,
   type WriterRouteConfiguration,
@@ -124,17 +124,8 @@ export const ROUTE: WriterRouteConfiguration = {
 };
 export const POLICY = writerAdmissionPolicy(ROUTE);
 
-const sponsoredFunding = async () => ({
-  fundingMode: 'sponsored' as const,
-  // Usage requires authority to outlive the operation: the 24 h attempt deadline.
-  validUntil: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
-});
-
 export const SCRIPTED_DEV_AUTHORITY = {
-  scripted: {
-    policy: POLICY,
-    funding: sponsoredFunding,
-  },
+  scripted: POLICY,
 } satisfies LaunchDeps['authority'];
 
 export const SCRIPTED_DEV_RUNTIME = storyPlayRuntime({
@@ -146,8 +137,8 @@ export const SCRIPTED_DEV_RUNTIME = storyPlayRuntime({
 export function writerAuthorityForMode(
   deps: LaunchDeps,
   mode: ExecutionMode,
-): StoryPlayAuthorityDeps {
-  return requireAuthorityForMode(deps.authority, mode);
+): { readonly policy: WriterAdmissionPolicy } {
+  return { policy: requirePolicyForMode(deps.authority, mode) };
 }
 
 export const scriptedWriterAuthority = (deps: LaunchDeps) =>

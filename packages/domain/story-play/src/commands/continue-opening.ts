@@ -14,7 +14,7 @@ import {
   type OPENING_BLOCKS,
 } from '../db/tables/index.js';
 import {
-  requireAuthorityForMode,
+  requirePolicyForMode,
   type StoryPlayAuthorityByTransport,
 } from '../execution/story-authority.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
@@ -163,7 +163,7 @@ export async function admitOpeningInTransaction(
   if (storyMode === undefined) {
     return { status: 'refused', code: 'not_available' };
   }
-  const authority = requireAuthorityForMode(deps.authority, storyMode);
+  const policy = requirePolicyForMode(deps.authority, storyMode);
 
   const payer = await lockActorAndPayer(tx, fin, actorId);
   if (!(await lockStoryRoot(tx, storyId))) {
@@ -183,22 +183,19 @@ export async function admitOpeningInTransaction(
       ...(await slotAttempt(tx, storyId, head.sequence)),
     };
   }
-  const { policy, block } = await readOpeningHold(tx, storyId);
+  const { policy: holdPolicy, block } = await readOpeningHold(tx, storyId);
   // Only the explicit opening-start command admits a blocked or held foundation.
   if (block !== null) {
     return { status: 'blocked', storyId, block: block as OpeningBlock };
   }
-  if (policy === 'hold') {
+  if (holdPolicy === 'hold') {
     return { status: 'not_due', reason: 'held' };
   }
 
   const consent = readConsent(launch.intent);
   if (
     !participant ||
-    !consentCoversOpening(
-      consent,
-      currentTerms(authority.policy, ['opening']),
-    ) ||
+    !consentCoversOpening(consent, currentTerms(policy, ['opening'])) ||
     !(await withinConsentTime(tx, beginAttemptId))
   ) {
     return blockOpening(
@@ -236,7 +233,6 @@ export async function admitOpeningInTransaction(
   }
   try {
     const admitted = await createFundedAdmission(
-      authority,
       {
         tx,
         fin,
@@ -244,7 +240,7 @@ export async function admitOpeningInTransaction(
         accountId: payer.accountId,
         memberId: participant.memberId,
         intent,
-        authority,
+        policy,
       },
       { storyId, admission: openingAfter(head) },
     );

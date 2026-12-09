@@ -39,7 +39,7 @@ export async function admitDecision(
     storyId,
     operationId,
     quoteToken,
-    plan: async (_tx, authority) => ({
+    plan: async () => ({
       phase: 'continuation',
       admit: async (context) => {
         const { head, refusal } = await decisionEligibility(
@@ -55,7 +55,6 @@ export async function admitDecision(
           throw new Error('head check passed without a head');
         }
         return createFundedAdmission(
-          authority,
           { ...context, actorId: actor.userId },
           {
             storyId,

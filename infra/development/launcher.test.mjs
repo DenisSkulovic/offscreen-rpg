@@ -79,6 +79,7 @@ before(async () => {
     'scripts/dev-actions.sh',
     'infra/development/admin-setup.mjs',
     'infra/development/config.mjs',
+    'infra/development/scripted-route.json',
     'infra/development/host-identity.mjs',
     'infra/development/observability-identity.mjs',
     'infra/development/docker-identity.mjs',
@@ -2878,7 +2879,27 @@ async function withPlayWorker(body, { includePhoenix = false } = {}) {
   writeFileSync(
     playFiles[2],
     JSON.stringify({
+      transport: 'live',
+      routeId: 'live-test',
+      routeVersion: '1',
+      providerId: 'openai',
+      modelId: 'openai/gpt-4o-mini',
+      issuer: 'dev',
+      billingNamespace: 'dev',
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+      priceVersion: 'dev-1',
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '150000',
+        outputMicrousdPerMillionTokens: '600000',
+      },
+      maxInputTokensPerStep: 128_000,
+      maxPhysicalDispatches: 1,
+      maxOutputTokensPerStep: 8192,
+      capMicrousd: {
+        initialization: '300000',
+        opening: '250000',
+        continuation: '200000',
+      },
     }),
     { mode: 0o600 },
   );

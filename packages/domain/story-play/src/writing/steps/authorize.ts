@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { WriterAdmissionPolicy } from '../route-policy.js';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
 import {
   authorizeDispatch,
@@ -15,10 +16,7 @@ import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
 import type { FenceIdentity } from '../attempts/fence.js';
 import type { STEP_STATUSES } from '../../db/tables/index.js';
-import {
-  storyPlayTrustedContext,
-  type StoryPlayAuthorityDeps,
-} from '../usage.js';
+import { storyPlayTrustedContext } from '../usage.js';
 import { inputsLive } from './capture.js';
 import { lockStepAttempt, type StepManifest } from './reserve.js';
 
@@ -31,7 +29,8 @@ export interface AuthorizeStepInput extends FenceIdentity {
   readonly signal: AbortSignal;
 }
 
-export interface AuthorizeStepDeps extends StoryPlayAuthorityDeps {
+export interface AuthorizeStepDeps {
+  readonly policy: WriterAdmissionPolicy;
   /** Usage operations; replaced only by unit tests. */
   readonly usage?: Partial<typeof USAGE>;
 }
@@ -165,7 +164,7 @@ export async function authorizeStep(
       const decision = await usage.authorizeDispatch(
         tx,
         fin,
-        storyPlayTrustedContext(deps, fin),
+        storyPlayTrustedContext(deps.policy, fin),
         input.run,
         usageAttemptId,
         input.binding,

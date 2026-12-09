@@ -93,30 +93,6 @@ export function buildAdmission(input: BuildAdmissionInput): Admission {
   };
 }
 
-export interface CurrentFunding {
-  readonly fundingMode: Parameters<
-    typeof admitSponsoredFunding
-  >[0]['effective']['fundingMode'];
-  /** Latest instant at which this funding policy is still valid. */
-  readonly validUntil: string;
-}
-
-/** The current Entitlements funding policy, read inside the finance transaction. */
-export type FundingPolicyProvider = (
-  tx: Tx,
-  facts: {
-    readonly accountId: string;
-    readonly actorId: string;
-    readonly storyId: string;
-  },
-) => Promise<CurrentFunding | undefined>;
-
-export interface StoryPlayAuthorityDeps {
-  readonly policy: WriterAdmissionPolicy;
-  /** Without a provider every admission is refused. */
-  readonly funding?: FundingPolicyProvider | undefined;
-}
-
 const refused = (reason: string) => ({ ok: false, reason }) as const;
 
 /**
@@ -125,14 +101,11 @@ const refused = (reason: string) => ({ ok: false, reason }) as const;
  * from what was read and configured, so Usage compares the admission with it.
  */
 export function storyPlayTrustedContext(
-  deps: StoryPlayAuthorityDeps,
+  policy: WriterAdmissionPolicy,
   fin: FinanceLock,
 ): TrustedContext {
   return {
     async checkCurrentAdmission(tx, admission) {
-      if (!deps.funding) {
-        return refused('authority_unavailable');
-      }
       const purpose = WRITER_PURPOSES.find((p) => p === admission.purpose);
       if (!purpose) {
         return refused('purpose_unknown');
@@ -178,12 +151,8 @@ export function storyPlayTrustedContext(
         return refused(money.reason);
       }
 
-      const funding = await deps.funding(tx, { accountId, actorId, storyId });
-      if (!funding) {
-        return refused('authority_unavailable');
-      }
       const sponsored = admitSponsoredFunding({
-        effective: { fundingMode: funding.fundingMode },
+        effective: { fundingMode: 'sponsored' },
         accountRules: money.accountRules,
       });
       if (sponsored.status === 'denied') {
@@ -191,7 +160,7 @@ export function storyPlayTrustedContext(
       }
 
       const { routeId, routeVersion, providerId, modelId, priceDigest } =
-        deps.policy[purpose];
+        policy[purpose];
       const route = { routeId, routeVersion, providerId, modelId };
       if (
         admission.routeId !== routeId ||
@@ -213,9 +182,8 @@ export function storyPlayTrustedContext(
         return refused('scope_revision_stale');
       }
 
-      // Route-level bounds apply to live spending; the operation must not outlive its attempt.
-      const { transport, capMicrousd, maxPhysicalDispatches } =
-        deps.policy[purpose];
+      // Route-level bounds apply to live spending.
+      const { transport, capMicrousd, maxPhysicalDispatches } = policy[purpose];
       if (transport === 'live') {
         if (BigInt(admission.capMicrousd) > BigInt(capMicrousd)) {
           return refused('live_cap_exceeded');
@@ -224,9 +192,6 @@ export function storyPlayTrustedContext(
           return refused('live_dispatch_cap_exceeded');
         }
       }
-      const validUntil =
-        transport === 'live' ? admission.expiresAt : funding.validUntil;
-
       const facts = {
         transport,
         accountId,
@@ -238,7 +203,7 @@ export function storyPlayTrustedContext(
         ...route,
         priceDigest,
         scopeRevisions,
-        validUntil,
+        validUntil: admission.expiresAt,
       };
       return {
         ok: true,
@@ -250,7 +215,7 @@ export function storyPlayTrustedContext(
               ...facts,
               memberId,
               accountRevision: payer.revision.toString(),
-              fundingMode: funding.fundingMode,
+              fundingMode: 'sponsored',
             }),
           ),
         },

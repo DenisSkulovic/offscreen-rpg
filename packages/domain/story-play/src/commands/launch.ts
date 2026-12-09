@@ -20,13 +20,12 @@ import { publishPreparedOpening } from '../publication/prepared-opening.js';
 import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import { launchRequestSchema } from '../schemas/commands.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
+import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import {
-  authorityForMode,
-  requireAuthorityForMode,
+  requirePolicyForMode,
   type StoryPlayAuthorityByTransport,
   type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
-import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import {
   currentTerms,
   FREE_LAUNCH_TERMS,
@@ -280,18 +279,18 @@ async function captureNewStory(
   };
 }
 
-function launchAuthority(
+function launchPolicy(
   deps: LaunchDeps,
   selection: EffectiveSelection,
-): StoryPlayAuthorityDeps {
+): WriterAdmissionPolicy {
   const mode = selection.executionMode;
   if (mode === undefined) {
     return refuse('quote_invalid');
   }
-  if (authorityForMode(deps.authority, mode) === undefined) {
+  if (deps.authority[mode] === undefined) {
     return refuse('execution_mode_unavailable');
   }
-  return requireAuthorityForMode(deps.authority, mode);
+  return requirePolicyForMode(deps.authority, mode);
 }
 
 async function generatedLaunch(
@@ -310,21 +309,18 @@ async function generatedLaunch(
   if (replay) {
     return replay;
   }
-  const authority = launchAuthority(deps, selection);
+  const policy = launchPolicy(deps, selection);
   await requireLiveQuote(
     tx,
     deps.keys,
     input.quoteToken,
-    quoteOf(
-      launch,
-      currentTerms(authority.policy, ['initialization', 'opening']),
-    ),
+    quoteOf(launch, currentTerms(policy, ['initialization', 'opening'])),
   );
   if (payer.status === 'denied') {
     return refuse(payer.reason);
   }
   if (
-    authority.policy.initialization.transport === 'live' &&
+    policy.initialization.transport === 'live' &&
     input.openingPolicy !== 'continue'
   ) {
     return refuse('live_opening_policy_required');
@@ -361,7 +357,7 @@ async function generatedLaunch(
   }
   const { storyId } = created;
   const { memberId, capture } = await captureNewStory(tx, launch, storyId);
-  const usageOperationId = await openAttemptOperation(tx, fin, authority, {
+  const usageOperationId = await openAttemptOperation(tx, fin, policy, {
     purpose: 'initialization',
     affordable: ['initialization', 'opening'],
     attemptId,
@@ -381,7 +377,7 @@ async function generatedLaunch(
     intent: intent.intent,
     executionMode: selection.executionMode!,
     compositionDigest: admissionCompositionDigest(
-      authority.policy,
+      policy,
       'initialization',
       capture,
     ),
@@ -417,7 +413,7 @@ async function preparedLaunch(
   if (replay) {
     return replay;
   }
-  launchAuthority(deps, selection);
+  launchPolicy(deps, selection);
   await requireLiveQuote(
     tx,
     deps.keys,

@@ -2,7 +2,6 @@
 export { startAdmitted } from './start.js';
 export type { StartAdmittedDeps } from './start.js';
 export { ensureReconcileSchedule } from './recovery/schedule.js';
-export { readSyntheticFunding } from './synthetic-funding.js';
 export { WRITER_EXECUTION } from '../writing/run.js';
 export {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
@@ -24,15 +23,10 @@ export type {
 } from '../writing/route-policy.js';
 export { compositionDigest } from '../writing/composition-digest.js';
 export { storyPlayTrustedContext } from '../writing/usage.js';
-export type {
-  FundingPolicyProvider,
-  StoryPlayAuthorityDeps,
-} from '../writing/usage.js';
 export type { QuoteKeyRing } from '../commands/quote-token.js';
 export {
-  authorityForMode,
   composeStoryPlayAuthorities,
-  requireAuthorityForMode,
+  requirePolicyForMode,
   scriptedSelectionAllowed,
   storyPlayRuntime,
 } from './story-authority.js';

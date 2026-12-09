@@ -10,8 +10,6 @@ import {
 } from '../../src/commands/quotes.js';
 import { launchStory } from '../../src/commands/launch.js';
 import { readStoryExecutionMode } from '../../src/commands/story-execution-mode.js';
-import { databaseSponsoredFunding } from '../../src/execution/database-sponsored-funding.js';
-import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
 import { storyPlayRuntime } from '../../src/execution/story-authority.js';
 import {
   KEYS,
@@ -23,23 +21,7 @@ import { LIVE_POLICY } from './live-activate.harness.js';
 
 let scriptedHarness: Harness;
 
-function dualAuthority(fundedAccountId: string) {
-  const syntheticFunding = readSyntheticFunding({
-    OFFSCREEN_DEPLOYMENT: 'development-poc',
-    STORY_SYNTHETIC_FUNDING: 'enabled',
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: fundedAccountId,
-  })!;
-  return {
-    live: {
-      policy: LIVE_POLICY,
-      funding: databaseSponsoredFunding(),
-    },
-    scripted: {
-      policy: POLICY,
-      funding: syntheticFunding,
-    },
-  };
-}
+const dualAuthority = { live: LIVE_POLICY, scripted: POLICY };
 
 const dualRuntime = storyPlayRuntime({
   deployment: 'development-poc',
@@ -67,7 +49,7 @@ function customSelection(
 
 test('default launch quote refuses when only scripted authority is configured', async () => {
   const who = await scriptedHarness.player();
-  const authority = dualAuthority(who.accountId);
+  const authority = dualAuthority;
   const result = await quoteLaunch(
     scriptedHarness.db,
     {
@@ -87,7 +69,7 @@ test('default launch quote refuses when only scripted authority is configured', 
 
 test('dual runtime quotes default to live and honor an explicit scripted request', async () => {
   const who = await scriptedHarness.player();
-  const authority = dualAuthority(who.accountId);
+  const authority = dualAuthority;
   const base = {
     authority,
     storyRuntime: dualRuntime,
@@ -122,7 +104,7 @@ test('dual runtime quotes default to live and honor an explicit scripted request
 
 test('a scripted launch pins execution mode for later reads', async () => {
   const who = await scriptedHarness.player();
-  const authority = dualAuthority(who.accountId);
+  const authority = dualAuthority;
   const launchDeps = scriptedHarness.deps({
     authority,
     storyRuntime: dualRuntime,
@@ -159,7 +141,7 @@ test('a scripted launch pins execution mode for later reads', async () => {
 
 test('command quotes follow the persisted story mode on dual runtime', async () => {
   const who = await scriptedHarness.player();
-  const authority = dualAuthority(who.accountId);
+  const authority = dualAuthority;
   const launchDeps = scriptedHarness.deps({
     authority,
     storyRuntime: dualRuntime,

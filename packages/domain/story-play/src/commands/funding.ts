@@ -8,11 +8,11 @@ import {
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
 import type { WriterPurpose } from '../writing/policy.js';
+import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import {
   buildAdmission,
   findUsageLane,
   storyPlayTrustedContext,
-  type StoryPlayAuthorityDeps,
 } from '../writing/usage.js';
 import { fundingRefusalCode, refuse } from './refusals.js';
 
@@ -37,7 +37,7 @@ async function attemptDeadline(tx: Tx): Promise<string> {
 export async function openAttemptOperation(
   tx: Tx,
   fin: FinanceLock,
-  deps: StoryPlayAuthorityDeps,
+  policy: WriterAdmissionPolicy,
   input: {
     readonly purpose: WriterPurpose;
     readonly affordable: readonly WriterPurpose[];
@@ -49,7 +49,7 @@ export async function openAttemptOperation(
   },
 ): Promise<string> {
   const { accountId, storyId } = input;
-  const lane = await findUsageLane(tx, deps.policy[input.purpose]);
+  const lane = await findUsageLane(tx, policy[input.purpose]);
   if (lane.status === 'denied') {
     return refuse(lane.reason);
   }
@@ -59,7 +59,7 @@ export async function openAttemptOperation(
   }
   const { scopeRevisions } = money;
   const proposals: RuleProposal[] = input.affordable.map((purpose) => {
-    const { routeId, providerId, modelId, capMicrousd } = deps.policy[purpose];
+    const { routeId, providerId, modelId, capMicrousd } = policy[purpose];
     return {
       capability: 'play',
       routeId,
@@ -69,7 +69,7 @@ export async function openAttemptOperation(
       capMicrousd: BigInt(capMicrousd),
     };
   });
-  const transport = deps.policy[input.purpose].transport;
+  const transport = policy[input.purpose].transport;
   const affordability = await checkCombinedAffordability(
     tx,
     fin,
@@ -83,7 +83,7 @@ export async function openAttemptOperation(
   const opened = await openOperation(
     tx,
     fin,
-    storyPlayTrustedContext(deps, fin),
+    storyPlayTrustedContext(policy, fin),
     buildAdmission({
       purpose: input.purpose,
       attemptId: input.attemptId,
@@ -93,7 +93,7 @@ export async function openAttemptOperation(
       storyId,
       scopeRevisions,
       expiresAt: await attemptDeadline(tx),
-      policy: deps.policy,
+      policy,
     }),
   );
   if (opened.status === 'denied') {

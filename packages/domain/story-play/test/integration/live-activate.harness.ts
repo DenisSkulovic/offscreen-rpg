@@ -18,7 +18,6 @@ import {
   quoteLaunch,
   type LaunchSelection,
 } from '../../src/commands/quotes.js';
-import { databaseSponsoredFunding } from '../../src/execution/database-sponsored-funding.js';
 import { storyPlayRuntime } from '../../src/execution/index.js';
 import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
@@ -373,12 +372,7 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
       const result = await quoteLaunch(
         db,
         {
-          authority: {
-            live: {
-              policy: LIVE_POLICY,
-              funding: undefined,
-            },
-          },
+          authority: { live: LIVE_POLICY },
           storyRuntime: LIVE_DEV_RUNTIME,
           keys: KEYS,
           release,
@@ -402,9 +396,7 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
     };
 
     const liveDeps = (over: Partial<LaunchDeps> = {}): LaunchDeps => ({
-      authority: {
-        live: { policy: LIVE_POLICY, funding: databaseSponsoredFunding() },
-      },
+      authority: { live: LIVE_POLICY },
       storyRuntime: LIVE_DEV_RUNTIME,
       keys: KEYS,
       release,

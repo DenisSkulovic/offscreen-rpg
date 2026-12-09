@@ -1,5 +1,5 @@
-// Scripted gameplay lane provisioning through Usage operator commands. Test helpers may still
-// create sponsored accounts; ordinary development uses database-backed payer authority.
+// Scripted gameplay lane and sponsored test accounts through the protected Usage operator
+// commands, for local development and the end-to-end stack.
 import { createHash, randomUUID } from 'node:crypto';
 
 const operatorCommand = (execute, operatorId, reason) => async (command) => {
@@ -20,54 +20,6 @@ const lifetime = (key, limitMicrousd) => ({
   window: { kind: 'lifetime' },
 });
 
-/** @deprecated test-only account bootstrap; ordinary launch uses provision-live. */
-export async function createLane(
-  { execute, operatorId, reason },
-  route,
-  laneId,
-) {
-  const run = operatorCommand(execute, operatorId, reason);
-  const { routeId, routeVersion, providerId, modelId } = route;
-  await run({
-    kind: 'create_lane',
-    commandId: laneId,
-    issuer: route.issuer,
-    billingNamespace: route.billingNamespace,
-    transport: 'scripted',
-  });
-  await run({
-    kind: 'configure_lane',
-    commandId: randomUUID(),
-    laneId,
-    expectedRevision: '1',
-    routeApprovals: [{ routeId, routeVersion, providerId, modelId }],
-    disable: false,
-  });
-  await run({
-    kind: 'publish_policy',
-    commandId: randomUUID(),
-    laneId,
-    scopeKind: 'platform',
-    scopeKey: 'platform',
-    expectedRevision: '0',
-    rules: [
-      lifetime('p-life', '1000000000'),
-      {
-        key: 'p-day',
-        limitMicrousd: '1000000000',
-        window: { kind: 'local_day', zone: 'Europe/Vilnius' },
-      },
-    ],
-  });
-  await run({
-    kind: 'resume_lane',
-    commandId: randomUUID(),
-    laneId,
-    expectedRevision: '2',
-    transport: 'scripted',
-  });
-}
-
 /**
  * Creates or reuses one `synthetic_only` scripted lane for built-in development play.
  * Conflicting or held lanes are reported; live lane state is never modified.
@@ -77,8 +29,14 @@ export async function ensureScriptedGameplayLane(
   route,
 ) {
   const run = operatorCommand(execute, operatorId, reason);
-  const { issuer, billingNamespace, routeId, routeVersion, providerId, modelId } =
-    route;
+  const {
+    issuer,
+    billingNamespace,
+    routeId,
+    routeVersion,
+    providerId,
+    modelId,
+  } = route;
   const approval = {
     routeId,
     routeVersion,
@@ -103,7 +61,9 @@ export async function ensureScriptedGameplayLane(
       throw new Error(`scripted lane mode is ${row.mode}, not synthetic_only`);
     }
     if (row.issuer !== issuer || row.billing_namespace !== billingNamespace) {
-      throw new Error('scripted lane issuer or billing namespace does not match');
+      throw new Error(
+        'scripted lane issuer or billing namespace does not match',
+      );
     }
     const approvals = JSON.stringify(row.route_approvals);
     const expected = JSON.stringify([approval]);
@@ -151,16 +111,11 @@ export async function ensureScriptedGameplayLane(
       ],
     });
   }
-  const laneRevision = (
-    await query(`SELECT revision::text FROM usage_lane WHERE id = $1::uuid`, [
-      laneId,
-    ])
-  ).rows[0].revision;
   await run({
     kind: 'resume_lane',
     commandId: randomUUID(),
     laneId,
-    expectedRevision: laneRevision,
+    expectedRevision: '2',
     transport: 'scripted',
   });
   return { laneId, created: true };

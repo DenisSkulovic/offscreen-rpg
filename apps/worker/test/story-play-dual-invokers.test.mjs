@@ -45,8 +45,6 @@ const livePolicy = writerAdmissionPolicy({
   capMicrousd: { initialization: '1', opening: '2', continuation: '3' },
 });
 
-const funding = {};
-
 function dbForTransport(transport) {
   const priceDigest =
     transport === 'live' ? 'a'.repeat(64) : scriptedPolicy.opening.priceDigest;
@@ -89,8 +87,8 @@ test('the Worker composes Story Play activities with distinct live and scripted 
   const activities = createActivities({
     db: dbForTransport('scripted'),
     authority: {
-      live: { policy: livePolicy, funding },
-      scripted: { policy: scriptedPolicy, funding },
+      live: livePolicy,
+      scripted: scriptedPolicy,
     },
     invokers: {
       scripted: scriptedInvoker,

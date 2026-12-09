@@ -7,18 +7,12 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSessions, type TestUser } from '../fixtures/auth';
 import { createStackDatabase, type StackDatabase } from './database';
-import {
-  ACCOUNT_COUNT,
-  createFundingLane,
-  fundUser,
-  type FundingState,
-} from './funding';
+import { createFundingLane, fundUser, type FundingState } from './funding';
 import { startGateway } from './gateway';
 import type { Preconditions } from './preconditions';
 import { freePort, httpOk, ManagedProcess, run } from './processes';
@@ -265,15 +259,11 @@ export async function startStack(
     database = await createStackDatabase(pre.adminUrl);
     const funding: FundingState = {
       migratorUrl: database.migratorUrl,
-      laneId: randomUUID(),
-      accountIds: Array.from({ length: ACCOUNT_COUNT }, () => randomUUID()),
-      claimDir: workDir,
+      laneId: await createFundingLane(
+        database.migratorUrl,
+        SCRIPTED_WRITER_ROUTE,
+      ),
     };
-    await createFundingLane(
-      funding.migratorUrl,
-      SCRIPTED_WRITER_ROUTE,
-      funding.laneId,
-    );
     await publishBuiltinStorytellers(database.fixtureUrl);
     const certificate = workbench
       ? createApiCertificate(workDir, namespace)
@@ -297,7 +287,6 @@ export async function startStack(
       workDir,
       egressLog,
       authSecret,
-      fundedAccountIds: funding.accountIds,
       ...(options.overrides ? { overrides: options.overrides } : {}),
       ...(certificate && {
         workbench: {

@@ -36,7 +36,7 @@ import {
   type ExecutionMode,
 } from '../schemas/selection.js';
 import {
-  requireAuthorityForMode,
+  requirePolicyForMode,
   scriptedSelectionAllowed,
   type StoryPlayAuthorityByTransport,
   type StoryPlayRuntimeContext,
@@ -75,8 +75,12 @@ export function selectionContent(selection: EffectiveSelection): {
   readonly texts: Readonly<Record<string, string>>;
 } {
   if (selection.kind === 'custom') {
-    const { premise: text, creativeSettings, executionMode, ...rest } =
-      selection;
+    const {
+      premise: text,
+      creativeSettings,
+      executionMode,
+      ...rest
+    } = selection;
     const { overrides, ...choices } = creativeSettings;
     return {
       envelope: {
@@ -350,10 +354,10 @@ export async function quoteLaunch(
     return { status: 'refused', code: resolved.code };
   }
   const effectiveSelection = resolved.selection;
-  const launchPolicy = requireAuthorityForMode(
+  const launchPolicy = requirePolicyForMode(
     deps.authority,
     effectiveSelection.executionMode!,
-  ).policy;
+  );
   const terms =
     effectiveSelection.kind === 'prepared'
       ? FREE_LAUNCH_TERMS
@@ -463,10 +467,7 @@ export async function quoteCommand(
     if (storyMode === undefined) {
       return { status: 'refused', code: 'not_available' };
     }
-    const commandPolicy = requireAuthorityForMode(
-      deps.authority,
-      storyMode,
-    ).policy;
+    const commandPolicy = requirePolicyForMode(deps.authority, storyMode);
     if (commandPolicy.initialization.transport !== storyMode) {
       return { status: 'refused', code: 'not_available' };
     }

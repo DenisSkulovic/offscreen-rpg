@@ -41,8 +41,8 @@ export async function admitOpeningStart(
     storyId,
     operationId,
     quoteToken,
-    plan: async (tx, authority) => {
-      if (authority.policy.initialization.transport === 'live') {
+    plan: async (tx, policy) => {
+      if (policy.initialization.transport === 'live') {
         return refuse('not_available');
       }
       const eligibility = await openingStartEligibility(tx, storyId);
@@ -60,7 +60,6 @@ export async function admitOpeningStart(
             return refuse('stale_head');
           }
           return createFundedAdmission(
-            authority,
             { ...context, actorId: actor.userId },
             { storyId, admission: openingAfter(head) },
           );

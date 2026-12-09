@@ -108,8 +108,6 @@ const schema = z
     ),
     HEALTH_HOST: text.default('127.0.0.1'),
     HEALTH_PORT: integer(8081, 0, 65535),
-    STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
   })
   .superRefine((env, context) => {
     const refuse = (name: string) =>
@@ -174,7 +172,7 @@ export function readWorkerConfig(
   }
   let authority;
   try {
-    authority = composeStoryPlayAuthorities(env, policies);
+    authority = composeStoryPlayAuthorities(policies);
   } catch (error) {
     throw new ConfigurationError(
       `Invalid Worker configuration: ${(error as Error).message}`,

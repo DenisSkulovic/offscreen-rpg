@@ -151,7 +151,7 @@ const deps = async (
   over: Partial<LaunchQuoteDeps> = {},
 ): Promise<LaunchQuoteDeps> => ({
   authority: {
-    scripted: { policy: POLICY, funding: undefined },
+    scripted: POLICY,
   },
   storyRuntime: {
     deployment: 'development-poc',

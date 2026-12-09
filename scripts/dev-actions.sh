@@ -686,7 +686,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted-lane|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted-lane|provision-live|activate-live-lane|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>"; }
 
 check_play_services() {
   local service state
@@ -840,8 +840,6 @@ case "$action" in
           load_role api
           node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
         ) ;;
-      fund)
-        refuse "pnpm dev:play fund is retired; provision live and scripted lanes with provision-live and provision-scripted-lane, then set allowance in Control" ;;
       provision-scripted-lane)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play provision-scripted-lane"
         [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"

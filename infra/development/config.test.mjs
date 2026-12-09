@@ -33,7 +33,6 @@ import {
   readAdminProfile,
   initializeHostIdentity,
   projectName,
-  readPlayMode,
   readPlayProviderKey,
   readRole,
   SENTINEL,
@@ -1480,7 +1479,7 @@ test('live files add a live route; only the Worker receives the API key', () => 
   assert.equal(worker.WRITER_ROUTES, api.WRITER_ROUTES);
   assert.equal(worker.MODELS_API_KEY, FAKE_MODELS_API_KEY);
   assert.ok(!('MODELS_API_KEY' in api));
-  assert.ok(!('MODELS_SCRIPT_MODULE' in worker));
+  assert.equal(typeof worker.MODELS_SCRIPT_MODULE, 'string');
   for (const role of ['web', 'migrate']) {
     const env = emitEnv(dir, role);
     assert.ok(!('MODELS_API_KEY' in env), role);
@@ -1490,8 +1489,13 @@ test('live files add a live route; only the Worker receives the API key', () => 
 
 test('invalid live configuration refuses before emission', () => {
   const dir = playCheckout({ live: true });
+  // Without the route file the live lane is simply not configured; scripted stays.
   rmSync(join(dir, PLAY_ROUTE_FILE));
-  assert.throws(() => emit(dir, 'worker'), /readable private JSON/);
+  const scriptedOnly = emitEnv(dir, 'worker');
+  assert.deepEqual(Object.keys(JSON.parse(scriptedOnly.WRITER_ROUTES)), [
+    'scripted',
+  ]);
+  assert.ok(!('MODELS_API_KEY' in scriptedOnly));
   rmSync(join(dir, PLAY_PROVIDER_FILE));
   write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute())}\n`);
   write(dir, PLAY_PROVIDER_FILE, `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`);
