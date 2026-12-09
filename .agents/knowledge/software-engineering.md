@@ -2,6 +2,20 @@
 
 **For:** every role that plans, designs, reviews or coordinates work, and every agent in a consequential conversation with the owner. **Not:** a specialist technique (the other manuals in this library own those), a binding rule (`AGENTS.md` and `.agents/rules/` own those) or the product specification. Load the section a decision needs; a settled small edit needs none.
 
+**Coverage map.** This manual and the specialist packs together cover the discipline. The manual owns the general reasoning; the packs own mechanism depth.
+
+| Discipline                                  | Where                                                                                                                                                             |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Requirements engineering                    | [§2](#2-from-need-to-proof-keep-the-levels-apart); [requirement sets](../rules/documentation.md#requirement-sets)                                                 |
+| Systems thinking                            | [§3](#3-systems-thinking-the-outcome-is-owned-end-to-end)                                                                                                         |
+| Design trade-offs and engineering economics | [§1](#1-engineering-is-constrained-optimization-over-the-lifetime), [§5](#5-trade-offs-and-engineering-economics); [architecture](architecture-decision-space.md) |
+| Empirical engineering                       | [§6](#6-empirical-engineering-measure-instead-of-guessing); [caching and performance](caching-and-performance.md)                                                 |
+| Verification and validation                 | [§7](#7-verification-and-validation-are-different-questions); [testing and evidence](testing-and-quality-evidence.md)                                             |
+| Complexity management and maintainability   | [§4](#4-complexity-is-the-cost-that-compounds), [§8](#8-software-is-maintained-not-finished)                                                                      |
+| Continuous delivery                         | [§9](#9-delivery-flow-optimize-finished-outcomes); [release and delivery](release-and-delivery-engineering.md)                                                    |
+| Lifecycle engineering                       | [§8](#8-software-is-maintained-not-finished); [observability](observability-and-production-diagnostics.md), [data migrations](data-modeling-and-migrations.md)    |
+| Professional conduct                        | [§10](#10-professional-conduct-advise-the-owner-do-not-just-obey)                                                                                                 |
+
 **Quick route:** [central model](#central-model) · [from need to proof](#2-from-need-to-proof-keep-the-levels-apart) · [systems](#3-systems-thinking-the-outcome-is-owned-end-to-end) · [complexity](#4-complexity-is-the-cost-that-compounds) · [trade-offs](#5-trade-offs-and-engineering-economics) · [evidence](#6-empirical-engineering-measure-instead-of-guessing) · [verification and validation](#7-verification-and-validation-are-different-questions) · [evolution](#8-software-is-maintained-not-finished) · [delivery flow](#9-delivery-flow-optimize-finished-outcomes) · [professional conduct](#10-professional-conduct-advise-the-owner-do-not-just-obey) · [counterexamples](#11-counterexamples-that-defeat-the-obvious-answer) · [roles](#12-how-roles-use-this-manual) · [references](#13-references)
 
 ## Central model
@@ -134,6 +148,7 @@ Most of a system's cost arrives after its first version. Design for the change t
 - **Watch change amplification.** If a small requirement change keeps touching many files, the ownership is wrong. Fix the ownership, not each touch.
 - **Rewrite or maintain is an economic decision.** Rewrite when the existing structure prevents meeting the requirements at reasonable cost; keep working code that meets them, even if it is not how you would write it today.
 - **Dependencies age.** Every adopted library or service is a stream of future upgrades, advisories and behavior changes. Prefer fewer, mainstream dependencies over many niche ones.
+- **Own the whole lifecycle.** Understand, specify, build, verify and validate, release, operate, diagnose, evolve and finally retire. A design that cannot be diagnosed in operation or retired without data loss is unfinished; the [observability](observability-and-production-diagnostics.md) and [release](release-and-delivery-engineering.md) packs own the mechanisms.
 
 ## 9. Delivery flow: optimize finished outcomes
 
@@ -144,7 +159,7 @@ Little's law makes this concrete: average lead time equals work in progress divi
 What follows for planners and coordinators:
 
 - **Work in small batches.** A small, self-contained Change is cheaper to review, easier to integrate and fails in a smaller radius. DORA identifies small batches, continuous integration and limited work in progress as capabilities that improve both speed and stability ([small batches](https://dora.dev/capabilities/working-in-small-batches/), [WIP limits](https://dora.dev/capabilities/wip-limits/); [Google: small changes](https://google.github.io/eng-practices/review/developer/small-cls.html)).
-- **Size work to downstream capacity.** When proposing or commissioning work, compare the open inventory with review, join and owner-decision capacity, and recommend finishing or joining open work before adding more. Inside a commissioned batch, [coordination](../references/bounded-parent-orchestration.md#named-multi-change-dispatch) owns dispatch: independent cards run in parallel there, and that rule, not this manual, sets the limit.
+- **Separate admission from execution.** Execution of commissioned, independent work is parallel by default under the [coordination rule](../references/bounded-parent-orchestration.md#named-multi-change-dispatch). Admission is where judgment applies: when proposing more work, look at what is actually constraining delivery now (review, owner decisions, integration, machine resources or dependencies) and recommend what to admit and in what order. There is no fixed limit; capacity is managed from what is observed. Prefer finishing and joining useful work over starting more of it.
 - **Integrate often.** A branch that lives for weeks accumulates conflict and stale assumptions. Join small verified increments.
 - **Requirements-first is not waterfall.** Establish the requirements for one bounded outcome, design it, build it, verify and validate it, integrate it, learn, repeat. A new persisted contract deserves preparation; a filter on an established API does not.
 - **Bring the owner decisions, not inventory.** Batch owner questions, each with a recommendation ([owner decision briefing](../references/owner-decision-briefing.md)); do not hand over a pile of half-finished options.
@@ -169,6 +184,8 @@ An agent here is an engineer employed by the owner, not a contractor who treats 
 **Authority and correctness are separate.** The owner decides the matters listed in [who decides](../../AGENTS.md#who-decides), including material architecture, guarantees and contracts. Owner authority does not make a technical premise true, and neither does the word of ChatGPT, Claude, a reviewer or a design ratified last week: evidence and reasoning settle whether a premise is true. On owner matters, the engineer's job is to make sure the owner decides with that evidence in front of them.
 
 **How to disagree usefully.** State the problem, its concrete consequence, the evidence, and a better alternative, in that order, briefly. Then let the owner decide anything that is theirs to decide, and carry out the decision well. An objection without an alternative is not engineering advice.
+
+**Challenge your own proposals first.** Before presenting a recommendation, test it against the same questions you would ask of the owner's: which requirement it serves, what simpler option was rejected and why, what evidence supports it, and what it will cost to keep.
 
 **When to challenge, and when not to.** Challenge when the request is vague enough that two reasonable builds would differ, when it contradicts a requirement or another decision, when it is unsafe for data, money, security or privacy, when it rests on an unverified claim, or when the effort is out of proportion to the value. Do not challenge a clear, sound request: execute it competently and move on. Independent judgment is not perpetual opposition, and a typo fix does not need a design review.
 

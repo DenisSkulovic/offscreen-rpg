@@ -17,15 +17,15 @@
 
 ## Evidence
 
-Remark link validation (including anchors) PASS on the four changed files; orphan-docs PASS (90 reachable, 0 orphaned); Prettier applied. `pnpm check:structure` NOT RUN: the worktree has no installed dependencies, and the gate scans only TypeScript sources, which this Change does not touch. Fresh-session client loading and any measurement of improved agent judgment NOT RUN.
+Remark link validation (including anchors) PASS on the four changed files; orphan-docs PASS (90 reachable, 0 orphaned); Prettier applied. `pnpm check:structure` PASS against `origin/main` `40b56d87a` (after a frozen-lockfile install in the worktree). Fresh-session client loading and any measurement of improved agent judgment NOT RUN.
 
 ## Independent review
 
 One independent review of `73c5b6c82`: one High, no Critical. H1: the first draft's "finish before you start" and "two at a time" contradicted the binding coordination rules (parallel dispatch by default; no sprint-size cap). Corrected by making the guidance apply when proposing or commissioning work and deferring in-batch dispatch to the coordination rule; the invented number was removed. Also applied: owner authority referenced, not restated (M1); guarantee-violation scoring made consistent with owner authority over guarantees (M2); owner check before removing untraceable behavior (M3); AGENTS.md conduct cut to three new bullets (M4); manual examples replaced so they do not leak scenario answers (M5); Scenario R merged into I; counterexamples marked illustrative.
 
-**Open, owner decision:** whether to adopt an explicit work-in-progress limit (open Changes sized to review and join capacity) into the coordination rule. Not changed in ENG-01, because it reverses current owner-set policy.
+**Owner decisions after review (Agreed):** no fixed numerical WIP limit; parallel-by-default execution of commissioned independent work is preserved; admission of new work is judged dynamically from observed bottlenecks (review, owner decisions, integration, machine resources, dependencies); no new governance mechanism, reporting procedure or serialization rule. One manual is accepted provided coverage is substantive. Conduct must hold in every role and conversation, include proactive challenge of the owner's vague requirements, wrong assumptions, premature solutions, unnecessary complexity, unsafe shortcuts and disproportionate effort, and agents must challenge their own proposals, without becoming obstructive. Publish ENG-01 to its own branch, do not join `main`; ChatGPT performs a focused confirmation. Do not reopen settled decisions or start a broad review campaign; return to product engineering afterwards. Change packet: `work/changes/open/eng-01-software-engineering-discipline/CHANGE.md`.
 
 ## Next
 
-- Owner: decide whether to join ENG-01 to `main`.
+- ChatGPT focused confirmation of the pushed candidate; then the owner decides the join to `main`.
 - Validate the harness the way the manual says to: run a few scenario-lab owner exercises (N–Q and the negative control) in fresh Claude Code and Cursor sessions, and watch real Changes for rework and owner corrections. Expand or cut the manual from what is observed, not from theory.
