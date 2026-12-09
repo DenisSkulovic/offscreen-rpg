@@ -47,7 +47,7 @@ export async function createStoryRuntime(
   } catch (error) {
     throw new Error((error as Error).message);
   }
-  // Missing local live authorization blocks funded admission, not API startup (LIVE-BOOT-01).
+  // Missing funding composition blocks funded admission, not API startup (LIVE-BOOT-01).
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
     config.objectStorage;

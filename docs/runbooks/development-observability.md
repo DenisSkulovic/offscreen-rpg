@@ -64,7 +64,7 @@ Starting again is not proof that it did. On this machine a container [may keep t
 
 ## Signing in to Grafana
 
-Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up. The user is `admin`; the generated password is `GF_SECURITY_ADMIN_PASSWORD` in `.env.observability.grafana` at the checkout root.
+Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up. The user is `admin`; the generated password is `GF_SECURITY_ADMIN_PASSWORD` in `.env.observability.grafana` at the checkout root. Local development accepts any non-empty value of letters, digits, `_` and `-` there (it must differ from the metrics password); `setup` still generates a strong one.
 
 - Open that file yourself in a local editor. Do not paste it into a chat, agent session, issue, command line or log, and do not have an agent read it.
 - `docker inspect` output and a rendered Compose configuration can contain it. Do not share either.

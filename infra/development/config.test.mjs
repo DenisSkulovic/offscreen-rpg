@@ -1018,7 +1018,7 @@ test('structural projection survives broken activation inputs that activation an
       write(
         dir,
         OBS_ADMIN,
-        'GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=short\n',
+        'GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=has space\n',
       ),
     (dir) =>
       write(
