@@ -9,7 +9,7 @@ import {
 } from '../../src/account-administration.js';
 import { executeAdminCommand } from '../../src/admin.js';
 import { policyDigest } from '../../src/budgets.js';
-import type { MoneyRule } from '../../src/schemas.js';
+import { canonicalDigest, type MoneyRule } from '../../src/schemas.js';
 import { grantedColumns } from '../fixtures/grant-file.js';
 
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
@@ -154,7 +154,8 @@ const world = (over: Partial<World> = {}): World => ({
   ...over,
 });
 
-const request = {
+/** The request shape before lane binding: only replays an existing v1 receipt. */
+const v1Request = {
   actorId: ACTOR,
   targetUserId: TARGET,
   accountId: ACCOUNT,
@@ -164,6 +165,7 @@ const request = {
   reason: 'local development',
   auditId: AUDIT,
 };
+const request = { ...v1Request, laneId: LANE };
 
 const writes = (sent: readonly Statement[]) =>
   sent.filter((s) => /^\s*insert into/.test(s.text));
@@ -320,6 +322,7 @@ test('refusals write nothing', async () => {
     [{}, { accountId: uuid(9) }, 'account_mismatch'],
     [{ lanes: [] }, {}, 'lane_missing'],
     [{ lanes: [LANE, uuid(9)] }, {}, 'lane_ambiguous'],
+    [{ lanes: [uuid(9)] }, {}, 'lane_mismatch'],
     [{ digest: 'f'.repeat(64) }, {}, 'policy_integrity'],
     [{}, { expectedRevision: '1' }, 'revision_mismatch'],
     [
@@ -410,6 +413,7 @@ test('a repeated command returns the original receipt, after authorization only'
     { limitMicrousd: '1' },
     { reason: 'other' },
     { expectedRevision: '3' },
+    { laneId: uuid(9) },
   ]) {
     const s = scripted(world({ receipt }));
     assert.deepEqual(
@@ -417,6 +421,12 @@ test('a repeated command returns the original receipt, after authorization only'
       { status: 'conflict' },
     );
   }
+  // The v1 shape cannot replay a v2 receipt.
+  const shapeChanged = scripted(world({ receipt }));
+  assert.deepEqual(
+    await shapeChanged.administration().setAccountAllowance(v1Request),
+    { status: 'conflict' },
+  );
   const forged = [...receipt];
   forged[11] = {};
   const generic = scripted(world({ receipt: forged }));
@@ -429,6 +439,64 @@ test('a repeated command returns the original receipt, after authorization only'
     await expired
       .administration([grant('control.enter', { expiresAt: NOW })])
       .setAccountAllowance(request),
+    { status: 'denied', reason: 'not_authorized' },
+  );
+});
+
+test('a historical v1 receipt replays only for the v1 request shape, without a lane', async () => {
+  const { auditId, ...intent } = v1Request;
+  const requestDigest = canonicalDigest({ version: 1, ...intent });
+  const evidence = {
+    requestDigest,
+    designationId: DESIGNATION,
+    auditId,
+    environment: ENVIRONMENT,
+  };
+  // Exactly as the v1 publication stored it.
+  const receipt = [
+    COMMAND,
+    'publish_policy',
+    ACTOR,
+    LANE,
+    ACCOUNT,
+    'account',
+    ACCOUNT,
+    '2',
+    '3',
+    'c'.repeat(64),
+    canonicalDigest({ version: 1, ...evidence }),
+    { source: 'local-account-allowance-v1', ...evidence },
+  ];
+  const legacy = { ...v1Request, auditId: uuid(8) };
+  // No lane and a later revision now: replay does not depend on either.
+  const s = scripted(world({ receipt, lanes: [], rules: [] }));
+  assert.deepEqual(await s.administration().setAccountAllowance(legacy), {
+    status: 'sameCommand',
+    actionId: COMMAND,
+    resultRevision: '3',
+  });
+  assert.equal(writes(s.sent).length, 0);
+
+  for (const change of [{ laneId: LANE }, { limitMicrousd: '1' }]) {
+    const other = scripted(world({ receipt }));
+    assert.deepEqual(
+      await other
+        .administration()
+        .setAccountAllowance({ ...legacy, ...change }),
+      { status: 'conflict' },
+    );
+  }
+  const unused = scripted(world());
+  assert.deepEqual(await unused.administration().setAccountAllowance(legacy), {
+    status: 'denied',
+    reason: 'lane_binding_required',
+  });
+  assert.equal(writes(unused.sent).length, 0);
+  const expired = scripted(world({ receipt }));
+  assert.deepEqual(
+    await expired
+      .administration([grant('control.enter', { expiresAt: NOW })])
+      .setAccountAllowance(legacy),
     { status: 'denied', reason: 'not_authorized' },
   );
 });
@@ -455,6 +523,7 @@ test('read: one read-only snapshot, timeout first, signed remaining, lane transp
   assert.ok(result.accountPolicy.status === 'effective');
   assert.equal(result.accountPolicy.rules[0]!.remainingMicrousd, '-130');
   assert.equal(result.transport, 'live');
+  assert.equal(result.laneId, LANE);
   assert.deepEqual(result.administrativeContext, {
     status: 'present',
     mode: 'disabled',
@@ -465,7 +534,7 @@ test('read: one read-only snapshot, timeout first, signed remaining, lane transp
   });
 });
 
-test('read: untrusted policy is unavailable, never partial; no lane is unknown transport', async () => {
+test('read: untrusted policy is unavailable, never partial; no single lane shows no money', async () => {
   const read = (over: Partial<World>) =>
     scripted(world(over))
       .administration()
@@ -481,10 +550,19 @@ test('read: untrusted policy is unavailable, never partial; no lane is unknown t
     status: 'missingAccount',
     observedAt: NOW,
   });
-  const noLane = await read({ lanes: [] });
-  assert.ok(noLane.status === 'account');
-  assert.equal(noLane.transport, 'unknown');
-  assert.deepEqual(noLane.administrativeContext, { status: 'missing' });
+  for (const [lanes, status] of [
+    [[], 'missing'],
+    [[LANE, uuid(9)], 'ambiguous'],
+  ] as const) {
+    assert.deepEqual(await read({ lanes: [...lanes] }), {
+      status: 'accountWithoutLane',
+      accountId: ACCOUNT,
+      enabled: false,
+      accountRevision: '4',
+      observedAt: NOW,
+      administrativeContext: { status },
+    });
+  }
 });
 
 test('the factory refuses a malformed grant list', () => {

@@ -34,7 +34,7 @@ Adjacent owners: [Entitlements](../entitlements/CONTRACT.md) (capability permiss
 | `src/dispatch.ts` | Authorize (T2), permit claim and synchronous consume |
 | `src/settlement.ts` | Observations, final charge, hold reasons and incidents |
 | `src/admin.ts` | Protected operator commands and policy publication |
-| `src/account-administration.ts` | Local allowance read and write |
+| `src/account-administration.ts` | Local allowance read and lane-bound write; replays `local-account-allowance-v1` receipts and writes `-v2` |
 | `src/db/queries.ts` | Finance lock, the shared A/P/U/H expressions for totals and rule sums, windows, the trusted latest-policy read, lane eligibility, and the exact unresolved-incident predicate |
 | `src/budgets.ts` | Pure rule, snapshot and continuity logic; `deriveTotals` is a test-only specification of the SQL totals |
 | `src/money.ts` | Exact decimal and micro-USD arithmetic |
@@ -53,7 +53,6 @@ Starting symbols: `financeTransaction`, `openIn`, `authorizeDispatch`, `observeA
 - **Retired paths kept for compatibility.** Live-permission mission spending (`live_permission_*` columns, migration 0015) and story-scope policy are refused for new work and kept only while stored operations depend on them; both are eligible for safe retirement under [historical compatibility](REQUIREMENTS.md#invariants).
 - **Attempt listing bound.** `listAttempts` (`src/db/queries.ts`) reads at most 1,000 attempts, relying on `max_physical_dispatches`; an inconsistent stored inventory beyond that would be read short. A lead for corruption hardening (USG-SIMP-01 review M01).
 - **Expense read.** The only caller is Story Play's local `development-poc` inspection, under the `play prepare` grant profile; the shipped `game_runtime` role is not qualified for it.
-- **Administration lane binding (High, with Admin; source-derived, not native-reproduced).** `setAccountAllowance()` in `src/account-administration.ts` calls `pickAdministrativeLane()` again for a new publication instead of using the lane the operator read, so a live lane provisioned after a scripted read can receive the change. With an ambiguous lane set, `readUsageSnapshot()` reports zero totals and missing policies instead of `unavailable`. Both are recorded in [Admin limits](../../domain/admin/README.md#limits).
 - **Administration.** The allowance login cannot insert `usage_admin_action.attempt_id` or `incident_id`, so it cannot acknowledge or reconcile. With no free Admin connection for 2 s a write is reported unconfirmed although nothing was sent; resending is safe. Holding the allowance login's password still allows inserting any policy row, so it is for a trusted local host only.
 - **Tests.** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10. A finance-lock expiry test depends on a 600 ms sleep and can flake on WSL2. Five Story Play `usage-binding` unit fixtures fail because their fake transaction lacks `selectDistinctOn` (open since the 2026-12-09 checkpoint). Story Play unit fakes answer Usage's private SQL by its text, so they must follow any change to it.
 

@@ -16,11 +16,19 @@ import {
   type AdministrationGrant,
   type SetAccountAllowanceRequest,
 } from '../../src/account-administration.js';
-import { executeAdminCommand } from '../../src/admin.js';
+import {
+  executeAdminCommand,
+  publishPolicyInTransaction,
+} from '../../src/admin.js';
+import { latestPolicy, sampleNow } from '../../src/db/queries.js';
 import { authorizeDispatch } from '../../src/dispatch.js';
 import { openOperation, reserveAttempt } from '../../src/operations.js';
-import type { ScopeRevision } from '../../src/schemas.js';
-import { observeAttempt } from '../../src/settlement.js';
+import {
+  adminCommandSchema,
+  canonicalDigest,
+  type ScopeRevision,
+} from '../../src/schemas.js';
+import { observeAttempt, runTransaction } from '../../src/settlement.js';
 import {
   ALLOWANCE_ROLE,
   createAllowanceRole,
@@ -33,6 +41,7 @@ import {
   createAuthority,
   createAuthoritySchema,
   evidenceSource,
+  LIFETIME,
   observationFor,
   OPERATOR_ID,
   operatorAuthority,
@@ -70,6 +79,8 @@ let allowance: Database;
 let rt: Database['db'];
 let op: Database['db'];
 let w: World;
+/** The lane administration selects: the scripted lane until a live one exists. */
+let selectedLane: string;
 const authority = createAuthority();
 let attempt: { id: string; inputs: AttemptInputs };
 
@@ -118,34 +129,53 @@ const asMigrator = <T = Record<string, unknown>>(
   );
 const superuserUrl = () => urlFor(p.admin, 'postgres', p.admin.password, p.db);
 
-async function policy(kind: 'platform' | 'account', key: string) {
+/** Latest revision of one scope in one lane; revision '0' when none exists. */
+async function policy(
+  kind: 'platform' | 'account',
+  key: string,
+  laneId = selectedLane,
+) {
   const [row] = await asMigrator<{
     revision: string;
     digest: string;
     rules: unknown;
   }>(
     `SELECT revision::text, digest, rules FROM usage_policy_revision
-      WHERE scope_kind = $1 AND scope_key = $2
+      WHERE lane_id = $3 AND scope_kind = $1 AND scope_key = $2
       ORDER BY usage_policy_revision.revision DESC LIMIT 1`,
-    [kind, key],
+    [kind, key, laneId],
   );
-  return row!;
+  return row ?? { revision: '0', digest: '', rules: [] };
 }
 
 async function command(
   limitMicrousd: string,
+  laneId = selectedLane,
 ): Promise<SetAccountAllowanceRequest> {
   return {
     actorId: ACTOR,
     targetUserId: TARGET,
     accountId: w.accountId,
     commandId: randomUUID(),
-    expectedRevision: (await policy('account', w.accountId)).revision,
+    expectedRevision: (await policy('account', w.accountId, laneId)).revision,
     limitMicrousd,
     reason: 'native fixture',
     auditId: randomUUID(),
+    laneId,
   };
 }
+
+/** Every financial fact an allowance change must leave alone, as stored. */
+const untouched = () =>
+  asMigrator(
+    `SELECT (SELECT json_agg(l ORDER BY l.id) FROM usage_lane l) AS lanes,
+            (SELECT json_agg(a ORDER BY a.id) FROM usage_account a) AS accounts,
+            (SELECT json_agg(o ORDER BY o.id) FROM usage_operation o) AS operations,
+            (SELECT json_agg(t ORDER BY t.id) FROM usage_attempt t) AS attempts,
+            (SELECT json_agg(b ORDER BY b.id) FROM usage_observation b) AS observations,
+            (SELECT json_agg(p ORDER BY p.lane_id, p.revision)
+               FROM usage_policy_revision p WHERE p.scope_kind = 'platform') AS platform`,
+  );
 
 async function ledger() {
   const [row] = await asMigrator<{ policies: number; actions: number }>(
@@ -201,6 +231,7 @@ before(async () => {
     platformLifetime: '500000000',
     accountLifetime: '50000000',
   });
+  selectedLane = w.laneId;
 
   // One committed, unsettled attempt exists before any allowance change.
   const admission = admissionFor(w, 'first', '500000');
@@ -368,7 +399,7 @@ test('N02 a cap below liabilities publishes; settlement continues, new spend sto
     lane_id: w.laneId,
     attempt_id: null,
     incident_id: null,
-    source: 'local-account-allowance-v1',
+    source: 'local-account-allowance-v2',
   });
   const published = (await policy('account', w.accountId)).rules as Array<{
     key: string;
@@ -398,6 +429,7 @@ test('N02 a cap below liabilities publishes; settlement continues, new spend sto
   assert.ok(view.accountPolicy.status === 'effective');
   assert.equal(view.accountPolicy.rules.at(-1)!.remainingMicrousd, '-500000');
   assert.equal(view.transport, 'scripted');
+  assert.equal(view.laneId, w.laneId);
 
   const blocked = await openOperation(
     rt,
@@ -633,12 +665,237 @@ test('N02 lost COMMIT acknowledgment, then the same command again', async () => 
   }
 });
 
+test('ADM-02 a historical v1 receipt replays unchanged; a request without a lane cannot publish', async () => {
+  // Write a v1 receipt exactly as the v1 publication did: same login, same publication
+  // path, the v1 digests and evidence source.
+  const { laneId, auditId, ...intent } = await command('900');
+  assert.equal(laneId, w.laneId);
+  const requestDigest = canonicalDigest({ version: 1, ...intent });
+  const designationId = randomUUID();
+  const evidence = {
+    requestDigest,
+    designationId,
+    auditId,
+    environment: ENVIRONMENT,
+  };
+  const written = await runTransaction(allowance.db, async (tx) => {
+    const latest = await latestPolicy(tx, w.laneId, {
+      kind: 'account',
+      key: w.accountId,
+    });
+    const rules = [
+      ...(latest!.rules as Array<{ key: string }>).filter(
+        (rule) => rule.key !== 'sponsored-lifetime',
+      ),
+      LIFETIME('sponsored-lifetime', '900'),
+    ];
+    const v1 = adminCommandSchema.parse({
+      kind: 'publish_policy',
+      commandId: intent.commandId,
+      operatorId: ACTOR,
+      reason: intent.reason,
+      evidenceDigest: canonicalDigest({ version: 1, ...evidence }),
+      laneId: w.laneId,
+      scopeKind: 'account',
+      scopeKey: w.accountId,
+      expectedRevision: intent.expectedRevision,
+      rules,
+    });
+    assert.ok(v1.kind === 'publish_policy');
+    const revision = await publishPolicyInTransaction(tx, {
+      command: v1,
+      latest,
+      accountId: w.accountId,
+      resolutionEvidence: { source: 'local-account-allowance-v1', ...evidence },
+      now: await sampleNow(tx),
+    });
+    return { status: 'applied' as const, revision: revision.toString() };
+  });
+  assert.equal(written.status, 'applied', JSON.stringify(written));
+  const stored = () =>
+    asMigrator(`SELECT * FROM usage_admin_action WHERE id = $1`, [
+      intent.commandId,
+    ]);
+  const history = await stored();
+  const before = await ledger();
+
+  const legacy = { ...intent, auditId: randomUUID() };
+  const replayed = await administration().setAccountAllowance(legacy);
+  assert.equal(replayed.status, 'sameCommand', JSON.stringify(replayed));
+  // A lane-bound (v2) request cannot replay the v1 receipt.
+  assert.deepEqual(
+    await administration().setAccountAllowance({ ...legacy, laneId: w.laneId }),
+    { status: 'conflict' },
+  );
+  assert.deepEqual(
+    await administration(
+      grants(new Date(Date.now() - 1000).toISOString()),
+    ).setAccountAllowance(legacy),
+    { status: 'denied', reason: 'not_authorized' },
+  );
+  // An unused command without a lane is refused before anything is written.
+  assert.deepEqual(
+    await administration().setAccountAllowance({
+      ...legacy,
+      commandId: randomUUID(),
+      expectedRevision: (await policy('account', w.accountId)).revision,
+    }),
+    { status: 'denied', reason: 'lane_binding_required' },
+  );
+  assert.deepEqual(await ledger(), before);
+  assert.deepEqual(await stored(), history);
+});
+
+test('ADM-02 a change binds the lane that was read; a live lane appearing refuses the old command', async () => {
+  // Read the scripted policy and commit one scripted change to replay later.
+  const scriptedDone = await command('1000');
+  assert.equal(
+    (await administration().setAccountAllowance(scriptedDone)).status,
+    'applied',
+  );
+  const view = await administration().readAccountUsage({
+    actorId: ACTOR,
+    targetUserId: TARGET,
+  });
+  assert.ok(view.status === 'account', JSON.stringify(view));
+  assert.equal(view.laneId, w.laneId);
+  assert.equal(view.transport, 'scripted');
+  const stale = await command('1100');
+  const scriptedRevision = stale.expectedRevision;
+
+  // The protected operator path provisions a live lane with its own account policy at
+  // the same revision number.
+  const liveLane = randomUUID();
+  const run = async (body: Record<string, unknown>) => {
+    const result = await executeAdminCommand(op, operatorAuthority, {
+      operatorId: OPERATOR_ID,
+      reason: 'fixture',
+      evidenceDigest: sha(randomUUID()),
+      commandId: randomUUID(),
+      ...body,
+    });
+    assert.equal(result.status, 'applied', JSON.stringify(result));
+  };
+  await run({
+    kind: 'create_lane',
+    commandId: liveLane,
+    issuer: 'live-issuer',
+    billingNamespace: 'live-namespace',
+    transport: 'live',
+  });
+  // An open live envelope before any live account policy: its expenditure is still known.
+  await asMigrator(
+    `INSERT INTO usage_operation
+       SELECT (jsonb_populate_record(o, jsonb_build_object(
+                 'id', gen_random_uuid(), 'task_id', 'live-open',
+                 'lane_id', '${liveLane}'))).*
+         FROM usage_operation o WHERE o.task_id = 'first'`,
+  );
+  const unpoliced = await administration().readAccountUsage({
+    actorId: ACTOR,
+    targetUserId: TARGET,
+  });
+  assert.ok(unpoliced.status === 'account', JSON.stringify(unpoliced));
+  assert.equal(unpoliced.laneId, liveLane);
+  assert.deepEqual(unpoliced.accountPolicy, { status: 'missing' });
+  assert.deepEqual(unpoliced.allowance, { status: 'missing' });
+  assert.deepEqual(unpoliced.lifetimeUsage, {
+    settledMicrousd: '0',
+    heldMicrousd: '500000',
+  });
+  for (let revision = 0n; revision < BigInt(scriptedRevision); revision += 1n) {
+    await run({
+      kind: 'publish_policy',
+      laneId: liveLane,
+      scopeKind: 'account',
+      scopeKey: w.accountId,
+      expectedRevision: revision.toString(),
+      rules: [LIFETIME('a-life', '50000000')],
+    });
+  }
+  assert.equal(
+    (await policy('account', w.accountId, liveLane)).revision,
+    scriptedRevision,
+  );
+  selectedLane = liveLane;
+
+  // The old scripted command is refused, and nothing is written in either lane.
+  const facts = await untouched();
+  const scriptedPolicy = await policy('account', w.accountId, w.laneId);
+  const livePolicy = await policy('account', w.accountId, liveLane);
+  const before = await ledger();
+  assert.deepEqual(await administration().setAccountAllowance(stale), {
+    status: 'denied',
+    reason: 'lane_mismatch',
+  });
+  assert.deepEqual(await ledger(), before);
+
+  // A committed scripted command still replays; the same ID with another lane conflicts.
+  const replayed = await administration().setAccountAllowance(scriptedDone);
+  assert.equal(replayed.status, 'sameCommand', JSON.stringify(replayed));
+  assert.deepEqual(
+    await administration().setAccountAllowance({
+      ...scriptedDone,
+      laneId: liveLane,
+    }),
+    { status: 'conflict' },
+  );
+  assert.deepEqual(await ledger(), before);
+
+  // A fresh read names the live lane; a change bound to it moves only its account policy.
+  const fresh = await administration().readAccountUsage({
+    actorId: ACTOR,
+    targetUserId: TARGET,
+  });
+  assert.ok(fresh.status === 'account', JSON.stringify(fresh));
+  assert.equal(fresh.laneId, liveLane);
+  assert.equal(fresh.transport, 'live');
+  assert.deepEqual(fresh.lifetimeUsage, unpoliced.lifetimeUsage);
+  const live = await command('1200');
+  assert.equal(
+    (await administration().setAccountAllowance(live)).status,
+    'applied',
+  );
+  assert.deepEqual(
+    await policy('account', w.accountId, w.laneId),
+    scriptedPolicy,
+  );
+  assert.equal(
+    (await policy('account', w.accountId, liveLane)).revision,
+    String(BigInt(livePolicy.revision) + 1n),
+  );
+  assert.deepEqual(await untouched(), facts);
+  const [receipt] = await asMigrator(
+    `SELECT lane_id, resolution_evidence->>'source' AS source
+       FROM usage_admin_action WHERE id = $1`,
+    [live.commandId],
+  );
+  assert.deepEqual(receipt, {
+    lane_id: liveLane,
+    source: 'local-account-allowance-v2',
+  });
+
+  // After a later revision the committed live command replays with no new effect.
+  assert.equal(
+    (await administration().setAccountAllowance(await command('1300'))).status,
+    'applied',
+  );
+  const settled = await ledger();
+  const again = await administration().setAccountAllowance({
+    ...live,
+    auditId: randomUUID(),
+  });
+  assert.equal(again.status, 'sameCommand', JSON.stringify(again));
+  assert.deepEqual(await ledger(), settled);
+});
+
 test('N02/N03 payer states, aggregates beyond bigint, untrusted stored policy', async () => {
   // Two open envelopes at the largest cap: the account's held total exceeds bigint.
   await asMigrator(
     `INSERT INTO usage_operation
        SELECT (jsonb_populate_record(o, jsonb_build_object(
                  'id', gen_random_uuid(), 'task_id', 'huge-' || n,
+                 'lane_id', '${selectedLane}',
                  'cap_microusd', '${MAX}'))).*
          FROM usage_operation o, generate_series(1, 2) n
         WHERE o.task_id = 'first'`,
@@ -660,14 +917,50 @@ test('N02/N03 payer states, aggregates beyond bigint, untrusted stored policy', 
        SELECT lane_id, scope_kind, scope_key, revision + 1, rules, repeat('0', 64),
               actor_id, evidence_digest, created_at
          FROM usage_policy_revision
-        WHERE scope_kind = 'account' AND scope_key = $1 AND revision = $2`,
-    [w.accountId, latest.revision],
+        WHERE lane_id = $3 AND scope_kind = 'account' AND scope_key = $1
+          AND revision = $2`,
+    [w.accountId, latest.revision, selectedLane],
   );
   assert.deepEqual(await read(), { status: 'unavailable' });
   assert.deepEqual(await administration().setAccountAllowance(request), {
     status: 'denied',
     reason: 'policy_integrity',
   });
+
+  // Two live lanes: no lane is administered, so no money is shown and nothing is written.
+  // The operator path refuses a second lane per transport, so the row is forged here.
+  const forgedLane = randomUUID();
+  await withClient(superuserUrl(), (c) =>
+    c.query(
+      `INSERT INTO usage_lane
+         SELECT (jsonb_populate_record(l, jsonb_build_object(
+                   'id', $1::text, 'issuer', 'forged-issuer'))).*
+           FROM usage_lane l WHERE l.id = $2`,
+      [forgedLane, selectedLane],
+    ),
+  );
+  const beforeAmbiguous = await ledger();
+  const ambiguous = await read();
+  assert.ok(
+    ambiguous.status === 'accountWithoutLane',
+    JSON.stringify(ambiguous),
+  );
+  assert.deepEqual(ambiguous, {
+    status: 'accountWithoutLane',
+    accountId: w.accountId,
+    enabled: true,
+    accountRevision: huge.accountRevision,
+    observedAt: ambiguous.observedAt,
+    administrativeContext: { status: 'ambiguous' },
+  });
+  assert.deepEqual(
+    await administration().setAccountAllowance(await command('850')),
+    { status: 'denied', reason: 'lane_ambiguous' },
+  );
+  assert.deepEqual(await ledger(), beforeAmbiguous);
+  await withClient(superuserUrl(), (c) =>
+    c.query(`DELETE FROM usage_lane WHERE id = $1`, [forgedLane]),
+  );
 
   // A second payer row for the same user, disabled, is still ambiguous.
   const duplicate = await executeAdminCommand(op, operatorAuthority, {
