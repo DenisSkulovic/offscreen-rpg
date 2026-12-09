@@ -3,7 +3,7 @@
 **State: DONE AT SOURCE SCOPE (Step 2 of RH08-05; RH08-05 overall is not complete).** Independent built-result review ACCEPT of candidate `3e75ab6c2`; squash-joined to `main` on the owner's authorization of 2026-12-09 (landed SHA below). Compact direct Change under the existing RH-MDL / RH08-05 ownership. Step 1 is accepted, joined (`d265810aa`) and closed; it is not reopened here.
 **Kind:** implementation (retirement of superseded executable code).
 **Baseline:** `origin/main` `e774388f8`. Branch `change/RH08-05-retire-open-proposal-lane`, worktree `../offscreen-rpg-rh08-05-s2`.
-**Integration target:** `main`, standalone squash. **Landed SHA:** recorded below after the join.
+**Integration target:** `main`, standalone squash. **Landed SHA:** `3dbe7017c2489bf537ebf532ed404ae49cffc2f2` (candidate `3e75ab6c2`, branch head `ead844bda`; the squash tree equals the branch tree). Footprint of the join against the prior `main`: 19 files, +238 / −703 lines.
 
 ## Outcome
 
