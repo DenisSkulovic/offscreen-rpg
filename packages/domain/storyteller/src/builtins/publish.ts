@@ -15,13 +15,10 @@ import {
   profileContentSchema,
   type ProfileContent,
 } from '../profiles/schemas.js';
-import {
-  persistPreparedSkill,
-  type PreparedSkill,
-  type SkillRefusal,
-} from '../skills/publish.js';
+import { persistPreparedSkill } from '../skills/persist.js';
+import type { PreparedSkill, SkillRefusal } from '../skills/publish.js';
 import { builtinReleaseDigest, builtinRootId } from './digest.js';
-import type { BuiltinManifest } from './manifest.js';
+import { builtinManifestSchema, type BuiltinManifest } from './manifest.js';
 import {
   transactionFailure,
   withSqlstate,
@@ -36,6 +33,7 @@ export interface PreparedBuiltinProfile {
 
 export type PublishBuiltinRefusalCode =
   | SkillRefusal
+  | 'invalid-manifest'
   | 'invalid-content'
   | 'body-mismatch'
   | 'skill-mismatch'
@@ -100,70 +98,27 @@ function correspondenceRefusal(
   return undefined;
 }
 
-export async function readRelease(
-  db: Db,
-  key: string,
-  sourceSequence: number,
-): Promise<
-  | {
-      profileId: string;
-      revisionId: string;
-      manifestDigest: string;
-    }
-  | undefined
-> {
-  const [row] = await db
-    .select({
-      profileId: storytellerBuiltinRelease.profileId,
-      revisionId: storytellerBuiltinRelease.revisionId,
-      manifestDigest: storytellerBuiltinRelease.manifestDigest,
-    })
-    .from(storytellerBuiltinRelease)
-    .innerJoin(
-      storytellerProfile,
-      eq(storytellerBuiltinRelease.profileId, storytellerProfile.id),
-    )
-    .where(
-      and(
-        eq(storytellerProfile.builtinKey, key),
-        eq(storytellerBuiltinRelease.sourceSequence, sourceSequence),
-      ),
-    );
-  return row;
-}
-
 export async function publishBuiltinProfile(
   db: Db,
   context: { operator: string; sourceRef: string | null },
   prepared: PreparedBuiltinProfile,
 ): Promise<PublishBuiltinResult> {
-  const { manifest, body, skills } = prepared;
-  const refusal = correspondenceRefusal(prepared);
+  // The ordinary manifest schema (at least one skill, unique names, bounds),
+  // so release identity and persistence use only a valid manifest.
+  const parsedManifest = builtinManifestSchema.safeParse(prepared.manifest);
+  if (!parsedManifest.success) {
+    return { status: 'refused', code: 'invalid-manifest' };
+  }
+  const manifest = parsedManifest.data;
+  const { body, skills } = prepared;
+  const refusal = correspondenceRefusal({ manifest, body, skills });
   if (refusal) {
     return { status: 'refused', code: refusal };
   }
 
-  // Each skill version commits in its own transaction before the profile's.
-  const skillIdsByName = new Map<string, string>();
-  for (const skill of skills) {
-    let outcome;
-    try {
-      outcome = await persistPreparedSkill(db, skill);
-    } catch (error) {
-      return {
-        status: 'not-published',
-        failure: withSqlstate(
-          { operation: 'skill', skill: skill.name } as const,
-          error,
-        ),
-      };
-    }
-    if (outcome.status === 'refused') {
-      return outcome.path === undefined
-        ? { status: 'refused', code: outcome.code }
-        : { status: 'refused', code: outcome.code, path: outcome.path };
-    }
-    skillIdsByName.set(outcome.name, outcome.skillVersionId);
+  const stored = await persistSkills(db, skills);
+  if (!(stored instanceof Map)) {
+    return stored;
   }
 
   // The same content contract as a custom save, before any profile write.
@@ -172,9 +127,7 @@ export async function publishBuiltinProfile(
     description: manifest.description,
     body,
     presentation: {},
-    skillVersionIds: manifest.skills.map((entry) =>
-      skillIdsByName.get(entry.name),
-    ),
+    skillVersionIds: manifest.skills.map((entry) => stored.get(entry.name)),
     creativeDefaults: manifest.creativeDefaults,
   });
   if (!parsed.success) {
@@ -196,6 +149,38 @@ export async function publishBuiltinProfile(
       failure: { operation: 'profile', ...failure },
     };
   }
+}
+
+/**
+ * Each skill version commits in its own transaction before the profile's.
+ * The skill version ids by name, or the outcome that ends the publication.
+ */
+async function persistSkills(
+  db: Db,
+  skills: PreparedSkill[],
+): Promise<Map<string, string> | PublishBuiltinResult> {
+  const ids = new Map<string, string>();
+  for (const skill of skills) {
+    let outcome;
+    try {
+      outcome = await persistPreparedSkill(db, skill);
+    } catch (error) {
+      return {
+        status: 'not-published',
+        failure: withSqlstate(
+          { operation: 'skill', skill: skill.name } as const,
+          error,
+        ),
+      };
+    }
+    if (outcome.status === 'refused') {
+      return outcome.path === undefined
+        ? { status: 'refused', code: outcome.code }
+        : { status: 'refused', code: outcome.code, path: outcome.path };
+    }
+    ids.set(outcome.name, outcome.skillVersionId);
+  }
+  return ids;
 }
 
 async function publishInTransaction(

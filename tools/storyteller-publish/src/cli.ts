@@ -6,7 +6,7 @@ import {
 } from '@offscreen/storyteller';
 import { validateReleaseTree } from './validate-release-tree.js';
 import { ReleaseValidationError } from './read-bounded.js';
-import { availabilityOutcome, publishProfile } from './outcome.js';
+import { availabilityOutcome, publishAll, unexpected } from './outcome.js';
 
 const COMMANDS = ['check', 'publish', 'archive', 'restore'] as const;
 type Command = (typeof COMMANDS)[number];
@@ -98,25 +98,21 @@ async function runPublish(
     return 1;
   }
 
-  const database = createDatabase(readDatabaseConfig(process.env), () => {});
-  let exitCode = 0;
+  const database = openDatabase();
+  if (!database) {
+    return 1;
+  }
   try {
-    // One profile's failure never hides the others.
-    for (const profile of validated.profiles) {
-      const outcome = await publishProfile(
-        database.db,
-        { operator, sourceRef },
-        profile,
-      );
-      console.log(outcome.line);
-      if (!outcome.ok) {
-        exitCode = 1;
-      }
-    }
+    const ok = await publishAll(
+      database.db,
+      { operator, sourceRef },
+      validated.profiles,
+      (outcome) => console.log(outcome.line),
+    );
+    return ok ? 0 : 1;
   } finally {
     await database.close();
   }
-  return exitCode;
 }
 
 /** Archive or restore one built-in; an uncertain outcome is reported, never replayed. */
@@ -125,7 +121,10 @@ async function runAvailability(
   operator: string,
   archived: boolean,
 ): Promise<number> {
-  const database = createDatabase(readDatabaseConfig(process.env), () => {});
+  const database = openDatabase();
+  if (!database) {
+    return 1;
+  }
   try {
     const result = await setBuiltinAvailability(database.db, key, archived);
     const outcome = availabilityOutcome(key, operator, result);
@@ -134,6 +133,18 @@ async function runAvailability(
   } finally {
     await database.close();
   }
+}
+
+/** The database, or undefined after printing which settings are invalid (names only, no values). */
+function openDatabase() {
+  let config;
+  try {
+    config = readDatabaseConfig(process.env);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return undefined;
+  }
+  return createDatabase(config, () => {});
 }
 
 async function run(
@@ -154,13 +165,21 @@ async function run(
 }
 
 async function main() {
+  let args;
   try {
-    const { command, target, operator, sourceRef } = parseArgs(
-      process.argv.slice(2),
-    );
+    args = parseArgs(process.argv.slice(2));
+  } catch (error) {
+    // Usage and argument errors are this command's own text.
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+    return;
+  }
+  const { command, target, operator, sourceRef } = args;
+  try {
     process.exitCode = await run(command, target, operator, sourceRef);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    // Database-bearing paths: never the message, which can carry query parameters.
+    console.error(unexpected(command, error).line);
     process.exitCode = 1;
   }
 }

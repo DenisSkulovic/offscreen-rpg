@@ -2,6 +2,7 @@ import type { Db } from '@offscreen/db';
 import {
   publishBuiltinProfile,
   readRelease,
+  sqlstateOf,
   type PublishFailure,
   type SetBuiltinAvailabilityResult,
 } from '@offscreen/storyteller';
@@ -27,6 +28,36 @@ const failureFields = (failure: PublishFailure): Fields =>
         sqlstate: failure.sqlstate,
       };
 
+/**
+ * An exception outside the publication contract. Its outcome is not
+ * established, so it is neither nonpublication nor success, and only its
+ * SQLSTATE is printed: a database error message can carry query parameters.
+ */
+export const unexpected = (key: string, error: unknown): Outcome => ({
+  line: `${key} unexpected-error${fields({ sqlstate: sqlstateOf(error) })}`,
+  ok: false,
+});
+
+/**
+ * Publish every profile in order, reporting each outcome as it settles; one
+ * profile's failure never stops the others. True when every profile settled.
+ */
+export async function publishAll(
+  db: Db,
+  context: { operator: string; sourceRef: string | null },
+  profiles: ValidatedProfile[],
+  report: (outcome: Outcome) => void,
+  steps = publicationSteps,
+): Promise<boolean> {
+  let ok = true;
+  for (const profile of profiles) {
+    const outcome = await publishProfile(db, context, profile, steps);
+    report(outcome);
+    ok &&= outcome.ok;
+  }
+  return ok;
+}
+
 /** The steps a publication uses; tests replace them to reach the recovery path. */
 export const publicationSteps = { publishBuiltinProfile, readRelease };
 
@@ -42,7 +73,12 @@ export async function publishProfile(
   steps = publicationSteps,
 ): Promise<Outcome> {
   const key = profile.manifest.key;
-  const outcome = await steps.publishBuiltinProfile(db, context, profile);
+  let outcome;
+  try {
+    outcome = await steps.publishBuiltinProfile(db, context, profile);
+  } catch (error) {
+    return unexpected(key, error);
+  }
   switch (outcome.status) {
     case 'published':
     case 'replayed':

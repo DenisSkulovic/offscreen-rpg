@@ -26,7 +26,11 @@ import {
 } from '../src/read-bounded.js';
 import { validateReleaseTree } from '../src/validate-release-tree.js';
 import type { publicationSteps } from '../src/outcome.js';
-import { availabilityOutcome, publishProfile } from '../src/outcome.js';
+import {
+  availabilityOutcome,
+  publishAll,
+  publishProfile,
+} from '../src/outcome.js';
 import type { Db } from '@offscreen/db';
 
 const testDir = dirname(fileURLToPath(import.meta.url));
@@ -598,4 +602,40 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
     })),
     { line: 'novelist refused:body-mismatch', ok: false },
   );
+});
+
+test('an unexpected publication error prints no message, fails the run and does not stop later profiles', async () => {
+  const validated = await validateReleaseTree(contentRoot);
+  assert.ok(validated.ok);
+  const secret = 'SENTINEL-SECRET-postgres://admin:hunter2@db';
+  const lines: string[] = [];
+  const ok = await publishAll(
+    {} as Db,
+    { operator: 'ops', sourceRef: null },
+    validated.profiles.slice(0, 2),
+    (outcome) => lines.push(outcome.line),
+    {
+      publishBuiltinProfile: async (_db, _context, profile) => {
+        if (profile.manifest.key === validated.profiles[0]!.manifest.key) {
+          throw new Error(`Failed query: insert ... params: ${secret}`, {
+            cause: Object.assign(new Error(secret), { code: '23505' }),
+          });
+        }
+        return {
+          status: 'published',
+          profileId: 'p',
+          revisionId: 'r',
+          sourceSequence: profile.manifest.sourceSequence,
+          manifestDigest: 'd',
+        };
+      },
+      readRelease: async () => assert.fail('no readback'),
+    },
+  );
+  assert.equal(ok, false);
+  assert.deepEqual(lines, [
+    `${validated.profiles[0]!.manifest.key} unexpected-error sqlstate=23505`,
+    `${validated.profiles[1]!.manifest.key} published`,
+  ]);
+  assert.doesNotMatch(lines.join('\n'), /SENTINEL|hunter2/);
 });

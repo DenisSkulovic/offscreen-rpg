@@ -1,5 +1,6 @@
 // STO-Q1 and STO-Q2 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { eq, sql } from 'drizzle-orm';
@@ -40,10 +41,9 @@ import {
   storytellerProfileRevisionSkill,
   skillVersion,
 } from '../../src/db/tables.js';
-import {
-  persistPreparedSkill,
-  prepareSkill,
-} from '../../src/skills/publish.js';
+import { persistPreparedSkill } from '../../src/skills/persist.js';
+import { prepareSkill } from '../../src/skills/publish.js';
+import { canonicalDigest } from '../../src/canonical.js';
 import { loadBuiltinContent, release } from '../fixtures/builtin-content.js';
 import {
   loseCommitAcknowledgement,
@@ -1614,6 +1614,26 @@ test('publication integrity: a body or skill set that does not match the manifes
       { ...novelist, skills: [altered, ...others] },
       'skill-mismatch',
     ],
+    [
+      'empty skill set',
+      {
+        ...novelist,
+        manifest: { ...novelist.manifest, skills: [] },
+        skills: [],
+      },
+      'invalid-manifest',
+    ],
+    [
+      'duplicate manifest skill name',
+      {
+        ...novelist,
+        manifest: {
+          ...novelist.manifest,
+          skills: [novelist.manifest.skills[0]!, ...novelist.manifest.skills],
+        },
+      },
+      'invalid-manifest',
+    ],
   ];
   for (const [label, prepared, code] of cases) {
     assert.deepEqual(
@@ -1636,8 +1656,33 @@ test('skill integrity: a wrong tree digest or bytes that are not the tree are re
     'tidy',
   );
   const refused = { status: 'refused', code: 'integrity-mismatch' };
+  const extraBlob = (content: string) => ({
+    hash: createHash('sha256').update(content, 'utf8').digest('hex'),
+    content,
+    size: Buffer.byteLength(content, 'utf8'),
+    createdAt: new Date(),
+  });
+  // A declared size that is not the UTF-8 length, consistent everywhere else.
+  const [path, entry] = Object.entries(skill.tree.entries)[0]!;
+  const resizedTree = {
+    ...skill.tree,
+    entries: {
+      ...skill.tree.entries,
+      [path]: { ...entry, size: entry.size + 1 },
+    },
+  };
   for (const bad of [
     { ...skill, digest: '0'.repeat(64) },
+    { ...skill, blobs: [...skill.blobs, skill.blobs[0]!] },
+    { ...skill, blobs: [...skill.blobs, extraBlob('# Unreferenced\n')] },
+    {
+      ...skill,
+      tree: resizedTree,
+      digest: canonicalDigest(resizedTree),
+      blobs: skill.blobs.map((blob) =>
+        blob.hash === entry.blobHash ? { ...blob, size: entry.size + 1 } : blob,
+      ),
+    },
     { ...skill, blobs: skill.blobs.slice(1) },
     {
       ...skill,
@@ -1678,10 +1723,13 @@ test('skill integrity: a corrupted stored blob reused by a different new tree re
     'beta',
   );
   assert.equal(beta.tree.entries['references/shared.md']!.blobHash, blobHash);
+  const counts = await rowCounts();
   assert.deepEqual(await persistPreparedSkill(db, beta), {
     status: 'refused',
     code: 'integrity-mismatch',
   });
+  // beta's own new blob (its SKILL.md) is rolled back with the refusal.
+  assert.deepEqual(await rowCounts(), counts);
   const versions = await db
     .select()
     .from(skillVersion)

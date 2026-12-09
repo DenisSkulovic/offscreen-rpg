@@ -20,7 +20,10 @@ type SkillBlobReader = {
   getMany(hashes: string[]): Promise<Map<string, StorageBlobEntry>>;
 };
 
-/** Confirms a stored tree and its content-addressed blobs match `expectedDigest`. */
+/**
+ * Confirms a tree has `expectedDigest` and every entry's blob is present with
+ * the entry's hash and UTF-8 byte length.
+ */
 export async function verifySkillTreeBlobs(
   store: SkillBlobReader,
   storedTree: SkillVersionTree,
@@ -40,7 +43,11 @@ export async function verifySkillTreeBlobs(
   const blobs = await store.getMany(hashes);
   for (const entry of Object.values(storedTree.entries)) {
     const blob = blobs.get(entry.blobHash);
-    if (blob?.hash !== entry.blobHash || blob.size !== entry.size) {
+    if (
+      blob?.hash !== entry.blobHash ||
+      blob.size !== entry.size ||
+      Buffer.byteLength(blob.content, 'utf8') !== entry.size
+    ) {
       return false;
     }
     const actual = createHash('sha256')
