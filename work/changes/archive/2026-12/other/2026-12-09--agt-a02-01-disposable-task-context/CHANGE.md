@@ -1,9 +1,9 @@
 # AGT-A02-01 | Disposable task context
 
-**State: CANDIDATE, built-result review pending.** Compact direct Change. Not joined. Not qualified.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. [Built-result review 01](REVIEW-01.md): ACCEPT, candidate `76c0dc1a5`. Squash-joined to `main`. Not qualified or deployed.
 **Kind:** implementation that removes retired machinery.
-**Authority:** owner-ratified A02 (2026-12-09), recorded in [Agents requirements](../../../../packages/ai/agents/REQUIREMENTS.md#required-behavior) (Working context) and [agent-core](../../../../docs/technical/platform/agent-core.md). Coordinator commission "Agents | Implement A02: disposable task context".
-**Integration target:** `main`, by squash after independent acceptance.
+**Authority:** owner-ratified A02 (2026-12-09), recorded in [Agents requirements](../../../../../../packages/ai/agents/REQUIREMENTS.md#required-behavior) (Working context) and [agent-core](../../../../../../docs/technical/platform/agent-core.md). Coordinator commission "Agents | Implement A02: disposable task context".
+**Integration target:** `main`, squash join.
 
 ## Baseline
 
@@ -98,6 +98,10 @@ Generic previous-task history is removed.
 
 ## Remaining
 
-- Independent built-result review, then the join.
-- A01 is not started.
-- The two pre-existing failures above belong to their owners.
+- **Deployment obligation:**
+  - Activating this code needs a new `WORKER_BUILD_ID`.
+  - Running attempts stay pinned to the old build until they drain.
+  - Source integration does not authorize deployment.
+- **Review M01, nonblocking local cleanup:** restore plain array copies of `overview` and `hostProcedures` before serialization in `assemble-model-context.ts`.
+- **A01:** not started.
+- **Pre-existing failures:** the two above belong to their owners.
