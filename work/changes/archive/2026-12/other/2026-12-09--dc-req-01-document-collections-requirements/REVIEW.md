@@ -94,3 +94,31 @@ Reviewer: ChatGPT (independent). Reviewed candidate: `5e73f155ecfccb411082c1dfa4
 > No source, schema, tests, configuration or quality-control changes. No expensive qualification. Do not join before focused confirmation.
 >
 > Return the corrected candidate SHA, concise correction receipt and any remaining material contradiction.
+
+## Focused confirmation — ACCEPT
+
+Reviewer: ChatGPT (independent). Accepted candidate: `645ec1fa80982db8d98c6b38e901f3784072ba96`. Observed main: `d332844823a96e523e76d755a2adc92ea528e52a`. Persisted unchanged below; both closure corrections are applied in the package README before the join.
+
+> # DC-REQ-01 | Focused confirmation — ACCEPT
+>
+> Accepted candidate: 645ec1fa80982db8d98c6b38e901f3784072ba96.
+> Inspected main: d332844823a96e523e76d755a2adc92ea528e52a.
+>
+> H01–H03 are resolved. M01–M03 are substantially resolved. The candidate is accepted for documentation scope, subject to the following minor closure corrections. No further review iteration is required.
+>
+> 1. Reconcile the authorization invariant with the required behavior:
+>    - Public access grants current-head reading and eligible authenticated adoption/copy, not source mutation.
+>    - Retired-owner inspection does not prohibit authorized restoration or the separately specified receipt-replay behavior.
+> 2. Correct the database recovery invariant:
+>    - Replace the reference to the retired database-operations.md contract with the current database-infrastructure.md obligations and STOR-Q4.
+>    - Require exact reconstruction of collection state and content at the selected recovery point, including valid content chains. Do not imply an unconditional zero-data-loss recovery guarantee.
+>    - Keep STOR-Q4 NOT RUN.
+> 3. Keep the existing implementation gaps and mechanism census. Do not resolve them by changing requirements.
+>
+> Persist this focused ACCEPT in REVIEW.md. Reconcile current main, archive the Change, update the applicable indices and ledger, and perform the ordinary standalone squash join under the repository join lock.
+>
+> Run proportionate documentation checks and the mandatory structure gate. Record the landed SHA and retire the clean owned worktree following the repository lifecycle.
+>
+> No executable changes. No provider calls, migrations or expanded qualification.
+>
+> Return a compact closure receipt. Do not begin simplification construction yet.

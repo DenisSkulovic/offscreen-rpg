@@ -98,8 +98,6 @@
 
 **MONO-COV-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--mono-cov-01-native-lint-coverage/CHANGE.md), 2026-12-09; family-glob coverage for typed lint, its CI prerequisite build and the dependency-rule tools roots; ChatGPT ACCEPT of `ad6d0eb58`; joined `main` at `22a50ab57`. Knip enforcement remains a named list (D1).
 
-**DC-REQ-01:** [open compact Change](2026-12-09--dc-req-01-document-collections-requirements/CHANGE.md), commissioned 2026-12-09 from `main` `cb095cf35`. Documentation only: the canonical Document Collections [requirement set](../../../packages/platform/document-collections/README.md#requirements) and mechanism census. ChatGPT [review 01](2026-12-09--dc-req-01-document-collections-requirements/REVIEW.md) CORRECTIONS REQUIRED; corrected candidate awaits focused confirmation on `change/dc-req-01-document-collections-requirements`. Not joined.
-
 **MONO-CTL-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--mono-ctl-01-quality-control-protection/CHANGE.md), 2026-12-09; mechanical quality-control protection (D3); ChatGPT focused ACCEPT of `4755d62fe`; joined `main` at `b403dcc87`. Knip enforcement remains a named list (D1).
 
 **DEV-07F batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-backend-quality-batch-1/CHANGE.md), source join 2026-12-09; 26 native rules permanently enforced on the nineteen backend production scopes and structural audit thresholds added to `eslint.quality.config.mjs`; review ACCEPT at `5c498bf87`; squash join `597dea8d3`. Next: remaining mechanical preset families by package, then promote qualified structural scopes.

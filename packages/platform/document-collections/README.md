@@ -52,8 +52,8 @@ A generic, transport-independent store of versioned document collections: stable
 
 - **Authorization.** Every operation is admitted in exactly one of these forms, checked inside its own transaction:
   - _Named:_ the actor's current named role on an active ordinary collection.
-  - _Public:_ read only, the current head of an active public ordinary collection `(not built)`.
-  - _Retired-owner inspection:_ an Owner reads a retired ordinary collection; nothing else.
+  - _Public:_ the current head of an active public ordinary collection: reading it, and, for an authenticated reader, adopting or copying it as eligible (above); never history and never source mutation `(not built)`.
+  - _Retired-owner inspection:_ an Owner reads a retired ordinary collection. Restoring it is the Owner's separately authorized operation, and receipt replay follows the replay invariant below; no other ordinary operation is admitted while retired.
   - _Managed:_ a trusted manager context that matches the root's immutable scope, never a grant. A managed collection refuses every ordinary operation.
   - _Consumer-authorized exact read:_ how frozen adopted and managed editions are read. Reads, search, grep, history and the filesystem view at an `EditionRef` run a consumer-supplied authorization inside the read transaction before any row is read or counted, never the source's membership, visibility or lifecycle.
 
@@ -70,7 +70,7 @@ A generic, transport-independent store of versioned document collections: stable
 - **Adoption is frozen.** A committed adoption survives every later ordinary source action and is never upgraded to a later edition. Retirement or revocation either precedes the admission check or follows the consumer's commit.
 - **Durability and uncertain commit.** A write is reported only after it commits, and a committed edition survives process and database restarts. A caller that cannot tell whether a commit happened repeats the same operation id with the same input and receives either the committed outcome or a first execution, never a second edition. An uncertain managed commit resolves through the consumer's receipt and the matching collection operation, read on the primary (LIB E1 §5).
 - **Aggregate resource safety.** Concurrent operations share bounded process resources: decoding takes [Text Versioning admission](../../foundation/text-versioning/CONTRACT.md#admission) and is refused, not over-committed, when busy. Cross-request on-demand memory is not yet capped ([known limitations](#known-limitations-and-deferred-proof)).
-- **Database recovery.** A restore or logical replica reproduces every collection exactly, including content chains, under the [controlled database operations](../../../docs/technical/platform/database-operations.md) contract. Proof: STOR-Q4, NOT RUN.
+- **Database recovery.** A restore or logical replica reconstructs every collection's state and content exactly as of its selected recovery point, with valid content chains; this is not a promise of zero data loss. The backup/restore and recovery gates are owned by [PostgreSQL and database execution](../../../docs/technical/platform/database-infrastructure.md#verification-and-release-gates). Proof: STOR-Q4, NOT RUN.
 - **No outside effects in a write.** No network or object-storage call happens inside a write transaction.
 
 ### Bounds
