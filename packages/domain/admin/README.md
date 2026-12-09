@@ -100,7 +100,7 @@ Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/bootstrap/local-admin.ts` 
 - A lost response or an ended session can hide the receipt of a change that was saved (`outcome_unknown`). Read the account again; nothing is undone or retried automatically.
 - A logout that happens while Usage is already writing does not cancel that write.
 - Grants are fixed when the process starts. Removing or renewing one needs a restart.
-- Lane binding and the no-lane read (ADM-02) are proven by unit, API, browser-component and native Usage tests, including a live lane appearing after a scripted read. A missing lane with an existing account is proven by unit tests only, because Usage cannot create that state.
+- Lane binding and the no-lane read (ADM-02) are proven by unit, API, browser-component and native Usage tests, including a live lane appearing after a scripted read, and by the local Admin journey on an independently provisioned live lane through the API. A missing lane with an existing account is proven by unit tests only, because Usage cannot create that state.
 - **Low:** a change in flight at shutdown is saved but answered `outcome_unknown`, because the shared auth drain refuses the final session check. Resending the same command returns the receipt.
 - **Low:** a timeout between two statements is logged with code `unknown`.
 - **Low:** a target refused by Usage's own database-time grant check after Admin's check passed answers 404 without a denial audit row.

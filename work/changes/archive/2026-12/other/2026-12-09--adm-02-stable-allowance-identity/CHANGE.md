@@ -1,13 +1,13 @@
 # ADM-02 | Stable allowance identity and honest financial projections
 
-**State:** Accepted (Review 02 ACCEPT of `babae0769`); reconciling with `main` for the join.
+**State:** Done at source scope (2026-12-09). Review 01 REVISE (H01/H02) corrected; Review 02 ACCEPT of `babae0769a0534710b373be7a3840105a287d754`; reconciled with `main` `69e2bc0e2` and squash-joined to `main` ([archive ledger](../../README.md)).
 **Kind:** implementation.
 **Approval and owner:** the owner ratified independent lane policies (2026-12-09) and authorized this corrective simplification; ChatGPT settled the mechanism and holds review authority. No new design dossier.
 **Integration:** `main`, from `747aa79c5` (ADM-REQ-01 landed). Branch `change/adm-02-stable-allowance-identity`.
 
 ## Outcome
 
-Corrects the two Admin/Usage defects recorded by [ADM-REQ-01](../../archive/2026-12/other/2026-12-09--adm-req-01-admin-requirements/CHANGE.md): the High defect where an allowance change re-picked the lane at write time, and the Medium defect where the read zero-filled with ambiguous lanes. Requirements: [Admin stable policy identity](../../../../packages/domain/admin/README.md#required-behavior), [Usage setter](../../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior), [Admin Web](../../../../packages/web/admin/README.md#required-behavior).
+Corrects the two Admin/Usage defects recorded by [ADM-REQ-01](../2026-12-09--adm-req-01-admin-requirements/CHANGE.md): the High defect where an allowance change re-picked the lane at write time, and the Medium defect where the read zero-filled with ambiguous lanes. Requirements: [Admin stable policy identity](../../../../../../packages/domain/admin/README.md#required-behavior), [Usage setter](../../../../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior), [Admin Web](../../../../../../packages/web/admin/README.md#required-behavior).
 
 ## Mechanism
 
@@ -23,7 +23,7 @@ Unchanged: tables, columns, migrations, grants, roles, endpoints, dependencies, 
 
 | Plane     | Selected authority and exact change/no-op                                                                                                                                                                                                                                                         | Related documents/maps to inspect           | Evidence/decision         |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------- |
-| Product   | no-op: [Admin product](../../../../docs/product/admin/README.md) already states lane-owned allowances, the operator sees which, scripted spends no real money                                                                                                                                     | —                                           | owner decision 2026-12-09 |
+| Product   | no-op: [Admin product](../../../../../../docs/product/admin/README.md) already states lane-owned allowances, the operator sees which, scripted spends no real money                                                                                                                               | —                                           | owner decision 2026-12-09 |
 | Technical | changed: Usage `REQUIREMENTS.md#required-behavior` read and setter bullets realized; `README.md#known-gaps` High item removed, source map row                                                                                                                                                     | spending page (lane independence unchanged) | source, tests             |
 | Code      | changed: `account-administration.ts`, Admin `schemas.ts`, `operations.ts`, Web `usage-view.tsx`, `allowance-form.tsx`, `account-detail-screen.tsx`, `queries.ts`; tests and the local Admin e2e fixture adapted. Negative: no schema, migration, grant, dependency, endpoint or controller change | —                                           | `git diff --stat`         |
 | Related   | changed: Admin README Usage read, allowance change, stable policy identity and limits; Admin Web README honest states, naming, retry and known gaps                                                                                                                                               | ADM-REQ-01 archive (history)                | link check                |
@@ -46,6 +46,12 @@ Run on the candidate (base `main` `747aa79c5`):
 
 Native witnesses added in `account-administration.integration.ts`: scripted read at revision R, live lane provisioned with its own account policy at R, the original scripted command refused `lane_mismatch` with no row in either lane; a fresh live-bound change moves only the live account policy (lanes, accounts, operations, attempts, observations and platform policies byte-identical); committed v2 replay after lane change and later revision; same ID with another lane conflicts; a v1 receipt written through the v1 publication path replays without new rows or rewritten history; v1/v2 shape cross-replay conflicts; an unused legacy ID is refused `lane_binding_required`; expired-grant legacy and v2 replay denied; lost-COMMIT recovery now runs with v2 commands; a forged second live lane reads `accountWithoutLane` with no money and refuses `lane_ambiguous`; a selected lane without a policy reports its known open envelope. A missing lane beside an existing account is unit-proven only (Usage cannot create it).
 
+## Reconciliation with main
+
+`main` moved to `69e2bc0e2`, including USG-SIMP-01 (one implementation per Usage financial rule). The merge kept main's shared `readTrustedPolicy` in `db/queries.ts` and its consolidated A/P/U/H projections; `account-administration.ts` imports the shared reader, and no private reader or duplicate financial algorithm returned. The only conflict was the Usage README: source map rows combined, main's attempt-listing gap kept, and the High lane-binding gap that ADM-02 closes removed. No semantic contradiction.
+
+Proof on the reconciled branch (`2f2350dcb` plus closure documents): typecheck usage, admin and admin-web PASS; Usage unit 96/96 (main's suite); Admin unit 35/35; API admin routes 8/8; Admin Web 47/47; native Usage on an owned disposable PostgreSQL 18 (`offscreen-live-act-72d7e427`, removed by that name): `account-administration` 10/10, `account-administration-contention` 5/5, `dual-lane-accounting` 3/3, `policy-lane-migration` 6/6, `financial-integrity` 4/4; local Admin journey 19/19 (own Compose project, removed by its label); `check:structure` PASS against `69e2bc0e2`. Lane binding, v1/v2 receipts, the honest read variants and the browser account and lane fencing are exercised by these suites.
+
 ## Review 01 | built result | REVISE
 
 ChatGPT reviewed `a3eb0de2b`. The Usage implementation, lane binding, v1/v2 receipt compatibility, atomic publication, grant enforcement and honest read variants are accepted at source scope. Two findings, corrected on this branch:
@@ -63,6 +69,6 @@ During the first native run for this Change (2026-12-09), my cleanup step used a
 
 ## Handoff
 
-Next: ChatGPT's focused confirmation of Review 01. Not joined. Owner database, provider calls, credentials and shared environments were not touched; the one foreign resource touched is recorded above.
+Closed. Owner database, provider calls, credentials and shared environments were not touched; the one foreign resource touched is recorded above, and the STORIES-01 notification was returned to the owner to relay. Remaining limits: the browser journey covers the scripted lane only (the live lane through the API); a missing lane beside an existing account is unit-proven only.
 
 Removed: the unknown-transport zero-fill branch, `readLaneContext`, the `unavailable` lane-context and `unknown` transport response variants, the tests that asserted the zero-filled no-lane read, and the journey's lane-transport rewrite.
