@@ -64,7 +64,11 @@
 
 **DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-4 batch 6:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-6/CHANGE.md), owner source join 2026-12-09; accepted candidate `b740b282e`; receipt `9f64d9e70`; build joined `b1b13240f`. Mandatory curly in `packages/domain/story-play/test/` (**62** files, **327** fixes); Story Play workspace `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS; tools/work `curly` and enforcement deferred to batch 7.
+**DEV-07C-5:** [read-only inventory](monorepo-engineering/dev-07c-5-eslint-standard-remaining/CHANGE.md) on refreshed `main` after batch 7; root standard ESLint JSON **84** errors, **5** warnings; violation inventory plus [`--print-config` capability comparison](monorepo-engineering/dev-07c-5-eslint-standard-remaining/ESLINT-CAPABILITY-COMPARISON.json) for ChatGPT slice selection. No commission or source edits.
+
+**DEV-07C-4 batch 7:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-7/CHANGE.md), owner source join 2026-12-09; accepted candidate `dd0c1f023`; receipt `14dac208b`; joined `main` at `966f4d045`; build joined `73457cbe2`. Tools `curly` (**15** fixes in 3 files) plus standard `curly` enforcement (`work/designs/**` excluded); maintained standard `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
+
+**DEV-07C-4 batch 6:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-6/CHANGE.md), owner source join 2026-12-09; accepted candidate `b740b282e`; receipt `9f64d9e70`; build joined `b1b13240f`. Mandatory curly in `packages/domain/story-play/test/` (**62** files, **327** fixes); Story Play workspace `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
 **DEV-07C-4 batch 5:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-5/CHANGE.md), owner source join 2026-12-09; accepted candidate `f5c4aea19`; joined `main` at `b95d26305`. Mandatory curly in `packages/domain/story-play/src/` (**97** files, **713** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
