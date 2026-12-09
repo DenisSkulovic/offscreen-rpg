@@ -5,11 +5,7 @@ import {
 } from '@offscreen/document-collections';
 import { requireSelectableProfileInTransaction } from '@offscreen/storyteller';
 import type { Db, Tx } from '@offscreen/db';
-import {
-  validateSettings,
-  type CreativeSettingsInput,
-  type StoredCreativeSettings,
-} from '../configuration/creative-settings.js';
+import { initialSettings } from '../configuration/creative-settings.js';
 import { resolveReferences } from '../configuration/references.js';
 import { writeConfiguration } from '../configuration/write-configuration.js';
 import { story, storyMember } from '../db/tables.js';
@@ -32,7 +28,6 @@ import {
   OPERATION_CONFLICT,
   StoryCreationRefused,
   type CreateStoryResult,
-  type InvalidSettings,
 } from './results.js';
 import {
   actorSchema,
@@ -64,53 +59,14 @@ export async function createStory(
 }
 
 /**
- * The settings revision 1 stores. A prepared release fixes the ceiling and the locks (compared
- * with its own recommended values); otherwise the client states the ceiling and nothing is locked.
- */
-function initialSettings(
-  given: CreativeSettingsInput,
-  origin: CreationOrigin | undefined,
-): { kind: 'ok'; settings: StoredCreativeSettings } | InvalidSettings {
-  const prepared = origin?.kind === 'prepared' ? origin : undefined;
-  const { inventionCeiling: stated, ...settings } = given;
-  if (prepared && stated) {
-    return {
-      kind: 'invalid-settings',
-      issues: [{ code: 'ceiling-not-allowed' }],
-    };
-  }
-  const ceiling = prepared ? prepared.inventionCeiling : stated;
-  if (!ceiling) {
-    return {
-      kind: 'invalid-settings',
-      issues: [{ code: 'ceiling-required' }],
-    };
-  }
-  const locks = prepared?.locks ?? [];
-  const checked = validateSettings(
-    settings,
-    ceiling,
-    locks,
-    prepared?.releaseInvention,
-  );
-  if (checked.kind !== 'ok') {
-    return checked;
-  }
-  return {
-    kind: 'ok',
-    settings: { ...settings, inventionCeiling: ceiling, locks },
-  };
-}
-
-/**
  * The single implementation of Story creation, composable in a caller-owned
  * transaction. `origin` is trusted server data (an invalid one throws) and part of the
  * intent. Settings are validated from the input and origin alone, before any query. Order:
  *   1. receipt lookup by (actor, action, key): an identical intent replays the stored
  *      result after a current-membership check and never re-admits sources; a different
  *      intent is `operation-conflict`. Nothing is written yet;
- *   2. the managed collection, under an operation id derived (own label) from actor and
- *      key. Its creation namespace is the unique (creator, operationId) key: a concurrent
+ *   2. the managed collection, under an operation id derived from actor and key under its
+ *      own label. Its creation namespace is the unique (creator, operationId) key: a concurrent
  *      identical request blocks on it until the winner commits, then replays;
  *   3. story root, owner member, then profile selection and source admission (lock
  *      order: story, member, profile roots, collection roots), configuration revision 1
@@ -146,7 +102,10 @@ export async function createStoryInTransaction(
     references,
     creativeSettings,
   } = parsed.data;
-  const initial = initialSettings(creativeSettings, source);
+  const initial = initialSettings(
+    creativeSettings,
+    source?.kind === 'prepared' ? source : undefined,
+  );
   if (initial.kind !== 'ok') {
     return initial;
   }
