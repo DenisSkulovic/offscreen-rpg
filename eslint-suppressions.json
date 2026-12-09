@@ -167,23 +167,20 @@
     }
   },
   "packages/ai/models/src/execution/execute-generation.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "complexity": {
-      "count": 8
+      "count": 5
     },
     "max-depth": {
-      "count": 9
+      "count": 8
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 7
+      "count": 3
     },
     "max-params": {
-      "count": 2
+      "count": 1
     },
     "no-nested-ternary": {
       "count": 6

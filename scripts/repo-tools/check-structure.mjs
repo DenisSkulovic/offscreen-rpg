@@ -6,8 +6,8 @@
 // Usage: pnpm check:structure [--target <ref>] [--prune] [--allow-control-change <revision>]
 //   --target                compare with the merge base of <ref> and HEAD (default origin/main)
 //   --prune                 shrink eslint-suppressions.json after fixing inherited debt
-//   --allow-control-change  the reviewed revision of an authorized tooling Change; controls
-//                           must be exactly as they are there
+//   --allow-control-change  the reviewed revision of a commissioned tooling Change; controls
+//                           must be exactly as they are there (works after a squash)
 // The locked join runs the target's copy of this script, not the candidate's:
 //   git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -76,19 +76,20 @@ const changedSince = (revision, ...paths) => [
 ];
 
 // 1. Quality controls. Without authorization they must match the base. With it, they must
-// match the reviewed revision exactly, so later commits cannot reuse the authorization.
-const ancestor = (a, b) =>
-  spawnSync('git', ['merge-base', '--is-ancestor', a, b]).status === 0;
-if (
-  authorized !== undefined &&
-  !(ancestor(base, authorized) && ancestor(authorized, 'HEAD'))
-)
-  fail([
-    `--allow-control-change ${authorized} is not a revision between ${target} and HEAD.`,
-  ]);
-const reference = authorized ? git('rev-parse', authorized) : base;
+// match the reviewed candidate revision exactly. Content, not ancestry: a squash join does not
+// descend from the reviewed revision, and any later control edit still differs from it.
+let reference = base;
+if (authorized !== undefined)
+  try {
+    reference = git('rev-parse', '--verify', `${authorized}^{commit}`);
+  } catch {
+    fail([
+      `--allow-control-change ${authorized} is not a commit in this repository.`,
+    ]);
+  }
 // The gate command, and how the lockfile resolves the tools it runs (version, peers, patches,
-// overrides). Unrelated dependency edits do not touch these lines.
+// overrides). Unrelated dependency edits do not touch these lines. This keeps the gate's tools
+// from changing silently; it is not a supply-chain guarantee.
 const settings = (revision) => {
   const lock = read(revision, 'pnpm-lock.yaml') ?? '';
   const root = /\n {2}\.:\n([\s\S]*?)(\n {2}\S|$)/.exec(lock)?.[1] ?? '';
@@ -122,11 +123,11 @@ if (grown.length)
 // Fail before --prune can write anything.
 if (controlChanges.length)
   fail([
-    `Quality controls changed ${authorized ? `after the authorized revision ${authorized}` : 'without an authorized tooling Change'}:\n  ${controlChanges.join('\n  ')}`,
+    `Quality controls ${authorized ? `differ from the authorized revision ${authorized}` : 'changed without an authorized tooling Change'}:\n  ${controlChanges.join('\n  ')}`,
   ]);
 if (authorized)
   console.log(
-    `Authorized control changes up to ${authorized}:\n  ${[
+    `Authorized control changes, as reviewed at ${authorized}:\n  ${[
       ...changedSince(base, ...CONTROL_FILES),
       ...(settings(base) === settings()
         ? []
@@ -219,6 +220,7 @@ if (touched.length) {
   }
 }
 // How existing violations in changed files changed size, including growth the count misses.
+// Approximate: messages are paired by rule and wording, not by tracking function identity.
 const eslint = new ESLint({ overrideConfigFile: CONFIG });
 const shape = (m) => `${m.ruleId}: ${m.message.replace(/\d+/g, '#')}`;
 const messages = (results) =>

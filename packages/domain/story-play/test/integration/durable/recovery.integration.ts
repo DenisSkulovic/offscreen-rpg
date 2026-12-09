@@ -71,6 +71,10 @@ interface Fault {
     first: StoryPlayActivities,
     fresh: () => StoryPlayActivities,
   ) => StoryPlayActivities;
+  /** Changes what the invoker returns for each step, for example an unconfirmed cleanup. */
+  readonly native?: (
+    result: Record<string, unknown>,
+  ) => Record<string, unknown>;
   /** Sees each Activity's cancellation signal. */
   readonly signal?: (activity: string, signal: AbortSignal) => void;
 }
@@ -127,6 +131,12 @@ async function rig(fault: Fault = {}) {
       rawBytes: 8 * 1024 * 1024,
     },
   });
+  if (fault.native !== undefined) {
+    const invokeNative = invoker.invokeNative.bind(invoker);
+    const change = fault.native;
+    invoker.invokeNative = async (request, ctx) =>
+      change({ ...(await invokeNative(request, ctx)) }) as never;
+  }
   const logged: string[] = [];
   const deps = {
     db: h.db,
@@ -278,6 +288,36 @@ test('1: Worker dies after the send, before settlement', async () => {
     assert.equal((await reconcile(r.deps)).holdsResolved, 0);
     assert.equal((await r.state()).status, 'held');
     assert.equal(sent.length, 1);
+  });
+});
+
+test('11: an unconfirmed cleanup is charged and recovered as failed after a lost settlement acknowledgement', async () => {
+  const r = await rig({
+    native: (result) => ({ ...result, cleanup: 'unconfirmed' }),
+    custody: {
+      settleStep: async (
+        ...args: Parameters<typeof STEP_CUSTODY.settleStep>
+      ) => {
+        await STEP_CUSTODY.settleStep(...args);
+        return die();
+      },
+    },
+  });
+  await r.run(async () => {
+    await r.start();
+    await r.handle.result();
+    const found = await r.state();
+    report('case11', found);
+    assert.equal(sent.length, 1, 'no resend');
+    const steps = found.steps as string[];
+    assert.deepEqual(steps[0], 'failed:cleanup-unconfirmed');
+    assert.ok(
+      (found.money as string[]).some(
+        (m) => m.startsWith('settled:') && m !== 'settled:-',
+      ),
+      `the charge is settled: ${JSON.stringify(found.money)}`,
+    );
+    assert.equal(found.published, 0);
   });
 });
 

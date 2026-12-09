@@ -411,12 +411,7 @@ export async function generateStep(
         maxPhysicalOrdinals: WRITER_EXECUTION.maxStepTries,
         quantityCeiling: Number.MAX_SAFE_INTEGER,
         quantityPerAttempt: 1,
-        backoffBaseMs: 1,
-        backoffMaxMs: 1,
-        maxRetryAfterMs: 1,
         cleanupMs: 10_000,
-        maxPreviewCount: 1,
-        maxPreviewBytes: 1,
       },
     }),
     reserveAttempt: () =>
@@ -697,8 +692,11 @@ export async function generateStep(
             });
           }
         }
+        // Acceptance is decided once, here, before anything recoverable is stored: a sticky stop (invalid or
+        // overrun quantity, unconfirmed cleanup) means the output is never accepted, whatever the native result says.
         const result =
           identityConflict === undefined &&
+          seen.stop === undefined &&
           seen.result === 'accepted' &&
           native?.kind === 'ok'
             ? accepted(native)
@@ -756,7 +754,7 @@ export async function generateStep(
                     reason:
                       identityConflict !== undefined
                         ? 'provider-identity-conflict'
-                        : seen.code,
+                        : (seen.stop ?? seen.code),
                   },
             ...(seen.quantity.state === 'known'
               ? { usageSummary: { totalTokens: seen.quantity.value } }
