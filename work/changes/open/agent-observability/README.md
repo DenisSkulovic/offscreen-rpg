@@ -5,7 +5,7 @@
 | Change | Outcome | Source gate / current status |
 | --- | --- | --- |
 | [OBS-01](obs-01-phoenix-service/CHANGE.md) | Optional native authenticated Phoenix host | Built on `change/obs-01-phoenix-service`; awaiting built-result review |
-| [OBS-02](obs-02-agent-tracing/CHANGE.md) | Dedicated provider, closed ordinary admission and isolated synthetic AI SDK witness | Built on `change/obs-02-agent-tracing`; awaiting built-result review |
+| [OBS-02](../../archive/2026-12/agent-observability/2026-12-09--obs-02-agent-tracing/CHANGE.md) | Dedicated provider, closed ordinary admission and isolated synthetic AI SDK witness | Source joined 2026-12-09; archived. Runtime proof open (OBS-06) |
 | [OBS-03](obs-03-durable-trajectory/CHANGE.md) | One metadata span per story Activity, grouped by attempt (no connected tree in ordinary runs); launcher binding | [PROPOSED](obs-03-durable-trajectory/CHANGE.md#still-blocks-readiness): T01–T05 written, wait for predecessors to join; no readiness review or commission |
 | OBS-04 | Required authorized protected inspection | PLANNER-BLOCKED: DWB per-read audit, revocation and derived-copy erasure custody; separate design, no activation |
 | OBS-05 | Historical inventory/import | Safe metadata inventory reported complete (§8.5); no protected import, no new model calls; metadata projection optional after A |
