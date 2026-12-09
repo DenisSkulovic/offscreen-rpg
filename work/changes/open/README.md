@@ -82,7 +82,7 @@
 
 **DEV-07E-05:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-05-ci-typed-lint/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `9160adcb8`; CI exercise `31d06587c3` ([run 48329899856](https://github.com/DenisSkulovic/offscreen-rpg/actions/runs/48329899856)) — prerequisite typed build and `pnpm lint:typed` **success**; joined `main` at `32966babfff77415872a905f61e476297de86e84`; overall Code checks workflow still fails on unrelated steps; merge protection unchanged.
 
-**DEV-07E-06:** [archived read-only qualification](../archive/2026-12/other/2026-12-09--dev-07e-06-remaining-backend-typed-qualification/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `66f841d75`; fourteen backend production `src/` globs (**162** files); standard **0**/**0**, typed selected **4** errors; executable source delta **0**; selected-rule corrections deferred to DEV-07E-07.
+**DEV-07E-06:** [archived read-only qualification](../archive/2026-12/other/2026-12-09--dev-07e-06-remaining-backend-typed-qualification/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `66f841d75`; joined `main` at `ceb4c431d`; fourteen backend production `src/` globs (**162** files); standard **0**/**0**, typed selected **4** errors; executable source delta **0**; selected-rule corrections deferred to DEV-07E-07.
 
 **DEV-07E-03:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `dc97429a5`; permanent `offscreen/backend-type-aware` block + `pnpm lint:typed` on five backend production `src/` scopes; join-tree five-rule findings **0**; `pnpm lint:typed` exit **1** on standard debt only; `pnpm lint:web` PASS.
 
