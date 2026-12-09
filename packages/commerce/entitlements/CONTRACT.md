@@ -1,76 +1,189 @@
-# Usage policy | selected composite allocation E1
+# Entitlements requirements
 
-**Selected contract:** owner-ratified 2026-11-30, exact candidate `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; [independent DEFENDED pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/0c11d82004f1a59d70ec698c934e86c49513ebda/work/designs/open/inference-foundation/committee/pass-02.md). Source construction and native/funded qualification NOT RUN. Not a grant, deployment, implementation commission or proof of implementation.
+**Standing.** Requirements-first consolidation, prepared 2026-12-09 from `main` `9746cfb4b` (ENT-REQ-01). These statements restate accepted intent from the following sources:
 
-Pure policy and allocation semantics; [Usage](../usage/README.md) owns provider expense, budget enforcement, transactions and physical persistence. The existing strict policy shapes and legacy behavior remain compatible. Service credits, subscriptions and payments are not implemented in either package.
+- ENT-D01 E1 pure account eligibility, owner-ratified 2026-12-04 ([corrected candidate](https://github.com/DenisSkulovic/offscreen-rpg/blob/26e18f5764376b597cae81880ed93b6fa8cc02ed/work/designs/open/entitlements/E1-DRAFT.md), [independent pass 02](../../../work/designs/open/entitlements/committee/pass-02.md));
+- the AUTHZ/ENT boundary in the [spending contract](../../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary);
+- the owner decision of 2026-12-07 that the allowance belongs to the account.
 
-## Selected pure account eligibility (ENT-D01 E1)
+Marker conventions:
 
-**Owner-ratified 2026-12-04**, [corrected exact candidate](https://github.com/DenisSkulovic/offscreen-rpg/blob/26e18f5764376b597cae81880ed93b6fa8cc02ed/work/designs/open/entitlements/E1-DRAFT.md), [independent pass 02](../../../work/designs/open/entitlements/committee/pass-02.md). ENT-H01 resolved by exclusion. Selected but not implemented: one additive strict pure account eligibility evaluator in this package, existing three subpaths, legacy types/tests and historical obligations unchanged. No SQL, lookup, provider, policy DSL, commercial plan, default grant or funded runtime. The older composite-allocation sections below remain historical safety/custody contracts; references to retired Usage/Storyteller exports do not certify active implementation.
+- `(not built)` marks a statement that is required but not realized.
+- **Needs clarification** marks a question that is still open; the current behavior stays until its owner settles it.
+- Values labelled **policy** are selected choices, not permanent product requirements.
 
-The supported first capability is `text.generate` (component fixtures only). Trusted composition supplies exact account/beneficiary, capability, route/version, purpose and real resource binding, complete versioned platform/account and when applicable real story snapshots, approved account-level grant and explicit finite decision time. Positive platform AND account entitlement is mandatory. Restriction layers are conjunctive and only narrow; explicit empty restriction list differs from missing snapshot, empty allowlist denies, no fallback. Exact scope and subject mismatch, revoked/disabled/expired at equality, unknown/stale/unavailable/malformed facts, unknown fields or unsupported applicable rule/version refuse. Pure evaluation describes eligibility and supported restrictions with exact scope/grant revisions and provenance, never grants object access or funding.
+Money is not stated here: Usage's [requirement set](../usage/REQUIREMENTS.md) owns it. What is built and proven, and what is not, is recorded in the [README](README.md).
 
-Pure E1 supports operation-grant facts only as strict explicit `requiredByPolicy: false` AND `applicableGrant: null`, determined independently by trusted policy and complete discovery. Missing, unknown, contradictory, malformed, required-but-absent, required-and-present, unexpectedly present or any task/run-specific grant fact refuses, including a matching task grant. No omission, coercion, stripping unknown fields, relabeling run grant as account grant, or inference from absence. Future operation-bound evaluation requires a separately selected real stable admitted task identity and complete binding under current owner locks. Pure evidence of no required/no applicable grant is descriptive; it cannot establish real lookup completeness. The strict pure implementation contract is frozen for readiness in [ENT-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md).
+The superseded composite-allocation contract records the rationale for retired Usage and Storyteller budgets and the historical SQL allocation model. It remains at its [last revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/9746cfb4bba9b529f65dfb48ae0dc09dbf0464c8/packages/commerce/entitlements/CONTRACT.md) as provenance only. Its tables, locks, predecessor exports and allocation algorithms are not the current architecture. The obligations it protected are restated under [invariants](#invariants).
 
-M01: exact closed input, deterministic provenance and discriminating fixtures are assigned to ENT-D01-01. M02: preserve legacy behavior, tracked/deployed census, cold export checks and exact historical mapping before replacement; legacy host-time availability and optional legacy restrictions are not current transactional authority. G-ENT-01/02: historical whole-task reservation equivalence and real native shared quota proof held, with [financial boundary](../../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary) and [verification owners](../../../docs/technical/platform/verification-programmes.md#authorization-and-eligibility-integration-obligations). No duplicate counters or monetary admission; unsupported active legacy quantitative restrictions refuse, never reinterpret/drop their meaning. No approval or test in E1 can authorize spend, new grants or legacy retirement.
+## Purpose
 
-## Separate facts, valuation, entitlement, allocation and funding
+Entitlements answers whether a beneficiary's account is permitted to use a capability, and interprets restrictive policy into a narrowed, attributable permission. That policy comes from the platform, the account, the account's grant and, when applicable, the story being acted on.
 
-| Concept | Authority and change boundary |
-| --- | --- |
-| Metered facts | Provider adapter normalizes bounded capability-specific quantities and actual provider charge. Preserve native units, cache subsets, known vs unavailable, provider/route/model and immutable receipt identity. No customer tier, promotion or wallet logic here. |
-| Resource and value definitions | `@offscreen/usage/budgets` owns registered metric identity, unit, version, applicability and integer arithmetic. In E1 normalize existing request/token/microusd quantities without a second valuation tariff. Future customer credits are distinct from provider microusd; a versioned trusted projection can map known facts to product credits without changing the observed fact or provider charge. |
-| Entitlement and task envelope | Existing strict policy intersection remains authoritative for capability/route, safety and current grant. Recipe limits stay with the consuming domain. An extra allowance cannot unlock a prohibited capability or expand a safety ceiling. |
-| Allocation plan | `@offscreen/usage/budgets` resolves every applicable independently configured budget constraint against trusted operation dimensions and pins the result. `@offscreen/usage` reserves/debits all plan entries atomically; not a model or provider concern. |
-| Funding | Existing single actual payer/account/run and external spending guard remain authoritative. Provider expense is booked once, even if multiple quota budgets measure it. No silent switch, split payment, additional wallet, or automatic top-up. |
-| Sponsored allowance | `admitSponsoredFunding({effective, accountRules})` is pure and imports nothing from Usage. It admits only when the effective policy's funding mode is `sponsored` and exactly one account rule has key `sponsored-lifetime`, window `lifetime` and no selector; otherwise it denies `funding_mode_not_sponsored`, `sponsored_rule_missing` or `sponsored_rule_ambiguous`. The allowance itself is that ordinary account-scope lifetime rule, published through Usage policy publication; there is no schema change and no new money concept. |
+Consumers:
 
-The long-term shape supports text, images, video, audio, embeddings and local computation as separately admitted capability implementations. GIF creation can use image/video generation or local processing; do not hardcode a particular billing unit to the file format. Asynchronous media will require submit/job identity, status/result retrieval, durable artifact ownership and charge reconciliation; do not pretend these are synchronous language-model calls. Media result storage and delivery are separate authorities. New modalities extend the adapter and metric registry with explicit proof; they do not replace the transaction state machine. No new capability is admitted merely because a classification or unit can be represented.
+- Story Play's launch admission, through the sponsored-allowance check;
+- the future trusted composer of capability eligibility. No production composer evaluates it yet.
 
-## Selected E1 seam: bounded, declarative allocation, not a rules engine
+## Required behavior
 
-Keep existing V1 entitlement/restriction/effective-policy shapes and their legacy behavior. Add an independently versioned `UsageBudgetPolicyV1` contract in the pure usage-policy owner for the new exclusive lane. It is a server-owned **additional restriction**, independently authoritative for each applicable scope, never supplied by an operation grant. The grant binds permission, payer and purpose; it cannot omit, replace or retire a shared budget. Preserve its own narrower operation limits. The resolved scope-policy revision vector and complete plan are captured in `inference_operation`; inherited effective-policy windows cannot be removed by the new policy. Preserve legacy V1 window definitions as unconditional constraints by a pure translation, not an in-place schema reinterpretation. No generic client-supplied expressions or plugins. A bounded collection (max 20 additional rules per authoritative scope snapshot, at most 20 legacy effective windows per contributing source as already supported; refuse more than 100 distinct resolved entries) of strict definitions reuses current fixed/rolling period, metric, scope, limit and version vocabulary. Extra rules have a stable budget ID within scope plus optional exact-match selector fields: capability, trusted route ID, requested model, requested provider, mission purpose. All populated fields must match (AND); absent selector means all eligible operations in scope. Use bounded existing policy-ID vocabulary for IDs; normalized model/provider identities come from route registry, not raw client values. Reject unknown fields, malformed or unregistered selector identities, unknown units, invalid scopes and duplicate/conflicting definitions. No wildcard scripts, regular expressions, arbitrary ratios, alternative funding selection or nested budget trees in E1.
+**Account eligibility.**
 
-### Independent scope authority and revision lifecycle (H01)
+A trusted composer supplies the following inputs:
 
-E1 selects one current immutable snapshot per `(scope, scopeKey)` for selector budgets: platform singleton, existing verified funding-account ID, and real authorized story ID when applicable. The platform and account snapshots are mandatory even if intentionally empty; story snapshot is mandatory for an admitted story-scoped operation. The trusted consumer declares whether story scope applies, not the grant. A missing/ambiguous snapshot or unverified required story identity denies. A direct non-story operation must not claim story-scoped authority; a story-scoped legacy restriction without real story identity denies as before. There is no default-to-empty lookup. `@offscreen/usage` persists immutable `usage_budget_scope_revision` records (scope key, monotonic revision, canonical complete definitions including retained retirement markers, hash, effective DB UTC and operator receipt) and unique `usage_budget_scope_current` pointers (FK to exact same scope/revision). Account and story scope keys must resolve against the existing owned account/story identities at trusted admission; platform key is fixed. No payer-supplied snapshot or pointer. E1 uses an explicit protected operator configuration transaction, not commercial UI. The pure resolver receives the complete current vector plus existing effective policy; it cannot accept a partial vector. A grant has no authority over these pointers.
+- the exact account and beneficiary;
+- the capability and the route with its version;
+- the purpose and the resource: either a real story or explicitly no story;
+- the complete current versioned platform and account authority;
+- the story's restrictions when the resource is a story;
+- the approved account-level grant;
+- an explicit decision time.
 
-Under financial lock 714092631, the authorized platform financial operator (not a grant holder or inference Worker) publishes a new snapshot by expected-current revision CAS and audit receipt; create/replace requires explicit authority and validates all definitions, stable keys, units, selectors, period semantics and historic attribution. Platform/account/story current pointers are reread at open and dispatch in the same locked transaction as grant, plan and balances; lock scope pointers in deterministic `(scope, scopeKey)` order after existing platform/grant checks. Grant replacement never changes these pointers. Pin the complete revision vector, including nonmatching rules and intentional empty snapshots, separately from matched entries. Every relevant pointer change denies subsequent dispatch for the old captured plan, even if the matched entries happen to be identical. Already dispatched work settles original plan; no automatic recapture. A scope configuration cannot lower or remove existing unconditional V1 constraints.
+The evaluation behaves as follows:
 
-For an existing stable budget key, E1 allows a limit-only revision (and new independent keys) under that operator transaction; require unchanged selector, metric/unit and fixed anchor/rolling duration semantics, conserve usage from all grants and versions in the period. A lower limit than already consumed/held is allowed only as a deny-further-admission state, not an erasure or cancellation of charges. No in-place selector/unit/anchor change, automatic expiry of shared definitions or silent drop. E1 deliberately has no hot removal: operator may explicitly retire a finite-window key only when lane has no unresolved exposure or open operation and the last possible attributable dispatch is provably outside its window (fixed: current interval excludes all old dispatches; rolling: all older than cutoff). Retired identity remains in immutable history and in current tombstone, never recycled; no reactivation under the old ID or immediate equivalent replacement to reset usage. Incompatible revisions, unproved attribution, nonrenewing caps or removal before safe expiry refuse; later commercial evolution must design explicit migration/entitlement transitions, not bypass via a new ID. New independent budget definitions project the complete current-period historical facts regardless of when introduced, or refuse if history insufficient. Operator cannot retire platform safety/funding caps through this seam. No automatic scope reset on subscription renewal, promotion expiry or grant replacement. A narrower operation grant may expire/revoke without any shared budget expiry. Duplicate inherited and selector rules of same stable key must be compatible and intersect by minimum; conflict denies (not override).
+- **Eligible.** The result is eligible only when all of these hold:
+  - the platform and the account both positively enable the capability, and both allow the route;
+  - the grant names exactly this account, beneficiary and capability;
+  - the grant is enabled, carries no revocation and has not expired at the decision time.
 
-Discriminating cases: account budget 600, Grant A settles 400 and closes; Grant B for the same account requests 250 and must refuse even if its grant omits any budget reference. Same platform cap applies to two different accounts. Required empty snapshot differs from missing snapshot; omit a selector budget from a grant or provide incompatible definition cannot bypass. Operator limit change from 600 to 800 with matching semantics admits 250 only if all other limits pass and carries prior 400; a lower cap 300 denies future work but preserves 400. Publish races dispatch under same lock; old committed attempt settles old plan. Unauthorized mutation, missing scope, silent deletion, unexpired retirement, changed anchor/selector or reused retired ID refuse. These are E1 pure/SQL qualification fixtures, not a new commerce system.
+  Expiry at exactly the decision time counts as expired. When the grant itself narrows the purpose or the resource, the request must match.
 
-**Trust:** classification is immutable server-admitted `text.generate`, exact route/model/provider revision, purpose and verified scope identity. A legacy V1 unconditional window is never bypassed by adding a selector. Actual provider mismatch remains a charged-invalid/held outcome under the original allocation plan; it cannot move expense into a cheaper bucket. Route entitlement is checked independently. Optional dimensions are not inferred from user text or provider response. In E1 operation classification is homogeneous across both rounds. A future heterogeneous product action composes separately admitted operations; do not weaken per-operation identity or claim a composite multi-payer transaction exists.
+- **Restrictions narrow.** Every restriction from the platform, the account, the story and the grant applies conjunctively, and each can only narrow:
+  - route lists intersect;
+  - a disabled flag denies;
+  - a purpose or resource restriction that does not match denies;
+  - a route list that intersects to nothing denies.
 
-**Metric registry:** finite typed definitions, not arbitrary map keys. Start with existing window metrics `requests`, `input_tokens`, `generated_tokens`, `microusd` and `background_jobs`, using integral quantities with existing bounds and bigint persistence for allocations. `requests` is one dispatched model attempt, input/output are native total counts, microusd is actual conservative-rounded provider charge, background jobs is zero only for the proven foreground recipe (never unknown-as-zero). Reasoning and cache counts retain existing subset/optional semantics and per-operation limits; do not sum cached input on top of total input. Unknown required metric/unsupported capability refuses before dispatch; missing required metering after dispatch preserves unresolved liability. Additive future metric versions can define image count, pixel quantity, video/audio duration in integral milliseconds, compute time or product-credit units; metric identity includes definition version and unit. Do not introduce those meters, arbitrary conversion formulas, tariff selection, credit balances or valuation execution in E1. Registry changes require reviewed validators/projectors, not an administrator uploading executable code.
+  There is no fallback, default grant or default policy.
 
-**Resolved plan (conceptual contract):**
+- **Missing authority.** An explicitly empty restriction list is a valid statement that nothing is restricted. A missing platform, account or required story snapshot is missing authority and refuses. A non-story request must not carry a story snapshot.
+- **Failing closed.** Unavailable authority answers `unavailable`. Each of the following answers a typed denial:
+  - stale authority;
+  - a malformed request, authority or time;
+  - an unknown field;
+  - an unsupported capability, schema version or restriction kind;
+  - a snapshot keyed to another account or story;
+  - a grant for another subject.
+- **Evidence.** An eligible result carries deterministic evidence:
+  - the exact request binding and the decision time;
+  - the platform, account and story revision vector;
+  - the grant's identity, revision, issuer and approval;
+  - the explicit operation-grant facts;
+  - the earliest relevant expiry.
 
-```text
-UsageAllocationPlanV1 {
-  classification: trusted capability, route/model/provider, purpose, scope IDs
-  authority: effective policy, grant, complete independent scope-policy revision/hash vector
-  entries: sorted unique [scope, scopeKey, budgetId,
-    definitionRevision, metricDefinition, windowDefinition,
-    limit, operationReservedQuantity]
-}
-```
+  It also carries the effective restrictions, each with the scope or grant it came from. Identical inputs produce identical results.
 
-Plan entries are derived by resolving legacy windows and matching additional rules from every independently authoritative current scope snapshot, not by accepting a ready-made plan from callers. Validate total size, integer ranges, period definitions and registered projector applicability. Stable key is `(scope, scopeKey, budgetId)`; the revision is evidence of the definition, **not a fresh allowance**. Identical compatible repeated definitions intersect by min(limit); conflicting selector/unit/period semantics or versions refuse rather than pick a winner. Preserve inherited restrictions. Sort deterministically and hash the canonical complete plan, including matched rule identity/selector, classification, metric definition, authority and quantities. Require the exact complete plan to remain authorized at dispatch; never silently omit an exhausted entry or downgrade to a different route. Plans may be empty only where current authority genuinely requires no quota windows; funding, operation bounds and platform grant checks always apply. E1 can use the existing money metric for an overall spend window and a narrower route spend window; neither requires product credits.
+- **What eligibility does not do.** Eligibility describes permission only. It never grants access to a resource, funding, a reservation or a physical send.
 
-## Atomic composition and historical conservation
+**Operation-bound grants are excluded** (ENT-H01).
 
-Every applicable budget is an independent constraint. One attempt with known 400 microusd expense under an overall 1,000 microusd window and a route-specific 600 microusd window uses 400 of **each**; actual account/run settled expense increases by 400 once, never 800. An unrelated route does not draw from that specific window but still draws from the overall one. Request and token constraints can overlap money constraints. Values with different units are never added. Do not sum allocation rows to infer actual provider expense or total native usage; use immutable attempt facts and the single funding receipt.
+- Evaluation accepts only the explicit facts that policy requires no operation grant and that none applies.
+- Each of the following refuses, including a grant that appears to match:
+  - a required grant, whether present or absent;
+  - any applicable grant;
+  - an unexpected grant;
+  - missing, unknown, contradictory or task-specific grant facts.
+- An operation grant is never converted into an account grant, ignored, or used to satisfy another scope.
+- Supporting operation grants needs a separately selected, real, stable admitted task identity and its complete binding. Nothing selects that today.
 
-Reuse `inference_operation_window` and `inference_usage_allocation` for the resolved entries and child attribution. Persist the complete plan snapshot and hash on the operation; store original trusted classification/metric definition/attempt metering with the attempt receipt, independently of quota projections. Unique operation-window key by stable budget key and unique child allocation by `(attemptId, scope, scopeKey, budgetId)`; retain definition revision in rows. Canonical lock order and one-operation lane unchanged. No new independent transaction or database: open checks every applicable entry and reserves all or none; reserve child transfers each entry's quantity U to P; dispatch rechecks current grant, complete current scope revision vector/plan and available windows at DB time; known settlement writes one actual attempt receipt and applies each pinned quantity projection within the same transaction as funding counters; unknown retains all applicable exposure; close releases unused remainder only. Use the custody contract's E=A+U+P invariant per budget entry separately; no global sum across entries and no double reservation. Dispatched requests consume the round irrevocably; window exposure for that request is represented once as outstanding until settlement, then actual, not both. Duplicate exact receipts do not debit any window again. A known overrun preserves actual quantity and blocks new sends according to the custody contract; unknown never releases a budget because another budget has headroom.
+**Sponsored-allowance check (current funded path).** Before a sponsored launch admits, the account's current Usage policy must hold exactly one account rule that is the unselected lifetime `sponsored-lifetime` allowance.
 
-Historical reconciliation is based on original immutable dispatch time, trusted classification and metered fact identity. To calculate a budget's current period usage, count each applicable historical attempt once (including legacy attempts), not once per matching allocation row. Existing compatible projections may be reused; otherwise derive from validated original facts under the selected definition. Rule/revision changes do not reset a budget or erase outstanding exposure. E1 does not implement hot reclassification, tariff migration or retroactive discounts: reject a changed plan for further dispatches, settle already dispatched work against original pinned plan, require explicit re-admission. For a new/changed budget whose current-window classification or attribution cannot be proven from complete historical facts, deny activation for that affected scope until authorized reconciliation or demonstrable expiry under the [custody contract](https://github.com/DenisSkulovic/offscreen-rpg/blob/a7140548f60cfeb01a8589fe6ceec5663d937ebe/packages/commerce/usage/CONTRACT.md); do not treat a missing old route classification as nonmatching. Same identity with incompatible semantic change requires explicit migration/evolution, not reuse of a new version as a clean balance. Pending liability survives a reset, downgrade or promotion expiry. Earlier unconditional legacy constraints remain in force.
+- No such rule refuses with `sponsored_rule_missing`; more than one refuses with `sponsored_rule_ambiguous`.
+- A funding mode other than `sponsored` refuses with `funding_mode_not_sponsored`.
+- This check establishes that a Usage-held allowance with the expected shape exists. It is not proof of an independently persisted capability entitlement, and no account grant is read on this path.
+- The allowance's amount, headroom and consumption belong to Usage.
 
-## Business extension points, not commercial features
+**Persisted account eligibility** `(not built)`. When a real consumer composes capability eligibility, Entitlements will own the current capability policy, the account grants, the restriction semantics and their durable writes:
 
-Illustrative future composition: account has 100 common product credits, plus image cap 30, clip cap 20 and premium-model cap 15. Text, image and clip tariff projections may draw different product-credit quantities from the common budget and from matched specialty budgets. An image consumes both allowances, without charging twice. Disabling media prevents future media consumption; it does not refund already spent credits, change world mechanics, or unlock otherwise forbidden routes. Provider cost can differ from product-credit valuation (cached prompts, provider-specific rates, sponsored use, margin or discounts). Keep actual supplier expense, customer allowance and payment/funding facts separate. A future tariff registry must pin exact rounding, effective revision, metric mapping and receipt identity at admission, with safe conservative reservation and known-actual settlement; it cannot lower a provider-spend bound by applying a customer discount.
+- each grant is bound to a real account, beneficiary and capability, with any narrower purpose or resource;
+- each grant records its enabled state, revocation, expiry, issuing approval and revision;
+- writers serialize on the stable platform and account anchors;
+- resource restrictions stay owned by the resource's owner, and Entitlements interprets them without mirroring them.
 
-Subscription tiers, entitlements, one-off grants, prepaid top-ups, expiry and promotional entitlements should become trusted versioned grant/configuration data rather than branching in model adapters or gameplay. Future promotional credits may be additional eligible balances or a revised product-credit tariff, but not both by accident; require explicit precedence, limits, expiry, non-double-redemption and replay-safe issuance. Additional eligible funding lots, deterministic allocation order, carry-over, top-up, refunds, taxes, payments and discount stacking need a subsequent commerce design before enabling. Current V1 `sponsored | prepaid | on-demand` vocabulary does not implement sales or charging; E1 selects one explicitly admitted funding authority, no on-demand overage or split-paying. No automatic switch after quota exhaustion. Shared overall and specialized constraints are conjunctive, not alternative purses. Preserve platform safety/funding limits even if a later business offer is unlimited. Versioned facts and plans should make later tariff or grant evolution additive; open/closed is a change-locality objective, not a promise of no future schema migration or proof.
+Nothing selects grant issuance, persistence or an operator route today.
 
-Record deferred extension in the promoted spending-and-entitlements and usage-policy/usage technical owners: priority high before introducing a second modality or commercial entitlement; do not create a second queue or claim it is commissioned. Trigger: first real non-text generator, model-class quota/pricing change or commercial offering needing a new metric/projection/funding selection. Reuse D03's accounting kernel; select the required successor scope rather than implement speculative marketing infrastructure now.
+**Needs clarification: does the sponsored gameplay path also need capability eligibility?**
+
+- The current sponsored path admits on the allowance check alone.
+- It is undecided whether it must also require positive account eligibility from persisted grants, and who would issue those grants.
+- Until the owner decides, the current path is neither extended with grant persistence nor stripped of the future eligibility model.
+
+**Shared nonfinancial admission** `(not built)`.
+
+- Entitlements owns the meaning of shared non-money limits (requests, input and generated tokens, background jobs) over fixed or rolling windows, independently for each platform, account and story scope.
+- An admission subject to such a limit counts each authoritative fact once:
+  - known actual quantities;
+  - conservative outstanding bounds;
+  - Usage's physical-attempt and observation facts;
+  - the owning domain's job-admission facts.
+
+  It refuses when the next upper bound would exceed the limit.
+
+- No second counter ledger is created.
+- No current admission path carries such a limit.
+- An admission that would depend on an inherited quantitative restriction with no proven enforcement refuses, and funded integration that needs it stays disabled. The restriction is never dropped or reinterpreted.
+
+**Legacy V1 interpretation (historical compatibility).** The `./policy`, `./resolution` and `./dispatch-authority` subpaths keep their existing meaning while any persisted record or deployed writer may depend on them:
+
+- strict V1 entitlement, restriction and effective-policy shapes;
+- intersection into an effective policy, with provenance;
+- the Storyteller dispatch-route registry;
+- current-row parsing.
+
+Host-time availability and optional legacy restrictions in these modules are not current transactional authority. Retirement follows the [legacy invariant](#invariants).
+
+## Invariants
+
+- **Narrowing only.**
+  - A restriction can never widen a higher-level permission, and a grant can never unlock a capability or route the platform or account does not allow.
+  - A task recipe can narrow authority but never expand it.
+- **Fail closed.** Missing, stale, unavailable, unknown, malformed, contradictory or unsupported applicable authority never admits.
+- **Exact binding.** Eligibility never transfers between subjects or bindings: wrong account, beneficiary, story, route, version or purpose refuses.
+- **Permission is not funding, and funding is not permission.**
+  - An eligible result never admits spend.
+  - An allowance, balance, sponsored rule or captured policy snapshot never establishes capability permission.
+  - A capability grant is never unlimited funding.
+- **Expiry and revocation.**
+  - Expired or revoked authority admits no new effect from the decision time on.
+  - Losing permission never erases incurred liability, outstanding exposure or original attribution. Settlement of already incurred expense follows Usage.
+- **Historical conservation.**
+  - A change of grant, policy, rule or revision never resets historical usage, frees outstanding exposure or rewrites original attribution. A stable rule's identity survives revision.
+  - A changed or incompatible definition is refused for further admission, never reinterpreted in place.
+  - Unknown quantities are never zero.
+- **Monetary scope.** Money is scoped to the platform and the account. A story carries resource restrictions and is where expense is attributed. It never has its own monetary allowance.
+- **Legacy retirement.** A legacy contract, export or persisted representation is retired only after all of the following:
+  - a census of its tracked consumers and of any deployed ones;
+  - exclusive custody of any outstanding liability;
+  - an exact mapping of every applicable legacy restriction to current enforcement, with none dropped.
+
+  Deleting source never deletes records or the obligations they carry.
+
+- **Explicit inputs.** Evaluation reads no clock, database or network. Current authority and the decision time come from the trusted composer, which owns their completeness.
+
+## Bounds
+
+Selected validation and interface limits (**policy**, changeable through this package with evidence; not product requirements):
+
+| Value                                                       | Limit                                              |
+| ----------------------------------------------------------- | -------------------------------------------------- |
+| Supported capabilities                                      | `text.generate` only; any other capability refuses |
+| Routes per allowlist; restrictions per list                 | at most 20 each, unique by identity                |
+| Identifier tokens (route, version, purpose, restriction ID) | lowercase `[a-z0-9][a-z0-9._:-]`, 1–100 characters |
+| Opaque identifiers (beneficiary, story, issuer, approval)   | 1–200 characters                                   |
+| Revisions                                                   | decimal, 1–18 digits, no leading zero              |
+| Times                                                       | ISO-8601 UTC with milliseconds                     |
+
+The legacy V1 shapes keep their own limits as their schemas define them. No performance objective is selected. Evaluation is in-memory over bounded input, and no consequential unknown is recorded.
+
+## Not required
+
+- Authentication belongs to [AuthN](../../platform/authn/README.md). Resource authorization and domain command eligibility belong to the owning domain ([resource authorization](../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
+- Usage alone owns the following ([requirement set](../usage/REQUIREMENTS.md)):
+  - monetary allowances, accounting, reservations, settlement, holds, recovery and supplier expense;
+  - physical dispatch permission;
+  - the choice of funding mode.
+- Logical task limits belong to LLM execution and the owning domain. Exact wire, route and privacy bounds belong to [Models](../../../docs/technical/platform/inference.md).
+- Pricing, payments, subscriptions, service credits, tiers, offers and grant issuance products are out of scope; see [Pricing](../pricing/README.md) and [Billing](../billing/README.md).
+- Operation-bound or task-bound grants are not selected.
+- None of the following exists: a policy DSL, a universal policy registry or ACL, a default grant, or a second counter ledger.
+- Other modalities (image, video, audio, local computation) are each admitted only with a real consumer's rules and proven enforcement. A representable unit or classification admits nothing.
