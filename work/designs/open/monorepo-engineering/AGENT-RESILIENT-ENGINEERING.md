@@ -50,7 +50,7 @@ The DEV-01–19 labels below are the existing developer ecosystem working tracke
 | DEV-07E-02C2 | Story Play exhaustive state mappings; candidate ACCEPT `2de21b0d1`, joined `2c37a0ae0`; intent/reads-story/working unit **23** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c2-story-play-exhaustive-state-mappings/CHANGE.md) |
 | DEV-07E-02C3 | Story Play preview/read abort safety; candidate ACCEPT `a8fa5eec8`, joined `a4f421538`; witness files **74** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c3-story-play-preview-read-safety/CHANGE.md) |
 | DEV-07E-03 | Permanent five-rule type-aware ESLint on backend production `src/`; ChatGPT ACCEPT `dc97429a5`; M01 recovery `93126bd6e`; joined `c0c2d892d54c83c38cef92468b286000374cf573`; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md) |
-| DEV-07E-04 | Scoped production standard-rule debt cleared on five backend `src/` globs; ChatGPT ACCEPT WITH MINOR CORRECTIONS of `fcc150fd9`; L01 acquire witness; joined receipt recorded in [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/CHANGE.md) |
+| DEV-07E-04 | Scoped production standard-rule debt cleared on five backend `src/` globs; ChatGPT ACCEPT WITH MINOR CORRECTIONS of `fcc150fd9`; L01 acquire witness; joined  at ; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/CHANGE.md) |
 
 ### Native typed ESLint qualification and permanent activation
 
