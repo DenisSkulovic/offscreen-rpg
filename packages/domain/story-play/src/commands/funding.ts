@@ -7,13 +7,12 @@ import {
   type RuleProposal,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
-import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import type { WriterPurpose } from '../writing/policy.js';
+import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import {
   buildAdmission,
   findUsageLane,
   storyPlayTrustedContext,
-  type StoryPlayAuthorityDeps,
 } from '../writing/usage.js';
 import { fundingRefusalCode, refuse } from './refusals.js';
 
@@ -38,7 +37,7 @@ async function attemptDeadline(tx: Tx): Promise<string> {
 export async function openAttemptOperation(
   tx: Tx,
   fin: FinanceLock,
-  deps: StoryPlayAuthorityDeps,
+  policy: WriterAdmissionPolicy,
   input: {
     readonly purpose: WriterPurpose;
     readonly affordable: readonly WriterPurpose[];
@@ -47,21 +46,25 @@ export async function openAttemptOperation(
     /** From `lockActorAndPayer`. */
     readonly accountId: string;
     readonly storyId: string;
-    readonly livePermission?: LivePermissionBinding | undefined;
   },
 ): Promise<string> {
   const { accountId, storyId } = input;
-  const lane = await findUsageLane(tx, deps.policy[input.purpose]);
+  const lane = await findUsageLane(tx, policy[input.purpose]);
   if (lane.status === 'denied') {
     return refuse(lane.reason);
   }
-  const money = await discoverMonetaryPolicy(tx, fin, { accountId, storyId });
+  const { laneId } = lane;
+  const money = await discoverMonetaryPolicy(tx, fin, {
+    accountId,
+    laneId,
+    storyId,
+  });
   if (money.status === 'denied') {
     return refuse(fundingRefusalCode(money.reason));
   }
   const { scopeRevisions } = money;
   const proposals: RuleProposal[] = input.affordable.map((purpose) => {
-    const { routeId, providerId, modelId, capMicrousd } = deps.policy[purpose];
+    const { routeId, providerId, modelId, capMicrousd } = policy[purpose];
     return {
       capability: 'play',
       routeId,
@@ -71,11 +74,11 @@ export async function openAttemptOperation(
       capMicrousd: BigInt(capMicrousd),
     };
   });
-  const transport = deps.policy[input.purpose].transport;
+  const transport = policy[input.purpose].transport;
   const affordability = await checkCombinedAffordability(
     tx,
     fin,
-    { accountId, storyId, scopeRevisions },
+    { accountId, laneId, storyId, scopeRevisions },
     proposals,
     transport,
   );
@@ -85,19 +88,17 @@ export async function openAttemptOperation(
   const opened = await openOperation(
     tx,
     fin,
-    storyPlayTrustedContext(deps, fin),
+    storyPlayTrustedContext(policy, fin),
     buildAdmission({
       purpose: input.purpose,
       attemptId: input.attemptId,
       accountId,
-      laneId: lane.laneId,
+      laneId,
       actorId: input.actorId,
       storyId,
       scopeRevisions,
       expiresAt: await attemptDeadline(tx),
-      policy: deps.policy,
-      livePermission: input.livePermission,
-      liveAuthority: deps.liveAuthority,
+      policy,
     }),
   );
   if (opened.status === 'denied') {

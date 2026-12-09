@@ -364,7 +364,7 @@ test('a pass ends a marked unbound attempt whose Workflow is over', async () => 
       db,
       fakeClient({ [WORKFLOW]: { status: 'COMPLETED' } }).client,
     ),
-    policy: {} as ReconcileDeps['policy'],
+    authority: {},
     hints: { storyChanged: (storyId) => void hinted.push(storyId) },
     closeUnboundAttempt: async () => ({
       status: 'committed',
@@ -407,7 +407,7 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
   const closes: unknown[] = [];
   const report = await reconcile({
     ...startDeps(db, client),
-    policy: {} as ReconcileDeps['policy'],
+    authority: {},
     hints: { storyChanged: (storyId) => void hinted.push(storyId) },
     financeTransaction: (async (
       _: Db,
@@ -471,7 +471,7 @@ test('only an ended Run is closed out; a seal is published unless blocked', asyn
     const calls: string[] = [];
     const report = await reconcile({
       ...startDeps(db, fakeClient(executions as never).client),
-      policy: {} as ReconcileDeps['policy'],
+      authority: {},
       closeAttempt: async () => {
         calls.push('close');
         return { status: 'committed', value: { kind: 'sealed' } };

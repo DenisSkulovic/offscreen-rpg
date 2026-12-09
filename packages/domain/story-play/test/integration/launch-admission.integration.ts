@@ -18,7 +18,6 @@ import {
   signQuote,
   type QuotePayload,
 } from '../../src/commands/quote-token.js';
-import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 import { bounded } from '../fixtures/rows.js';
@@ -30,6 +29,8 @@ import {
   KEYS,
   POLICY,
   ROUTE,
+  SCRIPTED_DEV_AUTHORITY,
+  SCRIPTED_DEV_RUNTIME,
   type Harness,
   type Player,
   type Quoted,
@@ -317,7 +318,12 @@ test('another actor, launch id, selection or caps are refused', async () => {
     launchId: () => h.launch(p, q, {}, { launchId: randomUUID() }),
     selection: () =>
       h.launch(p, q, {}, { selection: { ...q.selection, premise: 'Else.' } }),
-    caps: () => h.launch(p, q, { policy: caps }),
+    caps: () =>
+      h.launch(p, q, {
+        authority: {
+          scripted: caps,
+        },
+      }),
   };
   for (const [name, run] of Object.entries(cases)) {
     assert.deepEqual(await writesNothing(run), invalid, name);
@@ -342,32 +348,17 @@ test('a previous key verifies while it is in the ring', async () => {
 
 // Finance.
 
-test('synthetic funding admits only a designated account, within its allowance', async () => {
+test('a sponsored payer is admitted within its allowance and no further', async () => {
   const designated = await h.player('40');
-  const ordinary = await h.player();
-  const funding = readSyntheticFunding({
-    STORY_SYNTHETIC_FUNDING: 'enabled',
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: designated.accountId,
-    OFFSCREEN_DEPLOYMENT: 'development-poc',
-    MODELS_TRANSPORT: 'scripted',
-  })!;
-  // Provisioned and sponsored through Usage, but not designated.
-  const denied = await h.quote(ordinary);
-  const refusal = await writesNothing(() =>
-    h.launch(ordinary, denied, { funding }),
-  );
-  assert.equal(refusal.status, 'refused', JSON.stringify(h.errors));
 
   for (let i = 0; i < 2; i += 1) {
-    const r = await h.launch(designated, await h.quote(designated), {
-      funding,
-    });
+    const r = await h.launch(designated, await h.quote(designated));
     assert.equal(r.status, 'admitted', JSON.stringify([r, h.errors]));
   }
   // The published cap still holds once the reservations have used it.
   const third = await h.quote(designated);
   assert.deepEqual(
-    await writesNothing(() => h.launch(designated, third, { funding })),
+    await writesNothing(() => h.launch(designated, third)),
     refused('insufficient_allowance'),
   );
 });
@@ -712,7 +703,12 @@ test('client-supplied release facts and bodies are refused', async () => {
     );
     const quoted = await quoteLaunch(
       h.db,
-      { policy: POLICY, keys: KEYS, release: h.release },
+      {
+        authority: SCRIPTED_DEV_AUTHORITY,
+        storyRuntime: SCRIPTED_DEV_RUNTIME,
+        keys: KEYS,
+        release: h.release,
+      },
       p.actor,
       selection,
     );

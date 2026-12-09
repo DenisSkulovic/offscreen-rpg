@@ -26,10 +26,6 @@ echo "=== Usage live-bootstrap integration ==="
 pnpm --filter @offscreen/usage exec node --test --test-concurrency=1 \
   build/test/integration/live-bootstrap.integration.js
 
-echo "=== Usage live-permission integration ==="
-pnpm --filter @offscreen/usage exec node --test --test-concurrency=1 \
-  build/test/integration/live-permission.integration.js
-
 echo "=== Story Play live-activate qualification ==="
 pnpm --filter @offscreen/story-play exec sh -c \
   'rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/live-activate-qualification.integration.js'

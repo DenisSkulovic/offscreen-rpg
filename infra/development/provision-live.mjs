@@ -1,84 +1,48 @@
-// `pnpm dev:play provision-live <email>`: provisions one disabled live lane and a real
-// Usage payer with zero allowance for an existing signed-up user. Migrator role only.
+// `pnpm dev:play provision-live <email>`: gives an existing signed-up user a real Usage payer
+// with zero live allowance, creating the disabled live lane first when there is none. An
+// existing payer is reused and existing policies are kept. Migrator role only.
 import { randomUUID } from 'node:crypto';
-import { createInterface } from 'node:readline/promises';
 import { createRequire } from 'node:module';
-import { stdin as input, stdout as output } from 'node:process';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import {
   assertLivePlayProvisioning,
-  PLAY_AUTHORIZATION_FILE,
   readLiveBootstrapReceipt,
   validateLivePlayRoute,
   writeLiveBootstrapReceipt,
-  writePlayLiveAuthorization,
 } from './config.mjs';
 import {
   LIVE_OPERATOR_ID,
   LIVE_OPERATOR_REASON,
-  buildLiveBootstrapCommands,
-  evidenceDigest,
   manifestDigest,
   manifestOperatorAuthority,
+  planLiveProvisioning,
+  readLiveSetupState,
   runManifest,
 } from './live-funding.mjs';
+import {
+  loadUsageAdmin,
+  promptExactDigest,
+  stampCommand,
+} from './live-operator.mjs';
+import { ensureScriptedPolicies } from './synthetic-funding.mjs';
 
 const root = process.cwd();
 const email = process.argv[2];
-const usage = join(root, 'packages/commerce/usage');
-const load = (path) => import(pathToFileURL(path).href);
-const { createDatabase, readDatabaseConfig } = await load(
-  join(root, 'packages/foundation/db/dist/src/index.js'),
-);
-const { executeAdminCommand } = await load(join(usage, 'dist/src/admin.js'));
-const { canonicalDigest } = await load(join(usage, 'dist/src/schemas.js'));
-const { Client } = createRequire(join(usage, 'package.json'))('pg');
+const { Client } = createRequire(
+  join(root, 'packages/commerce/usage/package.json'),
+)('pg');
 
 const fail = (message) => {
   console.error(`dev provision-live: ${message}`);
   process.exitCode = 1;
 };
 
-function stampCommand(command) {
-  return {
-    operatorId: LIVE_OPERATOR_ID,
-    reason: LIVE_OPERATOR_REASON,
-    evidenceDigest: evidenceDigest(command.commandId, command.kind),
-    ...command,
-  };
-}
-
-function idsFromReceipt(receipt) {
-  return {
-    laneId: receipt.laneId,
-    accountId: receipt.accountId,
-    configureLaneCommandId: receipt.configureLaneCommandId,
-    platformPolicyCommandId: receipt.platformPolicyCommandId,
-    controlAccountCommandId: receipt.controlAccountCommandId,
-    accountPolicyCommandId: receipt.accountPolicyCommandId,
-  };
-}
-
-function newIds() {
-  return {
-    laneId: randomUUID(),
-    accountId: randomUUID(),
-    configureLaneCommandId: randomUUID(),
-    platformPolicyCommandId: randomUUID(),
-    controlAccountCommandId: randomUUID(),
-    accountPolicyCommandId: randomUUID(),
-  };
-}
-
 async function main() {
   if (!email) throw new Error('usage: provision-live.mjs <email>');
   const guards = assertLivePlayProvisioning(root);
   const { route, priceDigest } = await validateLivePlayRoute(root);
-  const database = createDatabase(
-    readDatabaseConfig({ ...process.env, DB_POOL_MAX: '1' }),
-    () => undefined,
-  );
+  const usage = await loadUsageAdmin(root);
+  const { database, executeAdminCommand, canonicalDigest } = usage;
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   try {
     await client.connect();
@@ -89,20 +53,20 @@ async function main() {
       throw new Error('no signed-up user has that email; sign up first');
     }
     const userId = users.rows[0].id;
-    await assertCustodyReady(client, userId);
-
-    let receipt = readLiveBootstrapReceipt(root);
-    if (receipt && receipt.email !== email) {
-      throw new Error('bootstrap receipt is for a different user');
-    }
-    const ids = receipt ? idsFromReceipt(receipt) : newIds();
-    const bare = buildLiveBootstrapCommands({
-      ...ids,
+    const state = await readLiveSetupState(client, userId);
+    const receipt = readLiveBootstrapReceipt(root);
+    const plan = planLiveProvisioning({
+      state,
+      receipt,
+      email,
+      userId,
       route,
       priceDigest,
-      userId,
+      newId: randomUUID,
     });
-    const stamped = bare.map(stampCommand);
+    const stamped = plan.commands.map((command) =>
+      stampCommand(command, LIVE_OPERATOR_ID, LIVE_OPERATOR_REASON),
+    );
     const commandDigests = stamped.map((command) => canonicalDigest(command));
     const digest = manifestDigest({
       target: guards.target,
@@ -110,104 +74,71 @@ async function main() {
       commandDigests,
     });
 
-    if (!receipt) {
-      console.log('Live bootstrap configuration digest:');
+    if (receipt?.email === email) {
+      if (receipt.manifestDigest !== digest) {
+        throw new Error(
+          'bootstrap receipt does not match the current route and database; inspect before continuing',
+        );
+      }
+    } else if (stamped.length > 0) {
+      console.log('Live provisioning configuration digest:');
       console.log(digest);
       console.log('Route price digest:');
       console.log(priceDigest);
       const approved =
         process.env.OFFSCREEN_LIVE_BOOT_APPROVE === digest ||
-        (await promptApproval(digest));
+        (await promptExactDigest(digest));
       if (!approved) {
         throw new Error('operator did not approve the configuration digest');
       }
-      receipt = {
-        version: 1,
-        email,
-        manifestDigest: digest,
-        routeDigest: priceDigest,
-        target: guards.target,
-        commandDigests,
-        ...ids,
-      };
-      writeLiveBootstrapReceipt(root, receipt);
-    } else if (receipt.manifestDigest !== digest) {
-      throw new Error(
-        'bootstrap receipt does not match the current route and database; inspect before continuing',
-      );
+      // Only the first bootstrap keeps a receipt, so it can be replayed exactly.
+      if (plan.initializesLane) {
+        writeLiveBootstrapReceipt(root, {
+          version: 1,
+          email,
+          manifestDigest: digest,
+          routeDigest: priceDigest,
+          target: guards.target,
+          commandDigests,
+          reusesAccount: plan.reusesAccount,
+          ...plan.ids,
+        });
+      }
     }
 
-    const authority = manifestOperatorAuthority(receipt.commandDigests);
+    const authority = manifestOperatorAuthority(commandDigests);
     await runManifest(
       (command) => executeAdminCommand(database.db, authority, command),
       stamped,
     );
 
-    writePlayLiveAuthorization(root, {
-      sponsorship: {
-        actorId: userId,
-        accountId: ids.accountId,
-        laneId: ids.laneId,
-        routeId: route.routeId,
-        routeVersion: route.routeVersion,
-        priceDigest,
-        expiresAt: '2099-01-01T00:00:00.000Z',
-      },
-    });
-    console.log(
-      'Live bootstrap complete. Lane stays disabled; spending permission is separate.',
+    // The new payer also needs its simulated policy when a scripted lane is set up.
+    const scripted = await client.query(
+      `SELECT id::text FROM usage_lane WHERE transport = 'scripted'`,
     );
+    if (scripted.rowCount === 1) {
+      await ensureScriptedPolicies(
+        {
+          operatorId: 'operator-development',
+          reason: 'local scripted gameplay lane',
+          execute: (command) =>
+            executeAdminCommand(
+              database.db,
+              { authorize: async () => ({ ok: true }) },
+              command,
+            ),
+          query: (text, params) => client.query(text, params),
+        },
+        scripted.rows[0].id,
+      );
+    }
+
     console.log(
-      `Authorization written to ${PLAY_AUTHORIZATION_FILE}. Restart pnpm dev.`,
+      "Live provisioning complete. A new lane stays disabled until activate-live-lane; the payer's live allowance is zero.",
     );
   } finally {
     await client.end().catch(() => undefined);
-    await database.close();
-  }
-}
-
-async function promptApproval(expected) {
-  if (!process.stdin.isTTY) {
-    return false;
-  }
-  const rl = createInterface({ input, output });
-  try {
-    const answer = await rl.question(
-      `Type the configuration digest to approve provisioning (${expected}): `,
-    );
-    return answer.trim() === expected;
-  } finally {
-    rl.close();
-  }
-}
-
-async function assertCustodyReady(client, userId) {
-  const lanes = await client.query(
-    'SELECT id, transport::text, mode::text FROM usage_lane',
-  );
-  if (lanes.rowCount > 1) throw new Error('multiple Usage lanes refuse bootstrap');
-  const accounts = await client.query(
-    'SELECT id, owner_user_id FROM usage_account WHERE owner_user_id = $1',
-    [userId],
-  );
-  if (accounts.rowCount > 1) {
-    throw new Error('multiple Usage accounts for that user refuse bootstrap');
-  }
-  if (accounts.rowCount === 1 && lanes.rowCount === 0) {
-    throw new Error('incompatible Usage account without a lane');
-  }
-  const unresolved = await client.query(
-    `SELECT 1 FROM usage_attempt WHERE state IN ('dispatch_committed', 'uncertain') LIMIT 1`,
-  );
-  if (unresolved.rowCount > 0) {
-    throw new Error('unresolved Usage custody refuses bootstrap');
-  }
-  const foreignAccount = await client.query(
-    'SELECT 1 FROM usage_account WHERE owner_user_id <> $1 LIMIT 1',
-    [userId],
-  );
-  if (foreignAccount.rowCount > 0 && accounts.rowCount === 0) {
-    throw new Error('another Usage payer is already present');
+    await usage.close();
   }
 }
 

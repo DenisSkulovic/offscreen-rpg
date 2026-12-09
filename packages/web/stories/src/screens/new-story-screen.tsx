@@ -4,17 +4,17 @@ import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
-import type { LaunchSelection } from '@offscreen/story-play/schemas';
+import type {
+  ExecutionMode,
+  LaunchSelection,
+} from '@offscreen/story-play/schemas';
 import { ApiError } from '@offscreen/web-http';
-import {
-  CustomizePanel,
-  settingsFor,
-  type Preset,
-} from '../components/customize-panel';
+import { CustomizePanel, type Preset } from '../components/customize-panel';
 import { TEXT_LINK } from '../components/link-styles';
 import { PreparedList } from '../components/prepared-list';
-import { PREMISE_LIMIT, PremiseField } from '../components/premise-field';
+import { PremiseField } from '../components/premise-field';
 import { ProfileSelect } from '../components/profile-select';
+import { selectionForLaunch } from '../components/launch-selection';
 import { QuotePanel } from '../components/quote-panel';
 import {
   ReferencePicker,
@@ -41,61 +41,15 @@ const REFUSALS: Record<string, string> = {
 const refusalText = (code: string) =>
   REFUSALS[code] ?? 'This could not be started. Nothing was sent twice.';
 
-type StarterPin = { key: string; version: number; digest: string };
-type StorytellerPin = { profileId: string; revisionId: string };
-
-function exactPin(source: StarterPin): StarterPin {
-  return { key: source.key, version: source.version, digest: source.digest };
-}
-
-/**
- * Prepared experience wins. A custom premise must be nonempty after trimming and
- * no longer than the field limit; the selection keeps the original text.
- */
-function selectionForLaunch(input: {
-  experience: StarterPin | undefined;
-  premise: string;
-  profilePin: StorytellerPin | undefined;
-  references: readonly ChosenReference[];
-  preset: Preset;
-  template: StarterPin | undefined;
-  inspect: boolean;
-}): LaunchSelection | null {
-  const optIn = input.inspect ? { inspect: true as const } : {};
-  if (input.experience) {
-    return {
-      kind: 'prepared',
-      experiencePin: exactPin(input.experience),
-      ...optIn,
-    };
-  }
-  if (input.premise.trim().length === 0) {
-    return null;
-  }
-  if (input.premise.length > PREMISE_LIMIT) {
-    return null;
-  }
-  if (!input.profilePin) {
-    return null;
-  }
-  return {
-    kind: 'custom',
-    premise: input.premise,
-    profilePin: input.profilePin,
-    references: input.references.map(({ collectionId, edition }) => ({
-      collectionId,
-      edition,
-    })),
-    creativeSettings: settingsFor(input.preset),
-    ...(input.template ? { templatePin: exactPin(input.template) } : {}),
-    ...optIn,
-  };
-}
-
 export function NewStoryScreen({
   userId,
   ownerTag,
-}: Readonly<{ userId: string; ownerTag: string }>) {
+  requestedExecutionMode,
+}: Readonly<{
+  userId: string;
+  ownerTag: string;
+  requestedExecutionMode: ExecutionMode;
+}>) {
   const profiles = useQuery(profilesOptions(ownerTag));
   const templates = useQuery(templatesOptions(ownerTag));
   const experiences = useQuery(experiencesOptions(ownerTag));
@@ -132,6 +86,7 @@ export function NewStoryScreen({
     preset,
     template,
     inspect: canInspect && inspect,
+    executionMode: requestedExecutionMode,
   });
   // A prepared experience always continues into its opening.
   const openingPolicy: 'continue' | 'hold' =
@@ -237,6 +192,12 @@ export function NewStoryScreen({
           />
           <Label htmlFor="hold">Hold after initialization (developer)</Label>
         </div>
+      ) : null}
+      {requestedExecutionMode === 'scripted' ? (
+        <p className="text-sm text-muted-foreground">
+          Scripted mode (development only): writer steps use the built-in
+          scripted model, not a live provider.
+        </p>
       ) : null}
       {current ? <QuotePanel quote={current} /> : null}
       {quoteError ? (

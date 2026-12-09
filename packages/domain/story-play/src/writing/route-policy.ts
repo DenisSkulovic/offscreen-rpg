@@ -84,11 +84,11 @@ const routeBase = z.strictObject({
   }),
 });
 
-const scriptedWriterRouteSchema = routeBase.extend({
+export const scriptedWriterRouteSchema = routeBase.extend({
   transport: z.literal('scripted'),
 });
 
-const liveWriterRouteSchema = routeBase
+export const liveWriterRouteSchema = routeBase
   .extend({
     transport: z.literal('live'),
     maxInputTokensPerStep: safePositiveInt,

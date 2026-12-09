@@ -19,8 +19,14 @@ import { lockContentScopeShared } from '../content/locks.js';
 import { publishPreparedOpening } from '../publication/prepared-opening.js';
 import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import { launchRequestSchema } from '../schemas/commands.js';
+import type { ExecutionMode } from '../schemas/selection.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
-import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
+import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
+import {
+  requirePolicyForMode,
+  type StoryPlayAuthorityByTransport,
+  type StoryPlayRuntimeContext,
+} from '../execution/story-authority.js';
 import {
   currentTerms,
   FREE_LAUNCH_TERMS,
@@ -29,11 +35,6 @@ import {
   type QuotedConsent,
 } from './consent.js';
 import { currentPlayer } from './eligibility.js';
-import {
-  isLiveAuthority,
-  isLiveTransport,
-  rootLivePermissionBinding,
-} from './live-binding.js';
 import { openAttemptOperation } from './funding.js';
 import {
   prepareIntent,
@@ -94,7 +95,9 @@ export type LaunchInput = z.input<typeof launchInputSchema>;
 
 type ParsedLaunch = z.output<typeof launchInputSchema>;
 
-export interface LaunchDeps extends StoryPlayAuthorityDeps {
+export interface LaunchDeps {
+  readonly authority: StoryPlayAuthorityByTransport;
+  readonly storyRuntime: StoryPlayRuntimeContext;
   readonly keys: QuoteKeyRing;
   /** The server's `readStarterRelease` result. */
   readonly release: StarterRelease;
@@ -277,6 +280,20 @@ async function captureNewStory(
   };
 }
 
+function launchMode(
+  deps: LaunchDeps,
+  selection: EffectiveSelection,
+): ExecutionMode {
+  const mode = selection.executionMode;
+  if (mode === undefined) {
+    return refuse('quote_invalid');
+  }
+  if (deps.authority[mode] === undefined) {
+    return refuse('execution_mode_unavailable');
+  }
+  return mode;
+}
+
 async function generatedLaunch(
   tx: Tx,
   fin: FinanceLock,
@@ -293,32 +310,22 @@ async function generatedLaunch(
   if (replay) {
     return replay;
   }
+  const executionMode = launchMode(deps, selection);
+  const policy = requirePolicyForMode(deps.authority, executionMode);
   await requireLiveQuote(
     tx,
     deps.keys,
     input.quoteToken,
-    quoteOf(launch, currentTerms(deps.policy, ['initialization', 'opening'])),
+    quoteOf(launch, currentTerms(policy, ['initialization', 'opening'])),
   );
   if (payer.status === 'denied') {
     return refuse(payer.reason);
   }
-  let livePermission: ReturnType<typeof rootLivePermissionBinding> | undefined;
-  if (isLiveTransport(deps)) {
-    if (input.openingPolicy !== 'continue') {
-      return refuse('live_opening_policy_required');
-    }
-    if (isLiveAuthority(deps)) {
-      const permission = deps.liveAuthority.authorization.spendingPermission;
-      if (permission !== undefined) {
-        if (permission.missionKind !== 'begin') {
-          return refuse('live_permission_mismatch');
-        }
-        livePermission = rootLivePermissionBinding(deps, {
-          missionKey: input.launchId,
-          selectionDigest: selectionDigest(input.selection),
-        });
-      }
-    }
+  if (
+    policy.initialization.transport === 'live' &&
+    input.openingPolicy !== 'continue'
+  ) {
+    return refuse('live_opening_policy_required');
   }
   if (
     input.openingPolicy === 'hold' &&
@@ -352,14 +359,13 @@ async function generatedLaunch(
   }
   const { storyId } = created;
   const { memberId, capture } = await captureNewStory(tx, launch, storyId);
-  const usageOperationId = await openAttemptOperation(tx, fin, deps, {
+  const usageOperationId = await openAttemptOperation(tx, fin, policy, {
     purpose: 'initialization',
     affordable: ['initialization', 'opening'],
     attemptId,
     actorId: actor.userId,
     accountId: payer.accountId,
     storyId,
-    livePermission,
   });
 
   const admissionId = await persistAdmission(tx, {
@@ -371,8 +377,9 @@ async function generatedLaunch(
     memberId,
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
+    executionMode,
     compositionDigest: admissionCompositionDigest(
-      deps.policy,
+      policy,
       'initialization',
       capture,
     ),
@@ -408,6 +415,7 @@ async function preparedLaunch(
   if (replay) {
     return replay;
   }
+  const executionMode = launchMode(deps, selection);
   await requireLiveQuote(
     tx,
     deps.keys,
@@ -459,6 +467,7 @@ async function preparedLaunch(
     memberId,
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
+    executionMode,
   });
   await publishPreparedOpening(tx, {
     storyId,

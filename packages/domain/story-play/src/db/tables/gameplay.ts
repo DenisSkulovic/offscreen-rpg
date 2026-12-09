@@ -46,6 +46,8 @@ export const COMMAND_KINDS = [
   'opening-start',
   'retry',
 ] as const;
+export const EXECUTION_MODES = ['live', 'scripted'] as const;
+export type StoryPlayExecutionMode = (typeof EXECUTION_MODES)[number];
 
 export type AdmissionPurpose = (typeof ADMISSION_PURPOSES)[number];
 export type AttemptStatus = (typeof ATTEMPT_STATUSES)[number];
@@ -82,6 +84,8 @@ export const storyPlayAdmission = pgTable(
     // NULL for prepared-opening and for provider-free fixture admissions; durable execution
     // refuses a NULL digest when it binds a Run.
     compositionDigest: text('composition_digest'),
+    /** Immutable launch transport; set only on the base-sequence-zero root admission. */
+    executionMode: text('execution_mode').$type<StoryPlayExecutionMode>(),
     intent: text('intent').notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -155,6 +159,14 @@ export const storyPlayAdmission = pgTable(
     check(
       'story_play_admission_prepared_composition_check',
       sql`purpose <> 'prepared-opening' or composition_digest is null`,
+    ),
+    check(
+      'story_play_admission_execution_mode_values_check',
+      sql`execution_mode is null or execution_mode in ('live', 'scripted')`,
+    ),
+    check(
+      'story_play_admission_execution_mode_root_check',
+      sql`(base_sequence = 0) = (execution_mode is not null)`,
     ),
   ],
 );

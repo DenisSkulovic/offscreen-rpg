@@ -25,8 +25,8 @@ const STORY_ENV = {
   PAYLOAD_CODEC_KEYS: JSON.stringify({
     current: { id: 'k1', key: Buffer.alloc(32, 8).toString('base64url') },
   }),
-  MODELS_TRANSPORT: 'scripted',
-  WRITER_ROUTE: JSON.stringify({
+  WRITER_ROUTES: JSON.stringify({
+    scripted: {
     transport: 'scripted',
     routeId: 'r',
     routeVersion: '1',
@@ -43,12 +43,13 @@ const STORY_ENV = {
     maxPhysicalDispatches: 1,
     maxOutputTokensPerStep: 65536,
     capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+    },
   }),
   OBJECT_STORAGE_BUCKET: 'bucket',
   OBJECT_STORAGE_REGION: 'region',
 };
 
-const LIVE_WRITER_ROUTE = JSON.stringify({
+const LIVE_WRITER_ROUTE = {
   transport: 'live',
   routeId: 'live',
   routeVersion: '1',
@@ -66,53 +67,21 @@ const LIVE_WRITER_ROUTE = JSON.stringify({
   maxPhysicalDispatches: 1,
   maxOutputTokensPerStep: 8192,
   capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
-});
-
-const funded = {
-  ...STORY_ENV,
-  STORY_SYNTHETIC_FUNDING: 'enabled',
-  STORY_SYNTHETIC_FUNDING_ACCOUNTS: '22222222-2222-4222-8222-222222222222',
-  OFFSCREEN_DEPLOYMENT: 'development-poc',
 };
 
-test('startup refuses incompatible synthetic funding', async () => {
-  for (const [base, over, message] of [
-    [
-      funded,
-      { MODELS_TRANSPORT: 'live', WRITER_ROUTE: LIVE_WRITER_ROUTE },
-      /MODELS_TRANSPORT/,
-    ],
-    [funded, { MODELS_TRANSPORT: undefined }, /MODELS_TRANSPORT/],
-    [funded, { OFFSCREEN_DEPLOYMENT: 'production' }, /OFFSCREEN_DEPLOYMENT/],
-    // Synthetic funding metadata without the rest of the story settings.
-    [
-      {},
-      {
-        STORY_SYNTHETIC_FUNDING: 'enabled',
-        STORY_SYNTHETIC_FUNDING_ACCOUNTS:
-          '22222222-2222-4222-8222-222222222222',
-        OFFSCREEN_DEPLOYMENT: 'development-poc',
-      },
-      /requires story settings|Invalid API configuration/,
-    ],
-  ])
-    await assert.rejects(createStoryRuntime({ ...base, ...over }, {}), message);
+test('without story settings the runtime is empty', async () => {
   assert.deepEqual(await createStoryRuntime({}, {}), {});
 });
 
-test('live story settings start without STORY_LIVE_AUTHORIZATION before Temporal connects', async () => {
+test('live story settings fail on the unreachable Temporal, not on funding configuration', async () => {
   const live = {
     ...STORY_ENV,
     OFFSCREEN_DEPLOYMENT: 'development-poc',
-    MODELS_TRANSPORT: 'live',
-    WRITER_ROUTE: LIVE_WRITER_ROUTE,
+    WRITER_ROUTES: JSON.stringify({ live: LIVE_WRITER_ROUTE }),
   };
   await assert.rejects(
     createStoryRuntime(live, {}),
-    (error) =>
-      error instanceof Error &&
-      !/STORY_LIVE_AUTHORIZATION/.test(error.message) &&
-      !/secret-canary/.test(error.message),
+    (error) => error instanceof Error && !/secret-canary/.test(error.message),
   );
 });
 test('an unreachable Redis writes a fixed warning and nothing from the error', async (t) => {

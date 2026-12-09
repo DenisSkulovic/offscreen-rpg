@@ -1,37 +1,26 @@
-// Test-only funding provisioning through the Usage operator commands, as
-// `story-play/test/integration/launch-admission.harness.ts` does. The API and Worker name the preset
-// account ids in STORY_SYNTHETIC_FUNDING_ACCOUNTS; one account is claimed per funded test user.
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// Test-only funding provisioning through the protected Usage operator commands, as
+// `story-play/test/integration/launch-admission.harness.ts` does: one scripted lane per stack
+// database, and a fresh sponsored payer for each signed-in test user.
+import { randomUUID } from 'node:crypto';
 import {
-  createLane,
   createSponsoredAccount,
+  ensureScriptedGameplayLane,
   type FundingOperator,
+  type ScriptedRoute,
 } from '../../../../infra/development/synthetic-funding.mjs';
 import { loadFrom, openDatabase } from './workspace';
 
-export const ACCOUNT_COUNT = 32;
-
-export interface FundingRoute {
-  readonly issuer: string;
-  readonly billingNamespace: string;
-  readonly routeId: string;
-  readonly routeVersion: string;
-  readonly providerId: string;
-  readonly modelId: string;
-}
+export type FundingRoute = ScriptedRoute;
 
 export interface FundingState {
   readonly migratorUrl: string;
   readonly laneId: string;
-  readonly accountIds: readonly string[];
-  readonly claimDir: string;
 }
 
-async function operator(
+async function operator<T>(
   migratorUrl: string,
-  body: (operator: FundingOperator) => Promise<void>,
-): Promise<void> {
+  body: (operator: FundingOperator) => Promise<T>,
+): Promise<T> {
   // Operator commands are private to Usage (no export): the built module is loaded by path.
   const { executeAdminCommand } = loadFrom<{
     executeAdminCommand(
@@ -40,9 +29,18 @@ async function operator(
       command: Record<string, unknown>,
     ): Promise<{ status: string }>;
   }>('packages/commerce/usage', './dist/src/admin.js');
+  const { Client } = loadFrom<{
+    Client: new (config: { connectionString: string }) => {
+      connect(): Promise<void>;
+      end(): Promise<void>;
+      query: FundingOperator['query'];
+    };
+  }>('packages/commerce/usage', 'pg');
   const database = openDatabase(migratorUrl);
+  const client = new Client({ connectionString: migratorUrl });
+  await client.connect();
   try {
-    await body({
+    return await body({
       operatorId: 'operator-e2e',
       reason: 'e2e fixture',
       execute: (command) =>
@@ -51,34 +49,23 @@ async function operator(
           { authorize: async () => ({ ok: true }) },
           command,
         ),
+      query: (text, params) => client.query(text, params),
     });
   } finally {
+    await client.end();
     await database.close();
   }
 }
 
+/** The stack's one scripted lane; returns its id. */
 export async function createFundingLane(
   migratorUrl: string,
   route: FundingRoute,
-  laneId: string,
-): Promise<void> {
-  await operator(migratorUrl, (run) => createLane(run, route, laneId));
-}
-
-function claim(state: FundingState): string {
-  for (const accountId of state.accountIds) {
-    try {
-      writeFileSync(join(state.claimDir, `account-${accountId}`), '', {
-        flag: 'wx',
-      });
-      return accountId;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        throw error;
-      }
-    }
-  }
-  throw new Error('every preset funded account is claimed');
+): Promise<string> {
+  const { laneId } = await operator(migratorUrl, (run) =>
+    ensureScriptedGameplayLane(run, route),
+  );
+  return laneId;
 }
 
 /** Gives a signed-in test user an enabled payer with a sponsored lifetime allowance. */
@@ -86,7 +73,7 @@ export async function fundUser(
   state: FundingState,
   userId: string,
 ): Promise<string> {
-  const accountId = claim(state);
+  const accountId = randomUUID();
   const { laneId } = state;
   await operator(state.migratorUrl, (run) =>
     createSponsoredAccount(run, { accountId, userId, laneId }),

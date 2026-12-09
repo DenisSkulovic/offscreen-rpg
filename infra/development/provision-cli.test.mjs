@@ -1,4 +1,4 @@
-// Runtime import boundary for live provisioning and mission-digest CLIs against compiled Story Play.
+// Runtime import boundary for live provisioning CLIs against compiled Story Play.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
@@ -15,7 +15,6 @@ import { spawnSync } from 'node:child_process';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  PLAY_AUTHORIZATION_FILE,
   PLAY_LIVE_BOOTSTRAP_RECEIPT_FILE,
   setupHost,
   setupPlay,
@@ -121,7 +120,7 @@ function isolatedLiveCheckout() {
   setupService(dir, 'redis', { port: '26479' });
   setupService(dir, 'temporal', { port: '27433', uiPort: '28433' });
   setupService(dir, 'objects', { port: '28533' });
-  setupPlay(dir, '29533', 'live');
+  setupPlay(dir, '29533');
   write(dir, '.env.play.route.json', `${JSON.stringify(liveRoute())}\n`);
   write(dir, '.env.play.provider', `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`);
   return dir;
@@ -179,24 +178,6 @@ test('validateLivePlayRoute loads compiled execution exports', async () => {
   const dir = isolatedLiveCheckout();
   const { priceDigest } = await validateLivePlayRoute(dir);
   assert.match(priceDigest, /^[a-f0-9]{64}$/);
-});
-
-test('mission-selection-digest CLI loads compiled Story Play exports', () => {
-  assertBuiltExports();
-  const selectionPath = join(
-    mkdtempSync(join(tmpdir(), 'offscreen-mission-digest-')),
-    'selection.json',
-  );
-  writeFileSync(selectionPath, JSON.stringify(LAUNCH_SELECTION));
-  const script = join(REPO, 'infra/development/mission-selection-digest.mjs');
-  const run = spawnSync(process.execPath, [script, 'begin', selectionPath], {
-    cwd: REPO,
-    encoding: 'utf8',
-    env: { ...process.env, DATABASE_URL: undefined },
-  });
-  assert.equal(run.status, 0, run.stderr || run.stdout);
-  assert.match(run.stdout.trim(), /^[a-f0-9]{64}$/);
-  rmSync(dirname(selectionPath), { recursive: true, force: true });
 });
 
 test(
@@ -325,7 +306,6 @@ register(pathToFileURL(${JSON.stringify(loaderPath)}), import.meta.url);
         },
       );
       assert.equal(approve.status, 0, approve.stderr || approve.stdout);
-      assert.ok(existsSync(join(dir, PLAY_AUTHORIZATION_FILE)));
       assert.ok(existsSync(join(dir, PLAY_LIVE_BOOTSTRAP_RECEIPT_FILE)));
 
       const replay = spawnSync(process.execPath, [script, email], {

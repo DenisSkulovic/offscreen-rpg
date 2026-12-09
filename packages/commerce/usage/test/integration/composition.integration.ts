@@ -1143,6 +1143,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       });
       const facts = {
         accountId: w.accountId,
+        laneId: w.laneId,
         storyId: w.storyId,
         scopeRevisions: w.scopeRevisions,
       };
@@ -1447,6 +1448,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       );
       const facts = {
         accountId: w.accountId,
+        laneId: w.laneId,
         storyId: w.storyId,
         scopeRevisions: w.scopeRevisions,
       };

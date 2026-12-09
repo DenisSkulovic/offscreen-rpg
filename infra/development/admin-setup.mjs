@@ -251,7 +251,7 @@ if (invoked) {
         localDatabase(root),
       );
       console.log(
-        `Local Admin access ${renewed ? 'renewed' : 'set up'} until ${expiresAt}. Restart \`pnpm dev\` (or \`pnpm dev:scripted\`) to use it.`,
+        `Local Admin access ${renewed ? 'renewed' : 'set up'} until ${expiresAt}. Restart \`pnpm dev\` to use it.`,
       );
     } else if (command === 'disable' && args.length === 0) {
       disableAdmin(root);

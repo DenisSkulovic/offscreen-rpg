@@ -11,22 +11,17 @@ const USER = { id: 'user-live-1', name: 'Live', email: 'live@example.com' };
 
 test('live admission composer refusals map to forbidden, not outcome_unknown', () => {
   for (const code of [
-    'live_permission_mismatch',
-    'live_permission_missing',
-    'live_sponsorship_mismatch',
+    'live_permission_retired',
     'live_opening_policy_required',
-    'live_purpose_not_permitted',
     'live_cap_exceeded',
     'live_dispatch_cap_exceeded',
-    'live_permission_expired',
-    'live_permission_forbidden',
   ]) {
     assert.equal(composerRefusal(code).code, 'forbidden', code);
   }
   assert.equal(composerRefusal('transaction_failed').code, 'outcome_unknown');
 });
 
-test('sponsorship-only generated begin HTTP maps live_permission_mismatch to 403', async () => {
+test('live generated begin HTTP maps live_opening_policy_required to 403', async () => {
   const database = {
     close: async () => {},
     db: { execute: async () => ({ rows: [{}] }) },
@@ -55,7 +50,7 @@ test('sponsorship-only generated begin HTTP maps live_permission_mismatch to 403
       operations: {
         launchStory: async () => ({
           status: 'refused',
-          code: 'live_permission_mismatch',
+          code: 'live_opening_policy_required',
         }),
       },
     },

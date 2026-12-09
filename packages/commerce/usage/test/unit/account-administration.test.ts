@@ -110,7 +110,7 @@ function scripted(world: World) {
       return world.lanes.map((id) => [id, 'live', 'disabled', '3', '1']);
     }
     if (/^select .* from "usage_policy_revision"/.test(text)) {
-      const [kind, key] = params as string[];
+      const [, kind, key] = params as string[];
       const rules = kind === 'account' ? world.rules : world.platformRules;
       if (rules === undefined) {
         return [];
@@ -189,7 +189,7 @@ test('publication names exactly the granted columns: no reference columns, no RE
     insertColumns(policy!.text),
     allowed.get('usage_policy_revision'),
   );
-  assert.equal(insertColumns(policy!.text).length, 8);
+  assert.equal(insertColumns(policy!.text).length, 9);
   assert.deepEqual(
     insertColumns(receipt!.text),
     allowed.get('usage_admin_action'),
@@ -290,7 +290,7 @@ test('the cap is replaced or appended; every other rule keeps its place', async 
   const published = async (rules: MoneyRule[]) => {
     const s = scripted(world({ rules }));
     await s.administration().setAccountAllowance(request);
-    return JSON.parse(writes(s.sent)[0]!.params[3] as string) as MoneyRule[];
+    return JSON.parse(writes(s.sent)[0]!.params[4] as string) as MoneyRule[];
   };
   const allowance: MoneyRule = {
     key: 'sponsored-lifetime',

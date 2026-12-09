@@ -30,7 +30,13 @@ import {
   attemptWorkflowId,
   startAdmitted,
 } from '../../../src/execution/start.js';
-import { createHarness, KEYS, ROUTE } from '../launch-admission.harness.js';
+import {
+  createHarness,
+  KEYS,
+  ROUTE,
+  SCRIPTED_DEV_AUTHORITY,
+  SCRIPTED_DEV_RUNTIME,
+} from '../launch-admission.harness.js';
 import {
   createDataConverter,
   KeyRing,
@@ -185,9 +191,8 @@ async function runTracedLaunch() {
       client,
       taskQueue: TASK_QUEUE,
       log: () => undefined,
-      policy: POLICY,
-      funding: h.deps().funding,
-      invoker,
+      authority: h.deps().authority,
+      invokers: { scripted: invoker },
     };
     const worker = await Worker.create({
       connection: env.nativeConnection,
@@ -202,7 +207,12 @@ async function runTracedLaunch() {
     const player = await h.player();
     const quoted = await quoteLaunch(
       h.db,
-      { policy: POLICY, keys: KEYS, release: h.release },
+      {
+        authority: SCRIPTED_DEV_AUTHORITY,
+        storyRuntime: SCRIPTED_DEV_RUNTIME,
+        keys: KEYS,
+        release: h.release,
+      },
       player.actor,
       {
         kind: 'custom',
@@ -213,7 +223,7 @@ async function runTracedLaunch() {
     assert.ok(quoted.status === 'quoted', JSON.stringify(quoted));
     const launched = await launchStory(
       h.db,
-      h.deps({ policy: POLICY }),
+      h.deps(),
       player.actor,
       {
         launchId: quoted.launchId,

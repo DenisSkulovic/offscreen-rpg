@@ -14,7 +14,6 @@ import {
   latestPolicy,
   lockFinance,
   projectRule,
-  readLatestPolicy,
   sampleNow,
   type Db,
   type Tx,
@@ -357,12 +356,13 @@ async function laneExposure(
  */
 async function policyState(
   tx: Tx,
+  laneId: string,
   now: string,
   transport: LaneTransport,
 ): Promise<{ platformComplete: boolean; headroomOk: boolean }> {
   const scopes = await tx.execute<{ scope_kind: ScopeKind; scope_key: string }>(
     sql`select distinct scope_kind, scope_key from usage_policy_revision
-        where scope_kind <> 'story'
+        where lane_id = ${laneId}::uuid and scope_kind <> 'story'
         order by scope_kind, scope_key limit 1001`,
   );
   if (scopes.rows.length > 1000) {
@@ -372,7 +372,7 @@ async function policyState(
   const projections: RuleProjectionFacts[] = [];
   for (const row of scopes.rows) {
     const scope: ScopeRef = { kind: row.scope_kind, key: row.scope_key };
-    const latest = await latestPolicy(tx, scope);
+    const latest = await latestPolicy(tx, laneId, scope);
     const rules = policyRulesSchema.safeParse(latest?.rules);
     if (!rules.success) {
       return { platformComplete, headroomOk: false };
@@ -518,6 +518,7 @@ export async function publishPolicyInTransaction(
   }
   const revision = nextRevision(latestRevision);
   await tx.insert(usagePolicyRevision).values({
+    laneId: command.laneId,
     scopeKind: command.scopeKind,
     scopeKey: command.scopeKey,
     revision,
@@ -782,7 +783,7 @@ export async function executeAdminCommand(
         }
         const revision = await publishPolicyInTransaction(tx, {
           command: cmd,
-          latest: await readLatestPolicy(tx, scope),
+          latest: await latestPolicy(tx, cmd.laneId, scope),
           accountId: null,
           resolutionEvidence: {},
           now,
@@ -951,7 +952,7 @@ export async function executeAdminCommand(
           return refuse(approvalRefusal);
         }
         const exposure = await laneExposure(tx, lane.id);
-        const policy = await policyState(tx, now, laneTransport);
+        const policy = await policyState(tx, lane.id, now, laneTransport);
         const approvals = routeApprovalsSchema.safeParse(lane.routeApprovals);
         const refusal = resumeRefusal({
           revision: lane.revision,

@@ -101,6 +101,7 @@ export const usageAccount = pgTable(
 export const usagePolicyRevision = pgTable(
   'usage_policy_revision',
   {
+    laneId: uuid('lane_id').notNull(),
     scopeKind: text('scope_kind').notNull(),
     scopeKey: text('scope_key').notNull(),
     revision: revision('revision').notNull(),
@@ -113,8 +114,15 @@ export const usagePolicyRevision = pgTable(
   (t) => [
     primaryKey({
       name: 'usage_policy_revision_pk',
-      columns: [t.scopeKind, t.scopeKey, t.revision],
+      columns: [t.laneId, t.scopeKind, t.scopeKey, t.revision],
     }),
+    foreignKey({
+      name: 'usage_policy_revision_lane_fk',
+      columns: [t.laneId],
+      foreignColumns: [usageLane.id],
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
     check(
       'usage_policy_revision_scope_kind_check',
       inList('scope_kind', ['platform', 'account', 'story']),
@@ -508,8 +516,9 @@ export const usageAdminAction = pgTable(
       .onUpdate('restrict'),
     foreignKey({
       name: 'usage_admin_action_policy_fk',
-      columns: [t.scopeKind, t.scopeKey, t.resultRevision],
+      columns: [t.laneId, t.scopeKind, t.scopeKey, t.resultRevision],
       foreignColumns: [
+        usagePolicyRevision.laneId,
         usagePolicyRevision.scopeKind,
         usagePolicyRevision.scopeKey,
         usagePolicyRevision.revision,

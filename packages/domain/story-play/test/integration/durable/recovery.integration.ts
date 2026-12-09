@@ -23,7 +23,13 @@ import { STEP_CUSTODY } from '../../../src/writing/steps/generate-step.js';
 import { createActivities } from '../../../src/activities/index.js';
 import type { StoryPlayActivities } from '../../../src/activities/types.js';
 import { eraseContent } from '../../../src/content/erase.js';
-import { createHarness, KEYS, ROUTE } from '../launch-admission.harness.js';
+import {
+  createHarness,
+  KEYS,
+  ROUTE,
+  SCRIPTED_DEV_AUTHORITY,
+  SCRIPTED_DEV_RUNTIME,
+} from '../launch-admission.harness.js';
 import {
   completion,
   createDataConverter,
@@ -144,9 +150,8 @@ async function rig(fault: Fault = {}) {
     taskQueue: queue,
     log: (message: string, error?: unknown) =>
       void logged.push(`${message} ${(error as Error | undefined)?.message}`),
-    policy: POLICY,
-    funding: h.deps().funding,
-    invoker,
+    authority: h.deps().authority,
+    invokers: { scripted: invoker },
   };
   const fresh = (): StoryPlayActivities =>
     createActivities({
@@ -198,7 +203,12 @@ async function rig(fault: Fault = {}) {
   const player = await h.player();
   const quoted = await quoteLaunch(
     h.db,
-    { policy: POLICY, keys: KEYS, release: h.release },
+    {
+      authority: SCRIPTED_DEV_AUTHORITY,
+      storyRuntime: SCRIPTED_DEV_RUNTIME,
+      keys: KEYS,
+      release: h.release,
+    },
     player.actor,
     {
       kind: 'custom',
@@ -209,7 +219,7 @@ async function rig(fault: Fault = {}) {
   assert.ok(quoted.status === 'quoted', JSON.stringify(quoted));
   const launched = await launchStory(
     h.db,
-    h.deps({ policy: POLICY }),
+    h.deps(),
     player.actor,
     {
       launchId: quoted.launchId,

@@ -20,6 +20,7 @@ import type { StepFacts } from '../../src/writing/steps/step-facts.js';
 import { recordExecutor } from '../fixtures/rows.js';
 import {
   closeAttemptOperation,
+  liveWriterAuthority,
   type Harness,
 } from './launch-admission.harness.js';
 import {
@@ -154,9 +155,7 @@ export const stepContext = (
   invoker: GenerateStepContext['invoker'],
 ): GenerateStepContext => ({
   db: h.db,
-  policy: lane.deps.policy,
-  funding: lane.deps.funding,
-  liveAuthority: lane.deps.liveAuthority,
+  ...liveWriterAuthority(lane.deps),
   generationLookup: lookup,
   invoker,
 });
@@ -171,7 +170,7 @@ export async function closeLaunched(
 export async function launched(h: LiveActivateHarness) {
   const who = await h.player('5000000');
   const q = await h.quote(who);
-  const deps = h.missionLiveDeps(who, q);
+  const deps = h.liveDeps();
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(
     admitted.status,
@@ -202,7 +201,7 @@ export async function launched(h: LiveActivateHarness) {
   return { who, deps, ...row!, run, executorRef, stepIndex: 0 };
 }
 
-function stepRequest(
+export function stepRequest(
   lane: Awaited<ReturnType<typeof launched>>,
   stepSuffix: string,
 ) {
@@ -288,11 +287,10 @@ export function assertLiveLaneAuthority(
   lane: Awaited<ReturnType<typeof launched>>,
 ) {
   assert.equal(LIVE_ROUTE.transport, 'live');
-  assert.equal(lane.deps.policy.initialization.transport, 'live');
-  assert.ok(lane.deps.liveAuthority);
-  assert.ok(lane.deps.funding);
+  const writer = liveWriterAuthority(lane.deps);
+  assert.equal(writer.policy.initialization.transport, 'live');
   assert.equal(
-    lane.deps.policy.initialization.capMicrousd,
+    writer.policy.initialization.capMicrousd,
     LIVE_POLICY.initialization.capMicrousd,
   );
 }

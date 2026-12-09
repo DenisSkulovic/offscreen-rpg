@@ -15,14 +15,15 @@ import {
 } from '../schemas/commands.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import type { WriterPurpose } from '../writing/policy.js';
-import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
+import { type StoryPlayAuthorityByTransport } from '../execution/story-authority.js';
+import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
+import { readStoryExecutionMode } from './story-execution-mode.js';
 import {
   currentTerms,
   readUnverifiedQuoteTerms,
   requireLiveQuote,
 } from './consent.js';
 import { currentPlayer, lockStoryAndCheckReadAccess } from './eligibility.js';
-import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import { openAttemptOperation } from './funding.js';
 import { prepareIntent } from './intent.js';
 import type { QuoteKeyRing } from './quote-token.js';
@@ -46,7 +47,8 @@ import { requireReadCommitted, runFundedAdmission } from './transaction.js';
  * content scope lock, grant and policy, Story Play rows.
  */
 
-export interface CommandDeps extends StoryPlayAuthorityDeps {
+export interface CommandDeps {
+  readonly authority: StoryPlayAuthorityByTransport;
   readonly keys: QuoteKeyRing;
   /** Best effort, after a committed admission only. */
   readonly hints?:
@@ -79,6 +81,7 @@ export interface CommandContext {
   readonly memberId: string;
   readonly accountId: string;
   readonly intent: string;
+  readonly policy: WriterAdmissionPolicy;
 }
 
 export interface CommandPlan {
@@ -102,7 +105,10 @@ export type StoryCommand = CommandTuple & {
   readonly operationId: string;
   readonly quoteToken: string;
   /** Called under the story root lock, after the receipt lookup. */
-  readonly plan: (tx: Tx) => Promise<CommandPlan>;
+  readonly plan: (
+    tx: Tx,
+    policy: WriterAdmissionPolicy,
+  ) => Promise<CommandPlan>;
 };
 
 /** One command on an existing story, or the replay of its receipt. */
@@ -154,13 +160,21 @@ export async function acceptStoryCommand(
       if (!participant) {
         return refuse('not_available');
       }
-      const plan = await command.plan(tx);
+      const storyMode = await readStoryExecutionMode(tx, storyId);
+      if (storyMode === undefined) {
+        return refuse('not_available');
+      }
+      const policy = deps.authority[storyMode];
+      if (policy === undefined) {
+        return refuse('execution_mode_unavailable');
+      }
+      const plan = await command.plan(tx, policy);
       await requireLiveQuote(tx, deps.keys, quoteToken, {
         actorId: userId,
         commandKey: operationId,
         purpose,
         selectionDigest: commandSelectionDigest(storyId, command),
-        terms: currentTerms(deps.policy, [plan.phase]),
+        terms: currentTerms(policy, [plan.phase]),
       });
       if (payer.status === 'denied') {
         return refuse(payer.reason);
@@ -172,6 +186,7 @@ export async function acceptStoryCommand(
         memberId: participant.memberId,
         accountId: payer.accountId,
         intent: intent.intent,
+        policy,
       });
       await insertCommand(tx, {
         actorUserId: userId,
@@ -208,26 +223,23 @@ async function hintStoryChanged(
  * first Story Play write.
  */
 export async function createFundedAdmission(
-  deps: StoryPlayAuthorityDeps,
   context: CommandContext & { readonly actorId: string },
   input: {
     readonly storyId: string;
     readonly admission: GeneratedAdmission;
-    readonly livePermission?: LivePermissionBinding | undefined;
   },
 ): Promise<{ admissionId: string; attemptId: string }> {
-  const { tx, fin } = context;
+  const { tx, fin, policy } = context;
   const { storyId, admission } = input;
   const { purpose } = admission;
   const attemptId = randomUUID();
-  const usageOperationId = await openAttemptOperation(tx, fin, deps, {
+  const usageOperationId = await openAttemptOperation(tx, fin, policy, {
     purpose,
     affordable: [purpose],
     attemptId,
     actorId: context.actorId,
     accountId: context.accountId,
     storyId,
-    livePermission: input.livePermission,
   });
   const capture = await readCaptureForAdmission(tx, storyId);
   const admissionId = await persistAdmission(tx, {
@@ -236,11 +248,7 @@ export async function createFundedAdmission(
     memberId: context.memberId,
     configurationRevision: capture.configurationRevision,
     intent: context.intent,
-    compositionDigest: admissionCompositionDigest(
-      deps.policy,
-      purpose,
-      capture,
-    ),
+    compositionDigest: admissionCompositionDigest(policy, purpose, capture),
   });
   await insertFundedAttempt(tx, {
     attemptId,

@@ -5,6 +5,9 @@ import {
 import { profilePinSchema } from '@offscreen/storyteller/schemas';
 import { z } from 'zod';
 
+export const executionModeSchema = z.enum(['live', 'scripted']);
+export type ExecutionMode = z.infer<typeof executionModeSchema>;
+
 /* The launch selection of FSX §4. The quote and launch composers parse with these. */
 
 const premise = z
@@ -53,6 +56,7 @@ export const launchSelectionSchema = z.discriminatedUnion('kind', [
     profilePin: profilePinSchema.optional(),
     references: references.default([]),
     creativeSettings: customSettings.optional(),
+    executionMode: executionModeSchema.optional(),
     inspect: z.boolean().default(false),
   }),
   z.strictObject({
@@ -65,6 +69,7 @@ export const launchSelectionSchema = z.discriminatedUnion('kind', [
         creativeSettings: preparedSettings.optional(),
       })
       .optional(),
+    executionMode: executionModeSchema.optional(),
     inspect: z.boolean().default(false),
   }),
 ]);
@@ -77,6 +82,8 @@ export const effectiveSelectionSchema = z.discriminatedUnion('kind', [
     profilePin: profilePinSchema,
     references,
     creativeSettings: customSettings,
+    /** Present on new launches; legacy replay may omit it when receipts predate the field. */
+    executionMode: executionModeSchema.optional(),
     inspect: z.boolean(),
   }),
   z.strictObject({
@@ -87,6 +94,7 @@ export const effectiveSelectionSchema = z.discriminatedUnion('kind', [
       references,
       creativeSettings: preparedSettings,
     }),
+    executionMode: executionModeSchema.optional(),
     inspect: z.boolean(),
   }),
 ]);

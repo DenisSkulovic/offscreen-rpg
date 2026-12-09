@@ -28,12 +28,16 @@ async function inserted(admission: NewAdmission) {
       },
     }),
   } as unknown as Tx;
+  const root =
+    admission.purpose === 'initialization' ||
+    admission.purpose === 'prepared-opening';
   const id = await persistAdmission(tx, {
     storyId: 's',
     admission,
     memberId: 'm',
     configurationRevision: 1,
     intent: 'i',
+    ...(root ? { executionMode: 'scripted' as const } : {}),
   });
   const { id: insertedId, ...row } = values;
   assert.equal(insertedId, id);
@@ -46,6 +50,7 @@ const common = {
   memberId: 'm',
   configurationRevision: 1,
   compositionDigest: null,
+  executionMode: null,
   intent: 'i',
 };
 const absent = {
@@ -72,11 +77,16 @@ test('each admission purpose is stored with only the columns that purpose has', 
   const cases: [NewAdmission, Record<string, unknown>][] = [
     [
       { purpose: 'initialization', openingPolicy: 'hold' },
-      { ...absent, purpose: 'initialization', openingPolicy: 'hold' },
+      {
+        ...absent,
+        purpose: 'initialization',
+        openingPolicy: 'hold',
+        executionMode: 'scripted',
+      },
     ],
     [
       { purpose: 'prepared-opening' },
-      { ...absent, purpose: 'prepared-opening' },
+      { ...absent, purpose: 'prepared-opening', executionMode: 'scripted' },
     ],
     [
       openingAfter(foundationHead),

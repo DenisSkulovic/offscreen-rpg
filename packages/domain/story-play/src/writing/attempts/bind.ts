@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   bindRun,
@@ -6,10 +6,17 @@ import {
   type FinanceResult,
   type RunRef,
 } from '@offscreen/usage/composition';
-import { usageOperation } from '@offscreen/usage/db';
 import type { Db } from '@offscreen/db';
+import {
+  readOperationIdentity,
+  readStoryExecutionMode,
+  routeIdentityMatchesPolicy,
+} from '../../commands/story-execution-mode.js';
+import {
+  requirePolicyForMode,
+  type StoryPlayAuthorityByTransport,
+} from '../../execution/story-authority.js';
 import { admissionCompositionDigest } from '../composition-digest.js';
-import type { WriterAdmissionPolicy } from '../route-policy.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../policy.js';
 
 /** The `executor_ref` of an attempt: the exact Run, unambiguously encoded. */
@@ -17,7 +24,7 @@ export const executorRefOf = (run: RunRef): string =>
   JSON.stringify([run.namespace, run.workflowId, run.runId]);
 
 export interface BindAttemptDeps {
-  readonly policy: WriterAdmissionPolicy;
+  readonly authority: StoryPlayAuthorityByTransport;
   /** Replaced only by unit tests. */
   readonly readCapture?: typeof readCaptureForAdmission;
   readonly bindRun?: typeof bindRun;
@@ -96,12 +103,28 @@ export async function bindAttempt(
       }
 
       const purpose = WRITER_PURPOSES.find((p) => p === attempt.purpose);
+      const operationId = attempt.usage_operation_id;
+      if (operationId === null || purpose === undefined) {
+        return refused(
+          operationId === null ? 'operation_missing' : 'manifest_mismatch',
+        );
+      }
+      const storyMode = await readStoryExecutionMode(tx, attempt.story_id);
+      if (storyMode === undefined) {
+        return refused('manifest_mismatch');
+      }
+      const operation = await readOperationIdentity(tx, operationId);
+      if (operation?.transport !== storyMode) {
+        return refused('manifest_mismatch');
+      }
+      const policy = requirePolicyForMode(deps.authority, storyMode);
+      const purposePolicy = policy[purpose];
       if (
-        purpose === undefined ||
+        !routeIdentityMatchesPolicy(operation, purposePolicy) ||
         attempt.composition_digest === null ||
         attempt.composition_digest !==
           admissionCompositionDigest(
-            deps.policy,
+            policy,
             purpose,
             await readCapture(
               tx,
@@ -111,21 +134,6 @@ export async function bindAttempt(
           )
       ) {
         return refused('manifest_mismatch');
-      }
-
-      const operationId = attempt.usage_operation_id;
-      if (operationId === null) {
-        return refused('operation_missing');
-      }
-      const [operation] = await tx
-        .select({
-          actorId: usageOperation.actorId,
-          expiresAt: usageOperation.expiresAt,
-        })
-        .from(usageOperation)
-        .where(eq(usageOperation.id, operationId));
-      if (!operation) {
-        return refused('operation_missing');
       }
 
       const bound = await bind(tx, fin, operationId, input.run);

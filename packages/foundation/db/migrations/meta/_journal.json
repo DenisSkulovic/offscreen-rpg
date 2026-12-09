@@ -120,6 +120,20 @@
       "when": 1796750155874,
       "tag": "0016_safe_maginty",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796830387260,
+      "tag": "0017_vengeful_next_avengers",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796836570445,
+      "tag": "0018_usage_policy_lane",
+      "breakpoints": true
     }
   ]
 }

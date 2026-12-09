@@ -186,7 +186,7 @@ test('a command delegates once, starts once and a failed start keeps the 202', a
         [{ status: 'refused', code: 'lane_missing' }, 403, 'forbidden'],
         [{ status: 'commitUnknown' }, 503, 'outcome_unknown'],
         [
-          { status: 'refused', code: 'live_permission_mismatch' },
+          { status: 'refused', code: 'live_opening_policy_required' },
           403,
           'forbidden',
         ],
@@ -362,24 +362,25 @@ test('story settings are all absent or all valid', () => {
     PAYLOAD_CODEC_KEYS: JSON.stringify({
       current: { id: 'k', key: Buffer.alloc(32).toString('base64url') },
     }),
-    MODELS_TRANSPORT: 'scripted',
-    WRITER_ROUTE: JSON.stringify({
-      transport: 'scripted',
-      routeId: 'r',
-      routeVersion: '1',
-      providerId: 'p',
-      modelId: 'm',
-      issuer: 'i',
-      billingNamespace: 'b',
-      endpoint: 'https://provider.invalid/v1/chat/completions',
-      priceVersion: '1',
-      unitPrices: {
-        inputMicrousdPerMillionTokens: '1',
-        outputMicrousdPerMillionTokens: '1',
+    WRITER_ROUTES: JSON.stringify({
+      scripted: {
+        transport: 'scripted',
+        routeId: 'r',
+        routeVersion: '1',
+        providerId: 'p',
+        modelId: 'm',
+        issuer: 'i',
+        billingNamespace: 'b',
+        endpoint: 'https://provider.invalid/v1/chat/completions',
+        priceVersion: '1',
+        unitPrices: {
+          inputMicrousdPerMillionTokens: '1',
+          outputMicrousdPerMillionTokens: '1',
+        },
+        maxPhysicalDispatches: 1,
+        maxOutputTokensPerStep: 65536,
+        capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
       },
-      maxPhysicalDispatches: 1,
-      maxOutputTokensPerStep: 65536,
-      capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
     }),
     OBJECT_STORAGE_BUCKET: 'bucket',
     OBJECT_STORAGE_REGION: 'region',
@@ -394,7 +395,7 @@ test('story settings are all absent or all valid', () => {
   }
 });
 
-test('story route transport must match MODELS_TRANSPORT', () => {
+test('scripted routes refuse outside development-poc', () => {
   const ring = (name) => ({
     current: { [name]: 'k', key: Buffer.alloc(32).toString('base64url') },
     previous: [],
@@ -409,29 +410,31 @@ test('story route transport must match MODELS_TRANSPORT', () => {
     PAYLOAD_CODEC_KEYS: JSON.stringify({
       current: { id: 'k', key: Buffer.alloc(32).toString('base64url') },
     }),
-    MODELS_TRANSPORT: 'live',
-    WRITER_ROUTE: JSON.stringify({
-      transport: 'scripted',
-      routeId: 'r',
-      routeVersion: '1',
-      providerId: 'p',
-      modelId: 'm',
-      issuer: 'i',
-      billingNamespace: 'b',
-      endpoint: 'https://provider.invalid/v1/chat/completions',
-      priceVersion: '1',
-      unitPrices: {
-        inputMicrousdPerMillionTokens: '1',
-        outputMicrousdPerMillionTokens: '1',
+    OFFSCREEN_DEPLOYMENT: 'production',
+    WRITER_ROUTES: JSON.stringify({
+      scripted: {
+        transport: 'scripted',
+        routeId: 'r',
+        routeVersion: '1',
+        providerId: 'p',
+        modelId: 'm',
+        issuer: 'i',
+        billingNamespace: 'b',
+        endpoint: 'https://provider.invalid/v1/chat/completions',
+        priceVersion: '1',
+        unitPrices: {
+          inputMicrousdPerMillionTokens: '1',
+          outputMicrousdPerMillionTokens: '1',
+        },
+        maxPhysicalDispatches: 1,
+        maxOutputTokensPerStep: 65536,
+        capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
       },
-      maxPhysicalDispatches: 1,
-      maxOutputTokensPerStep: 65536,
-      capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
     }),
     OBJECT_STORAGE_BUCKET: 'bucket',
     OBJECT_STORAGE_REGION: 'region',
   };
-  assert.throws(() => readStoryConfig(base), /MODELS_TRANSPORT/);
+  assert.throws(() => readStoryConfig(base), /WRITER_ROUTES/);
 });
 
 test('the stream session check fails once the opening session is gone', async () => {

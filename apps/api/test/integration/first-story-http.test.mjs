@@ -165,7 +165,6 @@ before(async () => {
     namespace,
     dataConverter,
   });
-  const funding = h.deps().funding;
   const invoker = createStepInvoker({
     transport: await createTransport({
       kind: 'scripted',
@@ -202,9 +201,10 @@ before(async () => {
       client,
       taskQueue: TASK_QUEUE,
       log: () => {},
-      policy: POLICY,
-      funding,
-      invoker,
+      authority: {
+        scripted: POLICY,
+      },
+      invokers: { scripted: invoker },
     }),
   });
   running = worker.run();
@@ -245,7 +245,7 @@ before(async () => {
       release: h.release,
       subscriber,
       hints: { storyChanged: (id) => publisher.publish(id) },
-      writer: { policy: POLICY, funding },
+      writer: { policy: POLICY },
       execution: { client, taskQueue: TASK_QUEUE },
       operations: {
         launchStory: async (...args) => {

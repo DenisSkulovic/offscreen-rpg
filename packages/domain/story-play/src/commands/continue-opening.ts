@@ -4,6 +4,7 @@ import {
   lockActorAndPayer,
   type FinanceLock,
 } from '@offscreen/usage/composition';
+import { usageOperation } from '@offscreen/usage/db';
 import type { Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../content/locks.js';
 import {
@@ -12,32 +13,20 @@ import {
   storyPlayCommand,
   type OPENING_BLOCKS,
 } from '../db/tables/index.js';
-import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
+import type { StoryPlayAuthorityByTransport } from '../execution/story-authority.js';
+import { readStoryExecutionMode } from './story-execution-mode.js';
 import {
   currentPlayer,
   readHead,
   readOpeningHold,
   slotTaken,
 } from './eligibility.js';
-import {
-  isLiveAuthority,
-  isLiveTransport,
-  liveOpeningPermissionFromInitialization,
-} from './live-binding.js';
-import { openAttemptOperation } from './funding.js';
 import { createFundedAdmission } from './run-command.js';
-import {
-  insertFundedAttempt,
-  openingAfter,
-  persistAdmission,
-} from './records.js';
-import { admissionCompositionDigest } from '../writing/composition-digest.js';
-import { randomUUID } from 'node:crypto';
+import { openingAfter } from './records.js';
 import { requireReadCommitted } from './transaction.js';
 import { canonicalIntentJson, type JsonValue } from './intent.js';
 import { currentTerms, readConsent, type QuotedConsent } from './consent.js';
-import { AdmissionRefused, refuse } from './refusals.js';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import { AdmissionRefused } from './refusals.js';
 
 /** The Begin consent lasts as long as the initialization attempt's deadline. */
 const CONSENT_HOURS = 24;
@@ -137,10 +126,14 @@ async function blockOpening(
  * Begin (shared contracts section 1.3). The caller owns the finance transaction and commits
  * every returned result, including `blocked`. Repeating the call is safe.
  */
+type OpeningAdvanceDeps = {
+  readonly authority: StoryPlayAuthorityByTransport;
+};
+
 export async function admitOpeningInTransaction(
   tx: Tx,
   fin: FinanceLock,
-  deps: StoryPlayAuthorityDeps,
+  deps: OpeningAdvanceDeps,
   { initializationAdmissionId }: { readonly initializationAdmissionId: string },
 ): Promise<OpeningAdvanceResult> {
   await requireReadCommitted(tx);
@@ -163,6 +156,11 @@ export async function admitOpeningInTransaction(
     return { status: 'refused', code: 'not_available' };
   }
   const { actorUserId: actorId, storyId, attemptId: beginAttemptId } = launch;
+  const storyMode = await readStoryExecutionMode(tx, storyId);
+  if (storyMode === undefined) {
+    return { status: 'refused', code: 'not_available' };
+  }
+  const policy = deps.authority[storyMode];
 
   const payer = await lockActorAndPayer(tx, fin, actorId);
   if (!(await lockStoryRoot(tx, storyId))) {
@@ -182,19 +180,29 @@ export async function admitOpeningInTransaction(
       ...(await slotAttempt(tx, storyId, head.sequence)),
     };
   }
-  const { policy, block } = await readOpeningHold(tx, storyId);
+  const { policy: holdPolicy, block } = await readOpeningHold(tx, storyId);
   // Only the explicit opening-start command admits a blocked or held foundation.
   if (block !== null) {
     return { status: 'blocked', storyId, block: block as OpeningBlock };
   }
-  if (policy === 'hold') {
+  if (holdPolicy === 'hold') {
     return { status: 'not_due', reason: 'held' };
+  }
+  // The story's mode is not configured here: keep the foundation recoverable by the
+  // explicit opening start, never another transport.
+  if (policy === undefined) {
+    return blockOpening(
+      tx,
+      storyId,
+      initializationAdmissionId,
+      'funding_unavailable',
+    );
   }
 
   const consent = readConsent(launch.intent);
   if (
     !participant ||
-    !consentCoversOpening(consent, currentTerms(deps.policy, ['opening'])) ||
+    !consentCoversOpening(consent, currentTerms(policy, ['opening'])) ||
     !(await withinConsentTime(tx, beginAttemptId))
   ) {
     return blockOpening(
@@ -218,67 +226,31 @@ export async function admitOpeningInTransaction(
     initializationAdmissionId,
     consent: consent as JsonValue,
   });
+  // An initialization funded under a retired mission permission never advances automatically.
+  const [initialization] = await tx
+    .select({ missionPermissionId: usageOperation.livePermissionId })
+    .from(storyPlayAttempt)
+    .innerJoin(
+      usageOperation,
+      eq(usageOperation.id, storyPlayAttempt.usageOperationId),
+    )
+    .where(eq(storyPlayAttempt.id, beginAttemptId));
+  if (initialization?.missionPermissionId !== null) {
+    return unfunded();
+  }
   try {
-    const admitted = isLiveTransport(deps)
-      ? await (async () => {
-          const [initAttempt] = await tx
-            .select({
-              usageOperationId: storyPlayAttempt.usageOperationId,
-            })
-            .from(storyPlayAttempt)
-            .where(eq(storyPlayAttempt.id, beginAttemptId));
-          if (!initAttempt?.usageOperationId) {
-            return refuse('live_permission_missing');
-          }
-          const livePermission = await liveOpeningPermissionFromInitialization(
-            tx,
-            fin,
-            initAttempt.usageOperationId,
-            isLiveAuthority(deps) ? deps.liveAuthority : undefined,
-          );
-          const attemptId = randomUUID();
-          const usageOperationId = await openAttemptOperation(tx, fin, deps, {
-            purpose: 'opening',
-            affordable: ['opening'],
-            attemptId,
-            actorId,
-            accountId: payer.accountId,
-            storyId,
-            livePermission,
-          });
-          const capture = await readCaptureForAdmission(tx, storyId);
-          const admissionId = await persistAdmission(tx, {
-            storyId,
-            admission: openingAfter(head),
-            memberId: participant.memberId,
-            configurationRevision: capture.configurationRevision,
-            intent,
-            compositionDigest: admissionCompositionDigest(
-              deps.policy,
-              'opening',
-              capture,
-            ),
-          });
-          await insertFundedAttempt(tx, {
-            attemptId,
-            admissionId,
-            ordinal: 1,
-            usageOperationId,
-          });
-          return { admissionId, attemptId };
-        })()
-      : await createFundedAdmission(
-          deps,
-          {
-            tx,
-            fin,
-            actorId,
-            accountId: payer.accountId,
-            memberId: participant.memberId,
-            intent,
-          },
-          { storyId, admission: openingAfter(head) },
-        );
+    const admitted = await createFundedAdmission(
+      {
+        tx,
+        fin,
+        actorId,
+        accountId: payer.accountId,
+        memberId: participant.memberId,
+        intent,
+        policy,
+      },
+      { storyId, admission: openingAfter(head) },
+    );
     return { status: 'admitted', storyId, ...admitted };
   } catch (error) {
     // A funding refusal is raised before the first Usage or Story Play write.

@@ -13,7 +13,7 @@ const LOST = 'Live updates are unavailable. Progress may be out of date.';
 const EVENTS = '**/api/stories/*/events*';
 
 async function preparedStory(page: Page): Promise<string> {
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();

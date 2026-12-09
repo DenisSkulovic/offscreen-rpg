@@ -255,7 +255,8 @@ export function createAuthority(): Authority {
       for (const [scopeKind, scopeKey] of scopes) {
         const p = await tx.execute<{ revision: string; digest: string }>(sql`
           select revision::text, digest from usage_policy_revision
-          where scope_kind = ${scopeKind} and scope_key = ${scopeKey} order by revision desc limit 1`);
+          where lane_id = ${admission.laneId}::uuid
+            and scope_kind = ${scopeKind} and scope_key = ${scopeKey} order by revision desc limit 1`);
         const latest = p.rows[0];
         if (latest !== undefined) {
           vector.push({
@@ -408,6 +409,7 @@ export async function setupWorld(
   const vector: ScopeRevision[] = [];
   const platformRevision = await currentPolicyRevision(
     profile,
+    laneId,
     'platform',
     'platform',
   );
@@ -425,13 +427,15 @@ export async function setupWorld(
     });
   }
   const platformNow = BigInt(
-    (await currentPolicyRevision(profile, 'platform', 'platform')).toString(),
+    (
+      await currentPolicyRevision(profile, laneId, 'platform', 'platform')
+    ).toString(),
   );
   vector.push({
     scopeKind: 'platform',
     scopeKey: 'platform',
     revision: platformNow.toString(),
-    digest: await storedDigest(profile, 'platform', 'platform'),
+    digest: await storedDigest(profile, laneId, 'platform', 'platform'),
   });
   await run({
     kind: 'publish_policy',
@@ -476,6 +480,7 @@ export async function setupWorld(
 
 async function currentPolicyRevision(
   profile: Profile,
+  laneId: string,
   kind: string,
   key: string,
 ): Promise<bigint> {
@@ -483,8 +488,8 @@ async function currentPolicyRevision(
     BigInt(
       (
         await c.query(
-          `SELECT coalesce(max(revision), 0)::text AS r FROM usage_policy_revision WHERE scope_kind = $1 AND scope_key = $2`,
-          [kind, key],
+          `SELECT coalesce(max(revision), 0)::text AS r FROM usage_policy_revision WHERE lane_id = $1 AND scope_kind = $2 AND scope_key = $3`,
+          [laneId, kind, key],
         )
       ).rows[0].r,
     ),
@@ -492,6 +497,7 @@ async function currentPolicyRevision(
 }
 async function storedDigest(
   profile: Profile,
+  laneId: string,
   kind: string,
   key: string,
 ): Promise<string> {
@@ -500,8 +506,8 @@ async function storedDigest(
     async (c) =>
       (
         await c.query(
-          `SELECT digest FROM usage_policy_revision WHERE scope_kind = $1 AND scope_key = $2 ORDER BY revision DESC LIMIT 1`,
-          [kind, key],
+          `SELECT digest FROM usage_policy_revision WHERE lane_id = $1 AND scope_kind = $2 AND scope_key = $3 ORDER BY revision DESC LIMIT 1`,
+          [laneId, kind, key],
         )
       ).rows[0].digest,
   );

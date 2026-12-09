@@ -69,9 +69,6 @@
     }
   },
   "apps/worker/src/roles/story-play.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -350,15 +347,10 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     },
     "max-params": {
       "count": 5
-    }
-  },
-  "packages/commerce/usage/src/live-permission.ts": {
-    "complexity": {
-      "count": 2
     }
   },
   "packages/commerce/usage/src/money.ts": {
@@ -368,13 +360,13 @@
   },
   "packages/commerce/usage/src/operations.ts": {
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     },
     "max-params": {
       "count": 7
@@ -544,11 +536,6 @@
       "count": 1
     }
   },
-  "packages/domain/story-play/src/commands/decision.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/domain/story-play/src/commands/funding.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -556,9 +543,6 @@
   },
   "packages/domain/story-play/src/commands/launch.ts": {
     "complexity": {
-      "count": 1
-    },
-    "max-depth": {
       "count": 1
     },
     "max-lines": {
@@ -669,17 +653,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "packages/domain/story-play/src/execution/local-live-funding.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/execution/recovery/erasure.ts": {
@@ -1087,13 +1060,7 @@
     }
   },
   "packages/domain/story-play/src/writing/usage.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "complexity": {
-      "count": 1
-    },
-    "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {

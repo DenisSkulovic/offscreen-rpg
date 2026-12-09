@@ -15,7 +15,7 @@ test('an unsent launch stays unknown across a reload, with Begin disabled', asyn
     route.request().method() === 'PUT' ? route.abort() : route.fallback(),
   );
   const puts = launchPuts(page);
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   const unknown = page.getByText(
     'We do not know yet whether your last story started',
@@ -44,7 +44,7 @@ test('closing the tab mid-launch recovers from server truth', async ({
     await route.fetch();
     committed();
   });
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   await done;
   const context = page.context();
@@ -65,7 +65,7 @@ test.fixme('after certainAfter an unsent launch is reported as not started', asy
   await page.route('**/api/stories/launches/*', (route) =>
     route.request().method() === 'PUT' ? route.abort() : route.fallback(),
   );
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Check status' }).click();
   await expect(

@@ -11,14 +11,12 @@ import {
   type CommandDeps,
   type CommandResult,
 } from './run-command.js';
-import { isLiveTransport } from './live-binding.js';
 import { eligibilityRefusalCode, refuse } from './refusals.js';
 
-export const openingStartInputSchema = z.strictObject({
+const openingStartInputSchema = z.strictObject({
   ...commandFields,
   ...openingStartRequestSchema.shape,
 });
-export type OpeningStartInput = z.input<typeof openingStartInputSchema>;
 
 /**
  * Starts the opening of a foundation that is held or blocked, under a fresh quote. A loser
@@ -34,9 +32,6 @@ export async function admitOpeningStart(
   if (!parsed.success) {
     return { status: 'refused', code: 'invalid_input' };
   }
-  if (isLiveTransport(deps)) {
-    return { status: 'refused', code: 'not_available' };
-  }
   const { storyId, operationId, quoteToken, ...tuple } = parsed.data;
   return acceptStoryCommand(db, deps, {
     purpose: 'opening-start',
@@ -45,28 +40,27 @@ export async function admitOpeningStart(
     storyId,
     operationId,
     quoteToken,
-    plan: async () => ({
-      phase: 'opening',
-      admit: async (context) => {
-        const { head, refusal } = await openingStartEligibility(
-          context.tx,
-          storyId,
-        );
-        if (refusal) {
-          return refuse(eligibilityRefusalCode(refusal.reason));
-        }
-        if (!head) {
-          throw new Error('head check passed without a head');
-        }
-        if (head.id !== tuple.expectedFoundationId) {
-          return refuse('stale_head');
-        }
-        return createFundedAdmission(
-          deps,
-          { ...context, actorId: actor.userId },
-          { storyId, admission: openingAfter(head) },
-        );
-      },
-    }),
+    plan: async (tx) => {
+      const eligibility = await openingStartEligibility(tx, storyId);
+      return {
+        phase: 'opening',
+        admit: async (context) => {
+          const { head, refusal } = eligibility;
+          if (refusal) {
+            return refuse(eligibilityRefusalCode(refusal.reason));
+          }
+          if (!head) {
+            throw new Error('head check passed without a head');
+          }
+          if (head.id !== tuple.expectedFoundationId) {
+            return refuse('stale_head');
+          }
+          return createFundedAdmission(
+            { ...context, actorId: actor.userId },
+            { storyId, admission: openingAfter(head) },
+          );
+        },
+      };
+    },
   });
 }

@@ -1,10 +1,11 @@
 // What an Activity reads about its attempt. `run` is the Run the Activity derived from its own
 // `Info`, never caller input.
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { RunRef } from '@offscreen/usage/composition';
-import { usageOperation } from '@offscreen/usage/db';
+import type { ExecutionMode } from '../../schemas/selection.js';
+import { readOperationIdentity } from '../../commands/story-execution-mode.js';
 import type { WriterPurpose } from '../policy.js';
 import { executorRefOf } from './bind.js';
 
@@ -50,10 +51,7 @@ export async function requireOwnedAttempt(
   if (found.bound !== found.executorRef || operationId === null) {
     throw new AuthorityDenied();
   }
-  const [operation] = await db
-    .select({ userId: usageOperation.actorId })
-    .from(usageOperation)
-    .where(eq(usageOperation.id, operationId));
+  const operation = await readOperationIdentity(db, operationId);
   if (!operation) {
     throw new AuthorityDenied();
   }
@@ -61,6 +59,10 @@ export async function requireOwnedAttempt(
     ...found,
     storyId: found.story_id,
     operationId,
-    userId: operation.userId,
+    userId: operation.actorId,
+    transport: operation.transport as ExecutionMode,
+    routeId: operation.routeId,
+    routeVersion: operation.routeVersion,
+    priceDigest: operation.priceDigest,
   };
 }

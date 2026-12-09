@@ -14,6 +14,8 @@ import {
 } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
 import { admitOpeningInTransaction } from '../commands/continue-opening.js';
+import { requirePolicyForMode } from '../execution/story-authority.js';
+import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
 import { createFence } from '../writing/attempts/fence.js';
 import {
@@ -69,7 +71,7 @@ import {
 } from './runtime.js';
 
 export interface StoryPlayActivityDeps extends ReconcileDeps {
-  readonly invoker: StepInvoker;
+  readonly invokers: Partial<Record<ExecutionMode, StepInvoker>>;
   readonly generationLookup?: (
     input: OpenRouterGenerationLookupInput,
   ) => Promise<OpenRouterGenerationReceipt>;
@@ -321,19 +323,23 @@ export function createActivities(
     generateStep: ({ attemptId, request, try: tryNumber }, stepFacts) =>
       alive(runtime, async (signal) => {
         const attempt = forNewWork(await requireOwned(attemptId));
+        const policy = requirePolicyForMode(deps.authority, attempt.transport);
+        const invoker = deps.invokers[attempt.transport];
+        if (!invoker) {
+          throw new AuthorityDenied();
+        }
         const writer = await getOrCreateWriter(attemptId, attempt);
         return generateStep(
           {
             db,
-            invoker: deps.invoker,
-            policy: deps.policy,
-            funding: deps.funding,
-            liveAuthority: deps.liveAuthority,
+            invoker,
+            policy,
             custody: deps.custody,
             preview: deps.preview,
-            ...(deps.generationLookup !== undefined && {
-              generationLookup: deps.generationLookup,
-            }),
+            ...(attempt.transport === 'live' &&
+              deps.generationLookup !== undefined && {
+                generationLookup: deps.generationLookup,
+              }),
           },
           {
             storyId: attempt.storyId,

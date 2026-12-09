@@ -16,10 +16,18 @@ import {
 } from '@offscreen/db';
 import type { Actor } from '@offscreen/document-collections';
 import {
+  authorizeDispatch,
+  bindRun,
   closeOperation,
   financeTransaction,
+  observeAttempt,
+  reserveAttempt,
+  type AttemptBinding,
   type FinanceLock,
+  type Observation,
+  type Quote,
 } from '@offscreen/usage/composition';
+import { storyPlayTrustedContext } from '../../src/writing/usage.js';
 import { admitDecision } from '../../src/commands/decision.js';
 import type { CommandDeps } from '../../src/commands/run-command.js';
 import { admitOpeningStart } from '../../src/commands/start-opening.js';
@@ -38,6 +46,12 @@ import {
   type LaunchSelection,
 } from '../../src/commands/quotes.js';
 import type { QuoteKeyRing } from '../../src/commands/quote-token.js';
+import {
+  requirePolicyForMode,
+  storyPlayRuntime,
+} from '../../src/execution/story-authority.js';
+import type { ExecutionMode } from '../../src/schemas/selection.js';
+import type { WriterAdmissionPolicy } from '../../src/writing/route-policy.js';
 import {
   writerAdmissionPolicy,
   type WriterRouteConfiguration,
@@ -117,6 +131,29 @@ export const ROUTE: WriterRouteConfiguration = {
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 };
 export const POLICY = writerAdmissionPolicy(ROUTE);
+
+export const SCRIPTED_DEV_AUTHORITY = {
+  scripted: POLICY,
+} satisfies LaunchDeps['authority'];
+
+export const SCRIPTED_DEV_RUNTIME = storyPlayRuntime({
+  deployment: 'development-poc',
+  scriptedRuntimeConfigured: true,
+});
+
+/** One transport entry from launch deps for step and funding helpers in tests. */
+export function writerAuthorityForMode(
+  deps: LaunchDeps,
+  mode: ExecutionMode,
+): { readonly policy: WriterAdmissionPolicy } {
+  return { policy: requirePolicyForMode(deps.authority, mode) };
+}
+
+export const scriptedWriterAuthority = (deps: LaunchDeps) =>
+  writerAuthorityForMode(deps, 'scripted');
+
+export const liveWriterAuthority = (deps: LaunchDeps) =>
+  writerAuthorityForMode(deps, 'live');
 
 export const KEY_1 = { kid: 'k1', key: Buffer.alloc(32, 1) };
 export const KEY_2 = { kid: 'k2', key: Buffer.alloc(32, 2) };
@@ -406,14 +443,10 @@ export async function createHarness(): Promise<Harness> {
       });
 
     const deps: Harness['deps'] = (over = {}) => ({
-      policy: POLICY,
+      authority: SCRIPTED_DEV_AUTHORITY,
+      storyRuntime: SCRIPTED_DEV_RUNTIME,
       keys: KEYS,
       release,
-      funding: async () => ({
-        fundingMode: 'sponsored',
-        // Usage requires authority to outlive the operation: the 24 h attempt deadline.
-        validUntil: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
-      }),
       financeTransaction: diagnosed,
       ...over,
     });
@@ -426,7 +459,8 @@ export async function createHarness(): Promise<Harness> {
       const result = await quoteLaunch(
         db,
         {
-          policy: POLICY,
+          authority: SCRIPTED_DEV_AUTHORITY,
+          storyRuntime: SCRIPTED_DEV_RUNTIME,
           keys: over.keys ?? KEYS,
           release,
           ttlSeconds: over.ttlSeconds,
@@ -496,6 +530,7 @@ export async function createHarness(): Promise<Harness> {
             kind: 'custom',
             premise: 'A bell under the tide.',
             profilePin: who.pin,
+            executionMode: 'scripted',
             ...selection,
           } as LaunchSelection,
           over,
@@ -506,6 +541,7 @@ export async function createHarness(): Promise<Harness> {
           {
             kind: 'prepared',
             experiencePin,
+            executionMode: 'scripted',
             supportedCustomization: { profilePin: who.pin },
           },
           over,
@@ -608,7 +644,12 @@ export async function quotedCommand(
   const operationId = randomUUID();
   const quote = await quoteCommand(
     h.db,
-    { policy: POLICY, keys: KEYS, ttlSeconds },
+    {
+      authority: h.deps().authority,
+      storyRuntime: h.deps().storyRuntime,
+      keys: KEYS,
+      ttlSeconds,
+    },
     who.actor,
     storyId,
     { purpose, commandKey: operationId, tuple },
@@ -690,6 +731,129 @@ export async function closeAttemptOperation(
     ),
   );
   assert.equal(result.status, 'closed', JSON.stringify(result));
+}
+
+const RUN = { namespace: 'test', workflowId: 'wf', runId: 'run-1' };
+
+/** One physical dispatch, committed and not yet observed. */
+export async function dispatched(
+  h: Harness,
+  attemptId: string,
+  { route = ROUTE, policy = POLICY } = {},
+) {
+  const op = await operationOf(h, attemptId);
+  const execution = {
+    executionInvocationId: op.execution_binding.executionInvocationId,
+    method: 'POST',
+    endpoint: route.endpoint,
+    headerDigest: sha('headers'),
+    bytesDigest: sha(attemptId),
+  };
+  const quote: Quote = {
+    version: 1,
+    currency: 'USD',
+    priceDigest: op.price_digest,
+    routeId: op.route_id,
+    routeVersion: op.route_version,
+    issuer: route.issuer,
+    billingNamespace: route.billingNamespace,
+    boundMicrousd: '2',
+    expiresAt: new Date(Date.now() + 20 * 60_000).toISOString(),
+    nativeUnitMaxima: [],
+    wireDigest: execution.bytesDigest,
+    executionBinding: execution,
+  };
+  const binding: AttemptBinding = {
+    taskNamespace: op.task_namespace,
+    taskId: op.task_id,
+    operationId: op.id,
+    logicalAttemptId: 'logical-1',
+    physicalDispatchKey: `phys-${attemptId}`,
+    execution,
+    routeId: op.route_id,
+    routeVersion: op.route_version,
+    priceDigest: op.price_digest,
+    issuer: route.issuer,
+    billingNamespace: route.billingNamespace,
+    quoteDigest: canonicalDigest(quote),
+    deadline: new Date(Date.now() + 10 * 60_000).toISOString(),
+  };
+  const physical = await committed(h, async (tx, fin) => {
+    const context = storyPlayTrustedContext(policy, fin);
+    const bound = await bindRun(tx, fin, op.id, RUN);
+    assert.equal(bound.status, 'bound');
+    const reserved = await reserveAttempt(
+      tx,
+      fin,
+      context,
+      RUN,
+      op.id,
+      binding,
+      quote,
+    );
+    assert.ok(reserved.status === 'reserved', JSON.stringify(reserved));
+    const authorized = await authorizeDispatch(
+      tx,
+      fin,
+      context,
+      RUN,
+      reserved.attemptId,
+      binding,
+      binding.deadline,
+    );
+    assert.equal(authorized.status, 'dispatchCommitted');
+    return reserved.attemptId;
+  });
+
+  /** `null` amount is non-final uncertain evidence; otherwise the final charge in USD. */
+  const observe = async (
+    tx: Tx,
+    fin: FinanceLock,
+    amount: string | null,
+  ): Promise<void> => {
+    const observation: Observation = {
+      kind: amount === null ? 'uncertain' : 'final_charge',
+      evidence: {
+        version: 1,
+        operationId: op.id,
+        physicalDispatchKey: binding.physicalDispatchKey,
+        logicalAttemptId: binding.logicalAttemptId,
+        executionInvocationId: execution.executionInvocationId,
+        routeId: binding.routeId,
+        issuer: binding.issuer,
+        billingNamespace: binding.billingNamespace,
+        providerEffectId: amount === null ? null : `effect-${attemptId}`,
+        amountLexeme: amount,
+        final: amount !== null,
+        measurements: [],
+        evidenceDigest: sha(`${attemptId}|${amount}`),
+      },
+      actorId: 'guard-1',
+      source: 'guard',
+      observedAt: new Date().toISOString(),
+      requiresHold: false,
+      holdLaneRevision: null,
+    };
+    const result = await observeAttempt(
+      tx,
+      fin,
+      { authenticate: async () => ({ ok: true }) },
+      RUN,
+      physical,
+      {
+        operationId: op.id,
+        physicalDispatchKey: binding.physicalDispatchKey,
+        logicalAttemptId: binding.logicalAttemptId,
+        executionInvocationId: execution.executionInvocationId,
+        routeId: binding.routeId,
+        issuer: binding.issuer,
+        billingNamespace: binding.billingNamespace,
+      },
+      observation,
+    );
+    assert.notEqual(result.status, 'denied', JSON.stringify(result));
+  };
+  return { observe };
 }
 
 /* ---------- Lock overlap ---------- */

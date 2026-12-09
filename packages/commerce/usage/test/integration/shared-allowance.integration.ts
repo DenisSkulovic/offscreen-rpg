@@ -131,7 +131,7 @@ const query = <T>(text: string, values: unknown[] = []) =>
 
 const discover = (storyId: string | null, accountId = w.accountId) =>
   composed((tx, fin) =>
-    discoverMonetaryPolicy(tx, fin, { accountId, storyId }),
+    discoverMonetaryPolicy(tx, fin, { accountId, laneId: w.laneId, storyId }),
   );
 
 async function scopeRevisions(storyId: string): Promise<ScopeRevision[]> {
@@ -179,7 +179,12 @@ async function affordable(
     checkCombinedAffordability(
       tx,
       fin,
-      { accountId: w.accountId, storyId, scopeRevisions: revisions },
+      {
+        accountId: w.accountId,
+        laneId: w.laneId,
+        storyId,
+        scopeRevisions: revisions,
+      },
       proposals,
       'scripted',
     ),
@@ -463,13 +468,14 @@ test('a three-scope operation stays recoverable but gains no reservation or disp
 test('a story policy that still holds rules refuses new funding for that story only', async () => {
   const seed = (storyId: string, rules: MoneyRule[]) =>
     query(
-      `INSERT INTO usage_policy_revision (scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
-       VALUES ('story', $1, 1, $2::jsonb, $3, 'operator-1', $4, now())`,
+      `INSERT INTO usage_policy_revision (lane_id, scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
+       VALUES ($5, 'story', $1, 1, $2::jsonb, $3, 'operator-1', $4, now())`,
       [
         storyId,
         JSON.stringify(rules),
         policyDigest('story', storyId, 1n, rules),
         sha(storyId),
+        w.laneId,
       ],
     );
   await seed('story-capped', [LIFETIME('s-life', '5')]);
@@ -485,6 +491,43 @@ test('a story policy that still holds rules refuses new funding for that story o
   });
   // An explicitly empty historical policy never bound anything.
   await openedId(await admission('story-old', 'empty-history', '1'));
+
+  // Only each lane's latest revision counts: a limit that was later cleared is gone, and a
+  // limit retained in any other lane still binds.
+  const otherLane = randomUUID();
+  await query(
+    `INSERT INTO usage_lane (id, issuer, billing_namespace, transport, mode, revision,
+       last_resume_revision, route_approvals, changed_at)
+     VALUES ($1::uuid, 'other', 'other', 'live', 'disabled', 1, 0, '[]'::jsonb, now())`,
+    [otherLane],
+  );
+  const revise = (
+    lane: string,
+    storyId: string,
+    revision: number,
+    rules: MoneyRule[],
+  ) =>
+    query(
+      `INSERT INTO usage_policy_revision (lane_id, scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
+       VALUES ($1, 'story', $2, $3, $4::jsonb, $5, 'operator-1', $6, now())`,
+      [
+        lane,
+        storyId,
+        revision,
+        JSON.stringify(rules),
+        policyDigest('story', storyId, BigInt(revision), rules),
+        sha(`${lane}:${storyId}:${revision}`),
+      ],
+    );
+  await revise(w.laneId, 'story-cleared', 1, [LIFETIME('s-life', '5')]);
+  await revise(w.laneId, 'story-cleared', 2, []);
+  assert.equal((await discover('story-cleared')).status, 'discovered');
+  await revise(w.laneId, 'story-elsewhere', 1, []);
+  await revise(otherLane, 'story-elsewhere', 2, [LIFETIME('s-life', '5')]);
+  assert.deepEqual(await discover('story-elsewhere'), {
+    status: 'denied',
+    reason: 'story_policy_cutover',
+  });
 });
 
 test('the composing role can write no policy or operator record', async () => {
@@ -539,9 +582,13 @@ test('a recorded story publication still replays; a new one is refused', async (
   });
   // The record the earlier contract wrote for this exact command.
   await query(
-    `INSERT INTO usage_policy_revision (scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
-     VALUES ('story', 'story-replayed', 1, '[]', $1, 'operator-1', $2, now())`,
-    [policyDigest('story', 'story-replayed', 1n, []), command.evidenceDigest],
+    `INSERT INTO usage_policy_revision (lane_id, scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
+     VALUES ($3, 'story', 'story-replayed', 1, '[]', $1, 'operator-1', $2, now())`,
+    [
+      policyDigest('story', 'story-replayed', 1n, []),
+      command.evidenceDigest,
+      w.laneId,
+    ],
   );
   await query(
     `INSERT INTO usage_admin_action (id, kind, operator_id, command_digest, evidence_digest, resolution_evidence, reason, created_at,
@@ -600,9 +647,14 @@ test('a permit never outlives a fixed window of an applicable rule', async () =>
 test('a stored policy whose digest does not match its rules refuses', async () => {
   const account = randomUUID();
   await query(
-    `INSERT INTO usage_policy_revision (scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
-     VALUES ('account', $1, 1, $2::jsonb, $3, 'operator-1', $3, now())`,
-    [account, JSON.stringify([LIFETIME('a-life', '1')]), sha('not-the-rules')],
+    `INSERT INTO usage_policy_revision (lane_id, scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
+     VALUES ($4, 'account', $1, 1, $2::jsonb, $3, 'operator-1', $3, now())`,
+    [
+      account,
+      JSON.stringify([LIFETIME('a-life', '1')]),
+      sha('not-the-rules'),
+      w.laneId,
+    ],
   );
   assert.deepEqual(await discover('story-a', account), {
     status: 'denied',

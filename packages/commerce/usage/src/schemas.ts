@@ -144,15 +144,6 @@ export const attemptBindingSchema = z.strictObject({
 });
 export type AttemptBinding = z.infer<typeof attemptBindingSchema>;
 
-export const livePermissionAssociationSchema = z.strictObject({
-  livePermissionId: uuidSchema,
-  livePermissionDigest: digestSchema,
-  liveMissionKey: shortText,
-});
-export type LivePermissionAssociation = z.infer<
-  typeof livePermissionAssociationSchema
->;
-
 export const admissionSchema = z
   .strictObject({
     version: z.literal(1),
@@ -190,26 +181,24 @@ export const admissionSchema = z
   }, 'live permission association is all-or-nothing');
 export type Admission = z.infer<typeof admissionSchema>;
 
-/** Optional live spending permission bound to an operation admission. */
-export function livePermissionAssociationOf(
-  admission: Pick<
-    Admission,
-    'livePermissionId' | 'livePermissionDigest' | 'liveMissionKey'
-  >,
-): LivePermissionAssociation | undefined {
-  if (
-    admission.livePermissionId === undefined &&
-    admission.livePermissionDigest === undefined &&
-    admission.liveMissionKey === undefined
-  ) {
-    return undefined;
-  }
-  const parsed = livePermissionAssociationSchema.safeParse({
-    livePermissionId: admission.livePermissionId,
-    livePermissionDigest: admission.livePermissionDigest,
-    liveMissionKey: admission.liveMissionKey,
-  });
-  return parsed.success ? parsed.data : undefined;
+/**
+ * The retired mission-permission fields of a stored operation, kept so historical admission
+ * digests still reconstruct. All three are set or none (table check).
+ */
+export function missionFieldsOf(row: {
+  readonly livePermissionId: string | null;
+  readonly livePermissionDigest: string | null;
+  readonly liveMissionKey: string | null;
+}): Pick<
+  Admission,
+  'livePermissionId' | 'livePermissionDigest' | 'liveMissionKey'
+> {
+  const { livePermissionId, livePermissionDigest, liveMissionKey } = row;
+  return livePermissionId === null ||
+    livePermissionDigest === null ||
+    liveMissionKey === null
+    ? {}
+    : { livePermissionId, livePermissionDigest, liveMissionKey };
 }
 
 /** Canonical admission digest input; omits association fields when absent. */
@@ -238,11 +227,10 @@ export function admissionDigestPayload(
     maxPhysicalDispatches: admission.maxPhysicalDispatches,
     expiresAt: admission.expiresAt,
   };
-  const association = livePermissionAssociationOf(admission);
-  if (association !== undefined) {
-    payload.livePermissionId = association.livePermissionId;
-    payload.livePermissionDigest = association.livePermissionDigest;
-    payload.liveMissionKey = association.liveMissionKey;
+  if (admission.livePermissionId !== undefined) {
+    payload.livePermissionId = admission.livePermissionId;
+    payload.livePermissionDigest = admission.livePermissionDigest;
+    payload.liveMissionKey = admission.liveMissionKey;
   }
   return payload;
 }

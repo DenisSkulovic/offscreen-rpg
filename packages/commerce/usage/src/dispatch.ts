@@ -29,16 +29,11 @@ import {
   type TrustedContext,
 } from './operations.js';
 import {
-  associationFromOperationRow,
-  associationsEqual,
-} from './live-permission.js';
-import {
   admissionDigest,
   admissionSchema,
   attemptBindingSchema,
   canonicalDigest,
-  livePermissionAssociationOf,
-  type livePermissionAssociationSchema,
+  missionFieldsOf,
   quoteSchema,
   scopeRevisionSchema,
   type Admission,
@@ -368,10 +363,6 @@ function admissionOf(row: OperationRow): Admission | undefined {
   if (!owner.success || !vector.success) {
     return undefined;
   }
-  const rowAssociation = associationFromOperationRow(row);
-  if (rowAssociation === 'corrupt') {
-    return undefined;
-  }
   const parsed = admissionSchema.safeParse({
     version: 1,
     taskNamespace: row.taskNamespace,
@@ -393,13 +384,7 @@ function admissionOf(row: OperationRow): Admission | undefined {
     capMicrousd: row.capMicrousd.toString(),
     maxPhysicalDispatches: row.maxPhysicalDispatches,
     expiresAt: new Date(row.expiresAt).toISOString(),
-    ...(rowAssociation === undefined
-      ? {}
-      : {
-          livePermissionId: rowAssociation.livePermissionId,
-          livePermissionDigest: rowAssociation.livePermissionDigest,
-          liveMissionKey: rowAssociation.liveMissionKey,
-        }),
+    ...missionFieldsOf(row),
   });
   if (!parsed.success) {
     return undefined;
@@ -428,9 +413,6 @@ async function freshAuthority(
   | {
       readonly validUntil: string;
       readonly transport: 'scripted' | 'live';
-      readonly livePermissionAssociation?: z.infer<
-        typeof livePermissionAssociationSchema
-      >;
     }
   | { readonly refusal: DenyReason }
 > {
@@ -471,21 +453,7 @@ async function freshAuthority(
   ) {
     return { refusal: 'authority_expired' };
   }
-  if (
-    !associationsEqual(
-      current.livePermissionAssociation,
-      livePermissionAssociationOf(admission),
-    )
-  ) {
-    return { refusal: 'authority_drift' };
-  }
-  return {
-    validUntil: current.validUntil,
-    transport: current.transport,
-    ...(current.livePermissionAssociation === undefined
-      ? {}
-      : { livePermissionAssociation: current.livePermissionAssociation }),
-  };
+  return { validUntil: current.validUntil, transport: current.transport };
 }
 
 /** End of the fixed window that currently contains `now`; rolling and lifetime have none. */
@@ -671,6 +639,9 @@ export async function authorizeIn(
   const admission = admissionOf(operation);
   if (admission === undefined) {
     return refuse('operation_integrity');
+  }
+  if (admission.livePermissionId !== undefined) {
+    return refuse('live_permission_retired');
   }
   const quote = quoteSchema.safeParse(attempt.quoteEvidence);
   if (!quote.success) {

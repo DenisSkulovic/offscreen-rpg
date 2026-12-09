@@ -214,6 +214,7 @@ const unresolvedHold = (kind?: string) => sql`exists (
 interface OperationFacts extends Record<string, unknown> {
   id: string;
   account_id: string;
+  lane_id: string;
   closed: boolean;
   max_dispatches: number;
   scope_revisions: unknown;
@@ -249,7 +250,7 @@ export async function readOperationExpense(
   }
   // Scope-exact: the stored account must belong to the actor; the stored lane gives the transport.
   const found = await tx.execute<OperationFacts>(sql`
-    select o.id, o.account_id, (o.closed_to_new_at is not null) as closed,
+    select o.id, o.account_id, o.lane_id, (o.closed_to_new_at is not null) as closed,
       o.max_physical_dispatches as max_dispatches, o.scope_revisions,
       l.transport
     from usage_operation o
@@ -352,7 +353,8 @@ export async function readOperationExpense(
             digest: string;
           }>(sql`
             select revision::text as revision, rules, digest from usage_policy_revision
-            where scope_kind = 'account' and scope_key = ${operation.account_id}
+            where lane_id = ${operation.lane_id}::uuid
+              and scope_kind = 'account' and scope_key = ${operation.account_id}
               and revision = ${pin.revision}::bigint`)
         ).rows[0];
 

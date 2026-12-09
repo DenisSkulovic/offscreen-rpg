@@ -11,10 +11,10 @@ import { lockLatestAttempt } from '../writing/attempts/records.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables/index.js';
 import { retryRequestSchema } from '../schemas/commands.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writing/policy.js';
+import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import { isRetryablePredecessor } from './eligibility.js';
 import { openAttemptOperation } from './funding.js';
 import { insertFundedAttempt } from './records.js';
-import { isLiveTransport } from './live-binding.js';
 import { refuse } from './refusals.js';
 import {
   acceptStoryCommand,
@@ -24,11 +24,10 @@ import {
   type CommandResult,
 } from './run-command.js';
 
-export const retryInputSchema = z.strictObject({
+const retryInputSchema = z.strictObject({
   ...commandFields,
   ...retryRequestSchema.shape,
 });
-export type RetryInput = z.input<typeof retryInputSchema>;
 
 type Inspection = NonNullable<Awaited<ReturnType<typeof inspectOperation>>>;
 
@@ -84,7 +83,7 @@ export async function retryCleared(
 /** The admission of the named attempt, which fixes the phase the retry pays for. */
 async function retryPlan(
   tx: Tx,
-  deps: CommandDeps,
+  policy: WriterAdmissionPolicy,
   actor: Actor,
   storyId: string,
   expectedAttemptId: string,
@@ -128,7 +127,7 @@ async function retryPlan(
       }
 
       const attemptId = randomUUID();
-      const opened = await openAttemptOperation(tx, fin, deps, {
+      const opened = await openAttemptOperation(tx, fin, policy, {
         purpose: phase,
         affordable: [phase],
         attemptId,
@@ -158,9 +157,6 @@ export async function admitRetry(
   if (!parsed.success) {
     return { status: 'refused', code: 'invalid_input' };
   }
-  if (isLiveTransport(deps)) {
-    return { status: 'refused', code: 'retry_not_eligible' };
-  }
   const { storyId, operationId, quoteToken, ...tuple } = parsed.data;
   return acceptStoryCommand(db, deps, {
     purpose: 'retry',
@@ -169,6 +165,7 @@ export async function admitRetry(
     storyId,
     operationId,
     quoteToken,
-    plan: (tx) => retryPlan(tx, deps, actor, storyId, tuple.expectedAttemptId),
+    plan: (tx, policy) =>
+      retryPlan(tx, policy, actor, storyId, tuple.expectedAttemptId),
   });
 }

@@ -13,7 +13,7 @@ test('a 24,000-unit non-BMP premise can be quoted', async ({
   sessions,
 }) => {
   await sessions.signIn(page);
-  await quoteCustom(page, LONG_PREMISE);
+  await quoteCustom(page, LONG_PREMISE, true);
   await expect(page.getByText('24000 / 24000')).toBeVisible();
   await expect(beginButton(page)).toBeEnabled();
 });
@@ -41,9 +41,15 @@ test('Begin, opening, one choice, next passage and Journal', async ({
   test.setTimeout(60_000);
   const user = await sessions.signIn(page);
   await fundUser(stack.funding, user.userId);
-  await quoteCustom(page, LONG_PREMISE);
+  await page.goto('/stories/new?scripted=true');
+  await expect(page.getByText(/scripted model/i)).toBeVisible();
+  await quoteCustom(page, LONG_PREMISE, true);
+  await expect(page.getByText(/scripted model/i)).toBeVisible();
+  await expect(page.getByText(/simulated for this scripted story/i)).toBeVisible();
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
   const choices = page
     .getByRole('list', { name: 'What you can do' })
     .getByRole('button');

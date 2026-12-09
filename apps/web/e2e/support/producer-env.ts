@@ -40,8 +40,6 @@ export interface EnvInput {
   readonly workDir: string;
   readonly egressLog: string;
   readonly authSecret: string;
-  /** Preset Usage account ids the test-only funding source answers for. */
-  readonly fundedAccountIds: readonly string[];
   /** Extra settled settings for a case, for example DEV_INSPECTORS; `undefined` removes a default. */
   readonly overrides?: Record<string, string | undefined>;
   /** Present only for the workbench profile. */
@@ -79,12 +77,17 @@ function guarded(egressLog: string): Record<string, string> {
 const key = () => randomBytes(32).toString('base64url');
 
 // Shared with the local development environment (infra/development).
-export const WRITER_ROUTE = JSON.parse(
+export const SCRIPTED_WRITER_ROUTE = JSON.parse(
   readFileSync(
     join(REPO_ROOT, 'infra/development/scripted-route.json'),
     'utf8',
   ),
 ) as FundingRoute;
+
+/** E2E stack: scripted writer route only (provider-free). */
+export const WRITER_ROUTES = JSON.stringify({
+  scripted: SCRIPTED_WRITER_ROUTE,
+});
 
 export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const codecKeys = JSON.stringify({
@@ -100,7 +103,7 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     TEMPORAL_NAMESPACE: input.namespace,
     TEMPORAL_TASK_QUEUE: TASK_QUEUE,
     PAYLOAD_CODEC_KEYS: codecKeys,
-    WRITER_ROUTE: JSON.stringify(WRITER_ROUTE),
+    WRITER_ROUTES,
     OBJECT_STORAGE_BUCKET: input.objectStorage.bucket,
     OBJECT_STORAGE_REGION: 'us-east-1',
     OBJECT_STORAGE_ENDPOINT: input.objectStorage.endpoint,
@@ -108,10 +111,6 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
     AWS_ACCESS_KEY_ID: input.objectStorage.accessKeyId,
     AWS_SECRET_ACCESS_KEY: input.objectStorage.secretAccessKey,
-    // Test-only funding; refused unless development-poc with the scripted transport.
-    STORY_SYNTHETIC_FUNDING: 'enabled',
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: input.fundedAccountIds.join(','),
-    MODELS_TRANSPORT: 'scripted',
   };
   const merged = (env: Record<string, string>): Record<string, string> => {
     const result = { ...env };

@@ -4,9 +4,11 @@ import { readStarterRelease } from '@offscreen/content-packages';
 import { S3ObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import {
-  composeStoryPlayAuthority,
+  composeStoryPlayAuthorities,
+  storyPlayRuntime,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
+import type { ExecutionMode } from '@offscreen/story-play/schemas';
 import { createHintPublisher } from '@offscreen/story-play/progress';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
@@ -20,8 +22,8 @@ import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.
 /**
  * The process connections of the story routes; empty without story settings. Redis carries
  * content-free hints and, for development inspection, preview text on its own user, so
- * startup does not wait for it. Only the test-only synthetic funding provider exists;
- * without it the package refuses every funded admission.
+ * startup does not wait for it. Without funded authority composition, the package refuses
+ * every funded admission.
  */
 export async function createStoryRuntime(
   env: Record<string, string | undefined>,
@@ -32,16 +34,25 @@ export async function createStoryRuntime(
   const previewUrl = readPreviewSubscriberUrl(env);
   const config = readStoryConfig(env);
   if (!config) {
-    if (env.STORY_LIVE_AUTHORIZATION?.trim() || env.STORY_SYNTHETIC_FUNDING) {
-      throw new Error('Story funding requires story settings');
-    }
     return {};
   }
   const release = await readStarterRelease(config.starterContentDir);
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
-  const policy = writerAdmissionPolicy(config.writerRoute);
-  const { funding, liveAuthority } = composeStoryPlayAuthority(env, policy);
-  // Missing funding composition blocks funded admission, not API startup (LIVE-BOOT-01).
+  const policies: Partial<
+    Record<ExecutionMode, ReturnType<typeof writerAdmissionPolicy>>
+  > = {};
+  if (config.writerRoutes.live) {
+    policies.live = writerAdmissionPolicy(config.writerRoutes.live);
+  }
+  if (config.writerRoutes.scripted) {
+    policies.scripted = writerAdmissionPolicy(config.writerRoutes.scripted);
+  }
+  const authority = composeStoryPlayAuthorities(policies);
+  const storyRuntime = storyPlayRuntime({
+    deployment: env.OFFSCREEN_DEPLOYMENT as
+      'development-poc' | 'staging' | 'production' | undefined,
+    scriptedRuntimeConfigured: authority.scripted !== undefined,
+  });
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
     config.objectStorage;
@@ -90,7 +101,10 @@ export async function createStoryRuntime(
     subscriber,
     previewSubscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
-    writer: { policy, funding, liveAuthority },
+    writer: {
+      authority,
+      storyRuntime,
+    },
     inspection,
     execution: { client, taskQueue },
     close: () =>

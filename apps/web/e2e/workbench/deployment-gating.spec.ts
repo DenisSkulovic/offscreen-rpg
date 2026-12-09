@@ -28,8 +28,6 @@ async function environment(
   overrides: Record<string, string | undefined>,
 ): Promise<Record<string, string>> {
   const changes: Record<string, string | undefined> = {
-    STORY_SYNTHETIC_FUNDING: undefined,
-    STORY_SYNTHETIC_FUNDING_ACCOUNTS: undefined,
     ...overrides,
   };
   const env: Record<string, string | undefined> =
@@ -53,7 +51,6 @@ async function environment(
           workDir,
           egressLog: stack.egressLog,
           authSecret: 'x'.repeat(64),
-          fundedAccountIds: ['00000000-0000-4000-8000-000000000001'],
           overrides: changes,
         }).worker;
   return Object.fromEntries(
@@ -187,7 +184,7 @@ test('the release stack has no inspection routes or panels, and the story still 
   sessions,
 }) => {
   await sessions.signIn(page);
-  await quotePrepared(page);
+  await quotePrepared(page, true);
   await expect(
     page.getByRole('checkbox', { name: 'Inspect (developer)' }),
   ).toHaveCount(0);

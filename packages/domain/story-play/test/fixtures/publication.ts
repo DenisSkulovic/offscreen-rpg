@@ -87,8 +87,9 @@ export async function insertAdmission(
   const id = randomUUID();
   await c.query(
     `insert into story_play_admission
-       (id, story_id, purpose, base_sequence, base_kind, chosen_option_ordinal, member_id, configuration_revision, intent)
-     select $1, story_id, $2, $3, $4, $5, member_id, configuration_revision, intent
+       (id, story_id, purpose, base_sequence, base_kind, chosen_option_ordinal, member_id, configuration_revision, intent, execution_mode)
+     select $1, story_id, $2, $3, $4, $5, member_id, configuration_revision, intent,
+            case when $3::int = 0 then 'scripted' end
        from story_play_admission where id = $6`,
     [id, a.purpose, a.baseSequence, a.baseKind, a.chosen ?? null, from],
   );

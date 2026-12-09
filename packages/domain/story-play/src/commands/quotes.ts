@@ -22,7 +22,6 @@ import {
   type QuoteKeyRing,
   type QuotePayload,
 } from './quote-token.js';
-import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import {
   commandQuoteSchema,
@@ -34,7 +33,15 @@ import {
   launchSelectionSchema,
   preparedSettings,
   type EffectiveSelection,
+  type ExecutionMode,
 } from '../schemas/selection.js';
+import {
+  requirePolicyForMode,
+  scriptedSelectionAllowed,
+  type StoryPlayAuthorityByTransport,
+  type StoryPlayRuntimeContext,
+} from '../execution/story-authority.js';
+import { readStoryExecutionMode } from './story-execution-mode.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writing/policy.js';
 import { currentTerms, FREE_LAUNCH_TERMS } from './consent.js';
 import { canonicalIntentJson, sha256Hex, type JsonValue } from './intent.js';
@@ -68,10 +75,19 @@ export function selectionContent(selection: EffectiveSelection): {
   readonly texts: Readonly<Record<string, string>>;
 } {
   if (selection.kind === 'custom') {
-    const { premise: text, creativeSettings, ...rest } = selection;
+    const {
+      premise: text,
+      creativeSettings,
+      executionMode,
+      ...rest
+    } = selection;
     const { overrides, ...choices } = creativeSettings;
     return {
-      envelope: { ...rest, creativeSettings: choices } as {
+      envelope: {
+        ...rest,
+        ...(executionMode === undefined ? {} : { executionMode }),
+        creativeSettings: choices,
+      } as {
         [key: string]: JsonValue;
       },
       texts: {
@@ -80,12 +96,13 @@ export function selectionContent(selection: EffectiveSelection): {
       },
     };
   }
-  const { supportedCustomization, ...rest } = selection;
+  const { supportedCustomization, executionMode, ...rest } = selection;
   const { creativeSettings, ...customization } = supportedCustomization;
   const { overrides, ...choices } = creativeSettings;
   return {
     envelope: {
       ...rest,
+      ...(executionMode === undefined ? {} : { executionMode }),
       supportedCustomization: {
         ...customization,
         creativeSettings: choices,
@@ -109,7 +126,8 @@ export function selectionDigest(selection: EffectiveSelection): string {
 }
 
 export interface QuoteDeps {
-  readonly policy: WriterAdmissionPolicy;
+  readonly authority: StoryPlayAuthorityByTransport;
+  readonly storyRuntime: StoryPlayRuntimeContext;
   readonly keys: QuoteKeyRing;
   /** Parsed with `quoteTtlSecondsSchema`; a value above the maximum throws. */
   readonly ttlSeconds?: number | undefined;
@@ -134,7 +152,8 @@ export type LaunchQuoteRefusal =
   | 'premise_too_long'
   | 'too_many_references'
   | 'selection_stale'
-  | 'default_profile_unavailable';
+  | 'default_profile_unavailable'
+  | 'execution_mode_unavailable';
 
 export type LaunchQuoteResult =
   | (Quote & {
@@ -144,7 +163,11 @@ export type LaunchQuoteResult =
   | { readonly status: 'refused'; readonly code: LaunchQuoteRefusal };
 
 type Resolution =
-  | { readonly ok: true; readonly selection: EffectiveSelection }
+  | {
+      readonly ok: true;
+      readonly selection: EffectiveSelection;
+      readonly executionMode: ExecutionMode;
+    }
   | { readonly ok: false; readonly code: LaunchQuoteRefusal };
 
 const stale = { ok: false, code: 'selection_stale' } as const;
@@ -175,12 +198,42 @@ function openWorld(): z.infer<typeof customSettings> {
   };
 }
 
+function resolveExecutionMode(
+  selection: z.infer<typeof launchSelectionSchema>,
+  authority: StoryPlayAuthorityByTransport,
+  runtime: StoryPlayRuntimeContext,
+): ExecutionMode | 'execution_mode_unavailable' {
+  if (selection.executionMode === 'scripted') {
+    if (
+      !scriptedSelectionAllowed(runtime) ||
+      authority.scripted === undefined
+    ) {
+      return 'execution_mode_unavailable';
+    }
+    return 'scripted';
+  }
+  if (authority.live === undefined) {
+    return 'execution_mode_unavailable';
+  }
+  return 'live';
+}
+
 async function resolveSelection(
   db: Db,
-  release: StarterRelease,
+  deps: LaunchQuoteDeps,
   actor: Actor,
   selection: z.infer<typeof launchSelectionSchema>,
 ): Promise<Resolution> {
+  const { release } = deps;
+  const chosenMode = resolveExecutionMode(
+    selection,
+    deps.authority,
+    deps.storyRuntime,
+  );
+  if (chosenMode === 'execution_mode_unavailable') {
+    return { ok: false, code: chosenMode };
+  }
+  const executionMode = chosenMode;
   if (selection.kind === 'custom') {
     const { templatePin } = selection;
     if (templatePin && release.resolveTemplate(templatePin).status !== 'ok') {
@@ -204,7 +257,9 @@ async function resolveSelection(
         ...selection,
         profilePin,
         creativeSettings: selection.creativeSettings ?? openWorld(),
+        executionMode,
       },
+      executionMode,
     };
   }
 
@@ -239,7 +294,9 @@ async function resolveSelection(
             inventionPreset: experience.inventionPreset,
           }),
       },
+      executionMode,
     },
+    executionMode,
   };
 }
 
@@ -294,15 +351,19 @@ export async function quoteLaunch(
   if (!parsed.success) {
     return { status: 'refused', code: refusalOf(parsed.error) };
   }
-  const resolved = await resolveSelection(db, deps.release, actor, parsed.data);
+  const resolved = await resolveSelection(db, deps, actor, parsed.data);
   if (!resolved.ok) {
     return { status: 'refused', code: resolved.code };
   }
   const effectiveSelection = resolved.selection;
+  const launchPolicy = requirePolicyForMode(
+    deps.authority,
+    resolved.executionMode,
+  );
   const terms =
     effectiveSelection.kind === 'prepared'
       ? FREE_LAUNCH_TERMS
-      : currentTerms(deps.policy, ['initialization', 'opening']);
+      : currentTerms(launchPolicy, ['initialization', 'opening']);
   const launchId = randomUUID();
   return {
     ...signed(deps.keys, {
@@ -338,7 +399,11 @@ export type CommandQuoteResult =
   | (Quote & { readonly commandKey: string })
   | {
       readonly status: 'refused';
-      readonly code: 'invalid_input' | 'not_available' | 'retry_not_eligible';
+      readonly code:
+        | 'invalid_input'
+        | 'not_available'
+        | 'retry_not_eligible'
+        | 'execution_mode_unavailable';
     };
 
 /** The one phase of the admission that a retry would run again. */
@@ -406,13 +471,21 @@ export async function quoteCommand(
     if (!phase) {
       return { status: 'refused', code: 'retry_not_eligible' };
     }
+    const storyMode = await readStoryExecutionMode(tx, storyId);
+    if (storyMode === undefined) {
+      return { status: 'refused', code: 'not_available' };
+    }
+    const commandPolicy = deps.authority[storyMode];
+    if (commandPolicy === undefined) {
+      return { status: 'refused', code: 'execution_mode_unavailable' };
+    }
     return {
       ...signed(deps.keys, {
         actorId: actor.userId,
         commandKey: command.commandKey,
         purpose: command.purpose,
         selectionDigest: commandSelectionDigest(storyId, command),
-        ...currentTerms(deps.policy, [phase]),
+        ...currentTerms(commandPolicy, [phase]),
         expiresAt: await expiryFrom(tx, ttl),
       }),
       commandKey: command.commandKey,

@@ -16,14 +16,9 @@ import type { LaunchDeps, LaunchResult } from '../../src/commands/launch.js';
 import { launchStory } from '../../src/commands/launch.js';
 import {
   quoteLaunch,
-  selectionDigest,
   type LaunchSelection,
 } from '../../src/commands/quotes.js';
-import {
-  composeStoryPlayAuthority,
-  storyLiveAuthorizationSchema,
-  type StoryLiveAuthorization,
-} from '../../src/execution/index.js';
+import { storyPlayRuntime } from '../../src/execution/index.js';
 import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
   writerAdmissionPolicy,
@@ -94,6 +89,11 @@ export const LIVE_ROUTE: WriterRouteConfiguration = {
 };
 export const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
 
+const LIVE_DEV_RUNTIME = storyPlayRuntime({
+  deployment: 'development-poc',
+  scriptedRuntimeConfigured: false,
+});
+
 const { executeAdminCommand } = createRequire(__filename)(
   join(REPO_ROOT, 'packages/commerce/usage/dist/src/admin.js'),
 ) as {
@@ -102,6 +102,14 @@ const { executeAdminCommand } = createRequire(__filename)(
     authority: { authorize(): Promise<{ ok: true }> },
     command: Record<string, unknown>,
   ) => Promise<{ status: string }>;
+};
+
+// Usage exports no schema subpath; the built module gives the historical admission digest.
+const { admissionSchema, admissionDigest } = createRequire(__filename)(
+  join(REPO_ROOT, 'packages/commerce/usage/dist/src/schemas.js'),
+) as {
+  admissionSchema: { parse(value: unknown): unknown };
+  admissionDigest(admission: unknown): string;
 };
 
 const urlFor = (base: string, user: string, password: string, db?: string) => {
@@ -180,17 +188,16 @@ export interface LiveActivateHarness {
     over?: Partial<LaunchDeps>,
     request?: Record<string, unknown>,
   ): Promise<LaunchResult>;
-  liveDeps(
-    player: Player,
-    quoted: Quoted,
-    over?: Partial<LaunchDeps>,
-    authorization?: StoryLiveAuthorization,
-  ): LaunchDeps;
-  missionLiveDeps(
-    player: Player,
-    quoted: Quoted,
-    over?: Partial<LaunchDeps>,
-  ): LaunchDeps;
+  liveDeps(over?: Partial<LaunchDeps>): LaunchDeps;
+  /** Command dependencies, so the shared command helpers run against the live lane. */
+  deps: LiveActivateHarness['liveDeps'];
+  /** Replaces the sponsored lifetime allowance published by `player`. */
+  allowance(player: Player, limitMicrousd: string): Promise<void>;
+  /**
+   * Rewrites the attempt's Usage operation as one admitted under a retired mission permission
+   * (association columns and admission digest), the way historical rows look.
+   */
+  markMissionBound(attemptId: string): Promise<string>;
   close(): Promise<void>;
   readonly operatorDb: Database['db'];
   readonly operatorId: string;
@@ -368,7 +375,13 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
     ): Promise<Quoted> => {
       const result = await quoteLaunch(
         db,
-        { policy: LIVE_POLICY, keys: KEYS, release, ttlSeconds: 600 },
+        {
+          authority: { live: LIVE_POLICY },
+          storyRuntime: LIVE_DEV_RUNTIME,
+          keys: KEYS,
+          release,
+          ttlSeconds: 600,
+        },
         who.actor,
         {
           kind: 'custom',
@@ -386,96 +399,14 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
       };
     };
 
-    const authorizationFor = (
-      who: Player,
-      quoted: Quoted,
-      spendingPermission: StoryLiveAuthorization['spendingPermission'],
-    ): StoryLiveAuthorization =>
-      storyLiveAuthorizationSchema.parse({
-        sponsorship: {
-          actorId: who.actor.userId,
-          accountId: who.accountId,
-          laneId,
-          routeId: LIVE_ROUTE.routeId,
-          routeVersion: LIVE_ROUTE.routeVersion,
-          priceDigest,
-          expiresAt: '2099-01-01T00:00:00.000Z',
-        },
-        spendingPermission,
-      });
-
-    const liveEnv = (authorization?: StoryLiveAuthorization) => ({
-      OFFSCREEN_DEPLOYMENT: 'development-poc',
-      MODELS_TRANSPORT: 'live',
-      WRITER_ROUTE: JSON.stringify(LIVE_ROUTE),
-      ...(authorization === undefined
-        ? {}
-        : { STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization) }),
+    const liveDeps = (over: Partial<LaunchDeps> = {}): LaunchDeps => ({
+      authority: { live: LIVE_POLICY },
+      storyRuntime: LIVE_DEV_RUNTIME,
+      keys: KEYS,
+      release,
+      financeTransaction: diagnosed,
+      ...over,
     });
-
-    const liveDeps = (
-      who: Player,
-      quoted: Quoted,
-      over: Partial<LaunchDeps> = {},
-      authorization?: StoryLiveAuthorization,
-    ): LaunchDeps => {
-      assert.equal(quoted.selection.kind, 'custom');
-      const digest = selectionDigest(
-        quoted.selection as Extract<
-          typeof quoted.selection,
-          { kind: 'custom' }
-        >,
-      );
-      const composed = composeStoryPlayAuthority(
-        liveEnv(authorization),
-        LIVE_POLICY,
-      );
-      return {
-        policy: LIVE_POLICY,
-        keys: KEYS,
-        release,
-        financeTransaction: diagnosed,
-        funding: composed.funding,
-        liveAuthority: composed.liveAuthority,
-        ...over,
-      };
-    };
-
-    const missionLiveDeps = (
-      who: Player,
-      quoted: Quoted,
-      over: Partial<LaunchDeps> = {},
-    ): LaunchDeps => {
-      assert.equal(quoted.selection.kind, 'custom');
-      const digest = selectionDigest(
-        quoted.selection as Extract<
-          typeof quoted.selection,
-          { kind: 'custom' }
-        >,
-      );
-      return liveDeps(
-        who,
-        quoted,
-        over,
-        authorizationFor(who, quoted, {
-          permissionId: randomUUID(),
-          missionKind: 'begin',
-          selectionDigest: digest,
-          expiresAt: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
-          phaseMaxima: {
-            initialization: {
-              capMicrousd: LIVE_POLICY.initialization.capMicrousd,
-              maxPhysicalDispatches:
-                LIVE_POLICY.initialization.maxPhysicalDispatches,
-            },
-            opening: {
-              capMicrousd: LIVE_POLICY.opening.capMicrousd,
-              maxPhysicalDispatches: LIVE_POLICY.opening.maxPhysicalDispatches,
-            },
-          },
-        }),
-      );
-    };
 
     const rows = async <T>(text: string, params: unknown[] = []) =>
       (await reader.query(text, params)).rows as T[];
@@ -504,8 +435,7 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
       player,
       quote,
       launch(who, q, over = {}, request = {}) {
-        const base: LaunchDeps = { ...liveDeps(who, q), ...over };
-        return launchStory(db, base, who.actor, {
+        return launchStory(db, liveDeps(over), who.actor, {
           launchId: q.launchId,
           selection: q.selection,
           quoteToken: q.quoteToken,
@@ -513,7 +443,72 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
         });
       },
       liveDeps,
-      missionLiveDeps,
+      deps: liveDeps,
+      async allowance(who, limitMicrousd) {
+        const [current] = await rows<{ revision: string }>(
+          `select max(revision)::text as revision from usage_policy_revision
+            where lane_id = $1 and scope_kind = 'account' and scope_key = $2`,
+          [laneId, who.accountId],
+        );
+        await run({
+          kind: 'publish_policy',
+          commandId: randomUUID(),
+          laneId,
+          scopeKind: 'account',
+          scopeKey: who.accountId,
+          expectedRevision: current!.revision,
+          rules: [lifetime('sponsored-lifetime', limitMicrousd)],
+        });
+      },
+      async markMissionBound(attemptId) {
+        const [op] = await rows<Record<string, any>>(
+          `select o.* from usage_operation o
+             join story_play_attempt a on a.usage_operation_id = o.id where a.id = $1`,
+          [attemptId],
+        );
+        const mission = {
+          livePermissionId: randomUUID(),
+          livePermissionDigest: sha(randomUUID()),
+          liveMissionKey: 'historical-mission',
+        };
+        const digest = admissionDigest(
+          admissionSchema.parse({
+            version: 1,
+            taskNamespace: op!.task_namespace,
+            taskId: op!.task_id,
+            accountId: op!.account_id,
+            laneId: op!.lane_id,
+            actorId: op!.actor_id,
+            beneficiaryUserId: op!.beneficiary_user_id,
+            purpose: op!.purpose,
+            storyId: op!.story_id,
+            capability: op!.capability,
+            routeId: op!.route_id,
+            routeVersion: op!.route_version,
+            providerId: op!.provider_id,
+            modelId: op!.model_id,
+            priceDigest: op!.price_digest,
+            scopeRevisions: op!.scope_revisions,
+            executionInvocationId: op!.execution_binding.executionInvocationId,
+            capMicrousd: String(op!.cap_microusd),
+            maxPhysicalDispatches: op!.max_physical_dispatches,
+            expiresAt: new Date(op!.expires_at).toISOString(),
+            ...mission,
+          }),
+        );
+        await reader.query(
+          `update usage_operation set live_permission_id = $2, live_permission_digest = $3,
+                  live_mission_key = $4, admission_digest = $5 where id = $1`,
+          [
+            op!.id,
+            mission.livePermissionId,
+            mission.livePermissionDigest,
+            mission.liveMissionKey,
+            digest,
+          ],
+        );
+        return op!.id as string;
+      },
       close,
     };
   } catch (error) {

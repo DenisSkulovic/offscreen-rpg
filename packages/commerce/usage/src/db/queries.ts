@@ -22,7 +22,6 @@ export type OperationRow = typeof usageOperation.$inferSelect;
 export type AttemptRow = typeof usageAttempt.$inferSelect;
 export type LaneRow = typeof usageLane.$inferSelect;
 export type AccountRow = typeof usageAccount.$inferSelect;
-export type PolicyRow = typeof usagePolicyRevision.$inferSelect;
 
 /** One serialization point for every finance mutation. */
 const FINANCE_LOCK_KEY = 714092631;
@@ -105,48 +104,6 @@ export async function findOperationById(
   return row;
 }
 
-export async function findOperationsByLivePermissionId(
-  tx: Tx,
-  livePermissionId: string,
-): Promise<OperationRow[]> {
-  return tx
-    .select()
-    .from(usageOperation)
-    .where(eq(usageOperation.livePermissionId, livePermissionId));
-}
-
-export async function findInitializationByLivePermissionId(
-  tx: Tx,
-  livePermissionId: string,
-): Promise<OperationRow | undefined> {
-  const [row] = await tx
-    .select()
-    .from(usageOperation)
-    .where(
-      and(
-        eq(usageOperation.livePermissionId, livePermissionId),
-        eq(usageOperation.purpose, 'initialization'),
-      ),
-    );
-  return row;
-}
-
-export async function findOpeningByLivePermissionId(
-  tx: Tx,
-  livePermissionId: string,
-): Promise<OperationRow | undefined> {
-  const [row] = await tx
-    .select()
-    .from(usageOperation)
-    .where(
-      and(
-        eq(usageOperation.livePermissionId, livePermissionId),
-        eq(usageOperation.purpose, 'opening'),
-      ),
-    );
-  return row;
-}
-
 export async function findLane(
   tx: Tx,
   laneId: string,
@@ -199,25 +156,6 @@ export async function findAttemptByKey(
   return row;
 }
 
-/** Latest immutable revision of one scope, or undefined when none was ever published. */
-export async function latestPolicy(
-  tx: Tx,
-  scope: ScopeRef,
-): Promise<PolicyRow | undefined> {
-  const [row] = await tx
-    .select()
-    .from(usagePolicyRevision)
-    .where(
-      and(
-        eq(usagePolicyRevision.scopeKind, scope.kind),
-        eq(usagePolicyRevision.scopeKey, scope.key),
-      ),
-    )
-    .orderBy(desc(usagePolicyRevision.revision))
-    .limit(1);
-  return row;
-}
-
 /* ---------- Column-limited reads ---------- */
 
 /*
@@ -266,15 +204,14 @@ export function findLanesForAdministration(tx: Tx) {
     .limit(LANE_ADMIN_LIST_LIMIT);
 }
 
-/** At most two lanes: enough to tell "exactly one" from none or several. */
-export function findUpToTwoLanes(tx: Tx) {
-  return findLanesForAdministration(tx);
-}
-
 export type AdministrativeLanePick =
   | { readonly status: 'missing' }
   | { readonly status: 'ambiguous_same_transport' }
-  | { readonly status: 'picked'; readonly lane: LaneBrief; readonly transport: LaneTransport };
+  | {
+      readonly status: 'picked';
+      readonly lane: LaneBrief;
+      readonly transport: LaneTransport;
+    };
 
 /**
  * Deterministic administration lane: one live lane when present, otherwise the sole
@@ -314,8 +251,12 @@ export async function pickAdministrativeLane(
   };
 }
 
-/** Latest revision of one scope with the stored digest of its rules. */
-export async function readLatestPolicy(tx: Tx, scope: ScopeRef) {
+/**
+ * Latest immutable revision of one scope in one lane's policy, with the stored digest
+ * of its rules. Undefined when none was ever published. The same columns the
+ * allowance login may read.
+ */
+export async function latestPolicy(tx: Tx, laneId: string, scope: ScopeRef) {
   const [row] = await tx
     .select({
       revision: usagePolicyRevision.revision,
@@ -325,6 +266,7 @@ export async function readLatestPolicy(tx: Tx, scope: ScopeRef) {
     .from(usagePolicyRevision)
     .where(
       and(
+        eq(usagePolicyRevision.laneId, laneId),
         eq(usagePolicyRevision.scopeKind, scope.kind),
         eq(usagePolicyRevision.scopeKey, scope.key),
       ),
@@ -332,6 +274,29 @@ export async function readLatestPolicy(tx: Tx, scope: ScopeRef) {
     .orderBy(desc(usagePolicyRevision.revision))
     .limit(1);
   return row;
+}
+
+/**
+ * The rules of the latest retired story policy in each lane. Story policies are no
+ * longer published; one that still holds rules refuses new funding for its story.
+ */
+export async function retiredStoryPolicyRules(
+  tx: Tx,
+  storyId: string,
+): Promise<unknown[]> {
+  const rows = await tx
+    .selectDistinctOn([usagePolicyRevision.laneId], {
+      rules: usagePolicyRevision.rules,
+    })
+    .from(usagePolicyRevision)
+    .where(
+      and(
+        eq(usagePolicyRevision.scopeKind, 'story'),
+        eq(usagePolicyRevision.scopeKey, storyId),
+      ),
+    )
+    .orderBy(usagePolicyRevision.laneId, desc(usagePolicyRevision.revision));
+  return rows.map((row) => row.rules);
 }
 
 /** A database instant as the UTC ISO text that leaves the package. */

@@ -38,6 +38,7 @@ function fakeDb(
           where: () => chain,
           orderBy: () => chain,
           limit: () => chain,
+          innerJoin: () => chain,
         });
         return chain;
       },
@@ -112,9 +113,24 @@ async function bindWith(
           ]
         : [],
     {
-      usage_operation: [
-        { actorId: 'u', expiresAt: '2027-01-01T00:00:00.000Z' },
+      story_play_admission: [
+        {
+          executionMode: 'scripted',
+          baseSequence: 0,
+          storyId: 's',
+        },
       ],
+      usage_operation: [
+        {
+          actorId: 'u',
+          expiresAt: '2027-01-01T00:00:00.000Z',
+          routeId: policy.opening.routeId,
+          routeVersion: policy.opening.routeVersion,
+          priceDigest: policy.opening.priceDigest,
+          transport: 'scripted',
+        },
+      ],
+      usage_lane: [{ transport: 'scripted' }],
     },
     commitFails,
   );
@@ -122,7 +138,9 @@ async function bindWith(
   const result = await bindAttempt(
     fake.db,
     {
-      policy,
+      authority: {
+        scripted: policy,
+      },
       readCapture: async () => capture,
       bindRun: async () => {
         binds += 1;
@@ -153,6 +171,66 @@ test('bindAttempt records the exact Run in Usage and executor_ref', async () => 
   assert.equal(fake.written().length, 2);
   assert.match(fake.written()[0]!, /start_state = 'started'/);
   assert.match(fake.written()[1]!, /insert into working_set .*on conflict/s);
+});
+
+test('bindAttempt refuses when the durable operation lane transport disagrees with story execution mode', async () => {
+  const fake = fakeDb(
+    (text) =>
+      /select m\.story_id/.test(text)
+        ? [
+            {
+              story_id: 's',
+              purpose: 'opening',
+              composition_digest: admissionCompositionDigest(
+                policy,
+                'opening',
+                capture,
+              ),
+              status: 'running',
+              executor_ref: null,
+              usage_operation_id: OPERATION,
+              admission_id: 'm',
+              opening_policy: null,
+            },
+          ]
+        : [],
+    {
+      story_play_admission: [
+        {
+          executionMode: 'scripted',
+          baseSequence: 0,
+          storyId: 's',
+        },
+      ],
+      usage_operation: [
+        {
+          actorId: 'u',
+          expiresAt: '2027-01-01T00:00:00.000Z',
+          routeId: policy.opening.routeId,
+          routeVersion: policy.opening.routeVersion,
+          priceDigest: policy.opening.priceDigest,
+          transport: 'live',
+        },
+      ],
+      usage_lane: [{ transport: 'live' }],
+    },
+  );
+  const result = await bindAttempt(
+    fake.db,
+    {
+      authority: {
+        scripted: policy,
+      },
+      readCapture: async () => capture,
+      bindRun: async () => ({ status: 'bound' }),
+    },
+    { attemptId: 'a', run },
+  );
+  assert.deepEqual(result, {
+    status: 'committed',
+    value: { kind: 'refused', reason: 'manifest_mismatch' },
+  });
+  assert.deepEqual(fake.written(), []);
 });
 
 test('bindAttempt refuses without a Usage bind or a write', async () => {

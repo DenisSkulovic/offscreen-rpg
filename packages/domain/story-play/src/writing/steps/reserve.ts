@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import type { WriterAdmissionPolicy } from '../route-policy.js';
 import type {
   PreparedWire,
   StepInvoker,
@@ -22,10 +23,7 @@ import type {
   STEP_STATUSES,
   UNRESERVED_STEP_REASONS,
 } from '../../db/tables/index.js';
-import {
-  storyPlayTrustedContext,
-  type StoryPlayAuthorityDeps,
-} from '../usage.js';
+import { storyPlayTrustedContext } from '../usage.js';
 import { WRITER_PURPOSES } from '../policy.js';
 import {
   buildAttemptBinding,
@@ -183,7 +181,8 @@ export interface ReserveStepInput extends FenceIdentity {
   readonly deadline: string;
 }
 
-export interface ReserveStepDeps extends StoryPlayAuthorityDeps {
+export interface ReserveStepDeps {
+  readonly policy: WriterAdmissionPolicy;
   /** Usage T1; replaced only by unit tests. */
   readonly reserveAttempt?: typeof reserveAttempt;
   readonly lockActorAndPayer?: typeof lockActorAndPayer;
@@ -300,7 +299,7 @@ async function reserveIn(
     const result = await reserve(
       tx,
       fin,
-      storyPlayTrustedContext(deps, fin),
+      storyPlayTrustedContext(deps.policy, fin),
       input.run,
       attempt.usageOperationId,
       binding,

@@ -310,7 +310,7 @@ Not yet shown on real containers: egress and relay refusal on the current source
 1. Run `pnpm dev:service phoenix up` and wait until `ps` shows both members running on your configured loopback port.
 2. Open `http://127.0.0.1:<phoenix-port>`, sign in as `admin@localhost` with the initial password from `.env.phoenix`, set a new password when prompted, and create a **system** API key in Settings.
 3. Save exactly `PHOENIX_API_KEY=<key>` in `.env.phoenix.ingest` at the checkout root (`chmod 600`). The file must contain that key only.
-4. Restart `pnpm dev` (or `pnpm dev:scripted`) so the Worker is launched again.
+4. Restart `pnpm dev` so the Worker is launched again.
 
 The launcher checks ownership and running state once at Worker startup. It sets `AGENT_TRACING_ENDPOINT=http://127.0.0.1:<phoenix-port>/v1/traces` and `AGENT_TRACING_API_KEY` from the ingest file only for the story Worker, immediately before `exec`. Do not set those variables by hand. Missing ingest, stopped or foreign Phoenix, or invalid configuration prints `dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it` and the Worker starts without tracing.
 
