@@ -14,4 +14,4 @@
 
 ## Execution acceptance before persistence: carried by RH08-05
 
-`settleAttempt` ignored the lane's sticky stop (`quantity-invalid`, `quantity-overrun`, `cleanup-unconfirmed`), so an accepted answer could be stored and recovered after a lost Activity acknowledgement although normal execution rejects it. Corrected by one hunk in `writing/steps/generate-step.ts` and two witnesses under the [RH08-05 Change](../../../archive/2026-12/other/2026-12-09--rh08-05-models-execution-retirement/CHANGE.md#execution-acceptance-before-persistence-review-h02-corrected-here). This Change stays dormant and does not own it.
+`settleAttempt` ignored the lane's sticky stop (`quantity-invalid`, `quantity-overrun`, `cleanup-unconfirmed`), so an accepted answer could be stored and recovered after a lost Activity acknowledgement although normal execution rejects it. Corrected by one hunk in `writing/steps/generate-step.ts` and two witnesses under the [RH08-05 Change](../../../archive/2026-12/other/2026-12-09--rh08-05-models-execution-retirement/CHANGE.md). This Change stays dormant and does not own it.
