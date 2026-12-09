@@ -311,7 +311,6 @@ export async function turnInput(
     ...ids,
     mission: 'Answer the question.',
     userInput: 'What do A and B say?',
-    scopeRef: 'scope-1',
     deadlineMs: 120_000,
     ...over,
   };
@@ -561,7 +560,6 @@ export async function runInProcess(
       turnId: input.turnId,
       mission: input.mission,
       userInput: input.userInput,
-      scopeRef: input.scopeRef,
       limits: {
         ...(await import('@offscreen/agents/turn')).fixtureTurnLimits(100_000),
         ...input.limits,

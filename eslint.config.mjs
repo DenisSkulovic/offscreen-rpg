@@ -227,11 +227,7 @@ export default ts.config(
   {
     name: 'offscreen/backend-type-aware',
     files: [
-      'packages/ai/{agents,models}/src/**/*.ts',
-      'packages/commerce/{entitlements,usage}/src/**/*.ts',
-      'packages/domain/{admin,content-packages,stories,story-play,storyteller}/src/**/*.ts',
-      'packages/foundation/{cache,db,object-storage,observability,temporal-payloads,text-versioning}/src/**/*.ts',
-      'packages/platform/{authn,document-collections}/src/**/*.ts',
+      'packages/{ai,commerce,domain,foundation,platform}/*/src/**/*.ts',
       'apps/{api,worker}/src/**/*.ts',
     ],
     languageOptions: {

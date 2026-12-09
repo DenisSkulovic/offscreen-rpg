@@ -180,7 +180,7 @@ pnpm dev
 
 ## Developer inspection panels
 
-The panels beside a story show what the Storyteller did. They are off by default, for local development only, and need [local story play](#local-story-play-scripted-or-live-transport) set up first.
+The panels beside a story show what the Storyteller did. They are off by default, for local development only, and need [local story play](#local-story-play-live-and-scripted-together) set up first.
 
 1. Sign in, open `http://127.0.0.1:<web-port>/api/me` and copy your own `id`. Do not guess it from an email address.
 2. Add one line to your private `.env.web`: `OFFSCREEN_DEV_WORKBENCH=1`

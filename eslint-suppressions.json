@@ -96,16 +96,13 @@
   },
   "packages/ai/agents/src/context/message-window.ts": {
     "complexity": {
-      "count": 4
-    },
-    "max-depth": {
-      "count": 7
+      "count": 3
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/ai/agents/src/tools/local-tool.ts": {

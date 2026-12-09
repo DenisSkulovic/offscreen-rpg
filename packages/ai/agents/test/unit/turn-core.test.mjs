@@ -100,7 +100,7 @@ test('invalid, non-finite or negative limits are refused before any port call', 
 test('missing identity, bad manifest or malformed definition are refused before any port call', async () => {
   for (const admitted of [
     { taskId: '' },
-    { scopeRef: undefined },
+    { turnId: undefined },
     { mission: '' },
   ]) {
     const r = await run({ admitted, generate: [answer('x')] });

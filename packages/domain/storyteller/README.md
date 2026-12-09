@@ -17,9 +17,9 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 - **Create.** A verified actor creates a private custom profile. The profile, the actor as its first `OWNER` and revision 1 appear together or not at all.
 - **Save.** An owner or editor of an active custom profile saves the complete intended content (name, description, body, presentation, skills and creative defaults) against the revision they saw. A save replaces the whole content; it is not a patch, so an editor that omits a field (for example creative defaults) saves it as absent. A stale expectation refuses and reports the current head. Content equal to the head returns the head and appends nothing. Otherwise exactly one immutable revision is appended.
 - **Restore.** An owner or editor appends the content of an earlier revision as a new revision, under the same expected-revision check.
-- **History.** Named collaborators (any role) read the current head, any retained revision by exact id, and the complete history in bounded, stable pages. Complete paging is (not built).
+- **History.** Named collaborators (any role) read the current head, any retained revision by exact id, and the complete history, newest first, in bounded pages that skip and repeat nothing; each page is authorized again.
 - **Members.** Owners set or remove `OWNER`, `EDITOR` and `READER` memberships. A change that would leave no owner is refused. The target must be a verified account, checked at the existing verified-account boundary that calls this package; no identity store or ACL system is added here.
-- **Public visibility.** An owner enables live public read only against the exact current revision they saw: a stale expectation refuses, so an unseen concurrent save is never exposed. Disabling needs no expectation. Visibility is current state, not a revision. (not built)
+- **Public visibility.** An owner enables live public read only against the exact current revision they saw: a stale expectation refuses, so an unseen concurrent save is never exposed. Disabling needs no expectation. Visibility is current state, not a revision. Only an owner of an active custom profile changes it.
 - **Copy.** Any reader of an active profile copies an exact revision it may read into a new private profile it owns; a public-only reader may copy only the current head and otherwise gets `stale-revision`. The copy keeps no source link, grant or synchronization. A new copy needs current read access to the source.
 - **Archive.** Owners archive and restore a custom profile; an operator does so for a built-in. An archived profile is absent from active lists, public reads, copying, editing and new selection, and keeps its revisions, members and visibility setting. Owners can list their archived profiles (not built) and read them by id.
 - **Lists.** An actor lists the active profiles it may read (built-ins, owned, shared, public) and, separately, those it may newly select, with exact head revision and metadata, in bounded pages with a stable order.
@@ -112,7 +112,9 @@ Selected policy values. Changing one is a policy change through this package, wi
 - **Tables.** Eight tables in [`db/tables.ts`](src/db/tables.ts): profile root, revision, member, receipt, skill version, skill blob, revision-skill link and built-in release. Foreign keys restrict deletes, and the runtime role cannot update or delete revisions, revision-skill links or releases.
 - **Concurrency.** Every mutation of an existing profile locks the root row `FOR UPDATE`, then authorizes, then checks its receipt, then writes ([`profiles/mutation.ts`](src/profiles/mutation.ts)). Single-profile reads, new selection and copy sources lock it `FOR SHARE`. There is no head column: the head is the highest revision number, read under the lock.
 - **Receipts.** Create and copy receipts are keyed by actor, action and key; others also by profile. A new custom root's id is a UUID v5 over actor, action, key and request digest; a built-in root's id is a UUID v5 over its key.
-- **Pages.** Lists use an opaque keyset cursor over `(created_at, id)`. `listProfiles` and `listSelectableProfiles` read candidates, lock their roots `FOR SHARE`, then read the page again.
+- **Pages.** Lists use an opaque keyset cursor over `(created_at, id)`. `listProfiles` and `listSelectableProfiles` read candidates, lock their roots `FOR SHARE`, then read the page again. History pages use an opaque cursor over the immutable revision number and lock the root `FOR SHARE` per page.
+- **Visibility.** `setProfileVisibility` is a `mutateExisting` action: under the root lock, enabling compares the expected revision with the head before writing `is_public` and its receipt.
+- **Receipt replay.** Create and copy replays lock the resulting root and require current history access to it (`canReadHistory`) before revealing the stored result or a conflict.
 - **Rules.** Who may do what is decided in [`sharing.ts`](src/sharing.ts). New selection requires the `OWNER` role, not just membership.
 - **Built-ins** are published from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
 - **Skills.** Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)); version numbering per name is serialized by an advisory lock.
@@ -125,7 +127,7 @@ Selected policy values. Changing one is a policy change through this package, wi
 | `@offscreen/storyteller/db` | Drizzle tables | `tools/db-migrations`; read-only joins below |
 | `@offscreen/storyteller/schemas` | Browser-safe schemas: `profilePinSchema`, `writerFacingSettingsSchema` | Stories and Story Play schemas |
 
-The custom profile lifecycle (create, save, restore, copy, members, archive, profile reads and history) and `setBuiltinAvailability` have no production caller yet; only tests use them.
+The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) and `setBuiltinAvailability` have no production caller yet; only tests use them.
 
 **Documented read-only joins:**
 
@@ -140,7 +142,7 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, pro
 | Copy a profile | [`clone-profile.ts`](src/clone-profile.ts) (shares `createRoot` with creation) |
 | Save or restore a revision | [`profiles/revisions.ts`](src/profiles/revisions.ts); the shared append, head comparison and skill-set check are in [`profiles/queries.ts`](src/profiles/queries.ts) |
 | Add, change or remove members | [`profiles/members.ts`](src/profiles/members.ts) |
-| Archive or restore | [`profiles/availability.ts`](src/profiles/availability.ts), [`builtins/availability.ts`](src/builtins/availability.ts) |
+| Archive, restore or change public visibility | [`profiles/availability.ts`](src/profiles/availability.ts), [`builtins/availability.ts`](src/builtins/availability.ts) |
 | Lock, authorize and receipt order shared by mutations | [`profiles/mutation.ts`](src/profiles/mutation.ts) |
 | Queries, list and detail reads | [`profiles/queries.ts`](src/profiles/queries.ts), [`profiles/reads.ts`](src/profiles/reads.ts) |
 | Selection and captured-revision read | [`profile-use.ts`](src/profile-use.ts) |
@@ -148,13 +150,10 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, pro
 
 ## Known gaps
 
-Inspected at `main` `19de59dea` (2026-12-09); content validation and revision writing updated by STO-SIMP-01.
+Inspected at `main` `19de59dea` (2026-12-09); content validation and revision writing updated by STO-SIMP-01; visibility, history pages and replay authorization by STO-LIFE-01.
 
-- **Public visibility has no mutation.** `is_public` is read by [`sharing.ts`](src/sharing.ts) and [`profiles/reads.ts`](src/profiles/reads.ts) but nothing sets it; tests set it directly.
-- **History stops at 50.** [`listProfileHistory`](src/profiles/reads.ts) returns the newest page with no cursor; older revisions are reachable only by exact id.
 - **Archived profiles cannot be found.** `listProfiles` excludes archived roots and there is no owner list of archived profiles; `getProfile` by id still works for owners.
 - **Presentation is unbounded.** `presentation` is an open string map in [`profiles/schemas.ts`](src/profiles/schemas.ts) with no size bound or database check. Every current writer stores `{}`.
-- **Copy replay checks membership only.** `replayCreate` in [`profiles/create-profile.ts`](src/profiles/create-profile.ts) replays to any member of the copied profile. When the copy is archived, a nonowner member still receives the replay even though they can no longer read it.
 - **Lists lock only first-read candidates.** `listProfiles` and `listSelectableProfiles` lock the roots found by their first read, then read again. A profile that became eligible between the two reads is returned without its root locked, so the wait for an in-flight revocation applies to only some rows.
 - **Member targets are unverified.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. Verification belongs to the verified-account boundary that will call it; no such route exists yet.
 - **No built-in archive command.** `setBuiltinAvailability` exists but `storyteller-publish` does not call it, and its `operator` argument is not recorded.

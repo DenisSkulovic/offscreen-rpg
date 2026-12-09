@@ -1,7 +1,9 @@
 import type { Db, Tx } from '@offscreen/db';
 import { canonicalJson } from '../canonical.js';
 import { storytellerProfile, storytellerProfileMember } from '../db/tables.js';
+import { canReadHistory } from '../sharing.js';
 import {
+  accessOf,
   findReceipt,
   insertReceipt,
   appendRevision,
@@ -153,14 +155,15 @@ async function replayCreate(
   if (!receipt) {
     return undefined;
   }
-  if (receipt.requestDigest !== digest) {
-    return { status: 'operation-conflict' };
-  }
-  // The caller must still hold the copy; a revoked caller learns nothing.
+  // The receipt is not a continuing grant: the caller must still be a named
+  // member entitled to the result's history before learning anything from it.
   const result = await lockRoot(tx, receipt.resultProfileId, 'share');
   const role = result ? await roleOf(tx, result.id, key.actorId) : null;
-  if (!result || role === null) {
+  if (!result || !canReadHistory(accessOf(result, role))) {
     return { status: 'not-available' };
+  }
+  if (receipt.requestDigest !== digest) {
+    return { status: 'operation-conflict' };
   }
   return {
     status: 'applied',

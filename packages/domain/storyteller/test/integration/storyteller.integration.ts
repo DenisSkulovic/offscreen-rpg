@@ -25,6 +25,7 @@ import {
   saveProfile,
   setBuiltinAvailability,
   setProfileAvailability,
+  setProfileVisibility,
   setProfileMember,
   skillSourceFor,
   type MutationResult,
@@ -502,7 +503,7 @@ test('public reader: head only, no history, old revision is stale', async () => 
     }),
   );
   const history = await listProfileHistory(db, 'u-pub', p.profileId);
-  assert.ok(history.status === 'ok' && history.value.length === 2);
+  assert.ok(history.status === 'ok' && history.items.length === 2);
   const page = await listProfiles(db, 'viewer', { limit: 2 });
   assert.ok('items' in page && page.items.length <= 2);
 });
@@ -817,20 +818,22 @@ test('T03: admin-tampered blob bytes are refused on reuse and stay unrewritten',
   assert.equal(versions.length, 1);
 });
 
+/** Whether a promise is still unsettled after 400 ms (blocked on a lock). */
+const pending = async (promise: Promise<unknown>) => {
+  const none = Symbol('pending');
+  return (
+    (await Promise.race([
+      promise.then(() => 'done'),
+      new Promise((resolve) => setTimeout(() => resolve(none), 400)),
+    ])) === none
+  );
+};
+
 test('R01 a membership removal in flight serializes with every profile read', async () => {
   const p = await newProfile('u-own');
   await share('u-own', p.profileId, 'u-rdr', 'READER');
   assert.equal((await getProfile(db, 'u-rdr', p.profileId)).status, 'ok');
 
-  const pending = async (promise: Promise<unknown>) => {
-    const none = Symbol('pending');
-    return (
-      (await Promise.race([
-        promise.then(() => 'done'),
-        new Promise((resolve) => setTimeout(() => resolve(none), 400)),
-      ])) === none
-    );
-  };
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
   let held!: () => void;
@@ -868,6 +871,315 @@ test('R01 a membership removal in flight serializes with every profile read', as
   assert.ok(
     'items' in page && !page.items.some((item) => item.id === p.profileId),
   );
+});
+
+/* ---------- STO-LIFE-01: visibility, history pages, replay authorization ---------- */
+
+const isPublicNow = async (profileId: string) => {
+  const [root] = await db
+    .select()
+    .from(storytellerProfile)
+    .where(eq(storytellerProfile.id, profileId));
+  return root?.isPublic;
+};
+
+test('visibility: an owner enables against the exact head; stale, nonowner and archived refuse; replay, conflict and disable', async () => {
+  const p = await newProfile('u-vis');
+  await share('u-vis', p.profileId, 'u-vis-ed', 'EDITOR');
+  const second = revisionOf(
+    await saveProfile(db, {
+      actorId: 'u-vis',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      content: content('Second.'),
+    }),
+  );
+  const enable = (actorId: string, requestKey: string, expected: string) =>
+    setProfileVisibility(db, {
+      actorId,
+      profileId: p.profileId,
+      requestKey,
+      isPublic: true,
+      expectedRevisionId: expected,
+    });
+
+  // A stale expectation writes neither visibility nor a receipt.
+  const staleKey = key();
+  assert.deepEqual(await enable('u-vis', staleKey, p.revisionId), {
+    status: 'stale-revision',
+    headRevisionId: second,
+  });
+  assert.equal(await isPublicNow(p.profileId), false);
+  // Editors and strangers cannot change visibility.
+  assert.equal(
+    (await enable('u-vis-ed', key(), second)).status,
+    'not-available',
+  );
+  assert.equal(
+    (await enable('stranger', key(), second)).status,
+    'not-available',
+  );
+  // The stale key held no receipt, so it now applies against the exact head.
+  const on = applied(await enable('u-vis', staleKey, second));
+  assert.equal(on.revisionId, second);
+  assert.equal(await isPublicNow(p.profileId), true);
+  const viewed = await getProfile(db, 'viewer', p.profileId);
+  assert.ok(viewed.status === 'ok' && viewed.value.head.id === second);
+  // No creative revision was appended.
+  const history = await listProfileHistory(db, 'u-vis', p.profileId);
+  assert.ok(history.status === 'ok' && history.items.length === 2);
+  // Exact replay returns the stored result; other input under the key conflicts.
+  const replay = applied(await enable('u-vis', staleKey, second));
+  assert.equal(replay.replayed, true);
+  assert.equal(
+    (
+      await setProfileVisibility(db, {
+        actorId: 'u-vis',
+        profileId: p.profileId,
+        requestKey: staleKey,
+        isPublic: false,
+      })
+    ).status,
+    'operation-conflict',
+  );
+  // A strict input: disabling takes no expectation, enabling requires one.
+  await assert.rejects(
+    setProfileVisibility(db, {
+      actorId: 'u-vis',
+      profileId: p.profileId,
+      requestKey: key(),
+      isPublic: false,
+      expectedRevisionId: second,
+    } as never),
+  );
+  await assert.rejects(
+    setProfileVisibility(db, {
+      actorId: 'u-vis',
+      profileId: p.profileId,
+      requestKey: key(),
+      isPublic: true,
+    } as never),
+  );
+  // Disabling needs no expectation and ends public reads.
+  applied(
+    await setProfileVisibility(db, {
+      actorId: 'u-vis',
+      profileId: p.profileId,
+      requestKey: key(),
+      isPublic: false,
+    }),
+  );
+  assert.equal(
+    (await getProfile(db, 'viewer', p.profileId)).status,
+    'not-available',
+  );
+  // An archived profile cannot change visibility.
+  applied(
+    await setProfileAvailability(db, {
+      actorId: 'u-vis',
+      profileId: p.profileId,
+      requestKey: key(),
+      isArchived: true,
+    }),
+  );
+  assert.equal((await enable('u-vis', key(), second)).status, 'not-available');
+});
+
+test('visibility: enabling serializes with a concurrent save and never exposes an unseen revision', async () => {
+  const p = await newProfile('u-vser');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let held!: () => void;
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  const hold = db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select 1 from storyteller_profile where id = ${p.profileId} for update`,
+    );
+    held();
+    await gate;
+  });
+  await holding;
+  const save = saveProfile(db, {
+    actorId: 'u-vser',
+    profileId: p.profileId,
+    requestKey: key(),
+    expectedRevisionId: p.revisionId,
+    content: content('Unseen.'),
+  });
+  assert.equal(await pending(save), true);
+  const visibility = setProfileVisibility(db, {
+    actorId: 'u-vser',
+    profileId: p.profileId,
+    requestKey: key(),
+    isPublic: true,
+    expectedRevisionId: p.revisionId,
+  });
+  assert.equal(await pending(visibility), true);
+  release();
+  await hold;
+  const saved = revisionOf(await save);
+  assert.deepEqual(await visibility, {
+    status: 'stale-revision',
+    headRevisionId: saved,
+  });
+  assert.equal(await isPublicNow(p.profileId), false);
+});
+
+test('history: complete pages by revision number, stable under an append, reauthorized per page', async () => {
+  const p = await newProfile('u-hist', 'Revision 1.');
+  await share('u-hist', p.profileId, 'u-hr', 'READER');
+  let head = p.revisionId;
+  for (let n = 2; n <= 60; n += 1) {
+    head = revisionOf(
+      await saveProfile(db, {
+        actorId: 'u-hist',
+        profileId: p.profileId,
+        requestKey: key(),
+        expectedRevisionId: head,
+        content: content(`Revision ${n}.`),
+      }),
+    );
+  }
+  const first = await listProfileHistory(db, 'u-hr', p.profileId);
+  assert.ok(first.status === 'ok' && first.nextCursor);
+  assert.deepEqual(
+    first.items.map((item) => item.revision),
+    Array.from({ length: 50 }, (_, i) => 60 - i),
+  );
+  // A revision appended between pages does not shift later pages.
+  revisionOf(
+    await saveProfile(db, {
+      actorId: 'u-hist',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: head,
+      content: content('Revision 61.'),
+    }),
+  );
+  const second = await listProfileHistory(db, 'u-hr', p.profileId, {
+    cursor: first.nextCursor,
+  });
+  assert.ok(second.status === 'ok' && second.nextCursor === undefined);
+  assert.deepEqual(
+    second.items.map((item) => item.revision),
+    Array.from({ length: 10 }, (_, i) => 10 - i),
+  );
+  // Small pages walk every revision exactly once.
+  const seen: number[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await listProfileHistory(db, 'u-hr', p.profileId, {
+      limit: 7,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    assert.ok(page.status === 'ok');
+    seen.push(...page.items.map((item) => item.revision));
+    cursor = page.nextCursor;
+  } while (cursor !== undefined);
+  assert.deepEqual(
+    seen,
+    Array.from({ length: 61 }, (_, i) => 61 - i),
+  );
+  // Malformed cursors and page sizes are refused before any query.
+  const b64 = (text: string) => Buffer.from(text).toString('base64url');
+  for (const bad of [
+    '',
+    '!!',
+    b64('0'),
+    b64('abc'),
+    b64('1e3'),
+    b64('-4'),
+    b64('99999999999'),
+  ]) {
+    assert.deepEqual(
+      await listProfileHistory(db, 'u-hr', p.profileId, { cursor: bad }),
+      { status: 'invalid-cursor' },
+      bad,
+    );
+  }
+  for (const limit of [0, 51, 2.5]) {
+    await assert.rejects(
+      listProfileHistory(db, 'u-hr', p.profileId, { limit }),
+    );
+  }
+  // Losing access between pages conceals the profile.
+  applied(
+    await removeProfileMember(db, {
+      actorId: 'u-hist',
+      profileId: p.profileId,
+      requestKey: key(),
+      targetUserId: 'u-hr',
+    }),
+  );
+  assert.deepEqual(
+    await listProfileHistory(db, 'u-hr', p.profileId, {
+      cursor: first.nextCursor,
+    }),
+    { status: 'not-available' },
+  );
+});
+
+test('copy replay: needs current history access to the copy, not the receipt alone', async () => {
+  const src = await newProfile('u-rs', 'Source.');
+  await share('u-rs', src.profileId, 'u-rc', 'READER');
+  const input = {
+    actorId: 'u-rc',
+    requestKey: key(),
+    sourceProfileId: src.profileId,
+    sourceRevisionId: src.revisionId,
+  };
+  const copy = applied(await cloneProfile(db, input));
+  const replay = () => cloneProfile(db, input);
+  const divergent = () =>
+    cloneProfile(db, { ...input, sourceRevisionId: copy.revisionId! });
+  await share('u-rc', copy.profileId, 'u-co', 'OWNER');
+  // An archived copy still replays to its current owner.
+  applied(
+    await setProfileAvailability(db, {
+      actorId: 'u-rc',
+      profileId: copy.profileId,
+      requestKey: key(),
+      isArchived: true,
+    }),
+  );
+  assert.equal(applied(await replay()).replayed, true);
+  // Demoted to editor of the archived copy: no replay, and no conflict either.
+  await share('u-co', copy.profileId, 'u-rc', 'EDITOR');
+  assert.deepEqual(await replay(), { status: 'not-available' });
+  assert.deepEqual(await divergent(), { status: 'not-available' });
+  // Unarchived, the editor's history access returns and so does the replay.
+  applied(
+    await setProfileAvailability(db, {
+      actorId: 'u-co',
+      profileId: copy.profileId,
+      requestKey: key(),
+      isArchived: false,
+    }),
+  );
+  assert.equal(applied(await replay()).replayed, true);
+  assert.equal((await divergent()).status, 'operation-conflict');
+  // Removed from a public copy: public read is not a replay entitlement.
+  applied(
+    await setProfileVisibility(db, {
+      actorId: 'u-co',
+      profileId: copy.profileId,
+      requestKey: key(),
+      isPublic: true,
+      expectedRevisionId: copy.revisionId!,
+    }),
+  );
+  applied(
+    await removeProfileMember(db, {
+      actorId: 'u-co',
+      profileId: copy.profileId,
+      requestKey: key(),
+      targetUserId: 'u-rc',
+    }),
+  );
+  assert.equal((await getProfile(db, 'u-rc', copy.profileId)).status, 'ok');
+  assert.deepEqual(await replay(), { status: 'not-available' });
+  assert.deepEqual(await divergent(), { status: 'not-available' });
 });
 
 /* ---------- W6-02 G02: built-in releases, selection and defaults ---------- */
