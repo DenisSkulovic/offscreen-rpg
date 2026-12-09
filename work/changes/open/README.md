@@ -1,5 +1,7 @@
 # Open Changes | current sprint / execution horizon
 
+**SPG-D01:** [construction group](story-play-generation-step/README.md), owner-ratified 2026-12-09 at defended candidate `8b7208fd99d44caf1ff12c040bba083968975122`; dossier on `design/story-play-generation-step`; implementation planning authorized; TEMPORAL-OPS-01 generation-step overlap superseded with branch/evidence preserved; no commission, expanded decoder permissions or live spending; Usage `stepResultClearance` coordination outstanding.
+
 **DOM-D01 E3:** [parallel construction draft](story-play-reconstruction/README.md), prepared while focused H01/H02 confirmation runs; no ratification, plan Ready status, commission or selection.
 
 **Development pause (owner direction 2026-12-07):** all construction except this consolidation is paused while the owner and ChatGPT run the Story Play package-architecture review. `QUEUE.md` stays `Current work: none`. No new commissions follow from the frozen baseline alone.

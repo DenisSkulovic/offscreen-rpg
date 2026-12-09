@@ -1,13 +1,11 @@
 # SPG-D01 | Story Play generation-step simplification
 
-**Standing:** compact design candidate, 2026-12-09. Independent [committee pass 03](committee/pass-03.md) **DEFENDED** the reviewed candidate `8b7208fd99d44caf1ff12c040bba083968975122` (dossier blob `afbf017df02a1be2c46d21fa3bab2d957509684d`, integration baseline `d332844823a96e523e76d755a2adc92ea528e52a`, pass-03 blob bound at persistence). [Pass 01](committee/pass-01.md) (blob `55e28cfc591b1d329020c96583540387a8d82657`) and [pass 02](committee/pass-02.md) (blob `253672040d963f48ee96515dbaaf64ff84c7fe9d`) preserved unchanged. All seven findings closed at design level (see [Closure map](#committee-closure-map)); architectural direction not reopened.
+**Standing:** owner-ratified 2026-12-09 at the defended architecture; **implementation planning authorized**, not construction, commission, expanded Temporal decoder permissions or live spending. Independent [committee pass 03](committee/pass-03.md) **DEFENDED** the ratified reviewed candidate `8b7208fd99d44caf1ff12c040bba083968975122` (dossier blob `afbf017df02a1be2c46d21fa3bab2d957509684d`, integration baseline `d332844823a96e523e76d755a2adc92ea528e52a`, pass-03 blob bound at persistence). [Pass 01](committee/pass-01.md) (blob `55e28cfc591b1d329020c96583540387a8d82657`) and [pass 02](committee/pass-02.md) (blob `253672040d963f48ee96515dbaaf64ff84c7fe9d`) preserved unchanged. All seven findings closed at design level (see [Closure map](#committee-closure-map)); architectural direction not reopened.
 
-- Not ratified or commissioned, and no source change is authorized by this defense.
-- No owner direction has been supplied. Outstanding authority:
-  - owner ratification;
-  - construction ownership of the TEMPORAL-OPS-01 overlap;
-  - consent from the Usage owner to the narrow `stepResultClearance` read in H01.
-- Pass 02 drift notes remain binding: the read must not depend on current payer allowance, a new policy revision or the allowance login's projections (ADM-02). Construction evidence is refreshed against the landed Usage correction stream.
+- Ratification records the exact defended candidate above, not a later design-branch tip. No source change is authorized by ratification or planning alone.
+- Generation-step overlap with [TEMPORAL-OPS-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/336eb6d3856c826b56b2ac06a2a9607167ae8815/work/changes/open/temporal-ops-01/CHANGE.md) transfers to this design; the prior combined construction candidate on `change/temporal-ops-01-operator-visibility` is superseded for that overlap while the branch, proof table and evidence are preserved (see [construction group](../../../changes/open/story-play-generation-step/README.md)).
+- Outstanding before commission: Usage-owner consent and usage coordination for the narrow `stepResultClearance` read in H01 (not claimed here).
+- Pass 02 drift notes remain binding: the read must not depend on current payer allowance, a new policy revision or the allowance login's projections (ADM-02). Planning refreshes construction evidence against the landed Usage correction stream.
 
 **Baseline:** verified integration baseline `d332844823a96e523e76d755a2adc92ea528e52a` (pass 03 binding). Observed `main` at pass-03 persistence refresh: `d451115475a97449c3948ff8f68ba9356891cf6d`. Drift since pass 01's baseline `c359f5b92`:
 
@@ -439,9 +437,9 @@ Existing witnesses are reused where they cover a property. Lane-only port assert
 
 ## Transition conditions
 
-1. Focused re-defense of this candidate with no Critical or High findings.
-2. Owner ratification, and a commission that fixes one integration and ownership sequence with TEMPORAL-OPS-01.
-3. Consent from the Usage owner to `stepResultClearance`.
+1. **Satisfied:** focused re-defense with no Critical or High findings (pass 03 DEFENDED).
+2. **Partially satisfied:** owner ratification and SPG-D01 ownership of the TEMPORAL-OPS-01 generation-step overlap (2026-12-09). **Outstanding:** named construction commission; integration rebases the preserved TEMPORAL-OPS-01 branch for non-overlapping capabilities at dispatch.
+3. **Outstanding:** consent from the Usage owner to `stepResultClearance` (usage coordination pending unless an actual agreement exists).
 4. One atomic replacement: consumers migrated, the census complete, superseded source, exports and test scaffolding deleted, and documentation corrected. No compatibility lane and no dual production path.
 5. Construction-packet targets, with script definitions checked at planning time:
    - Models: package build and typecheck, unit, `typecheck:agent-turn`, `test:agent-turn`, `typecheck:agent-durable`, `test:agent-durable` (Temporal CLI), and the native proposal and adapter proof;
@@ -455,10 +453,10 @@ Existing witnesses are reused where they cover a property. Lane-only port assert
 
 ## Ownership constraints
 
-- **TEMPORAL-OPS-01** (`change/temporal-ops-01-operator-visibility`, `336eb6d3856c826b56b2ac06a2a9607167ae8815`, owner-commissioned, unjoined) stays an active candidate.
-  - **What it changes:** `settlement-report.ts:5-12,20-42` defines sanitized diagnostics of financial disposition, identity and lookup, and its `generate-step.ts:102-103,716-725` reports from the actual settlement and lookup.
-  - **What must survive:** those semantics and the actual report emission, derived from the one authoritative settlement and the H04 qualification result. They must not be inferred from `StepFacts` or from a second diagnostic authority.
-  - **Construction gate:** the owner fixes one sequence. If TEMPORAL-OPS-01 lands first, SPG construction rebases its evidence on that accepted interface. If ownership is transferred, the commissioned capability and its tests are kept. This design does not modify that branch.
+- **TEMPORAL-OPS-01** (`change/temporal-ops-01-operator-visibility`, `336eb6d3856c826b56b2ac06a2a9607167ae8815`, owner-commissioned, unjoined): branch, proof table and evidence preserved; the combined construction candidate is **superseded** for generation-step overlap (owner direction 2026-12-09).
+  - **Transferred to SPG-D01 (construction planning, not built):** `settlement-report.ts` and its `generate-step.ts` settlement-report wiring; overlapping durable-test and workflow touchpoints that exist only to host that reporting on the generation path.
+  - **What must survive in the eventual implementation:** sanitized settlement diagnostics derived from the one authoritative settlement and the H04 qualification result, emitted once from the SPG orchestrator; not inferred from `StepFacts` or a second diagnostic authority.
+  - **Explicitly outstanding on TEMPORAL-OPS-01:** attempt Search Attributes; Activity one-line Temporal summaries; replay `patched` marker; local `pnpm dev:codec` and the codec-server trust boundary (no expanded decoder permissions from SPG ratification); development registration health gate; `abandon` return shape; reconciliation cadence assessment; GAME-OBS-03 / visibility extensions outside the superseded overlap; join coordination with GAME-OBS-04 collector fields. Future TEMPORAL-OPS work rebases on `main` and reconciles against the SPG-built generation step rather than joining the superseded combined candidate as-is.
 - **Usage:** the narrow `stepResultClearance` read needs the Usage owner's consent. No consent is claimed here. `change/live-activate-01` and `change/usg-d01-02-released-hold-recovery` remain separate Usage candidates.
 - **Owners outside Story Play keep their contracts:**
   - Models, under the deliberate interface change;
