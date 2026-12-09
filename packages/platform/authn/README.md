@@ -20,7 +20,7 @@ Establish who a request is: a stable local user identity behind a verified, data
 - `unauthenticated`: no session, or a missing, expired, revoked or forged one;
 - `unavailable`: the identity store could not answer.
 
-Any other failure propagates, so the host answers a sanitized error. The host maps these to 401, 503 and 500 before any operation runs ([HTTP contract](../../../docs/technical/platform/http-api-and-client-contracts.md#authenticated-actor-scope)).
+Any other failure propagates. Before any operation runs, the host lets an authenticated request proceed, answers an unauthenticated one 401 and an unavailable one 503, and turns an unexpected failure into a sanitized 500 ([HTTP contract](../../../docs/technical/platform/http-api-and-client-contracts.md#authenticated-actor-scope)).
 
 **Sign-out.** Sign-out reports success only after the current session's revocation is confirmed, or the session is confirmed absent. On a failed or uncertain revocation it withholds success and does not clear the browser credential, so the player can retry. It does not promise that the session row survived an ambiguous deletion (not built: [known gaps](#known-gaps)).
 

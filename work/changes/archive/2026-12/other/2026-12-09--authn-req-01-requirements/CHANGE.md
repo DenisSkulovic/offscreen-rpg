@@ -1,13 +1,13 @@
 # AUTHN-REQ-01 | Authn requirements consolidation
 
-**State:** corrected documentation candidate after focused review (REVISE), awaiting focused confirmation; not joined.
+**State:** Done (2026-12-09). Focused review REVISE of `5b5a11e65`; corrections at `5eb797352`; focused confirmation **ACCEPTED** at `5eb7973523d5281ad3e0756b928d25aa39606519`. Squash-joined to `main` ([archive ledger](../../README.md)). Documentation only.
 **Kind:** documentation and investigation. No source, dependency, migration or control change.
-**Authority:** the requirements-first assignment (ChatGPT planner, 2026-12-09). Historical input: the archived AUTHN-D01 dossier (last present at `5cd5118b5~1`, `work/designs/archive/authn/`), its terminal disposition, and the [foundation closure obligations](../../../../docs/technical/platform/verification-programmes.md#foundation-batch-closure-obligations-2026-12-04).
+**Authority:** the requirements-first assignment (ChatGPT planner, 2026-12-09). Historical input: the archived AUTHN-D01 dossier (last present at `5cd5118b5~1`, `work/designs/archive/authn/`), its terminal disposition, and the [foundation closure obligations](../../../../../../docs/technical/platform/verification-programmes.md#foundation-batch-closure-obligations-2026-12-04).
 **Integration:** `main`, from `cb095cf35`. Branch `change/authn-req-01-requirements`.
 
 ## Outcome
 
-Authn's contract lives in one requirement set in the [package README](../../../../packages/platform/authn/README.md#requirements). Implemented session incarnation is documented as current. The confirmed source deviations are recorded as known gaps, with their proof kept in the verification owner.
+Authn's contract lives in one requirement set in the [package README](../../../../../../packages/platform/authn/README.md#requirements). Implemented session incarnation is documented as current. The confirmed source deviations are recorded as known gaps, with their proof kept in the verification owner.
 
 ## Evidence
 
@@ -72,6 +72,8 @@ Authn's contract lives in one requirement set in the [package README](../../../.
 | M03 Classification    | Signatures, the table count, the one-SDK-copy mechanism and the tag derivation moved to the README's source notes; their guarantees stay as requirements. Cardinality is now "one provider identity maps to at most one local user". Sign-out withholds success and keeps the credential on failure or uncertainty, with no promise that the row survived. Rate limits are 60/60 s configured and 3/10 s native for sign-in, standing confirmed in the installed limiter. Private development exposure is separated from public registration. |
 | M04 HTTP contract     | Removed the route inventory and the obsolete "no story, play, library or developer route" statement; the inventory is the API README's. Stated the header rule with the explicit SSE exception. Tag properties (cross-replica stability, rotation) are owned by identity and access; fencing and no automatic replay by the HTTP contract; the README points to both.                                                                                                                                                                         |
 
+**Focused confirmation (ChatGPT), 2026-12-09: ACCEPT** of `5eb7973523d5281ad3e0756b928d25aa39606519` (observed main `8c9a375f6`). All five findings resolved; no further requirements review. Closure clarifications: the README's session-read sentence now states proceed, 401, 503 and sanitized 500, and the verification owner's upgrade target reads 1.7.30.
+
 ## Planner decisions for AUTHN-SAFE-01
 
 Recorded from the review. ChatGPT verified Better Auth, its Drizzle adapter and CLI 1.7.30 (published 2026-12-07) and inspected its tagged source.
@@ -86,6 +88,13 @@ Recorded from the review. ChatGPT verified Better Auth, its Drizzle adapter and 
 - **Telemetry:** verified and disabled through supported configuration.
 - **Provider deadline:** actual 5 s settlement per provider call. A minimal exact-version dependency patch is the preferred fallback; patch authorization is still pending.
 - **Excluded:** a global `fetch` patch, a custom OAuth provider, an authentication framework and a second session store.
+- **Drizzle:** keep 0.45.2 and its existing native transaction patch.
+- **Zod:** move Authn's own `zod` to 4.6.7, already in the lockfile; no workspace-wide Zod upgrade.
+- **SDK copies:** verify Better Auth and Better Call resolution along the actual server execution path, including `APIError` recognition; no forced global deduplication across unrelated runtimes.
+- **Telemetry, at acceptance:** disable explicitly. If the SDK lets an environment variable override the disabled setting, refuse that configuration before constructing the SDK; never mutate the process environment.
+- **Lockfile:** settle actual ownership before any dependency edit.
+- **Schema:** preserve generated constraints, persisted identities, existing sessions and immutable migration history; any schema change needs explicit review.
+- **Construction:** not started; provider-deadline patch authorization is pending.
 - **Database prerequisite:** already on main (`patches/drizzle-orm@0.45.2.patch`, `patchedDependencies`, `packages/foundation/db/test/unit/native-transaction.test.ts`). No new database correction.
 
 ## AUTHN-SAFE-01 preparation (read-only)
