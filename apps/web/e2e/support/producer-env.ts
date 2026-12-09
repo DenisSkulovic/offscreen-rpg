@@ -149,7 +149,9 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     WORKER_BUILD_ID: BUILD_ID,
     MODELS_SCRIPT_MODULE: join(
       REPO_ROOT,
-      'infra/development/scripted-model.mjs',
+      input.workbench
+        ? 'apps/web/e2e/support/workbench-scripted-model.mjs'
+        : 'infra/development/scripted-model.mjs',
     ),
     OFFSCREEN_E2E_MODEL_LOG: input.modelLog,
   });
