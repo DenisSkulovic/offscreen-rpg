@@ -56,7 +56,12 @@ function canonical(value: JsonValue | undefined): string {
   }
   const entries = Object.entries(value as Record<string, JsonValue | undefined>)
     .filter(([, member]) => member !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    .sort(([a], [b]) => {
+      if (a === b) {
+        return 0;
+      }
+      return a < b ? -1 : 1;
+    });
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
 }
 
@@ -98,9 +103,12 @@ export async function prepareIntent(input: {
   return {
     intent,
     intentDigest: sha256Hex(intent),
-    contents: [...byDigest.values()].sort((a, b) =>
-      a.digest < b.digest ? -1 : a.digest > b.digest ? 1 : 0,
-    ),
+    contents: [...byDigest.values()].sort((a, b) => {
+      if (a.digest === b.digest) {
+        return 0;
+      }
+      return a.digest < b.digest ? -1 : 1;
+    }),
   };
 }
 

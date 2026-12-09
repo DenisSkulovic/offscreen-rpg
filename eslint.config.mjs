@@ -281,6 +281,8 @@ export default ts.config(
       '@typescript-eslint/no-unnecessary-type-assertion': 'error',
       '@typescript-eslint/prefer-optional-chain': 'error',
       '@typescript-eslint/array-type': 'error',
+      'no-nested-ternary': 'error',
+      '@typescript-eslint/no-confusing-void-expression': 'error',
     },
   },
   {

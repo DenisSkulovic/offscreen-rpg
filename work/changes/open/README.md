@@ -54,6 +54,10 @@
 
 **GAME-OBS-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06a-gameplay-dashboard/CHANGE.md), owner source join 2026-12-09; accepted candidate `7248589ca`. Log-derived HTTP and gameplay panels on the Overview dashboard; Grafana rendering, real application delivery and query cost NOT RUN.
 
+**RH08-05:** [archived compact Change](../archive/2026-12/other/2026-12-09--rh08-05-models-execution-retirement/CHANGE.md), Step 1 owner source join 2026-12-09; accepted candidate `c604fb1b2`. Retires the direct Models owner loop `executeGeneration`, its five policy fields, `test:generation` and the old-loop tests; narrow execution-acceptance correction in Story Play. Temporal recovery proof ran; HTTP-body acknowledgement, remote termination and billing finality not established. RH08-05 is not complete.
+
+**RH08-05 Step 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--rh08-05-step-2-open-proposal-lane/CHANGE.md), owner source join 2026-12-09; accepted candidate `3e75ab6c2`. Retires the owner wrapper `openProposalLane` and everything only it used; `stepOperation` unchanged; open, close and unsettled-send guarantees stay with Usage and Story Play. RH08-05 overall remains open.
+
 **DEV-06A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06a-typescript-sourcemaps/CHANGE.md), owner source join 2026-12-09; accepted candidate `d7cf7e6ea`. Node TypeScript source maps in dev/CI; API production image strips first-party dist maps.
 
 **DEV-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06b-node-debugger/CHANGE.md), owner source join 2026-12-09; accepted candidate `10788f00f`. Shared Node attach `launch.json`; Cursor process-picker attach and TypeScript breakpoints NOT RUN.
@@ -89,6 +93,8 @@
 **DEV-07F batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-backend-quality-batch-1/CHANGE.md), source join 2026-12-09; 26 native rules permanently enforced on the nineteen backend production scopes and structural audit thresholds added to `eslint.quality.config.mjs`; review ACCEPT at `5c498bf87`; squash join `597dea8d3`. Next: remaining mechanical preset families by package, then promote qualified structural scopes.
 
 **DEV-07F batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-batch-2-control-flow/CHANGE.md), source join 2026-12-09; `prefer-optional-chain` and `array-type` permanent (33 native rules), 45 files net −29 lines; review ACCEPT at `0c2b9e619`; squash join `bb505e4be`. Inherited story-play (13) and document-collections (3) integration failures remain open. Next: remaining type-quality families by package.
+
+**DEV-07F batch 3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-batch-3-explicit-flow/CHANGE.md), source join 2026-12-09; `no-nested-ternary` and `no-confusing-void-expression` permanent (35 native rules), 51 files net +165 lines; review ACCEPT at `5109a22fe`; squash join `6f667a024`. Inherited story-play (13) and document-collections (3) integration failures remain open; one intermittent random-data story-play failure not conclusively inherited. Next: remaining type-quality families by package.
 
 **DEV-07E-06:** [archived read-only qualification](../archive/2026-12/other/2026-12-09--dev-07e-06-remaining-backend-typed-qualification/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `66f841d75`; joined `main` at `ceb4c431d`; fourteen backend production `src/` globs (**162** files); standard **0**/**0**, typed selected **4** errors; executable source delta **0**; corrections cleared by DEV-07E-07.
 

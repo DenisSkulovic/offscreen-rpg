@@ -91,10 +91,9 @@ async function shutDownTracing(
     await Promise.race([
       tracing.shutdown(),
       new Promise((_, reject) => {
-        deadline = setTimeout(
-          () => reject(new Error('tracing shutdown timed out')),
-          TRACING_SHUTDOWN_MS,
-        );
+        deadline = setTimeout(() => {
+          reject(new Error('tracing shutdown timed out'));
+        }, TRACING_SHUTDOWN_MS);
       }),
     ]);
   } catch {
@@ -174,7 +173,9 @@ export async function createStoryPlayRole(
     dataConverter,
   });
   const database = withPoolMetrics(
-    createDatabase(databaseConfig, () => log('database connection error')),
+    createDatabase(databaseConfig, () => {
+      log('database connection error');
+    }),
     'runtime',
   );
 
@@ -182,8 +183,12 @@ export async function createStoryPlayRole(
     if (url === undefined) {
       return undefined;
     }
-    const redis = createRedisClient(url, () => void log('redis error'));
-    void redis.connect().catch(() => log('redis connection error'));
+    const redis = createRedisClient(url, () => {
+      log('redis error');
+    });
+    void redis.connect().catch(() => {
+      log('redis connection error');
+    });
     return redis;
   };
   const cache = redisFor(config.REDIS_URL);
@@ -223,7 +228,9 @@ export async function createStoryPlayRole(
           endpoint: config.AGENT_TRACING_ENDPOINT,
           apiKey: config.AGENT_TRACING_API_KEY,
           modelNames: [route.modelId],
-          onDiagnostic: (code) => log(code),
+          onDiagnostic: (code) => {
+            log(code);
+          },
         });
       } catch {
         log('agent_tracing_start_failed');

@@ -395,12 +395,14 @@ export async function quoteCommand(
       }
       throw error;
     }
-    const phase =
-      command.purpose === 'decision'
-        ? 'continuation'
-        : command.purpose === 'opening-start'
-          ? 'opening'
-          : await retryPhase(tx, storyId, command.tuple.expectedAttemptId);
+    let phase: WriterPurpose | undefined;
+    if (command.purpose === 'decision') {
+      phase = 'continuation';
+    } else if (command.purpose === 'opening-start') {
+      phase = 'opening';
+    } else {
+      phase = await retryPhase(tx, storyId, command.tuple.expectedAttemptId);
+    }
     if (!phase) {
       return { status: 'refused', code: 'retry_not_eligible' };
     }

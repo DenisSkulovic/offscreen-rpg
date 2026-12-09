@@ -123,7 +123,11 @@ function measure(value: unknown): number {
   }
 }
 
-export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
+export function createStreamGuard(
+  caps: StreamGuardCaps,
+  /** Called with each part before admission, so a refused part still reports its effect id. It must not throw or block. */
+  onPart?: (part: LanguageModelV4StreamPart) => void,
+): StreamGuard {
   validateCaps(caps);
   const limits = { ...caps };
 
@@ -256,6 +260,7 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
               controller.close();
               return;
             }
+            onPart?.(next.value);
             try {
               admit(next.value);
             } catch (error) {

@@ -39,8 +39,7 @@ import type {
   LaneNativeRequest,
   LaneObservation,
   LaneStepObservation,
-  ProposalLaneOpen,
-  ProposalLanePorts,
+  StepOperationPorts,
   SettlementResult,
 } from '../../../dist/execution/execute-generation.js';
 import type { StreamGuardCaps } from '../../../dist/execution/stream-guard.js';
@@ -83,7 +82,7 @@ const { Output } = await import('ai');
 const { z } = await import('zod');
 const composition = await import('@offscreen/agents/composition');
 const turn = await import('@offscreen/agents/turn');
-const { openProposalLane } =
+const { stepOperation } =
   await import('../../../dist/execution/execute-generation.js');
 const { invokeStepOnModel } = await import('../../../dist/execution/index.js');
 const { assembleAgent, resolveBindings, bindLocalTool, LocalToolRefusal } =
@@ -141,12 +140,7 @@ export function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
     maxPhysicalOrdinals: 8,
     quantityCeiling: 1_000_000,
     quantityPerAttempt: 1000,
-    backoffBaseMs: 5,
-    backoffMaxMs: 20,
-    maxRetryAfterMs: 50,
     cleanupMs: 1000,
-    maxPreviewCount: 1,
-    maxPreviewBytes: 1,
     ...over,
   };
 }
@@ -400,7 +394,7 @@ export function v4Model(steps: readonly V4Step[]) {
 }
 
 // ---- the native composition (copied from proposal-lane.test.ts; the F01 injected port) ---------------------
-/** The offline guard caps for the production step path (same shape as the generation-policy fixtures). */
+/** The offline guard caps for the production step path (the selected streaming profile). */
 const STEP_CAPS: StreamGuardCaps = {
   events: 8192,
   textUnits: 16384,
@@ -434,8 +428,6 @@ export interface PortRecordOptions {
   readonly settle?: Settle;
   /** Resolves the schema-only tool subset; undefined when a name is unknown (the lane refuses). */
   readonly selectTools: (exposure: readonly string[]) => ToolSet | undefined;
-  /** When true the first openTask reports an existing owner (a duplicate owner). */
-  readonly existingOwner?: boolean;
 }
 export function createPortRecord(
   model: LanguageModelV4,
@@ -443,7 +435,6 @@ export function createPortRecord(
 ) {
   const recorded = policy(options.policy);
   const state = {
-    opened: options.existingOwner === true,
     closed: false,
     logical: 0,
     physical: 0,
@@ -465,7 +456,7 @@ export function createPortRecord(
     requests: [] as NativeRequest[],
     invokes: 0,
   };
-  const ports: ProposalLanePorts<
+  const ports: StepOperationPorts<
     ModelMessage,
     ToolSet,
     OutputInterface,
@@ -474,13 +465,6 @@ export function createPortRecord(
     random?: never;
   } = {
     clock,
-    openTask: async () => {
-      if (state.opened) {
-        return { kind: 'existing', operationId: 'op-1' };
-      }
-      state.opened = true;
-      return { kind: 'opened', operationId: 'op-1' };
-    },
     reserveAttempt: async (attempt) => {
       log.reserves.push(attempt);
       if (!state.leases.has(attempt.logicalAttemptId)) {
@@ -497,11 +481,6 @@ export function createPortRecord(
       } // one-use per AttemptRef
       state.authorized.add(id);
       return 'authorized';
-    },
-    closeTask: async (reason) => {
-      log.closes.push(reason);
-      state.closed = true;
-      return 'closed';
     },
     selectTools: options.selectTools,
     outputSpec: labelOutput,
@@ -961,17 +940,14 @@ export interface Hooks {
   readonly afterInvoke?: (attempt: ToolAttempt) => void | Promise<void>;
 }
 export interface AdapterContext {
-  readonly owner: Extract<
-    ProposalLaneOpen<ModelMessage, unknown>,
-    { kind: 'owner' }
-  >;
+  readonly record: PortRecord;
   readonly agent: Agent;
   readonly signal: AbortSignal;
   readonly now?: () => number;
   readonly hooks?: Hooks;
 }
 export function createTurnPorts(context: AdapterContext) {
-  const { owner, agent, signal } = context;
+  const { record, agent, signal } = context;
   const attempts: ToolAttempt[] = [];
   const observations: StepObservation[] = [];
   const requests: StepRequest[] = [];
@@ -979,10 +955,13 @@ export function createTurnPorts(context: AdapterContext) {
     async generateStep(request) {
       requests.push(request);
       await context.hooks?.beforeGenerate?.(request, requests.length);
-      const raw = (await owner.step(request)) as LaneStepObservation<
-        ModelMessage,
-        JSONValue
-      > as StepObservation;
+      const raw = (await stepOperation(
+        'op-1',
+        EXECUTOR,
+        request,
+        record.ports,
+        signal,
+      )) as LaneStepObservation<ModelMessage, JSONValue> as StepObservation;
       const observed: StepObservation = raw;
       observations.push(observed);
       await context.hooks?.afterGenerate?.(observed, observations.length);
@@ -1022,7 +1001,6 @@ export interface RunOptions {
   readonly controller?: AbortController;
   readonly policy?: Partial<GenerationPolicy>;
   readonly settle?: Settle;
-  readonly existingOwner?: boolean;
   readonly hooks?: Hooks;
   readonly now?: () => number;
   readonly deadlineMs?: number;
@@ -1031,9 +1009,7 @@ export interface RunOptions {
   readonly mission?: string;
 }
 export interface TurnRun {
-  readonly opened: ProposalLaneOpen<ModelMessage, unknown>['kind'];
-  /** Undefined when the lane gave no owner (no turn was run). */
-  readonly outcome: TurnOutcome | undefined;
+  readonly outcome: TurnOutcome;
   readonly wire:
     | {
         readonly posts: number;
@@ -1045,13 +1021,11 @@ export interface TurnRun {
   readonly attempts: readonly ToolAttempt[];
   readonly requests: readonly StepRequest[];
   readonly observations: readonly StepObservation[];
-  readonly closed: string | undefined;
-  readonly effects:
-    | {
-        readonly known: readonly string[];
-        readonly unresolved: readonly string[];
-      }
-    | undefined;
+  readonly closed: string;
+  readonly effects: {
+    readonly known: readonly string[];
+    readonly unresolved: readonly string[];
+  };
   readonly counters: {
     readonly research?: ResearchWorld['counters'];
     readonly editing?: EditingWorld['counters'];
@@ -1069,9 +1043,6 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
   const record = createPortRecord(model, {
     ...(options.policy === undefined ? {} : { policy: options.policy }),
     ...(options.settle === undefined ? {} : { settle: options.settle }),
-    ...(options.existingOwner === undefined
-      ? {}
-      : { existingOwner: options.existingOwner }),
     selectTools: (exposure) => {
       try {
         return agent.bindings.toolsFor(exposure) as ToolSet;
@@ -1080,13 +1051,6 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
       }
     },
   });
-  const opened = await openProposalLane(
-    TASK_ID,
-    record.recorded,
-    record.ports,
-    EXECUTOR,
-    controller.signal,
-  );
   const wire = (): TurnRun['wire'] =>
     options.wire === undefined
       ? undefined
@@ -1105,22 +1069,8 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
     network: unexpectedNetworkAttempts,
     nativeInvokes: record.log.invokes,
   });
-  if (opened.kind !== 'owner') {
-    return {
-      opened: opened.kind,
-      outcome: undefined,
-      wire: wire(),
-      record,
-      attempts: [],
-      requests: [],
-      observations: [],
-      closed: undefined,
-      effects: undefined,
-      counters: counters(),
-    };
-  }
   const adapter = createTurnPorts({
-    owner: opened,
+    record,
     agent,
     signal: controller.signal,
     ...(options.now === undefined ? {} : { now: options.now }),
@@ -1141,16 +1091,17 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
     },
     adapter.ports,
   );
-  const closed = await opened.close();
+  // The owner (Usage in production) closes the operation after the turn; the fixture only records it.
+  record.state.closed = true;
+  record.log.closes.push('closed');
   return {
-    opened: 'owner',
     outcome,
     wire: wire(),
     record,
     attempts: adapter.attempts,
     requests: adapter.requests,
     observations: adapter.observations,
-    closed,
+    closed: 'closed',
     effects: {
       known: outcome.effects.knownEffectIds,
       unresolved: outcome.effects.unresolvedEffectRefs,

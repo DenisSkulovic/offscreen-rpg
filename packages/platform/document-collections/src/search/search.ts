@@ -886,14 +886,14 @@ export async function rankWorkingBodies(
         score: Number(row.score),
         bestChunk: Number(row.best_chunk),
       }))
-      .sort((a, b) =>
-        b.score !== a.score
-          ? b.score - a.score
-          : a.id < b.id
-            ? -1
-            : a.id > b.id
-              ? 1
-              : 0,
-      ),
+      .sort((a, b) => {
+        if (b.score !== a.score) {
+          return b.score - a.score;
+        }
+        if (a.id === b.id) {
+          return 0;
+        }
+        return a.id < b.id ? -1 : 1;
+      }),
   };
 }

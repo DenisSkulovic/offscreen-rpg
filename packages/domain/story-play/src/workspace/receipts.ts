@@ -44,12 +44,15 @@ export type ReceiptLookup =
 export const decideReceipt = (
   stored: { intentSha256: string; result: WorkingResult } | undefined,
   intentSha256: string,
-): ReceiptLookup =>
-  stored === undefined
-    ? { kind: 'absent' }
-    : stored.intentSha256 === intentSha256
-      ? { kind: 'same', result: stored.result }
-      : { kind: 'different' };
+): ReceiptLookup => {
+  if (stored === undefined) {
+    return { kind: 'absent' };
+  }
+  if (stored.intentSha256 === intentSha256) {
+    return { kind: 'same', result: stored.result };
+  }
+  return { kind: 'different' };
+};
 
 export async function lookupReceipt(
   tx: Tx,

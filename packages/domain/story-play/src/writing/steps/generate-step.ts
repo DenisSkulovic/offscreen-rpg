@@ -44,6 +44,7 @@ import {
   settleStep,
   storeResult,
   type SettleStepDeps,
+  type SettleStepInput,
 } from './settle.js';
 import { WRITER_EXECUTION } from '../run.js';
 import {
@@ -382,7 +383,8 @@ export async function generateStep(
       sleep: (ms, stop) =>
         new Promise<boolean>((resolve) => {
           if (stop.aborted) {
-            return resolve(false);
+            resolve(false);
+            return;
           }
           const onAbort = () => {
             clearTimeout(timer);
@@ -411,12 +413,7 @@ export async function generateStep(
         maxPhysicalOrdinals: WRITER_EXECUTION.maxStepTries,
         quantityCeiling: Number.MAX_SAFE_INTEGER,
         quantityPerAttempt: 1,
-        backoffBaseMs: 1,
-        backoffMaxMs: 1,
-        maxRetryAfterMs: 1,
         cleanupMs: 10_000,
-        maxPreviewCount: 1,
-        maxPreviewBytes: 1,
       },
     }),
     reserveAttempt: () =>
@@ -697,8 +694,11 @@ export async function generateStep(
             });
           }
         }
+        // Acceptance is decided once, here, before anything recoverable is stored: a sticky stop (invalid or
+        // overrun quantity, unconfirmed cleanup) means the output is never accepted, whatever the native result says.
         const result =
           identityConflict === undefined &&
+          seen.stop === undefined &&
           seen.result === 'accepted' &&
           native?.kind === 'ok'
             ? accepted(native)
@@ -738,26 +738,29 @@ export async function generateStep(
             observedAt,
           });
         }
+        let outcome: SettleStepInput['outcome'];
+        if (erased) {
+          outcome = { status: 'failed', reason: 'content-erased' };
+        } else if (result && stored) {
+          outcome = {
+            status: result.kind as 'answer' | 'proposals',
+            resultDigest: stored.digest,
+          };
+        } else {
+          outcome = {
+            status: seen.code === 'caller-abort' ? 'cancelled' : 'failed',
+            reason:
+              identityConflict !== undefined
+                ? 'provider-identity-conflict'
+                : (seen.stop ?? seen.code),
+          };
+        }
         const settled = await custody.settleStep(
           db,
           {
             ...observed(),
             evidence,
-            outcome: erased
-              ? { status: 'failed', reason: 'content-erased' }
-              : result && stored
-                ? {
-                    status: result.kind as 'answer' | 'proposals',
-                    resultDigest: stored.digest,
-                  }
-                : {
-                    status:
-                      seen.code === 'caller-abort' ? 'cancelled' : 'failed',
-                    reason:
-                      identityConflict !== undefined
-                        ? 'provider-identity-conflict'
-                        : seen.code,
-                  },
+            outcome,
             ...(seen.quantity.state === 'known'
               ? { usageSummary: { totalTokens: seen.quantity.value } }
               : {}),

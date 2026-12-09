@@ -603,7 +603,7 @@ export function workingGrepMount(options: {
         where f.working_set_id = ${setId} and f.area = ${area} and f.state = 'live'
           and (${root} = '' or f.path = ${root} or starts_with(f.path, ${`${root}/`}))
         order by f.path collate "C"`);
-      await matchContent(scan, storyId, working, (w, matches) =>
+      await matchContent(scan, storyId, working, (w, matches) => {
         scan.add({
           path: w.path,
           source: {
@@ -613,8 +613,8 @@ export function workingGrepMount(options: {
           },
           contentDigest: w.digest,
           matches,
-        }),
-      );
+        });
+      });
     },
   };
 }

@@ -104,7 +104,7 @@ export function draftGrepMount(options: {
           (d) =>
             root === '' || d.path === root || d.path.startsWith(`${root}/`),
         ),
-        (draft, matches) =>
+        (draft, matches) => {
           scan.add({
             path: draft.path,
             source: {
@@ -114,7 +114,8 @@ export function draftGrepMount(options: {
             },
             contentDigest: draft.digest,
             matches,
-          }),
+          });
+        },
       );
     },
   };

@@ -499,7 +499,12 @@ export function canonicalJson(value: unknown): string {
   ) {
     // Built as text: assigning to an object would reorder integer-like keys.
     const members = Object.entries(value as Record<string, unknown>)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .sort(([a], [b]) => {
+        if (a === b) {
+          return 0;
+        }
+        return a < b ? -1 : 1;
+      })
       .map(([key, entry]) => {
         if (entry === undefined) {
           throw new TypeError('undefined is not canonical');

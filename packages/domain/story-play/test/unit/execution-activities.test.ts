@@ -477,6 +477,39 @@ test('an unresolved financial disposition ends the turn even when cost and effec
   assert.deepEqual(await outcome, { kind: 'unknown', code: 'pending' });
 });
 
+for (const [name, patch, stop] of [
+  ['unconfirmed cleanup', { cleanup: 'unconfirmed' }, 'cleanup-unconfirmed'],
+  [
+    'an unobserved quantity',
+    { quantity: { state: 'absent' } },
+    'quantity-invalid',
+  ],
+] as const) {
+  test(`${name}: the native result is charged but never stored or returned as an answer`, async () => {
+    const { outcome, order, settled } = await runStep(
+      {},
+      KNOWN,
+      undefined,
+      undefined,
+      {
+        invokeNative: async (_request, ctx) => {
+          assert.equal(ctx.consume(new Uint8Array(1)), true);
+          await ctx.onEffectId('gen-1');
+          return { ...native(KNOWN), ...patch } as never;
+        },
+      },
+    );
+    assert.deepEqual(await outcome, { kind: 'unknown', code: stop });
+    assert.ok(!order.includes('storeResult'), 'nothing recoverable is stored');
+    assert.deepEqual(settled[0]!.outcome, { status: 'failed', reason: stop });
+    assert.equal(
+      (settled[0]!.evidence as { amountLexeme: string }).amountLexeme,
+      '0.01',
+      'the known charge is still settled',
+    );
+  });
+}
+
 test('capture and storage are asked under the attempt identity', async () => {
   const identities: unknown[] = [];
   const { outcome } = await runStep({
