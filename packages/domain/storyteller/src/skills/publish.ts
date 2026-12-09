@@ -1,12 +1,8 @@
 import { createHash } from 'node:crypto';
-import { sql, eq } from 'drizzle-orm';
 import type { SkillSource } from '@mastra/core/workspace';
 import { collectSkillForPublish } from '@mastra/core/workspace';
 import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
-import type { Db } from '@offscreen/db';
 import { canonicalDigest } from '../canonical.js';
-import { skillVersion } from '../db/tables.js';
-import { PostgresBlobStore, verifySkillTreeBlobs } from './blob-store.js';
 
 /**
  * Strict publication profile (rules carried from the Agents SKILL.md profile):
@@ -154,105 +150,16 @@ export async function prepareSkill(
   }
 
   // 3. Stored bytes must match their hash: the digest names exactly these bytes.
-  for (const blob of blobs) {
-    const actual = createHash('sha256')
-      .update(blob.content, 'utf8')
-      .digest('hex');
-    if (actual !== blob.hash) {
-      return refuse('unreadable-skill');
-    }
+  const intact = blobs.every(
+    (blob) =>
+      createHash('sha256').update(blob.content, 'utf8').digest('hex') ===
+      blob.hash,
+  );
+  if (!intact) {
+    return refuse('unreadable-skill');
   }
 
   // Identity is the canonical tree; absent optional fields are dropped.
   const digest = canonicalDigest(tree);
   return { status: 'prepared', skill: { name, digest, tree, blobs } };
-}
-
-export type PublishResult =
-  | { status: 'refused'; code: SkillRefusal; path?: string }
-  | {
-      status: 'published';
-      skillVersionId: string;
-      name: string;
-      version: number;
-      digest: string;
-      /** False when the identical version already existed. */
-      created: boolean;
-    };
-
-/**
- * Publish one skill version: strict check, then blobs and version in one
- * transaction. The digest is the identity, so republishing identical content
- * returns the existing version. A per-name advisory lock serializes version
- * numbering.
- */
-export async function persistPreparedSkill(
-  db: Db,
-  skill: PreparedSkill,
-): Promise<PublishResult> {
-  return db.transaction(async (tx): Promise<PublishResult> => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${'skill_version:' + skill.name}, 0))`,
-    );
-    const blobStore = new PostgresBlobStore(tx);
-    const [existing] = await tx
-      .select()
-      .from(skillVersion)
-      .where(eq(skillVersion.digest, skill.digest));
-    if (existing) {
-      const intact = await verifySkillTreeBlobs(
-        blobStore,
-        existing.tree as SkillVersionTree,
-        skill.digest,
-      );
-      if (!intact) {
-        return { status: 'refused', code: 'integrity-mismatch' };
-      }
-      return {
-        status: 'published',
-        skillVersionId: existing.id,
-        name: existing.name,
-        version: existing.version,
-        digest: existing.digest,
-        created: false,
-      };
-    }
-
-    await blobStore.putMany(skill.blobs);
-    const [latest] = await tx
-      .select({
-        version: sql<number>`coalesce(max(${skillVersion.version}), 0)`,
-      })
-      .from(skillVersion)
-      .where(eq(skillVersion.name, skill.name));
-    const version = (latest?.version ?? 0) + 1;
-    const skillVersionId = crypto.randomUUID();
-    await tx.insert(skillVersion).values({
-      id: skillVersionId,
-      name: skill.name,
-      version,
-      digest: skill.digest,
-      tree: skill.tree,
-    });
-    return {
-      status: 'published',
-      skillVersionId,
-      name: skill.name,
-      version,
-      digest: skill.digest,
-      created: true,
-    };
-  });
-}
-
-export async function publishSkill(
-  db: Db,
-  source: SkillSource,
-  path: string,
-): Promise<PublishResult> {
-  const prepared = await prepareSkill(source, path);
-  if (prepared.status === 'refused') {
-    return prepared;
-  }
-  return persistPreparedSkill(db, prepared.skill);
 }

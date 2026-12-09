@@ -25,6 +25,13 @@ import {
   ReleaseValidationError,
 } from '../src/read-bounded.js';
 import { validateReleaseTree } from '../src/validate-release-tree.js';
+import type { publicationSteps } from '../src/outcome.js';
+import {
+  availabilityOutcome,
+  publishAll,
+  publishProfile,
+} from '../src/outcome.js';
+import type { Db } from '@offscreen/db';
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(testDir, '..', '..');
@@ -442,15 +449,193 @@ test('publish refuses an out-of-bounds operator or source ref', () => {
   }
 });
 
-test('publish reports every profile as unknown when the database is unreachable', () => {
+test('an unreachable database is definitive nonpublication: diagnostics, no error text, nonzero exit', () => {
   const result = runCliFails(
     ['publish', contentRoot, '--operator', 'test-operator'],
     { DATABASE_URL: 'postgres://nobody:x@127.0.0.1:1/none' },
   );
-  assert.deepEqual(result.stdout.trim().split('\n'), [
-    'chronicler unknown',
-    'earnest-absurdist unknown',
-    'novelist unknown',
-    'observer unknown',
+  assert.equal(result.status, 1);
+  const lines = result.stdout.trim().split('\n');
+  assert.deepEqual(
+    lines.map((line) => line.split(' ')[0]),
+    ['chronicler', 'earnest-absurdist', 'novelist', 'observer'],
+  );
+  for (const line of lines) {
+    assert.match(line, /^[a-z-]+ not-published operation=skill skill=[a-z-]+$/);
+  }
+  assert.doesNotMatch(result.stdout + result.stderr, /nobody|127\.0\.0\.1/);
+});
+
+test('archive and restore parse a key and an operator, and refuse anything else', () => {
+  for (const [args, message] of [
+    [['archive', 'novelist'], /archive requires --operator/],
+    [['restore', 'Novelist', '--operator', 'ops'], /invalid built-in key/],
+    [
+      ['archive', 'novelist', '--operator', 'ops', '--source-ref', 'x'],
+      /unknown argument: --source-ref/,
+    ],
+    [['archive', 'novelist', '--operator', 'o'.repeat(249)], /at most 248/],
+    [['retire', 'novelist', '--operator', 'ops'], /Usage:/],
+  ] as const) {
+    const result = runCliFails([...args], { DATABASE_URL: '' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+  }
+  const unreachable = runCliFails(
+    ['archive', 'novelist', '--operator', 'ops jane'],
+    { DATABASE_URL: 'postgres://nobody:x@127.0.0.1:1/none' },
+  );
+  assert.equal(unreachable.status, 1);
+  assert.equal(
+    unreachable.stdout.trim(),
+    'novelist not-changed phase=before-commit operator="ops jane"',
+  );
+});
+
+test('availability lines name the outcome, whether it changed, and the operator label', () => {
+  const ok = (archived: boolean, changed: boolean) =>
+    availabilityOutcome('novelist', 'ops', {
+      status: 'ok',
+      profileId: 'p',
+      archived,
+      changed,
+    });
+  assert.deepEqual(ok(true, true), {
+    line: 'novelist archived changed=true operator="ops"',
+    ok: true,
+  });
+  assert.deepEqual(ok(false, false), {
+    line: 'novelist restored changed=false operator="ops"',
+    ok: true,
+  });
+  assert.deepEqual(
+    availabilityOutcome('ghost', 'ops', {
+      status: 'refused',
+      code: 'not-found',
+    }),
+    { line: 'ghost refused:not-found operator="ops"', ok: false },
+  );
+  assert.deepEqual(
+    availabilityOutcome('novelist', 'ops', {
+      status: 'unknown',
+      failure: { phase: 'commit', sqlstate: '08006' },
+    }),
+    {
+      line: 'novelist unknown phase=commit sqlstate=08006 operator="ops"',
+      ok: false,
+    },
+  );
+});
+
+test('the publish recovery path: an unknown outcome settles only on the exact release', async () => {
+  const validated = await validateReleaseTree(contentRoot);
+  assert.ok(validated.ok);
+  const profile = validated.profiles.find(
+    (candidate) => candidate.manifest.key === 'novelist',
+  )!;
+  const db = {} as Db;
+  const context = { operator: 'ops', sourceRef: null };
+  const unknown = async () =>
+    ({
+      status: 'unknown',
+      failure: { operation: 'profile', phase: 'commit', sqlstate: '08006' },
+    }) as const;
+  const run = (
+    readRelease: (typeof publicationSteps)['readRelease'],
+    publish: (typeof publicationSteps)['publishBuiltinProfile'] = unknown,
+  ) =>
+    publishProfile(db, context, profile, {
+      publishBuiltinProfile: publish,
+      readRelease,
+    });
+  const found = (manifestDigest: string) => async () => ({
+    profileId: 'p',
+    revisionId: 'r',
+    manifestDigest,
+  });
+  const reads: unknown[] = [];
+
+  assert.deepEqual(
+    await run(async (...args) => {
+      reads.push(args.slice(1));
+      return found(profile.manifestDigest)();
+    }),
+    {
+      line: 'novelist replayed operation=profile phase=commit sqlstate=08006 readback=match',
+      ok: true,
+    },
+  );
+  assert.deepEqual(reads, [['novelist', profile.manifest.sourceSequence]]);
+  assert.deepEqual(await run(async () => undefined), {
+    line: 'novelist unknown operation=profile phase=commit sqlstate=08006 readback=absent',
+    ok: false,
+  });
+  assert.deepEqual(await run(found('0'.repeat(64))), {
+    line: 'novelist unknown operation=profile phase=commit sqlstate=08006 readback=mismatch',
+    ok: false,
+  });
+  assert.deepEqual(
+    await run(async () => {
+      throw new Error('Failed query: select ... params: secret');
+    }),
+    {
+      line: 'novelist unknown operation=profile phase=commit sqlstate=08006 readback=failed',
+      ok: false,
+    },
+  );
+  // Definitive outcomes never read back.
+  const noRead = async () => assert.fail('no readback');
+  assert.deepEqual(
+    await run(noRead, async () => ({
+      status: 'not-published',
+      failure: { operation: 'profile', phase: 'rolled-back' },
+    })),
+    {
+      line: 'novelist not-published operation=profile phase=rolled-back',
+      ok: false,
+    },
+  );
+  assert.deepEqual(
+    await run(noRead, async () => ({
+      status: 'refused',
+      code: 'body-mismatch',
+    })),
+    { line: 'novelist refused:body-mismatch', ok: false },
+  );
+});
+
+test('an unexpected publication error prints no message, fails the run and does not stop later profiles', async () => {
+  const validated = await validateReleaseTree(contentRoot);
+  assert.ok(validated.ok);
+  const secret = 'SENTINEL-SECRET-postgres://admin:hunter2@db';
+  const lines: string[] = [];
+  const ok = await publishAll(
+    {} as Db,
+    { operator: 'ops', sourceRef: null },
+    validated.profiles.slice(0, 2),
+    (outcome) => lines.push(outcome.line),
+    {
+      publishBuiltinProfile: async (_db, _context, profile) => {
+        if (profile.manifest.key === validated.profiles[0]!.manifest.key) {
+          throw new Error(`Failed query: insert ... params: ${secret}`, {
+            cause: Object.assign(new Error(secret), { code: '23505' }),
+          });
+        }
+        return {
+          status: 'published',
+          profileId: 'p',
+          revisionId: 'r',
+          sourceSequence: profile.manifest.sourceSequence,
+          manifestDigest: 'd',
+        };
+      },
+      readRelease: async () => assert.fail('no readback'),
+    },
+  );
+  assert.equal(ok, false);
+  assert.deepEqual(lines, [
+    `${validated.profiles[0]!.manifest.key} unexpected-error sqlstate=23505`,
+    `${validated.profiles[1]!.manifest.key} published`,
   ]);
+  assert.doesNotMatch(lines.join('\n'), /SENTINEL|hunter2/);
 });
