@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { AuthorityDenied } from '@offscreen/stories';
 import { AuditUnavailable } from '@offscreen/story-play/inspection';
+import { createLocalInspection } from '../dist/src/bootstrap/local-inspection.js';
 import {
   readInspectionConfig,
   readPreviewSubscriberUrl,
@@ -11,6 +14,8 @@ import {
   composerRefusal,
 } from '../dist/src/http/refusal-codes.js';
 import { ID, withApp } from './fixtures/library-app.mjs';
+
+const { process, URL } = globalThis;
 
 const WORKBENCH = `dev/stories/${ID}/workbench`;
 const EVENTS = `dev/stories/${ID}/attempts/${ID}/events`;
@@ -22,8 +27,68 @@ const surface = (inspection) => ({
 const poc = (extra = {}) =>
   surface({ OFFSCREEN_DEPLOYMENT: 'development-poc', ...extra });
 
+/** The app as the local development entries build it. */
+const withLocalApp = ({ devOperations, ...options }, run) =>
+  withApp(
+    { ...options, localInspection: createLocalInspection(devOperations) },
+    run,
+  );
+
 /** `get` with the stream's `?owner=` taken from the header the fixture sends. */
 const streamPath = (owner) => `dev/stories/${ID}/events?owner=${owner}`;
+
+const DEV_PATHS = [
+  'dev/capabilities',
+  WORKBENCH,
+  EVENTS,
+  `dev/stories/${ID}/events`,
+];
+const assertNoDevRoutes = async (get) => {
+  for (const path of DEV_PATHS) {
+    assert.equal((await get(path)).status, 404);
+  }
+};
+
+test('the app has no dev routes unless local inspection is passed in', async () => {
+  await withApp({ story: poc() }, assertNoDevRoutes);
+});
+
+test('the release entry refuses either inspection setting before connecting', () => {
+  // Reports any connection attempt, even one whose error startup would swallow.
+  const noConnections = `data:text/javascript,${encodeURIComponent(`
+    import net from 'node:net';
+    net.Socket.prototype.connect = () => {
+      process.stderr.write('SOCKET-CONNECT-SENTINEL');
+      throw new Error('SOCKET-CONNECT-SENTINEL');
+    };
+  `)}`;
+  const entry = fileURLToPath(new URL('../dist/src/main.js', import.meta.url));
+  for (const name of ['DEV_INSPECTORS', 'PREVIEW_SUBSCRIBER_REDIS_URL']) {
+    for (const value of ['', 'forged-value']) {
+      const child = spawnSync(
+        process.execPath,
+        ['--import', noConnections, entry],
+        {
+          env: {
+            OFFSCREEN_DEPLOYMENT: 'development-poc',
+            API_PORT: 'not-a-port',
+            DATABASE_URL: 'not-a-url',
+            [name]: value,
+          },
+          encoding: 'utf8',
+          timeout: 10_000,
+        },
+      );
+      assert.equal(child.signal, null);
+      assert.equal(child.status, 1);
+      assert.equal(
+        child.stderr,
+        'API release inspection configuration refused\n',
+      );
+      assert.equal(child.stdout, '');
+    }
+  }
+});
 
 test('the dev routes do not exist outside development-poc', async () => {
   for (const story of [
@@ -32,21 +97,12 @@ test('the dev routes do not exist outside development-poc', async () => {
     surface({ OFFSCREEN_DEPLOYMENT: 'staging' }),
     surface({ OFFSCREEN_DEPLOYMENT: 'production' }),
   ]) {
-    await withApp({ story }, async (get) => {
-      for (const path of [
-        'dev/capabilities',
-        WORKBENCH,
-        EVENTS,
-        `dev/stories/${ID}/events`,
-      ]) {
-        assert.equal((await get(path)).status, 404);
-      }
-    });
+    await withLocalApp({ story }, assertNoDevRoutes);
   }
 });
 
 test('capabilities follow the allowlist and held reads are not routed', async () => {
-  await withApp({ story: poc() }, async (get) => {
+  await withLocalApp({ story: poc() }, async (get) => {
     const response = await get('dev/capabilities');
     assert.equal(response.status, 200);
     assert.deepEqual(response.body, { inspect: false, hold: false });
@@ -73,7 +129,7 @@ test('shapes, validation and the cursor refusal', async () => {
         ? { kind: 'invalid-cursor' }
         : { kind: 'ok', steps: [], effects: [], cursor: 'c', more: false },
   };
-  await withApp({ story: poc(), devOperations }, async (get) => {
+  await withLocalApp({ story: poc(), devOperations }, async (get) => {
     assert.deepEqual((await get(`${WORKBENCH}?attempt=${ID}`)).body, {
       storyId: ID,
     });
@@ -112,7 +168,7 @@ test('denied, missing, unaudited and broken reads are one 404', async () => {
         throw Object.assign(new AuthorityDenied(), { result });
       },
     };
-    await withApp({ story: poc(), devOperations }, async (get, owner) => {
+    await withLocalApp({ story: poc(), devOperations }, async (get, owner) => {
       for (const path of [WORKBENCH, EVENTS, streamPath(owner)]) {
         const response = await get(path);
         assert.equal(response.status, 404);
@@ -127,7 +183,7 @@ test('a refused stream open is concealed and its denial audited', async () => {
   const rows = [];
   const tx = { insert: () => ({ values: async (row) => rows.push(row) }) };
   const db = { transaction: async (work) => work(tx) };
-  await withApp({ story: poc(), db }, async (get, owner) => {
+  await withLocalApp({ story: poc(), db }, async (get, owner) => {
     const response = await get(streamPath(owner));
     assert.equal(response.status, 404);
     assert.equal(response.body.code, 'not_available');
@@ -152,17 +208,20 @@ test('only a timeline row moves the event id', async () => {
       },
     }),
   };
-  await withApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
-    const response = await raw(streamPath(owner));
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('cache-control'), /no-store/);
-    const text = await response.text();
-    assert.deepEqual(text.match(/^id:.*$/gm), [
-      'id: ',
-      `id: ${ID}:1.0`,
-      `id: ${ID}:1.0`,
-    ]);
-  });
+  await withLocalApp(
+    { story: poc(), devOperations },
+    async (_get, owner, raw) => {
+      const response = await raw(streamPath(owner));
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('cache-control'), /no-store/);
+      const text = await response.text();
+      assert.deepEqual(text.match(/^id:.*$/gm), [
+        'id: ',
+        `id: ${ID}:1.0`,
+        `id: ${ID}:1.0`,
+      ]);
+    },
+  );
 });
 
 test('the three inspection codes have statuses and conceal the audit', () => {
@@ -203,8 +262,11 @@ test('the dev stream is given a check of the opening session', async () => {
       return { close() {}, async *[Symbol.asyncIterator]() {} };
     },
   };
-  await withApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
-    await (await raw(streamPath(owner))).text();
-  });
+  await withLocalApp(
+    { story: poc(), devOperations },
+    async (_get, owner, raw) => {
+      await (await raw(streamPath(owner))).text();
+    },
+  );
   assert.deepEqual(checks, [true]);
 });

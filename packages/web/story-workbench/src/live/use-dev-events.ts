@@ -16,6 +16,9 @@ export type Preview = {
   interrupted: boolean;
 };
 
+/** A stream that sends no valid frame for this long counts as lost. */
+const SILENCE_LIMIT_MS = 30_000;
+
 /** Unnamed frames and frames named after their `type` are read alike. */
 const FRAMES = [
   'message',
@@ -89,60 +92,86 @@ export function useDevEvents({
     const source = new EventSource(
       `/api/dev/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
     );
+    const queryKey = devKeys.story(ownerTag, storyId);
+    /** This connection has said `ready` for this user and story. */
     let accepted = false;
     let lost = false;
+    let silence: ReturnType<typeof setTimeout> | undefined;
 
     const reread = () =>
-      void client.invalidateQueries(
-        { queryKey: devKeys.story(ownerTag, storyId) },
-        { cancelRefetch: false },
-      );
-    /** One re-read per loss: it is what discovers a revoked designation. */
+      void client.invalidateQueries({ queryKey }, { cancelRefetch: false });
+    /**
+     * What is on screen may be stale: drop it and read it again, once per loss. That read is
+     * also what discovers a revoked designation.
+     */
     const lose = () => {
-      accepted = false;
       setPreview(undefined);
       if (lost) {
         return;
       }
       lost = true;
       setConnection('unavailable');
+      void client.resetQueries({ queryKey });
+    };
+    const disconnect = () => {
+      accepted = false;
+      lose();
+    };
+    const recover = () => {
+      lost = false;
+      setConnection('live');
       reread();
     };
+    const awaitNextFrame = () => {
+      clearTimeout(silence);
+      silence = setTimeout(lose, SILENCE_LIMIT_MS);
+    };
+
     const receive = (message: Event) => {
       const event = parseEvent((message as MessageEvent).data);
-      if (event?.type === 'ready') {
-        if (event.owner === ownerTag && event.storyId === storyId) {
-          accepted = true;
-          lost = false;
-          setConnection('live');
-          setPreviewUnavailable(false);
-          reread();
-          return;
-        }
-      } else if (event && accepted) {
-        if (event.type === 'preview') {
-          setPreview((current) => nextPreview(current, event));
-        } else if (event.type === 'preview-interrupted') {
-          setPreview((current) => current && interrupt(current));
-        } else if (event.type === 'preview-unavailable') {
-          setPreviewUnavailable(true);
-        } else if (event.type !== 'heartbeat') {
-          if (event.type === 'snapshot') {
-            setPreview(undefined);
-          }
-          reread();
-        }
+      if (
+        event?.type === 'ready' &&
+        event.owner === ownerTag &&
+        event.storyId === storyId
+      ) {
+        accepted = true;
+        awaitNextFrame();
+        setPreviewUnavailable(false);
+        recover();
         return;
       }
-      source.close();
-      lose();
+      if (!event || event.type === 'ready' || !accepted) {
+        source.close();
+        disconnect();
+        return;
+      }
+      awaitNextFrame();
+      // The same connection speaks again after a silence.
+      if (lost) {
+        recover();
+      }
+      if (event.type === 'preview') {
+        setPreview((current) => nextPreview(current, event));
+      } else if (event.type === 'preview-interrupted') {
+        setPreview((current) => current && interrupt(current));
+      } else if (event.type === 'preview-unavailable') {
+        setPreviewUnavailable(true);
+      } else {
+        // A heartbeat reads too: a hint can be lost, and a row can change in place.
+        if (event.type === 'snapshot') {
+          setPreview(undefined);
+        }
+        reread();
+      }
     };
 
     for (const name of FRAMES) {
       source.addEventListener(name, receive);
     }
-    source.addEventListener('error', lose);
+    source.addEventListener('error', disconnect);
+    awaitNextFrame();
     return () => {
+      clearTimeout(silence);
       source.close();
       setPreview(undefined);
     };
