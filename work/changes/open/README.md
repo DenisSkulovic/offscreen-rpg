@@ -64,7 +64,9 @@
 
 **DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-4 batch 6:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-6/CHANGE.md), owner source join 2026-12-09; accepted candidate `b740b282e`; receipt `9f64d9e70`; build joined `b1b13240f`. Mandatory curly in `packages/domain/story-play/test/` (**62** files, **327** fixes); Story Play workspace `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS; tools/work `curly` and enforcement deferred to batch 7.
+**DEV-07C-4 batch 7:** [compact Change](monorepo-engineering/dev-07c-4-eslint-mandatory-braces-batch-7/CHANGE.md), candidate ready for ChatGPT review on `change/DEV-07C-4-eslint-mandatory-braces-batch-7`. Part A: **15** `curly` fixes in **3** `tools/` files; standard `eslint.config.mjs` enforces `curly` on maintained TS/TSX with `work/designs/**` excluded for that rule only; quality `curly` removed; root standard **84** errors / **5** warnings / **0** fatal; maintained standard `curly` **0**.
+
+**DEV-07C-4 batch 6:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-6/CHANGE.md), owner source join 2026-12-09; accepted candidate `b740b282e`; receipt `9f64d9e70`; joined `main` at `2c651c1f6`; build joined `b1b13240f`. Mandatory curly in `packages/domain/story-play/test/` (**62** files, **327** fixes); Story Play workspace `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
 **DEV-07C-4 batch 5:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-5/CHANGE.md), owner source join 2026-12-09; accepted candidate `f5c4aea19`; joined `main` at `b95d26305`. Mandatory curly in `packages/domain/story-play/src/` (**97** files, **713** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
