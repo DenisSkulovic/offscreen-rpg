@@ -449,7 +449,11 @@ test('phoenix haproxy config relays one TCP listener with no extras', () => {
 test('the phoenix file alone renders the pinned pair with isolated backend and one loopback port', () => {
   const target = phoenixFixture('x1', 59206);
   const project = 'offscreen-fixture-x1';
-  const result = composePhoenix(target, project, ['config', '--format', 'json']);
+  const result = composePhoenix(target, project, [
+    'config',
+    '--format',
+    'json',
+  ]);
   assert.equal(
     result.status,
     0,
@@ -518,7 +522,10 @@ test('the phoenix file alone renders the pinned pair with isolated backend and o
   assert.equal(haproxy.volumes[0].read_only, true);
   assert.equal(haproxy.volumes[0].target, '/usr/local/etc/haproxy/haproxy.cfg');
   const tail = (v) => v.source.replaceAll('\\', '/').replace(/^.*\/x1\//, '');
-  assert.equal(tail(haproxy.volumes[0]), 'infra/development/phoenix-haproxy.cfg');
+  assert.equal(
+    tail(haproxy.volumes[0]),
+    'infra/development/phoenix-haproxy.cfg',
+  );
   assert.equal(
     haproxy.deploy.resources.limits.memory,
     String(128 * 1024 * 1024),

@@ -138,33 +138,33 @@ case " $* " in
     printf '%s|%s\n' "$(cat "$dir/ctxhost")" "$(cat "$dir/ctxskip" 2>/dev/null || echo false)" ;;
   *" info "*) emit info ;;
   *" container inspect "*) id="\${@: -1}"
-    if [ -f "\$dir/container-\$id" ]; then emit "container-\$id"; else emit container; fi ;;
+    if [ -f "$dir/container-$id" ]; then emit "container-$id"; else emit container; fi ;;
   *" volume inspect "*) emit volume ;;
   *" volume ls "*) emit volumes ;;
-  *" network inspect "*) case " \$* " in
+  *" network inspect "*) case " $* " in
     *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
-      [ -f "\$dir/network-phoenix-backend" ] && emit network-phoenix-backend || emit network ;;
+      [ -f "$dir/network-phoenix-backend" ] && emit network-phoenix-backend || emit network ;;
     *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
-      [ -f "\$dir/network-phoenix-ingress" ] && emit network-phoenix-ingress || emit network ;;
+      [ -f "$dir/network-phoenix-ingress" ] && emit network-phoenix-ingress || emit network ;;
     *) emit network ;; esac ;;
-  *" network ls "*) case " \$* " in
-    *--no-trunc*) [ -f "\$dir/networks-ls" ] && emit networks-ls || emit networks ;;
+  *" network ls "*) case " $* " in
+    *--no-trunc*) [ -f "$dir/networks-ls" ] && emit networks-ls || emit networks ;;
     *) emit networks ;; esac ;;
-  *" container ls "*) case " \$* " in
-    *-phoenix-phoenix-1*) [ -f "\$dir/ls-phoenix" ] && emit ls-phoenix || emit ls ;;
-    *-phoenix-haproxy-1*) [ -f "\$dir/ls-haproxy" ] && emit ls-haproxy || emit ls ;;
+  *" container ls "*) case " $* " in
+    *-phoenix-phoenix-1*) [ -f "$dir/ls-phoenix" ] && emit ls-phoenix || emit ls ;;
+    *-phoenix-haproxy-1*) [ -f "$dir/ls-haproxy" ] && emit ls-haproxy || emit ls ;;
     *) emit ls ;; esac ;;
-  *" ps "*) case " \$* " in
-    *network=*) case " \$* " in
+  *" ps "*) case " $* " in
+    *network=*) case " $* " in
       *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
-        [ -f "\$dir/holders-phoenix-backend" ] && emit holders-phoenix-backend
+        [ -f "$dir/holders-phoenix-backend" ] && emit holders-phoenix-backend
         ;;
       *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
-        [ -f "\$dir/holders-phoenix-ingress" ] && emit holders-phoenix-ingress
+        [ -f "$dir/holders-phoenix-ingress" ] && emit holders-phoenix-ingress
         ;; esac
       ;;
-    *label=com.docker.compose.service=phoenix*) [ -f "\$dir/ps-phoenix" ] && emit ps-phoenix || emit ps ;;
-    *label=com.docker.compose.service=haproxy*) [ -f "\$dir/ps-haproxy" ] && emit ps-haproxy || emit ps ;;
+    *label=com.docker.compose.service=phoenix*) [ -f "$dir/ps-phoenix" ] && emit ps-phoenix || emit ps ;;
+    *label=com.docker.compose.service=haproxy*) [ -f "$dir/ps-haproxy" ] && emit ps-haproxy || emit ps ;;
     *) emit ps ;; esac ;;
   *" port "*) emit port ;;
 esac`,
@@ -184,16 +184,16 @@ else printf '%s%s\\n' "\${root%\\\\}" "$(printf '%s' "$2" | tr / '\\\\')"; fi`,
     `dir="$(dirname "$0")"
 real=""
 for candidate in /usr/bin/timeout /bin/timeout; do
-  [ -x "\$candidate" ] && real="\$candidate" && break
+  [ -x "$candidate" ] && real="$candidate" && break
 done
-[ -n "\$real" ] || { echo "timeout: real binary missing" >&2; exit 127; }
+[ -n "$real" ] || { echo "timeout: real binary missing" >&2; exit 127; }
 args=( "$@" )
 for i in "\${!args[@]}"; do
-  if [ "\${args[\$i]}" = docker ]; then
-    exec docker "\${args[@]:\$((i + 1))}"
+  if [ "\${args[$i]}" = docker ]; then
+    exec docker "\${args[@]:$((i + 1))}"
   fi
 done
-exec "\$real" "\$@"`,
+exec "$real" "$@"`,
   );
   stub(
     'pnpm',
@@ -1218,7 +1218,9 @@ function phoenixMember(service, id, extra = {}) {
   const status = extra.status ?? 'running';
   const running = status === 'running';
   const endpoint = (netId) =>
-    running ? { NetworkID: netId, EndpointID: 'a'.repeat(64) } : { NetworkID: '' };
+    running
+      ? { NetworkID: netId, EndpointID: 'a'.repeat(64) }
+      : { NetworkID: '' };
   return {
     id,
     name: `/${projectName}-${service}-1`,
@@ -1248,7 +1250,12 @@ function phoenixMember(service, id, extra = {}) {
           { Type: 'tmpfs', Destination: '/data' },
           { Type: 'tmpfs', Destination: '/tmp' },
         ],
-    tmpfs: relay ? {} : { '/data': 'uid=65532,gid=65532,mode=0700,size=192m', '/tmp': 'size=32m' },
+    tmpfs: relay
+      ? {}
+      : {
+          '/data': 'uid=65532,gid=65532,mode=0700,size=192m',
+          '/tmp': 'size=32m',
+        },
     networks: relay
       ? {
           [backendNet]: endpoint(PHOENIX_BACKEND_NET_ID),
@@ -1355,7 +1362,9 @@ async function configuredPhoenix() {
   if (!phoenixPort) {
     const portsFile = join(tree, '.env.phoenix.ports');
     if (existsSync(portsFile)) {
-      phoenixPort = readFileSync(portsFile, 'utf8').match(/PHOENIX_PORT=(\S+)/)[1];
+      phoenixPort = readFileSync(portsFile, 'utf8').match(
+        /PHOENIX_PORT=(\S+)/,
+      )[1];
     } else {
       phoenixPort = await freePort();
       setupService(tree, 'phoenix', { port: phoenixPort });
@@ -1454,11 +1463,13 @@ test('phoenix actions refuse a foreign, partial, or ambiguous pair without mutat
         'other';
     }),
     'extra backend holder': mutate((s) => {
-      s['holders-phoenix-backend'] = `${PHOENIX_APP_ID}\n${PHOENIX_RELAY_ID}\n${PHOENIX_FOREIGN_ID}`;
+      s['holders-phoenix-backend'] =
+        `${PHOENIX_APP_ID}\n${PHOENIX_RELAY_ID}\n${PHOENIX_FOREIGN_ID}`;
       s['network-phoenix-backend'].containers[PHOENIX_FOREIGN_ID] = {};
     }),
     'extra ingress holder': mutate((s) => {
-      s['holders-phoenix-ingress'] = `${PHOENIX_RELAY_ID}\n${PHOENIX_FOREIGN_ID}`;
+      s['holders-phoenix-ingress'] =
+        `${PHOENIX_RELAY_ID}\n${PHOENIX_FOREIGN_ID}`;
       s['network-phoenix-ingress'].containers[PHOENIX_FOREIGN_ID] = {};
     }),
     'mismatched backend network id': mutate((s) => {
@@ -1494,12 +1505,19 @@ test('phoenix actions refuse a foreign, partial, or ambiguous pair without mutat
     for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
       const result = await run(['service', 'phoenix', action], scenario);
       assert.notEqual(result.status, 0, `${action}: ${name}`);
-      assert.doesNotMatch(result.log, / compose --project-name /, `${action}: ${name}`);
+      assert.doesNotMatch(
+        result.log,
+        / compose --project-name /,
+        `${action}: ${name}`,
+      );
     }
   }
   const secretsPath = join(tree, '.env.phoenix');
   const savedSecrets = readFileSync(secretsPath, 'utf8');
-  writeFileSync(secretsPath, 'PHOENIX_SECRET=short\nPHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD=x\n');
+  writeFileSync(
+    secretsPath,
+    'PHOENIX_SECRET=short\nPHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD=x\n',
+  );
   const invalidUp = await run(['service', 'phoenix', 'up'], ownedPhoenix());
   assert.notEqual(invalidUp.status, 0);
   assert.equal(invalidUp.log, '');
@@ -1526,7 +1544,10 @@ test('phoenix up and restart require both members running and version 22.1.0', a
   assert.equal(up.status, 0, up.stderr);
   assert.match(up.log, PHOENIX_COMPOSE('up -d --wait phoenix haproxy'));
 
-  const asymmetric = ownedPhoenix({ phoenix: { status: 'running' }, haproxy: { status: 'exited' } });
+  const asymmetric = ownedPhoenix({
+    phoenix: { status: 'running' },
+    haproxy: { status: 'exited' },
+  });
   const badRestart = await run(['service', 'phoenix', 'restart'], asymmetric);
   assert.notEqual(badRestart.status, 0);
   assert.match(badRestart.stderr, /did not leave both members running/);
@@ -1579,7 +1600,10 @@ test('phoenix ps and stop succeed when no pair exists', async () => {
 
 test('phoenix stop verifies both members are stopped or created', async () => {
   await configuredPhoenix();
-  const half = ownedPhoenix({ phoenix: { status: 'exited' }, haproxy: { status: 'running' } });
+  const half = ownedPhoenix({
+    phoenix: { status: 'exited' },
+    haproxy: { status: 'running' },
+  });
   const fail = await run(['service', 'phoenix', 'stop'], half);
   assert.notEqual(fail.status, 0);
   assert.match(fail.stderr, /stop did not complete/);
