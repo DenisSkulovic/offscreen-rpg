@@ -1,19 +1,30 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Button } from '@offscreen/design-system';
 import { LaunchStatus } from '../components/launch-status';
 import { TEXT_LINK } from '../components/link-styles';
 import { StoriesPage } from '../components/stories-page';
 import { useLaunchStatus } from '../use-launch-status';
 
-export function LaunchStatusScreen(
-  props: Readonly<{ launchId: string; userId: string; ownerTag: string }>,
-) {
+export function LaunchStatusScreen({
+  renderFrame,
+  ...props
+}: Readonly<{
+  launchId: string;
+  userId: string;
+  ownerTag: string;
+  /**
+   * Lets the host put something around this screen. `storyId` is undefined until the
+   * launch status names the story. Pass it from a client component only.
+   */
+  renderFrame?: (storyId: string | undefined, screen: ReactNode) => ReactNode;
+}>) {
   const { view, error, notAdmitted, premise, checking, check } =
     useLaunchStatus(props);
 
-  return (
+  const screen = (
     <StoriesPage title="Starting your story">
       {view ? <LaunchStatus view={view} /> : null}
       {notAdmitted ? (
@@ -58,4 +69,5 @@ export function LaunchStatusScreen(
       ) : null}
     </StoriesPage>
   );
+  return renderFrame ? renderFrame(view?.storyId, screen) : screen;
 }

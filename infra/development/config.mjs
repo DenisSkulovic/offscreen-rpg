@@ -162,6 +162,8 @@ const FILE_KEYS = {
   observabilityPorts: ['COMPOSE_PROJECT_NAME', 'OTLP_PORT', 'GRAFANA_PORT'],
   phoenixPorts: ['COMPOSE_PROJECT_NAME', 'PHOENIX_PORT'],
 };
+/** Developer inspection opt-in: the one extra line a role file may carry, added by hand. */
+const OPT_IN_KEYS = { api: 'DEV_INSPECTORS', web: 'OFFSCREEN_DEV_WORKBENCH' };
 /**
  * Local Admin access (`pnpm dev:admin`). Only the active file makes the API start with Admin. The API
  * reads the same file with packages/domain/admin/src/local-profile.ts, so the two must accept the same
@@ -1141,6 +1143,25 @@ function validateObservabilityRole(values, compose) {
     throw new Error(`${name}: an observability port collides with a base port`);
 }
 
+/**
+ * The opt-in lines of the API and Web roles. `DEV_INSPECTORS` is a comma-separated list of user IDs,
+ * checked as packages/domain/story-play/src/inspection/config.ts reads it.
+ */
+function validateOptIn(root, role, values) {
+  const name = ROLE_FILES[role];
+  const key = OPT_IN_KEYS[role];
+  if (!Object.hasOwn(values, key)) return;
+  if (role === 'web') {
+    if (values[key] !== '1')
+      throw new Error(`${name}: ${key} must be 1 or the line removed`);
+    return;
+  }
+  if (!values[key].split(',').every((id) => id !== '' && id.length <= 256))
+    throw new Error(`${name}: ${key} must be comma-separated user IDs`);
+  if (!playConfigured(root))
+    throw new Error(`${name}: ${key} needs story play to be configured`);
+}
+
 /** Read and validate one role file. Error messages carry no values. */
 export function readRole(root, role) {
   if (!(role in ROLE_FILES)) throw new Error(`unknown role ${role}`);
@@ -1150,10 +1171,11 @@ export function readRole(root, role) {
     throw new Error(
       `${name}: the DB-only configuration has no API port; upgrade it manually, then run host-identity`,
     );
+  const keySets = [FILE_KEYS[role]];
+  if (Object.hasOwn(OPT_IN_KEYS, role))
+    keySets.push([...FILE_KEYS[role], OPT_IN_KEYS[role]]);
   const values =
-    role === 'compose'
-      ? compose.values
-      : readPrivateRole(root, role, [FILE_KEYS[role]]);
+    role === 'compose' ? compose.values : readPrivateRole(root, role, keySets);
   const { web, api, pg } = compose;
   const expect =
     {
@@ -1205,6 +1227,7 @@ export function readRole(root, role) {
       `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
     );
   if (role === 'observabilityPorts') validateObservabilityRole(values, compose);
+  if (Object.hasOwn(OPT_IN_KEYS, role)) validateOptIn(root, role, values);
   if (role === 'phoenixPorts') validatePhoenixRole(values, compose);
   if (role === 'postgres') {
     if (
