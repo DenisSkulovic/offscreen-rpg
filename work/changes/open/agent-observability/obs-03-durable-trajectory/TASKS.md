@@ -1,8 +1,8 @@
 # OBS-03 | task queue
 
-Base `d4f3271df`; recheck source at dispatch. PROPOSED; selected task: none. Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md). T01 → T02 → T03 → T04. T01 and T02 may be built side by side; T02 only needs T01 to type-check the join in T03. T05 is separate and needs only OBS-02 joined. No new dependency in T01–T04.
+Base `833b48625`; recheck source at dispatch. SUBMITTED for readiness review; selected task: none. Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md). T01 → T02 → T03 → T04. T01 and T02 may be built side by side; T02 only needs T01 to type-check the join in T03. T05 is separate and needs only OBS-02 joined. No new dependency in T01–T04.
 
-## T01 | Write admitted spans from a plain record | PLANNER-READY, after OBS-02 T01–T02 join
+## T01 | Write admitted spans from a plain record | PLANNER-READY
 
 DEPTH=PATCH. May write `packages/foundation/observability/src/agent-tracing.ts`, `test/unit/agent-tracing.test.mjs`, `README.md`. Read the first two and CHANGE "Spans".
 
@@ -16,7 +16,7 @@ DEPTH=PATCH. May write `packages/foundation/observability/src/agent-tracing.ts`,
 8. The native exporter adds headers from the environment to the explicit ones. Add option `environment` (default `process.env`); when `OTEL_EXPORTER_OTLP_HEADERS` or `OTEL_EXPORTER_OTLP_TRACES_HEADERS` is non-empty there, start nothing and report `agent_tracing_config_invalid`. Never change `process.env` or global telemetry.
 
 Test: `pnpm --filter @offscreen/observability build` then `pnpm --filter @offscreen/observability test`, using the existing loopback collector. Negative: a sentinel as tool name, model name, cost and hold reason never reaches the collector. With a sentinel header or credential in the passed `environment`, no tracer starts and the collector receives nothing.
-Stop: the OBS-02 confirmation changes the admission shape in step 4, or OBS-02's joined API differs from [SOURCE-MAP](SOURCE-MAP.md#tracer-api). Receipt: diff, test result.
+Stop: the admission shape in step 4 or the tracer API differs from [SOURCE-MAP](SOURCE-MAP.md#tracer-api). Receipt: diff, test result.
 
 ## T02 | Story Play says what each Activity did | PLANNER-READY
 
@@ -43,7 +43,7 @@ DEPTH=PATCH. May write `apps/worker/src/config/env.schema.ts`, `src/roles/story-
 Test: `pnpm exec turbo run test --filter=@offscreen/worker`. Cases: absent and malformed values still start; the codes are logged as written. The wiring itself is a source check; behavior is proved in OBS-06.
 Stop: shutdown could block draining or settlement. Receipt: diff, test result.
 
-## T04 | Launcher supplies the endpoint and key | PLANNER-READY, after OBS-01 and T03 join
+## T04 | Launcher supplies the endpoint and key | PLANNER-READY, after T03 joins
 
 DEPTH=PATCH. May write `infra/development/config.mjs`, `config.test.mjs`, `launcher.test.mjs`, `scripts/dev-actions.sh`, `.gitignore` only if `.env.phoenix.ingest` is not already ignored, `docs/runbooks/development-observability.md`, `infra/development/README.md`. Read `config.mjs::emit`, `readPrivateNamed`, `readRole`; `dev-actions.sh::run_worker`, `observability_projection`, `phoenix_state`, `load_role`; `launcher.test.mjs::withPlayWorker`.
 
@@ -60,9 +60,9 @@ Runbook steps: `phoenix up`; sign in as `admin@localhost` with the initial passw
 
 The Worker's environment contains neither `OTEL_EXPORTER_OTLP_HEADERS` nor `OTEL_EXPORTER_OTLP_TRACES_HEADERS`, even when the caller's shell sets them.
 
-Stop: `phoenix_state`'s output differs from step 3 after the OBS-01 confirmation. Receipt: diff, test result.
+Stop: `phoenix_state`'s output differs from step 3. Receipt: diff, test result.
 
-## T05 | Synthetic connected tree | PLANNER-READY, after OBS-02 joins
+## T05 | Synthetic connected tree | PLANNER-READY
 
 DEPTH=PATCH. A test, never part of application startup. May write `packages/domain/story-play/test/integration/durable/traced-tree.integration.ts` (new), `packages/domain/story-play/package.json` (development dependencies and one script), `pnpm-lock.yaml`. Read `test/integration/durable/setup.ts`, the first case of `attempt.integration.ts`, [SOURCE-MAP](SOURCE-MAP.md#temporal-plugin-1240) and `packages/ai/models/test/integration/step-invoker-tracing.test.ts`.
 

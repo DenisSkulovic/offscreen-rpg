@@ -1,6 +1,6 @@
 # OBS-03 | Ordinary durable agent trajectory
 
-**Standing:** PROPOSED, not commissioned, not Ready. No independent readiness review yet. T01–T05 are written to be built once their predecessors join. Source inspected at `main` `d4f3271df78c2a686c1c0366084499462db6f716`; reconciled with the packet-only commit `af9ba3e8e`; target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory` (not before commission). [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
+**Standing:** SUBMITTED for independent readiness review; not Ready, not commissioned. Both predecessors are joined. Facts reconciled with the joined source at `833b4862591871529f6bc95e7faa04f1f85d81c8`; target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory` (not before commission). [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
 
 ## Outcome
 
@@ -53,12 +53,12 @@ Token counts use `llm.token_count.*` so Phoenix counts them. Phoenix may then sh
 
 | Other work | Shared files | Rule |
 | --- | --- | --- |
-| OBS-02 T01–T02 | `agent-tracing.ts` | T01 starts after they join |
-| OBS-01 | `config.mjs`, `dev-actions.sh` | T04 starts after OBS-01 joins; it calls `phoenix_state` |
+| OBS-02 (joined) | `agent-tracing.ts` | T01 extends it |
+| OBS-01 (joined) | `config.mjs`, `dev-actions.sh` | T04 calls `phoenix_state` |
 | TEMPORAL-OPS-01 (unjoined) | `create-activities.ts`, `types.ts`, `generate-step.ts`, `dev-actions.sh`, Story Play and Worker READMEs | Not a prerequisite. Whichever joins second reconciles. If it joins first, reuse its step-number parser and its settlement disposition |
 | DWB-E3-01 (unjoined) | `config.mjs`, `dev-actions.sh` | T04 rechecks both |
-| GAME-OBS-08A (on `main`) | `observability/src/startup.ts` | It has a drop-only span filter (`dropUnadmitted`) shaped like the agent tracer's processor. Sharing it is optional, at the OBS-02 join if it reads better; not a reason to rebuild the tracer |
-| GAME-OBS-08B (unjoined) | API tracing, development Collector | No shared code. After it joins, other spans on the API's global provider are dropped; OBS-03 makes no API spans and T05 uses its own provider |
+| GAME-OBS-08A (on `main`) | `observability/src/startup.ts` | It has a drop-only span filter (`dropUnadmitted`) shaped like the agent tracer's processor. Sharing it is optional; not a reason to rebuild the tracer |
+| GAME-OBS-08B (on `main`) | API tracing, development Collector | No shared code. Other spans on the API's global provider are dropped; OBS-03 makes no API spans and T05 uses its own provider |
 
 ## Proof left to OBS-06 (NOT RUN)
 
@@ -66,9 +66,9 @@ A provider-free scripted story with a held and a published attempt: spans in Pho
 
 ## Still blocks readiness
 
-1. OBS-02 not joined (blocks T01 and T05). Corrected after its built-result review at `06199c392`, awaiting focused confirmation. T01 is written against that admission shape. It conflicts with current `main` in `step-invoker.ts`; the join keeps both the suppression wrapper and `main`'s edits.
-2. OBS-01 not joined (blocks T04). Corrected after its built-result review at `e38fc0f1a`, awaiting focused confirmation.
-3. Not checked in a browser: the first sign-in and key creation screens. Through the API on 2026-12-09 Phoenix 22.1.0 marked the initial password for reset, issued a system key, and accepted ingest with it (200) and not without (401).
-4. Independent readiness review and a named owner commission.
+1. Independent readiness review. Please check in particular: the T05 fixture custody (disposable database, synthetic seed, keys, endpoint, no real content or provider, nothing shared with other exporters); that reasoning is absent there only because the scripted completion has none; the ambient header guard in T01 step 8; the single overall time limit in T04 step 3; and the source mappings.
+2. A named owner commission.
+
+Not a readiness blocker, but unproven: the Phoenix sign-in and key creation screens in a browser. Through the API on 2026-12-09 Phoenix 22.1.0 marked the initial password for reset, issued a system key, and accepted ingest with it (200) and not without (401).
 
 Estimate: ~150–250 source lines, ~150–250 test lines, ~40 documentation lines. Replaces only the two unused `offscreen.*_tokens` attributes. Notes M02 and M04 go into the Worker and Story Play READMEs with T02 and T03.
