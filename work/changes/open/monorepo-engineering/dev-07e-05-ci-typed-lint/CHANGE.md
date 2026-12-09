@@ -11,6 +11,8 @@ Owner commission 2026-12-09 (Cursor). Planner-inspected baseline `6d38405efd9447
 | Item               | Value                                                                                         |
 | ------------------ | --------------------------------------------------------------------------------------------- |
 | Baseline           | `6d38405efd9447bedf4185ab4e7f7f0fdc5bb966`                                                    |
+| Candidate          | `5c3ec13e7b93758bf0b77a089f21488a4835bff1`                                                    |
+| CI exercise commit | `31d06587c3e79ae43e6e7911c78d3de94b8fd450` (workflow change; run 48329899856)                 |
 | Branch             | `change/DEV-07E-05-ci-typed-lint`                                                             |
 | Worktree           | `/home/dskul/projects/offscreen-rpg-dev-07e-05`                                               |
 | Integration target | `main` (not joined; review pending)                                                           |
@@ -93,13 +95,9 @@ Wire the existing native `pnpm lint:typed` command into GitHub Actions job `code
 | Lint web                       | **success**                                            |
 | Lint typed production          | **success**                                            |
 
-**Unrelated / existing failures (not DEV-07E-05 scope):**
+**Full `code` job step outcomes (run 48329899856):** formatting **failure**; prerequisite build **success**; lint web **success**; **lint typed production success**; typecheck **success**; unit tests **failure**; full build **success**; dependency rules and depcruise gate **success**; Storybook build **success**. Job conclusion **failure**.
 
-- **Check formatting** failed on the candidate (Prettier on committed evidence JSON; follow-up commit formats evidence). `main` Code checks also reports failure at `344092b70` before this Change; not treated as a regression introduced by the workflow wiring alone.
-- **database** job: `pnpm test:db` **failure** on the same workflow run.
-- Full workflow **conclusion** was still **in progress** when the `code` job had already executed the new lint steps; do not label the whole workflow PASS.
-
-Prettier follow-up commit pending push (evidence JSON + `validate-code-yml.mjs`).
+**Unrelated failures (not DEV-07E-05 scope):** `database` job `pnpm test:db` **failure**; `infrastructure` job **failure**; workflow conclusion **failure**.
 
 ## Acceptance
 
