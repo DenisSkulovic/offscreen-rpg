@@ -1,106 +1,87 @@
 # CP-SIMP-01 | Simplify and complete the starter release
 
-**State:** proposal. Construction does not start until the ChatGPT planner settles the exact scope, including the decisions below.
+**State:** built, awaiting ChatGPT's independent built-result review; not joined.
 **Kind:** implementation, compact direct route: one agent builds and tests; one independent review of the result before the join.
-**Authority:** the [Content Packages requirement set](../../../../packages/domain/content-packages/README.md#requirements), its known gaps and its two **Needs clarification** items. It follows CP-RET-01, landed at `d3175891b`. No new Design.
-**Integration:** `main`, from `731a4be87`. Branch `change/cp-simp-01-starter-release-simplification`.
+**Authority:** the [Content Packages requirement set](../../../../packages/domain/content-packages/README.md#requirements). The ChatGPT planner released construction against proposal `b2761c3b6` (inspected main `3a7b49f53`) with the binding resolutions below. It follows CP-RET-01, landed at `d3175891b`. No new Design.
+**Integration:** `main`. Branch `change/cp-simp-01-starter-release-simplification`, refreshed from `main` `c359f5b92` by merge.
 
 ## Outcome
 
-`readStarterRelease` stays the only production entry point. It refuses every release that the requirement set or a launch would refuse. Its values cannot be changed by a consumer. Its reads and memory have a stated total bound. The package exports only what consumers import.
+`readStarterRelease` and `narrativeStartDigest` stay the only production operations. The reader refuses every statically invalid authored release, including what Stories would refuse; it does not guarantee that every launch is eligible. Returned values cannot be changed by a consumer. Reads have a release-wide bound and allocate only what a file holds. Inventory history has an explicit repository check.
 
-## Census at `731a4be87`
+## Planner resolutions
 
-**Production consumers** (all other imports are tests):
+- **D1, resource policy.**
+  - 32 MiB of authored input per release and at most 64 experience directories; the per-file limits stay.
+  - The reader keeps one remaining-byte budget across every read. Each read gets the smaller of the budget and its own limit, and is charged its actual bytes.
+  - Experience directories are enumerated as a stream and refused at the 65th. A symlinked `experiences/` is refused before enumeration.
+  - `readSourceFile` allocates `opened.size + 1` and refuses any read whose byte count differs from the opened size. This protects a trusted, stable directory; it is not hostile-filesystem security.
+- **D2, Stories owns the shared semantics.**
+  - A runtime dependency on `@offscreen/stories`, through `./schemas` only. No local vocabulary, and the Story Play equality test is removed.
+  - Validation refuses:
+    - unknown presets, and a named preset whose recommendation differs from its expansion under the maximum;
+    - above-ceiling recommendations, and duplicate or unsupported locks;
+    - `START.md` and template text above the direction bound;
+    - NUL and lone surrogates in descriptor text;
+    - versions outside 1 to 2,147,483,647.
+  - The narrower title and summary limits stay. The v1 digest spells out its domain order.
+- **Listed completeness.** Every listed entry must match a validated item with the same `(kind, key, version)` (`release-incomplete`). Delisted entries need no files. A missing `experiences/` gets a named refusal, and other errors propagate.
+- **Stable values.** One deep freeze of the prepared data and summaries before the release is exposed, and `readonly` public types. Story Play keeps its clone and re-verification.
+- **D3, history.** An explicit, uncached command, `verify:history <baseline>`, which uses `git show` without a shell. Its comparison logic is tested on supplied inventories. It is not part of the package test task. A missing baseline is a failure.
+- **D4, exports.**
+  - Keep `StarterReleaseError` (with `release-incomplete`), the two operations and the types that make up `StarterRelease`.
+  - Remove the other barrel exports, and the dead JSON and reserved-name path branches.
 
-| Consumer                                                                 | Imports                                                      |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| API `bootstrap/story-runtime.ts`                                         | `readStarterRelease`                                         |
-| API catalogue controller, Story Play providers, `launch.ts`, `quotes.ts` | type `StarterRelease`                                        |
-| Story Play `prepared-opening.ts`                                         | types `StarterPin`, `StarterRelease`                         |
-| Story Play `verify-prepared.ts`                                          | `narrativeStartDigest`, types `StarterPin`, `StarterRelease` |
+## Changes
 
-**Test-only consumers outside the package:** Story Play's `test/fixtures/starter.ts` (`readStarterRelease`, `PreparedNarrativeStart`) and `test/unit/prepared.test.ts`, which checks that the mirrored `INVENTION_DOMAINS` and `INVENTION_LEVELS` equal Stories' values.
+| Path                                         | Change                                                                                                                                                                                                                           |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/starter-release/read.ts`                | Byte budget, streaming `opendir` enumeration with the count bound, `lstat` refusal of a missing or symlinked `experiences/`, identities matched for completeness, `deepFreeze`, `readonly` summaries; limits made module-private |
+| `src/starter-release/inventory.ts`           | `inventoryIdentity`, `requireListedItems`, `release-incomplete`, shared key, version and hash schemas; format and kind schema private                                                                                            |
+| `src/starter-release/history.ts` (new)       | `inventoryHistoryProblems(earlier, current)`                                                                                                                                                                                     |
+| `scripts/verify-history.mjs` (new)           | The `verify:history` command                                                                                                                                                                                                     |
+| `src/shared/source-files.ts`                 | Allocation from the opened size; size-change refusal; the limit is named in the refusal                                                                                                                                          |
+| `src/shared/document-schema.ts`              | `contentHashSchema`, `starterKeySchema`, `releaseVersionSchema` and `humanTextSchema`; the general path schema is removed                                                                                                        |
+| `src/narrative-start/schema.ts`              | Stories' `inventionSchema`, presets and lock bound; the lock pattern is derived from Stories' domains; unique locks; the `documents/*.md` path rule; descriptor text checks                                                      |
+| `src/narrative-start/validate.ts`            | Preset expansion and ceiling checks through Stories' `expandPreset` and `rank`; the `START.md` direction bound; an explicit v1 domain order in the digest; `readonly` types; takes the parsed descriptor (no second parse)       |
+| `src/starter-templates/{schema,validate}.ts` | Shared schemas; Stories' direction bound; takes the parsed catalogue; the unreachable lone-surrogate check on fatally decoded UTF-8 is removed; `templateDigest` is private                                                      |
+| `src/index.ts`                               | 12 exports, down from 37                                                                                                                                                                                                         |
+| `package.json`, `pnpm-lock.yaml`             | `@offscreen/stories` `workspace:*`; `zod` 4.6.5 → 4.6.7, matching Stories and Storyteller so that one Zod instance composes their schemas; `verify:history` script. No other pin changes                                         |
+| Story Play tests                             | The equality test is removed; the tamper fixture types its `structuredClone` copy as a writable `HeldCopy`; one integration call copies `locks`                                                                                  |
+| Package README, authoring runbook            | The requirements, bounds, history obligation and exports reconciled; all five known gaps and both **Needs clarification** rows are closed                                                                                        |
 
-**Exports no outside code imports**, 27 of 37. The remaining unimported types (`PinResolution`, `TemplateSummary`, `ExperienceSummary`, `PreparedTemplate`, `PreparedNarrativeDocument`) are the public shape of `StarterRelease` and stay.
+## Construction receipt (2026-12-09)
 
-- `contentHashSchema`, `logicalDocumentPathSchema`
-- `INVENTION_DOMAINS`, `INVENTION_LEVELS` (only the mirror test uses them)
-- `experienceDescriptorSchema`, `inventionDomainSchema`, `inventionLevelSchema`, `narrativeStartFormat`
-- types `ExperienceDescriptor`, `InventionDomain`, `InventionLevel`
-- `validateNarrativeStart`, `validateTemplates`, `templateDigest` (only the package's own tests use these)
-- `maximumTemplateTextUnits`, `starterTemplatesFormat`, `templateCatalogueSchema` and type `TemplateCatalogue`
-- `starterReleaseInventorySchema`, `starterReleaseKindSchema`, `starterReleasesFormat` and types `StarterReleaseInventory`, `StarterReleaseKind`
-- `maximumStarterBodyBytes`, `maximumStarterDescriptorBytes` (only package tests use these)
-- `StarterReleaseError` and type `StarterReleaseErrorCode` (no consumer branches on the code)
+Source commit `46eae2840`, on `main` `c359f5b92`.
 
-**Current footprint:** source 880 lines in 9 files; tests 540 lines in 5 files, plus fixtures.
+| Gate             | Result                                                                                                                                                                                                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package tests    | PASS: `turbo run test --filter=@offscreen/content-packages --force` from an empty `dist`, 29/29 (was 16)                                                                                                                                                                                                                                    |
+| Real release     | PASS: the discriminator and exact digest test is unchanged; `git diff origin/main -- content/` is empty                                                                                                                                                                                                                                     |
+| Bounds           | PASS: exactly 32 MiB reads and one more byte is refused; 64 experiences read and a 65th directory is refused during enumeration; a 10-byte file allocates 11 bytes; growth and shrinkage are refused through a deterministic `FileHandle.stat` mock, with no timing race                                                                    |
+| Completeness     | PASS: a deleted listed item, or a listed v2 beside a present v1, gives `release-incomplete`; a delisted absent v2 reads; a missing or symlinked `experiences/` is refused by name                                                                                                                                                           |
+| Stable values    | PASS: mutations of summaries, template text, documents, intentions, invention records, locks and the profile pin throw `TypeError`, and later reads are unchanged                                                                                                                                                                           |
+| Stories contract | PASS: unknown preset, preset mismatch, duplicate or unsupported lock, `START.md` at 24,001 units and NUL or lone surrogates in every descriptor text field are refused; values at the bounds and matching presets are accepted; versions 0, 1.5 and 2,147,483,648 are refused and 2,147,483,647 is accepted                                 |
+| History          | PASS: comparison tests (delist and append pass; changed digest and removed identity fail; an invalid inventory throws). `pnpm --filter @offscreen/content-packages verify:history 3a7b49f53` and `… origin/main` (`c359f5b92`) both exit 0. An unknown ref, or a baseline before the inventory existed (`6835a6d5a~1`), exits 1             |
+| Consumers        | Typecheck PASS, 20/20 tasks (API, Story Play, content-packages). Story Play unit suite FAIL, 407/412; comparison with main PASS: the same 5 tests (live admission deadline and caps, current facts under the lock, lost and sponsored authority) fail on `main` `c359f5b92`, 408/413 there; the one test fewer is the removed equality test |
+| Controls         | `lint:deps` 0 errors; ESLint clean on changed files; `check:structure --prune` PASS, with no suppression change; `readStarterRelease` is 101 lines, still over 60 but down from 111                                                                                                                                                         |
 
-## Proposed changes
+**Dependency closure.** At runtime the package loads only `@offscreen/stories/schemas` and, through it, `@offscreen/storyteller/schemas`. The installed and pruned closure grows. `turbo prune @offscreen/content-packages --docker`, which the content-bootstrap build uses:
 
-1. **Listed completeness.** After reading, refuse any listed inventory entry with no matching current item. Use a new code `release-incomplete`, beside `release-unrecorded` and `release-mismatch`. A missing `experiences/` directory gets a named refusal instead of a raw `ENOENT`. About 12 lines in `read.ts`.
-2. **Stable values.** Freeze every returned value deeply at read time: summaries, prepared templates and experiences, and their nested arrays and records. This needs one small recursive `Object.freeze` in `read.ts`. Return types become `readonly` so the compiler also rejects mutation. Story Play's clone-and-rehash before publication stays, because it verifies the bytes it holds. With the values frozen, launch and quote can take the metadata from the held value. About 15 lines, plus type edits.
-3. **Aggregate bound and read allocation.**
-   - Add release-wide engineering-policy limits, checked as reads happen: total bytes read and number of experiences. The values are decision D1.
-   - `readSourceFile` allocates its buffer from the opened file's size (`min(size, limit) + 1`), not from the limit. It keeps the read-until-EOF check, so a file that grows during the read is still refused.
-   - The returned slice stops pinning a 256 KiB allocation for each small file.
-   - About 10 lines.
-4. **Stories validation contracts, with no new package.**
-   - Content Packages imports Stories' existing browser-safe `@offscreen/stories/schemas`, which Story Play already uses:
-     - `INVENTION_DOMAINS` and `INVENTION_LEVELS`
-     - `inventionSchema` and `INVENTION_PRESETS`
-     - `CREATIVE_SETTINGS_LIMITS.locks` and `STORY_LIMITS.directionUnits`
-   - Release validation then refuses an unknown preset, duplicate locks, `START.md` above the direction bound, and NUL in a title, summary or intention.
-   - Delete the local mirror and `maximumTemplateTextUnits`, and Story Play's equality test with them. There is then one owner and nothing to compare.
-   - About −35 and +15 lines. Decision D2 covers the new dependency edge.
-5. **Historical inventory verification.** Add a repository check that compares `content/starter/releases.json` with the copy on the integration target. Every recorded `(kind, key, version)` must keep its digest; `listed` may change; new entries may be added. Placement is decision D3.
-6. **Retire unneeded exports and legacy schema branches.**
-   - `index.ts` keeps:
-     - `readStarterRelease` and `narrativeStartDigest`;
-     - types `StarterRelease`, `StarterPin`, `PinResolution`, `TemplateSummary`, `ExperienceSummary`, `PreparedTemplate`, `PreparedNarrativeStart` and `PreparedNarrativeDocument`;
-     - `StarterReleaseError` with its code type, if D4 keeps them.
-   - All other exports are removed, and package tests import from module paths in `dist`, as `source-files.test.mjs` already does.
-   - `logicalDocumentPathSchema` loses its dead `.json` and reserved-name branches. It becomes the narrative `documents/*.md` path rule in `narrative-start/schema.ts`.
-   - `document-schema.ts` keeps only `contentHashSchema`, or `contentHashSchema` moves into `inventory.ts` and the file goes.
-7. **Documentation.** In the package README:
-   - Clear the five known gaps and the two **Needs clarification** rows.
-   - Remove `(not built)` from listed completeness, stable values and historical verification.
-   - Add the aggregate limits to the engineering-policy table.
+- workspace packages: 2 before (content-packages, config); 7 after (adding stories, storyteller, db, text-versioning, document-collections);
+- third-party lockfile packages: 449 → 615.
 
-## Decisions for the planner
+The content-packages build now waits for 5 upstream builds. Infrastructure was not modified.
 
-| #   | Decision                                                              | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                |
-| --- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Aggregate limit values                                                | At most 8 MiB read per release and at most 64 experiences, as engineering policy. Today's release is 72 KiB with one experience, so this leaves wide headroom while bounding the current worst case of about 3.4 GiB.                                                                                                                                                                                         |
-| D2  | Content Packages depends on `@offscreen/stories` for `./schemas` only | Accept. It is the owner's published browser-safe contract and creates no cycle. Cost: content-packages builds after Stories and its workspace dependencies. The content-bootstrap image prunes a larger graph; it is retired separately.                                                                                                                                                                      |
-| D3  | Boundary for the historical check                                     | Add a package test that reads the target's inventory with `git show <base>:content/starter/releases.json`. The base comes from an environment variable and defaults to `origin/main`. If the base is missing, as in a shallow clone, the test fails instead of skipping, so CI must fetch the base. The alternative, a step in the join's structure gate, is a control change, so this Change cannot make it. |
-| D4  | Keep `StarterReleaseError` as the public refusal type                 | Keep. The README names its codes as the refusal contract, and the API's boot failure is the consumer. Knip will list the error until a consumer branches on the code.                                                                                                                                                                                                                                         |
+**Footprint** (`repo:footprint --base origin/main`):
 
-## Proof
+- Production source: 880 → 948 lines, plus the 43-line command. This is above the proposal's estimate of about 870. The difference is the explicit `readonly` interfaces, the shared descriptor schemas, the history module and the enumeration bound.
+- Tests: 540 → 963 lines.
+- Docs: +34 / −31.
+- Public exports: 37 → 12.
 
-Provider-free and local.
+**Remaining.**
 
-| Gate             | Check                                                                                                                                                                                                      |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Positive         | Real release reads and its digests are unchanged (`starter-content.test.mjs`); `git diff main -- content/` is empty; exact pins resolve                                                                    |
-| Completeness     | A listed entry whose item is deleted gives `release-incomplete`; a missing `experiences/` gives the named refusal; a delisted absent item still reads                                                      |
-| Stable values    | Assigning to a summary, a prepared field, a nested array or the invention record throws in strict mode, and a second read through the release is unchanged                                                 |
-| Bounds           | A release one byte over the total, or one experience over the count, is refused. A small file allocates its own size: buffer `byteLength` equals file size plus one. Growth during a read is still refused |
-| Stories contract | Unknown preset, duplicate lock, `START.md` at 24,001 units, and NUL in a title, summary or intention are each refused; values at the bound are accepted                                                    |
-| Historical       | The check passes for the real release. It fails for a changed recorded digest and for a removed entry. It passes for delisting and for a new version                                                       |
-| Consumers        | API and Story Play typecheck; the Story Play unit suite stays at its current baseline, with its 5 known failures unchanged and the equality test removed                                                   |
-| Controls         | `pnpm lint:deps`; `pnpm check:structure`, with `--prune` only; no control, threshold or suppression added                                                                                                  |
-| Footprint        | `pnpm repo:footprint --base main`                                                                                                                                                                          |
-
-## Expected footprint
-
-- Source: about 880 → 870 lines. Roughly −60 from exports, the mirror and the legacy path branches; +50 from completeness, freezing, aggregate bounds and the Stories checks.
-- Tests: about +90 adverse cases, minus the 15-line equality test.
-- No new package, helper module or abstraction beyond the freeze function and the historical test.
-
-## Out of scope
-
-- Content-bootstrap infrastructure, authored `content/{worlds,rules,starts}` and `NOTICE.md`.
-- The 5 Story Play unit failures, which stay with their owner.
-- Reusable worlds, rule packages and authored starts as product capabilities.
-- Renaming folders.
+- Knip, which does not block here, lists `scripts/verify-history.mjs` and `history.ts` as unused. The command is not a Knip entry, and naming it in `knip.json` would be a control change. Knip also lists the `dist`-consumed exports.
+- The `readStarterRelease` size finding is inherited and reduced, not cleared.
+- Content-bootstrap infrastructure and the 5 Story Play failures stay with their owners.
