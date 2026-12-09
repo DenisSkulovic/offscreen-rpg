@@ -9,10 +9,8 @@ import {
   publishSkill,
   SKILL_NAMES,
 } from '../fixtures/skill-workspace.ts';
-import { openProposalLane } from '../../dist/execution/execute-generation.js';
 import {
   EXECUTOR,
-  TASK_ID,
   buildAgent,
   calls,
   createPortRecord,
@@ -498,19 +496,6 @@ describe('5 failure and admission matrix', () => {
   boundary('afterGenerate', 2);
   boundary('beforeInvoke', 1);
   boundary('afterInvoke', 1);
-  it('duplicate owner: no send, no tool, no turn', async () => {
-    const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter(researchFrames());
-    const run = await runOne({ agent, wire, existingOwner: true });
-    assert.equal(run.opened, 'observation-only');
-    assert.equal(run.outcome, undefined);
-    assert.equal(run.record.log.reserves.length, 0);
-    assert.equal(run.record.log.closes.length, 0);
-    assert.equal(wire.posts(), 0);
-    assert.equal(run.record.log.binds, 0);
-    assert.equal(run.record.log.invokes, 0);
-    assert.equal(agent.research?.counters.reads, 0);
-  });
 });
 
 describe('6 lane and port', () => {
@@ -575,38 +560,6 @@ describe('6 lane and port', () => {
     assert.deepEqual(bound, { kind: 'denied', reason: 'closed' });
     assert.equal(wire.posts(), 1);
     assert.equal(wire.remaining(), 1);
-  });
-  it('a closed owner: the owner handle itself refuses a step', async () => {
-    const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter([text('first'), text('second')]);
-    const record = createPortRecord(wire.model, {
-      selectTools: () => undefined,
-    });
-    const controller = new AbortController();
-    const opened = await openProposalLane(
-      TASK_ID,
-      record.recorded,
-      record.ports,
-      EXECUTOR,
-      controller.signal,
-    );
-    assert.equal(opened.kind, 'owner');
-    if (opened.kind !== 'owner') {
-      return;
-    }
-    const probe = await runOne({ agent, wire: openRouter([text('template')]) });
-    const template = probe.requests[0];
-    assert.ok(template);
-    assert.equal(await opened.close(), 'closed');
-    const refused = await opened.step({
-      ...template,
-      stepId: 'x:s1',
-      logicalAttemptId: 'x:s1:a1',
-    });
-    assert.notEqual(refused.kind, 'answer');
-    assert.notEqual(refused.kind, 'proposals');
-    assert.equal(wire.posts(), 0);
-    assert.equal(record.log.invokes, 0);
   });
   it('a second, independent typed V4 model completes the same research turn through the same core', async () => {
     const agent = await buildAgent({ kind: 'research' });

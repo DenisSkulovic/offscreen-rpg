@@ -10,7 +10,7 @@
 
 | Path                        | Responsibility |
 | --------------------------- | -------------- |
-| `src/execution/execute-generation.ts` | The guarded step (`stepOperation`, called by Story Play) and the test-only owner wrapper `openProposalLane`; see [CONTRACT](CONTRACT.md#private-proposal-lane-agf-01-source-scope). |
+| `src/execution/execute-generation.ts` | The guarded step (`stepOperation`, called by Story Play) see [CONTRACT](CONTRACT.md#guarded-step-agf-01-source-scope). |
 | `src/execution/stream-guard.ts` | Linear stream guard; admits text, tool-call and reasoning parts under its caps and refuses every other part. |
 | `src/execution/native-mapping.ts` | Pure usage, cost, tool-call and content mapping helpers for `invokeNative` compositions. |
 | `src/execution/transport.ts`, `transport-scripted.ts` | Closed `createTransport({kind: 'live' \| 'scripted'})`: permit-first guarded `fetch` (fixed URL and method, bounded request and response, `redirect: 'error'`, off-path effect id, wire capture). The scripted module loads only on the scripted branch. |
@@ -28,7 +28,7 @@ There is no `src/index.ts` root entry; consumers import `@offscreen/models/execu
 | Unit                        | `test/unit/{stream-guard,proposal-lane,preview-handoff,transport}.test.mjs` | `pnpm test` (after `tsc`; four files)                                                 |
 | Step invoker (W6-05)        | `test/integration/step-invoker.test.ts` | `pnpm typecheck:step-invoker` and `pnpm test:step-invoker` only (same `unshare --net`/`env -i` isolation): scripted-transport send guard, wire identity, stream equivalence with the former `generateText` fixtures, effect id, single consumer, selected and restrictive stream caps over the real adapter wire, terminals, cancel reaching the body and source, delayed and missing cancel acknowledgement, native stall bounds, preview. |
 | OpenRouter adapter contract | `test/integration/openrouter-adapter.test.ts` | `pnpm typecheck:openrouter` and `pnpm test:openrouter` only; not ordinary CI discovery |
-| Proposal lane (AGF-01) | `test/unit/proposal-lane.test.mjs`; `test/integration/proposal-lane.test.ts` | unit under `pnpm test`; native offline `pnpm typecheck:proposal` and `pnpm test:proposal` (same `unshare --net`/`env -i` isolation), not ordinary CI discovery |
+| Guarded step (AGF-01) | `test/unit/proposal-lane.test.mjs`; `test/integration/proposal-lane.test.ts` | unit under `pnpm test`; native offline `pnpm typecheck:proposal` and `pnpm test:proposal` (same `unshare --net`/`env -i` isolation), not ordinary CI discovery |
 | Joint agent turn (AGF-05) | `test/integration/agent-turn.test.ts`; `test/integration/agent-turn/fixtures.ts` | native offline `pnpm typecheck:agent-turn` and `pnpm test:agent-turn` (no network, no credentials): `@offscreen/agents` assembly, skills and `runTurn` over the real lane and pinned OpenRouter adapter. Test-only; not a runtime entry. |
 | Durable specimen (AGF-06) | `test/integration/agent-turn-durable.test.ts`; `test/integration/durable/` | native offline `pnpm typecheck:agent-durable` and `TEMPORAL_CLI=<pinned 1.10.1 path> pnpm --filter @offscreen/models test:agent-durable`; see [Durable specimen](#durable-specimen-agf-06-e1-b). Test-only; not ordinary CI discovery. |
 
