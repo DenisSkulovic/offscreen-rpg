@@ -21,11 +21,7 @@ import {
   openOperation,
   reserveAttempt,
 } from '../../src/operations.js';
-import {
-  canonicalDigest,
-  type Observation,
-  type ScopeRevision,
-} from '../../src/schemas.js';
+import { canonicalDigest, type ScopeRevision } from '../../src/schemas.js';
 import { observeAttempt } from '../../src/settlement.js';
 import * as tables from '../../src/db/tables.js';
 import {
@@ -187,8 +183,11 @@ function realPublicTables(): string[] {
 
 async function assertFinanceAcl(p: Profile): Promise<void> {
   const url = p.urlOf(RUNTIME);
-  for (const t of USAGE_TABLES)
-    for (const s of STATEMENTS(t)) await expectCode(url, s);
+  for (const t of USAGE_TABLES) {
+    for (const s of STATEMENTS(t)) {
+      await expectCode(url, s);
+    }
+  }
   await expectCode(url, 'SET ROLE game_migrate');
   await expectCode(url, 'CREATE TABLE usage_sneaky (id int)');
   for (const t of USAGE_TABLES) {
@@ -225,8 +224,9 @@ async function assertFinanceAcl(p: Profile): Promise<void> {
     [[...USAGE_TABLES]],
   );
   assert.equal(acl.length, 7);
-  for (const r of acl)
+  for (const r of acl) {
     assert.deepEqual([r.foreign_grants, r.owner], ['0', MIGRATOR]);
+  }
   const cols = await rows(
     p,
     `SELECT 1 FROM pg_attribute at, LATERAL aclexplode(at.attacl) a
@@ -476,7 +476,9 @@ const sendOnce = (
   signal = new AbortController().signal,
 ) => {
   const result = env.sender.send(r.permit, i.binding, signal, i.wire);
-  if (result.status === 'consumed') env.consumed.push(result.attemptId);
+  if (result.status === 'consumed') {
+    env.consumed.push(result.attemptId);
+  }
   return result;
 };
 
@@ -492,13 +494,14 @@ async function refresh(p: Profile, w: World): Promise<World> {
       `SELECT revision::text, digest FROM usage_policy_revision WHERE scope_kind = $1 AND scope_key = $2 ORDER BY revision DESC LIMIT 1`,
       [kind, key],
     );
-    if (r[0] !== undefined)
+    if (r[0] !== undefined) {
       out.push({
         scopeKind: kind,
         scopeKey: key,
         revision: r[0].revision,
         digest: r[0].digest,
       });
+    }
   }
   return { ...w, scopeRevisions: out };
 }
@@ -735,8 +738,9 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
           'CREATE TABLE usage_x (id int)',
           'SET ROLE game_migrate',
           `SET ROLE ${FX_OPERATOR}`,
-        ])
+        ]) {
           await expectCode(rt, s);
+        }
         for (const s of [
           `INSERT INTO usage_operation DEFAULT VALUES`,
           `INSERT INTO usage_attempt DEFAULT VALUES`,
@@ -751,20 +755,23 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
           'CREATE TABLE usage_x (id int)',
           'SET ROLE game_migrate',
           `SET ROLE ${FX_RUNTIME}`,
-        ])
+        ]) {
           await expectCode(op, s);
+        }
         for (const s of [
           `UPDATE usage_operation SET closed_to_new_at = closed_to_new_at, close_reason = close_reason, close_digest = close_digest WHERE false`,
           `UPDATE usage_attempt SET state = state, permit_expires_at = permit_expires_at, dispatch_committed_at = dispatch_committed_at, actual_usd = actual_usd, finalized_at = finalized_at WHERE false`,
           `SELECT 1 FROM usage_lane`,
-        ])
+        ]) {
           await expectAllowed(rt, s);
+        }
         for (const s of [
           `UPDATE usage_lane SET mode = mode, revision = revision, last_resume_revision = last_resume_revision, route_approvals = route_approvals, changed_at = changed_at WHERE false`,
           `UPDATE usage_account SET enabled = enabled, revision = revision WHERE false`,
           `UPDATE usage_attempt SET state = state, actual_usd = actual_usd, final_observation_id = final_observation_id, release_observation_id = release_observation_id WHERE false`,
-        ])
+        ]) {
           await expectAllowed(op, s);
+        }
         for (const login of [FX_RUNTIME, FX_OPERATOR]) {
           const m = await admin.client.query(
             `SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls FROM pg_roles WHERE rolname = $1`,
@@ -1029,7 +1036,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         );
         // Open envelopes hold their cap against the account lifetime rule, so later subtests that keep
         // several envelopes open need account headroom too (cap-only change, same rule keys).
-        for (const w of [wA])
+        for (const w of [wA]) {
           assert.equal(
             (
               await executeAdminCommand(
@@ -1047,6 +1054,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
             ).status,
             'applied',
           );
+        }
         wA = await refresh(p, wA);
         wB = await refresh(p, wB);
       },
@@ -1569,7 +1577,9 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
           '100000',
         );
         const m = mutate({ permit: c.authz.permit }, c.inputs);
-        if (m.wait) await sleep(m.wait);
+        if (m.wait) {
+          await sleep(m.wait);
+        }
         const b = env.sender.count;
         const res = env.sender.send(
           m.permit as never,
@@ -2283,7 +2293,9 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
             p,
             `SELECT attempt_id, id FROM usage_observation o WHERE requires_hold AND NOT EXISTS (SELECT 1 FROM usage_admin_action x WHERE x.kind = 'acknowledge_incident' AND x.incident_id = o.id)`,
           );
-          for (const u of unacked) await ackAndResume(u.attempt_id, 'clear');
+          for (const u of unacked) {
+            await ackAndResume(u.attempt_id, 'clear');
+          }
           const lane = await laneRevision(p, laneId);
           await executeAdminCommand(
             env.op,
@@ -2578,12 +2590,13 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         env.consumed.length,
         'fake physical count matches consumed permits',
       );
-      for (const id of env.consumed)
+      for (const id of env.consumed) {
         assert.notEqual(
           (await attemptRow(p, id)).dispatch_committed_at,
           null,
           'every send is backed by a committed attempt',
         );
+      }
       assert.equal(
         (
           await rows(
@@ -2597,7 +2610,9 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
     });
   } finally {
     // Failure paths close every owned pool, the proxy and its sockets, then the fixture.
-    for (const pool of proxyPools) await pool.close().catch(() => undefined);
+    for (const pool of proxyPools) {
+      await pool.close().catch(() => undefined);
+    }
     await faults.close().catch(() => undefined);
     await p.cleanup();
   }

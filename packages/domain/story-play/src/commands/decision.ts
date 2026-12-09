@@ -4,10 +4,7 @@ import type { Db } from '@offscreen/db';
 import { decisionRequestSchema } from '../schemas/commands.js';
 import { decisionEligibility } from './eligibility.js';
 import { continuationAfter } from './records.js';
-import {
-  isLiveAuthority,
-  rootLivePermissionBinding,
-} from './live-binding.js';
+import { isLiveAuthority, rootLivePermissionBinding } from './live-binding.js';
 import { commandSelectionDigest } from './quotes.js';
 import { eligibilityRefusalCode, refuse } from './refusals.js';
 import {
@@ -65,7 +62,7 @@ export async function admitDecision(
                 return refuse('live_permission_mismatch');
               }
               return rootLivePermissionBinding(deps, {
-              missionKey: operationId,
+                missionKey: operationId,
                 selectionDigest: commandSelectionDigest(storyId, {
                   purpose: 'decision',
                   tuple,

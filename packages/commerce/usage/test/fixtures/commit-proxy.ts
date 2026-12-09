@@ -33,9 +33,13 @@ class FrameReader {
     const frames: Frame[] = [];
     for (;;) {
       const head = this.#startup ? 0 : 1;
-      if (this.#buffer.length < head + 4) break;
+      if (this.#buffer.length < head + 4) {
+        break;
+      }
       const length = this.#buffer.readUInt32BE(head);
-      if (length < 4 || this.#buffer.length < head + length) break;
+      if (length < 4 || this.#buffer.length < head + length) {
+        break;
+      }
       const raw = this.#buffer.subarray(0, head + length);
       frames.push({
         type: this.#startup ? '' : raw.toString('latin1', 0, 1),
@@ -72,8 +76,9 @@ export class CommitFaultProxy {
     host: string;
     port: number;
   }): Promise<CommitFaultProxy> {
-    if (!['127.0.0.1', 'localhost', '::1'].includes(upstream.host))
+    if (!['127.0.0.1', 'localhost', '::1'].includes(upstream.host)) {
       throw new Error('proxy upstream must be loopback');
+    }
     const proxy = new CommitFaultProxy(upstream.host, upstream.port);
     await new Promise<void>((done) =>
       proxy.#server.listen(0, '127.0.0.1', done),
@@ -83,8 +88,9 @@ export class CommitFaultProxy {
 
   get port(): number {
     const address = this.#server.address();
-    if (address === null || typeof address === 'string')
+    if (address === null || typeof address === 'string') {
       throw new Error('proxy not listening');
+    }
     return address.port;
   }
 
@@ -110,9 +116,13 @@ export class CommitFaultProxy {
       server.destroy();
     };
     client.on('data', (chunk) => {
-      if (dead) return;
+      if (dead) {
+        return;
+      }
       for (const frame of fromClient.push(chunk)) {
-        if (dead) return;
+        if (dead) {
+          return;
+        }
         if (authenticated && this.#armed !== undefined) {
           if (
             frame.type === 'P' &&
@@ -141,9 +151,13 @@ export class CommitFaultProxy {
       }
     });
     server.on('data', (chunk) => {
-      if (dead) return;
+      if (dead) {
+        return;
+      }
       for (const frame of fromServer.push(chunk)) {
-        if (frame.type === 'Z') authenticated = true;
+        if (frame.type === 'Z') {
+          authenticated = true;
+        }
         if (
           cutAfterComplete &&
           frame.type === 'C' &&
@@ -163,7 +177,9 @@ export class CommitFaultProxy {
   }
 
   async close(): Promise<void> {
-    for (const socket of this.#sockets) socket.destroy();
+    for (const socket of this.#sockets) {
+      socket.destroy();
+    }
     await new Promise((done) => this.#server.close(done));
   }
 }

@@ -7,7 +7,10 @@ import {
   parseAdoptionScope,
 } from '../../src/publication/writer-references.js';
 import { MAX_AT_HAND } from '../../src/db/tables/index.js';
-import { ascendingDigests, draftBelongsTo } from '../../src/workspace/drafts/settle.js';
+import {
+  ascendingDigests,
+  draftBelongsTo,
+} from '../../src/workspace/drafts/settle.js';
 import {
   editionChanges,
   nextPassageOrdinal,
@@ -226,7 +229,10 @@ test('no export path and no clearance input', () => {
   // Only exported names are judged: a module path may say `publication`. `export *` would hide names.
   const others = index.replace(authorized, '');
   assert.doesNotMatch(others, /export \*/);
-  assert.doesNotMatch(others.replace(/from '[^']+'/g, ''), /publication|publish/i);
+  assert.doesNotMatch(
+    others.replace(/from '[^']+'/g, ''),
+    /publication|publish/i,
+  );
   const code = (path: string) =>
     readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
   for (const f of ['commit', 'prepared-opening', 'prepare', 'submit-preflight'])
@@ -256,7 +262,9 @@ test('./commands exposes composers; no host entry exposes a publication body', a
   const commands = Object.keys(await import('@offscreen/story-play/commands'));
   for (const name of ['launchStory', 'admitRetry', 'readLaunchStatus'])
     assert.ok(commands.includes(name), name);
-  const execution = Object.keys(await import('@offscreen/story-play/execution'));
+  const execution = Object.keys(
+    await import('@offscreen/story-play/execution'),
+  );
   for (const name of [...commands, ...execution])
     assert.doesNotMatch(name, /publish|commitPublication|InTransaction/i);
 });

@@ -13,14 +13,18 @@ export type TransportBounds = {
   /** Response header names, in order of preference, that may carry the provider generation id. */
   readonly effectIdHeaders: readonly string[];
 };
-export type LiveTransportConfig = TransportBounds & { readonly kind: 'live'; readonly apiKey: string };
+export type LiveTransportConfig = TransportBounds & {
+  readonly kind: 'live';
+  readonly apiKey: string;
+};
 export type ScriptedTransportConfig = TransportBounds & {
   readonly kind: 'scripted';
   readonly script: WireScript;
 };
 export type TransportConfig = LiveTransportConfig | ScriptedTransportConfig;
 
-export type TransportRefusal = 'url' | 'method' | 'request-size' | 'permit' | 'redirect' | 'response-size';
+export type TransportRefusal =
+  'url' | 'method' | 'request-size' | 'permit' | 'redirect' | 'response-size';
 export class TransportRefused extends Error {
   constructor(readonly reason: TransportRefusal) {
     super(`transport refused: ${reason}`);
@@ -51,7 +55,8 @@ export interface Transport {
   providerSettings(): { readonly baseURL: string; readonly apiKey: string };
 }
 
-const isBound = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
+const isBound = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
 function validate(config: TransportBounds): void {
   if (
@@ -59,20 +64,33 @@ function validate(config: TransportBounds): void {
     !isBound(config.maxResponseBytes) ||
     config.endpointPath !== '/chat/completions' ||
     !Array.isArray(config.effectIdHeaders)
-  )
+  ) {
     throw new TypeError('invalid transport config');
+  }
   const url = new URL(config.baseURL);
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new TypeError('invalid transport baseURL');
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new TypeError('invalid transport baseURL');
+  }
 }
 
-export async function createTransport(config: TransportConfig): Promise<Transport> {
+export async function createTransport(
+  config: TransportConfig,
+): Promise<Transport> {
   const kind = (config as { kind?: unknown }).kind;
-  if (kind !== 'live' && kind !== 'scripted') throw new TypeError('unknown transport kind');
+  if (kind !== 'live' && kind !== 'scripted') {
+    throw new TypeError('unknown transport kind');
+  }
   validate(config);
   const expectedUrl = config.baseURL.replace(/\/+$/, '') + config.endpointPath;
-  const effectHeaders = config.effectIdHeaders.map((name) => name.toLowerCase());
+  const effectHeaders = config.effectIdHeaders.map((name) =>
+    name.toLowerCase(),
+  );
 
-  let send: (wire: Uint8Array, request: Request, signal: AbortSignal) => Promise<Response>;
+  let send: (
+    wire: Uint8Array,
+    request: Request,
+    signal: AbortSignal,
+  ) => Promise<Response>;
   let apiKey: string;
   if (config.kind === 'scripted') {
     const { createScriptedSender } = await import('./transport-scripted.js');
@@ -96,15 +114,23 @@ export async function createTransport(config: TransportConfig): Promise<Transpor
     fetchFor(ctx) {
       return async (input, init) => {
         const request = new Request(input as string | URL | Request, init);
-        if (request.url !== expectedUrl) throw new TransportRefused('url');
-        if (request.method !== 'POST') throw new TransportRefused('method');
+        if (request.url !== expectedUrl) {
+          throw new TransportRefused('url');
+        }
+        if (request.method !== 'POST') {
+          throw new TransportRefused('method');
+        }
         const wire = new Uint8Array(await request.arrayBuffer());
-        if (wire.byteLength > config.maxRequestBytes) throw new TransportRefused('request-size');
+        if (wire.byteLength > config.maxRequestBytes) {
+          throw new TransportRefused('request-size');
+        }
         if (ctx.capture !== undefined) {
           ctx.capture.bytes = wire;
           throw new WireCaptured();
         }
-        if (ctx.consume(wire) !== true) throw new TransportRefused('permit');
+        if (ctx.consume(wire) !== true) {
+          throw new TransportRefused('permit');
+        }
         const signal = AbortSignal.any([ctx.signal, request.signal]);
         const response = await send(wire, request, signal);
         if (response.status >= 300 && response.status < 400) {
@@ -123,13 +149,17 @@ export async function createTransport(config: TransportConfig): Promise<Transpor
           const effectId = id;
           queueMicrotask(() => {
             try {
-              void Promise.resolve(ctx.onEffectId(effectId)).catch(() => undefined);
+              void Promise.resolve(ctx.onEffectId(effectId)).catch(
+                () => undefined,
+              );
             } catch {
               // an effect-id port failure never reaches the consumer
             }
           });
         }
-        if (response.body === null) return response;
+        if (response.body === null) {
+          return response;
+        }
         let received = 0;
         const bounded = response.body.pipeThrough(
           new TransformStream<Uint8Array, Uint8Array>({

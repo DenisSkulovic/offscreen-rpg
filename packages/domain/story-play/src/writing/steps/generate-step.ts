@@ -320,8 +320,7 @@ export async function generateStep(
   let effectId: string | undefined;
   let effectWrite: Promise<unknown> | undefined;
   let identityConflict:
-    | { readonly first: string; readonly second: string }
-    | undefined;
+    { readonly first: string; readonly second: string } | undefined;
   let liveReceiptBuilder: LiveExchangeReceiptBuilder | undefined;
   /** Replaces the lane's answer where custody knows better. */
   let override: StepObservation | undefined;
@@ -347,7 +346,8 @@ export async function generateStep(
       ? {}
       : { liveReceipt: liveReceiptBuilder.build() }),
   });
-  const ensureLiveReceiptBuilder = (): LiveExchangeReceiptBuilder | undefined => {
+  const ensureLiveReceiptBuilder = ():
+    LiveExchangeReceiptBuilder | undefined => {
     if (purposePolicy.transport !== 'live' || binding === undefined) {
       return undefined;
     }
@@ -546,10 +546,8 @@ export async function generateStep(
           seen.cost.state === 'known' ? seen.cost.value : null;
         let evidence: StepEvidence = {
           providerEffectId: effectId ?? null,
-          amountLexeme:
-            identityConflict !== undefined ? null : streamAmount,
-          measurements:
-            identityConflict !== undefined ? [] : measured(native),
+          amountLexeme: identityConflict !== undefined ? null : streamAmount,
+          measurements: identityConflict !== undefined ? [] : measured(native),
         };
         if (purposePolicy.transport === 'live') {
           const builder = ensureLiveReceiptBuilder();

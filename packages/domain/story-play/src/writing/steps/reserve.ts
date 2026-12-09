@@ -18,7 +18,10 @@ import { usageOperation } from '@offscreen/usage/db';
 import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
 import { createFence, type FenceIdentity } from '../attempts/fence.js';
-import type { STEP_STATUSES, UNRESERVED_STEP_REASONS } from '../../db/tables/index.js';
+import type {
+  STEP_STATUSES,
+  UNRESERVED_STEP_REASONS,
+} from '../../db/tables/index.js';
 import {
   storyPlayTrustedContext,
   type StoryPlayAuthorityDeps,

@@ -52,9 +52,14 @@ export function extractLines(
     const text = lines[i] as string;
     regex.lastIndex = 0;
     const found = regex.exec(text);
-    if (!found) continue;
+    if (!found) {
+      continue;
+    }
     if (matches.length >= limit) {
-      return { matches, truncatedBy: total <= perFile ? 'maxTotalMatches' : 'maxCountPerFile' };
+      return {
+        matches,
+        truncatedBy: total <= perFile ? 'maxTotalMatches' : 'maxCountPerFile',
+      };
     }
     const match: GrepLineMatch = { line: i + 1, column: found.index, text };
     if (context > 0) {

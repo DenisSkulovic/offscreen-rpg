@@ -7,6 +7,7 @@ import {
   type StartAdmittedDeps,
 } from '@offscreen/story-play/execution';
 import { inspectionLaunchDeps } from '@offscreen/story-play/inspection';
+import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { DATABASE, LOGGER } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import {
@@ -71,7 +72,11 @@ export class CommandDependencies {
         ttlSeconds: quoteTtlSeconds,
       },
       /** The admission is committed: `startAdmitted` never rejects. */
-      start: (receipt) => startAdmitted(receipt, startDeps),
+      // Returning says the start was asked for, not that a Workflow is running.
+      start: (receipt) =>
+        traceOperation('story.request_attempt_start', () =>
+          startAdmitted(receipt, startDeps),
+        ),
     };
   }
 }

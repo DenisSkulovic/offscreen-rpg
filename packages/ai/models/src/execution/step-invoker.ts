@@ -80,7 +80,7 @@ export interface StepInvoker {
 
 /** The specimen classification: an object failure keeps its usage; a retryable API failure is transient. */
 export function nativeFailure(error: unknown): StepResultMapped {
-  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined)
+  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined) {
     return {
       kind: 'error',
       transient: false,
@@ -89,6 +89,7 @@ export function nativeFailure(error: unknown): StepResultMapped {
       cost: { state: 'absent' },
       cleanup: 'confirmed',
     };
+  }
   return {
     kind: 'error',
     transient: APICallError.isInstance(error) && error.isRetryable,
@@ -183,18 +184,25 @@ async function runStep(
     guard.stop('stopped');
     cancelled ??= reader.cancel().catch(() => undefined);
   };
-  if (request.abortSignal.aborted) stop();
-  else request.abortSignal.addEventListener('abort', stop, { once: true });
+  if (request.abortSignal.aborted) {
+    stop();
+  } else {
+    request.abortSignal.addEventListener('abort', stop, { once: true });
+  }
 
   let streamError: unknown;
   try {
     for (;;) {
       const next = await reader.read();
-      if (next.done) break;
+      if (next.done) {
+        break;
+      }
       const part = next.value;
-      if (part.type === 'text-delta')
+      if (part.type === 'text-delta') {
         ctx.preview?.offer(part.text, utf8.encode(part.text).byteLength);
-      else if (part.type === 'error') streamError ??= part.error;
+      } else if (part.type === 'error') {
+        streamError ??= part.error;
+      }
     }
   } catch (error) {
     streamError ??= error;
@@ -218,8 +226,9 @@ async function runStep(
   }
 
   const failure = streamError ?? errors[0];
-  if (failure !== undefined || step === undefined)
+  if (failure !== undefined || step === undefined) {
     return { ...nativeFailure(failure), cleanup };
+  }
   try {
     const object =
       request.output !== undefined && step.finishReason === 'stop'
@@ -327,12 +336,17 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
         });
         const reader = result.fullStream.getReader();
         try {
-          for (;;) if ((await reader.read()).done) break;
+          for (;;) {
+            if ((await reader.read()).done) {
+              break;
+            }
+          }
         } catch (error) {
           errors.push(error);
         }
-        if (capture.bytes === undefined)
+        if (capture.bytes === undefined) {
           throw errors[0] ?? new Error('wire not captured');
+        }
         const bytes = capture.bytes;
         return {
           bytes,

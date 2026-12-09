@@ -58,7 +58,9 @@ test.describe('on a spec-owned stack', () => {
     const { page, close } = await player(browser, fault, egress);
     let receipt = '';
     await page.route('**/api/stories/launches/*', async (route) => {
-      if (route.request().method() !== 'PUT') return route.fallback();
+      if (route.request().method() !== 'PUT') {
+        return route.fallback();
+      }
       const response = await route.fetch();
       receipt = await response.text();
       await fault.stack.kill('api', 'SIGKILL');

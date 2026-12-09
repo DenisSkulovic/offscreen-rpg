@@ -98,13 +98,14 @@ before(async () => {
     platformLifetime: '500000000',
     accountLifetime: '1000000',
   });
-  for (const story of ['story-a', 'story-b', 'story-old', 'story-capped'])
+  for (const story of ['story-a', 'story-b', 'story-old', 'story-capped']) {
     await withClient(p.urlOf(FX_OWNER), (c) =>
       c.query(`INSERT INTO ${AUTH}.resource_root VALUES ($1, $2, true, 1, 0)`, [
         story,
         w.beneficiaryUserId,
       ]),
     );
+  }
 });
 
 after(async () => {

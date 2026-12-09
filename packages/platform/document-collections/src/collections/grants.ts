@@ -57,7 +57,9 @@ export async function setGrantRole(
   input: unknown,
 ): Promise<GrantResult> {
   const parsed = setGrantRoleSchema.safeParse(input);
-  if (!parsed.success) return invalidInput(parsed.error);
+  if (!parsed.success) {
+    return invalidInput(parsed.error);
+  }
   const { collectionId, operationId, userId, role } = parsed.data;
   const digest = canonicalDigest('set-grant-role', actor, {
     collectionId,
@@ -73,15 +75,18 @@ export async function setGrantRole(
       { collectionId, operationId, digest },
       async () => {
         const target = await readGrantRole(tx, collectionId, userId);
-        if (target === role) return { kind: 'grant-unchanged' } as const;
+        if (target === role) {
+          return { kind: 'grant-unchanged' } as const;
+        }
         if (target === undefined) {
           await tx
             .insert(collectionGrant)
             .values({ collectionId, userId, role });
           return { kind: 'grant-added' } as const;
         }
-        if (target === 'owner' && (await ownerCount(tx, collectionId)) < 2)
+        if (target === 'owner' && (await ownerCount(tx, collectionId)) < 2) {
           return { kind: 'last-owner' } as const;
+        }
         await tx
           .update(collectionGrant)
           .set({ role })
@@ -104,7 +109,9 @@ export async function revokeGrant(
   input: unknown,
 ): Promise<GrantResult> {
   const parsed = revokeGrantSchema.safeParse(input);
-  if (!parsed.success) return invalidInput(parsed.error);
+  if (!parsed.success) {
+    return invalidInput(parsed.error);
+  }
   const { collectionId, operationId, userId } = parsed.data;
   const digest = canonicalDigest('revoke-grant', actor, {
     collectionId,
@@ -119,9 +126,12 @@ export async function revokeGrant(
       { collectionId, operationId, digest },
       async () => {
         const target = await readGrantRole(tx, collectionId, userId);
-        if (target === undefined) return { kind: 'grant-unchanged' } as const;
-        if (target === 'owner' && (await ownerCount(tx, collectionId)) < 2)
+        if (target === undefined) {
+          return { kind: 'grant-unchanged' } as const;
+        }
+        if (target === 'owner' && (await ownerCount(tx, collectionId)) < 2) {
           return { kind: 'last-owner' } as const;
+        }
         await tx
           .delete(collectionGrant)
           .where(
@@ -163,25 +173,39 @@ async function runGrantWrite(
 
   // 1. Serialize all membership writers on the root; hide absence and non-membership alike.
   const root = await lockRoot(tx, collectionId);
-  if (root === undefined || root.mode !== 'ordinary') return NOT_AVAILABLE;
+  if (root === undefined || root.mode !== 'ordinary') {
+    return NOT_AVAILABLE;
+  }
   const actorRole = await readGrantRole(tx, collectionId, actor.userId);
-  if (actorRole === undefined) return NOT_AVAILABLE;
+  if (actorRole === undefined) {
+    return NOT_AVAILABLE;
+  }
 
   // 2. Replay: same digest returns the stored result, otherwise a conflict.
   const receipt = await findReceipt(tx, collectionId, operationId);
   if (receipt !== undefined) {
-    if (receipt.digest !== digest || !GRANT_KINDS.includes(receipt.resultKind))
+    if (
+      receipt.digest !== digest ||
+      !GRANT_KINDS.includes(receipt.resultKind)
+    ) {
       return OPERATION_CONFLICT;
+    }
     return { kind: receipt.resultKind as 'grant-added', replayed: true };
   }
 
   // 3. Only a current owner of an active collection changes membership.
-  if (actorRole !== 'owner') return FORBIDDEN;
-  if (root.retiredAt !== null) return RETIRED;
+  if (actorRole !== 'owner') {
+    return FORBIDDEN;
+  }
+  if (root.retiredAt !== null) {
+    return RETIRED;
+  }
 
   // 4. Apply the change (last-owner rule inside), then record the receipt.
   const outcome = await change();
-  if (outcome.kind === 'last-owner') return outcome;
+  if (outcome.kind === 'last-owner') {
+    return outcome;
+  }
   await insertReceipt(tx, {
     collectionId,
     operationId,

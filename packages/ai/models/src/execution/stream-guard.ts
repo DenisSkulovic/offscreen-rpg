@@ -142,7 +142,9 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
   const cancelSource = (
     reason: StreamGuardError,
   ): Promise<void> | undefined => {
-    if (reader === undefined) return cancellation;
+    if (reader === undefined) {
+      return cancellation;
+    }
     if (cancellation === undefined) {
       sourceCancels += 1;
       cancellation = reader.cancel(reason);
@@ -159,31 +161,46 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
 
   const addMetadata = (bytes: number): void => {
     metadataBytes += bytes;
-    if (metadataBytes > limits.metadataBytes) throw halt('metadata-limit');
+    if (metadataBytes > limits.metadataBytes) {
+      throw halt('metadata-limit');
+    }
   };
 
   /** Throws a StreamGuardError (after stopping) when the part may not reach the SDK. */
   const admit = (part: LanguageModelV4StreamPart): void => {
-    if (stopReason !== undefined) throw halt(stopReason);
-    if (!ALLOWED_PARTS.has(part.type)) throw halt('unsupported-part');
+    if (stopReason !== undefined) {
+      throw halt(stopReason);
+    }
+    if (!ALLOWED_PARTS.has(part.type)) {
+      throw halt('unsupported-part');
+    }
     events += 1;
-    if (events > limits.events) throw halt('event-limit');
+    if (events > limits.events) {
+      throw halt('event-limit');
+    }
     if (part.type === 'text-delta') {
-      if (typeof part.delta !== 'string') throw halt('unsupported-part');
-      if (textId !== undefined && part.id !== textId)
+      if (typeof part.delta !== 'string') {
         throw halt('unsupported-part');
+      }
+      if (textId !== undefined && part.id !== textId) {
+        throw halt('unsupported-part');
+      }
       textId ??= part.id;
       textUnits += part.delta.length;
-      if (textUnits > limits.textUnits) throw halt('text-limit');
+      if (textUnits > limits.textUnits) {
+        throw halt('text-limit');
+      }
       const { delta: _delta, ...rest } = part;
       addMetadata(measure(rest));
       return;
     }
     if (part.type === 'text-start' || part.type === 'text-end') {
-      if (textId !== undefined && part.id !== textId)
+      if (textId !== undefined && part.id !== textId) {
         throw halt('unsupported-part');
-      if (part.type === 'text-start' && textId !== undefined)
+      }
+      if (part.type === 'text-start' && textId !== undefined) {
         throw halt('unsupported-part');
+      }
       textId ??= part.id;
     }
     try {
@@ -198,8 +215,12 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
   const middleware: LanguageModelV4Middleware = {
     specificationVersion: 'v4',
     async wrapStream({ doStream }): Promise<LanguageModelV4StreamResult> {
-      if (doStreamCalls > 0) throw new StreamGuardError('second-invocation');
-      if (stopReason !== undefined) throw new StreamGuardError(stopReason);
+      if (doStreamCalls > 0) {
+        throw new StreamGuardError('second-invocation');
+      }
+      if (stopReason !== undefined) {
+        throw new StreamGuardError(stopReason);
+      }
       doStreamCalls += 1;
       const result = await doStream();
       reader = result.stream.getReader();
@@ -210,8 +231,9 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
         throw error;
       }
       try {
-        if (result.response?.headers !== undefined)
+        if (result.response?.headers !== undefined) {
           addMetadata(measure(result.response.headers));
+        }
       } catch (error) {
         const stopped =
           error instanceof StreamGuardError ? error : halt('unmeasurable');
@@ -260,7 +282,9 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
         return;
       }
       rawBytes += bytes;
-      if (rawBytes > limits.rawBytes) halt('raw-body-limit');
+      if (rawBytes > limits.rawBytes) {
+        halt('raw-body-limit');
+      }
     },
     stop(reason = 'stopped') {
       halt(reason);

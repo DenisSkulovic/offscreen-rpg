@@ -4,7 +4,9 @@
  * a collector outage is best-effort loss.
  */
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  if (process.env.NEXT_RUNTIME !== 'nodejs') {
+    return;
+  }
   const { startTelemetry } = await import('@offscreen/observability/startup');
   const { readTelemetryConfig } = await import('./src/server/telemetry-config');
   const config = readTelemetryConfig(process.env);

@@ -481,13 +481,18 @@ export function canonicalJson(value: unknown): string {
   ) {
     return JSON.stringify(value);
   }
-  if (typeof value === 'bigint') return JSON.stringify(value.toString());
+  if (typeof value === 'bigint') {
+    return JSON.stringify(value.toString());
+  }
   if (typeof value === 'number') {
-    if (!Number.isSafeInteger(value))
+    if (!Number.isSafeInteger(value)) {
       throw new TypeError('Non-integer number is not canonical');
+    }
     return String(value);
   }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
   if (
     typeof value === 'object' &&
     Object.getPrototypeOf(value) === Object.prototype
@@ -496,8 +501,9 @@ export function canonicalJson(value: unknown): string {
     const members = Object.entries(value as Record<string, unknown>)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, entry]) => {
-        if (entry === undefined)
+        if (entry === undefined) {
           throw new TypeError('undefined is not canonical');
+        }
         return `${JSON.stringify(key)}:${canonicalJson(entry)}`;
       });
     return `{${members.join(',')}}`;

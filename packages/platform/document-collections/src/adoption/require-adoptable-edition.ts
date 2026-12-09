@@ -40,9 +40,14 @@ export async function requireAdoptableEdition(
   { readonly kind: 'ok'; readonly pin: AdoptableEdition } | NotAvailable
 > {
   const root = await lockRoot(tx, pin.collectionId);
-  if (!isAdoptableRoot(root)) return NOT_AVAILABLE;
-  if (!hasCurrentGrant(await readGrantRole(tx, pin.collectionId, actor.userId)))
+  if (!isAdoptableRoot(root)) {
     return NOT_AVAILABLE;
+  }
+  if (
+    !hasCurrentGrant(await readGrantRole(tx, pin.collectionId, actor.userId))
+  ) {
+    return NOT_AVAILABLE;
+  }
   const [edition] = await tx
     .select({ edition: collectionEdition.edition })
     .from(collectionEdition)
@@ -52,7 +57,9 @@ export async function requireAdoptableEdition(
         eq(collectionEdition.edition, pin.edition),
       ),
     );
-  if (edition === undefined) return NOT_AVAILABLE;
+  if (edition === undefined) {
+    return NOT_AVAILABLE;
+  }
   await pinEdition(tx, pin);
   return {
     kind: 'ok',

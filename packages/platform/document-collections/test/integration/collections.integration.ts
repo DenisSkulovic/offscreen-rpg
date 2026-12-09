@@ -47,7 +47,9 @@ async function newCollection(actor = alice, title = 'Story') {
     title,
   });
   assert.equal(result.kind, 'created');
-  if (result.kind !== 'created') throw new Error('unreachable');
+  if (result.kind !== 'created') {
+    throw new Error('unreachable');
+  }
   return result.collectionId;
 }
 
@@ -75,7 +77,9 @@ async function batch(
 
 function committed(result: EditResult) {
   assert.equal(result.kind, 'committed', JSON.stringify(result));
-  if (result.kind !== 'committed') throw new Error('unreachable');
+  if (result.kind !== 'committed') {
+    throw new Error('unreachable');
+  }
   return result;
 }
 
@@ -611,8 +615,9 @@ test('Q1 the runtime role cannot rewrite immutable rows', async () => {
     sql`delete from collection_document_version`,
     sql`delete from document_collection`,
   ];
-  for (const statement of denied)
+  for (const statement of denied) {
     assert.equal(await sqlCode(() => db.execute(statement)), '42501');
+  }
   // Closing an interval (to_edition only) stays lawful and is already exercised by edits.
   assert.equal(
     await sqlCode(() =>
@@ -829,7 +834,9 @@ test('R01 a locking authorize runs inside the provider; a concurrent revoke wait
       const rows = await tx.execute(
         sql`select 1 from collection_grant where collection_id = ${id} and user_id = 'bob' for share`,
       );
-      if (rows.rows.length === 0) throw new Error('revoked');
+      if (rows.rows.length === 0) {
+        throw new Error('revoked');
+      }
     },
   });
   await assert.rejects(lockingRefusal.readdir('/'), /revoked/);

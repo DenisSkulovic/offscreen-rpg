@@ -1,4 +1,3 @@
-/* global process, console, setTimeout, Buffer */
 // node run.mjs <variant>   Telemetry setup mirrors packages/foundation/observability startTelemetry.
 import { register } from 'node:module';
 import { randomUUID } from 'node:crypto';

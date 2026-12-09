@@ -18,7 +18,9 @@ export interface FaultStack {
 
 export async function startFaultStack(): Promise<FaultStack> {
   const adminUrl = process.env[FAULT_DATABASE];
-  if (!adminUrl) throw new Error(`NOT RUN: unset ${FAULT_DATABASE}`);
+  if (!adminUrl) {
+    throw new Error(`NOT RUN: unset ${FAULT_DATABASE}`);
+  }
   const pre = checkPreconditions(
     { ...process.env, DB_TEST_ADMIN_URL: adminUrl },
     REPO_ROOT,
@@ -51,9 +53,13 @@ export async function startFaultStack(): Promise<FaultStack> {
   const stopRedis = async () => {
     const closing = server;
     server = undefined;
-    if (!closing) return;
+    if (!closing) {
+      return;
+    }
     const closed = new Promise<void>((done) => closing.close(() => done()));
-    for (const socket of sockets) socket.destroy();
+    for (const socket of sockets) {
+      socket.destroy();
+    }
     await closed;
   };
 

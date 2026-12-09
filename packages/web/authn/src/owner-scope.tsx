@@ -19,7 +19,9 @@ import { Button } from '@offscreen/design-system';
  * the session is gone (401) or it is no longer the one this scope was rendered for.
  */
 function isOwnerRefusal(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const { status, code } = error as { status?: unknown; code?: unknown };
   return status === 401 || (status === 409 && code === 'web_owner_changed');
 }
@@ -36,7 +38,9 @@ const reloadDocument = () => window.location.reload();
 function createOwnerScope(ownerTag: string, show: (reason: Fence) => void) {
   const controller = new AbortController();
   const fence = (reason: Fence) => {
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted) {
+      return;
+    }
     controller.abort();
     void client.cancelQueries();
     client.clear();
@@ -44,10 +48,14 @@ function createOwnerScope(ownerTag: string, show: (reason: Fence) => void) {
     show(reason);
     // A changed session reloads once; the new document carries one identity throughout.
     // A refusal waits for the player, so a server that keeps refusing cannot loop.
-    if (reason === 'changed') reloadDocument();
+    if (reason === 'changed') {
+      reloadDocument();
+    }
   };
   const onError = (error: unknown) => {
-    if (isOwnerRefusal(error)) fence('refused');
+    if (isOwnerRefusal(error)) {
+      fence('refused');
+    }
   };
   const client = new QueryClient({
     queryCache: new QueryCache({ onError }),
@@ -104,10 +112,14 @@ export function OwnerScope({ ownerTag, children }: OwnerScopeProps) {
  */
 export function PageIdentity({ ownerTag, children }: OwnerScopeProps) {
   const scope = use(ScopeContext);
-  if (!scope) throw new Error('PageIdentity requires OwnerScope');
+  if (!scope) {
+    throw new Error('PageIdentity requires OwnerScope');
+  }
   const matches = scope.ownerTag === ownerTag;
   useLayoutEffect(() => {
-    if (!matches) scope.fence('changed');
+    if (!matches) {
+      scope.fence('changed');
+    }
   }, [matches, scope]);
   return matches ? children : null;
 }

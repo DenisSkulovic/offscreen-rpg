@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 const originField = z.string().refine((value) => {
-  if (!URL.canParse(value)) return false;
+  if (!URL.canParse(value)) {
+    return false;
+  }
   const url = new URL(value);
   return (
     value === url.origin &&

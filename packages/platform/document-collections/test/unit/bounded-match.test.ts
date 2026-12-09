@@ -156,7 +156,9 @@ test('scanPages keeps collected matches and reports the incomplete shape: deadli
         pageSize: 10,
         matcher: async (text, bounds) => {
           calls += 1;
-          if (calls === 1) return matcher.matchBody(text, bounds);
+          if (calls === 1) {
+            return matcher.matchBody(text, bounds);
+          }
           const { BoundedMatchStopped } =
             await import('../../src/search/bounded-match.js');
           throw new BoundedMatchStopped(stop);

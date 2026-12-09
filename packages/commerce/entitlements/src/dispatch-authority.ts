@@ -176,8 +176,12 @@ export function capturedUsagePolicySnapshotIsNotDispatchEntitlement(): false {
 export function assessPlatformPolicyAvailability(
   platform: StorytellerCurrentPlatformPolicyRow | null,
 ): IndependentAuthorityDenialReason | 'available' {
-  if (!platform) return 'platform_missing';
-  if (!platform.enabled) return 'platform_disabled';
+  if (!platform) {
+    return 'platform_missing';
+  }
+  if (!platform.enabled) {
+    return 'platform_disabled';
+  }
   return 'available';
 }
 
@@ -185,9 +189,15 @@ export function assessOwnerGrantAvailability(
   grant: StorytellerCurrentOwnerGrantRow | null,
   now: Date = new Date(),
 ): IndependentAuthorityDenialReason | 'available' {
-  if (!grant) return 'grant_missing';
-  if (!grant.enabled) return 'grant_disabled';
-  if (grant.revokedAt !== null) return 'grant_revoked';
+  if (!grant) {
+    return 'grant_missing';
+  }
+  if (!grant.enabled) {
+    return 'grant_disabled';
+  }
+  if (grant.revokedAt !== null) {
+    return 'grant_revoked';
+  }
   if (!grant.noExpiry && grant.expiresAt !== null) {
     if (new Date(grant.expiresAt).getTime() <= now.getTime()) {
       return 'grant_expired';

@@ -33,7 +33,9 @@ export async function loadAdminEntry({
       schema: adminMeSchema,
       problemSchema: adminProblemSchema,
     });
-    if (!me.actions.includes('control.enter')) return { status: 'denied' };
+    if (!me.actions.includes('control.enter')) {
+      return { status: 'denied' };
+    }
     return { status: 'admitted', me };
   } catch (error) {
     // 404 is the answer of a host that has no Admin routes at all.

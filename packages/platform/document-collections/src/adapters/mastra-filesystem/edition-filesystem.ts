@@ -23,11 +23,7 @@ import { readTexts } from '../../content/content.js';
 import { pathViolation } from '../../documents/path.js';
 import { editionExists, liveAt, type EditionRef } from '../../editions/read.js';
 import { retryOnSerializationFailure } from '../../operations.js';
-import {
-  GrepIncompleteError,
-  grepEdition,
-  type GrepLimits,
-} from './grep.js';
+import { GrepIncompleteError, grepEdition, type GrepLimits } from './grep.js';
 
 export interface EditionFilesystemOptions {
   readonly db: Db;
@@ -81,7 +77,9 @@ export function editionFilesystem(
       db.transaction(
         async (tx) => {
           await authorize(tx);
-          if (!(await editionExists(tx, ref))) throw new FileNotFoundError('/');
+          if (!(await editionExists(tx, ref))) {
+            throw new FileNotFoundError('/');
+          }
           return read(tx);
         },
         { isolationLevel: 'repeatable read' },
@@ -107,7 +105,10 @@ export function editionFilesystem(
       .innerJoin(
         collectionContent,
         and(
-          eq(collectionContent.collectionId, collectionDocumentVersion.collectionId),
+          eq(
+            collectionContent.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
           eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
         ),
       )
@@ -134,7 +135,9 @@ export function editionFilesystem(
 
   /** A directory exists when any document of the edition lies under it; the root always does. */
   const isDirectory = async (tx: Tx, logical: string): Promise<boolean> => {
-    if (logical === '') return true;
+    if (logical === '') {
+      return true;
+    }
     const rows = await tx
       .select({ path: collectionDocumentVersion.path })
       .from(collectionDocumentVersion)
@@ -160,7 +163,10 @@ export function editionFilesystem(
       .innerJoin(
         collectionContent,
         and(
-          eq(collectionContent.collectionId, collectionDocumentVersion.collectionId),
+          eq(
+            collectionContent.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
           eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
         ),
       )
@@ -199,16 +205,22 @@ export function editionFilesystem(
     async readFile(path: string): Promise<string> {
       const logical = toLogicalPath(path);
       const read = await inReadTransaction(async (tx) => {
-        if (logical === undefined) throw new FileNotFoundError(path);
+        if (logical === undefined) {
+          throw new FileNotFoundError(path);
+        }
         const file = logical === '' ? undefined : await findFile(tx, logical);
         if (file !== undefined) {
-          const text = (await readTexts(tx, ref.collectionId, [file.digest])).get(
-            file.digest,
-          );
-          if (text === undefined) throw new Error('document text is missing');
+          const text = (
+            await readTexts(tx, ref.collectionId, [file.digest])
+          ).get(file.digest);
+          if (text === undefined) {
+            throw new Error('document text is missing');
+          }
           return { documentId: file.documentId, path: logical, text };
         }
-        if (await isDirectory(tx, logical)) throw new IsDirectoryError(path);
+        if (await isDirectory(tx, logical)) {
+          throw new IsDirectoryError(path);
+        }
         throw new FileNotFoundError(path);
       });
       options.onRead?.({ documentId: read.documentId, path: read.path });
@@ -218,9 +230,12 @@ export function editionFilesystem(
     async exists(path: string): Promise<boolean> {
       const logical = toLogicalPath(path);
       return inReadTransaction(async (tx) => {
-        if (logical === undefined) return false;
-        if (logical !== '' && (await findFile(tx, logical)) !== undefined)
+        if (logical === undefined) {
+          return false;
+        }
+        if (logical !== '' && (await findFile(tx, logical)) !== undefined) {
           return true;
+        }
         return isDirectory(tx, logical);
       });
     },
@@ -228,7 +243,9 @@ export function editionFilesystem(
     async stat(path: string): Promise<FileStat> {
       const logical = toLogicalPath(path);
       return inReadTransaction(async (tx) => {
-        if (logical === undefined) throw new FileNotFoundError(path);
+        if (logical === undefined) {
+          throw new FileNotFoundError(path);
+        }
         const file = logical === '' ? undefined : await findFile(tx, logical);
         if (file !== undefined) {
           const modifiedAt = new Date(file.modifiedAt);
@@ -241,8 +258,9 @@ export function editionFilesystem(
             modifiedAt,
           };
         }
-        if (!(await isDirectory(tx, logical)))
+        if (!(await isDirectory(tx, logical))) {
           throw new FileNotFoundError(path);
+        }
         const [head] = await tx
           .select({ createdAt: collectionEdition.createdAt })
           .from(collectionEdition)
@@ -270,12 +288,16 @@ export function editionFilesystem(
     ): Promise<FileEntry[]> {
       const logical = toLogicalPath(path);
       return inReadTransaction(async (tx) => {
-        if (logical === undefined) throw new DirectoryNotFoundError(path);
-        if (logical !== '' && (await findFile(tx, logical)) !== undefined)
-          throw new NotDirectoryError(path);
-        const rows = await listUnder(tx, logical);
-        if (logical !== '' && rows.length === 0)
+        if (logical === undefined) {
           throw new DirectoryNotFoundError(path);
+        }
+        if (logical !== '' && (await findFile(tx, logical)) !== undefined) {
+          throw new NotDirectoryError(path);
+        }
+        const rows = await listUnder(tx, logical);
+        if (logical !== '' && rows.length === 0) {
+          throw new DirectoryNotFoundError(path);
+        }
         return entriesOf(rows, logical, listOptions);
       });
     },
@@ -285,10 +307,14 @@ export function editionFilesystem(
      * relative to the search root, as Mastra's tool joins them back onto it; a file root
      * yields its basename.
      */
-    async grep(grepOptions: FilesystemGrepOptions): Promise<FilesystemGrepResult[]> {
+    async grep(
+      grepOptions: FilesystemGrepOptions,
+    ): Promise<FilesystemGrepResult[]> {
       const logical = toLogicalPath(grepOptions.path);
       return inReadTransaction(async (tx) => {
-        if (logical === undefined) return [];
+        if (logical === undefined) {
+          return [];
+        }
         const { results, incomplete } = await grepEdition(tx, ref, {
           pattern: grepOptions.pattern,
           path: logical,
@@ -298,8 +324,9 @@ export function editionFilesystem(
           contextLines: grepOptions.contextLines,
           limits: grepLimits,
         });
-        if (incomplete !== undefined)
+        if (incomplete !== undefined) {
           throw new GrepIncompleteError(incomplete, grepOptions.path);
+        }
         return results.map(({ path, matches }) => ({ path, matches }));
       });
     },
@@ -321,7 +348,9 @@ export function editionFilesystem(
  */
 export function toLogicalPath(path: string): string | undefined {
   const trimmed = path.replace(/^\/+/, '').replace(/\/+$/, '');
-  if (trimmed === '' || trimmed === '.') return '';
+  if (trimmed === '' || trimmed === '.') {
+    return '';
+  }
   return pathViolation(trimmed) === undefined ? trimmed : undefined;
 }
 
@@ -354,8 +383,9 @@ function entriesOf(
         if (
           extensions !== undefined &&
           !extensions.some((ext) => relative.endsWith(ext))
-        )
+        ) {
           continue;
+        }
         entries.set(relative, {
           name: recursive ? relative : (segments[depth - 1] ?? relative),
           type: 'file',

@@ -45,8 +45,9 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
       const skills = [];
       for (const entry of manifest.skills) {
         const prepared = await api.prepareSkill(source, entry.name);
-        if (prepared.status !== 'prepared')
+        if (prepared.status !== 'prepared') {
           throw new Error(`skill ${entry.name}: ${prepared.status}`);
+        }
         skills.push(prepared.skill);
       }
       const result = await api.publishBuiltinProfile(
@@ -54,8 +55,9 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
         { operator: 'e2e', sourceRef: null },
         { manifest, body, skills },
       );
-      if (result.status !== 'published')
+      if (result.status !== 'published') {
         throw new Error(`builtin ${key}: ${result.status}`);
+      }
     }
   } finally {
     await database.close();

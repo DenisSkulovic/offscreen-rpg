@@ -141,11 +141,12 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
         [id],
       );
       const last = id === A ? 3 : 1;
-      for (let edition = 0; edition <= last; edition += 1)
+      for (let edition = 0; edition <= last; edition += 1) {
         await seed.query(
           `insert into collection_edition (collection_id, edition, title, operation_id) values ($1, $2, $3, $4)`,
           [id, edition, name, edition === 0 ? null : randomUUID()],
         );
+      }
     }
     for (const [id, collectionId] of [
       [docs.a1, A],
@@ -153,11 +154,12 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
       [docs.a3, A],
       [docs.a4, A],
       [docs.c1, C],
-    ] as const)
+    ] as const) {
       await seed.query(
         `insert into collection_document (id, collection_id) values ($1, $2)`,
         [id, collectionId],
       );
+    }
     for (const text of Object.values(bodies)) {
       await seed.query(
         `insert into document_body (sha256, text, utf8_bytes) values ($1, $2, $3)`,
@@ -226,7 +228,7 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
       ),
       2,
     );
-    for (const id of [A, C])
+    for (const id of [A, C]) {
       assert.equal(
         await count(
           sql`select count(*) n from collection_content where collection_id = ${id} and digest = ${sha(bodies.bs)}`,
@@ -234,6 +236,7 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
         1,
         'the shared body exists once per collection',
       );
+    }
     assert.deepEqual(
       await rowsOf(
         sql`select to_regclass('document_body') as a, to_regclass('document_search_chunk') as b`,
@@ -419,7 +422,9 @@ async function saturateCodec(): Promise<() => Promise<void>> {
       try {
         await encodeFull(payload);
       } catch (error) {
-        if (!(error instanceof CodecBusyError)) throw error;
+        if (!(error instanceof CodecBusyError)) {
+          throw error;
+        }
         refused += 1;
         await new Promise((resolve) => setImmediate(resolve));
       }
@@ -546,7 +551,9 @@ test('IDX an edition over 64 MiB of unindexed text is pinned on-demand, indexes 
     created.map((c, i) => update(c.versionId, c.documentId, `tiny ${i + 1}`)),
   );
   const before = await indexedDigests(id);
-  for (const body of bodies) assert.equal(before.has(digestOf(body)), false);
+  for (const body of bodies) {
+    assert.equal(before.has(digestOf(body)), false);
+  }
 
   const adopted = await adopt(id, 9);
   assert.equal(adopted.kind, 'ok');
@@ -621,7 +628,9 @@ test('RETRY a grant revoked between the snapshot and the grant FOR SHARE fails 4
       const { rows } = await tx.execute(
         sql`select 1 from collection_grant where collection_id = ${id} and user_id = 'bob' for share`,
       );
-      if (rows.length === 0) throw new Refused('not available');
+      if (rows.length === 0) {
+        throw new Refused('not available');
+      }
     } catch (error) {
       attempts[attempt] = (
         (error as { cause?: { code?: string } }).cause ??
@@ -690,7 +699,9 @@ test('CONSIST a concurrent edit that commits and prunes does not change the old 
     { pattern: 'oldmatch', path: '', caseSensitive: true, pageSize: 2 },
     authorizeThenWait,
   );
-  while (entered < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+  while (entered < 2) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
 
   const next = await commit(
     db,
@@ -701,8 +712,9 @@ test('CONSIST a concurrent edit that commits and prunes does not change the old 
   );
   assert.equal(next.edition, head + 1);
   const live = await indexedDigests(id);
-  for (const digest of oldDigests)
+  for (const digest of oldDigests) {
     assert.equal(live.has(digest), false, 'the old head text was pruned');
+  }
   release();
 
   const [rankedResult, grepResult] = await Promise.all([ranked, grep]);

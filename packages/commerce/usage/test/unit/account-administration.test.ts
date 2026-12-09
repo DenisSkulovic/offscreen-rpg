@@ -79,16 +79,21 @@ interface Statement {
 function scripted(world: World) {
   const sent: Statement[] = [];
   const answer = (text: string, params: unknown[]): unknown[] => {
-    if (/clock_timestamp/.test(text)) return [{ now: NOW }];
+    if (/clock_timestamp/.test(text)) {
+      return [{ now: NOW }];
+    }
     if (/::timestamptz > /.test(text)) {
       const [later, earlier] = params as string[];
       return [{ ok: Date.parse(later!) > Date.parse(earlier!) }];
     }
-    if (/to_char/.test(text)) return [{ iso: NOW }];
-    if (/^select .* from "usage_account"/.test(text))
+    if (/to_char/.test(text)) {
+      return [{ iso: NOW }];
+    }
+    if (/^select .* from "usage_account"/.test(text)) {
       return world.accounts.map((id) => [id, false, '4']);
+    }
     // The generic operator path reads the whole lane row; Admin reads five columns.
-    if (/^select .*"issuer".* from "usage_lane"/.test(text))
+    if (/^select .*"issuer".* from "usage_lane"/.test(text)) {
       return world.lanes.map((id) => [
         id,
         'issuer',
@@ -100,22 +105,30 @@ function scripted(world: World) {
         [],
         NOW,
       ]);
-    if (/^select .* from "usage_lane"/.test(text))
+    }
+    if (/^select .* from "usage_lane"/.test(text)) {
       return world.lanes.map((id) => [id, 'live', 'disabled', '3', '1']);
+    }
     if (/^select .* from "usage_policy_revision"/.test(text)) {
       const [kind, key] = params as string[];
       const rules = kind === 'account' ? world.rules : world.platformRules;
-      if (rules === undefined) return [];
+      if (rules === undefined) {
+        return [];
+      }
       const digest =
         world.digest ??
         policyDigest(kind as 'account' | 'platform', key!, 2n, rules);
       return [['2', rules, digest]];
     }
-    if (/^select .* from "usage_admin_action"/.test(text))
+    if (/^select .* from "usage_admin_action"/.test(text)) {
       return world.receipt === undefined ? [] : [world.receipt];
-    if (/max\(b\.hold_lane_revision\)/.test(text))
+    }
+    if (/max\(b\.hold_lane_revision\)/.test(text)) {
       return [{ unresolved: false, unacked: true, max_hold: '2' }];
-    if (/as held/.test(text)) return [{ settled: '30', held: '600' }];
+    }
+    if (/as held/.test(text)) {
+      return [{ settled: '30', held: '600' }];
+    }
     return [];
   };
   const client = {
@@ -219,13 +232,19 @@ test('the SELECT grants are exactly the columns the two operations read', async 
   const use = (table: string, column: string) =>
     used.set(table, (used.get(table) ?? new Set()).add(column));
   for (const { text } of [...read.sent, ...write.sent]) {
-    if (/^\s*insert/.test(text)) continue;
+    if (/^\s*insert/.test(text)) {
+      continue;
+    }
     const builder = /^select (.*?) from "(usage_\w+)"/.exec(text);
-    for (const column of builder?.[1]!.matchAll(/"(\w+)"/g) ?? [])
+    for (const column of builder?.[1]!.matchAll(/"(\w+)"/g) ?? []) {
       use(builder![2]!, column[1]!);
-    for (const m of text.matchAll(/"(usage_\w+)"\."(\w+)"/g)) use(m[1]!, m[2]!);
-    for (const m of text.matchAll(/\b([oabx])\.([a-z_]{2,})\b/g))
+    }
+    for (const m of text.matchAll(/"(usage_\w+)"\."(\w+)"/g)) {
+      use(m[1]!, m[2]!);
+    }
+    for (const m of text.matchAll(/\b([oabx])\.([a-z_]{2,})\b/g)) {
       use(aliases[m[1]!]!, m[2]!);
+    }
     assert.doesNotMatch(text, /\bfor (share|update)\b|select \*/i);
   }
   const sorted = (map: Map<string, Iterable<string>>) =>

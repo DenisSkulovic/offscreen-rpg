@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import type { ObserveEffect } from '@offscreen/agents/composition';
 import type { Invocation } from '../tool-effects/records.js';
 import type { SealOperation } from '../compose.js';
-import { sealProposal, type SealContext } from '../../publication/submit-proposal.js';
+import {
+  sealProposal,
+  type SealContext,
+} from '../../publication/submit-proposal.js';
 
 const TOOL_VERSION = '1';
 

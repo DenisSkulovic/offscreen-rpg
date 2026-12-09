@@ -11,8 +11,12 @@ export default async function ControlAccountPage({
   const { userId } = await params;
   const { ownerTag } = await requireUser();
   const entry = await loadAdminEntry({ ...(await apiRequest()), ownerTag });
-  if (entry.status === 'denied') notFound();
-  if (entry.status === 'unavailable') return <ControlUnavailable />;
+  if (entry.status === 'denied') {
+    notFound();
+  }
+  if (entry.status === 'unavailable') {
+    return <ControlUnavailable />;
+  }
   return (
     <PageIdentity ownerTag={ownerTag}>
       <AccountDetailScreen

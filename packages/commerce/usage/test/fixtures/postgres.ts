@@ -370,18 +370,25 @@ export async function provision(
       });
     },
     async cleanup() {
-      for (const pool of pools) await pool.close().catch(() => undefined);
-      for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+      for (const pool of pools) {
+        await pool.close().catch(() => undefined);
+      }
+      for (const dir of dirs) {
+        rmSync(dir, { recursive: true, force: true });
+      }
       // Only objects this call created; never a preexisting resource.
-      if (mine.db)
+      if (mine.db) {
         await client.query(`DROP DATABASE IF EXISTS ${ownedDb} WITH (FORCE)`);
-      for (const role of mine.roles.reverse())
+      }
+      for (const role of mine.roles.reverse()) {
         await client.query(`DROP ROLE IF EXISTS ${role}`);
+      }
       for (const row of before) {
-        if (row.dflt)
+        if (row.dflt) {
           await client.query(
             `GRANT CONNECT, TEMPORARY ON DATABASE ${row.datname} TO PUBLIC`,
           );
+        }
       }
     },
   };
@@ -545,7 +552,9 @@ export function scratchHistory(
     base === 'prefix'
       ? seedPrefixHistory(profile)
       : ownedTempDir(profile, 'usage-scratch-');
-  if (base === 'real') cpSync(REAL_HISTORY, dir, { recursive: true });
+  if (base === 'real') {
+    cpSync(REAL_HISTORY, dir, { recursive: true });
+  }
   const journalPath = join(dir, 'meta/_journal.json');
   const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
   journal.entries.push({
@@ -582,7 +591,9 @@ export async function waitFor(
 ): Promise<void> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    if (await check()) return;
+    if (await check()) {
+      return;
+    }
     await new Promise((r) => setTimeout(r, 25));
   }
   assert.fail(`timed out waiting for ${what}`);

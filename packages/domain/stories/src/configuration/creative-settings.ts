@@ -9,14 +9,11 @@ import {
   CREATIVE_SETTINGS_LIMITS,
   expandPreset,
   INVENTION_DOMAINS,
-  INVENTION_LEVELS,
   INVENTION_PRESETS,
   inventionSchema,
   rank,
   type Invention,
   type InventionDomain,
-  type InventionLevel,
-  type InventionPreset,
 } from '../schemas.js';
 
 export {

@@ -19,7 +19,11 @@ export async function setBuiltinAvailability(
   return db.transaction(async (tx) => {
     const root = await lockRoot(tx, profileId, 'update');
     if (!root) return { status: 'refused', code: 'not-found' };
-    if (root.kind !== 'builtin' || root.builtinKey !== key || root.id !== profileId) {
+    if (
+      root.kind !== 'builtin' ||
+      root.builtinKey !== key ||
+      root.id !== profileId
+    ) {
       return { status: 'refused', code: 'integrity' };
     }
     if (root.isArchived === archived) {

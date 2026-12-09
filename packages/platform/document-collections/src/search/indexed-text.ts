@@ -24,19 +24,25 @@ export async function ensureIndexed(
   collectionId: string,
   texts: ReadonlyMap<string, string | undefined>,
 ): Promise<void> {
-  if (texts.size === 0) return;
+  if (texts.size === 0) {
+    return;
+  }
   const digests = [...texts.keys()];
   const { rows } = await tx.execute<{ digest: string }>(sql`
     select digest from collection_search_text
     where collection_id = ${collectionId} and digest = any(${textArray(digests)})`);
   const present = new Set(rows.map((row) => row.digest));
   const missing = digests.filter((digest) => !present.has(digest)).sort();
-  if (missing.length === 0) return;
+  if (missing.length === 0) {
+    return;
+  }
   const unread = missing.filter((digest) => texts.get(digest) === undefined);
   const read = await readTexts(tx, collectionId, unread);
   for (const digest of missing) {
     const text = texts.get(digest) ?? read.get(digest);
-    if (text === undefined) throw new Error('Indexed text is unavailable');
+    if (text === undefined) {
+      throw new Error('Indexed text is unavailable');
+    }
     await insertIndexed(tx, collectionId, digest, text);
   }
 }
@@ -94,7 +100,9 @@ export async function pruneIndexed(
   collectionId: string,
   digests: readonly string[],
 ): Promise<void> {
-  if (digests.length === 0) return;
+  if (digests.length === 0) {
+    return;
+  }
   await tx.execute(sql`
     delete from collection_search_text t
     where t.collection_id = ${collectionId}

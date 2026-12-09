@@ -61,7 +61,10 @@ test('templates refuse oversize, malformed, duplicate and missing input', () => 
     validateTemplates(catalogue(), files({ 'one.md': enc('a'.repeat(24001)) })),
   );
   assert.throws(() =>
-    validateTemplates(catalogue(), files({ 'one.md': new Uint8Array([0x78, 0xed, 0xa0, 0x80, 0x79]) })),
+    validateTemplates(
+      catalogue(),
+      files({ 'one.md': new Uint8Array([0x78, 0xed, 0xa0, 0x80, 0x79]) }),
+    ),
   );
   assert.throws(() =>
     validateTemplates(catalogue(), files({ 'one.md': enc('a\u0000b') })),

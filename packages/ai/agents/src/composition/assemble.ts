@@ -74,7 +74,11 @@ export interface AgentBindings {
   readonly names: readonly string[];
   /** Native schema-only definitions for exactly the given step exposure; throws on an unknown name. */
   toolsFor(exposure: readonly string[]): Record<string, Tool>;
-  invoke(name: string, input: unknown, context: InvocationContext): Promise<InvocationResult>;
+  invoke(
+    name: string,
+    input: unknown,
+    context: InvocationContext,
+  ): Promise<InvocationResult>;
 }
 
 export type AssembleResult =
@@ -82,22 +86,47 @@ export type AssembleResult =
   | { ok: false; code: AssemblyRefusal; detail: string };
 
 const encoder = new TextEncoder();
-const refuse = (code: AssemblyRefusal, detail: string): AssembleResult => ({ ok: false, code, detail });
+const refuse = (code: AssemblyRefusal, detail: string): AssembleResult => ({
+  ok: false,
+  code,
+  detail,
+});
 
 /** Canonical model-visible descriptor: what the model can see and what the digest binds. */
-function descriptorOf(binding: LocalToolBinding, inputJsonSchema: unknown): string {
+function descriptorOf(
+  binding: LocalToolBinding,
+  inputJsonSchema: unknown,
+): string {
   const { description } = binding.definition as { description?: string };
-  return JSON.stringify({ name: binding.name, description: description ?? '', inputSchema: inputJsonSchema });
+  return JSON.stringify({
+    name: binding.name,
+    description: description ?? '',
+    inputSchema: inputJsonSchema,
+  });
 }
 
 function inputJsonSchemaOf(definition: Tool): unknown {
-  return z.toJSONSchema((definition as unknown as { inputSchema: z.ZodType }).inputSchema);
+  return z.toJSONSchema(
+    (definition as unknown as { inputSchema: z.ZodType }).inputSchema,
+  );
 }
 
-function describeTool(contribution: Contribution, entry: ToolContribution): ManifestTool {
-  const descriptor = descriptorOf(entry.binding, inputJsonSchemaOf(entry.binding.definition));
+function describeTool(
+  contribution: Contribution,
+  entry: ToolContribution,
+): ManifestTool {
+  const descriptor = descriptorOf(
+    entry.binding,
+    inputJsonSchemaOf(entry.binding.definition),
+  );
   const digest = createHash('sha256')
-    .update(JSON.stringify({ version: entry.version, kind: entry.binding.kind, descriptor }))
+    .update(
+      JSON.stringify({
+        version: entry.version,
+        kind: entry.binding.kind,
+        descriptor,
+      }),
+    )
     .digest('hex');
   return {
     name: entry.binding.name,
@@ -116,9 +145,16 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
   const sameRefs =
     contributions.length === definition.attachments.length &&
     contributions.every(
-      (c, i) => c.ref.id === definition.attachments[i]?.id && c.ref.version === definition.attachments[i]?.version,
+      (c, i) =>
+        c.ref.id === definition.attachments[i]?.id &&
+        c.ref.version === definition.attachments[i]?.version,
     );
-  if (!sameRefs) return refuse('attachment-mismatch', 'contributions differ from definition attachments');
+  if (!sameRefs) {
+    return refuse(
+      'attachment-mismatch',
+      'contributions differ from definition attachments',
+    );
+  }
 
   // 2. Collect in declared order. A name or id seen twice is a collision, never last-writer-wins.
   const bindingByName = new Map<string, LocalToolBinding>();
@@ -128,23 +164,37 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
   for (const contribution of contributions) {
     for (const entry of contribution.tools) {
       const { name } = entry.binding;
-      if (owner.has(name)) return refuse('tool-collision', `${name}: ${owner.get(name)} and ${contribution.ref.id}`);
+      if (owner.has(name)) {
+        return refuse(
+          'tool-collision',
+          `${name}: ${owner.get(name)} and ${contribution.ref.id}`,
+        );
+      }
       owner.set(name, contribution.ref.id);
       bindingByName.set(name, entry.binding);
       tools.push(describeTool(contribution, entry));
     }
     for (const skill of contribution.skills ?? []) {
-      if (skills.some((existing) => existing.id === skill.id)) return refuse('skill-collision', skill.id);
+      if (skills.some((existing) => existing.id === skill.id)) {
+        return refuse('skill-collision', skill.id);
+      }
       skills.push({ ...skill, attachment: contribution.ref.id });
     }
   }
 
   // 3. Narrow by every allowlist. An allowlist can drop tools but never add or invent one.
   let allowed: ReadonlySet<string> = new Set(tools.map((t) => t.name));
-  for (const allowlist of [definition.allowedTools, admittedTask.allowedTools]) {
-    if (allowlist === undefined) continue;
+  for (const allowlist of [
+    definition.allowedTools,
+    admittedTask.allowedTools,
+  ]) {
+    if (allowlist === undefined) {
+      continue;
+    }
     const unknown = allowlist.find((name) => !owner.has(name));
-    if (unknown !== undefined) return refuse('allowlist-unknown-tool', unknown);
+    if (unknown !== undefined) {
+      return refuse('allowlist-unknown-tool', unknown);
+    }
     allowed = new Set(allowlist.filter((name) => allowed.has(name)));
   }
   const narrowedTools = tools.filter((t) => allowed.has(t.name));
@@ -160,10 +210,14 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
     limits: definition.limits,
     terminal: definition.terminal,
   });
-  if (!validated.ok) return refuse(validated.code, validated.detail);
+  if (!validated.ok) {
+    return refuse(validated.code, validated.detail);
+  }
 
   // 5. Process-local bindings for exactly the admitted tools.
-  const admitted = narrowedTools.map((t) => bindingByName.get(t.name) as LocalToolBinding);
+  const admitted = narrowedTools.map(
+    (t) => bindingByName.get(t.name) as LocalToolBinding,
+  );
   const invoker = createLocalToolInvoker(admitted);
   const bindings: AgentBindings = Object.freeze({
     names: narrowedTools.map((t) => t.name),
@@ -171,12 +225,15 @@ export function assembleAgent(input: AssembleInput): AssembleResult {
       return Object.fromEntries(
         exposure.map((name) => {
           const definitionOf = invoker.definitions[name];
-          if (definitionOf === undefined) throw new Error(`tool is not admitted: ${name}`);
+          if (definitionOf === undefined) {
+            throw new Error(`tool is not admitted: ${name}`);
+          }
           return [name, definitionOf];
         }),
       );
     },
-    invoke: (name: string, rawInput: unknown, context: InvocationContext) => invoker.invoke(name, rawInput, context),
+    invoke: (name: string, rawInput: unknown, context: InvocationContext) =>
+      invoker.invoke(name, rawInput, context),
   });
   return { ok: true, manifest: validated.manifest, bindings };
 }

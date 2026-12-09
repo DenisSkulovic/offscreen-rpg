@@ -4,7 +4,11 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { StaleFileError } from '@mastra/core/workspace';
-import { createDatabase, readDatabaseConfig, type Database } from '@offscreen/db';
+import {
+  createDatabase,
+  readDatabaseConfig,
+  type Database,
+} from '@offscreen/db';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import { recordEffect } from '../../src/writing/tool-effects/records.js';
 import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
@@ -85,16 +89,26 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
   const perWriter = new Map<string, number[]>();
   for (const c of commits) {
     const w = c.effectKey.split('-')[1]!;
-    perWriter.set(w, [...(perWriter.get(w) ?? []), ordinalOf.get(c.effectKey)!]);
+    perWriter.set(w, [
+      ...(perWriter.get(w) ?? []),
+      ordinalOf.get(c.effectKey)!,
+    ]);
   }
   for (const list of perWriter.values())
-    assert.deepEqual(list, [...list].sort((a, b) => a - b), 'one writer commits in ordinal order');
-  const sortedByCommit = [...commits].sort((a, b) => (a.at < b.at ? -1 : 1)).map((c) => ordinalOf.get(c.effectKey)!);
+    assert.deepEqual(
+      list,
+      [...list].sort((a, b) => a - b),
+      'one writer commits in ordinal order',
+    );
+  const sortedByCommit = [...commits]
+    .sort((a, b) => (a.at < b.at ? -1 : 1))
+    .map((c) => ordinalOf.get(c.effectKey)!);
   // A commit's return is observed after its ordinal was allocated, so the next ordinal is never
   // returned strictly before an earlier one by more than the writer interleaving: check monotonic runs.
   assert.equal(byCommit.length, WRITERS * PER);
   assert.equal(
-    sortedByCommit.filter((o, i, a) => i > 0 && o < a[i - 1]!).length <= WRITERS - 1,
+    sortedByCommit.filter((o, i, a) => i > 0 && o < a[i - 1]!).length <=
+      WRITERS - 1,
     true,
     'commit-return order follows ordinal order (JS resume order may swap only concurrent returns)',
   );
@@ -110,10 +124,16 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
     const runtime = (db: Database['db']) => {
       const view = (path: string) =>
         db.transaction(async (tx) => {
-          const [doc] = await effectiveDocuments(tx, h.setId, 'candidate', { path });
+          const [doc] = await effectiveDocuments(tx, h.setId, 'candidate', {
+            path,
+          });
           return doc === undefined
             ? undefined
-            : { scope: 'working:candidate', documentId: doc.documentId, revision: doc.revision };
+            : {
+                scope: 'working:candidate',
+                documentId: doc.documentId,
+                revision: doc.revision,
+              };
         });
       const tracker = new ReadObservationTracker({ resolve: view });
       const mount = () => {
@@ -140,45 +160,95 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
     assert.equal(a1.text, 'v1');
     assert.equal(b1.text, 'v1', 'read-your-writes across pools');
     assert.deepEqual(a1.token, b1.token);
-    assert.equal((await A.tracker.needsReRead('doc.md', a1.token)).needsReRead, false);
-    assert.equal((await B.tracker.needsReRead('doc.md', b1.token)).needsReRead, false);
+    assert.equal(
+      (await A.tracker.needsReRead('doc.md', a1.token)).needsReRead,
+      false,
+    );
+    assert.equal(
+      (await B.tracker.needsReRead('doc.md', b1.token)).needsReRead,
+      false,
+    );
 
     // Runtime B edits; runtime A's tracker and token are now stale.
-    await directMount(h, { db: second.db }).fs.writeFile('doc.md', 'v2 from B', { expectedMtime: b1.token });
-    assert.equal((await A.tracker.needsReRead('doc.md', a1.token)).needsReRead, true);
-    assert.equal((await B.tracker.needsReRead('doc.md', b1.token)).needsReRead, true, 'B advanced its own revision, and records only what it read');
+    await directMount(h, { db: second.db }).fs.writeFile(
+      'doc.md',
+      'v2 from B',
+      { expectedMtime: b1.token },
+    );
+    assert.equal(
+      (await A.tracker.needsReRead('doc.md', a1.token)).needsReRead,
+      true,
+    );
+    assert.equal(
+      (await B.tracker.needsReRead('doc.md', b1.token)).needsReRead,
+      true,
+      'B advanced its own revision, and records only what it read',
+    );
     await assert.rejects(
-      directMount(h, { db: fx.runtime }).fs.writeFile('doc.md', 'v2 from A', { expectedMtime: a1.token }),
+      directMount(h, { db: fx.runtime }).fs.writeFile('doc.md', 'v2 from A', {
+        expectedMtime: a1.token,
+      }),
       StaleFileError,
     );
-    assert.equal(await directMount(h, { db: fx.runtime }).fs.readFile('doc.md'), 'v2 from B');
+    assert.equal(
+      await directMount(h, { db: fx.runtime }).fs.readFile('doc.md'),
+      'v2 from B',
+    );
 
     // A re-reads and edits; now B is stale.
     const a2 = await read(A);
-    await directMount(h, { db: fx.runtime }).fs.writeFile('doc.md', 'v3 from A', { expectedMtime: a2.token });
+    await directMount(h, { db: fx.runtime }).fs.writeFile(
+      'doc.md',
+      'v3 from A',
+      { expectedMtime: a2.token },
+    );
     await assert.rejects(
-      directMount(h, { db: second.db }).fs.writeFile('doc.md', 'v3 from B', { expectedMtime: a2.token }),
+      directMount(h, { db: second.db }).fs.writeFile('doc.md', 'v3 from B', {
+        expectedMtime: a2.token,
+      }),
       StaleFileError,
     );
 
     // Same token, two runtimes at once: exactly one wins.
-    const t = (await directMount(h, { db: fx.runtime }).fs.stat('doc.md')).modifiedAt;
+    const t = (await directMount(h, { db: fx.runtime }).fs.stat('doc.md'))
+      .modifiedAt;
     const results = await bounded(
       Promise.allSettled([
-        directMount(h, { db: fx.runtime }).fs.writeFile('doc.md', 'race A', { expectedMtime: t }),
-        directMount(h, { db: second.db }).fs.writeFile('doc.md', 'race B', { expectedMtime: t }),
+        directMount(h, { db: fx.runtime }).fs.writeFile('doc.md', 'race A', {
+          expectedMtime: t,
+        }),
+        directMount(h, { db: second.db }).fs.writeFile('doc.md', 'race B', {
+          expectedMtime: t,
+        }),
       ]),
     );
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
-    const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    const lost = results.find(
+      (r) => r.status === 'rejected',
+    ) as PromiseRejectedResult;
     assert.ok(lost.reason instanceof StaleFileError);
 
-    const [{ n }] = await withMigrator(fx, async (c) =>
-      (await c.query(`select count(*)::int as n from story_play_working_revision where working_set_id = $1`, [h.setId])).rows,
+    const [{ n }] = await withMigrator(
+      fx,
+      async (c) =>
+        (
+          await c.query(
+            `select count(*)::int as n from story_play_working_revision where working_set_id = $1`,
+            [h.setId],
+          )
+        ).rows,
     );
-    assert.equal(n, 4, 'v1, v2, v3 and the race winner; every refused write appended nothing');
+    assert.equal(
+      n,
+      4,
+      'v1, v2, v3 and the race winner; every refused write appended nothing',
+    );
     const ordinals = (await effectRows(fx, h.attemptId)).map((r) => r.ordinal);
-    assert.deepEqual(ordinals, ordinals.map((_, i) => i + 1), 'one contiguous effect sequence across both runtimes');
+    assert.deepEqual(
+      ordinals,
+      ordinals.map((_, i) => i + 1),
+      'one contiguous effect sequence across both runtimes',
+    );
   } finally {
     await second.close();
   }

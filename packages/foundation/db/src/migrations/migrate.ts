@@ -60,11 +60,15 @@ function parseTarget(target: MigrationTarget): void {
   }
 }
 
-async function readLedger(client: Client): Promise<AppliedMigrationLedgerRow[]> {
+async function readLedger(
+  client: Client,
+): Promise<AppliedMigrationLedgerRow[]> {
   const exists = await client.query<{ ledger: string | null }>(
     "SELECT to_regclass('drizzle.__drizzle_migrations') AS ledger",
   );
-  if (!exists.rows[0]?.ledger) return [];
+  if (!exists.rows[0]?.ledger) {
+    return [];
+  }
   const result = await client.query<AppliedMigrationLedgerRow>(
     'SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id ASC',
   );
@@ -88,7 +92,9 @@ async function assertOrdinaryRole(client: Client): Promise<void> {
       WHERE pg_has_role(current_user, r.oid, 'USAGE')
         AND (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolbypassrls)`,
   );
-  if (result.rowCount !== 0) throw new MigrationTargetError('privileged-role');
+  if (result.rowCount !== 0) {
+    throw new MigrationTargetError('privileged-role');
+  }
 }
 
 /** Every relation in the application and ledger schemas belongs to the migrator and is usable. */
@@ -110,7 +116,9 @@ async function assertOwnedSchema(client: Client): Promise<void> {
        JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname IN ('public', 'drizzle') AND NOT i.indisvalid`,
   );
-  if (foreign.rowCount !== 0) throw new MigrationStateError('ownership');
+  if (foreign.rowCount !== 0) {
+    throw new MigrationStateError('ownership');
+  }
 }
 
 function historyIdentity(migrationsFolder: string): string {
@@ -150,7 +158,9 @@ async function run(client: Client, target: MigrationTarget, folder: string) {
     'SELECT pg_try_advisory_lock($1::bigint) AS acquired',
     [MIGRATION_LOCK.toString()],
   );
-  if (lock.rows[0]?.acquired !== true) throw new MigrationLockBusyError();
+  if (lock.rows[0]?.acquired !== true) {
+    throw new MigrationLockBusyError();
+  }
   await client.query("SELECT set_config('lock_timeout', $1, false)", [
     LOCK_TIMEOUT,
   ]);
@@ -203,7 +213,9 @@ export async function applyMigrations(
   try {
     await client.connect();
     await run(client, target, migrationsFolder);
-    if (connectionError) throw connectionError;
+    if (connectionError) {
+      throw connectionError;
+    }
   } catch (error) {
     failure = { error };
   }
@@ -212,5 +224,7 @@ export async function applyMigrations(
   } catch (error) {
     failure ??= { error };
   }
-  if (failure) throw failure.error;
+  if (failure) {
+    throw failure.error;
+  }
 }

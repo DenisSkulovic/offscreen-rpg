@@ -25,7 +25,11 @@ const sha256Pattern = /^[0-9a-f]{64}$/;
 
 export class PayloadTooLargeError extends ApplicationFailure {
   constructor() {
-    super('Payload exceeds the object storage ceiling', 'PayloadTooLargeError', true);
+    super(
+      'Payload exceeds the object storage ceiling',
+      'PayloadTooLargeError',
+      true,
+    );
   }
 }
 
@@ -35,7 +39,8 @@ export interface ClaimCheckOptions {
   thresholdBytes?: number;
 }
 
-const sha256Hex = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const sha256Hex = (bytes: Uint8Array) =>
+  createHash('sha256').update(bytes).digest('hex');
 
 /**
  * Moves already-encrypted payloads larger than the threshold into object storage under
@@ -48,7 +53,9 @@ export class ClaimCheckCodec implements PayloadCodec {
 
   constructor(options: ClaimCheckOptions) {
     if (!namespacePattern.test(options.namespace)) {
-      throw new Error('Claim check namespace must be 1-128 characters of [A-Za-z0-9._-]');
+      throw new Error(
+        'Claim check namespace must be 1-128 characters of [A-Za-z0-9._-]',
+      );
     }
     this.storage = options.storage;
     this.namespace = options.namespace;
@@ -67,13 +74,21 @@ export class ClaimCheckCodec implements PayloadCodec {
         out.push(payload);
         continue;
       }
-      if (bytes.byteLength > maximumObjectBytes) {throw new PayloadTooLargeError();}
+      if (bytes.byteLength > maximumObjectBytes) {
+        throw new PayloadTooLargeError();
+      }
       const hash = sha256Hex(bytes);
       // `already-exists` is acceptable: the key is the content hash.
-      await this.storage.putIfAbsent(this.keyFor(hash), bytes, 'application/octet-stream');
+      await this.storage.putIfAbsent(
+        this.keyFor(hash),
+        bytes,
+        'application/octet-stream',
+      );
       out.push({
         metadata: { [encodingKey]: text.encode(claimEncoding) },
-        data: text.encode(JSON.stringify({ sha256: hash, size: bytes.byteLength })),
+        data: text.encode(
+          JSON.stringify({ sha256: hash, size: bytes.byteLength }),
+        ),
       });
     }
     return out;
@@ -89,7 +104,9 @@ export class ClaimCheckCodec implements PayloadCodec {
       const { sha256, size } = parseClaim(payload.data);
       const bytes = await this.storage.get(this.keyFor(sha256), size);
       if (bytes.byteLength !== size || sha256Hex(bytes) !== sha256) {
-        throw new PayloadDecodeError('claim check blob does not match its reference');
+        throw new PayloadDecodeError(
+          'claim check blob does not match its reference',
+        );
       }
       out.push(decodePayload(bytes));
     }
@@ -97,9 +114,14 @@ export class ClaimCheckCodec implements PayloadCodec {
   }
 }
 
-function parseClaim(data: Uint8Array | null | undefined): { sha256: string; size: number } {
+function parseClaim(data: Uint8Array | null | undefined): {
+  sha256: string;
+  size: number;
+} {
   try {
-    const claim = JSON.parse(Buffer.from(data ?? []).toString('utf8')) as Record<string, unknown>;
+    const claim = JSON.parse(
+      Buffer.from(data ?? []).toString('utf8'),
+    ) as Record<string, unknown>;
     const { sha256, size } = claim;
     if (
       typeof sha256 === 'string' &&

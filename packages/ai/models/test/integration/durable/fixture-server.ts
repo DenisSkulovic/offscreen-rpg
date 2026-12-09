@@ -25,14 +25,17 @@ import type {
 
 // ---- (c) isolation guard and CLI digest ---------------------------------------------------------------------
 /** Digest of the pinned Temporal CLI 1.10.1 (EG-2). */
-export const TEMPORAL_CLI_SHA256 = '960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a';
+export const TEMPORAL_CLI_SHA256 =
+  '960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a';
 
 /**
  * Throws unless the process is Linux, sees exactly one network interface `lo`, and its environment is limited to
  * `TEMPORAL_CLI` plus the test runner's own `NODE_TEST_*` variables. Returns the `TEMPORAL_CLI` path.
  * Copies the idea (not the code) of the AGF-05 `requireOffline`, which rejects `TEMPORAL_CLI`.
  */
-export function assertDurableIsolation(env: NodeJS.ProcessEnv = process.env): string {
+export function assertDurableIsolation(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
   const interfaces =
     process.platform === 'linux'
       ? readFileSync('/proc/net/dev', 'utf8')
@@ -41,18 +44,32 @@ export function assertDurableIsolation(env: NodeJS.ProcessEnv = process.env): st
           .slice(2)
           .map((line) => line.split(':')[0]?.trim())
       : [];
-  const envOk = Object.keys(env).every((key) => key === 'TEMPORAL_CLI' || key.startsWith('NODE_TEST_'));
-  if (process.platform !== 'linux' || interfaces.length !== 1 || interfaces[0] !== 'lo' || !envOk)
+  const envOk = Object.keys(env).every(
+    (key) => key === 'TEMPORAL_CLI' || key.startsWith('NODE_TEST_'),
+  );
+  if (
+    process.platform !== 'linux' ||
+    interfaces.length !== 1 ||
+    interfaces[0] !== 'lo' ||
+    !envOk
+  ) {
     throw new Error('AGENT_DURABLE_ISOLATION_REQUIRED');
+  }
   const cli = env['TEMPORAL_CLI'];
-  if (cli === undefined || cli === '' || !cli.startsWith('/')) throw new Error('AGENT_DURABLE_CLI_PATH_REQUIRED');
+  if (cli === undefined || cli === '' || !cli.startsWith('/')) {
+    throw new Error('AGENT_DURABLE_CLI_PATH_REQUIRED');
+  }
   return cli;
 }
 
 /** Throws unless the file's sha256 equals the pinned digest. Must run before the first server start. */
 export function verifyTemporalCli(cliPath: string): void {
-  const digest = createHash('sha256').update(readFileSync(cliPath)).digest('hex');
-  if (digest !== TEMPORAL_CLI_SHA256) throw new Error('AGENT_DURABLE_CLI_DIGEST_MISMATCH');
+  const digest = createHash('sha256')
+    .update(readFileSync(cliPath))
+    .digest('hex');
+  if (digest !== TEMPORAL_CLI_SHA256) {
+    throw new Error('AGENT_DURABLE_CLI_DIGEST_MISMATCH');
+  }
 }
 
 // ---- (d) ephemeral Temporal dev server (existing-path, loopback only) ----------------------------------------
@@ -66,9 +83,12 @@ export interface EphemeralTemporal {
 }
 
 /** Verifies isolation and the digest, then starts the pinned CLI's dev server on 127.0.0.1 (random port, no UI). */
-export async function startEphemeralTemporal(cliPath: string = assertDurableIsolation()): Promise<EphemeralTemporal> {
+export async function startEphemeralTemporal(
+  cliPath: string = assertDurableIsolation(),
+): Promise<EphemeralTemporal> {
   verifyTemporalCli(cliPath);
-  const { TestWorkflowEnvironment: Environment } = await import('@temporalio/testing');
+  const { TestWorkflowEnvironment: Environment } =
+    await import('@temporalio/testing');
   const env = await Environment.createLocal({
     server: {
       executable: { type: 'existing-path', path: cliPath },
@@ -116,9 +136,14 @@ export class Barrier {
   }
   /** Resolves once at least one reply is parked; rejects after `timeoutMs`. */
   reached(timeoutMs = 60_000): Promise<void> {
-    if (this.parked > 0) return Promise.resolve();
+    if (this.parked > 0) {
+      return Promise.resolve();
+    }
     return new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('BARRIER_NOT_REACHED')), timeoutMs);
+      const timer = setTimeout(
+        () => reject(new Error('BARRIER_NOT_REACHED')),
+        timeoutMs,
+      );
       this.waiters.push(() => {
         clearTimeout(timer);
         resolve();
@@ -133,9 +158,13 @@ export class Barrier {
   }
   /** Called by the server on the reply path. */
   async hold(): Promise<void> {
-    if (!this.armed || this.gate === undefined) return;
+    if (!this.armed || this.gate === undefined) {
+      return;
+    }
     this.parked += 1;
-    for (const waiter of this.waiters.splice(0)) waiter();
+    for (const waiter of this.waiters.splice(0)) {
+      waiter();
+    }
     await this.gate;
   }
 }
@@ -144,12 +173,21 @@ export type ToolEndpoint = 'read' | 'write';
 
 // ---- model frames (OpenRouter-compatible chat completion JSON, copied by hand from AGF-05 fixtures) -----------
 export const MODEL = 'openai/gpt-4o-mini';
-export const USAGE = { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7, cost: 0.000123 };
+export const USAGE = {
+  prompt_tokens: 4,
+  completion_tokens: 3,
+  total_tokens: 7,
+  cost: 0.000123,
+};
 export interface Frame {
   readonly status: number;
   readonly body: unknown;
 }
-const completion = (content: string | null, finish: string, extra: Record<string, unknown> = {}): Frame => ({
+const completion = (
+  content: string | null,
+  finish: string,
+  extra: Record<string, unknown> = {},
+): Frame => ({
   status: 200,
   body: {
     id: 'fixture-gen-1',
@@ -157,27 +195,52 @@ const completion = (content: string | null, finish: string, extra: Record<string
     created: 1711115037,
     model: MODEL,
     provider: 'OpenAI',
-    choices: [{ index: 0, message: { role: 'assistant', content, ...extra }, finish_reason: finish, logprobs: null }],
+    choices: [
+      {
+        index: 0,
+        message: { role: 'assistant', content, ...extra },
+        finish_reason: finish,
+        logprobs: null,
+      },
+    ],
     usage: USAGE,
   },
 });
 export const textFrame = (answer: string): Frame => completion(answer, 'stop');
-export const objectFrame = (value: unknown): Frame => completion(JSON.stringify(value), 'stop');
-export const callsFrame = (...batch: [id: string, name: string, args: string][]): Frame =>
+export const objectFrame = (value: unknown): Frame =>
+  completion(JSON.stringify(value), 'stop');
+export const callsFrame = (
+  ...batch: [id: string, name: string, args: string][]
+): Frame =>
   completion(null, 'tool_calls', {
-    tool_calls: batch.map(([id, name, args]) => ({ id, type: 'function', function: { name, arguments: args } })),
+    tool_calls: batch.map(([id, name, args]) => ({
+      id,
+      type: 'function',
+      function: { name, arguments: args },
+    })),
   });
-export const errorFrame = (status: number, message = 'fixture error'): Frame => ({
+export const errorFrame = (
+  status: number,
+  message = 'fixture error',
+): Frame => ({
   status,
   body: { error: { message, code: status } },
 });
 
 // ---- (b) the modeled Usage/lane port -------------------------------------------------------------------------
-export const COMPATIBLE: FinancialDisposition = { kind: 'settled-compatible', acknowledged: true };
-export const NOT_SENT: FinancialDisposition = { kind: 'not-sent', acknowledged: true };
+export const COMPATIBLE: FinancialDisposition = {
+  kind: 'settled-compatible',
+  acknowledged: true,
+};
+export const NOT_SENT: FinancialDisposition = {
+  kind: 'not-sent',
+  acknowledged: true,
+};
 
 /** Defaults mirror the AGF-05 fixture policy, with a deadline long enough for a durable run. */
-export function defaultPolicy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
+export function defaultPolicy(
+  over: Partial<GenerationPolicy> = {},
+): GenerationPolicy {
   return {
     deadlineAt: Date.now() + 10 * 60_000,
     marginMs: 50,
@@ -298,7 +361,10 @@ export interface FixtureServer {
   /** The mutating slot's commit log, in order. */
   readonly commitLog: readonly CommitEntry[];
   /** Parsed POST bodies of the model endpoint, in order, with the `x-logical-attempt-id` header if sent. */
-  readonly modelRequests: readonly { readonly body: unknown; readonly logicalAttemptId: string | undefined }[];
+  readonly modelRequests: readonly {
+    readonly body: unknown;
+    readonly logicalAttemptId: string | undefined;
+  }[];
   readonly records: ReadonlyMap<string, EditRecord>;
   /** Appends scripted model frames (consumed in order; an exhausted script yields a 500 and a counter). */
   script(...frames: Frame[]): void;
@@ -311,10 +377,14 @@ export interface FixtureServer {
 }
 
 type Body = { readonly [key: string]: unknown };
-const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-const num = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined);
+const str = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : undefined;
+const num = (value: unknown): number | undefined =>
+  typeof value === 'number' ? value : undefined;
 const asBody = (value: unknown): Body =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Body) : {};
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Body)
+    : {};
 
 function readJson(request: http.IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -341,26 +411,54 @@ function readJson(request: http.IncomingMessage): Promise<unknown> {
   });
 }
 
-export async function startFixtureServer(options: FixtureServerOptions = {}): Promise<FixtureServer> {
+export async function startFixtureServer(
+  options: FixtureServerOptions = {},
+): Promise<FixtureServer> {
   const policyAtOpen = options.policy ?? (() => defaultPolicy());
   const records = new Map<string, EditRecord>(
-    [...(options.records ?? new Map([['doc-1', { label: 'Old label', revision: 3 }]]))].map(([id, r]) => [id, { ...r }]),
+    [
+      ...(options.records ??
+        new Map([['doc-1', { label: 'Old label', revision: 3 }]])),
+    ].map(([id, r]) => [id, { ...r }]),
   );
   const counters: Counters = {
-    opens: 0, existingOpens: 0, binds: 0, bound: 0, bindDenied: 0, reservations: 0, reserveDenied: 0,
-    authorizes: 0, authorizeDenied: 0, settles: 0, settlesAfterClose: 0, settleRefused: 0, closes: 0,
-    executorRefusals: 0, modelPosts: 0, unexpectedModelCalls: 0, toolReads: 0, toolWrites: 0, commits: 0,
-    readbacks: 0, abandonedReplies: 0,
+    opens: 0,
+    existingOpens: 0,
+    binds: 0,
+    bound: 0,
+    bindDenied: 0,
+    reservations: 0,
+    reserveDenied: 0,
+    authorizes: 0,
+    authorizeDenied: 0,
+    settles: 0,
+    settlesAfterClose: 0,
+    settleRefused: 0,
+    closes: 0,
+    executorRefusals: 0,
+    modelPosts: 0,
+    unexpectedModelCalls: 0,
+    toolReads: 0,
+    toolWrites: 0,
+    commits: 0,
+    readbacks: 0,
+    abandonedReplies: 0,
   };
   const barriers = { B1: new Barrier(), B2: new Barrier() };
-  const holds: { read: BarrierName | undefined; write: BarrierName | undefined } = { read: 'B1', write: 'B2' };
+  const holds: {
+    read: BarrierName | undefined;
+    write: BarrierName | undefined;
+  } = { read: 'B1', write: 'B2' };
   let readbackMode: ReadbackMode = 'known';
   const operations = new Map<string, Operation>(); // by operationId
   const byTask = new Map<string, Operation>();
   const commitLog: CommitEntry[] = [];
   const slot: { intentId: string | undefined } = { intentId: undefined };
   const frames: Frame[] = [];
-  const modelRequests: { body: unknown; logicalAttemptId: string | undefined }[] = [];
+  const modelRequests: {
+    body: unknown;
+    logicalAttemptId: string | undefined;
+  }[] = [];
 
   // Exact-Run fencing: all three fields present, non-empty and equal to the binding recorded at open.
   const executorOf = (value: unknown): Required<LaneExecutor> | undefined => {
@@ -368,10 +466,15 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
     const namespace = str(b['namespace']);
     const workflowId = str(b['workflowId']);
     const runId = str(b['runId']);
-    if (!namespace || !workflowId || !runId) return undefined;
+    if (!namespace || !workflowId || !runId) {
+      return undefined;
+    }
     return { namespace, workflowId, runId };
   };
-  const fenced = (operation: Operation | undefined, value: unknown): operation is Operation => {
+  const fenced = (
+    operation: Operation | undefined,
+    value: unknown,
+  ): operation is Operation => {
     const executor = executorOf(value);
     const ok =
       operation !== undefined &&
@@ -379,10 +482,15 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
       executor.namespace === operation.executor.namespace &&
       executor.workflowId === operation.executor.workflowId &&
       executor.runId === operation.executor.runId;
-    if (!ok) counters.executorRefusals += 1;
+    if (!ok) {
+      counters.executorRefusals += 1;
+    }
     return ok;
   };
-  const attemptOf = (operation: Operation, value: unknown): AttemptRecord | undefined => {
+  const attemptOf = (
+    operation: Operation,
+    value: unknown,
+  ): AttemptRecord | undefined => {
     const a = asBody(value);
     const id = str(a['logicalAttemptId']);
     const found = id === undefined ? undefined : operation.attempts.get(id);
@@ -407,57 +515,114 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
       const existing = byTask.get(taskId);
       if (existing !== undefined) {
         counters.existingOpens += 1;
-        return { kind: 'existing', operationId: existing.operationId } satisfies OpenResult;
+        return {
+          kind: 'existing',
+          operationId: existing.operationId,
+        } satisfies OpenResult;
       }
       const operation: Operation = {
-        operationId: `op:${taskId}`, taskId, executor, policy: policyAtOpen(), closed: false, logical: 0,
-        physical: 0, quantity: 0, inFlight: undefined, sticky: undefined, attempts: new Map(), closeReasons: [],
+        operationId: `op:${taskId}`,
+        taskId,
+        executor,
+        policy: policyAtOpen(),
+        closed: false,
+        logical: 0,
+        physical: 0,
+        quantity: 0,
+        inFlight: undefined,
+        sticky: undefined,
+        attempts: new Map(),
+        closeReasons: [],
       };
       operations.set(operation.operationId, operation);
       byTask.set(taskId, operation);
       counters.opens += 1;
-      return { kind: 'opened', operationId: operation.operationId } satisfies OpenResult;
+      return {
+        kind: 'opened',
+        operationId: operation.operationId,
+      } satisfies OpenResult;
     },
     inspect(b) {
       const operation = byTask.get(str(b['taskId']) ?? '');
-      return operation === undefined ? null : operation.closed ? 'closed' : 'open';
+      return operation === undefined
+        ? null
+        : operation.closed
+          ? 'closed'
+          : 'open';
     },
     bind(b): LaneBinding {
       counters.binds += 1;
       const operation = operations.get(str(b['operationId']) ?? '');
       const logicalAttemptId = str(b['logicalAttemptId']);
-      const deny = (reason: Extract<LaneBinding, { kind: 'denied' }>['reason']): LaneBinding => {
+      const deny = (
+        reason: Extract<LaneBinding, { kind: 'denied' }>['reason'],
+      ): LaneBinding => {
         counters.bindDenied += 1;
         return { kind: 'denied', reason };
       };
-      if (!fenced(operation, b['executor'])) return deny('executor');
-      if (!logicalAttemptId) return deny('duplicate');
-      if (operation.closed) return deny('closed');
-      if (operation.sticky !== undefined) return deny('sticky-stop');
-      if (operation.inFlight !== undefined) return deny('in-flight');
-      if (operation.attempts.has(logicalAttemptId)) return deny('duplicate');
+      if (!fenced(operation, b['executor'])) {
+        return deny('executor');
+      }
+      if (!logicalAttemptId) {
+        return deny('duplicate');
+      }
+      if (operation.closed) {
+        return deny('closed');
+      }
+      if (operation.sticky !== undefined) {
+        return deny('sticky-stop');
+      }
+      if (operation.inFlight !== undefined) {
+        return deny('in-flight');
+      }
+      if (operation.attempts.has(logicalAttemptId)) {
+        return deny('duplicate');
+      }
       const { policy } = operation;
       if (
         operation.logical >= policy.maxLogicalAttempts ||
         operation.physical >= policy.maxPhysicalOrdinals ||
         operation.quantity >= policy.quantityCeiling
-      )
+      ) {
         return deny('limit');
+      }
       operation.logical += 1;
       operation.physical += 1;
       const lease = `lease-${operation.operationId}-${operation.logical}`;
       operation.attempts.set(logicalAttemptId, {
-        ref: { taskId: operation.taskId, logicalAttemptId, logicalOrdinal: operation.logical, physicalOrdinal: operation.physical },
-        lease, reserved: false, authorized: false, settled: false,
+        ref: {
+          taskId: operation.taskId,
+          logicalAttemptId,
+          logicalOrdinal: operation.logical,
+          physicalOrdinal: operation.physical,
+        },
+        lease,
+        reserved: false,
+        authorized: false,
+        settled: false,
       });
       operation.inFlight = logicalAttemptId;
       counters.bound += 1;
-      return { kind: 'bound', policy, logicalOrdinal: operation.logical, physicalOrdinal: operation.physical, quantity: operation.quantity, lease };
+      return {
+        kind: 'bound',
+        policy,
+        logicalOrdinal: operation.logical,
+        physicalOrdinal: operation.physical,
+        quantity: operation.quantity,
+        lease,
+      };
     },
     reserve(b) {
       const operation = byTask.get(str(b['taskId']) ?? '');
-      const attempt = fenced(operation, b['executor']) ? attemptOf(operation, b['attempt']) : undefined;
-      if (attempt === undefined || operation === undefined || operation.inFlight !== attempt.ref.logicalAttemptId || attempt.reserved) {
+      const attempt = fenced(operation, b['executor'])
+        ? attemptOf(operation, b['attempt'])
+        : undefined;
+      if (
+        attempt === undefined ||
+        operation === undefined ||
+        operation.inFlight !== attempt.ref.logicalAttemptId ||
+        attempt.reserved
+      ) {
         counters.reserveDenied += 1;
         return 'denied';
       }
@@ -468,9 +633,16 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
     authorize(b) {
       counters.authorizes += 1;
       const operation = byTask.get(str(b['taskId']) ?? '');
-      const attempt = fenced(operation, b['executor']) ? attemptOf(operation, b['attempt']) : undefined;
+      const attempt = fenced(operation, b['executor'])
+        ? attemptOf(operation, b['attempt'])
+        : undefined;
       // One-use per AttemptRef: a repeat is `denied`, never `authorized` again.
-      if (attempt === undefined || !attempt.reserved || attempt.authorized || attempt.settled) {
+      if (
+        attempt === undefined ||
+        !attempt.reserved ||
+        attempt.authorized ||
+        attempt.settled
+      ) {
         counters.authorizeDenied += 1;
         return 'denied';
       }
@@ -481,35 +653,65 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
       counters.settles += 1;
       const operation = byTask.get(str(b['taskId']) ?? '');
       const lease = asBody(b['attempt'])['lease'];
-      const attempt = fenced(operation, b['executor']) ? attemptOf(operation, b['attempt']) : undefined;
-      const observation = asBody(b['observation']) as unknown as LaneObservation;
+      const attempt = fenced(operation, b['executor'])
+        ? attemptOf(operation, b['attempt'])
+        : undefined;
+      const observation = asBody(
+        b['observation'],
+      ) as unknown as LaneObservation;
       // Lease fencing by exact executor AND lease; a stale or foreign lease records nothing.
-      if (operation === undefined || attempt === undefined || attempt.lease !== lease || attempt.settled) {
+      if (
+        operation === undefined ||
+        attempt === undefined ||
+        attempt.lease !== lease ||
+        attempt.settled
+      ) {
         counters.settleRefused += 1;
         return { kind: 'ack-unknown' };
       }
       // Item 10: accepted after closeTask, so attributable expense is never left unsettled.
-      if (operation.closed) counters.settlesAfterClose += 1;
+      if (operation.closed) {
+        counters.settlesAfterClose += 1;
+      }
       attempt.settled = true;
-      if (operation.inFlight === attempt.ref.logicalAttemptId) operation.inFlight = undefined;
-      if (observation.quantity.state === 'known') operation.quantity += observation.quantity.value;
+      if (operation.inFlight === attempt.ref.logicalAttemptId) {
+        operation.inFlight = undefined;
+      }
+      if (observation.quantity.state === 'known') {
+        operation.quantity += observation.quantity.value;
+      }
       let result: FinancialDisposition;
-      if (!observation.sent) result = NOT_SENT;
-      else if (observation.cleanup !== 'confirmed') result = { kind: 'unresolved', reason: 'cleanup-unconfirmed' };
-      else if (observation.quantity.state !== 'known') result = { kind: 'settled-held', reason: 'missing-metering' };
-      else result = COMPATIBLE;
+      if (!observation.sent) {
+        result = NOT_SENT;
+      } else if (observation.cleanup !== 'confirmed') {
+        result = { kind: 'unresolved', reason: 'cleanup-unconfirmed' };
+      } else if (observation.quantity.state !== 'known') {
+        result = { kind: 'settled-held', reason: 'missing-metering' };
+      } else {
+        result = COMPATIBLE;
+      }
       // Sticky stops are derived here, from the settled observation (contract item 6).
       const stop =
         observation.stop ??
-        (observation.sent && observation.quantity.state !== 'known' ? 'quantity-invalid' : undefined) ??
-        (observation.sent && observation.cleanup !== 'confirmed' ? 'cleanup-unconfirmed' : undefined) ??
-        (attempt.authorized && !observation.sent ? 'authorized-not-sent' : undefined);
-      if (stop !== undefined) operation.sticky ??= stop;
+        (observation.sent && observation.quantity.state !== 'known'
+          ? 'quantity-invalid'
+          : undefined) ??
+        (observation.sent && observation.cleanup !== 'confirmed'
+          ? 'cleanup-unconfirmed'
+          : undefined) ??
+        (attempt.authorized && !observation.sent
+          ? 'authorized-not-sent'
+          : undefined);
+      if (stop !== undefined) {
+        operation.sticky ??= stop;
+      }
       return result;
     },
     close(b) {
       const operation = byTask.get(str(b['taskId']) ?? '');
-      if (!fenced(operation, b['executor'])) return 'conflict';
+      if (!fenced(operation, b['executor'])) {
+        return 'conflict';
+      }
       counters.closes += 1;
       operation.closeReasons.push(str(b['reason']) ?? '');
       operation.closed = true;
@@ -522,8 +724,13 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
       counters.toolReads += 1;
       const id = str(b['recordId']) ?? '';
       const record = records.get(id);
-      const result = record === undefined ? { state: 'not-available' } : { state: 'ok', recordId: id, ...record };
-      if (holds.read !== undefined) await barriers[holds.read].hold();
+      const result =
+        record === undefined
+          ? { state: 'not-available' }
+          : { state: 'ok', recordId: id, ...record };
+      if (holds.read !== undefined) {
+        await barriers[holds.read].hold();
+      }
       return result;
     },
     async write(b) {
@@ -534,12 +741,23 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
       const label = str(b['label']);
       const record = records.get(recordId);
       let result: unknown;
-      if (!intentId || expectedRevision === undefined || label === undefined || record === undefined) {
+      if (
+        !intentId ||
+        expectedRevision === undefined ||
+        label === undefined ||
+        record === undefined
+      ) {
         result = { state: 'rejected', code: 'invalid' };
       } else if (slot.intentId !== undefined && slot.intentId !== intentId) {
         result = { state: 'rejected', code: 'slot-bound' }; // one committed-write slot
       } else if (slot.intentId === intentId) {
-        result = { state: 'applied', replayed: true, recordId, revision: record.revision, label: record.label };
+        result = {
+          state: 'applied',
+          replayed: true,
+          recordId,
+          revision: record.revision,
+          label: record.label,
+        };
       } else if (record.revision !== expectedRevision) {
         result = { state: 'rejected', code: 'revision-conflict' };
       } else {
@@ -549,55 +767,96 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
         counters.commits += 1;
         const rawExecutor = b['executor'];
         commitLog.push({
-          seq: commitLog.length + 1, intentId, recordId, expectedRevision, label, revision: record.revision,
+          seq: commitLog.length + 1,
+          intentId,
+          recordId,
+          expectedRevision,
+          label,
+          revision: record.revision,
           executor: rawExecutor === undefined ? undefined : asBody(rawExecutor),
         });
-        result = { state: 'applied', replayed: false, recordId, revision: record.revision, label };
+        result = {
+          state: 'applied',
+          replayed: false,
+          recordId,
+          revision: record.revision,
+          label,
+        };
       }
       // The commit is already durable here: a held (B2) reply models "committed, acknowledgement not yet seen".
-      if (holds.write !== undefined) await barriers[holds.write].hold();
+      if (holds.write !== undefined) {
+        await barriers[holds.write].hold();
+      }
       return result;
     },
     async readback(b) {
       counters.readbacks += 1;
       const intentId = str(b['intentId']) ?? '';
-      if (readbackMode === 'indeterminate') return { state: 'unknown' };
+      if (readbackMode === 'indeterminate') {
+        return { state: 'unknown' };
+      }
       const entry = commitLog.find((e) => e.intentId === intentId);
       return entry === undefined
         ? { state: 'absent' }
-        : { state: 'applied', recordId: entry.recordId, revision: entry.revision, label: entry.label };
+        : {
+            state: 'applied',
+            recordId: entry.recordId,
+            revision: entry.revision,
+            label: entry.label,
+          };
     },
   };
 
-  const send = (res: http.ServerResponse, status: number, body: unknown): void => {
+  const send = (
+    res: http.ServerResponse,
+    status: number,
+    body: unknown,
+  ): void => {
     if (res.destroyed || res.writableEnded) {
       counters.abandonedReplies += 1;
       return;
     }
-    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    res
+      .writeHead(status, { 'content-type': 'application/json' })
+      .end(JSON.stringify(body));
   };
 
   const server = http.createServer((req, res) => {
     void (async () => {
       try {
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-        if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+        if (req.method !== 'POST') {
+          return send(res, 405, { error: 'method' });
+        }
         const body = asBody(await readJson(req));
         const [, group, name] = url.pathname.split('/');
-        if (group === 'usage' && name !== undefined && Object.hasOwn(usage, name)) {
+        if (
+          group === 'usage' &&
+          name !== undefined &&
+          Object.hasOwn(usage, name)
+        ) {
           return send(res, 200, { result: usage[name]?.(body) });
         }
-        if (group === 'tool' && name !== undefined && Object.hasOwn(tools, name)) {
+        if (
+          group === 'tool' &&
+          name !== undefined &&
+          Object.hasOwn(tools, name)
+        ) {
           return send(res, 200, { result: await tools[name]?.(body) });
         }
         if (url.pathname.endsWith('/chat/completions')) {
           counters.modelPosts += 1;
           const header = req.headers['x-logical-attempt-id'];
-          modelRequests.push({ body, logicalAttemptId: typeof header === 'string' ? header : undefined });
+          modelRequests.push({
+            body,
+            logicalAttemptId: typeof header === 'string' ? header : undefined,
+          });
           const frame = frames.shift();
           if (frame === undefined) {
             counters.unexpectedModelCalls += 1;
-            return send(res, 500, { error: { message: 'UNEXPECTED_FIXTURE_CALL', code: 500 } });
+            return send(res, 500, {
+              error: { message: 'UNEXPECTED_FIXTURE_CALL', code: 500 },
+            });
           }
           return send(res, frame.status, frame.body);
         }
@@ -613,7 +872,9 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
     server.listen(0, '127.0.0.1', resolve); // loopback only, random port
   });
   const address = server.address() as AddressInfo;
-  if (address.address !== '127.0.0.1') throw new Error('FIXTURE_SERVER_NOT_LOOPBACK');
+  if (address.address !== '127.0.0.1') {
+    throw new Error('FIXTURE_SERVER_NOT_LOOPBACK');
+  }
   const url = `http://127.0.0.1:${address.port}`;
 
   return {
@@ -634,11 +895,21 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
       return o === undefined
         ? undefined
         : {
-            operationId: o.operationId, taskId: o.taskId, executor: { ...o.executor }, closed: o.closed,
-            logical: o.logical, physical: o.physical, quantity: o.quantity, inFlight: o.inFlight, sticky: o.sticky,
+            operationId: o.operationId,
+            taskId: o.taskId,
+            executor: { ...o.executor },
+            closed: o.closed,
+            logical: o.logical,
+            physical: o.physical,
+            quantity: o.quantity,
+            inFlight: o.inFlight,
+            sticky: o.sticky,
             closeReasons: [...o.closeReasons],
             attempts: [...o.attempts.values()].map((a) => ({
-              logicalAttemptId: a.ref.logicalAttemptId, reserved: a.reserved, authorized: a.authorized, settled: a.settled,
+              logicalAttemptId: a.ref.logicalAttemptId,
+              reserved: a.reserved,
+              authorized: a.authorized,
+              settled: a.settled,
             })),
           };
     },
@@ -655,7 +926,13 @@ export async function startFixtureServer(options: FixtureServerOptions = {}): Pr
 /** The lane ports served by the fixture server. The caller adds `clock`, `selectTools`, `outputSpec`, `invokeNative`. */
 export type UsagePorts = Pick<
   ProposalLanePorts<unknown, unknown, unknown, unknown>,
-  'openTask' | 'inspectTask' | 'reserveAttempt' | 'authorizeDispatch' | 'closeTask' | 'bindStep' | 'settleAttempt'
+  | 'openTask'
+  | 'inspectTask'
+  | 'reserveAttempt'
+  | 'authorizeDispatch'
+  | 'closeTask'
+  | 'bindStep'
+  | 'settleAttempt'
 >;
 
 /**
@@ -663,47 +940,81 @@ export type UsagePorts = Pick<
  * `Context.current().info`; the server compares it with the exact-Run binding recorded at open. A transport
  * failure maps to `unknown`/`open-unconfirmed`/`ack-unknown`, never to success.
  */
-export function createUsagePorts(baseUrl: string, taskId: string, executor: LaneExecutor): UsagePorts {
-  const call = async (name: string, body: Record<string, unknown>): Promise<unknown> => {
+export function createUsagePorts(
+  baseUrl: string,
+  taskId: string,
+  executor: LaneExecutor,
+): UsagePorts {
+  const call = async (
+    name: string,
+    body: Record<string, unknown>,
+  ): Promise<unknown> => {
     try {
       const response = await fetch(`${baseUrl}/usage/${name}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ taskId, executor, ...body }),
       });
-      if (!response.ok) return undefined;
+      if (!response.ok) {
+        return undefined;
+      }
       return asBody(await response.json())['result'];
     } catch {
       return undefined;
     }
   };
-  const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
-    allowed.find((candidate) => candidate === value) ?? fallback;
+  const oneOf = <T extends string>(
+    value: unknown,
+    allowed: readonly T[],
+    fallback: T,
+  ): T => allowed.find((candidate) => candidate === value) ?? fallback;
   return {
     async openTask() {
       const result = await call('open', {});
       const kind = asBody(result)['kind'];
-      return kind === undefined ? { kind: 'open-unconfirmed' } : (result as OpenResult);
+      return kind === undefined
+        ? { kind: 'open-unconfirmed' }
+        : (result as OpenResult);
     },
     async inspectTask() {
       const result = await call('inspect', {});
       return typeof result === 'string' ? result : undefined;
     },
     reserveAttempt: async (attempt) =>
-      oneOf(await call('reserve', { attempt }), ['reserved', 'denied', 'unknown'] as const, 'unknown'),
+      oneOf(
+        await call('reserve', { attempt }),
+        ['reserved', 'denied', 'unknown'] as const,
+        'unknown',
+      ),
     authorizeDispatch: async (attempt) =>
-      oneOf(await call('authorize', { attempt }), ['authorized', 'denied', 'unknown'] as const, 'unknown'),
+      oneOf(
+        await call('authorize', { attempt }),
+        ['authorized', 'denied', 'unknown'] as const,
+        'unknown',
+      ),
     closeTask: async (reason) =>
-      oneOf(await call('close', { reason }), ['closed', 'conflict', 'unknown'] as const, 'unknown'),
+      oneOf(
+        await call('close', { reason }),
+        ['closed', 'conflict', 'unknown'] as const,
+        'unknown',
+      ),
     async bindStep(operationId, bindExecutor, logicalAttemptId) {
       // The lane's own executor argument is what is fenced (it must equal the client's in a correct caller).
-      const result = await call('bind', { operationId, logicalAttemptId, executor: bindExecutor });
+      const result = await call('bind', {
+        operationId,
+        logicalAttemptId,
+        executor: bindExecutor,
+      });
       const kind = asBody(result)['kind'];
-      return kind === 'bound' || kind === 'denied' ? (result as LaneBinding) : { kind: 'unknown' };
+      return kind === 'bound' || kind === 'denied'
+        ? (result as LaneBinding)
+        : { kind: 'unknown' };
     },
     async settleAttempt(attempt: LaneAttempt, observation: LaneObservation) {
       const result = await call('settle', { attempt, observation });
-      return asBody(result)['kind'] === undefined ? { kind: 'ack-unknown' } : (result as SettlementResult);
+      return asBody(result)['kind'] === undefined
+        ? { kind: 'ack-unknown' }
+        : (result as SettlementResult);
     },
   };
 }
@@ -711,13 +1022,20 @@ export function createUsagePorts(baseUrl: string, taskId: string, executor: Lane
 // ---- tool slot client (the Activities' tool bindings call these) ---------------------------------------------
 export type ToolName = 'read' | 'write' | 'readback';
 /** POSTs to a fixture tool endpoint. Rejects on transport failure or non-2xx (the caller decides the effect). */
-export async function callFixtureTool(baseUrl: string, name: ToolName, body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+export async function callFixtureTool(
+  baseUrl: string,
+  name: ToolName,
+  body: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<unknown> {
   const response = await fetch(`${baseUrl}/tool/${name}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
     ...(signal === undefined ? {} : { signal }),
   });
-  if (!response.ok) throw new Error(`FIXTURE_TOOL_HTTP_${response.status}`);
+  if (!response.ok) {
+    throw new Error(`FIXTURE_TOOL_HTTP_${response.status}`);
+  }
   return asBody(await response.json())['result'];
 }

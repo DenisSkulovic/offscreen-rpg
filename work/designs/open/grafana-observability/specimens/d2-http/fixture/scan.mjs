@@ -1,4 +1,3 @@
-/* global process, console */
 import { readFileSync } from 'node:fs';
 const NEEDLES = /SENTINEL[-A-Z0-9a-z]*|203\.0\.113\.77|sentinel-host\.test/g;
 for (const v of process.argv.slice(2)) {
