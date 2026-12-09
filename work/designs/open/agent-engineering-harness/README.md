@@ -119,41 +119,32 @@ The sensors reuse existing tools: ESLint 10.10 native bulk suppressions, Knip 6.
 
    A Knip finding is a lead to investigate, not permission to delete.
 
-**The gate.** `scripts/repo-tools/check-structure.mjs [--target <ref>] [--prune] [--allow-control-change]` runs:
+**The gate.** `scripts/repo-tools/check-structure.mjs [--target <ref>] [--prune] [--allow-control-change <revision>]`, called by `pnpm check:structure`, runs in this order:
 
-1. the structural ESLint config, which holds only the type-unaware parser, the six existing rules and `noInlineConfig`, and covers production source with tests excluded;
-2. `knip --production --include-entry-exports -W <enforced list>`. The list starts with the three workspaces that are clean today: `foundation/config`, `web/admin` and `web/authn`. `commerce/billing` and `commerce/pricing` are README-only placeholders, not workspaces.
-3. with `--target`, the tier-2 report.
+1. **Controls first.** Without authorization the controls must match the merge base; with it, they must match the named reviewed revision exactly. It fails here, before `--prune` writes anything.
+2. The structural ESLint config: the type-unaware parser, the seven rules and `noInlineConfig`, over production source with tests excluded. It checks the result against the bulk-suppression baseline.
+3. `knip --production --include-entry-exports -W <enforced list>`. The list starts with the three workspaces that are clean today: `foundation/config`, `web/admin` and `web/authn`. `commerce/billing` and `commerce/pricing` are README-only placeholders, not workspaces.
+4. Reports for judgment: the magnitude report, and Knip findings in touched files of non-enforced packages.
 
-`pnpm check:structure` calls it. Agents run it while building and before handoff. A `pre-push` hook added to the existing `.githooks/` runs it with `--target origin/main`.
+Agents run it while building and before handoff.
 
-**Integrity: product Changes cannot change their own controls.** These are the *control paths*:
+**Integrity: product Changes cannot change their own controls.** The controls are:
 
-- `eslint.quality.config.mjs`
-- `eslint-suppressions.json`
-- `knip.json`
-- `scripts/repo-tools/check-structure.mjs`
-- `.githooks/`
-- `.github/workflows/structure.yml`
+- `eslint.quality.config.mjs`, `knip.json`, `scripts/repo-tools/check-structure.mjs`, `.githooks/pre-push` and `.github/workflows/structure.yml`;
+- growth of any `eslint-suppressions.json` count (pruning is allowed);
+- the `check:structure` script;
+- the root lockfile entries and lockfile settings that resolve ESLint, Knip and typescript-eslint. Other dependency edits are not controls.
 
-The custodian does the following at the existing locked join, inside the merge tree:
+**Target authority.** At the locked join the custodian runs the target's copy of the gate (`git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>`), so a candidate that replaces the gate or its command is still judged by the target's gate. A commissioned tooling Change passes `--allow-control-change <reviewed revision>`, a revision the custodian takes from the commission and review record. Later commits cannot reuse that authority.
 
-1. Run `git diff --name-only <target>...<candidate> -- <control paths>`. If the result is not empty and the Change is not an explicitly authorized tooling or harness Change, **refuse the join**.
-2. Run `git checkout <target> -- <control paths>`, then run the gate with `--pass-on-unpruned-suppressions`. The candidate is always judged with the target's thresholds, baseline, enforcement list and gate script.
-3. Run `--prune-suppressions` and include the shrunken baseline in the join commit, so the baseline only shrinks. New suppressions enter only through an authorized tooling Change, using `--suppress-rule`.
+**CI** (`structure.yml`) runs the base revision's copy of the gate. `BASE` is the pull request base, or `github.event.before` on push; when that is empty or all zeros it falls back to `origin/main`. A `Quality-controls: declared` trailer only passes the declaring commit on as a diagnostic, and the log says it is not verified authorization. The pre-push hook runs `origin/main`'s copy.
 
-**CI** (`structure.yml`) runs the gate:
+**Enforcing and detection:**
 
-- `BASE` is `github.event.pull_request.base.sha` on `pull_request`, and `github.event.before` on `push`. On a new branch, `before` is all zeros, so `BASE` becomes the merge base with `origin/main`.
-- The job first runs `git fetch --no-tags --depth=1 origin $BASE`, because the default checkout is shallow.
-- The job reports changed control paths as a failing step that names them.
+- **Enforcing:** only the locked join.
+- **Early, bypassable:** the pre-push hook (`--no-verify` skips it) and CI. The workflow file comes from the candidate, and main has no branch protection, so CI reports after the push.
 
-**What is preventive and what is detection:**
-
-- **Preventive:** the join, run by the custodian, and the local pre-push hook. The hook can be bypassed with `--no-verify`, which a Claude `deny` rule discourages for Claude only.
-- **Detection only:** CI on `main`, because main has no branch protection and CI reports after the push.
-
-A workflow edit in the pushed commit changes what CI runs for that push, so CI alone cannot guarantee the controls. Absolute bypass prevention needs remote branch protection, which is not proposed here and would be an owner decision.
+Absolute bypass prevention needs remote branch protection, which is not proposed here and would be an owner decision. Not covered: a hand-edited version of a package *under* a tool in the lockfile (the importer entry is unchanged); reviewers see that in the lockfile diff.
 
 **Rejected, with evidence:**
 

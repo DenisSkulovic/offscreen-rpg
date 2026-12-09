@@ -48,7 +48,7 @@ Permanent product and technical truth lives under [docs/product](../docs/product
 
 ## Repository commands
 
-- `pnpm check:structure`: the structure gate. Run it while building and before handoff; `--prune` after fixing inherited debt; `--target <ref>` at joins, in the pre-push hook and in CI.
+- `pnpm check:structure`: the structure gate. Run it while building and before handoff; `--prune` after fixing inherited debt; joins run the target's copy ([Git lifecycle](rules/git-lifecycle.md#structure-gate-at-the-join)).
 - `pnpm repo:footprint --base <ref>`: lines added and removed per package and kind of file.
 - `pnpm docs:check`: broken Markdown links and heading anchors, then `docs/` pages with no route from `docs/README.md`. Passing it does not make a page true.
 - `pnpm repo:snapshot`: writes `out/offscreen-snapshot.zip` from committed HEAD, without closed Changes and session notes.

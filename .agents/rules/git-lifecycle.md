@@ -9,7 +9,6 @@
 - Storyteller Workshop is retired historical coordination: no new joins to its old branch.
 - Preserve in-flight work. Do not force-push or delete an old branch before a verified migration.
 - **Design implementation branches.** A Design commission authorizes creating the recorded implementation target from verified main with the accepted design and packets. Record the target, base revision, scope and dependency schedule in the existing design implementation plan or catalog; no separate confirmation is needed for branch creation. Keep explicitly authorized grandfathered refs; do not rename or recreate them. No Undertaking is required. Constituent Changes join only the recorded Design branch.
-- **Exception:** the owner authorized the nine-Design foundation batch to be built directly on `main`, sequentially, without Design or Change branches or linked worktrees; see [open Changes](../../work/changes/open/README.md). It applies to that batch only.
 
 ## Mandatory Change branch policy
 
@@ -34,16 +33,19 @@ The Undertaking custodian reconciles the accepted receipt, STATUS and technical 
 
 Every join judges the candidate against the target. The owner-controlled quality controls, and what the gate blocks, are listed under the [structure gate](code-quality.md#structure-gate).
 
-Under the join lock, in the merged tree:
+Under the join lock, in the candidate worktree with dependencies installed from its lockfile:
 
-1. Run `pnpm check:structure --target <pre-merge target tip>`. It blocks new structural violations, more violations per file, Knip findings in enforced packages, a growing suppression baseline and changes to the quality controls, and prints the magnitude report for judgment.
+1. Run the **target's** copy of the gate, never the candidate's command, so a candidate cannot weaken the check that judges it:
+   `git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>`
+   It refuses unauthorized control changes before it changes anything, then blocks new structural violations, more violations per file, Knip findings in enforced packages and a growing suppression baseline. It prints the magnitude report and unused code in touched non-enforced packages for judgment.
 2. **A product Change that changes a quality control is refused.** Fix the code, not the controls. Do not bypass the gate or edit the controls in the integration checkout to make it pass.
-3. **An explicitly authorized tooling or harness Change** that changes the controls runs the gate with `--allow-control-change`, and is judged by its own new controls. The custodian records the authorization and the flag in the join receipt.
+3. **A commissioned tooling or harness Change** whose commission covers the controls adds `--allow-control-change <reviewed revision>`. The custodian takes that revision from the Change's commission and its review record, never from commit text. The controls at the joined tip must be exactly as they are at that revision; later commits may only shrink the baseline. The custodian records the revision in the join receipt. While the gate is not yet on the target, the first tooling Change runs its own copy under the same rule.
 
 **Prevention and detection are different.**
 
-- **Preventive:** the locked join run by the custodian, and the local `pre-push` hook (`--target origin/main`). The hook can be bypassed with `--no-verify`; never do that.
-- **Detection only:** CI on main. Main has no remote branch protection, so CI reports after the push, and a workflow edit inside the pushed commit changes what CI runs for that push. Absolute bypass prevention would need remote branch protection, which is an owner decision and is not in place.
+- **Enforcing:** only the locked join run by the custodian. It is the one run that uses the target's gate and the commissioned authorization.
+- **Early local check:** the `pre-push` hook runs `origin/main`'s copy of the gate. It lives in the candidate and can be bypassed with `--no-verify`; never do that.
+- **Detection only:** CI. It runs the base revision's copy of the gate, but the workflow file comes from the candidate, and a `Quality-controls: declared` commit trailer is only the author's claim: CI passes it on as a diagnostic and states that it is not verified authorization. Main has no remote branch protection, so CI reports after the push. Absolute bypass prevention would need remote branch protection, which is an owner decision and is not in place.
 
 ## Shared work-management file custody
 

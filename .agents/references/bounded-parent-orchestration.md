@@ -46,7 +46,7 @@ For each receipt:
 ## Gate at checkpoints and joins
 
 - **Checkpoint** (after about five dispatches, a risky integration or an ownership transition): run `pnpm check:structure` on the combined tree and the tests that boundary owns. Commit the coherent milestone, not one commit per worker. Then continue the remaining authorized cards without another approval.
-- **Join:** under the target lock, the join runs `pnpm check:structure --target <ref>` with the target's own quality controls. A product Change that edits quality controls is refused; only an explicitly authorized tooling or harness Change uses `--allow-control-change`, and the custodian records that in the join receipt. After inherited debt is fixed, run `pnpm check:structure --prune` so the baseline only shrinks. The [Git lifecycle](../rules/git-lifecycle.md#change-level-closure-and-design-integration) owns the join steps.
+- **Join:** under the target lock, the custodian runs the target's copy of the gate. A product Change that edits quality controls is refused; a commissioned tooling Change is bound to its reviewed revision. After inherited debt is fixed, run `pnpm check:structure --prune` so the baseline only shrinks. The [Git lifecycle](../rules/git-lifecycle.md#structure-gate-at-the-join) owns the join steps.
 - Run broader suites only at the boundary that owns them; reuse trustworthy unchanged evidence; do not add builds, typechecks or tests the packet left to a later boundary.
 
 ## Closing the Change
@@ -61,7 +61,7 @@ Never claim Done from a structural check, a worker completion or a commit count.
 Change / target / starting HEAD / committed SHA
 Cards: completed; failed or NOT RUN with reason
 Removed: mechanisms, state and tests removed across the Change
-Gate: pnpm check:structure result at checkpoint/join; control change authorized? yes/no
+Gate: check:structure result at checkpoint; target-copy gate at join; authorized control revision or none
 Proof: commands, results, negatives, or NOT RUN; evidence tier
 Disposition: Done + archived | IMPLEMENTED — ACCEPTANCE PENDING | blocker
 Resources/Git: uncommitted paths, worktree, final target SHA if joined

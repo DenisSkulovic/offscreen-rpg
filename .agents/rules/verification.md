@@ -125,7 +125,7 @@ A known financial-integrity defect or an unsafe live operation stops the affecte
 
 ## Commands and environment
 
-- Structure gate, while building and before handoff: `pnpm check:structure`. After fixing inherited debt, `pnpm check:structure --prune` so the suppression baseline only shrinks. Joins, the pre-push hook and CI use `--target <ref>` ([Git lifecycle](git-lifecycle.md#structure-gate-at-the-join)). Per-package growth diagnostic: `pnpm repo:footprint --base <ref>`.
+- Structure gate, while building and before handoff: `pnpm check:structure`. After fixing inherited debt, `pnpm check:structure --prune` so the suppression baseline only shrinks. Joins run the target's copy of the gate ([Git lifecycle](git-lifecycle.md#structure-gate-at-the-join)). Per-package growth diagnostic: `pnpm repo:footprint --base <ref>`.
 - Formatting of edited files, when useful: `pnpm exec prettier --check <paths>`; fix only owned files with `pnpm exec prettier --write <paths>`.
 - Web-only typecheck without a production build: `pnpm --filter @offscreen/web typecheck` (Next `typegen`, incremental `tsc`). Cross-package typecheck: `pnpm exec turbo run typecheck --filter=@offscreen/<package>` (builds workspace dependencies).
 - Narrow package tests: `pnpm exec turbo run test --filter=@offscreen/api`; inspect the selected scripts. Compiled-test packages depend on their own `build`, which compiles tests into a cleaned package-owned `build/`; Web, Authn Web, Design System and API Integration tests depend on `^build` only. Do not call `pnpm --filter <pkg> test` for a package whose tests import built `dist`; it does not build first.

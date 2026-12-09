@@ -28,7 +28,7 @@ Do not preload all rules, skills, docs or code because the context window is lar
 
 ## The structure gate
 
-Written policy guides behavior but cannot guarantee it. Structural growth is therefore checked mechanically: agents run `pnpm check:structure` while building and before handoff; joins, the local pre-push hook and CI run it with `--target <ref>`. The quality controls it uses are owner-controlled, and a product Change cannot change them. [Code quality](rules/code-quality.md#structure-gate) owns what the gate checks; [Git lifecycle](rules/git-lifecycle.md#structure-gate-at-the-join) owns how joins enforce it and what is preventive versus detection only.
+Written policy guides behavior but cannot guarantee it. Structural growth is therefore checked mechanically: agents run `pnpm check:structure` while building and before handoff; the locked join runs the target's copy of the gate, so a candidate cannot weaken it; the pre-push hook and CI give earlier, bypassable signals. The quality controls are owner-controlled, and a product Change cannot change them. [Code quality](rules/code-quality.md#structure-gate) owns what the gate checks; [Git lifecycle](rules/git-lifecycle.md#structure-gate-at-the-join) owns how joins enforce it and what is preventive versus detection only.
 
 ## Context expansion
 
