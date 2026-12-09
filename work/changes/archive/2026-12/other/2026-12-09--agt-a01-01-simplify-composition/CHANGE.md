@@ -1,6 +1,6 @@
 # AGT-A01-01 | Simplify agent composition
 
-**State: DONE at source scope (2026-12-09).** Compact direct Change. [Review 01](REVIEW-01.md) asked for revisions (H01, H02, M01, M02, L01); all were addressed. [Focused confirmation](REVIEW-02.md): ACCEPT on `f2d905c18`. Squash-joined to `main`. Not qualified or deployed.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. [Review 01](REVIEW-01.md) asked for revisions (H01, H02, M01, M02, L01); all were addressed. [Focused confirmation](REVIEW-02.md): ACCEPT on `f2d905c18`. Squash-joined to `main` at `0b28ead2c60ff8aeb402c033a0a74b2f6ec1c175`. Not qualified or deployed.
 **Kind:** implementation that removes retired machinery and establishes composition integrity.
 **Authority:** owner-ratified A01 (2026-12-09), recorded in [Agents requirements](../../../../../../packages/ai/agents/REQUIREMENTS.md#required-behavior) and [agent-core](../../../../../../docs/technical/platform/agent-core.md); M06 in [DUR-D01](../../../../../designs/open/durable-agent-execution/README.md). Coordinator commission "AGT-A01-01 | Simplify agent composition".
 **Integration target:** `main`, squash join after acceptance.
