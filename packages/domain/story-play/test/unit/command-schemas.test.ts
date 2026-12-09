@@ -72,8 +72,9 @@ test('command bodies take no path id and no consent field', () => {
   for (const [schema, tuple, pathId] of bodies) {
     const body = { quoteToken: 'token', ...tuple };
     assert.ok(schema.safeParse(body).success);
-    for (const extra of [{ [pathId]: id }, { consent: true }])
+    for (const extra of [{ [pathId]: id }, { consent: true }]) {
       assert.ok(!schema.safeParse({ ...body, ...extra }).success);
+    }
   }
 });
 

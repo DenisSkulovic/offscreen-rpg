@@ -116,10 +116,11 @@ test('wrong digest, other version, unknown key and delisted pins are stale', asy
     { ...pin, digest: 'f'.repeat(64) },
     { ...pin, version: pin.version + 1 },
     { ...pin, key: 'another' },
-  ])
+  ]) {
     assert.deepEqual(verifyPreparedRelease(release, stale), {
       status: 'selection-stale',
     });
+  }
   assert.deepEqual(verifyPreparedRelease(await delistedRelease(), pin), {
     status: 'selection-stale',
   });
@@ -127,12 +128,13 @@ test('wrong digest, other version, unknown key and delisted pins are stale', asy
 
 test('held content that differs from the pinned release throws', async () => {
   const { release, pin } = await bell();
-  for (const [what, alter] of TAMPERED_TEXT)
+  for (const [what, alter] of TAMPERED_TEXT) {
     assert.throws(
       () => verifyPreparedRelease(altered(release, pin, alter), pin),
       corrupt,
       what,
     );
+  }
   // Metadata rewritten to match the new text still fails the canonical digest.
   const reHashed = (h: PreparedNarrativeStart) => {
     h.opening.passage = 'Another opening.';
@@ -152,9 +154,10 @@ test('held content that differs from the pinned release throws', async () => {
     (h: PreparedNarrativeStart) => {
       h.digest = 'f'.repeat(64);
     },
-  ])
+  ]) {
     assert.throws(
       () => verifyPreparedRelease(altered(release, pin, alter), pin),
       corrupt,
     );
+  }
 });

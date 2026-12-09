@@ -98,8 +98,9 @@ test('each admission purpose is stored with only the columns that purpose has', 
       },
     ],
   ];
-  for (const [admission, columns] of cases)
+  for (const [admission, columns] of cases) {
     assert.deepEqual(await inserted(admission), { ...common, ...columns });
+  }
 });
 
 test('an opening or continuation needs a published head of the matching kind and a valid option', () => {
@@ -139,8 +140,9 @@ test('a malformed opening-start, decision or retry is refused before any stateme
       admitRetry,
       { ...command, storyId: 'not-a-uuid', expectedAttemptId: 'not-a-uuid' },
     ],
-  ] as const)
+  ] as const) {
     assert.deepEqual(await admit(noDb, deps, actor, request), invalid);
+  }
 });
 
 test('opening-start: foundation head, hold or block, free slot', () => {
@@ -272,21 +274,23 @@ test('a malformed launch is refused before any statement', async () => {
   const launch = (request: unknown) =>
     launchStory(noDb, {} as LaunchDeps, actor, request);
   // Control: both selections are well formed, so only the token is refused.
-  for (const request of [base, { ...base, selection: prepared }])
+  for (const request of [base, { ...base, selection: prepared }]) {
     assert.deepEqual(await launch(request), {
       status: 'refused',
       code: 'quote_invalid',
     });
+  }
   for (const request of [
     { ...base, selection: prepared, openingPolicy: 'hold' },
     { ...base, texts: { direction: 'x' } },
     { ...base, selection: { ...selection, premise: '\ud800' } },
     { ...base, launchId: '' },
-  ])
+  ]) {
     assert.deepEqual(await launch(request), {
       status: 'refused',
       code: 'invalid_selection',
     });
+  }
 });
 
 test('a fence needs an executor reference', () => {

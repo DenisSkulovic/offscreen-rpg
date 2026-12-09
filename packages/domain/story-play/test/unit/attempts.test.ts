@@ -217,11 +217,12 @@ test('the failed_known predicate table', () => {
     ['uncertain', 'uncertain'],
     ['dispatch_committed', 'pending'],
     ['reserved', 'pending'],
-  ] as const)
+  ] as const) {
     assert.deepEqual(
       closeVerdict(operation([settled, { state, disposition }]), false),
       held('unsettled_attempt'),
     );
+  }
   assert.deepEqual(
     closeVerdict(operation([settled], { pending: '1' }), false),
     held('finance_not_cleared'),
@@ -244,8 +245,10 @@ async function closeWith(
 ) {
   const fake = fakeDb(
     (text) => {
-      if (/select m\.story_id/.test(text)) return [{ story_id: 's' }];
-      if (/select status, executor_ref/.test(text))
+      if (/select m\.story_id/.test(text)) {
+        return [{ story_id: 's' }];
+      }
+      if (/select status, executor_ref/.test(text)) {
         return [
           {
             status,
@@ -254,6 +257,7 @@ async function closeWith(
             failure_code: 'stored',
           },
         ];
+      }
       return [];
     },
     {
@@ -359,7 +363,7 @@ async function publishWith(
   const publication = facts.publication ?? [];
   const fake = fakeDb(
     (text) => {
-      if (/select status, executor_ref/.test(text))
+      if (/select status, executor_ref/.test(text)) {
         return [
           {
             status: facts.status ?? 'sealed',
@@ -368,11 +372,15 @@ async function publishWith(
             usage_operation_id: OPERATION,
           },
         ];
-      if (/from story_publication/.test(text)) return publication;
-      if (/t\.cap::text/.test(text))
+      }
+      if (/from story_publication/.test(text)) {
+        return publication;
+      }
+      if (/t\.cap::text/.test(text)) {
         return [
           { cap: '10', open: false, a: '0', p: facts.pending ?? '0', u: '0' },
         ];
+      }
       return [];
     },
     {
@@ -410,7 +418,9 @@ async function publishWith(
       prepare: async () => ({}) as never,
       publish: async () => {
         bodies += 1;
-        if (facts.refusal) throw new PublicationRefusal(facts.refusal);
+        if (facts.refusal) {
+          throw new PublicationRefusal(facts.refusal);
+        }
         return { publicationId: 'pub', sequence: 2, replayed: false };
       },
     },

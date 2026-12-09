@@ -39,7 +39,9 @@ function fakeDb(results: unknown[][][], auditDown = false) {
   const audits: unknown[][] = [];
   const tx = drizzle(async (sql, params) => {
     if (sql.startsWith('insert into "story_diagnostic_access"')) {
-      if (auditDown) throw new Error('down');
+      if (auditDown) {
+        throw new Error('down');
+      }
       audits.push(params);
       return { rows: [] };
     }
@@ -156,7 +158,9 @@ test('a manifest names the selected attempt and what is recorded', async () => {
   ]);
   const result = await readWorkbench(run.db, cfg, actor, base);
   assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') return;
+  if (result.kind !== 'ok') {
+    return;
+  }
   const { workbench } = result;
   assert.equal(workbench.phase, 'writing');
   assert.deepEqual(workbench.sections, {
@@ -180,7 +184,9 @@ test('an authored publication has no trace and counts nothing', async () => {
   const run = fakeDb([...authorized, [row]]);
   const result = await readWorkbench(run.db, cfg, actor, base);
   assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') return;
+  if (result.kind !== 'ok') {
+    return;
+  }
   const na = { state: 'unavailable', coverage: 'not applicable' };
   assert.deepEqual(result.workbench.sections, { steps: na, effects: na });
   assert.equal(result.workbench.cursor, null);
@@ -196,7 +202,9 @@ test('a retried admission gives its publication to the publishing attempt only',
   const run = fakeDb([...authorized, [failed], [['0', null]], [['0', null]]]);
   const result = await readWorkbench(run.db, cfg, actor, base);
   assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') return;
+  if (result.kind !== 'ok') {
+    return;
+  }
   assert.equal(result.workbench.phase, 'failed');
   assert.equal(result.workbench.selected?.publicationSequence, null);
 });
@@ -216,7 +224,9 @@ test('events page by each ordinal, at most 100 rows, with one audit row', async 
   ]);
   const page = await events(run.db);
   assert.equal(page.kind, 'ok');
-  if (page.kind !== 'ok') return;
+  if (page.kind !== 'ok') {
+    return;
+  }
   assert.equal(page.steps.length, 60);
   assert.equal(page.effects.length, 40);
   assert.equal(page.more, true);
@@ -227,8 +237,9 @@ test('events page by each ordinal, at most 100 rows, with one audit row', async 
   assert.equal(run.audits.length, 1);
   assert.deepEqual(outcome(run.audits[0]), ['attempt-events', 'ok']);
   // No body, digest or served observation is selected.
-  for (const { sql } of run.selects)
+  for (const { sql } of run.selects) {
     assert.doesNotMatch(sql, /digest|served_observations|manifest|content/);
+  }
 
   const next = fakeDb([...authorized, owned, [], []]);
   const rest = await events(next.db, page.cursor);
@@ -248,7 +259,9 @@ test('events stop at the byte bound and still progress past one large row', asyn
   ]);
   const page = await events(run.db);
   assert.equal(page.kind, 'ok');
-  if (page.kind !== 'ok') return;
+  if (page.kind !== 'ok') {
+    return;
+  }
   assert.deepEqual([page.steps.length, page.effects.length], [2, 0]);
   assert.equal(page.more, true);
 
@@ -286,6 +299,7 @@ test('the DTO value lists equal the table lists', () => {
     [schemas.inspectionStepStatusSchema, tables.STEP_STATUSES],
     [schemas.inspectionEffectStatusSchema, tables.TOOL_EFFECT_STATUSES],
   ] as const;
-  for (const [schema, values] of pairs)
+  for (const [schema, values] of pairs) {
     assert.deepEqual(schema.options, [...values]);
+  }
 });

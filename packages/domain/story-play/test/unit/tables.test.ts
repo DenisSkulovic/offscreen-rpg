@@ -103,7 +103,9 @@ test('named constraints are present', () => {
   ];
   for (const [table, names] of expected) {
     const present = constraintNames(table);
-    for (const name of names) assert.ok(present.has(name), name);
+    for (const name of names) {
+      assert.ok(present.has(name), name);
+    }
   }
 });
 
@@ -114,8 +116,9 @@ test('publication columns are generated and referenced by a unique key', () => {
     a.publicationSequence,
     a.publicationKind,
     a.publicationProvenance,
-  ])
+  ]) {
     assert.equal(col.generated?.type, 'always');
+  }
   const key = cfg(a).uniqueConstraints.find(
     (u) => u.name === 'story_play_admission_publication_key',
   );
@@ -299,14 +302,17 @@ test('publication relations, constraints and FKs', () => {
   ];
   for (const [table, names] of expected) {
     const present = constraintNames(table);
-    for (const name of names) assert.ok(present.has(name), name);
+    for (const name of names) {
+      assert.ok(present.has(name), name);
+    }
   }
   // The at-hand and document relations carry no disclosure column (shared contracts §6).
   for (const t of [
     tables.storyPublicationDocument,
     tables.storyPublicationAtHand,
-  ])
+  ]) {
     assert.ok(!cfg(t).columns.some((c) => c.name === 'disclosure'));
+  }
   // kind and provenance are text, the type of the admission's generated columns.
   const p = tables.storyPublication;
   assert.equal(
@@ -333,8 +339,9 @@ test('step relation and attempt execution columns', () => {
     'story_play_step_unreserved_check',
     'story_play_step_dispatch_key_check',
     'story_play_step_result_check',
-  ])
+  ]) {
     assert.ok(present.has(name), name);
+  }
   assert.deepEqual(
     cfg(tables.storyPlayStep).foreignKeys.map((f) => f.onDelete),
     ['restrict', 'restrict'],
@@ -345,8 +352,9 @@ test('step relation and attempt execution columns', () => {
     'failure_code',
     'erasure_pending_at',
     'deadline',
-  ])
+  ]) {
     assert.ok(attempt.includes(name), name);
+  }
 });
 
 test('package root exports the archive reads, the verified prepared opening and the deployment vocabulary only', () => {
@@ -368,8 +376,9 @@ test('admission composition digest and attempt start columns', () => {
   for (const name of [
     'story_play_admission_composition_digest_check',
     'story_play_admission_prepared_composition_check',
-  ])
+  ]) {
     assert.ok(constraintNames(tables.storyPlayAdmission).has(name), name);
+  }
 
   const attempt = tables.storyPlayAttempt;
   assert.equal(column(attempt, 'usage_operation_id')?.notNull, false);

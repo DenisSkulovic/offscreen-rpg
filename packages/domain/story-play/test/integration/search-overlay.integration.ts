@@ -80,7 +80,9 @@ async function items(
     new AbortController().signal,
   );
   assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') return [];
+  if (result.kind !== 'ok') {
+    return [];
+  }
   assert.equal(result.incomplete, undefined, `incomplete for "${query}"`);
   return result.items;
 }

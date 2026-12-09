@@ -65,15 +65,19 @@ function fakeClient(
     workflow: {
       start: async (type: string, options: Record<string, unknown>) => {
         starts.push({ type, options });
-        if (failures.start) throw failures.start;
-        if (executions[options['workflowId'] as string])
+        if (failures.start) {
+          throw failures.start;
+        }
+        if (executions[options['workflowId'] as string]) {
           throw new WorkflowExecutionAlreadyStartedError('started', 'w', type);
+        }
       },
       getHandle: (workflowId: string) => ({
         describe: async () => {
           const found = executions[workflowId];
-          if (!found)
+          if (!found) {
             throw new WorkflowNotFoundError('absent', workflowId, undefined);
+          }
           return {
             type: found.type ?? 'attemptWorkflow',
             workflowId,
@@ -87,7 +91,9 @@ function fakeClient(
     },
     workflowService: {
       deleteWorkflowExecution: async (request: unknown) => {
-        if (failures.delete) throw failures.delete;
+        if (failures.delete) {
+          throw failures.delete;
+        }
         deleted.push(request);
       },
     },
@@ -206,8 +212,9 @@ test('batch selections are bounded and filtered', () => {
     heldAttemptsQuery,
     erasurePendingQuery,
     unclosedAttemptsQuery,
-  ])
+  ]) {
     assert.deepEqual(new PgDialect().sqlToQuery(query()).params, [50]);
+  }
 });
 
 const marked = (status: string, unbound = false) => ({
@@ -280,8 +287,9 @@ test('erasure never clears the marker of a running attempt', async () => {
   for (const result of [
     { status: 'commitUnknown' },
     { status: 'committed', value: { kind: 'close_refused', reason: 'r' } },
-  ])
+  ]) {
     assert.equal(await advance(closed, true, result), 'waiting');
+  }
 });
 
 test('erasure deletes a closed execution, then clears that marker', async () => {
@@ -324,7 +332,9 @@ test('erasure treats a missing execution as done and keeps the marker on failure
   }
 
   const failed = fakeDb((s) => {
-    if (s.includes('::text as marked')) return [marked('held')];
+    if (s.includes('::text as marked')) {
+      return [marked('held')];
+    }
     return s.includes('for no key update of a') ? [{ id: ID }] : [];
   });
   const result = await deleteStoryExecutions(
@@ -372,16 +382,24 @@ test('a pass ends a marked unbound attempt whose Workflow is over', async () => 
 test('a pass starts, admits, resolves and deletes, and one failure stops nothing', async () => {
   const OPENED = '00000000-0000-4000-8000-00000000000b';
   const { db } = fakeDb((s) => {
-    if (s.includes("a.status in ('running', 'sealed')")) return [];
-    if (s.includes("interval '30 seconds'")) return [{ id: ID }];
-    if (s.includes('story_publication')) return [{ id: 'init' }];
-    if (s.includes("a.status = 'held'"))
+    if (s.includes("a.status in ('running', 'sealed')")) {
+      return [];
+    }
+    if (s.includes("interval '30 seconds'")) {
+      return [{ id: ID }];
+    }
+    if (s.includes('story_publication')) {
+      return [{ id: 'init' }];
+    }
+    if (s.includes("a.status = 'held'")) {
       return [
         { id: 'broken', executor_ref: 'run', story_id: 's' },
         { id: 'cleared', executor_ref: 'run', story_id: 's' },
       ];
-    if (s.includes('::text as marked'))
+    }
+    if (s.includes('::text as marked')) {
       return [{ ...marked('published'), story_id: 's' }];
+    }
     return pending(s);
   });
   const { client, starts } = fakeClient();
@@ -406,7 +424,9 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
     }),
     closeAttempt: async (_, input) => {
       closes.push(input);
-      if (input.attemptId === 'broken') throw new Error('broken row');
+      if (input.attemptId === 'broken') {
+        throw new Error('broken row');
+      }
       return {
         status: 'committed',
         value: { kind: 'failed_known', failureCode: 'held_resolved' },
@@ -471,10 +491,12 @@ test('only an ended Run is closed out; a seal is published unless blocked', asyn
     return [calls.join(), report.sealsPublished, report.failed];
   };
   const run = (status: string) => ({ [WORKFLOW]: { status } });
-  for (const status of ['RUNNING', 'UNKNOWN', 'UNSPECIFIED', 'PAUSED'])
+  for (const status of ['RUNNING', 'UNKNOWN', 'UNSPECIFIED', 'PAUSED']) {
     assert.deepEqual(await pass(run(status)), ['', 0, 0], status);
-  for (const status of ['COMPLETED', 'FAILED', 'TERMINATED', 'TIMED_OUT'])
+  }
+  for (const status of ['COMPLETED', 'FAILED', 'TERMINATED', 'TIMED_OUT']) {
     assert.deepEqual(await pass(run(status)), ['close,publish', 1, 0], status);
+  }
   assert.deepEqual(await pass({}), ['', 0, 0]);
   const unreachable = new Proxy(
     {},
@@ -519,7 +541,9 @@ test('ensureReconcileSchedule creates, keeps or updates', async () => {
     const client = {
       schedule: {
         create: async () => {
-          if (existing) throw new ScheduleAlreadyRunning('exists', 'id');
+          if (existing) {
+            throw new ScheduleAlreadyRunning('exists', 'id');
+          }
         },
         getHandle: () => ({
           describe: async () => existing,

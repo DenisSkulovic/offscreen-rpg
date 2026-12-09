@@ -65,7 +65,9 @@ export async function newProfile(db: Db, owner: string): Promise<Pin> {
     },
   });
   assert.equal(r.status, 'applied', JSON.stringify(r));
-  if (r.status !== 'applied' || !r.revisionId) throw new Error('unreachable');
+  if (r.status !== 'applied' || !r.revisionId) {
+    throw new Error('unreachable');
+  }
   return { profileId: r.profileId, revisionId: r.revisionId };
 }
 
@@ -80,7 +82,9 @@ export async function newSource(
     { operationId: randomUUID(), title: 'Lore' },
   );
   assert.equal(r.kind, 'created');
-  if (r.kind !== 'created') throw new Error('unreachable');
+  if (r.kind !== 'created') {
+    throw new Error('unreachable');
+  }
   return { collectionId: r.collectionId, edition: 0 };
 }
 
@@ -163,7 +167,9 @@ export async function seedStory(
       operationId: key(),
     });
     assert.equal(created.kind, 'created', JSON.stringify(created));
-    if (created.kind !== 'created') throw new Error('unreachable');
+    if (created.kind !== 'created') {
+      throw new Error('unreachable');
+    }
     const { storyId } = created;
     const { memberId } = await requireCurrentParticipant(tx, {
       storyId,
@@ -190,13 +196,14 @@ export async function seedStory(
     purpose === 'prepared-opening'
       ? null
       : await withMigrator(fx, (c) => insertAttempt(c, admissionId));
-  if (options.participant)
+  if (options.participant) {
     await addMember(
       fx,
       storyId,
       options.participant.userId,
       options.participant.caps,
     );
+  }
   return {
     storyId,
     admissionId,
@@ -358,14 +365,17 @@ export async function newBaseCollection(
     { operationId: randomUUID(), title: 'Base' },
   );
   assert.equal(created.kind, 'created');
-  if (created.kind !== 'created') throw new Error('unreachable');
+  if (created.kind !== 'created') {
+    throw new Error('unreachable');
+  }
   const paths = Object.keys(bodies);
-  if (paths.length === 0)
+  if (paths.length === 0) {
     return {
       collectionId: created.collectionId,
       edition: 0,
       documents: new Map(),
     };
+  }
   const result = await applyBatch(
     db,
     { userId: owner },
@@ -383,17 +393,20 @@ export async function newBaseCollection(
     },
   );
   assert.equal(result.kind, 'committed', JSON.stringify(result));
-  if (result.kind !== 'committed') throw new Error('unreachable');
+  if (result.kind !== 'committed') {
+    throw new Error('unreachable');
+  }
   const documents = new Map<
     string,
     { documentId: string; digest: string; body: string }
   >();
-  for (const c of result.changed)
+  for (const c of result.changed) {
     documents.set(c.path, {
       documentId: c.documentId,
       digest: sha256(bodies[c.path]!),
       body: bodies[c.path]!,
     });
+  }
   return {
     collectionId: created.collectionId,
     edition: result.edition,
@@ -465,12 +478,16 @@ export async function openWorking(
   );
   const readBase = async (tx: Tx, digest: string): Promise<string> => {
     const documentId = byDigest.get(digest);
-    if (documentId === undefined) throw new Error(`no base document ${digest}`);
+    if (documentId === undefined) {
+      throw new Error(`no base document ${digest}`);
+    }
     const r = await readDocument(tx, owner, {
       ref: { collectionId: base.collectionId, edition: base.edition },
       documentId,
     });
-    if (r.kind !== 'ok') throw new Error(`base read: ${r.kind}`);
+    if (r.kind !== 'ok') {
+      throw new Error(`base read: ${r.kind}`);
+    }
     return r.text;
   };
   const identity: FenceIdentity = {
@@ -577,9 +594,12 @@ async function pollBlocked(
       `select count(*)::int as n from pg_stat_activity
        where datname = current_database() and wait_event_type = 'Lock'`,
     );
-    if (rows[0].n >= count) return;
-    if (Date.now() > deadline)
+    if (rows[0].n >= count) {
+      return;
+    }
+    if (Date.now() > deadline) {
       throw new Error(`timed out waiting for ${count} blocked backends`);
+    }
     await new Promise((r) => setTimeout(r, 15));
   }
 }
@@ -645,9 +665,12 @@ export async function waitForScopeWaiters(
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const state = await scopeLockState(observer, storyId);
-    if (state.waiting >= count) return state;
-    if (Date.now() > deadline)
+    if (state.waiting >= count) {
+      return state;
+    }
+    if (Date.now() > deadline) {
       throw new Error(`timed out waiting for ${count} scope-lock waiters`);
+    }
     await new Promise((r) => setTimeout(r, 10));
   }
 }
@@ -849,7 +872,9 @@ export async function holdTableLock(
   let done = false;
   return {
     async release() {
-      if (done) return;
+      if (done) {
+        return;
+      }
       done = true;
       try {
         await client.query('commit');
@@ -899,8 +924,12 @@ export async function waitForMatching(
     const found = (
       await runtimeBackends(fx, `state = 'idle in transaction'`)
     ).find((b) => b.idle_ms >= minMs);
-    if (found) return found;
-    if (Date.now() > deadline) throw new Error('no backend is matching');
+    if (found) {
+      return found;
+    }
+    if (Date.now() > deadline) {
+      throw new Error('no backend is matching');
+    }
     await new Promise((r) => setTimeout(r, 25));
   }
 }

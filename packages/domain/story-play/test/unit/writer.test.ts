@@ -70,8 +70,10 @@ function memoryArea(
     },
     async readFile(path: string) {
       const text = store.get(key(path));
-      if (text === undefined) throw new FileNotFoundError(path);
-      if (world.discloses !== false)
+      if (text === undefined) {
+        throw new FileNotFoundError(path);
+      }
+      if (world.discloses !== false) {
         disclose?.({
           observation: {
             scope: 'working:candidate',
@@ -79,6 +81,7 @@ function memoryArea(
             revision: world.revision,
           },
         });
+      }
       await world.afterRead?.();
       return world.text ?? text;
     },
@@ -90,7 +93,9 @@ function memoryArea(
     },
     async stat(path: string) {
       const text = store.get(key(path));
-      if (text === undefined) throw new FileNotFoundError(path);
+      if (text === undefined) {
+        throw new FileNotFoundError(path);
+      }
       return {
         name: key(path),
         path,
@@ -202,7 +207,9 @@ function scripted(
   const ports: TurnPorts = {
     async generateStep() {
       const entry = generate[step++];
-      if (entry === undefined) throw new Error('unscripted generateStep');
+      if (entry === undefined) {
+        throw new Error('unscripted generateStep');
+      }
       return entry as never;
     },
     async invokeTool(invocation) {
@@ -298,8 +305,9 @@ test('the real manifest has the writer tools and none of the retired or unsafe o
       'select_tool_group',
       'select_tool_group_v1',
       'mastra_workspace_grep',
-    ])
+    ]) {
       assert.equal(names.includes(absent), false, absent);
+    }
     assert.deepEqual(manifest.terminal, { tool: 'submit_proposal' });
     // One grep, and it is the Story Play tool (its schema has `contextLines`).
     assert.equal(names.filter((n) => n === 'grep').length, 1);
@@ -642,7 +650,9 @@ test('a mutation call records a receiptless row only when it is known to have ap
     }
     const added = double.rows().slice(before);
     assert.equal(added.length, rows, name);
-    for (const row of added) assert.match(row, /recoverable/, name);
+    for (const row of added) {
+      assert.match(row, /recoverable/, name);
+    }
   }
 });
 
