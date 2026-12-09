@@ -28,7 +28,28 @@ const liveWriterRoute = {
   maxOutputTokensPerStep: 8192,
   capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
 };
-const LIVE_WRITER_ROUTE = JSON.stringify(liveWriterRoute);
+const scriptedWriterRoute = {
+  transport: 'scripted',
+  routeId: 'r',
+  routeVersion: '1',
+  providerId: 'p',
+  modelId: 'm',
+  issuer: 'i',
+  billingNamespace: 'b',
+  endpoint: 'https://provider.invalid/v1/chat/completions',
+  priceVersion: '1',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '1',
+    outputMicrousdPerMillionTokens: '1',
+  },
+  maxPhysicalDispatches: 1,
+  maxOutputTokensPerStep: 65536,
+  capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+};
+const WRITER_ROUTES_SCRIPTED = JSON.stringify({
+  scripted: scriptedWriterRoute,
+});
+const WRITER_ROUTES_LIVE = JSON.stringify({ live: liveWriterRoute });
 
 const valid = {
   WORKER_ROLE: 'story-play',
@@ -43,25 +64,7 @@ const valid = {
   PAYLOAD_CODEC_KEYS: JSON.stringify({
     current: { id: 'k1', key: Buffer.alloc(32).toString('base64url') },
   }),
-  WRITER_ROUTE: JSON.stringify({
-    transport: 'scripted',
-    routeId: 'r',
-    routeVersion: '1',
-    providerId: 'p',
-    modelId: 'm',
-    issuer: 'i',
-    billingNamespace: 'b',
-    endpoint: 'https://provider.invalid/v1/chat/completions',
-    priceVersion: '1',
-    unitPrices: {
-      inputMicrousdPerMillionTokens: '1',
-      outputMicrousdPerMillionTokens: '1',
-    },
-    maxPhysicalDispatches: 1,
-    maxOutputTokensPerStep: 65536,
-    capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
-  }),
-  MODELS_TRANSPORT: 'scripted',
+  WRITER_ROUTES: WRITER_ROUTES_SCRIPTED,
   MODELS_SCRIPT_MODULE: 'script.mjs',
 };
 
@@ -97,14 +100,14 @@ test('an empty environment is refused', () => {
   assert.match(refusal({}), /^Invalid Worker configuration: WORKER_ROLE, /);
 });
 
-test('scripted transport is refused outside the development deployment', () => {
+test('scripted routes are refused outside the development deployment', () => {
   for (const OFFSCREEN_DEPLOYMENT of ['production', 'staging'])
-    assert.equal(
+    assert.match(
       refusal({ ...valid, OFFSCREEN_DEPLOYMENT, WORKFLOW_BUNDLE_PATH: 'b.js' }),
-      invalid('MODELS_TRANSPORT'),
+      /WRITER_ROUTES/,
     );
   const { OFFSCREEN_DEPLOYMENT: _, ...unset } = valid;
-  assert.equal(refusal(unset), invalid('MODELS_TRANSPORT'));
+  assert.match(refusal(unset), /OFFSCREEN_DEPLOYMENT|WRITER_ROUTES/);
 });
 
 test('a grace time not above the provider deadline is refused', () => {
@@ -120,9 +123,8 @@ test('preview and inspection are refused outside their bounds', () => {
     ...valid,
     OFFSCREEN_DEPLOYMENT: 'production',
     WORKFLOW_BUNDLE_PATH: 'b.js',
-    MODELS_TRANSPORT: 'live',
+    WRITER_ROUTES: WRITER_ROUTES_LIVE,
     MODELS_API_KEY: 'k',
-    WRITER_ROUTE: LIVE_WRITER_ROUTE,
   };
   delete deployed.MODELS_SCRIPT_MODULE;
   assert.equal(
@@ -150,34 +152,43 @@ test('preview and inspection are refused outside their bounds', () => {
   );
 });
 
-test('transport, key and route have no default', () => {
-  for (const name of ['MODELS_TRANSPORT', 'WRITER_ROUTE']) {
-    const { [name]: _, ...env } = valid;
-    assert.match(refusal(env), new RegExp(name));
-  }
-  const { MODELS_SCRIPT_MODULE: _, ...live } = valid;
+test('writer routes and provider credentials have no default', () => {
+  const { WRITER_ROUTES: _, ...env } = valid;
+  assert.match(refusal(env), /WRITER_ROUTES/);
+  const liveOnly = {
+    ...valid,
+    WRITER_ROUTES: WRITER_ROUTES_LIVE,
+    MODELS_API_KEY: 'k',
+  };
+  delete liveOnly.MODELS_SCRIPT_MODULE;
   assert.equal(
-    refusal({
-      ...live,
-      MODELS_TRANSPORT: 'live',
-      WRITER_ROUTE: LIVE_WRITER_ROUTE,
-    }),
-    invalid('MODELS_API_KEY'),
+    readWorkerConfig({ ...liveOnly, ...database }).writerRoutes.live?.transport,
+    'live',
   );
+  const { MODELS_API_KEY: ___, ...missingKey } = {
+    ...valid,
+    ...database,
+    WRITER_ROUTES: WRITER_ROUTES_LIVE,
+  };
+  delete missingKey.MODELS_SCRIPT_MODULE;
+  assert.throws(() => readWorkerConfig(missingKey), /MODELS_API_KEY/);
 });
 
-test('route transport must match MODELS_TRANSPORT', () => {
-  assert.throws(
-    () =>
-      readWorkerConfig({
-        ...valid,
-        ...database,
-        MODELS_TRANSPORT: 'live',
-        MODELS_API_KEY: 'k',
-        MODELS_SCRIPT_MODULE: undefined,
-      }),
-    /MODELS_TRANSPORT/,
-  );
+test('dual routes parse when live and scripted are both configured', () => {
+  const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
+  writeFileSync(script, 'export const script = () => new Response();\n');
+  const config = readWorkerConfig({
+    ...valid,
+    ...database,
+    WRITER_ROUTES: JSON.stringify({
+      live: liveWriterRoute,
+      scripted: scriptedWriterRoute,
+    }),
+    MODELS_API_KEY: 'k',
+    MODELS_SCRIPT_MODULE: script,
+  });
+  assert.equal(config.writerRoutes.live?.transport, 'live');
+  assert.equal(config.writerRoutes.scripted?.transport, 'scripted');
 });
 
 test('the role names a missing database or script setting', () => {
@@ -320,58 +331,38 @@ test('health endpoints follow the probes', async () => {
   }
 });
 
-test('live development transport parses without STORY_LIVE_AUTHORIZATION', () => {
+test('live routes parse without STORY_LIVE_AUTHORIZATION', () => {
   const live = {
     ...valid,
     ...database,
-    MODELS_TRANSPORT: 'live',
+    WRITER_ROUTES: WRITER_ROUTES_LIVE,
     MODELS_API_KEY: 'k',
-    WRITER_ROUTE: LIVE_WRITER_ROUTE,
   };
   delete live.MODELS_SCRIPT_MODULE;
   const config = readWorkerConfig(live);
   assert.equal(config.liveAuthority, undefined);
   assert.equal(typeof config.funding, 'function');
-  assert.equal(config.MODELS_TRANSPORT, 'live');
 });
 
 test('invalid STORY_LIVE_AUTHORIZATION is refused without provider calls', () => {
   const live = {
     ...valid,
     ...database,
-    MODELS_TRANSPORT: 'live',
+    WRITER_ROUTES: WRITER_ROUTES_LIVE,
     MODELS_API_KEY: 'k',
-    WRITER_ROUTE: LIVE_WRITER_ROUTE,
     STORY_LIVE_AUTHORIZATION: 'not-json',
   };
   delete live.MODELS_SCRIPT_MODULE;
   assert.throws(() => readWorkerConfig(live), /STORY_LIVE_AUTHORIZATION/);
 });
 
-test('synthetic funding refuses a live transport or another deployment', () => {
+test('synthetic funding remains test-only and parses with scripted routes', () => {
   const funded = {
     ...valid,
     ...database,
     STORY_SYNTHETIC_FUNDING: 'enabled',
     STORY_SYNTHETIC_FUNDING_ACCOUNTS: '22222222-2222-4222-8222-222222222222',
   };
-  const live = {
-    ...funded,
-    MODELS_TRANSPORT: 'live',
-    MODELS_API_KEY: 'k',
-    WRITER_ROUTE: LIVE_WRITER_ROUTE,
-  };
-  delete live.MODELS_SCRIPT_MODULE;
-  assert.match(refusal(live), /synthetic funding: MODELS_TRANSPORT/);
-  // Without the funding variables the same live configuration parses.
-  assert.equal(
-    readWorkerConfig({
-      ...live,
-      STORY_SYNTHETIC_FUNDING: undefined,
-      STORY_SYNTHETIC_FUNDING_ACCOUNTS: undefined,
-    }).funding,
-    undefined,
-  );
   assert.equal(typeof readWorkerConfig(funded).funding, 'function');
   assert.match(
     refusal({ ...funded, OFFSCREEN_DEPLOYMENT: 'staging' }),

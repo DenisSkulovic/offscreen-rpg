@@ -18,6 +18,7 @@ import {
   requireAuthorityForMode,
   resolveCommandAuthority,
   type StoryPlayAuthorityByTransport,
+  type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
@@ -78,6 +79,7 @@ export interface StoryPlayActivityDeps extends ReconcileDeps {
   readonly invoker: StepInvoker;
   readonly invokers?: Partial<Record<ExecutionMode, StepInvoker>> | undefined;
   readonly authority?: StoryPlayAuthorityByTransport | undefined;
+  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
   readonly generationLookup?: (
     input: OpenRouterGenerationLookupInput,
   ) => Promise<OpenRouterGenerationReceipt>;

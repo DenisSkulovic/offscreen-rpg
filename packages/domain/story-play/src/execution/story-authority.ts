@@ -117,8 +117,8 @@ function composeOneStoryPlayAuthority(
   }
   return {
     policy,
-    funding: undefined,
-    liveAuthority: mission?.authority,
+    funding: databaseSponsoredFunding(),
+    liveAuthority: undefined,
   };
 }
 

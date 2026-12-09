@@ -126,8 +126,7 @@ async function main() {
 
   const envProbe = {
     OFFSCREEN_DEPLOYMENT: 'development-poc',
-    MODELS_TRANSPORT: 'live',
-    WRITER_ROUTE: JSON.stringify(route),
+    WRITER_ROUTES: JSON.stringify({ live: route }),
     STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization),
   };
   readLocalLiveAuthority(envProbe, policy);

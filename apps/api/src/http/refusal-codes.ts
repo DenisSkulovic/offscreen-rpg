@@ -157,6 +157,7 @@ const COMPOSER_REFUSALS = {
   not_owner: 'forbidden',
   run_unbound: 'forbidden',
   run_mismatch: 'forbidden',
+  execution_mode_unavailable: 'forbidden',
 } as const satisfies Record<AdmissionRefusalCode, RefusalCode>;
 
 /** A composer code this table does not know proves nothing about admission. */

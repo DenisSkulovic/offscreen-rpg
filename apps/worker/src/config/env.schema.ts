@@ -1,11 +1,16 @@
 import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import {
-  composeStoryPlayAuthority,
+  composeStoryPlayAuthorities,
   writerAdmissionPolicy,
-  writerRouteConfigurationSchema,
+  writerRoutesConfigurationSchema,
   WRITER_EXECUTION,
+  type StoryPlayAuthorityByTransport,
+  type StoryPlayAuthorityDeps,
+  type WriterAdmissionPolicy,
+  type WriterRoutesConfiguration,
 } from '@offscreen/story-play/execution';
+import type { ExecutionMode } from '@offscreen/story-play/schemas';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
 import { z } from 'zod';
 
@@ -83,14 +88,15 @@ const schema = z
     OBJECT_STORAGE_PREFIX: text.optional(),
     OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
     PAYLOAD_CODEC_KEYS: json.pipe(payloadKeys),
-    // The writer route and its prices. There is no default route.
-    WRITER_ROUTE: json.pipe(
-      writerRouteConfigurationSchema.refine(({ endpoint }) =>
-        endpoint.endsWith(SEND_PATH),
-      ),
+    WRITER_ROUTES: json.pipe(
+      writerRoutesConfigurationSchema.superRefine((routes, context) => {
+        for (const route of [routes.live, routes.scripted]) {
+          if (route && !route.endpoint.endsWith(SEND_PATH)) {
+            context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
+          }
+        }
+      }),
     ),
-    // There is no default transport: sending to a provider is always chosen.
-    MODELS_TRANSPORT: z.enum(['live', 'scripted']),
     MODELS_API_KEY: text.optional(),
     MODELS_SCRIPT_MODULE: text.optional(),
     WORKER_ACTIVITY_SLOTS: integer(20, 1, 500),
@@ -110,23 +116,19 @@ const schema = z
   .superRefine((env, context) => {
     const refuse = (name: string) =>
       context.addIssue({ code: 'custom', path: [name] });
-    if (env.MODELS_TRANSPORT === 'scripted') {
-      // An unset deployment enables nothing.
-      if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
-        refuse('MODELS_TRANSPORT');
+    const development = env.OFFSCREEN_DEPLOYMENT === 'development-poc';
+    if (env.WRITER_ROUTES.scripted !== undefined) {
+      if (!development) {
+        refuse('WRITER_ROUTES');
+        refuse('OFFSCREEN_DEPLOYMENT');
       }
       if (env.MODELS_SCRIPT_MODULE === undefined) {
         refuse('MODELS_SCRIPT_MODULE');
       }
-    } else {
-      if (env.MODELS_API_KEY === undefined) {
-        refuse('MODELS_API_KEY');
-      }
-      if (env.MODELS_SCRIPT_MODULE !== undefined) {
-        refuse('MODELS_SCRIPT_MODULE');
-      }
     }
-    const development = env.OFFSCREEN_DEPLOYMENT === 'development-poc';
+    if (env.WRITER_ROUTES.live !== undefined && env.MODELS_API_KEY === undefined) {
+      refuse('MODELS_API_KEY');
+    }
     if (env.DEV_INSPECTORS !== undefined && !development) {
       refuse('DEV_INSPECTORS');
     }
@@ -146,10 +148,6 @@ const schema = z
     if (deployed && env.WORKFLOW_BUNDLE_PATH === undefined) {
       refuse('WORKFLOW_BUNDLE_PATH');
     }
-    if (env.WRITER_ROUTE.transport !== env.MODELS_TRANSPORT) {
-      refuse('MODELS_TRANSPORT');
-      refuse('WRITER_ROUTE');
-    }
     if (
       env.STORY_LIVE_AUTHORIZATION !== undefined &&
       env.STORY_SYNTHETIC_FUNDING !== undefined
@@ -157,10 +155,19 @@ const schema = z
       refuse('STORY_LIVE_AUTHORIZATION');
       refuse('STORY_SYNTHETIC_FUNDING');
     }
+    if (
+      env.STORY_LIVE_AUTHORIZATION !== undefined &&
+      env.WRITER_ROUTES.live === undefined
+    ) {
+      refuse('STORY_LIVE_AUTHORIZATION');
+      refuse('WRITER_ROUTES');
+    }
   });
 
 /** Throws with variable names only: the configuration holds credentials. */
-export function readWorkerConfig(env: Record<string, string | undefined>) {
+export function readWorkerConfig(
+  env: Record<string, string | undefined>,
+): WorkerConfig {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
     const names = new Set(parsed.error.issues.map((issue) => issue.path[0]));
@@ -169,25 +176,50 @@ export function readWorkerConfig(env: Record<string, string | undefined>) {
     );
   }
   const data = parsed.data;
-  const policy = writerAdmissionPolicy(data.WRITER_ROUTE);
-  let funding;
-  let liveAuthority;
+  const policies: Partial<
+    Record<ExecutionMode, ReturnType<typeof writerAdmissionPolicy>>
+  > = {};
+  if (data.WRITER_ROUTES.live) {
+    policies.live = writerAdmissionPolicy(data.WRITER_ROUTES.live);
+  }
+  if (data.WRITER_ROUTES.scripted) {
+    policies.scripted = writerAdmissionPolicy(data.WRITER_ROUTES.scripted);
+  }
+  let authority;
   try {
-    ({ funding, liveAuthority } = composeStoryPlayAuthority(env, policy));
+    authority = composeStoryPlayAuthorities(env, policies);
   } catch (error) {
     throw new ConfigurationError(
       `Invalid Worker configuration: ${(error as Error).message}`,
     );
   }
+  const defaultDeps =
+    (policies.live && authority.live) ??
+    (policies.scripted && authority.scripted)!;
+  const providerBaseUrl = data.WRITER_ROUTES.live
+    ? data.WRITER_ROUTES.live.endpoint.slice(0, -SEND_PATH.length)
+    : undefined;
   return {
     ...data,
-    funding,
-    liveAuthority,
-    providerBaseUrl: data.WRITER_ROUTE.endpoint.slice(0, -SEND_PATH.length),
+    writerRoutes: data.WRITER_ROUTES,
+    policies,
+    authority,
+    funding: defaultDeps.funding,
+    liveAuthority: defaultDeps.liveAuthority,
+    policy: defaultDeps.policy,
+    providerBaseUrl,
   };
 }
 
-export type WorkerConfig = ReturnType<typeof readWorkerConfig>;
+export interface WorkerConfig extends z.output<typeof schema> {
+  readonly writerRoutes: WriterRoutesConfiguration;
+  readonly policies: Partial<Record<ExecutionMode, WriterAdmissionPolicy>>;
+  readonly authority: StoryPlayAuthorityByTransport;
+  readonly funding: StoryPlayAuthorityDeps['funding'];
+  readonly liveAuthority: StoryPlayAuthorityDeps['liveAuthority'];
+  readonly policy: WriterAdmissionPolicy;
+  readonly providerBaseUrl: string | undefined;
+}
 
 /** A refusal to start whose message is safe to print. */
 export class ConfigurationError extends Error {}

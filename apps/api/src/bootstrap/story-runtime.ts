@@ -4,7 +4,7 @@ import { readStarterRelease } from '@offscreen/content-packages';
 import { S3ObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import {
-  composeStoryPlayAuthority,
+  composeStoryPlayAuthorities,
   runtimeFromAuthority,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
@@ -22,8 +22,8 @@ import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.
 /**
  * The process connections of the story routes; empty without story settings. Redis carries
  * content-free hints and, for development inspection, preview text on its own user, so
- * startup does not wait for it. Only the test-only synthetic funding provider exists;
- * without it the package refuses every funded admission.
+ * startup does not wait for it. Without funded authority composition, the package refuses
+ * every funded admission.
  */
 export async function createStoryRuntime(
   env: Record<string, string | undefined>,
@@ -41,26 +41,36 @@ export async function createStoryRuntime(
   }
   const release = await readStarterRelease(config.starterContentDir);
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
-  const policy = writerAdmissionPolicy(config.writerRoute);
-  const transport = config.writerRoute.transport as ExecutionMode;
-  let funding;
-  let liveAuthority;
+  const policies: Partial<
+    Record<ExecutionMode, ReturnType<typeof writerAdmissionPolicy>>
+  > = {};
+  if (config.writerRoutes.live) {
+    policies.live = writerAdmissionPolicy(config.writerRoutes.live);
+  }
+  if (config.writerRoutes.scripted) {
+    policies.scripted = writerAdmissionPolicy(config.writerRoutes.scripted);
+  }
+  let authority;
   try {
-    ({ funding, liveAuthority } = composeStoryPlayAuthority(env, policy));
+    authority = composeStoryPlayAuthorities(env, policies);
   } catch (error) {
     throw new Error((error as Error).message);
   }
-  const authority = {
-    [transport]: { policy, funding, liveAuthority },
-  } as const;
   const runtime = runtimeFromAuthority(authority, {
     deployment: env.OFFSCREEN_DEPLOYMENT as
       | 'development-poc'
       | 'staging'
       | 'production'
       | undefined,
-    scriptedRuntimeConfigured: transport === 'scripted',
+    scriptedRuntimeConfigured: authority.scripted !== undefined,
   });
+  const defaultPolicy =
+    policies.live ?? policies.scripted ?? writerAdmissionPolicy(
+      config.writerRoutes.scripted ?? config.writerRoutes.live!,
+    );
+  const defaultDeps =
+    (policies.live && authority.live) ??
+    (policies.scripted && authority.scripted)!;
   // Missing funding composition blocks funded admission, not API startup (LIVE-BOOT-01).
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
@@ -108,7 +118,13 @@ export async function createStoryRuntime(
     subscriber,
     previewSubscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
-    writer: { policy, funding, liveAuthority, authority, storyRuntime: runtime },
+    writer: {
+      policy: defaultPolicy,
+      funding: defaultDeps.funding,
+      liveAuthority: defaultDeps.liveAuthority,
+      authority,
+      storyRuntime: runtime,
+    },
     inspection,
     execution: { client, taskQueue },
     close: () =>

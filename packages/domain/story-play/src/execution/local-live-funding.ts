@@ -3,7 +3,7 @@ import { offscreenDeploymentSchema } from '../deployment.js';
 import { canonicalIntentJson, sha256Hex } from '../commands/intent.js';
 import type { WriterPurpose } from '../writing/policy.js';
 import {
-  writerRouteConfigurationSchema,
+  writerRoutesConfigurationSchema,
   type WriterAdmissionPolicy,
   type WriterRouteConfiguration,
 } from '../writing/route-policy.js';
@@ -112,8 +112,7 @@ const envSchema = z
     STORY_LIVE_AUTHORIZATION: z.string().optional(),
     STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
-    MODELS_TRANSPORT: z.enum(['live', 'scripted']).optional(),
-    WRITER_ROUTE: json.pipe(writerRouteConfigurationSchema).optional(),
+    WRITER_ROUTES: json.pipe(writerRoutesConfigurationSchema).optional(),
   })
   .superRefine((env, context) => {
     const refuse = (name: string) =>
@@ -127,11 +126,8 @@ const envSchema = z
     if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
       refuse('OFFSCREEN_DEPLOYMENT');
     }
-    if (env.MODELS_TRANSPORT !== 'live') {
-      refuse('MODELS_TRANSPORT');
-    }
-    if (env.WRITER_ROUTE?.transport !== 'live') {
-      refuse('WRITER_ROUTE');
+    if (env.WRITER_ROUTES?.live === undefined) {
+      refuse('WRITER_ROUTES');
     }
   });
 
@@ -248,13 +244,14 @@ export function readLocalLiveAuthority(
 ): { authority: LocalLiveAuthority } | undefined {
   const parsed = envSchema.safeParse({
     ...env,
-    WRITER_ROUTE: env.WRITER_ROUTE === undefined ? undefined : env.WRITER_ROUTE,
+    WRITER_ROUTES:
+      env.WRITER_ROUTES === undefined ? undefined : env.WRITER_ROUTES,
   });
   if (!parsed.success) {
     const names = new Set(parsed.error.issues.map((issue) => issue.path[0]));
     throw new Error(`Invalid live authorization: ${[...names].join(', ')}`);
   }
-  const { STORY_LIVE_AUTHORIZATION, WRITER_ROUTE } = parsed.data;
+  const { STORY_LIVE_AUTHORIZATION, WRITER_ROUTES } = parsed.data;
   if (STORY_LIVE_AUTHORIZATION === undefined) {
     return undefined;
   }
@@ -266,14 +263,15 @@ export function readLocalLiveAuthority(
   if (!authorization.success) {
     throw new Error('Invalid live authorization: STORY_LIVE_AUTHORIZATION');
   }
-  if (WRITER_ROUTE === undefined || WRITER_ROUTE.transport !== 'live') {
-    throw new Error('Invalid live authorization: WRITER_ROUTE');
+  const liveRoute = WRITER_ROUTES?.live;
+  if (liveRoute === undefined) {
+    throw new Error('Invalid live authorization: WRITER_ROUTES');
   }
   if (authorization.data.spendingPermission === undefined) {
     return undefined;
   }
   return {
-    authority: buildAuthority(authorization.data, WRITER_ROUTE, policy),
+    authority: buildAuthority(authorization.data, liveRoute, policy),
   };
 }
 

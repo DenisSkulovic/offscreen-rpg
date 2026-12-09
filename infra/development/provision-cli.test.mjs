@@ -121,7 +121,7 @@ function isolatedLiveCheckout() {
   setupService(dir, 'redis', { port: '26479' });
   setupService(dir, 'temporal', { port: '27433', uiPort: '28433' });
   setupService(dir, 'objects', { port: '28533' });
-  setupPlay(dir, '29533', 'live');
+  setupPlay(dir, '29533');
   write(dir, '.env.play.route.json', `${JSON.stringify(liveRoute())}\n`);
   write(dir, '.env.play.provider', `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`);
   return dir;

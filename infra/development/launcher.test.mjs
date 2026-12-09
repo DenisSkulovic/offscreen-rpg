@@ -2868,7 +2868,7 @@ async function withPlayWorker(body, { includePhoenix = false } = {}) {
       `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'WORKER-MAIN sdk-disabled=' + process.env.OTEL_SDK_DISABLED + ' ' + Object.keys(process.env).sort().join(',') + '\\n');`,
     );
   }
-  setupPlay(tree, await freePort(), 'live');
+  setupPlay(tree, await freePort());
   const playFiles = [
     '.env.play',
     '.env.play.provider',

@@ -22,7 +22,6 @@ const schema = z
       .pipe(z.array(z.uuid().lowercase()).max(32))
       .optional(),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
-    MODELS_TRANSPORT: z.string().optional(),
   })
   .superRefine((env, context) => {
     const refuse = (name: string) =>
@@ -38,9 +37,6 @@ const schema = z
     }
     if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
       refuse('OFFSCREEN_DEPLOYMENT');
-    }
-    if (env.MODELS_TRANSPORT !== 'scripted') {
-      refuse('MODELS_TRANSPORT');
     }
   });
 

@@ -571,7 +571,6 @@ const SYNTHETIC = {
   STORY_SYNTHETIC_FUNDING: 'enabled',
   STORY_SYNTHETIC_FUNDING_ACCOUNTS: ACCOUNT,
   OFFSCREEN_DEPLOYMENT: 'development-poc',
-  MODELS_TRANSPORT: 'scripted',
 };
 const synthetic = (accounts = ACCOUNT) =>
   readSyntheticFunding({
@@ -582,8 +581,8 @@ const synthetic = (accounts = ACCOUNT) =>
 test('synthetic funding is off unless explicitly enabled', () => {
   for (const env of [
     {},
-    { OFFSCREEN_DEPLOYMENT: 'development-poc', MODELS_TRANSPORT: 'scripted' },
-    { MODELS_TRANSPORT: 'live', OFFSCREEN_DEPLOYMENT: 'production' },
+    { OFFSCREEN_DEPLOYMENT: 'development-poc' },
+    { OFFSCREEN_DEPLOYMENT: 'production' },
   ]) {
     assert.equal(readSyntheticFunding(env), undefined);
   }
@@ -594,8 +593,6 @@ test('synthetic funding refuses every incompatible configuration', () => {
     [{ OFFSCREEN_DEPLOYMENT: undefined }, 'OFFSCREEN_DEPLOYMENT'],
     [{ OFFSCREEN_DEPLOYMENT: 'staging' }, 'OFFSCREEN_DEPLOYMENT'],
     [{ OFFSCREEN_DEPLOYMENT: 'production' }, 'OFFSCREEN_DEPLOYMENT'],
-    [{ MODELS_TRANSPORT: 'live' }, 'MODELS_TRANSPORT'],
-    [{ MODELS_TRANSPORT: undefined }, 'MODELS_TRANSPORT'],
     [
       { STORY_SYNTHETIC_FUNDING_ACCOUNTS: undefined },
       'STORY_SYNTHETIC_FUNDING_ACCOUNTS',

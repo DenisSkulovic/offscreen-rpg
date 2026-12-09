@@ -95,13 +95,8 @@ const OPTIONAL_PORT_FILES = {
 const REDIS_DIR = 'redis';
 /** Local scripted story play. `.env.play` present means the whole story set is supplied. */
 const PLAY_FILE = '.env.play';
-const PLAY_KEYS = [
-  'WORKER_HEALTH_PORT',
-  'PAYLOAD_CODEC_KEY',
-  'STORY_QUOTE_KEY',
-  'MODELS_TRANSPORT',
-];
-const PLAY_MODES = new Set(['live', 'scripted']);
+const PLAY_KEYS = ['WORKER_HEALTH_PORT', 'PAYLOAD_CODEC_KEY', 'STORY_QUOTE_KEY'];
+const PLAY_KEYS_LEGACY = [...PLAY_KEYS, 'MODELS_TRANSPORT'];
 const PLAY_ROUTE_FILE = '.env.play.route.json';
 export const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
 const PLAY_LIVE_BOOTSTRAP_FILE = '.env.play.live-bootstrap.json';
@@ -528,43 +523,23 @@ function setupObjects(root, compose, requested) {
   return project;
 }
 
-/** Whether this checkout was prepared for scripted story play. */
+/** Whether this checkout was prepared for story play. */
 export function playConfigured(root) {
   return exists(join(root, PLAY_FILE));
 }
 
-/** Read the configured story-play transport mode; missing or invalid input refuses. */
-export function readPlayMode(root) {
-  const values = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS]);
-  const mode = values.MODELS_TRANSPORT;
-  if (!PLAY_MODES.has(mode))
-    throw new Error('.env.play: MODELS_TRANSPORT must be live or scripted');
-  return mode;
-}
-
-/** Synthetic funding is scripted-only; call before any database connection. */
-export function assertScriptedPlayFunding(root) {
-  if (!playConfigured(root)) throw new Error('story play is not configured');
-  if (readPlayMode(root) !== 'scripted')
-    throw new Error('synthetic funding is not available in live mode');
-}
-
-/** Private OpenRouter credential for live local worker qualification (read-only lookups). */
+/** Private OpenRouter credential for the live Worker transport only. */
 export function readPlayProviderKey(root) {
   if (!playConfigured(root)) throw new Error('story play is not configured');
-  if (readPlayMode(root) !== 'live')
-    throw new Error('live provider credential requires MODELS_TRANSPORT=live');
+  if (!exists(join(root, PLAY_PROVIDER_FILE)))
+    throw new Error(`${PLAY_PROVIDER_FILE} is missing`);
   return readPrivateNamed(root, PLAY_PROVIDER_FILE, [PLAY_PROVIDER_KEYS])
     .MODELS_API_KEY;
 }
 
-/** Live provisioning requires the owned development checkout in live transport. */
+/** Live provisioning requires story play and a validated live route file. */
 export function assertLivePlayProvisioning(root) {
   if (!playConfigured(root)) throw new Error('story play is not configured');
-  if (readPlayMode(root) !== 'live')
-    throw new Error('live provisioning requires MODELS_TRANSPORT=live');
-  if (exists(join(root, FUNDING_FILE)))
-    throw new Error('live mode does not permit synthetic funding metadata');
   const project = projectName(root);
   validateIdentity(root, project);
   readRole(root, 'migrate');
@@ -667,26 +642,27 @@ function readLiveRoute(root) {
   return parsed;
 }
 
-function readPlayRoute(root, mode) {
-  if (mode === 'scripted')
-    return JSON.parse(
-      readFileSync(new URL('./scripted-route.json', import.meta.url), 'utf8'),
-    );
-  return readLiveRoute(root);
+function readBuiltinScriptedRoute() {
+  return JSON.parse(
+    readFileSync(new URL('./scripted-route.json', import.meta.url), 'utf8'),
+  );
 }
 
-function readPlayAuthorization(root, mode) {
-  const path = join(root, PLAY_AUTHORIZATION_FILE);
-  const present = exists(path);
-  if (mode === 'scripted') {
-    if (present) {
-      throw new Error(
-        `${PLAY_AUTHORIZATION_FILE} is not permitted in scripted mode`,
-      );
-    }
-    return undefined;
+/** Writer routes projected to API and Worker; live is omitted until route and provider exist. */
+export function readPlayWriterRoutes(root) {
+  const routes = { scripted: readBuiltinScriptedRoute() };
+  if (
+    exists(join(root, PLAY_ROUTE_FILE)) &&
+    exists(join(root, PLAY_PROVIDER_FILE))
+  ) {
+    routes.live = readLiveRoute(root);
   }
-  if (!present) {
+  return routes;
+}
+
+function readPlayAuthorization(root) {
+  const path = join(root, PLAY_AUTHORIZATION_FILE);
+  if (!exists(path)) {
     return undefined;
   }
   const label = PLAY_AUTHORIZATION_FILE;
@@ -704,9 +680,7 @@ function readPlayAuthorization(root, mode) {
 }
 
 /** Creates the story-play secrets once; the redis, temporal and objects services must be configured. */
-export function setupPlay(root, healthPort, transport) {
-  if (!PLAY_MODES.has(transport))
-    throw new Error('transport must be live or scripted');
+export function setupPlay(root, healthPort) {
   const compose = readCompose(root);
   const health = port(healthPort, 'worker health port');
   for (const role of ['redisRuntime', 'temporalPorts', 'objectsPorts'])
@@ -723,49 +697,24 @@ export function setupPlay(root, healthPort, transport) {
       WORKER_HEALTH_PORT: health,
       PAYLOAD_CODEC_KEY: secret(),
       STORY_QUOTE_KEY: secret(),
-      MODELS_TRANSPORT: transport,
     }),
     0o600,
   );
   return project;
 }
 
-/** Synthetic funding stays off until this records an explicitly funded account. */
-export function readFunding(root) {
-  if (!exists(join(root, FUNDING_FILE))) return undefined;
-  const values = readPrivateNamed(root, FUNDING_FILE, [FUNDING_KEYS]);
-  return {
-    laneId: values.FUNDING_LANE_ID,
-    accountIds: values.FUNDED_ACCOUNT_IDS.split(','),
-  };
-}
-
-export function writeFunding(root, { laneId, accountIds }) {
-  const text = serialize({
-    FUNDING_LANE_ID: laneId,
-    FUNDED_ACCOUNT_IDS: accountIds.join(','),
-  });
-  const path = join(root, FUNDING_FILE);
-  if (!exists(path)) return writeExclusive(path, text, 0o600);
-  writeFileSync(path, text);
-}
-
 /** The story settings the API and Worker must agree on; every value is derived from role files. */
 function playShared(root) {
   const compose = readCompose(root);
-  const play = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS]);
-  const mode = readPlayMode(root);
-  if (mode === 'live' && exists(join(root, FUNDING_FILE)))
-    throw new Error('live mode does not permit synthetic funding metadata');
+  const play = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS, PLAY_KEYS_LEGACY]);
   const temporal = readRole(root, 'temporalPorts');
   const objects = readRole(root, 'objectsPorts');
   const keys = readPrivateNamed(root, OBJECTS_FILE, [OBJECTS_KEYS]);
-  const funding = mode === 'scripted' ? readFunding(root) : undefined;
-  const route = readPlayRoute(root, mode);
-  const authorization = readPlayAuthorization(root, mode);
+  const writerRoutes = readPlayWriterRoutes(root);
+  const authorization = readPlayAuthorization(root);
   return {
     play,
-    mode,
+    writerRoutes,
     env: {
       OFFSCREEN_DEPLOYMENT: 'development-poc',
       REDIS_URL: readRole(root, 'redisRuntime').CACHE_REDIS_URL,
@@ -776,18 +725,13 @@ function playShared(root) {
         current: { id: 'dev', key: play.PAYLOAD_CODEC_KEY },
         previous: [],
       }),
-      WRITER_ROUTE: JSON.stringify(route),
+      WRITER_ROUTES: JSON.stringify(writerRoutes),
       OBJECT_STORAGE_BUCKET: OBJECTS_BUCKET,
       OBJECT_STORAGE_REGION: 'us-east-1',
       OBJECT_STORAGE_ENDPOINT: `http://127.0.0.1:${objects.OBJECT_STORAGE_PORT}`,
       OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
       AWS_ACCESS_KEY_ID: keys.OBJECT_STORAGE_ACCESS_KEY_ID,
       AWS_SECRET_ACCESS_KEY: keys.OBJECT_STORAGE_SECRET_ACCESS_KEY,
-      MODELS_TRANSPORT: mode,
-      ...(funding && {
-        STORY_SYNTHETIC_FUNDING: 'enabled',
-        STORY_SYNTHETIC_FUNDING_ACCOUNTS: funding.accountIds.join(','),
-      }),
       ...(authorization !== undefined && {
         STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization),
       }),
@@ -810,7 +754,7 @@ function playApi(root) {
 }
 
 function playWorker(root) {
-  const { play, mode, env } = playShared(root);
+  const { play, writerRoutes, env } = playShared(root);
   const worker = {
     ...env,
     NODE_ENV: 'development',
@@ -823,15 +767,16 @@ function playWorker(root) {
     HEALTH_HOST: '127.0.0.1',
     HEALTH_PORT: play.WORKER_HEALTH_PORT,
   };
-  if (mode === 'scripted')
-    return {
-      ...worker,
-      MODELS_SCRIPT_MODULE: join(
-        realpathSync(root),
-        'infra/development/scripted-model.mjs',
-      ),
-    };
-  return { ...worker, MODELS_API_KEY: readPlayProviderKey(root) };
+  if (writerRoutes.scripted) {
+    worker.MODELS_SCRIPT_MODULE = join(
+      realpathSync(root),
+      'infra/development/scripted-model.mjs',
+    );
+  }
+  if (writerRoutes.live) {
+    worker.MODELS_API_KEY = readPlayProviderKey(root);
+  }
+  return worker;
 }
 
 /** Temporal dev server metadata: two distinct ports, no secret material, exclusive create. */
@@ -1601,26 +1546,11 @@ if (invoked) {
       process.stdout.write(
         `Created phoenix configuration for project ${project}.\n`,
       );
-    } else if (command === 'setup-play' && args.length === 2) {
-      if (playConfigured(root)) {
-        if (readPlayMode(root) !== args[1])
-          throw new Error(
-            '.env.play is already configured with a different transport mode',
-          );
-        console.log('Story play is already configured.');
-      } else
+    } else if (command === 'setup-play' && args.length === 1) {
+      if (playConfigured(root)) console.log('Story play is already configured.');
+      else
         console.log(
-          `Created story play configuration for ${setupPlay(root, args[0], args[1])}.`,
-        );
-    } else if (command === 'assert-play-mode' && args.length === 1) {
-      if (!PLAY_MODES.has(args[0]))
-        throw new Error('expected mode must be live or scripted');
-      if (!playConfigured(root))
-        throw new Error('story play is not configured');
-      const actual = readPlayMode(root);
-      if (actual !== args[0])
-        throw new Error(
-          `configured story play mode is ${actual}, not ${args[0]}`,
+          `Created story play configuration for ${setupPlay(root, args[0])}.`,
         );
     } else if (command === 'host-identity' && args.length === 0) {
       const project = initializeHostIdentity(root);
@@ -1635,7 +1565,7 @@ if (invoked) {
       process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service phoenix <port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> <live|scripted> | assert-play-mode <live|scripted> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|phoenixPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient|agentTracingClient>',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service phoenix <port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|phoenixPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient|agentTracingClient>',
       );
     }
   } catch (error) {

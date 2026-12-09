@@ -130,32 +130,25 @@ Limits you should know:
 * The migrator and runtime credentials are different roles; the Web process never receives a database, auth or TLS key secret.
 * This workflow is source-checked only; native Docker, browser and two-checkout behavior is not yet accepted (NOT RUN).
 
-## Local story play (scripted or live transport)
+## Local story play (live and scripted together)
 
 Story play uses the same launcher and this checkout's own containers. Complete the base setup above first (including the GitHub OAuth app in `.env.api`, which is how you sign up). All ports are your choice and must differ.
 
-**Scripted transport** plays the first story with the built-in scripted model: no provider call, no money, preview off.
+`pnpm dev` starts API, Web and the story-play Worker together when `.env.play` exists. The Worker registers **both** transports: live OpenRouter (when configured) and the built-in scripted model (development only). Launch defaults to **live** when both are present; pin `executionMode: "scripted"` in the launch selection for provider-free play.
 
 ```bash
 pnpm dev:db && pnpm dev:migrate
 pnpm dev:service redis setup <redis-port>        && pnpm dev:service redis up
 pnpm dev:service temporal setup <port> <ui-port> && pnpm dev:service temporal up
 pnpm dev:service objects setup <s3-port>         && pnpm dev:service objects up
-pnpm dev:play prepare <worker-health-port> scripted
-pnpm dev:scripted                                 # API, Web and the story-play Worker
+pnpm dev:play prepare <worker-health-port>
+pnpm dev
 ```
 
-Sign up in the browser, then, only if you want that account to be able to start stories:
+**Live OpenRouter** still requires your private route and provider files. It does not by itself grant financial activation or real provider spending.
 
 ```bash
-pnpm dev:play fund <your-account-email>
-# stop `pnpm dev:scripted` and start it again
-```
-
-**Live transport** wires the API and Worker to an OpenRouter chat-completions route you supply locally. It does not by itself grant live financial activation or real provider spending; that remains a separate Change. Use `pnpm dev` (not `dev:scripted`) when `.env.play` is configured for live mode.
-
-```bash
-pnpm dev:play prepare <worker-health-port> live
+# after prepare:
 # mode 0600 private files (never commit; never log):
 # .env.play.route.json — live writer route JSON validated by Story Play (OpenRouter endpoint only)
 # .env.play.provider — MODELS_API_KEY=<OpenRouter key> (Worker only)
@@ -174,21 +167,21 @@ pnpm dev
 
 | File | Mode | Role |
 | --- | --- | --- |
-| `.env.play` | `0600` | `WORKER_HEALTH_PORT`, codec/quote keys and required `MODELS_TRANSPORT` (`live` or `scripted`) |
-| `.env.play.route.json` | `0600` or `0400` | Live route JSON only; ignored in scripted mode |
-| `.env.play.provider` | `0600` | `MODELS_API_KEY` for the live Worker only |
+| `.env.play` | `0600` | `WORKER_HEALTH_PORT`, codec/quote keys (`MODELS_TRANSPORT` is legacy; remove that line when present) |
+| `.env.play.route.json` | `0600` or `0400` | Live route JSON; together with `.env.play.provider` enables the live map entry |
+| `.env.play.provider` | `0600` | `MODELS_API_KEY` for the live Worker only (never emitted to API or Web) |
 | `.env.play.authorization.json` | `0600` | Optional legacy single-mission spending permission only (not ordinary live authority) |
 | `.env.play.live-bootstrap.json` | `0600` | Operator bootstrap receipt with stable command IDs (not spending authority) |
 | `.env.play.live-activation.json` | `0600` | Approved `resume_lane` command receipt (not spending authority) |
 
-An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically. Add one line `MODELS_TRANSPORT=scripted` (or `live`) by hand and keep every generated key unchanged.
+Keep every generated key in `.env.play` when transitioning an older checkout: delete a legacy `MODELS_TRANSPORT` line if present; do not regenerate quote or codec keys or ports.
 
-- `prepare <worker-health-port> <live|scripted>` writes `.env.play` once with the selected mode, ensures the `offscreen-dev` bucket exists (native `s3.bucket.list` on this checkout's objects container, then `s3.bucket.create` only when absent), and publishes the built-in storytellers. Reruns validate the requested mode matches the file; nothing is rewritten. A second `prepare` leaves existing bucket objects in place and `storyteller-publish` replays unchanged profiles without writing. Without `.env.play`, `pnpm dev` is auth-only (API and Web, no story Worker).
+- `prepare <worker-health-port>` writes `.env.play` once, ensures the `offscreen-dev` bucket exists (native `s3.bucket.list` on this checkout's objects container, then `s3.bucket.create` only when absent), and publishes the built-in storytellers. Reruns are idempotent. Without `.env.play`, `pnpm dev` is auth-only (API and Web, no story Worker).
 - `prepare` also grants the Usage custody privileges in `infra/development/usage-custody-grants.sql` to `game_runtime` in this local database only. The shipped role and migration contract does not grant them. Rerun it after recreating the database.
-- `pnpm dev:play fund <email>` is synthetic-only and refuses in live mode (including before any database connection). Funding is off until `fund` names a user. It sponsors that one account with synthetic allowance and records it in `.env.play.funding`. An unfunded player is refused with "This could not be started. Nothing was sent twice." Live mode refuses if `.env.play.funding` exists.
+- `pnpm dev:play provision-scripted-lane` creates or reuses the built-in **scripted** Usage lane (`synthetic_only`). It does not change live lane state, allowances or payer accounts. Run after migrations on a disposable database first when validating provisioning; on your development database only when you intend to add the scripted lane alongside live.
 - `pnpm dev:play provision-live <email>` is live-only, uses the migrator role once, creates a disabled live lane and one real payer with zero sponsored-lifetime allowance, and writes bootstrap receipts. It never resumes the lane, never grants allowance, and never prints credentials. Interrupted runs replay the same command IDs from `.env.play.live-bootstrap.json`.
 - `pnpm dev:play activate-live-lane` runs protected `resume_lane` with the current lane revision and live transport from the bootstrap receipt. It requires digest approval and writes `.env.play.live-activation.json`. After activation, grant sponsored allowance on the player's Usage account through normal account administration (not `fund`, which is synthetic-only).
-- Ordinary live gameplay uses the authenticated actor's enabled Usage payer, current participant authorization, published monetary policy (including the sponsored lifetime account rule), an approved route on an enabled live lane, route caps, and `MODELS_TRANSPORT=live` after `prepare … live`. No `.env.play.authorization.json` or `grant-mission-permission` step is required for launch, opening advance, or continuation. Restart `pnpm dev` after changing route, provider, or legacy mission permission files.
+- Ordinary live and scripted gameplay both use the authenticated actor's enabled Usage payer, participant authorization, published monetary policy (including the sponsored lifetime account rule), an approved route on the correct transport lane, and route caps. No `.env.play.authorization.json` or `grant-mission-permission` step is required for ordinary launch. Restart `pnpm dev` after changing route, provider, or legacy mission permission files.
 - `pnpm dev:play grant-mission-permission` remains for legacy explicit single-mission caps only. It writes `spendingPermission` into `.env.play.authorization.json` without granting account allowance.
 - The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
 - If the database is recreated, delete `.env.play.funding`.
@@ -200,7 +193,7 @@ The panels beside a story show what the Storyteller did. They are off by default
 1. Sign in, open `http://127.0.0.1:<web-port>/api/me` and copy your own `id`. Do not guess it from an email address.
 2. Add one line to your private `.env.web`: `OFFSCREEN_DEV_WORKBENCH=1`
 3. Add one line to your private `.env.api`: `DEV_INSPECTORS=<your id>` (several IDs are separated by commas, without spaces).
-4. Stop `pnpm dev` (or `pnpm dev:scripted`) and start it again.
+4. Stop `pnpm dev` and start it again.
 5. Start a new story with the **Inspect (developer)** box ticked. Only a story started that way can be inspected.
 
 To turn it off, remove the two lines and restart. Setup never writes either line, and neither is read from your shell. Live text preview stays off: the launcher gives no preview setting to the API or the Worker.
@@ -215,7 +208,7 @@ Offscreen Control (`/control`) is for local development only: it shows your own 
 pnpm dev:db && pnpm dev:migrate          # the database must be up and migrated
 # sign up in the browser first, then:
 pnpm dev:admin setup <your-account-email>
-pnpm dev                                 # or pnpm dev:scripted; restart if it was already running
+pnpm dev                                 # restart if it was already running
 ```
 
 - Setup grants access to that one signed-up user for 7 days. It does not fund the account or change what it may spend.

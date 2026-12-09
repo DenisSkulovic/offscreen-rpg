@@ -11,7 +11,9 @@ import {
 import type {
   QuoteKeyRing,
   StartAdmittedDeps,
+  StoryPlayAuthorityByTransport,
   StoryPlayAuthorityDeps,
+  StoryPlayRuntimeContext,
 } from '@offscreen/story-play/execution';
 import type {
   createStreamLimits,
@@ -63,7 +65,12 @@ export type StoryRuntimeDependencies = Readonly<{
   previewSubscriber?: PlayerStreamDeps['subscriber'] | undefined;
   hints?: { storyChanged(storyId: string): void | Promise<void> } | undefined;
   /** Writer route and funding. Absent: quotes and commands answer 503. */
-  writer?: StoryPlayAuthorityDeps | undefined;
+  writer?:
+    | (StoryPlayAuthorityDeps & {
+        readonly authority?: StoryPlayAuthorityByTransport | undefined;
+        readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
+      })
+    | undefined;
   /** Development inspection. Absent or not `development-poc`: inspect and hold are refused. */
   inspection?: InspectionConfig | undefined;
   /** Where admitted attempts are started. Absent: quotes and commands answer 503. */

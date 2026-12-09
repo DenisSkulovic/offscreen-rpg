@@ -686,7 +686,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted-lane|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>"; }
 
 check_play_services() {
   local service state
@@ -816,17 +816,11 @@ case "$action" in
   dev)
     arity 0 "$@"
     check_db
-    if [ -e "$ROOT/.env.play" ]; then
-      node "$ROOT/infra/development/config.mjs" assert-play-mode live \
-        || refuse "configured story play mode is not live; use pnpm dev:scripted for scripted transport"
-    fi
     run_dev_apps ;;
   dev-scripted)
     arity 0 "$@"
     check_db
-    [ -e "$ROOT/.env.play" ] || refuse "story play is not configured; run: pnpm dev:play prepare <worker-health-port> <scripted>"
-    node "$ROOT/infra/development/config.mjs" assert-play-mode scripted \
-      || refuse "configured story play mode is not scripted; use pnpm dev for live transport"
+    echo "dev: dev-scripted is retired; pnpm dev starts both live and scripted transports when story play is configured" >&2
     run_dev_apps ;;
   play)
     sub="${1:-}"
@@ -836,8 +830,8 @@ case "$action" in
     load_role compose
     case "$sub" in
       prepare)
-        [ "$#" -eq 2 ] || refuse "usage: dev.sh play prepare <worker-health-port> <live|scripted>"
-        node "$ROOT/infra/development/config.mjs" setup-play "$1" "$2"
+        [ "$#" -eq 1 ] || refuse "usage: dev.sh play prepare <worker-health-port>"
+        node "$ROOT/infra/development/config.mjs" setup-play "$1"
         pnpm exec turbo run build --filter='@offscreen/storyteller-publish' --filter='@offscreen/usage' --filter='@offscreen/worker'
         # Development-local only: the shipped role and migration contract does not grant these.
         sed 's/__ROLE__/game_runtime/g' "$ROOT/infra/development/usage-custody-grants.sql" \
@@ -852,42 +846,34 @@ case "$action" in
           node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
         ) ;;
       fund)
-        [ "$#" -eq 1 ] || refuse "usage: dev.sh play fund <email>"
-        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> <scripted>"
-        node "$ROOT/infra/development/config.mjs" assert-play-mode scripted \
-          || refuse "synthetic funding is not available in live mode"
-        pnpm exec turbo run build --filter='@offscreen/usage'
+        refuse "pnpm dev:play fund is retired; provision live and scripted lanes with provision-live and provision-scripted-lane, then set allowance in Control" ;;
+      provision-scripted-lane)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh play provision-scripted-lane"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
+        pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
         load_role migrate
-        exec node "$ROOT/infra/development/fund.mjs" "$1" ;;
+        exec node "$ROOT/infra/development/provision-scripted-lane.mjs" ;;
       provision-live)
         [ "$#" -eq 1 ] || refuse "usage: dev.sh play provision-live <email>"
-        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
-        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
-          || refuse "live provisioning requires live transport"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
         pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
         load_role migrate
         exec node "$ROOT/infra/development/provision-live.mjs" "$1" ;;
       activate-live-lane)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play activate-live-lane"
-        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
-        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
-          || refuse "live lane activation requires live transport"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
         pnpm exec turbo run build --filter='@offscreen/usage' --filter='@offscreen/story-play'
         load_role migrate
         exec node "$ROOT/infra/development/activate-live-lane.mjs" ;;
       reconcile-held-openrouter-generation)
         [ "$#" -ge 1 ] || refuse "usage: dev.sh play reconcile-held-openrouter-generation --generation-id <id> [--confirm] [--command-id <uuid>]"
-        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
-        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
-          || refuse "held-generation reconciliation requires live transport"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
         pnpm exec turbo run build --filter='@offscreen/models' --filter='@offscreen/usage'
         load_role migrate
         exec node "$ROOT/infra/development/reconcile-held-openrouter-generation.mjs" "$@" ;;
       grant-mission-permission)
         [ "$#" -ge 1 ] || refuse "usage: dev.sh play grant-mission-permission <begin|diagnostic|continuation> ... [--expires <iso>]"
-        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port> live"
-        node "$ROOT/infra/development/config.mjs" assert-play-mode live \
-          || refuse "spending permission requires live transport"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
         pnpm exec turbo run build --filter='@offscreen/story-play'
         exec node "$ROOT/infra/development/grant-mission-permission.mjs" "$@" ;;
       mission-digest)
@@ -897,7 +883,7 @@ case "$action" in
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
         run_worker ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port> <live|scripted>|fund <email>|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port>|provision-scripted-lane|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
     esac ;;
   admin)
     sub="${1:-}"

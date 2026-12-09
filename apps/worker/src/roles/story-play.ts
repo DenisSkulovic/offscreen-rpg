@@ -21,8 +21,9 @@ import {
   ensureReconcileSchedule,
   openRouterProviderRouting,
   runtimeFromAuthority,
-  writerAdmissionPolicy,
+  type LiveWriterRouteConfiguration,
 } from '@offscreen/story-play/execution';
+import type { ExecutionMode } from '@offscreen/story-play/schemas';
 import {
   createActivities,
   type ActivityReport,
@@ -45,21 +46,20 @@ const STREAM_CAPS = {
   metadataBytes: 512 * 1024,
   rawBytes: EXCHANGE.maxResponseBytes,
 };
+const SEND_PATH = '/chat/completions';
 
-async function transportFor(config: WorkerConfig) {
-  const bounds = {
+async function liveTransport(config: WorkerConfig) {
+  const liveRoute = config.writerRoutes.live!;
+  return createTransport({
     ...EXCHANGE,
-    baseURL: config.providerBaseUrl,
-    endpointPath: '/chat/completions',
-  } as const;
-  if (config.MODELS_TRANSPORT === 'live') {
-    return createTransport({
-      ...bounds,
-      kind: 'live',
-      apiKey: config.MODELS_API_KEY!,
-    });
-  }
-  // The sender belongs to whoever runs the test; this host ships none.
+    kind: 'live',
+    baseURL: liveRoute.endpoint.slice(0, -SEND_PATH.length),
+    endpointPath: SEND_PATH,
+    apiKey: config.MODELS_API_KEY!,
+  });
+}
+
+async function scriptedTransport(config: WorkerConfig) {
   let loaded: { script?: ScriptedTransportConfig['script'] } = {};
   try {
     loaded = await import(
@@ -73,10 +73,37 @@ async function transportFor(config: WorkerConfig) {
       'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
     );
   }
+  const scriptedRoute = config.writerRoutes.scripted!;
   return createTransport({
-    ...bounds,
+    ...EXCHANGE,
     kind: 'scripted',
+    baseURL: scriptedRoute.endpoint.slice(0, -SEND_PATH.length),
+    endpointPath: SEND_PATH,
     script: loaded.script,
+  });
+}
+
+function invokerFor(
+  transportMode: ExecutionMode,
+  transport: Awaited<ReturnType<typeof createTransport>>,
+  config: WorkerConfig,
+) {
+  const route = config.writerRoutes[transportMode]!;
+  const routing =
+    transportMode === 'live'
+      ? openRouterProviderRouting(route as LiveWriterRouteConfiguration)
+      : {
+          only: [route.providerId],
+          allow_fallbacks: false,
+          require_parameters: true,
+          data_collection: 'deny',
+          zdr: true,
+        };
+  return createStepInvoker({
+    transport,
+    model: route.modelId,
+    routing,
+    caps: STREAM_CAPS,
   });
 }
 
@@ -122,42 +149,30 @@ export async function createStoryPlayRole(
   startTracing: typeof startAgentTracing = startAgentTracing,
 ) {
   const databaseConfig = databaseSettings();
-  const transport = await transportFor(config);
-  const route = config.WRITER_ROUTE;
-  const transportMode = route.transport;
-  const routing =
-    transportMode === 'live'
-      ? openRouterProviderRouting(route)
-      : {
-          only: [route.providerId],
-          allow_fallbacks: false,
-          require_parameters: true,
-          data_collection: 'deny',
-          zdr: true,
-        };
-  const invoker = createStepInvoker({
-    transport,
-    model: route.modelId,
-    routing,
-    caps: STREAM_CAPS,
-  });
-  const policy = writerAdmissionPolicy(route);
-  const authority = {
-    [transportMode]: {
-      policy,
-      funding: config.funding,
-      liveAuthority: config.liveAuthority,
-    },
-  } as const;
-  const runtime = runtimeFromAuthority(authority, {
+  const invokers: Partial<Record<ExecutionMode, ReturnType<typeof createStepInvoker>>> =
+    {};
+  if (config.writerRoutes.live) {
+    invokers.live = invokerFor('live', await liveTransport(config), config);
+  }
+  if (config.writerRoutes.scripted) {
+    invokers.scripted = invokerFor(
+      'scripted',
+      await scriptedTransport(config),
+      config,
+    );
+  }
+  const defaultMode = (['live', 'scripted'] as const).find(
+    (mode) => invokers[mode] !== undefined,
+  )!;
+  const invoker = invokers[defaultMode]!;
+  const runtime = runtimeFromAuthority(config.authority, {
     deployment: config.OFFSCREEN_DEPLOYMENT,
-    scriptedRuntimeConfigured: transportMode === 'scripted',
+    scriptedRuntimeConfigured: config.writerRoutes.scripted !== undefined,
   });
-  const generationLookup =
-    transportMode === 'live'
-      ? (input: OpenRouterGenerationLookupInput) =>
-          lookupOpenRouterGeneration({ apiKey: config.MODELS_API_KEY! }, input)
-      : undefined;
+  const generationLookup = config.writerRoutes.live
+    ? (input: OpenRouterGenerationLookupInput) =>
+        lookupOpenRouterGeneration({ apiKey: config.MODELS_API_KEY! }, input)
+    : undefined;
 
   const s3 = new S3Client({
     region: config.OBJECT_STORAGE_REGION,
@@ -205,13 +220,15 @@ export async function createStoryPlayRole(
   const hints = cache && createHintPublisher(cache);
   // Stays unset when tracing is off or could not start; nothing else changes then.
   let tracing: AgentTracing | undefined;
+  const modelNames = (['live', 'scripted'] as const)
+    .map((mode) => config.writerRoutes[mode]?.modelId)
+    .filter((name): name is string => name !== undefined);
 
   return {
     dataConverter,
     workflowsPath: fileURLToPath(
       import.meta.resolve('@offscreen/story-play/workflows'),
     ),
-    // Only the test-only synthetic provider exists; without it every admission is refused.
     activities: createActivities({
       db: database.db,
       client,
@@ -219,13 +236,13 @@ export async function createStoryPlayRole(
       log,
       reportActivity,
       traceActivity: (trace) => tracing?.record(trace),
-      policy,
+      policy: config.policy,
       funding: config.funding,
       liveAuthority: config.liveAuthority,
-      authority,
+      authority: config.authority,
       storyRuntime: runtime,
       invoker,
-      invokers: { [transportMode]: invoker },
+      invokers,
       ...(generationLookup !== undefined && { generationLookup }),
       ...(hints && {
         hints: { storyChanged: (storyId) => hints.publish(storyId) },
@@ -239,7 +256,7 @@ export async function createStoryPlayRole(
           deployment: config.OFFSCREEN_DEPLOYMENT,
           endpoint: config.AGENT_TRACING_ENDPOINT,
           apiKey: config.AGENT_TRACING_API_KEY,
-          modelNames: [route.modelId],
+          modelNames,
           onDiagnostic: (code) => log(code),
         });
       } catch {

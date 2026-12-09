@@ -49,7 +49,10 @@ export function composeStoryPlayAuthority(
       liveAuthority: mission?.authority,
     };
   }
-  return { funding: undefined, liveAuthority: mission?.authority };
+  return {
+    funding: databaseSponsoredFunding(),
+    liveAuthority: undefined,
+  };
 }
 export { WRITER_EXECUTION } from '../writing/run.js';
 export {
@@ -61,12 +64,14 @@ export {
   openRouterProviderRouting,
   writerAdmissionPolicy,
   writerRouteConfigurationSchema,
+  writerRoutesConfigurationSchema,
 } from '../writing/route-policy.js';
 export type {
   WriterAdmissionPolicy,
   LiveWriterRouteConfiguration,
   ScriptedWriterRouteConfiguration,
   WriterRouteConfiguration,
+  WriterRoutesConfiguration,
 } from '../writing/route-policy.js';
 export { compositionDigest } from '../writing/composition-digest.js';
 export { storyPlayTrustedContext } from '../writing/usage.js';

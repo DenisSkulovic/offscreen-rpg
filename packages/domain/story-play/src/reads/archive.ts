@@ -30,6 +30,22 @@ export const ARCHIVE_PAGE = 20;
 export type NotAvailable = { readonly kind: 'not-available' };
 const NOT_AVAILABLE: NotAvailable = { kind: 'not-available' };
 
+type ArchiveDocumentRead =
+  | NotAvailable
+  | { readonly kind: 'invalid-cursor' | 'invalid-range' }
+  | {
+      readonly kind: 'ok';
+      readonly text: string;
+      readonly publicationId: string;
+      readonly edition: number;
+      readonly documentId: string;
+      readonly versionId: string;
+      readonly path: string;
+      readonly start: number;
+      readonly end: number;
+      readonly nextStart?: number;
+    };
+
 const uuid = z.uuid();
 const page = z.number().int().min(1).max(ARCHIVE_PAGE).optional();
 const documentsInput = z.strictObject({
@@ -168,9 +184,9 @@ export async function readArchiveDocument(
     versionId: string;
     range?: { start: number; end?: number };
   },
-) {
+): Promise<ArchiveDocumentRead> {
   const parsed = documentInput.parse(input);
-  return db.transaction(async (tx) => {
+  return db.transaction(async (tx): Promise<ArchiveDocumentRead> => {
     await authorizeRead(tx, parsed.storyId, actor.userId);
     const scope = await scopeOf(tx, parsed.storyId, parsed.publicationId);
     if (scope === undefined) {

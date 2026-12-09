@@ -406,8 +406,7 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
 
     const liveEnv = (authorization?: StoryLiveAuthorization) => ({
       OFFSCREEN_DEPLOYMENT: 'development-poc',
-      MODELS_TRANSPORT: 'live',
-      WRITER_ROUTE: JSON.stringify(LIVE_ROUTE),
+      WRITER_ROUTES: JSON.stringify({ live: LIVE_ROUTE }),
       ...(authorization === undefined
         ? {}
         : { STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization) }),

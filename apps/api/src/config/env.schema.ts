@@ -1,6 +1,6 @@
 import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
-import { writerRouteConfigurationSchema } from '@offscreen/story-play/execution';
+import { writerRoutesConfigurationSchema } from '@offscreen/story-play/execution';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
 import { z } from 'zod';
 
@@ -59,8 +59,8 @@ const json = z.string().transform((text, context): unknown => {
   }
 });
 
-// PAYLOAD_CODEC_KEYS, WRITER_ROUTE and OBJECT_STORAGE_* are parsed exactly as the Worker
-// host parses them: both processes must agree on the payload converter and the route.
+// PAYLOAD_CODEC_KEYS, WRITER_ROUTES and OBJECT_STORAGE_* are parsed exactly as the Worker
+// host parses them: both processes must agree on the payload converter and the routes.
 const payloadKeySchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
   key: z
@@ -94,33 +94,47 @@ const storySchema = z
     TEMPORAL_NAMESPACE: z.string().min(1),
     TEMPORAL_TASK_QUEUE: z.string().min(1),
     PAYLOAD_CODEC_KEYS: json.pipe(payloadKeyRingSchema),
-    WRITER_ROUTE: json.pipe(
-      writerRouteConfigurationSchema.refine(({ endpoint }) =>
-        endpoint.endsWith('/chat/completions'),
-      ),
+    WRITER_ROUTES: json.pipe(
+      writerRoutesConfigurationSchema.superRefine((routes, context) => {
+        for (const route of [routes.live, routes.scripted]) {
+          if (route && !route.endpoint.endsWith('/chat/completions')) {
+            context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
+          }
+        }
+      }),
     ),
     OBJECT_STORAGE_BUCKET: z.string().min(1),
     OBJECT_STORAGE_REGION: z.string().min(1),
     OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
     OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
     OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
-    MODELS_TRANSPORT: z.enum(['live', 'scripted']),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
     STORY_LIVE_AUTHORIZATION: z.string().min(2).optional(),
     STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
     STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
   })
   .superRefine((env, context) => {
-    if (env.WRITER_ROUTE.transport !== env.MODELS_TRANSPORT) {
-      context.addIssue({ code: 'custom', path: ['MODELS_TRANSPORT'] });
-      context.addIssue({ code: 'custom', path: ['WRITER_ROUTE'] });
-    }
     if (
       env.STORY_LIVE_AUTHORIZATION !== undefined &&
       env.STORY_SYNTHETIC_FUNDING !== undefined
     ) {
       context.addIssue({ code: 'custom', path: ['STORY_LIVE_AUTHORIZATION'] });
       context.addIssue({ code: 'custom', path: ['STORY_SYNTHETIC_FUNDING'] });
+    }
+    if (
+      env.STORY_LIVE_AUTHORIZATION !== undefined &&
+      env.WRITER_ROUTES.live === undefined
+    ) {
+      context.addIssue({ code: 'custom', path: ['STORY_LIVE_AUTHORIZATION'] });
+      context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
+    }
+    if (
+      env.WRITER_ROUTES.scripted !== undefined &&
+      env.OFFSCREEN_DEPLOYMENT !== undefined &&
+      env.OFFSCREEN_DEPLOYMENT !== 'development-poc'
+    ) {
+      context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
+      context.addIssue({ code: 'custom', path: ['OFFSCREEN_DEPLOYMENT'] });
     }
   });
 
@@ -173,7 +187,7 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
       taskQueue: data.TEMPORAL_TASK_QUEUE,
       payloadKeys: data.PAYLOAD_CODEC_KEYS,
     },
-    writerRoute: data.WRITER_ROUTE,
+    writerRoutes: data.WRITER_ROUTES,
     objectStorage: {
       bucket: data.OBJECT_STORAGE_BUCKET,
       region: data.OBJECT_STORAGE_REGION,

@@ -69,8 +69,7 @@ const authorization = storyLiveAuthorizationSchema.parse({
 
 const liveEnv = {
   OFFSCREEN_DEPLOYMENT: 'development-poc',
-  MODELS_TRANSPORT: 'live',
-  WRITER_ROUTE: JSON.stringify(LIVE_ROUTE),
+  WRITER_ROUTES: JSON.stringify({ live: LIVE_ROUTE }),
   STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization),
 };
 
@@ -121,7 +120,7 @@ test('readLocalLiveAuthority loads only under live development configuration', (
   );
   assert.equal(readLocalLiveAuthority({}, POLICY), undefined);
   for (const over of [
-    { MODELS_TRANSPORT: 'scripted' },
+    { WRITER_ROUTES: JSON.stringify({}) },
     { OFFSCREEN_DEPLOYMENT: 'production' },
     { STORY_SYNTHETIC_FUNDING: 'enabled' },
   ]) {
@@ -136,8 +135,7 @@ test('composeStoryPlayAuthority supplies database funding for live without env d
   const { funding } = composeStoryPlayAuthority(
     {
       OFFSCREEN_DEPLOYMENT: 'development-poc',
-      MODELS_TRANSPORT: 'live',
-      WRITER_ROUTE: JSON.stringify(LIVE_ROUTE),
+      WRITER_ROUTES: JSON.stringify({ live: LIVE_ROUTE }),
     },
     POLICY,
   );
