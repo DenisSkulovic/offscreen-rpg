@@ -1,6 +1,6 @@
 # USG-SIMP-02 | Story Play reads Usage facts through Usage
 
-**State:** Done at source scope (2026-12-09). Candidate `47ee8e3de`; independent built-result review ACCEPTED, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-09). Candidate `47ee8e3de`; independent built-result review ACCEPTED, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` at `e1753344e` ([archive ledger](../../README.md)).
 **Kind:** implementation (removal of cross-package persistence reads, plus a test-fixture repair), compact direct route.
 **Approval and owner:** ChatGPT commission of 2026-12-09 ("USG-SIMP-02 | Encapsulate Usage persistence reads", T01–T03), after USG-SIMP-01. Requirements: the owner-accepted [Usage requirement set](../../../../../../packages/commerce/usage/REQUIREMENTS.md) and Story Play requirements, unchanged.
 **Integration:** `main`, standalone squash, from `f9758239e`, merged with `main` `cb095cf35` (ADM-02 and MONO-CTL-01 drift; one README conflict kept both texts). Branch `change/usg-simp-02-usage-persistence-reads`; worktree retired after the join.
