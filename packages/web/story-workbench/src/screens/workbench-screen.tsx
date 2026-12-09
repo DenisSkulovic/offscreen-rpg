@@ -102,7 +102,10 @@ const startInspection = (
 ): Inspection => ({
   identity,
   attempt: initial.attempt,
-  tab: initial.tab === 'preview' ? 'preview' : 'execution',
+  tab:
+    initial.tab === 'preview' || initial.tab === 'usage'
+      ? initial.tab
+      : 'execution',
   concealed: false,
 });
 

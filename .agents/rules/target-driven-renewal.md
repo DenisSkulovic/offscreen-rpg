@@ -33,7 +33,7 @@ Capture, in proportion to the risk:
 - The selected sophistication and the capabilities it supports.
 - What is included, and what is intentionally excluded.
 - What happens to existing code: replaced and deleted, kept beside (why, who removes it, when), or nothing replaced.
-- The rough [footprint](review-policy.md#what-every-review-checks-owner-direction-2026-12-08) in lines, and the target package and folder tree.
+- The measured current and estimated final [footprint and complexity](code-quality.md#structural-growth-review-make-code-debt-observable): per affected file/subsystem lines, expected additions/removals/net, size-budget exceedances, responsibilities, states, layers and dependencies, and the target package and folder tree. Design a coherent in-place replacement first, compare a smaller direct alternative, and justify necessary growth before ratification; a functioning design is insufficient if its retained implementation is needlessly complex.
 - How construction splits into parallel work.
 - The material decisions and evidence required before implementation.
 - Falsifiable freeze and acceptance criteria.

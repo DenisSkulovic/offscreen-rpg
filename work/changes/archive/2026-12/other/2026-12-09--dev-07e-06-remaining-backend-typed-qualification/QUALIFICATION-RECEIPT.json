@@ -1,0 +1,290 @@
+{
+  "baseline": {
+    "plannerInspectedMain": "85944360e43f64ae8bb29dde37582621f16b21e0",
+    "measurementHead": "400ccefe8ff0d69314adf2682ccc45d2c7ad2a4a",
+    "originMainAtPublish": "400ccefe8ff0d69314adf2682ccc45d2c7ad2a4a"
+  },
+  "custody": {
+    "worktree": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+    "branch": "change/DEV-07E-06-remaining-backend-typed-qualification",
+    "primaryCheckout": "/home/dskul/projects/offscreen-rpg",
+    "primaryBranch": "change/story-play-dual-execution-mode",
+    "primaryCheckoutTouched": false
+  },
+  "mechanism": {
+    "standardConfig": "eslint.config.mjs",
+    "typedOverlay": "work/changes/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/eslint.qualify-selected.config.mjs",
+    "turboPrerequisite": "evidence/turbo-build.txt"
+  },
+  "fileSet": {
+    "standardCount": 162,
+    "typedCount": 162,
+    "identical": true,
+    "onlyStandard": [],
+    "onlyTyped": [],
+    "perPackageFileCounts": {
+      "agents": 13,
+      "entitlements": 6,
+      "admin": 11,
+      "content-packages": 17,
+      "stories": 18,
+      "storyteller": 25,
+      "cache": 5,
+      "db": 9,
+      "object-storage": 5,
+      "observability": 6,
+      "temporal-payloads": 7,
+      "text-versioning": 2,
+      "authn": 8,
+      "document-collections": 30
+    }
+  },
+  "runs": {
+    "standard": {
+      "eslintExit": 0,
+      "peakRssKb": 570432,
+      "wallSec": 2.34,
+      "exitCode": 0,
+      "totals": {
+        "errors": 0,
+        "warnings": 0,
+        "byRule": []
+      },
+      "fatalCount": 0,
+      "suppressedCount": 1
+    },
+    "typedSelected": {
+      "eslintExit": 1,
+      "peakRssKb": 1680708,
+      "wallSec": 9.91,
+      "exitCode": 1,
+      "totals": {
+        "errors": 4,
+        "warnings": 0,
+        "byRule": [
+          [
+            "@typescript-eslint/no-floating-promises",
+            3
+          ],
+          [
+            "@typescript-eslint/switch-exhaustiveness-check",
+            1
+          ]
+        ]
+      },
+      "selectedRuleFindingCount": 4,
+      "fatalCount": 0,
+      "suppressedCount": 1
+    },
+    "resourceOverhead": {
+      "wallSecDelta": 7.57,
+      "peakRssKbDelta": 1110276,
+      "peakRssRatio": 2.946377482329182
+    }
+  },
+  "perPackage": {
+    "fileCounts": {
+      "agents": 13,
+      "entitlements": 6,
+      "admin": 11,
+      "content-packages": 17,
+      "stories": 18,
+      "storyteller": 25,
+      "cache": 5,
+      "db": 9,
+      "object-storage": 5,
+      "observability": 6,
+      "temporal-payloads": 7,
+      "text-versioning": 2,
+      "authn": 8,
+      "document-collections": 30
+    },
+    "standardTotals": {
+      "agents": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "entitlements": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "admin": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "content-packages": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "stories": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "storyteller": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "cache": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "db": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "object-storage": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "observability": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "temporal-payloads": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "text-versioning": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "authn": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "document-collections": {
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    "typedTotals": {
+      "agents": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "entitlements": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "admin": {
+        "errors": 1,
+        "warnings": 0
+      },
+      "content-packages": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "stories": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "storyteller": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "cache": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "db": {
+        "errors": 1,
+        "warnings": 0
+      },
+      "object-storage": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "observability": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "temporal-payloads": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "text-versioning": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "authn": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "document-collections": {
+        "errors": 2,
+        "warnings": 0
+      }
+    },
+    "selectedTotals": {
+      "agents": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "entitlements": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "admin": {
+        "errors": 1,
+        "warnings": 0
+      },
+      "content-packages": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "stories": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "storyteller": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "cache": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "db": {
+        "errors": 1,
+        "warnings": 0
+      },
+      "object-storage": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "observability": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "temporal-payloads": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "text-versioning": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "authn": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "document-collections": {
+        "errors": 2,
+        "warnings": 0
+      }
+    }
+  },
+  "extraProductionTsOutsideSrcGlob": [
+    "packages/platform/authn/scripts/auth.generate.ts"
+  ],
+  "projectServiceFailures": [],
+  "selectedSuppressed": [],
+  "standardDebtMaxWarningsBlockers": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "typeInformationShift": {
+    "findingsOnlyInTypedStandardRules": 0,
+    "findingsOnlyInStandardRun": 0
+  }
+}

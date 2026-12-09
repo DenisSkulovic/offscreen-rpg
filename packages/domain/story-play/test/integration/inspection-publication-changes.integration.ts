@@ -210,7 +210,10 @@ const BULK = Array.from(
   (_, i) => `bulk/n${String(i).padStart(2, '0')}.md`,
 );
 
-async function chain() {
+async function chain(
+  /** Runs once the foundation is the head edition, before any later publication exists. */
+  atFoundation?: (storyId: string, publicationId: string) => Promise<void>,
+) {
   const files: Record<string, string> = {
     'lore/a.md': 'Alpha',
     'lore/b.md': 'Bravo',
@@ -221,6 +224,16 @@ async function chain() {
   }
   const foundation = await publishedFoundation(fx, files);
   const storyId = foundation.storyId;
+  if (atFoundation) {
+    await fx.runtime.transaction((tx) =>
+      designateInTransaction(tx, cfg, alice, storyId),
+    );
+    const [first] = await rows(
+      'select id from story_publication where story_id = $1 and sequence = 1',
+      [storyId],
+    );
+    await atFoundation(storyId, first.id as string);
+  }
   const h1 = await startOpeningStep(fx, storyId);
   await sealPassage(h1, 'opening', {
     chapter: { path: 'chapter-1.md', text: 'One' },
@@ -237,9 +250,11 @@ async function chain() {
     removed: ['lore/b.md'],
   });
   await publish(fx, h2);
-  await fx.runtime.transaction((tx) =>
-    designateInTransaction(tx, cfg, alice, storyId),
-  );
+  if (!atFoundation) {
+    await fx.runtime.transaction((tx) =>
+      designateInTransaction(tx, cfg, alice, storyId),
+    );
+  }
   const pubs = await rows(
     'select id, sequence, collection_edition from story_publication where story_id = $1 order by sequence',
     [storyId],
@@ -374,14 +389,23 @@ test('a 63-document edition pages 50 then 13 in document id order without duplic
 });
 
 test('an earlier edition reads the same after later publications', async () => {
-  const c = await chain();
-  const first = await allChanges(c.storyId, c.pubs[0].id);
-  // The chain already has editions 2 and 3; read edition 1 again and compare with its own truth.
-  const again = await allChanges(c.storyId, c.pubs[0].id);
-  assert.deepEqual(again.changes, first.changes);
+  // Read edition 1 while it is the head, then publish editions 2 and 3, then read it again.
+  let before: Awaited<ReturnType<typeof allChanges>> | undefined;
+  const c = await chain(async (storyId, publicationId) => {
+    before = await allChanges(storyId, publicationId);
+  });
+  assert.ok(before);
+  assert.deepEqual(
+    c.pubs.map((p) => p.edition),
+    [1, 2, 3],
+  );
+  const after = await allChanges(c.storyId, c.pubs[0].id);
+  assert.deepEqual(after.changes, before.changes);
   const truth = await truthAt(c.collectionId, c.pubs[0].edition);
-  assert.equal(first.changes.length, truth.size);
-  assert.ok(first.changes.every((x) => x.kind === 'added'));
+  assert.equal(after.changes.length, truth.size);
+  assert.ok(after.changes.every((x) => x.kind === 'added'));
+  // The later editions did not leak into the earlier list.
+  assert.ok(!after.changes.some((x) => x.after?.path === 'chapter-1.md'));
 });
 
 test('only the attempt that published carries the publication id; a failed earlier attempt carries none', async () => {

@@ -1,0 +1,38 @@
+[
+  {
+    "file": "packages/domain/admin/src/operations.ts",
+    "line": 81,
+    "column": 11,
+    "ruleId": "@typescript-eslint/switch-exhaustiveness-check",
+    "severity": "error",
+    "message": "Switch is not exhaustive. Cases not matched: \"commitUnknown\"",
+    "source": "  switch (result.status) {"
+  },
+  {
+    "file": "packages/foundation/db/src/migrations/cli.ts",
+    "line": 31,
+    "column": 1,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "void main();"
+  },
+  {
+    "file": "packages/platform/document-collections/src/search/bounded-match.ts",
+    "line": 133,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "    void close();"
+  },
+  {
+    "file": "packages/platform/document-collections/src/search/bounded-match.ts",
+    "line": 175,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "    void close();"
+  }
+]

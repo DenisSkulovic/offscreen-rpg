@@ -118,7 +118,57 @@ class FakeEventSource extends EventTarget {
 }
 
 /** What the fake API answers; a test changes it between reads. */
-let api: { status: number; stepId: string; changesStatus: number };
+let api: {
+  status: number;
+  stepId: string;
+  changesStatus: number;
+  usageStatus: number;
+  usageUnavailable: 'corrupt' | 'not-recorded' | null;
+  noAttempt: boolean;
+  transport: 'scripted' | 'live';
+};
+const usagePage = (attemptId: string, after: string | null) => ({
+  state: 'available',
+  attemptId,
+  observedAt: '2026-12-09T00:00:00.000Z',
+  transport: api.transport,
+  closedToNew: attemptId === OLDER,
+  disposition: 'settled',
+  held: false,
+  capMicrousd: '5000000',
+  bookedUsd: attemptId === OLDER ? '0.123456789' : '0.5',
+  settledMicrousd: '500000',
+  pendingMicrousd: '0',
+  unreservedMicrousd: '4500000',
+  holdMicrousd: '0',
+  attemptCount: 2,
+  states: {
+    reserved: 0,
+    dispatch_committed: 0,
+    uncertain: 0,
+    settled: 1,
+    released: 1,
+  },
+  inputTokens: { measured: 0, known: 1, unknown: 0, notFinal: 1 },
+  outputTokens: { measured: 7, known: 0, unknown: 1, notFinal: 1 },
+  allowance: { status: 'limit', limitMicrousd: '12345678901234567890' },
+  rows: [
+    {
+      usageOrdinal: after === null ? 1 : 2,
+      step:
+        after === null
+          ? { stepId: id(800), logicalAttemptId: 'logical-1', ordinal: 1 }
+          : null,
+      state: 'settled',
+      disposition: 'settled',
+      held: false,
+      reservedMicrousd: '1500000',
+      actualUsd: '0.5',
+      final: { source: 'runtime', inputTokens: 0, outputTokens: null },
+    },
+  ],
+  nextCursor: after === null ? 'more' : null,
+});
 const change = (n: number, path: string) => ({
   documentId: id(600 + n),
   kind: 'added',
@@ -149,6 +199,12 @@ const changesPage = (after: string | null) =>
         nextCursor: null,
       };
 let requests: string[];
+/** Held answers: a test releases them to deliver a response late. */
+let holds: {
+  manifest: Map<string, Promise<void>>;
+  changes: Promise<void> | null;
+  usage: Promise<void> | null;
+};
 
 const refuse = () =>
   HttpResponse.json(
@@ -157,7 +213,16 @@ const refuse = () =>
   );
 
 beforeEach(() => {
-  api = { status: 200, stepId: 'step-one', changesStatus: 200 };
+  api = {
+    status: 200,
+    stepId: 'step-one',
+    changesStatus: 200,
+    usageStatus: 200,
+    usageUnavailable: null,
+    noAttempt: false,
+    transport: 'live',
+  };
+  holds = { manifest: new Map(), changes: null, usage: null };
   requests = [];
   FakeEventSource.opened = [];
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -165,18 +230,24 @@ beforeEach(() => {
     requests.push(`${request.method} ${new URL(request.url).pathname}`);
   });
   server.use(
-    http.get('*/api/dev/stories/:story/workbench', ({ params, request }) => {
-      if (api.status !== 200) {
-        return refuse();
-      }
-      const attempt = new URL(request.url).searchParams.get('attempt');
-      return HttpResponse.json(
-        manifest(String(params.story), attempt ?? LATEST),
-      );
-    }),
+    http.get(
+      '*/api/dev/stories/:story/workbench',
+      async ({ params, request }) => {
+        const attempt = new URL(request.url).searchParams.get('attempt');
+        await holds.manifest.get(attempt ?? LATEST);
+        if (api.status !== 200) {
+          return refuse();
+        }
+        const body = manifest(String(params.story), attempt ?? LATEST);
+        return HttpResponse.json(
+          api.noAttempt ? { ...body, selected: null, attempts: [] } : body,
+        );
+      },
+    ),
     http.get(
       '*/api/dev/stories/:story/publications/:publication/changes',
-      ({ params, request }) => {
+      async ({ params, request }) => {
+        await holds.changes;
         if (api.changesStatus !== 200 || params.publication !== PUBLICATION) {
           return HttpResponse.json(
             { status: api.changesStatus, code: 'nope' },
@@ -185,6 +256,31 @@ beforeEach(() => {
         }
         return HttpResponse.json(
           changesPage(new URL(request.url).searchParams.get('after')),
+        );
+      },
+    ),
+    http.get(
+      '*/api/dev/stories/:story/attempts/:attempt/usage',
+      async ({ params, request }) => {
+        await holds.usage;
+        if (api.usageStatus !== 200) {
+          return HttpResponse.json(
+            { status: api.usageStatus, code: 'nope' },
+            { status: api.usageStatus },
+          );
+        }
+        if (api.usageUnavailable) {
+          return HttpResponse.json({
+            state: 'unavailable',
+            attemptId: String(params.attempt),
+            coverage: api.usageUnavailable,
+          });
+        }
+        return HttpResponse.json(
+          usagePage(
+            String(params.attempt),
+            new URL(request.url).searchParams.get('after'),
+          ),
         );
       },
     ),
@@ -311,6 +407,69 @@ describe('EmbeddedWorkbench', () => {
     expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
   });
 
+  it('says the manifest is loading, never "not applicable", until it has been read', async () => {
+    let release!: () => void;
+    holds.manifest.set(
+      LATEST,
+      new Promise<void>((resolve) => (release = resolve)),
+    );
+    open(STORY);
+    await click('Documents');
+    expect(
+      await screen.findByText('Loading the inspection manifest.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/not applicable/)).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+    expect(
+      screen.queryByText('Loading the inspection manifest.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers a retry when the manifest cannot be read, and shows no publication verdict', async () => {
+    api.status = 500;
+    open(STORY);
+    await click('Documents');
+    expect(
+      await screen.findByText('The inspection manifest could not be read.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/not applicable/)).not.toBeInTheDocument();
+    api.status = 200;
+    await click('Retry');
+    expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+    expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
+  });
+
+  it('ignores a late answer for a publication after the selection changed', async () => {
+    let releaseChanges!: () => void;
+    holds.changes = new Promise<void>((resolve) => (releaseChanges = resolve));
+    let releaseManifest!: () => void;
+    open(STORY);
+    await click('Documents');
+    await click('Agent execution');
+    await row();
+    // The changes of the latest attempt are still in flight.
+    expect(screen.getByText('Loading committed changes.')).toBeVisible();
+    holds.manifest.set(
+      OLDER,
+      new Promise<void>((resolve) => (releaseManifest = resolve)),
+    );
+    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    // The next manifest is also late: the panel says so instead of showing the old list.
+    expect(
+      await screen.findByText('Loading the inspection manifest.'),
+    ).toBeVisible();
+    releaseChanges();
+    releaseManifest();
+    expect(
+      await screen.findByText(/no publication: not applicable/),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/story\/<b>one<\/b>\.md/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Loading committed changes.')).toBeNull();
+  });
+
   it('removes the panels when the changes read is concealed', async () => {
     api.changesStatus = 404;
     open(STORY);
@@ -321,6 +480,129 @@ describe('EmbeddedWorkbench', () => {
       ).not.toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: 'turns 0' })).toBeVisible();
+  });
+
+  describe('Usage tab', () => {
+    const openUsage = async () => {
+      open(STORY);
+      await click('Agent execution');
+      await row();
+      await userEvent.click(screen.getByRole('tab', { name: 'Usage' }));
+    };
+
+    it('reads nothing until the tab is active, then shows exact labelled facts', async () => {
+      open(STORY);
+      await click('Agent execution');
+      await row();
+      expect(requests.filter((one) => /usage/.test(one))).toEqual([]);
+      await userEvent.click(screen.getByRole('tab', { name: 'Usage' }));
+      expect(await screen.findByText(/Booked subtotal: \$0\.5 /)).toBeVisible();
+      expect(screen.getByText(/Live run: provider expense/)).toBeVisible();
+      expect(screen.getByText(/Task cap: \$5\.00/)).toBeVisible();
+      // Exact digits beyond float precision.
+      expect(
+        screen.getByText(/\(limit, not remaining\): \$12345678901234\.56789/),
+      ).toBeVisible();
+      expect(screen.getByText('Diagnostic budget: not recorded')).toBeVisible();
+      // Zero is shown only because it was measured; the rest is partial or unknown.
+      expect(
+        screen.getByText(/Input tokens: 0 measured in 1 dispatches \(partial/),
+      ).toBeVisible();
+      expect(
+        screen.getByText(/Output tokens: unknown \(nothing measured\)/),
+      ).toBeVisible();
+      expect(screen.getByText(/step 1 \(logical-1\)/)).toBeVisible();
+      await click('Load more');
+      expect(await screen.findByText(/no step recorded/)).toBeVisible();
+      expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
+    });
+
+    it('shows the selected historical attempt exactly and labels scripted amounts', async () => {
+      api.transport = 'scripted';
+      await openUsage();
+      await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+      expect(
+        await screen.findByText(/Booked subtotal: \$0\.123456789 /),
+      ).toBeVisible();
+      expect(screen.getByText(/amounts are synthetic/)).toBeVisible();
+      expect(screen.getByText(/closed to new dispatches/)).toBeVisible();
+    });
+
+    it('does not show a late answer after the selection changed', async () => {
+      let release!: () => void;
+      holds.usage = new Promise<void>((resolve) => (release = resolve));
+      await openUsage();
+      expect(await screen.findByText('Loading the expense.')).toBeVisible();
+      await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+      release();
+      expect(
+        await screen.findByText(/Booked subtotal: \$0\.123456789 /),
+      ).toBeVisible();
+      expect(screen.queryByText(/Booked subtotal: \$0\.5 /)).toBeNull();
+    });
+
+    it('shows nothing of a story after the owner changes', async () => {
+      const { show } = open(STORY);
+      await click('Agent execution');
+      await userEvent.click(await screen.findByRole('tab', { name: 'Usage' }));
+      expect(await screen.findByText(/Booked subtotal/)).toBeVisible();
+      show(OTHER_STORY);
+      expect(screen.queryByText(/Booked subtotal/)).toBeNull();
+    });
+
+    it('offers a retry after a failure and hides old rows', async () => {
+      api.usageStatus = 500;
+      await openUsage();
+      expect(
+        await screen.findByText('The expense could not be read.'),
+      ).toBeVisible();
+      expect(screen.queryByText(/Booked subtotal/)).toBeNull();
+      api.usageStatus = 200;
+      await click('Retry');
+      expect(await screen.findByText(/Booked subtotal/)).toBeVisible();
+    });
+
+    it('reads nothing and says not applicable when no attempt is selected', async () => {
+      api.noAttempt = true;
+      open(STORY);
+      await click('Agent execution');
+      await userEvent.click(await screen.findByRole('tab', { name: 'Usage' }));
+      expect(
+        await screen.findByText(
+          /No attempt is selected: expense not applicable/,
+        ),
+      ).toBeVisible();
+      expect(requests.filter((one) => /usage/.test(one))).toEqual([]);
+    });
+
+    it.each([
+      ['corrupt', /corrupt record \(not zero\)/],
+      ['not-recorded', /No expense was recorded for this attempt/],
+    ] as const)('says %s distinctly, never zero', async (coverage, text) => {
+      api.usageUnavailable = coverage;
+      await openUsage();
+      expect(await screen.findByText(text)).toBeVisible();
+      expect(screen.queryByText(/Booked subtotal/)).toBeNull();
+    });
+
+    it('re-reads the expense when a poll succeeds without a stream', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await openUsage();
+      expect(await screen.findByText(/Live run/)).toBeVisible();
+      api.transport = 'scripted';
+      await act(() => vi.advanceTimersByTimeAsync(15_500));
+      expect(await screen.findByText(/amounts are synthetic/)).toBeVisible();
+    });
+
+    it('removes the panels when the expense read is concealed', async () => {
+      api.usageStatus = 404;
+      await openUsage();
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Agent execution' }),
+        ).not.toBeInTheDocument(),
+      );
+    });
   });
 
   it('closes the stream and forgets what was read when both panels close', async () => {

@@ -1,0 +1,1 @@
+$ eslint "apps/web/**/*.{ts,tsx}" "packages/web/**/*.{ts,tsx}" "packages/*/*/src/schemas{.ts,/**/*.ts}" --max-warnings 0

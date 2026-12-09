@@ -11,9 +11,11 @@ import {
 import type { Database } from '@offscreen/db';
 import {
   attemptEventsQuerySchema,
+  attemptExpenseQuerySchema,
   publicationChangesQuerySchema,
   workbenchQuerySchema,
   type AttemptEventsQuery,
+  type AttemptExpenseQuery,
   type PublicationChangesQuery,
   type WorkbenchQuery,
 } from '@offscreen/story-play/schemas';
@@ -121,6 +123,38 @@ export class WorkbenchController {
         {
           storyId,
           publicationId,
+          after: query.after,
+          requestCorrelation: requestCorrelation(),
+        },
+      ),
+    );
+    if (result.kind === 'invalid-cursor') {
+      throw new RefusalError('invalid_request');
+    }
+    if (result.kind === 'not-found') {
+      throw new RefusalError('not_available');
+    }
+    return result.page;
+  }
+
+  @Get(':storyId/attempts/:attemptId/usage')
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  async attemptUsage(
+    @Req() request: AuthenticatedRequest,
+    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+    @Param('attemptId', { schema: uuidParam, pipes: [VALIDATE] })
+    attemptId: string,
+    @Query({ schema: attemptExpenseQuerySchema, pipes: [VALIDATE] })
+    query: AttemptExpenseQuery,
+  ) {
+    const result = await concealed(() =>
+      this.operations.readAttemptExpense(
+        this.database.db,
+        this.dependencies.inspection,
+        { userId: request.user.id },
+        {
+          storyId,
+          attemptId,
           after: query.after,
           requestCorrelation: requestCorrelation(),
         },

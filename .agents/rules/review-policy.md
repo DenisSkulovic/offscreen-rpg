@@ -26,7 +26,7 @@ Missing indispensable evidence remains blocking or evidence-gated for the affect
 | Question | Design review | Plan review | Review of the built result |
 | --- | --- | --- | --- |
 | **Replaced code** | Does it replace, build beside, or add something new? If old code stays: why, who removes it, when? | Are the deletions (code, callers, flags, tests, dependencies, docs) assigned to tasks? | Is the old path really gone, or is each survivor justified? |
-| **Footprint** | Rough lines expected in and out: product code, tests, docs. | The same, per Change, from the real files. | Measured, compared with the estimate, and explained. |
+| **Footprint** | Measured current size/complexity; direct replacement/deletion first; expected final size and complexity. | Actual baseline, estimated additions/removals/net and final totals per file/subsystem; size budgets and retained paths justified. | Actual before/after totals, budget breaches and structural complexity against plan and smaller alternative; every positive growth justified, obsolete paths retired. |
 | **Placement** | Are the package and folder choices justified, with a target tree? Or is everything dumped where it was easiest? | Does every new file have a named home under the [architecture laws](architecture-boundaries.md)? | Did files land there? Is anything business-like in `apps/`? |
 | **Readability** | Would the proposed names and shape pass the [tired-engineer test](code-quality.md#the-tired-engineer-test-owner-direction-2026-12-08)? | Same for prescribed names and files. | Same for the actual diff. |
 | **Tests** | Happy paths and a sensible set of failures named, with [priority](verification.md#what-to-build-and-check-first-owner-direction-2026-12-08)? | Critical and High have an owner; Medium and Low are noted, not planned. | Too few, too many, or noisy? |
@@ -36,19 +36,11 @@ Missing indispensable evidence remains blocking or evidence-gated for the affect
 
 **Legacy found along the way.** Every review also reports dead or superseded code, tests and docs it passes, related to the feature or not, with the path and why it looks dead. If removing it is inside the assigned scope and safe, remove it. Otherwise note it in the owning package README. Do not start a repository-wide hunt. "Nothing calls it today" is not enough to remove infrastructure or planned functionality; ask the owner.
 
-**Footprint.** Measure the built result with `pnpm repo:footprint --base <ref>`, which splits lines added, removed and net into code, tests, docs, work records and generated files. Explain any of these before the join:
-
-- added or removed lines differ from the estimate by more than about half;
-- a replacement that removes little, or grows the code;
-- more test lines than product lines added;
-- documentation that only grows, or grows much more than the behavior did;
-- large removals that may have taken a guarantee or coverage with them.
-
-These numbers start a question; they do not fail a review by themselves. Classify what the answer reveals.
+**Footprint is a binding completion obligation.** Apply [structural-growth review](code-quality.md#structural-growth-review-make-code-debt-observable) to the measured baseline and complete resulting implementation. Examine all positive net growth, especially modifications, replacements and simplifications; compare actual added/removed/net by affected file and subsystem with the planned footprint. Challenge small repeated additions, little retirement, disproportionate tests or prose, scope transfers and large removals that may erase coverage or guarantees. Require concrete necessity and a smaller-alternative comparison, not the author's assurance or a passing test count. Read the resulting source, including unchanged retained machinery, rather than only changed lines. Justified growth is permitted; unjustified retained growth or missing required evidence is an incomplete affected acceptance boundary, including nonfinal source joins. Do not infer a defect solely from the line count or create another review stage.
 
 **Findings from these questions.**
 
-- A design or plan that does not say what happens to the code it replaces is **High**.
+- A design or plan that does not say what happens to the code it replaces is **High**. Material unjustified additive growth, retained unnecessary machinery or accumulated complexity that violates the binding replacement-first rule or prevents safe practical human maintenance is **High** even if coherent and functional; require a concrete mechanism/alternative and consequence, not a numeric threshold. Missing required footprint/necessity evidence blocks the affected acceptance boundary until supplied; this is not a finding of a defect merely because the count rose.
 - An authorized replacement that leaves old executable paths without a named reason, owner and removal trigger is not complete; require removal or the justified exception before closing. See the [binding root rule](../../AGENTS.md#current-state-editing-and-preproduction-replacement-owner-direction-2026-12-06).
 - A living document whose meaning depends on supersession notes, correction appendices or contradictory parallel text is **High**. Read the changed text itself, not the author's summary of it. Leave unrelated historical evidence alone.
 - Readability is **High** when the [tired-engineer](code-quality.md#the-tired-engineer-test-owner-direction-2026-12-08) reader could not tell what the changed code does, would likely get it wrong or could not change it safely: a misleading name, an invented vocabulary to learn first, or a normal path scattered across forwarding layers. One awkward but understandable name is Low and is fixed in the same pass when local. Report the name or lines, what the reader would assume and the plainer alternative. Personal taste is not a finding.

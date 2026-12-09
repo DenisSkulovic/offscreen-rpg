@@ -10,6 +10,8 @@ const KIND_LABEL = {
 
 /** Committed paths and version ids of the selected publication. Plain text only. */
 export function DocumentPanel({
+  manifest,
+  onRetryManifest,
   sequence,
   hasPublication,
   pages,
@@ -19,6 +21,9 @@ export function DocumentPanel({
   hasMore,
   onMore,
 }: Readonly<{
+  /** Whether the inspection manifest, which names the selected publication, has been read. */
+  manifest: 'loading' | 'failed' | 'ready';
+  onRetryManifest: () => void;
   sequence: number | null;
   hasPublication: boolean;
   pages: readonly PublicationChangesPage[];
@@ -40,7 +45,16 @@ export function DocumentPanel({
         <h3 id="committed-changes" className="font-medium">
           Committed publication changes
         </h3>
-        {!hasPublication ? (
+        {manifest === 'loading' ? (
+          <p>Loading the inspection manifest.</p>
+        ) : manifest === 'failed' ? (
+          <>
+            <p>The inspection manifest could not be read.</p>
+            <Button type="button" onClick={onRetryManifest}>
+              Retry
+            </Button>
+          </>
+        ) : !hasPublication ? (
           <p>This attempt has no publication: not applicable.</p>
         ) : readFailed ? (
           <>

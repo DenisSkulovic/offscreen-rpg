@@ -50,12 +50,7 @@ export async function createStoryRuntime(
   if (config.writerRoutes.scripted) {
     policies.scripted = writerAdmissionPolicy(config.writerRoutes.scripted);
   }
-  let authority;
-  try {
-    authority = composeStoryPlayAuthorities(env, policies);
-  } catch (error) {
-    throw new Error((error as Error).message);
-  }
+  const authority = composeStoryPlayAuthorities(env, policies);
   const storyRuntime = storyPlayRuntime({
     deployment: env.OFFSCREEN_DEPLOYMENT as
       | 'development-poc'

@@ -20,7 +20,6 @@ import { composerRefusal } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata
 import { CommandDependencies } from './command-dependencies.js';
 import {
   STORY_OPERATIONS,

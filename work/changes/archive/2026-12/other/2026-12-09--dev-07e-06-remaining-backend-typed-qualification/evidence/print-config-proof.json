@@ -1,0 +1,466 @@
+{
+  "proofs": [
+    {
+      "file": "packages/ai/agents/src/composition/assemble.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/commerce/entitlements/src/dispatch-authority.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/domain/admin/src/access.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/domain/content-packages/src/index.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/domain/stories/src/configuration/alias.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/domain/storyteller/src/builtins/availability.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/foundation/cache/src/client.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/foundation/db/src/config.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/foundation/object-storage/src/index.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/foundation/observability/src/agent-tracing.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/foundation/temporal-payloads/src/claim-check.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/foundation/text-versioning/src/admission.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/platform/authn/src/admin-accounts.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    },
+    {
+      "file": "packages/platform/document-collections/src/adapters/mastra-filesystem/edition-filesystem.ts",
+      "projectService": true,
+      "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-06",
+      "selectedRules": {
+        "@typescript-eslint/no-floating-promises": [
+          2,
+          {
+            "ignoreVoid": false,
+            "checkThenables": true
+          }
+        ],
+        "@typescript-eslint/no-misused-promises": [
+          2
+        ],
+        "@typescript-eslint/await-thenable": [
+          2
+        ],
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          2
+        ],
+        "@typescript-eslint/only-throw-error": [
+          2
+        ]
+      },
+      "architectureRules": {
+        "import/no-unresolved": null,
+        "import/no-cycle": null,
+        "@typescript-eslint/consistent-type-imports": [
+          2
+        ]
+      }
+    }
+  ]
+}

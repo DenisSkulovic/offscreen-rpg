@@ -9,7 +9,7 @@
 | [OBS-03](../../archive/2026-12/agent-observability/2026-12-09--obs-03-durable-trajectory/CHANGE.md) | One metadata span per story Activity, grouped by attempt (no connected tree in ordinary runs); launcher binding | Source joined 2026-12-09 after [focused confirmation](../../archive/2026-12/agent-observability/2026-12-09--obs-03-durable-trajectory/BUILT-CONFIRMATION.md) at `e0669e017`; archived. OBS-06 joint proof pending |
 | OBS-04 | Required authorized protected inspection | PLANNER-BLOCKED: DWB per-read audit, revocation and derived-copy erasure custody; separate design, no activation |
 | OBS-05 | Historical inventory/import | Safe metadata inventory reported complete (§8.5); no protected import, no new model calls; metadata projection optional after A |
-| [OBS-06](obs-06-local-acceptance/CHANGE.md) | Joint provider-free local UI acceptance | Qualification plan candidate on joined OBS-01/02/03 checkpoint `abdf48661`; not commissioned. R1–R5 all NOT RUN. Reconciles §8.6 ordinary/durable/native/resource proof; existing readiness review and named qualification commission next. No repeat broad mechanism experiment |
+| [OBS-06](obs-06-local-acceptance/CHANGE.md) | Joint provider-free local UI acceptance | Independent REVISE at `400ccefe8ff0d69314adf2682ccc45d2c7ad2a4a`; [readiness review](obs-06-local-acceptance/READINESS.md) accepts H02. H01/H03/H04/H05 revised together: independent PG/Temporal/Worker pair, serial unheld W6-11, clean native checkout and exact targets, measured replacement-first footprint. Focused confirmation pending; not commissioned. R1–R5 all NOT RUN. Source prerequisites joined on main `abdf48661`. No repeat broad mechanism experiment |
 
 ## Delivery
 
