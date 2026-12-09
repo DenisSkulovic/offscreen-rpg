@@ -19,6 +19,7 @@ import { lockContentScopeShared } from '../content/locks.js';
 import { publishPreparedOpening } from '../publication/prepared-opening.js';
 import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import { launchRequestSchema } from '../schemas/commands.js';
+import type { ExecutionMode } from '../schemas/selection.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import {
@@ -279,10 +280,10 @@ async function captureNewStory(
   };
 }
 
-function launchPolicy(
+function launchMode(
   deps: LaunchDeps,
   selection: EffectiveSelection,
-): WriterAdmissionPolicy {
+): ExecutionMode {
   const mode = selection.executionMode;
   if (mode === undefined) {
     return refuse('quote_invalid');
@@ -290,7 +291,7 @@ function launchPolicy(
   if (deps.authority[mode] === undefined) {
     return refuse('execution_mode_unavailable');
   }
-  return requirePolicyForMode(deps.authority, mode);
+  return mode;
 }
 
 async function generatedLaunch(
@@ -309,7 +310,8 @@ async function generatedLaunch(
   if (replay) {
     return replay;
   }
-  const policy = launchPolicy(deps, selection);
+  const executionMode = launchMode(deps, selection);
+  const policy = requirePolicyForMode(deps.authority, executionMode);
   await requireLiveQuote(
     tx,
     deps.keys,
@@ -375,7 +377,7 @@ async function generatedLaunch(
     memberId,
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
-    executionMode: selection.executionMode!,
+    executionMode,
     compositionDigest: admissionCompositionDigest(
       policy,
       'initialization',
@@ -413,7 +415,7 @@ async function preparedLaunch(
   if (replay) {
     return replay;
   }
-  launchPolicy(deps, selection);
+  const executionMode = launchMode(deps, selection);
   await requireLiveQuote(
     tx,
     deps.keys,
@@ -465,7 +467,7 @@ async function preparedLaunch(
     memberId,
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
-    executionMode: selection.executionMode!,
+    executionMode,
   });
   await publishPreparedOpening(tx, {
     storyId,

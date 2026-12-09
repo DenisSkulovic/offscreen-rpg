@@ -47,14 +47,22 @@ const STREAM_CAPS = {
 };
 const SEND_PATH = '/chat/completions';
 
+/** Configuration validation guarantees these; a missing one is a startup error. */
+function required<T>(value: T | undefined, name: string): T {
+  if (value === undefined) {
+    throw new ConfigurationError(`Invalid Worker configuration: ${name}`);
+  }
+  return value;
+}
+
 async function liveTransport(config: WorkerConfig) {
-  const liveRoute = config.writerRoutes.live!;
+  const liveRoute = required(config.writerRoutes.live, 'WRITER_ROUTES');
   return createTransport({
     ...EXCHANGE,
     kind: 'live',
     baseURL: liveRoute.endpoint.slice(0, -SEND_PATH.length),
     endpointPath: SEND_PATH,
-    apiKey: config.MODELS_API_KEY!,
+    apiKey: required(config.MODELS_API_KEY, 'MODELS_API_KEY'),
   });
 }
 
@@ -62,7 +70,9 @@ async function scriptedTransport(config: WorkerConfig) {
   let loaded: { script?: ScriptedTransportConfig['script'] } = {};
   try {
     loaded = await import(
-      pathToFileURL(resolve(config.MODELS_SCRIPT_MODULE!)).href
+      pathToFileURL(
+        resolve(required(config.MODELS_SCRIPT_MODULE, 'MODELS_SCRIPT_MODULE')),
+      ).href
     );
   } catch {
     // Refused below.
@@ -72,7 +82,7 @@ async function scriptedTransport(config: WorkerConfig) {
       'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
     );
   }
-  const scriptedRoute = config.writerRoutes.scripted!;
+  const scriptedRoute = required(config.writerRoutes.scripted, 'WRITER_ROUTES');
   return createTransport({
     ...EXCHANGE,
     kind: 'scripted',
@@ -87,7 +97,7 @@ function invokerFor(
   transport: Awaited<ReturnType<typeof createTransport>>,
   config: WorkerConfig,
 ) {
-  const route = config.writerRoutes[transportMode]!;
+  const route = required(config.writerRoutes[transportMode], 'WRITER_ROUTES');
   const routing =
     transportMode === 'live'
       ? openRouterProviderRouting(route as LiveWriterRouteConfiguration)
@@ -162,7 +172,10 @@ export async function createStoryPlayRole(
   }
   const generationLookup = config.writerRoutes.live
     ? (input: OpenRouterGenerationLookupInput) =>
-        lookupOpenRouterGeneration({ apiKey: config.MODELS_API_KEY! }, input)
+        lookupOpenRouterGeneration(
+          { apiKey: required(config.MODELS_API_KEY, 'MODELS_API_KEY') },
+          input,
+        )
     : undefined;
 
   const s3 = new S3Client({

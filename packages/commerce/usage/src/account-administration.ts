@@ -259,12 +259,11 @@ const isPlainLifetime = (rule: MoneyRule) =>
 
 async function projectPolicy(
   tx: Tx,
-  laneId: string,
+  lane: { readonly id: string; readonly transport: LaneTransport },
   scope: ScopeRef,
   now: string,
-  transport: LaneTransport,
 ): Promise<PolicyUsage> {
-  const policy = await readTrustedPolicy(tx, laneId, scope);
+  const policy = await readTrustedPolicy(tx, lane.id, scope);
   if (policy.status === 'missing') {
     return { status: 'missing' };
   }
@@ -278,7 +277,7 @@ async function projectPolicy(
       rule,
       scope,
       now,
-      transport,
+      lane.transport,
     );
     const remaining = ruleRemaining({
       scope,
@@ -384,10 +383,8 @@ async function readUsageSnapshot(
 
   const scope: ScopeRef = { kind: 'account', key: account.id };
   const laneContext = await readLaneContext(tx);
-  const projectionTransport =
-    laneContext.transport === 'unknown' ? undefined : laneContext.transport;
-  const { laneId } = laneContext;
-  if (projectionTransport === undefined || laneId === undefined) {
+  const { laneId, transport } = laneContext;
+  if (transport === 'unknown' || laneId === undefined) {
     return {
       status: 'account',
       accountId: account.id,
@@ -403,19 +400,13 @@ async function readUsageSnapshot(
       funding: 'unknown',
     };
   }
-  const accountPolicy = await projectPolicy(
-    tx,
-    laneId,
-    scope,
-    now,
-    projectionTransport,
-  );
+  const lane = { id: laneId, transport };
+  const accountPolicy = await projectPolicy(tx, lane, scope, now);
   const platformPolicy = await projectPolicy(
     tx,
-    laneId,
+    lane,
     { kind: 'platform', key: 'platform' },
     now,
-    projectionTransport,
   );
   const allowanceRule =
     accountPolicy.status === 'effective'
@@ -444,7 +435,7 @@ async function readUsageSnapshot(
       tx,
       scope,
       now,
-      projectionTransport,
+      transport,
       allowanceRule,
     ),
     administrativeContext: laneContext.administrativeContext,

@@ -163,7 +163,11 @@ export type LaunchQuoteResult =
   | { readonly status: 'refused'; readonly code: LaunchQuoteRefusal };
 
 type Resolution =
-  | { readonly ok: true; readonly selection: EffectiveSelection }
+  | {
+      readonly ok: true;
+      readonly selection: EffectiveSelection;
+      readonly executionMode: ExecutionMode;
+    }
   | { readonly ok: false; readonly code: LaunchQuoteRefusal };
 
 const stale = { ok: false, code: 'selection_stale' } as const;
@@ -216,13 +220,16 @@ function resolveExecutionMode(
 
 async function resolveSelection(
   db: Db,
-  release: StarterRelease,
+  deps: LaunchQuoteDeps,
   actor: Actor,
   selection: z.infer<typeof launchSelectionSchema>,
-  authority: StoryPlayAuthorityByTransport,
-  runtime: StoryPlayRuntimeContext,
 ): Promise<Resolution> {
-  const chosenMode = resolveExecutionMode(selection, authority, runtime);
+  const { release } = deps;
+  const chosenMode = resolveExecutionMode(
+    selection,
+    deps.authority,
+    deps.storyRuntime,
+  );
   if (chosenMode === 'execution_mode_unavailable') {
     return { ok: false, code: chosenMode };
   }
@@ -252,6 +259,7 @@ async function resolveSelection(
         creativeSettings: selection.creativeSettings ?? openWorld(),
         executionMode,
       },
+      executionMode,
     };
   }
 
@@ -288,6 +296,7 @@ async function resolveSelection(
       },
       executionMode,
     },
+    executionMode,
   };
 }
 
@@ -342,21 +351,14 @@ export async function quoteLaunch(
   if (!parsed.success) {
     return { status: 'refused', code: refusalOf(parsed.error) };
   }
-  const resolved = await resolveSelection(
-    db,
-    deps.release,
-    actor,
-    parsed.data,
-    deps.authority,
-    deps.storyRuntime,
-  );
+  const resolved = await resolveSelection(db, deps, actor, parsed.data);
   if (!resolved.ok) {
     return { status: 'refused', code: resolved.code };
   }
   const effectiveSelection = resolved.selection;
   const launchPolicy = requirePolicyForMode(
     deps.authority,
-    effectiveSelection.executionMode!,
+    resolved.executionMode,
   );
   const terms =
     effectiveSelection.kind === 'prepared'

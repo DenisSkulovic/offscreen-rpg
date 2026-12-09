@@ -193,13 +193,12 @@ export function missionFieldsOf(row: {
   Admission,
   'livePermissionId' | 'livePermissionDigest' | 'liveMissionKey'
 > {
-  return row.livePermissionId === null
+  const { livePermissionId, livePermissionDigest, liveMissionKey } = row;
+  return livePermissionId === null ||
+    livePermissionDigest === null ||
+    liveMissionKey === null
     ? {}
-    : {
-        livePermissionId: row.livePermissionId,
-        livePermissionDigest: row.livePermissionDigest!,
-        liveMissionKey: row.liveMissionKey!,
-      };
+    : { livePermissionId, livePermissionDigest, liveMissionKey };
 }
 
 /** Canonical admission digest input; omits association fields when absent. */

@@ -98,7 +98,7 @@ export async function persistAdmission(
     memberId: input.memberId,
     configurationRevision: input.configurationRevision,
     compositionDigest: input.compositionDigest ?? null,
-    executionMode: root ? input.executionMode! : null,
+    executionMode: input.executionMode ?? null,
     intent: input.intent,
   });
   return admissionId;
