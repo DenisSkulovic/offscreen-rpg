@@ -16,6 +16,8 @@
 
 **DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 Done at source scope on `implementation/development-platform-services` (native two-checkout proof NOT RUN); DEV-D01-05 Redis and -07 Temporal proposed, -06 object store proposed and evidence-gated (C-G01); all at portfolio committee. No direct-main exception, commission, consumer binding, live or deployment activation.
 
+**USG-REQ-01:** [compact Change](2026-12-09--usg-req-01-usage-requirements/CHANGE.md), commissioned 2026-12-09 from `main` `19de59dea`. Documentation only: Usage requirement set with the owner-ratified concurrency, failure-isolation and qualification targets; held for coordinator review.
+
 **ENT-D01:** [ENT-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md), Done at source scope (`implementation/entitlements`); no native/consumer proof assigned. AUTHZ source-free; operation-grants and funded integration held.
 
 **UI-D01:** [construction group](ui-foundation/README.md), E1 source on main, bounded G04/G05 recorded. E2 owner-ratified; UI-D01-02–05 and 06 source including M03/T12 on main as a nonfinal checkpoint, 06 and the Design open, P1–P4 acceptance incomplete; P5 separate. No direct-main Change exception; G06 held.

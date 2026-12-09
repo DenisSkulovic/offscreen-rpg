@@ -45,12 +45,12 @@ Starting symbols: `financeTransaction`, `openIn`, `authorizeDispatch`, `observeA
 
 ## Known gaps
 
-- **Lane-wide single flight.** One possibly sent attempt per lane, and one open operation per live lane, so one unresolved attempt stops every payer on the lane. An attempt with no provider effect ID and no affirmative non-execution evidence holds it indefinitely; no operator runbook exists for that case.
+- **Concurrency and failure isolation not built.** One possibly sent attempt per lane, and one open operation per live lane, so one unresolved attempt stops every payer on the lane. These E1 restrictions stay binding until a successor meets the ratified [concurrent funded execution](REQUIREMENTS.md#required-behavior) requirement and [qualification envelope](REQUIREMENTS.md#bounds). An attempt with no provider effect ID and no affirmative non-execution evidence holds it indefinitely; no operator runbook exists for that case.
 - **One global finance lock.** All finance work across lanes and payers serializes on advisory lock `714092631`.
-- **History scans.** Admission and the administration read sum all platform history under the lock. Gameplay admission measured about 1.0–1.2 s at 100,000 operations, longer than the 1 s other finance work waits; the collision was not reproduced. [USG-D01 E2](../../../work/designs/open/usage/E2-CANDIDATE.md) proposes derived totals; unratified.
-- **No correction for `reported_conflict` or `amount_conflict`** holds; such a lane cannot be resumed.
+- **History scans.** Admission and the administration read sum all platform history under the lock. Gameplay admission measured about 1.0–1.2 s at 100,000 operations, against the p95 ≤ 100 ms objective at 1,000,000; the collision with the 1 s lock wait was not reproduced. [USG-D01 E2](../../../work/designs/open/usage/E2-CANDIDATE.md) holds proposals and evidence for the successor; none is selected.
+- **Protected recovery missing for `reported_conflict` and `amount_conflict`** holds (required where conclusive evidence permits); such a lane cannot be resumed today.
 - **Caller-trusted inputs.** `reserveAttempt` trusts the composer's bound (Models must derive it as price × native maxima, rounded up); `observedAt` is caller time (not used in predicates); the account owner check depends on the composer's authority callback.
-- **Retired paths kept in the schema.** Live-permission mission spending (`live_permission_*` columns, migration 0015) and story-scope policy are refused for new work but kept for stored operations and history.
+- **Retired paths kept for compatibility.** Live-permission mission spending (`live_permission_*` columns, migration 0015) and story-scope policy are refused for new work and kept only while stored operations depend on them; both are eligible for safe retirement under [historical compatibility](REQUIREMENTS.md#invariants).
 - **Expense read.** The only caller is Story Play's local `development-poc` inspection, under the `play prepare` grant profile; the shipped `game_runtime` role is not qualified for it. Its unbounded incident `EXISTS` predicate must be reconciled whenever incident, disposition or totals semantics change.
 - **Administration.** The allowance login cannot insert `usage_admin_action.attempt_id` or `incident_id`, so it cannot acknowledge or reconcile. With no free Admin connection for 2 s a write is reported unconfirmed although nothing was sent; resending is safe. Holding the allowance login's password still allows inserting any policy row, so it is for a trusted local host only.
 - **Tests.** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10. A finance-lock expiry test depends on a 600 ms sleep and can flake on WSL2. Five Story Play `usage-binding` unit fixtures fail because their fake transaction lacks `selectDistinctOn` (open since the 2026-12-09 checkpoint).
@@ -66,17 +66,6 @@ Administration read, measured on one developer machine with synthetic history (2
 | 500,000 | `unavailable` at the 5 s limit |
 
 The uncontended allowance write stayed at 6–9 ms up to 300,000. Request duration and connection use under sustained load are not measured.
-
-## Open questions
-
-Consequential questions for the owner; current behavior stays until they are settled.
-
-- **Q1 Concurrency model.** Is per-lane single flight the required model, or an interim restriction before concurrent funded execution across payers (E2)?
-- **Q2 Failure isolation.** Must an attributable unknown on one payer or attempt hold only that payer or operation, with only systemic failures holding the lane?
-- **Q3 Workload.** The required production workload, history retention, admission latency and resource objectives.
-- **Q4 Conflict recovery.** The required recovery for `reported_conflict` and `amount_conflict` holds.
-- **Q5 Renewable allowance.** The account allowance is a nonrenewing lifetime limit; the deferred continuation design speaks of renewable usage. Which allowances renew, and on what period?
-- **Q6 Retired persisted contracts.** Whether the live-permission columns and story-scope policy may be removed once their stored operations are settled, and who certifies that.
 
 ## Scripts
 

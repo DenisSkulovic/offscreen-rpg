@@ -2,7 +2,7 @@
 
 The requirement set of `@offscreen/usage`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Cross-package obligations (authority order, the consumer duties of Story Play, Models, Agents and Entitlements, historical liability and activation gates) live in the [spending contract](../../../docs/technical/platform/spending-and-entitlements.md) and are linked, not restated. The source map, realization and known gaps live in the [package README](README.md).
 
-**Standing.** Requirements-first consolidation candidate, prepared 2026-12-09 from `main` `19de59dea` for coordinator review. Statements restate accepted intent: USG-D01 E1 (owner-ratified 2026-12-04), the account-shared allowance decision (owner, 2026-12-07), USG-D01-02 recovery, the ADM-D01 A local administration and the dual execution-mode lanes. The [USG-D01 E2 candidate](../../../work/designs/open/usage/E2-CANDIDATE.md) is unratified and is not adopted here. Statements marked **Needs clarification** are unresolved; the behavior they describe stays until its owner settles it. Values labelled **policy** are selected choices that serve a requirement and change only through their owner with evidence.
+**Standing.** Requirements-first consolidation candidate, prepared 2026-12-09 from `main` `19de59dea` for coordinator review. Statements restate accepted intent: USG-D01 E1 (owner-ratified 2026-12-04), the account-shared allowance decision (owner, 2026-12-07), USG-D01-02 recovery, the ADM-D01 A local administration, the dual execution-mode lanes, and the target concurrency, failure-isolation and qualification requirements the owner ratified on 2026-12-09 ([record](../../../work/designs/open/usage/OWNER-ACCEPTANCE.md#target-requirements-2026-12-09)). Statements marked `(not built)` are required but not yet realized; the current E1 restrictions in [bounds](#bounds) stay binding until a successor is implemented, independently qualified and authorized. The [USG-D01 E2 candidate](../../../work/designs/open/usage/E2-CANDIDATE.md) is unratified: its projections, incident classifications, tables and concurrency mechanisms are not selected here. Statements marked **Needs clarification** are unresolved; the behavior they describe stays until its owner settles it. Values labelled **policy** are selected choices that serve a requirement and change only through their owner with evidence.
 
 ## Purpose
 
@@ -20,6 +20,11 @@ Usage is the sole authority over provider expense. It decides whether a task may
 - Usage returns the current validated monetary policy so a composer can build an admission under the same lock.
 - An operation is bound at most once to one durable execution (namespace, workflow and run). Reservation, dispatch, observation and release from any other execution are refused.
 
+**Concurrent funded execution.**
+
+- Independent tasks of the same or different users execute concurrently, up to a bounded number, without weakening any monetary rule, authorization, effect custody, dispatch identity or provider constraint. `(not built)`: today one possibly sent attempt per lane and one open operation per live lane ([bounds](#bounds)).
+- An attributable financial incident restricts the narrowest scope that is demonstrably safe: the attempt, operation or payer it belongs to. Unrelated operations stay available wherever their financial safety can be established. Systemic or insufficiently attributable uncertainty suspends the affected supplier lane. `(not built)`: today every hold suspends the lane.
+
 **Reservation and dispatch.**
 
 - Each physical send reserves a conservative bound inside the operation's envelope. The bound comes from the composer's quote (trusted final wire, approved immutable price and the route's native unit and fee maxima; see the [quote obligation](../../../docs/technical/platform/spending-and-entitlements.md#window-accounting-and-admission)). A reservation above the unreserved amount, beyond the dispatch maximum, after the deadline, after closure or under drifted authority or policy is refused.
@@ -29,7 +34,7 @@ Usage is the sole authority over provider expense. It decides whether a task may
 
 **Settlement.**
 
-- An observation of an attempt is stored immutably with its source (transport guard, runtime or operator) and its evidence. A final known charge books the exact supplier amount once, matched by durable supplier correlation (issuer, billing namespace, provider effect ID). A late compatible observation settles even after closure, revocation or restart. While the operation is open, the unused part of a settled bound returns to the envelope.
+- An observation of an attempt is stored immutably with its source (transport guard, runtime or operator) and its evidence. Only authenticated evidence from a trusted source settles an attempt or changes its custody. A final known charge books the exact supplier amount once, matched by durable supplier correlation (issuer, billing namespace, provider effect ID). A late compatible observation settles even after closure, revocation or restart. While the operation is open, the unused part of a settled bound returns to the envelope.
 - An attempt settles at zero only on affirmative evidence: a known non-charge or a verified pre-send abort with the original sender fenced.
 - Missing, partial or unavailable finality, metering or effect identity leaves the attempt uncertain and keeps its full bound held. Missing metering can coexist with a settled charge and a blocking incident. A charge above the bound (overrun) is booked in full and raises a hold.
 - Evidence that conflicts with recorded facts keeps the original charge and claims and adds a hold. Correcting a supplier invoice needs a separately approved adjustment; Usage has no refund.
@@ -43,9 +48,8 @@ Usage is the sole authority over provider expense. It decides whether a task may
 - Every hold names its reason: `not_final`, `missing_effect_id`, `malformed_evidence`, `missing_metering`, `overrun`, `route_anomaly`, `effect_conflict`, `amount_conflict`, `state_mismatch` or `reported_conflict`.
 - A protected operator command can reconcile a held attempt with qualified supplier evidence, acknowledge one resolved incident, or resume a lane. Each command carries a stable command ID, a canonical digest, the expected revision and exact resolution evidence. Replaying the same command returns its historical result; a different command under the same ID is a conflict.
 - Acknowledgement is incident-specific: other unresolved incidents do not block acknowledging a resolved one. A `state_mismatch` on a released attempt that carries no charge and no effect ID can be acknowledged on its stored custody evidence.
+- Protected recovery exists wherever conclusive evidence permits a resolution, including conflicting-charge and reported-conflict incidents. Uncertainty that is not conclusively resolved stays held. `(not built)` for `amount_conflict` and `reported_conflict`: no correction operation exists, so those holds cannot be acknowledged today.
 - A lane with any unresolved exposure or unacknowledged incident stays held. After the last acknowledgement it stays held until an explicit, separately authorized resume that publishes a lane revision greater than every hold revision. A later hold fences the lane again.
-
-> **Needs clarification.** `reported_conflict` and `amount_conflict` holds have no correction operation, so they cannot be acknowledged and keep their lane held (USG-R01-H02, C01). Whether the required recovery is a protected correction command, an operator-only lane retirement, or the current permanent hold is an owner decision. See question Q4 in the README.
 
 **Publication clearance.**
 
@@ -61,6 +65,12 @@ Usage is the sole authority over provider expense. It decides whether a task may
 - Reading one user's account usage returns a consistent snapshot of allowance, usage and headroom for one lane: the live lane when one exists, otherwise the sole scripted lane. It returns `unavailable` rather than partial totals.
 - Setting an account allowance publishes an absolute `sponsored-lifetime` limit as a new policy revision through the ordinary policy publication, against an expected revision, under a replay-safe command ID. It leaves every other rule unchanged, and does not enable a payer, resume a lane, change a platform limit, resolve a hold or touch recorded expense.
 - Both operations check the caller's grants at database time.
+
+**Allowances.** Three kinds of limit are distinct and never stand in for one another:
+
+- **Sponsored allowance (current):** the account's `sponsored-lifetime` rule, a nonrenewing amount the operator sets. Exhausting it never resets with time.
+- **Platform safety ceilings:** the platform's lifetime and local-day rules protecting the supplier lane, independent of any account allowance.
+- **Renewable customer usage (future):** a customer-facing allowance that renews, not selected. No renewal period is selected; it will be defined with the commercial offering and the [deferred continuation design](../../../work/designs/backlog/usage-exhaustion-continuation/README.md).
 
 **Lanes, policy and operator administration.**
 
@@ -81,7 +91,7 @@ Usage is the sole authority over provider expense. It decides whether a task may
 
 **Concurrency and identity.**
 
-- Concurrent admissions, reservations and publications cannot together allocate more than any rule allows; every finance read and write that decides headroom is serialized.
+- Concurrent admissions, reservations and publications cannot together allocate more than any rule allows, however they interleave.
 - No retry, replay, recovery, restart or Temporal re-execution creates a new task envelope, replenishes an allowance, mints another permit or books a charge twice. A fresh attempt the player explicitly consents to after a conclusively resolved failure is a new task with its own consent, quote and envelope.
 - A transaction whose commit is not acknowledged is classified commit-unknown and resolved by reading the durable record. It is never replayed blindly and never mints; only a confirmed abort permits replaying the transaction.
 - One supplier effect ID is claimed by at most one attempt. Logical attempt identity is not physical dispatch identity.
@@ -95,7 +105,8 @@ Usage is the sole authority over provider expense. It decides whether a task may
 
 **Scope and separation.**
 
-- Usage belongs to the account and is shared across all its stories and other eligible activities. A story identifies and authorizes the resource and attributes expense; it is never a budget. A story policy stored under the earlier contract refuses new funding for its story while it still holds rules, and an operation admitted with a story scope gains no new reservation or dispatch, while inspection, settlement, closure and unsent release stay available.
+- Usage belongs to the account and is shared across all its stories and other eligible activities. A story identifies and authorizes the resource and attributes expense; it is never a budget.
+- **Historical compatibility, eligible for retirement.** Story-scope policy and live mission-permission spending are retired, not capabilities. While stored records depend on them: a story policy that still holds rules refuses new funding for its story; an operation admitted with a story scope or a mission permission gains no new reservation or dispatch; inspection, settlement, closure and unsent release stay available. Their schema and code may be retired once no stored operation needs them and every dependent liability is conclusively settled, without deleting or rewriting history.
 - Platform protection is independent of account allowance; both apply to every admission.
 - Scripted (synthetic) and live lanes never read, consume or replace each other's policy or allowance, and a lane without policy refuses new expenditure instead of falling back to another lane's. No administrative read mixes them.
 - Ordinary application roles have no access to Usage tables; the creating migration revokes it. Narrow per-column grants exist only for local development (the composed gameplay runtime and the administration login). No production role is provisioned.
@@ -113,11 +124,18 @@ Usage is the sole authority over provider expense. It decides whether a task may
 | Identity text                                                     | Limit | 1–256 UTF-8 bytes        | Persisted contract                                                                                                                                              |
 | Currency                                                          | Limit | USD only                 | Selected (E1)                                                                                                                                                   |
 
-The first two rows mean one unresolved attempt stops every payer on its lane until it is settled.
+The first two rows are the current E1 restrictions: one unresolved attempt stops every payer on its lane until it is settled. They stay binding until a successor meeting [concurrent funded execution](#required-behavior) is implemented, independently qualified and authorized.
+
+**Initial production qualification envelope (objectives, owner-ratified 2026-12-09).** A successor is qualified against all of these together. They are measured conditions and targets, not application limits or permission for live provider concurrency.
+
+| Condition or objective                                     | Value         |
+| ---------------------------------------------------------- | ------------- |
+| Historical operations present                              | 1,000,000     |
+| Concurrently active operations (simulated)                 | 100           |
+| Sustained financial transactions                           | 20 per second |
+| Ordinary financial gate latency, including lock contention | p95 ≤ 100 ms  |
 
 Selected local-development configuration, not requirements: the live lane's platform has a 1 USD lifetime and 1 USD daily limit and each live account starts with a zero `sponsored-lifetime` allowance raised in Offscreen Control; the scripted lane's platform has 1,000 synthetic units lifetime and daily, each scripted account 20 units.
-
-> **Needs clarification.** No latency, throughput, concurrent-payer, history-size or retention objective is selected. Admission and administration reads currently grow with total platform history (README known gaps). The required production workload, and whether per-lane single flight is the required concurrency model or an interim restriction, are owner questions Q1 and Q3 in the README.
 
 ## Not required
 
@@ -128,5 +146,7 @@ Selected local-development configuration, not requirements: the live lane's plat
 - Pausing on exhausted usage and continuing automatically is intended product behavior owned by the [deferred continuation design](../../../work/designs/backlog/usage-exhaustion-continuation/README.md), not a queue inside Usage.
 - Per-story budgets.
 - Refunds or arbitrary balance edits.
-- Production role provisioning, funded production activation and concurrent funded execution across payers are not selected (spending contract, [historical liability and paid activation](../../../docs/technical/platform/spending-and-entitlements.md#historical-liability-and-paid-activation)).
+- Production role provisioning and funded production activation are not selected (spending contract, [historical liability and paid activation](../../../docs/technical/platform/spending-and-entitlements.md#historical-liability-and-paid-activation)).
 - Importing, replaying or deleting retired-implementation records.
+- The mechanism for concurrency, failure isolation and headroom projection. It belongs to the successor target design; the E2 candidate's proposals are not selected.
+- Renewal periods and commercial terms for customer usage.
