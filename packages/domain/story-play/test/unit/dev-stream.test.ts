@@ -346,23 +346,22 @@ test('a synchronous unsubscribe exception does not block remaining cleanup', asy
   const h = harness();
   let hintUnsub = false;
   let previewUnsub = false;
-  h.deps.previewSubscriber = {
+  h.deps.subscriber = {
     async subscribe(channel, listener) {
       h.state.channels.set(channel, listener);
       return (): Promise<void> => {
-        previewUnsub = true;
+        hintUnsub = true;
         h.state.channels.delete(channel);
-        throw new Error('preview unsubscribe sync');
+        throw new Error('hint unsubscribe sync');
       };
     },
   };
-  const baseHint = h.deps.subscriber;
-  h.deps.subscriber = {
+  h.deps.previewSubscriber = {
     async subscribe(channel, listener) {
-      const unsub = await baseHint.subscribe(channel, listener);
-      return (): Promise<void> => {
-        hintUnsub = true;
-        return unsub();
+      h.state.channels.set(channel, listener);
+      return async () => {
+        previewUnsub = true;
+        h.state.channels.delete(channel);
       };
     },
   };
@@ -374,8 +373,10 @@ test('a synchronous unsubscribe exception does not block remaining cleanup', asy
   assert.equal(previewUnsub, true);
   assert.equal(h.state.channels.size, 0);
   assert.equal((await waiting).done, true);
-  const again = await open(h);
-  again.close();
+  const releaseFirst = h.deps.limits.acquire(USER, STORY);
+  const releaseSecond = h.deps.limits.acquire(USER, STORY);
+  releaseFirst();
+  releaseSecond();
 });
 
 test('the idle heartbeat re-authorizes and ends a revoked stream', async (t) => {

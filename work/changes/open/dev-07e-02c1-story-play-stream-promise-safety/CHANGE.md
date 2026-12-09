@@ -1,10 +1,10 @@
 # DEV-07E-02C1 | Story Play stream promise safety (four floating promises)
 
-**State: IN PROGRESS.** Compact direct Change. First batch of DEV-07E-02C Story Play typed-rule corrections. No Design, packet-readiness review or task DAG.
+**State: Done at source scope (2026-12-09).** Compact direct Change. First batch of DEV-07E-02C Story Play typed-rule corrections. No Design, packet-readiness review or task DAG.
 
 ## Authority
 
-Owner commission 2026-12-09, integration target `main`. Planner-inspected baseline `de8a94f088504896b1d1c69deb02df0643948b2e`. Four `no-floating-promises` sites from [DEV-07E-01](../../archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/CHANGE.md). Remaining DEV-07E-02C findings are out of scope.
+Owner commission 2026-12-09, integration target `main`. Planner-inspected baseline `de8a94f088504896b1d1c69deb02df0643948b2e`. Four `no-floating-promises` sites from [DEV-07E-01](../../archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/CHANGE.md). Remaining DEV-07E-02C findings are out of scope (stop before DEV-07E-02C2).
 
 ## Baseline and custody
 
@@ -13,7 +13,7 @@ Owner commission 2026-12-09, integration target `main`. Planner-inspected baseli
 | Branch base        | `origin/main` `ff2cb0755d1818c01e9b9585464a2b1b2dc6d664`                           |
 | Branch             | `change/DEV-07E-02C1-story-play-stream-promise-safety`                             |
 | Worktree           | `/home/dskul/projects/offscreen-rpg-dev-07e-02c1`                                  |
-| Integration target | `main`; publish candidate only — no join before ChatGPT focused independent review |
+| Integration target | `main`                                                                             |
 | Primary checkout   | Left on local `main`; untracked `launch-selection.json` preserved                  |
 
 ## Scope
@@ -28,22 +28,34 @@ Owner commission 2026-12-09, integration target `main`. Planner-inspected baseli
 
 No manifest, lockfile, CI, maintained ESLint config, public interface, stream limit, query or audit semantic changes.
 
+## Independent review (candidate `53d93225625381485e4ccc8ef54e69f9796ffd6a`)
+
+ChatGPT focused independent diff review 2026-12-09: **ACCEPT WITH MINOR CORRECTION.** Critical **0**, High **0**, Medium **0**, Low **1**. Production source accepted without changes.
+
+| ID  | Finding                                                                                                                                                                                                                                                         | Resolution                                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| L01 | `dev-stream.test.ts` sync-unsubscribe witness threw from preview unsubscribe first in the mock, so it did not prove cleanup continues after an *earlier* (hint) unsubscribe throws; slot witness used a second open instead of direct `limits` capacity check. | Test-only correction on the Change branch; no production edits. No separate review for this fix. |
+
 ## Proof
 
-| Check                                                                      | Result                                                                                                           |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| DEV-07E-01 `eslint.qualify-selected.config.mjs` on scoped production files | **0** findings (five selected typed rules); no parser/project-service failures                                   |
-| Maintained `eslint.config.mjs` on changed production and test files        | PASS                                                                                                             |
-| `pnpm --filter @offscreen/story-play typecheck`                            | PASS (after `pnpm --filter @offscreen/story-play... build`)                                                      |
-| Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js`        | **28** pass (includes sync-unsubscribe cleanup regressions; existing heartbeat/session/queue witnesses retained) |
-| Prettier on changed paths                                                  | PASS                                                                                                             |
+| Check                                                                                                      | Result                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DEV-07E-01 `eslint.qualify-selected.config.mjs` on scoped production files                                 | **0** findings (five selected typed rules); no parser/project-service failures                                                                                                            |
+| Maintained `eslint.config.mjs` on changed production and test files                                        | PASS                                                                                                                                                                                      |
+| `pnpm --filter @offscreen/story-play typecheck`                                                            | PASS (after `pnpm --filter @offscreen/story-play... build`)                                                                                                                               |
+| Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js` (initial candidate `53d932256`)        | **28** pass                                                                                                                                                                               |
+| Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js` (**L01-corrected** candidate)        | **28** pass (hint-throw / preview-success witness; direct two-slot `limits.acquire` capacity check after close)                                                                           |
+| Prettier on changed paths                                                                                  | PASS                                                                                                                                                                                      |
 
 **Regression witnesses added**
 
 - Player: synchronous unsubscribe throw during `close` does not escape, completes a waiting consumer, releases the stream slot (`progress-stream.test.ts`).
-- Inspection: synchronous throw from one unsubscribe still runs the other, clears channels, releases the slot and completes the iterator (`dev-stream.test.ts`).
+- Inspection: hint unsubscribe throws synchronously after removing its listener; preview unsubscribe still runs, clears channels, releases the slot (direct capacity acquire), and completes the iterator (`dev-stream.test.ts`, L01-corrected).
 - Authorization/session failure on heartbeat and related paths: covered by existing `the idle heartbeat re-authorizes…`, `an ended session closes…`, and `no durable replay batch…` tests (retained).
 
-## Candidate
+## Candidates
 
-Published on `change/DEV-07E-02C1-story-play-stream-promise-safety`; **not joined** to `main`. Await ChatGPT focused independent diff review.
+| Revision     | Role                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `53d932256`  | Initial published candidate; production accepted; L01 on inspection sync-unsubscribe test.                                         |
+| *(corrected)* | L01 test-only fix committed on `change/DEV-07E-02C1-story-play-stream-promise-safety`; joined to `main` — see archive closure line. |
