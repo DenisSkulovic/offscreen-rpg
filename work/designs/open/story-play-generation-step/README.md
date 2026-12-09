@@ -1,292 +1,414 @@
 # SPG-D01 | Story Play generation-step simplification
 
-**Standing:** compact design candidate, 2026-12-09, for independent design review. Not ratified or commissioned, and no source change is authorized. ChatGPT, as planner, selected the direction and settled I1–I7 below as complete planner decisions. No owner direction has been supplied, so the following remain **pending**:
+**Standing:** compact design candidate, 2026-12-09, for focused re-defense after [committee pass 01](committee/pass-01.md).
 
-- owner ratification;
-- construction ownership of the TEMPORAL-OPS-01 overlap (see [Ownership constraints](#ownership-constraints)).
+- Pass 01 returned REVISE AND RE-DEFEND on `43fb5d2a0`. ChatGPT accepted SPG-H01–H05 and L01, and they are closed in place below (see [Closure map](#pass-01-closure-map)). The architectural direction was supported and is not reopened.
+- Not ratified or commissioned, and no source change is authorized.
+- No owner direction has been supplied. Pending:
+  - owner ratification;
+  - construction ownership of the TEMPORAL-OPS-01 overlap;
+  - consent from the Usage owner to the narrow read interface in H01.
 
-**Baseline:** verified `main` `c359f5b92010e4893e3f38dfdd6b3d80ea34ffd1`. Since the evidence pass at `444f66b69`, the only change in Story Play `src`, Models, Usage `src`, the Worker role and DUR-D01 is one `scopeRef` line in `writing/run.ts`, so every anchor below holds on the baseline.
+**Baseline:** verified `main` `cb095cf359141744449c1108365df05ad4f7f2e2`. Since the committee baseline `c359f5b92`:
+
+- USG-SIMP-01 (`d444af6db`) and ADM-02 (`85c436a01`) changed Usage `dispatch.ts`, `operations.ts`, `db/queries.ts` and `composition/clearance.ts`. The new anchors are below:
+  - `consumePermit` `dispatch.ts:218`, `claimPermit` L328, `authorizeDispatchIn` L665;
+  - `reserveAttempt` `operations.ts:738`, `dispositionOf` L1174, `inspectIn` L1247;
+  - `readAttemptHolds` `db/queries.ts:707`, now an exact incident read, not capped;
+  - `publicationClearance` and `clearanceOf` `composition/clearance.ts:58,41`;
+  - `requireRun` `composition/run.ts:108`.
+
+  These are the mechanisms the new read reuses. The state machine and the dispatch semantics are unchanged.
+- Story Play `src` changed only in `commands/quotes.ts`.
+- Models did not change.
 
 **Contracts:**
 
 - [Story Play requirements](../../../../packages/domain/story-play/REQUIREMENTS.md);
-- DUR-D01 [E2 candidate §7.1–7.2](../durable-agent-execution/E2-CANDIDATE.md#71-generation-step) (generation step; failure windows and the Usage attempt as the fence);
+- DUR-D01 [E2 candidate §7.1–7.2](../durable-agent-execution/E2-CANDIDATE.md#71-generation-step);
 - the [Models contract](../../../../packages/ai/models/CONTRACT.md);
-- the Usage package, for financial authority.
+- the Usage package.
 
-The Models execution interface changes deliberately: the callback lane is replaced by a bounded native invocation that returns a typed result, plus provider evidence qualification. Protected behavior, financial authority, and persisted and external contracts do not change. That covers the stored result representation, `input_manifest` and bindings, the digests, workflow identity, the Workflow-facing `StepObservation`, Usage policy and the public gameplay APIs.
+**Deliberate interface changes:**
+
+- The Models execution interface: the callback lane becomes a bounded native invocation that returns a typed result, plus provider evidence qualification.
+- One narrow, transaction-scoped Usage composition read (`stepResultClearance`, H01).
+- Story Play's internal `StoredStep` and `SettledStep` return facts.
+
+**Unchanged:** protected behavior, financial authority, the Usage state machine, `publicationClearance`, and persisted and external contracts. The last covers the stored schema and result representation, `input_manifest` and bindings, the digests, workflow identity, Activity names and arguments, the Workflow-facing `StepObservation`, the retry policy, Usage policy and the public gameplay APIs.
 
 ## Direction
 
 Story Play owns one direct, procedural generation-step orchestrator. Models owns:
 
-- bounded native invocation;
+- bounded native invocation, including the final send fence;
 - native-result validation;
 - provider identity reconciliation;
 - provider-specific evidence qualification.
 
-Usage stays the only financial authority. Agents and Temporal keep their current execution responsibilities. The design keeps the current native SDK approach (`ai` with `@openrouter/ai-sdk-provider`), with no new dependency, test framework or package.
+Usage stays the only financial authority. Agents and Temporal keep their current execution responsibilities. The design keeps the current native SDK approach (`ai` with `@openrouter/ai-sdk-provider`). It adds no package, dependency, persistent schema, second production path, digest redesign, Usage state-machine rewrite or general execution framework.
 
-### Alternatives
+| Option | Assessment |
+| --- | --- |
+| Incumbent callback lane (`stepOperation` + `StepOperationPorts`) | Story Play fills six financial ports from closures, rebuilds the accepted observation, maps the disposition a second time and overrides the lane's outcome. Its only production consumer is Story Play. The confirmed double release after an acknowledged T2 refusal lives in this interplay: `authorize.ts:139-155`, `generate-step.ts:435-441` and `529-550`, `release.ts:66-82`. |
+| Lane kept, with a narrower correction | Fixes the defect and the rebuild, but keeps duplicated state, the dual outcome channel and a port layer serving one consumer. |
+| **Selected:** direct orchestrator | One sequence in one place, with each fact owned once. Pass 01 found it justified over the narrower repair. |
 
-| Option | What stays | Assessment |
-| --- | --- | --- |
-| Incumbent callback lane (`stepOperation` + `StepOperationPorts`) | Everything | Story Play fills six financial ports from closures, rebuilds the accepted observation, maps the disposition a second time and overrides the lane's outcome. Its only production consumer is Story Play. The double-release defect after an acknowledged T2 refusal lives in this interplay. |
-| Lane kept, with a narrower correction | Lane and ports, plus a release guard and an observation field on `LaneObservation` | Fixes the defect and the rebuild, but keeps the duplicated state, the dual outcome channel and a port abstraction that serves one consumer. |
-| **Selected:** direct orchestrator | Story Play's durable boundaries; Models invocation, validation and qualification | One sequence in one place, with each fact owned once. It removes the port layer, the closure state and the repeated mappings. |
-
-Expected footprint, qualitative: a net reduction in Models `execute-generation.ts` (financial port orchestration and its types removed; bounded invocation and validation kept) and in `generate-step.ts` (closure state, adapters, rebuilt observation, `override` sites and the second mapping removed). Story Play's durable modules do not change materially. Lane tests that exercised the financial ports move to the owners below or are retired. No line count is promised.
+Expected footprint, qualitative: a net reduction in Models `execute-generation.ts` (financial port orchestration and its types go; bounded invocation and validation stay) and in `generate-step.ts` (closure state, adapters, rebuilt observation, `override` sites and the second mapping go). Usage gains one small read. The H01–H04 witnesses add focused tests while lane-only port tests retire. No line count is promised.
 
 ## Planner decisions
 
-1. Replace the callback-driven `stepOperation` orchestration. Retire `StepOperationPorts` once its consumers and proof have moved.
+1. Replace the callback-driven `stepOperation` orchestration. Retire `StepOperationPorts` and the obsolete lane exports in one atomic replacement, once consumers and proof have moved.
 2. Keep exactly the current durable boundaries:
    - input capture;
    - T1 reservation;
-   - T2 dispatch commitment, then `claimPermit` after commit;
+   - T2 dispatch commitment, with the claim after acknowledgement made by `authorizeStep` only (`authorize.ts:114-188,197-217`);
    - synchronous permit consumption on the exact wire bytes;
    - result custody;
    - transaction B.
-3. Keep native SDK invocation, exact wire binding, monotonic deadline handling, cancellation and bounded cleanup. No SDK retry and no second send.
-4. Models produces the validated observation. Story Play consumes it and does not rebuild it.
-5. Models owns provider-specific qualification. The stored-binding correlation and authenticated evidence stay where they are.
-6. Usage's disposition is authoritative. The consumer invents no financial truth.
+3. Keep native SDK invocation, exact wire binding, the monotonic deadline, cancellation and bounded cleanup. No SDK retry (`maxRetries: 0`, `isStepCount(1)`, `step-invoker.ts:137-149`) and no second send.
+4. Models produces the validated observation; Story Play consumes it.
+5. Models owns provider-specific qualification. The authentication chain stays inside the financial observation boundary.
+6. Usage's disposition is authoritative.
 7. Keep result and recovery semantics exactly, including unknown outcomes.
-8. A T2 refusal that was acknowledged and already released its reservation does not start a second release or create commit uncertainty.
-9. Keep the public gameplay APIs, persisted formats, workflow identity, Usage policy, and the isolation between live and scripted execution.
+8. An acknowledged T2 refusal that already released its reservation returns its actual reason, with exactly one release.
+9. Keep the public APIs, persisted formats, workflow identity, Usage policy, and the isolation between live and scripted execution.
 
-### I1 Validated result
+### I1 / H05 Typed verdict, preflight and output precedence
 
-Models returns one typed generation result:
+**Verdict.** Reuse and refine the private `LaneVerdict` union in `execute-generation.ts:385-396`, not a parallel vocabulary:
 
-- **Verdict:**
-  - accepted, carrying the exact validated answer or proposal observation;
-  - rejected, carrying `refused` or `failed` and its code;
-  - error, carrying its code;
-  - unknown, carrying its code.
-- **Quantity:** known, absent or unresolved.
-- **Token counts:** optional, per direction, native.
-- **Cost:** known, absent or unresolved, in exact decimal form.
-- **Cleanup:** confirmed or unconfirmed.
-- **Stop cause:** optional.
+- **accepted**, constrained to the `answer` and `proposals` variants of `LaneStepObservation` (L92) only, not the broad union that also carries failures;
+- **rejected**, with `refused` or `failed` and a code;
+- **error**, with a code;
+- **unknown**, with a code.
 
-**Types to reuse:**
+**The typed generation result** carries that verdict plus:
 
-- `LaneStepObservation` (`execute-generation.ts:92`) for the accepted and rejected observation;
-- `LaneQuantity` (L109), `LaneCost` (L113) and `LaneTokens` (L142).
+- the sanitized `LaneQuantity` (L109): known, absent or unresolved;
+- the optional native per-direction `LaneTokens` (L142);
+- the exact `LaneCost` (L113), as a decimal;
+- confirmed or unconfirmed cleanup;
+- an optional stop cause.
 
-There is no `LaneVerdict` type on the baseline. The verdict discriminant currently exists only as `LaneObservation.result` (L164) and inside `LaneStepObservation`. The result reuses those shapes and adds no parallel hierarchy.
+**Kept exactly:**
 
-**What stays exactly as today:**
+- the text, object and tool terminals, including the native output spec for an object terminal;
+- the complete validated response messages;
+- expected failures are typed results;
+- an unexpected exception never authorizes a resend.
 
-- all three terminals (text, object and tool) and the complete validated response messages;
-- expected provider failures return typed outcomes;
-- unexpected failures are handled conservatively according to the last acknowledged durable boundary;
-- a transient classification never authorizes another send.
+**Preflight**, all before reservation and never followed by a send:
 
-**What Story Play does with the result:**
+- Story Play validates the admitted request's identity, deadline and execution context.
+- Models validates that the native request, exposure and output spec are compatible.
+- The tool-terminal adaptation stays (`generate-step.ts:261-263`): the final submission tool stays exposed.
+- An invalid exposure, a missing required output spec, a malformed request or an inadmissible continuation is refused without a send.
 
-- It consumes the accepted observation directly, never rebuilding it from tool calls or text.
-- Only an accepted result enters result custody, and only with no stop cause, the required quantity valid, confirmed cleanup and provider evidence consistent with its identity.
-- It stores that result before transaction B, as today.
-- B promotes the result only with a compatible financial disposition and live content.
-- The committed result is what is delivered.
-- If B meets an already-terminal step whose stored result was not established by this invocation, the step goes to durable recovery and no newly assembled result is returned.
-- The persisted result representation and the Workflow-facing `StepObservation` are unchanged.
+No generic financial lane is kept just to host these checks.
 
-### I2 Deadline and cleanup
+**Output precedence:**
 
-**Story Play owns:**
+- **A. Financial state decides whether output may be delivered at all.**
+  - Held, unresolved or refused settlement never produces accepted output.
+  - An unknown B acknowledgement goes to the strengthened durable recovery (H01).
+- **B. Compatible settlement does not make the native result valid.** None of these can enter accepted delivery:
+  - an unknown native outcome;
+  - an invalid or absent required quantity;
+  - unconfirmed cleanup;
+  - an interruption;
+  - a native rejection or error;
+  - an identity conflict;
+  - an erased result.
+- **C. Storage eligibility.** An accepted observation can be stored only when all of these hold:
+  - the invocation completed within its generation cutoff (H02);
+  - the required quantity is valid;
+  - cleanup is confirmed;
+  - identity is consistent (H03);
+  - no caller cancellation forbids output.
+- **D. Completion is not made late by settlement work.** A completed native result does not become late because legitimate qualification, custody or settlement outlasts the generation cutoff.
+  - Caller cancellation is checked again after qualification, before storage and promotion, and before returning output.
+  - Cancellation stops new work but never suppresses available authenticated settlement.
+  - If cancellation races a result already committed, the durable result is kept, but the cancelled turn does not continue.
+- **E. Storage failure or erasure does not suppress evidence.** When optional result storage fails or the content is erased, B is still attempted with a non-accepting outcome when that is safe. If acknowledgement stays uncertain, the step goes to recovery. No result body is delivered without authoritative promotion.
+- **F. Existing failure reasons and distinctions stay.** These are kept in `execution-activities.test.ts:527-549` and `recovery.integration.ts:304-331`. A compatible charge with an invalid quantity or unconfirmed cleanup has a durable non-success state and a conservative direct outcome. Neither maps to accepted output or grants a new try. A lost response is resolved by durable facts, never by re-creating the original transient verdict.
+- **G. A cancelled turn never receives a recovered accepted body.** This holds through the Workflow's existing cancellation and recovery path. Activity names, arguments, `StepObservation`, the retry policy and wire formats stay. If a needed Workflow branch correction affects history replay, compatibility is proved with the retained histories: no new commands and no gratuitous versioning.
+- **H. Acknowledged T2 refusal.** It returns the actual reason after exactly one release. The test asserting false ambiguity (`execution-activities.test.ts:1530-1544`) is replaced, not kept.
 
-- the effective step deadline;
-- the single monotonic budget, set up before reservation;
-- the 1 s settlement margin (today `SETTLE_MARGIN_MS`), which is reserved time, not a guarantee that a transaction completes.
+### I2 / H02 Deadline at the actual send
 
-The same absolute deadline holds across a T1 replay and authorization. Remaining time and cancellation are checked again before T1, after T1, after T2 and before invocation.
+**Story Play:**
 
-**Models owns** the bounded native invocation. It keeps `sendOnce`'s abort and return behavior and its 10 s outer cleanup bound (`CLEANUP_MS`, L35), without the financial port orchestration. It also keeps the separate 2 s source-cancellation acknowledgement bound in `step-invoker.ts`. Models receives the remaining budget and the cancellation signal and starts no fresh step clock.
+- Before T1, it fixes one wall-clock and monotonic anchor pair and the effective absolute deadline.
+- The execution cutoff is that deadline minus the existing 1 s margin. After T1 it is clamped to the actual durable binding deadline if that is earlier. The clamp is converted through the original anchor, so the budget is never restarted or extended.
+- The same absolute deadline holds across a reservation replay.
+- One stop decision, with caller abort taking precedence, governs the checks before T1, after T1, after T2, at native invocation and at physical dispatch.
+- The 1 s margin is reserved time, not a guarantee that a transaction completes.
 
-**Behavior that must survive:**
+**Models**, in the guarded transport (`transport.ts`), after asynchronous request serialization (`request.arrayBuffer()`, L123):
 
-- the caller's abort takes precedence;
-- expiry checks are monotonic;
-- timers and listeners are cleaned up;
-- an accepted result that arrives late is refused;
-- unconfirmed local cleanup stays distinct from remote provider finality.
+1. Check caller and request cancellation and the supplied monotonic cutoff.
+2. Consume the exact-byte Usage permit synchronously (L131), with the combined abort signal.
+3. Check cancellation and the cutoff again immediately before invoking the sender, because permit validation itself takes time.
+4. Invoke the sender (L135) at once, with no intervening `await`.
 
-Cancellation or timeout never proves that a provider did not execute.
+If the final check fails after the permit was consumed, nothing is sent and the permit is not replaced. T2 stays committed, so there is no ordinary unsent release and no automatic retry.
 
-### I3 Authenticated evidence
+The invocation and the transport share this one deadline decision: no second relative clock and no general deadline framework. Usage's own permit expiry and exact-byte checks stay. The bounds:
 
-Models owns the whole provider-specific qualification decision:
+- the 10 s outer invocation cleanup (`CLEANUP_MS`, `execute-generation.ts:35`; `sendOnce` with its abort and return behavior) moves into the Models invocation;
+- the 2 s source-cancellation acknowledgement in `step-invoker.ts` stays.
 
-- metadata lookup;
-- comparison of identity and measurements;
-- contradiction;
-- missing identity;
-- lookup unconfigured or failed;
-- qualified supplier metadata.
+Both serve purposes different from the deadline and from supplier finality. Cancellation or timeout never proves that a provider did not execute.
 
-It returns the existing exchange-bound receipt and the evidence that one qualification result produced. Story Play does not rebuild token measurements or repeat any qualification.
+**Behavior that must survive:** caller abort precedence, monotonic expiry checks, timer and listener cleanup, refusal of a late accepted result, and the distinction between unconfirmed local cleanup and remote provider finality.
 
-**Unchanged in this evolution, inside the financial observation boundary:**
+### I3–I4 / H03 Identity lifecycle
 
-- `runtimeObservationAuthentic`;
-- the commitment map;
-- the registration of runtime observations;
-- the check against the binding stored at T1.
+**Accumulator.** Models owns one identity accumulator per invocation, fed from the response header (`transport.ts:145-160`) and from response metadata (`step-invoker.ts:109`).
 
-Qualified metadata yields candidate final-charge evidence. Everything else stays uncertain:
+- Facts are recorded synchronously at the observation point, before the asynchronous early-evidence sink is scheduled or invoked. Whether collection is complete never depends on queued callbacks.
+- The first valid configured header identity is kept.
+- Metadata identities are deduplicated within a bound: the first identity and, if different, the first conflicting one are kept. A later conflicting metadata identity is not suppressed just because an earlier metadata id was reported.
+- The collection never grows beyond that.
 
-- identity only;
-- missing identity;
-- unconfigured or failed lookup;
-- a contradiction;
-- conflicting identities.
+**Early write and conflict:**
 
-Usage decides whether evidence is accepted and which financial transition follows. The scripted evidence source stays separate and never authenticates a live final charge.
+- The first identity starts Story Play's existing early `uncertain` write (`settle.ts:320`) without being awaited on the stream path. Its pending completion is awaited before ordinary final settlement.
+- Identical repetitions do nothing.
+- A conflict is sticky. It blocks output acceptance and qualified evidence, and its diagnostics stay bounded.
 
-### I4 Provider identity
+**Sealing:**
 
-**Reconciliation (Models):**
+- When the native invocation ends with confirmed completion, collection is sealed and the facts are frozen before metadata qualification. A completed result cannot race pending identity classification.
+- If completion is uncertain or the outer cleanup expires, the result is frozen as non-accepting. No final charge is qualified from an incomplete collection merely because one id is present.
 
-- Models reconciles the identities from the response header (`transport.ts:145-160`) and from stream metadata (`step-invoker.ts:109`). Both sources stay.
-- A repeated identical identity is deduplicated.
-- A different identity is a sticky conflict, held in Models. Both identities are kept in the existing bounded conflict evidence, and the second is never submitted as a competing financial observation.
+**Late identities:**
 
-**Early observation (Story Play):**
-
-- The first valid identity triggers Story Play's existing early `uncertain` Usage observation (`settle.ts:320`).
-- That write stays asynchronous to stream consumption, and is awaited before the ordinary final settlement.
-
-**Effects of a conflict:**
-
-- It prevents an accepted result and any qualified final-charge evidence.
-- A late callback cannot revise a result already emitted, clear a conflict, or produce a final charge from a timed-out invocation.
+- A first identity that arrives after that point may produce the existing authenticated `uncertain` observation for the original binding, if the durable Run and fence accept it.
+- It cannot change the completed result or its qualification, authorize another send, or start a competing final observation.
+- Further late evidence follows the existing Usage custody and reconciliation path.
+- A receipt snapshot already handed to settlement is never mutated.
 
 Usage's durable `effect_conflict` handling stays, because it protects a different boundary.
 
-### I5 Canonical digest and I6 seams
+### I3 / H04 Registration and qualification
 
-All three digest implementations are kept: Usage `canonicalDigest` (`schemas.ts:508`), Models `canonicalJson` (`live-receipt.ts`) and Story Play `usageDigest` (`binding.ts:42`). Consolidation is deferred. The fault-injection seams that required proof depends on are also kept, chiefly the step-custody injection used by durable recovery and custody tests. A seam goes only when no retained proof uses it.
+The existing live receipt builder and authentication chain stay; there is no second proof scheme. Every live observation follows this order:
+
+1. Models establishes the exchange binding and the supplier classification.
+2. The evidence fields are derived once from that classification.
+3. Story Play builds the Usage observation and registers its exact correlation, kind, amount lexeme and measurements through the existing receipt builder.
+4. The receipt snapshot is taken only after registration succeeds.
+5. That snapshot and its observation go to the existing financial transaction.
+6. Inside the transaction, the stored-T1-binding correlation and `runtimeObservationAuthentic` stay.
+
+**Ownership:**
+
+- The early identity uses its own immutable identity-only snapshot. Final settlement uses a separately frozen qualification result and a registered snapshot of the same exchange. The early snapshot is never modified.
+- Models owns lookup, measurement construction, contradiction comparison and qualification. Story Play's remaining registration code only translates to the Usage observation contract.
+- The commitment map, canonical digests and stored-binding checks stay.
+
+**Output acceptance is separate from expense settlement:**
+
+- Qualified authenticated evidence can settle even when the native output is invalid, cancelled or late.
+- These stay uncertain:
+  - identity only;
+  - a missing id;
+  - a contradiction;
+  - a failed, unconfigured or cancelled lookup;
+  - incomplete identity collection.
+- Cancellation does not invalidate qualified evidence already obtained.
+- A late unqualified identity cannot upgrade evidence into a final charge.
+- No unbounded lookup work starts after cancellation, and no lookup deadline is reset. The existing bounded lookup and its cancellation semantics apply.
+- No zero, amount, identity or measurement is invented.
+
+**Mode isolation:** live mode is selected from the persisted attempt. The scripted evidence source stays structurally separate and can never authenticate a live final charge.
+
+### H01 Authoritative result delivery and recovery
+
+**Return facts.** The internal `StoredStep` (`reserve.ts:46`) and `SettledStep` (`settle.ts:93`) return contracts also carry the actual persisted result digest (nullable), status and reason. After B they return the authoritative row facts, including when B meets a row that is already terminal and when B repeats after `commitUnknown`. The stored schema and result representation do not change.
+
+**Delivery from an acknowledged compatible B.** It may return the local validated observation only when all of these hold:
+
+- the committed row is an accepted result;
+- the actual persisted digest equals the digest of this invocation's stored validated observation;
+- the content is not erased;
+- the output is still eligible under I1, I2 and H05.
+
+Otherwise, the existing result is resolved through recovery and never replaced by the newly assembled one.
+
+**Non-acceptance and recovery:**
+
+- A held, unresolved or refused B never enters a generic success-recovery branch just because an older terminal body exists. A known outcome returns its non-acceptance directly. An unknown acknowledgement goes to durable recovery.
+- An acknowledged B refusal that writes nothing stops the current invocation. That is distinct from a later independent replay of an already valid committed result.
+- After a lost Activity response, recovery uses only durable authoritative facts and never reconstructs the lost local refusal or success.
+- A durably recorded conflict blocks readback.
+- For pre-T1 wire instability and an ended T1 result, a newly recorded failure is distinguished from a row that already existed. A newly proposed wire failure is never reported as replacing an earlier durable result.
+
+**`recoverStep` (`recover.ts:42`) for accepted terminal rows**, staying read-only (no send, release, settlement or financial mutation):
+
+1. Take the Usage finance transaction lock before the shared content scope and Story Play row locks, in canonical lock order.
+2. Verify the exact Story Play executor, and the matching Usage operation, physical attempt and stored binding.
+3. Require that exact Usage attempt to be settled, with no unresolved incident or conflict, before returning its body. Missing, mismatched, uncertain, held or unavailable financial facts never authorize output.
+4. Check content liveness and erasure under the same custody boundary.
+
+The actual native Run is passed from the existing recovery Activity composition. The Workflow-facing recovery argument and result shapes stay.
+
+**Usage read (coordinated interface change).** A narrow, transaction-scoped composition read, provisionally `stepResultClearance`, implements this exact-attempt predicate. It reuses Usage's existing mechanisms:
+
+- Run validation (`requireRun`);
+- attempt correlation (`findAttemptByKey`, `db/queries.ts:147`);
+- state, and the exact unresolved-incident read (`readAttemptHolds`), as `inspectIn` and `dispositionOf` already do.
+
+No financial policy is copied into Story Play. `publicationClearance` is not this predicate, because it requires the whole operation to be closed. It is not changed, and neither is the state machine. No persisted delivery receipt and no second financial state machine.
+
+### I5 / I6
+
+All three digest implementations are kept: Usage `canonicalDigest`, Models `canonicalJson` and Story Play `usageDigest`. The fault-injection seams that required proof needs are kept. No new dependency or test framework.
 
 ### I7 Outcome mapping
 
-`StepUnacknowledged` and the existing Workflow recovery interface (`recoverStep`, `releaseUnsentStep`) are retained.
+`StepUnacknowledged` and the Workflow recovery interface (`recoverStep`, `releaseUnsentStep`) are retained.
 
 | Point | Branch |
 | --- | --- |
-| Before reservation | A known local refusal or cancellation returns directly. |
+| Preflight (H05) | A known local refusal or cancellation returns directly, with no send. |
+| Pre-T1 wire instability | Recorded as a new failure only when no durable row exists. An existing row goes to recovery (H01). |
 | T1 refused, acknowledged | Return its actual refusal. |
-| T1 returns a try that has already ended | No send. The stored disposition is resolved through recovery. |
+| T1 returns a try that has already ended | No send. The stored disposition is resolved through recovery (H01). |
 | T1 acknowledgement unknown | Throw for durable recovery. |
-| Cancellation or expiry after T1, before T2 | Release through the existing safe release protocol. A release is never claimed without acknowledgement. |
-| T2 refused, acknowledged, release committed | Return the actual refusal. No second release and no made-up acknowledgement uncertainty. |
+| Cancellation or cutoff after T1, before T2 | Existing safe release protocol. A release is never claimed without acknowledgement. |
+| T2 refused, acknowledged, release committed | Return the actual reason. Exactly one release and no made-up uncertainty (H05-H). |
 | T2 denied without a release | Existing safe release protocol. |
 | T2 `not_reserved`, or acknowledgement unknown | Recover; no send. |
 | T2 committed but no permit | No send. Conservative unresolved exposure is kept. |
-| Stop after T2 commitment | No unsafe release and no resend. |
-| Invocation possibly sent | Settle with whatever qualified evidence exists, even after cancellation, erasure or lost play authority. |
-| B committed and compatible | Return the committed accepted result or terminal failure, subject to every result-validity and cleanup requirement (I1). |
-| B held or unresolved | No accepted output and no further generation. |
-| B acknowledgement unknown, or a refused settlement without authoritative completion | Throw for durable recovery. |
+| Stop or cutoff after T2 commitment, including after permit consumption | No send, no permit replacement, no unsafe release and no resend (H02). |
+| Invocation possibly sent | Settle with whatever qualified evidence exists, even after cancellation, erasure or lost play authority (H04). |
+| B committed and compatible | Deliver only under the H01 conditions and H05 B–D. Otherwise go to authoritative recovery or a non-accepting outcome. |
+| B held, unresolved or refused | No accepted output and no further generation (H05-A). |
+| B acknowledgement unknown | Throw for durable recovery (H01). |
 
-The distinction between unresolved expense, an unknown execution outcome and a known failure is kept. A compatible financial result alone establishes neither a successful native result nor confirmed cleanup. The Workflow moves to another physical try only through its existing durable path for proven-unsent releases, within the remaining authority and budget.
+The distinction between unresolved expense, an unknown execution outcome and a known failure is kept. The Workflow moves to another physical try only through its existing durable path for proven-unsent releases, within the remaining authority and budget.
 
-A small `StepFacts` snapshot is kept for diagnostics. It is filled from acknowledged transition results and native facts, and nothing decides from it. Operator-visible settlement diagnostics remain an obligation (see TEMPORAL-OPS-01), without adding decoder access that has not been approved.
+A small `StepFacts` snapshot is kept for diagnostics only. It is filled from acknowledged transition results and native facts, and nothing decides from it. Operator-visible settlement and lookup reporting remains an obligation; see TEMPORAL-OPS-01 below.
 
 ## Resulting file and interface map
 
 | File | Becomes |
 | --- | --- |
-| Story Play `writing/steps/generate-step.ts` | The procedural orchestrator. It owns the deadline budget, the margin, the checks between stages and the I7 branches. In order: `captureBodies`, `prepareStableWire`, `reserveStep`, `authorizeStep` plus `claimPermit`, one Models invocation (with `consumePermit` and the early identity observation), Models qualification for a live send, `storeResult`, `settleStep`. |
-| Story Play `reserve.ts`, `authorize.ts`, `settle.ts`, `release.ts`, `recover.ts`, `capture.ts` | Unchanged boundaries. `authorize.ts`'s refusal stays the only release on the refused-T2 path. |
-| Story Play `binding.ts` | Keeps the binding built at T1, the stored-binding checks, the evidence sources, receipt registration and the authentication chain (I3). Provider qualification moves out. |
-| Story Play `step-facts.ts`, `activities/trace.ts` | Remain, as a diagnostic snapshot only. |
-| Models `execution/execute-generation.ts` | Keeps the bounded native invocation (`sendOnce` with the 10 s bound), `readResult` and `classifyNative` (L398–518), and returns the I1 typed result. The financial port orchestration and its types go. |
-| Models `step-invoker.ts`, `transport.ts`, `stream-guard.ts` | Remain: native call, wire capture, exact-byte permit consumption and the 2 s cancellation bound. They also hold identity reconciliation and the sticky conflict (I4). |
-| Models `live-receipt.ts`, `openrouter-generation.ts` | Remain. They take over the whole qualification decision now at `generate-step.ts:553-664`. |
-| Usage | Unchanged. |
-| `activities/create-activities.ts`, `workflows/attempt.workflow.ts`, `apps/worker/src/roles/story-play.ts` | Unchanged interfaces. `StepUnacknowledged` and recovery are retained. |
+| Story Play `writing/steps/generate-step.ts` | The procedural orchestrator. It owns the deadline anchor, cutoff and margin, the stop decision, preflight of the admitted context, the I7 branches, H05 precedence and H01 delivery. It also translates registrations into Usage observations. |
+| Story Play `reserve.ts`, `settle.ts` | Unchanged transactions. `StoredStep` and `SettledStep` also return the persisted digest, status and reason (H01). |
+| Story Play `recover.ts` | Read-only recovery strengthened per H01: finance lock first, exact executor, Run and attempt, `stepResultClearance`, liveness. |
+| Story Play `authorize.ts`, `release.ts`, `capture.ts` | Unchanged. `authorize.ts`'s refusal stays the only release on the refused-T2 path. |
+| Story Play `binding.ts` | Keeps the binding built at T1, the stored-binding check, the evidence sources, receipt registration and `runtimeObservationAuthentic`. Supplier qualification moves out. |
+| Story Play `step-facts.ts`, `activities/trace.ts` | Diagnostic snapshot only. |
+| Story Play `activities/create-activities.ts`, `workflows/attempt.workflow.ts` | The recovery Activity passes the actual native Run. Activity names, arguments and `StepObservation` are unchanged. Any Workflow branch correction is proved replay-compatible (H05-G). |
+| Models `execution/execute-generation.ts` | Native request preflight, the bounded invocation (`sendOnce`, 10 s), `readResult` and `classifyNative` (L398–518), and the refined `LaneVerdict` typed result. The financial ports go. |
+| Models `transport.ts` | The H02 final send fence; header identity into the accumulator. |
+| Models `step-invoker.ts`, `stream-guard.ts` | Native call, wire capture, the 2 s cancellation bound, metadata identity into the accumulator, sealing (H03). |
+| Models `live-receipt.ts`, `openrouter-generation.ts` | Remain, and take over the whole qualification decision now at `generate-step.ts:589-680`. |
+| Usage `composition/` | Adds only `stepResultClearance` (H01). Nothing else changes. |
 
-**Disappears:**
+**Disappears**, in the same atomic replacement:
 
-- From Models: `stepOperation` (L573), `StepOperationPorts` (L180), `LaneObservation` as the port payload (L164), `localRefusal`'s port use, `admit`, `releaseUnsent` (L638), `settleSent`, `outcomeOf`, `settlementFailure`, and the lane's `FinancialDisposition`, `SettlementResult`, `HoldReason` and `UnresolvedReason`.
+- From Models: `stepOperation` (L573), `StepOperationPorts` (L180), `LaneObservation` as the port payload (L164), `AttemptRef` if it is lane-only, `admit`, `releaseUnsent` (L638), `settleSent`, `outcomeOf`, `settlementFailure`, the lane's `FinancialDisposition`, `SettlementResult`, `HoldReason` and `UnresolvedReason`, and the matching exports in `execution/index.ts:1-18`.
 - From `generate-step.ts`:
   - the closure state `native`, `override` and `unacknowledged`;
   - the port adapters;
-  - the second disposition mapping (L747–781) and the six `override` sites;
-  - `accepted()` and `measured()`;
-  - Story Play's own identity deduplication and conflict detection (L440–490);
-  - the qualification decisions (L553–664) and `metadataMeasurements` (L170);
-  - the release attempt after an acknowledged T2 refusal (L394–410, L504–519, reaching `release.ts:68`).
-- Models documentation of the lane: `CONTRACT.md:15-23,45` and `README.md:13`. These are rewritten to the new interface.
+  - the `override` sites (L401–447, L556, L681, L747) and the second disposition mapping (L744–760);
+  - `accepted()` (L144) and `metadataMeasurements` (L170);
+  - Story Play's own identity handling (from L469);
+  - the qualification decisions (L589–680);
+  - the second release after an acknowledged T2 refusal (L529–550).
+- The test asserting false ambiguity (`execution-activities.test.ts:1530-1544`), which is replaced.
 
-**Remains**, because it is required:
+**Documentation corrected in place at retirement:** Models `CONTRACT.md:15-23,45`, `README.md:13`, `docs/technical/platform/inference.md:30` and `docs/technical/platform/agent-core.md:23`.
 
-- the double `prepareWire`: the permit binds exact bytes, and the SDK cannot send pre-built bytes;
-- Usage's state machine, `withRun` checks, `consumePermit` and `effect_conflict`;
-- the participant anchor, the erasure checks at T1 and T2, and the executor fence;
-- the Workflow's own retry loop in place of Temporal retries (DUR §9);
-- the authentication chain (I3), the three digests (I5) and the seams (I6).
+**Before retirement**, a complete repository census of `stepOperation`, `StepOperationPorts`, `LaneObservation`, `AttemptRef`, the financial disposition types and any remaining lane exports. It covers source, tests, documentation and generated declarations. Genuinely shared native types stay.
 
 ## Proof allocation
 
-Existing witnesses are reused where they already cover a property. A test of the old lane is not duplicated just because it existed.
+Existing witnesses are reused where they cover a property. Lane-only port assertions retire only after their successor boundary witnesses exist.
 
 | Property | Owner | Witness |
 | --- | --- | --- |
-| Validation into accepted, rejected, error or unknown; all three terminals; response messages | Models | `proposal-lane` unit and integration validation cases, moved to the typed-result function |
-| Bounded invocation: abort precedence, 10 s bound, `hung`, late result refused, timer cleanup | Models | Corresponding `proposal-lane` send cases |
-| Stream guard, 2 s cancellation acknowledgement, one send, no SDK retry | Models | `step-invoker` (26) |
-| Step deadline, margin, checks between stages, same absolute deadline across T1 replay | Story Play | `proposal-lane` deadline cases, moved to Story Play unit tests; `execution-activities` L527 |
-| Qualification, contradiction, qualified metadata | Models | `openrouter-generation` integration; `live-receipt` (4); `live-finality-qualification` L155 |
-| Authentication chain and stored-binding checks | Story Play over Usage | `live-finality-qualification` L97, L410; `step-custody` L925 |
-| T1, T2, release, transaction B, erasure, participant | Story Play over Usage | `step-custody` L379–903; `steps.test` L149–871 |
-| I7 recovery branches, no second send | Story Play and Workflow | durable `recovery` cases 1, 2, 9 and 11 (Temporal CLI); `execution-activities` L421, L448, L462 |
-| Identity deduplication and sticky conflict | Models; Story Play's early observation | `execution-activities` L430, L1518, moved in part to Models |
+| Verdict, preflight, interruption, timing, cleanup | Models | `proposal-lane.test.mjs:142,157,262,314-423,450,460,478-674,699-744,764-887,895-946`, moved to the typed-result invocation |
+| Pinned adapter, exact wire, object terminal and complete messages, one POST, no retry | Models | `proposal-lane.test.ts:440,522-539,645,670-689,716-819,844-891,916-975` |
+| Stream guard, 2 s acknowledgement | Models | `step-invoker` (26) |
+| Agents E1-A turn composition | Models specimen | `agent-turn/fixtures.ts:33-39,80,382-457,845-863`; `agent-turn.test.ts:157-241,469-552,600-673`, migrated to the native invocation, keeping terminal, continuation, bounded failure and wire counts |
+| Agents E1-B durable specimen | Models specimen | `durable/activities.ts:33-34,505-532`; `agent-turn-durable.test.ts` (Worker and Temporal identity, replay, no extra POST, uncertainty, late settlement, cancellation). Not interchangeable with Story Play recovery |
+| Execution mapping | Story Play | `execution-activities.test.ts:221-245,304-350,368-407,421-516,527-549,1599-1613,1653-1677` (L1530–1544 replaced) |
+| Durable custody with real Usage | Story Play over Usage | `steps.test.ts:149-955` (cited cases); `step-custody.integration.ts:286-925`, including late contradictory settlement |
+| Authenticated supplier evidence | Models qualification; Story Play registration | `live-finality-qualification.integration.ts:34-410`: live and scripted negatives, exact charge, contradiction, zero versus absent, bounded lookup retry, decimal equivalence |
+| Durable failure and recovery | Story Play and Workflow | `recovery.integration.ts` cases 1, 2, 6 (in-flight cancellation and erasure), 9 and 11 (L286, L304–331, L334, L488–545, L714–747) |
 
-**New regression cases**, each separate:
+**New witnesses**, provider-free, using the existing real-Usage custody and durable recovery fixtures:
 
-1. **Missing provider identity:** stays uncertain, never a final charge.
-2. **Known identity with lookup unconfigured:** stays uncertain.
-3. **Acknowledged T2 refusal:** exactly one release, the actual refusal returned, no `StepUnacknowledged`. Real Usage.
-4. **Late or conflicting identity after interruption:** no accepted output and no upgraded financial evidence.
-5. **Native rejection, cancellation or unconfirmed cleanup with a compatible financial settlement:** no accepted output.
+- **H01:**
+  - a newly committed matching digest;
+  - B repeated after a lost acknowledgement;
+  - an existing terminal row with a different result;
+  - held or conflicting financial evidence against an existing terminal row, including recovery after a lost acknowledgement;
+  - B refused;
+  - erasure before promotion and before recovery;
+  - a pre-T1 failure that meets an existing row.
+- **H02:** delayed serialization crossing the cutoff while the timer callback is delayed; cancellation at the send boundary. In both, no physical POST and no re-minted permit, with the one-send and durable disposition checks kept.
+- **H03:**
+  - header and metadata agree;
+  - a repeated identity;
+  - disagreement;
+  - a conflict while qualification is pending;
+  - timeout followed by a late first identity, or a late conflicting one.
 
-**Migrating Models' test-only consumers of `stepOperation`:**
-
-- `test/integration/agent-turn/fixtures.ts:80,854`: the AGF-05 E1-A specimen's `generateStep` adapter.
-- `test/integration/durable/activities.ts:34,526`: the AGF-06 E1-B durable specimen.
-
-Both use the lane only as the Agents step adapter over a modeled, non-money Usage port. They move to the bounded invocation and its typed result, behind a fixture-local adapter. What they prove about Agents turn composition, the real adapter and durable executor identity stays with them. The agent-foundation group is told before they change.
+  Each asserts exact output, observation and physical-send counts.
+- **H04**, Story Play with Usage integration:
+  - the successor receipt handoff;
+  - a binding, measurement or identity mismatch;
+  - explicit zero versus absent;
+  - interrupted output with a charge already qualified, versus unresolved evidence.
+- **Regression cases:**
+  1. missing provider identity;
+  2. known identity with lookup unconfigured;
+  3. acknowledged T2 refusal, exactly one release;
+  4. a late or conflicting identity after interruption: no accepted output and no upgraded evidence;
+  5. native rejection, cancellation or unconfirmed cleanup with a compatible settlement: no accepted output.
 
 ## Transition conditions
 
-1. Owner ratification, and a commission that names who owns the construction overlapping TEMPORAL-OPS-01.
-2. Independent design review of this candidate with no Critical or High findings.
-3. Each retired element is removed only once:
-   - its production consumer (only `generate-step.ts`) and its test consumers have moved;
-   - its proof is reallocated as above;
-   - the five regression cases pass.
-4. At the join:
-   - Story Play unit, real-Usage custody and `live-finality` suites pass;
-   - Models unit and integration suites pass;
-   - durable recovery passes with the Temporal CLI;
-   - the target's structure gate passes;
-   - persisted formats, digests, workflow identity and public APIs are shown unchanged.
-5. No coexistence period: the lane and its only production consumer are replaced in one Change.
+1. Focused re-defense of this candidate with no Critical or High findings.
+2. Owner ratification, and a commission that fixes one integration and ownership sequence with TEMPORAL-OPS-01.
+3. Consent from the Usage owner to `stepResultClearance`.
+4. One atomic replacement: consumers migrated, the census complete, superseded source, exports and test scaffolding deleted, and documentation corrected. No compatibility lane and no dual production path.
+5. Construction-packet targets, with script definitions checked at planning time:
+   - Models: package build and typecheck, unit, `typecheck:agent-turn`, `test:agent-turn`, `typecheck:agent-durable`, `test:agent-durable` (Temporal CLI), and the native proposal and adapter proof;
+   - Story Play: unit, real-Usage custody, `live-finality`, and durable recovery (Temporal CLI);
+   - Usage: unit and native, for the new read;
+   - the target's structure gate;
+   - persisted formats, digests, workflow identity and public APIs shown unchanged.
+
+   Already-qualified independent native experiments are not rerun.
 
 ## Ownership constraints
 
-- **TEMPORAL-OPS-01** (`change/temporal-ops-01-operator-visibility`, `336eb6d38`, owner-commissioned 2026-12-08, awaiting independent review, unjoined) is treated as active.
-  - **What it changes:** it adds `reportSettlement` and `writing/steps/settlement-report.ts`, and reads the lane's `financialDisposition` and the OpenRouter lookup receipt inside `settleAttempt`. It also changes `create-activities.ts`, `activities/types.ts`, `report.ts`, `runtime.ts`, `attempt.workflow.ts` and the durable recovery tests.
-  - **What must survive:** its capability, operator-visible settlement and lookup diagnostics, has to be fed from acknowledged results and the I3 qualification result.
-  - **Pending:** construction ownership of the overlap. This design does not modify, merge or retire the branch.
-- **Usage branches:** `change/live-activate-01` and `change/usg-d01-02-released-hold-recovery` touch Usage, but not the functions this design consumes.
+- **TEMPORAL-OPS-01** (`change/temporal-ops-01-operator-visibility`, `336eb6d3856c826b56b2ac06a2a9607167ae8815`, owner-commissioned, unjoined) stays an active candidate.
+  - **What it changes:** `settlement-report.ts:5-12,20-42` defines sanitized diagnostics of financial disposition, identity and lookup, and its `generate-step.ts:102-103,716-725` reports from the actual settlement and lookup.
+  - **What must survive:** those semantics and the actual report emission, derived from the one authoritative settlement and the H04 qualification result. They must not be inferred from `StepFacts` or from a second diagnostic authority.
+  - **Construction gate:** the owner fixes one sequence. If TEMPORAL-OPS-01 lands first, SPG construction rebases its evidence on that accepted interface. If ownership is transferred, the commissioned capability and its tests are kept. This design does not modify that branch.
+- **Usage:** the narrow `stepResultClearance` read needs the Usage owner's consent. No consent is claimed here. `change/live-activate-01` and `change/usg-d01-02-released-hold-recovery` remain separate Usage candidates.
 - **Owners outside Story Play keep their contracts:**
-  - Models: under the deliberate interface change above;
-  - Usage;
+  - Models, under the deliberate interface change;
   - DUR-D01 §7.1–7.2;
   - the agent-foundation specimens;
-  - the database owner: the CONVERGENCE §2.2 operating preconditions.
+  - the database owner, for the CONVERGENCE §2.2 operating preconditions.
+
+## Pass 01 closure map
+
+| Finding | Closed in |
+| --- | --- |
+| SPG-H01 Authoritative result delivery | [H01](#h01-authoritative-result-delivery-and-recovery): return facts, digest-bound delivery, strengthened read-only `recoverStep`, `stepResultClearance`; I7 rows; H01 witnesses |
+| SPG-H02 Cutoff at the physical send | [I2 / H02](#i2--h02-deadline-at-the-actual-send): one anchor, binding clamp, four-step transport fence, no replacement permit; I7 row; H02 witnesses |
+| SPG-H03 Identity lifecycle | [I3–I4 / H03](#i3i4--h03-identity-lifecycle): synchronous accumulator, bounded deduplication, sealing, late-identity rules; H03 witnesses |
+| SPG-H04 Registration and qualification | [I3 / H04](#i3--h04-registration-and-qualification): six-step order, separate snapshots, acceptance separate from settlement; H04 witnesses |
+| SPG-H05 Verdict, preflight, precedence | [I1 / H05](#i1--h05-typed-verdict-preflight-and-output-precedence): refined `LaneVerdict`, preflight split, precedence A–H; I7 table |
+| SPG-L01 `LaneVerdict` and stale references | I1 now reuses `execute-generation.ts:385-396`; realization references listed under the file map |

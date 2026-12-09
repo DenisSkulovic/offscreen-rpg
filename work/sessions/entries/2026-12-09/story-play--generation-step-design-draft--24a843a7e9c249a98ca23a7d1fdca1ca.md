@@ -7,3 +7,5 @@ The same day, the [SP-CLEANUP-01 record](../../../changes/archive/2026-12/other/
 Updated in place the same day: ChatGPT's I1–I7 resolutions replace the open questions; the proof table became a property-to-owner allocation with two new regression witnesses and the migration of Models' agent-turn and durable specimens; the baseline is now `c359f5b92`. Owner ratification and the TEMPORAL-OPS-01 overlap remain pending.
 
 Final planner corrections applied in place: complete I1–I4 and I7 decisions, Models owns the 10 s bounded invocation and identity reconciliation, five separate regression cases, an alternatives comparison, and DUR §7.1–7.2 pointed at its E2 candidate. Ratification and the TEMPORAL-OPS-01 overlap remain pending.
+
+Committee pass 01 (REVISE AND RE-DEFEND on `43fb5d2a0`) was persisted by the owner at `52c15890b`. SPG-H01–H05 and L01 were closed in place on baseline `cb095cf35`, after reconciling USG-SIMP-01 Usage anchors. A narrow Usage read, `stepResultClearance`, is recorded as needing the Usage owner's consent. Ratification and the TEMPORAL-OPS-01 sequence remain pending.
