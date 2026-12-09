@@ -182,18 +182,18 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
       throw halt('event-limit');
     }
     if (part.type === 'text-delta') {
-      if (typeof part.delta !== 'string') {
+      const { delta, ...rest } = part;
+      if (typeof delta !== 'string') {
         throw halt('unsupported-part');
       }
       if (textId !== undefined && part.id !== textId) {
         throw halt('unsupported-part');
       }
       textId ??= part.id;
-      textUnits += part.delta.length;
+      textUnits += delta.length;
       if (textUnits > limits.textUnits) {
         throw halt('text-limit');
       }
-      const { delta: _delta, ...rest } = part;
       addMetadata(measure(rest));
       return;
     }

@@ -19,7 +19,6 @@ import {
   readOpeningHold,
   slotTaken,
 } from './eligibility.js';
-import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import {
   isLiveAuthority,
   isLiveTransport,

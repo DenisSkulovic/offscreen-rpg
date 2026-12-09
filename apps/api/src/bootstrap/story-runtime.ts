@@ -40,13 +40,7 @@ export async function createStoryRuntime(
   const release = await readStarterRelease(config.starterContentDir);
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
   const policy = writerAdmissionPolicy(config.writerRoute);
-  let funding;
-  let liveAuthority;
-  try {
-    ({ funding, liveAuthority } = composeStoryPlayAuthority(env, policy));
-  } catch (error) {
-    throw new Error((error as Error).message);
-  }
+  const { funding, liveAuthority } = composeStoryPlayAuthority(env, policy);
   // Missing funding composition blocks funded admission, not API startup (LIVE-BOOT-01).
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
