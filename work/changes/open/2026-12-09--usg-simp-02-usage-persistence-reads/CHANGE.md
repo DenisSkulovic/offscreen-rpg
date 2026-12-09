@@ -3,7 +3,7 @@
 **State:** Built; candidate awaits independent built-result review. Not joined.
 **Kind:** implementation (removal of cross-package persistence reads, plus a test-fixture repair), compact direct route.
 **Approval and owner:** ChatGPT commission of 2026-12-09 ("USG-SIMP-02 | Encapsulate Usage persistence reads", T01–T03), after USG-SIMP-01. Requirements: the owner-accepted [Usage requirement set](../../../../packages/commerce/usage/REQUIREMENTS.md) and Story Play requirements, unchanged.
-**Integration:** `main`, standalone squash, from `f9758239e`. Branch `change/usg-simp-02-usage-persistence-reads`, worktree `../offscreen-rpg-usg-simp-02`.
+**Integration:** `main`, standalone squash, from `f9758239e`, merged with `main` `cb095cf35` (ADM-02 and MONO-CTL-01 drift; one README conflict kept both texts). Branch `change/usg-simp-02-usage-persistence-reads`, worktree `../offscreen-rpg-usg-simp-02`.
 
 ## Outcome
 
@@ -39,14 +39,14 @@ No Story Play production file imports `@offscreen/usage/db`. The remaining impor
 
 ## Proof
 
-Native runs used an owned, loopback PostgreSQL 18.7 container started for this Change, with synthetic fixtures only.
+All rows below were run on the merged tree. Native runs used an owned, loopback PostgreSQL 18.7 container started for this Change, with synthetic fixtures only.
 
 | Check                                                | Result                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Typecheck of Usage and everything that depends on it | PASS 32/32                                                                                                                                                                                                                                                                                                        |
-| Usage unit                                           | PASS 95/95                                                                                                                                                                                                                                                                                                        |
+| Usage unit                                           | PASS 96/96 (ADM-02 added one)                                                                                                                                                                                                                                                                                     |
 | Story Play unit                                      | PASS 412/412, including the five formerly failing `usage-binding` cases (main's own drift removed one `prepared` test, 413 → 412)                                                                                                                                                                                 |
-| Usage native, whole suite                            | PASS 130/130: the 129 existing cases (USG-SIMP-01 digest, authority, clearance and incident witnesses unchanged) plus the new witness below                                                                                                                                                                       |
+| Usage native, whole suite                            | PASS 132/132, including the USG-SIMP-01 digest, authority, clearance and incident witnesses, ADM-02's cases and the new witness below                                                                                                                                                                             |
 | New Usage witness (`historical-mission`)             | PASS: the identity read returns the stored metadata and invocation id; a missing operation is undefined; a mission-bound operation is flagged; a malformed stored binding gives no invocation id but keeps the actor; the lane lookup finds the fixture lane and refuses an unknown namespace with `lane_missing` |
 | Story Play native, focused                           | PASS 103/103: `admission`, `attempt-control`, `command-admission`, `step-custody`, `publication`, `story-execution-mode`, `live-sponsorship-only-launch` (live identities), `inspection-expense`                                                                                                                  |
 | New Story Play witness (`command-admission`)         | PASS: an initialization funded under a retired mission permission does not advance; it blocks with `funding_unavailable` and writes nothing. With the mission check disabled, it fails                                                                                                                            |
