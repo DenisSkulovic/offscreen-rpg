@@ -1,6 +1,6 @@
 # DC-REQ-01 | Document Collections requirement set
 
-**State:** Done (2026-12-09). [Review 01](REVIEW.md) CORRECTIONS REQUIRED of `5e73f155e`; corrections at `645ec1fa8`; focused confirmation **ACCEPTED** at `645ec1fa80982db8d98c6b38e901f3784072ba96`, with two closure corrections (public and retired-owner admission scope; database recovery to the selected recovery point, linked to database-infrastructure). Squash-joined to `main` (SHA recorded at landing). Documentation only.
+**State:** Done (2026-12-09). [Review 01](REVIEW.md) CORRECTIONS REQUIRED of `5e73f155e`; corrections at `645ec1fa8`; focused confirmation **ACCEPTED** at `645ec1fa80982db8d98c6b38e901f3784072ba96`, with two closure corrections (public and retired-owner admission scope; database recovery to the selected recovery point, linked to database-infrastructure). Squash-joined to `main` at `11fcc4cc7` ([archive ledger](../../README.md)). Documentation only.
 **Kind:** documentation.
 **Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session as a bounded requirements-first consolidation. Executor: Claude Code (Sonnet). Base: `main` `cb095cf35`.
 **Planner admission:** compact direct work; this file and its [review record](REVIEW.md). Pre-join review: ChatGPT's independent review.
