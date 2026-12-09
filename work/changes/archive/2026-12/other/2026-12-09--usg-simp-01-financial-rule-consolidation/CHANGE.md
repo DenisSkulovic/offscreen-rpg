@@ -1,6 +1,6 @@
 # USG-SIMP-01 | One implementation of each financial rule, and exact incident reads
 
-**State:** Done at source scope (2026-12-09). Candidate `d66bfd331`; independent built-result review ACCEPTED, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-09). Candidate `d66bfd331`; independent built-result review ACCEPTED, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` at `d444af6db` ([archive ledger](../../README.md)).
 **Kind:** implementation (simplification of retained production code plus two financial integrity corrections), compact direct route.
 **Approval and owner:** ChatGPT commission of 2026-12-09 ("USG-SIMP-01 | Consolidate financial rules and exact incident reads", T01–T03), from the read-only USG-D01 investigation. Requirements: the owner-accepted [Usage requirement set](../../../../../../packages/commerce/usage/REQUIREMENTS.md), unchanged.
 **Integration:** `main`, standalone squash, from `3a7b49f53` (no Usage drift since the commissioned `49f07e317`). Branch `change/usg-simp-01-financial-rule-consolidation`; worktree retired after the join.
