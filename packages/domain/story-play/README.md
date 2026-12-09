@@ -22,9 +22,6 @@ code, so open `attemptWorkflow` executions must be drained before it is activate
   execution modes, but live launch refuses `hold` with `live_opening_policy_required`
   (`commands/launch.ts`). Lifting it must keep the funding, consent, designation and
   qualification safeguards, and needs its own change and proof.
-- **Unused writer bounds.** `WRITER_POLICY.maxDirectionBytes` and `maxProfileBytes`
-  (`writing/policy.ts`) are enforced nowhere; the prompt bound is Stories' 24,000 UTF-16 units.
-  They are retirement candidates once an exact consumer census confirms nothing reads them.
 - **Erasure invocation.** `eraseContent` exists, but no host calls it: who may invoke it
   externally is still open with the player-data lifecycle owner and Document Collections
   withdrawal.
