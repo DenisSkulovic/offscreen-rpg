@@ -16,7 +16,11 @@ if (!base) {
 process.chdir(git('rev-parse', '--show-toplevel').trim());
 
 function kindOf(path) {
-  if (/(^|\/)pnpm-lock\.yaml$|\/drizzle\/meta\/|\.snap$/.test(path))
+  if (
+    /(^|\/)pnpm-lock\.yaml$|^eslint-suppressions\.json$|\/drizzle\/meta\/|\.snap$/.test(
+      path,
+    )
+  )
     return 'generated';
   if (path.startsWith('work/')) return 'work records';
   if (path.endsWith('.md')) return 'docs';
@@ -25,12 +29,22 @@ function kindOf(path) {
   return 'code and config';
 }
 
+// Per package, so growth in one subsystem is visible even when the repository total looks flat.
+const packageOf = (path) =>
+  /^(apps\/[^/]+|packages\/[^/]+\/[^/]+|tools\/[^/]+)\//.exec(path)?.[1];
+
 const totals = new Map();
-function count(path, added, removed) {
-  const total = totals.get(kindOf(path)) ?? { added: 0, removed: 0 };
+const packages = new Map();
+function add(map, key, added, removed) {
+  const total = map.get(key) ?? { added: 0, removed: 0 };
   total.added += added;
   total.removed += removed;
-  totals.set(kindOf(path), total);
+  map.set(key, total);
+}
+function count(path, added, removed) {
+  add(totals, kindOf(path), added, removed);
+  const pkg = packageOf(path);
+  if (pkg) add(packages, `${pkg} (${kindOf(path)})`, added, removed);
 }
 
 // Compare from where this branch left the base, so other people's commits on the base are not counted.
@@ -55,10 +69,12 @@ for (const path of git('ls-files', '--others', '--exclude-standard', '-z')
     count(path, text.split('\n').length - (text.endsWith('\n') ? 1 : 0), 0);
 }
 
-const rows = [...totals].map(([kind, { added, removed }]) => ({
-  kind,
-  added,
-  removed,
-  net: added - removed,
-}));
-console.table(rows.sort((a, b) => a.kind.localeCompare(b.kind)));
+const rows = (map) =>
+  [...map].map(([kind, { added, removed }]) => ({
+    kind,
+    added,
+    removed,
+    net: added - removed,
+  }));
+console.table(rows(totals).sort((a, b) => a.kind.localeCompare(b.kind)));
+if (packages.size) console.table(rows(packages).sort((a, b) => b.net - a.net));

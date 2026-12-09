@@ -1,0 +1,35 @@
+name: Structure gate
+# Post-push detection on main (main has no branch protection); preventive on pull requests.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: structure-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  structure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # merge-base needs the base revision's history
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Structure gate against the pull request base or the previous tip
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          case "$BASE" in '' | 0000000000000000000000000000000000000000) BASE=origin/main ;; esac
+          # An authorized tooling Change marks its commits; product Changes never do.
+          FLAGS=""
+          if git log --format=%B "$(git merge-base "$BASE" HEAD)..HEAD" | grep -q '^Quality-controls: authorized'; then FLAGS=--allow-control-change; fi
+          pnpm check:structure --target "$BASE" $FLAGS

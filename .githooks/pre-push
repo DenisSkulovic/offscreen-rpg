@@ -1,0 +1,5 @@
+#!/bin/sh
+# Installed by pnpm repo:hooks:install. Local prevention only: git push --no-verify skips it.
+# An authorized tooling Change pushes with CHECK_STRUCTURE_FLAGS=--allow-control-change.
+set -eu
+exec node "$(git rev-parse --show-toplevel)/scripts/repo-tools/check-structure.mjs" --target origin/main ${CHECK_STRUCTURE_FLAGS:-}
