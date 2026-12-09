@@ -57,17 +57,27 @@ export async function delistedRelease(): Promise<StarterRelease> {
   }
 }
 
+type Writable<T> = T extends readonly (infer E)[]
+  ? Writable<E>[]
+  : T extends object
+    ? { -readonly [K in keyof T]: Writable<T[K]> }
+    : T;
+
+/** A writable copy of a held experience, which a test may tamper with. */
+export type HeldCopy = Writable<PreparedNarrativeStart>;
+
 /** A release that resolves the pin to a copy of the held value altered by `alter`. */
 export function altered(
   release: StarterRelease,
   pin: StarterPin,
-  alter: (held: PreparedNarrativeStart) => void,
+  alter: (held: HeldCopy) => void,
 ): StarterRelease {
   const found = release.resolveExperience(pin);
   if (found.status !== 'ok') {
     throw new Error('stale pin');
   }
-  const value = structuredClone(found.value);
+  // structuredClone returns an unfrozen copy; only its declared type is readonly.
+  const value = structuredClone(found.value) as HeldCopy;
   alter(value);
   return {
     ...release,
@@ -76,10 +86,7 @@ export function altered(
 }
 
 /** Each changes only text; the byte metadata and release digest stay as reviewed. */
-export const TAMPERED_TEXT: readonly [
-  string,
-  (held: PreparedNarrativeStart) => void,
-][] = [
+export const TAMPERED_TEXT: readonly [string, (held: HeldCopy) => void][] = [
   ['opening passage', (h) => void (h.opening.passage += ' ')],
   ['START.md', (h) => void (h.start.text += ' ')],
   ['supporting document', (h) => void (h.documents[1]!.text += ' ')],

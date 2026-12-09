@@ -1,9 +1,23 @@
 import { z } from 'zod';
-import { contentHashSchema } from '../shared/document-schema.js';
+import {
+  contentHashSchema,
+  releaseVersionSchema,
+  starterKeySchema,
+} from '../shared/document-schema.js';
 
-export const starterReleasesFormat = 'offscreen.starter-releases.v1';
+const starterReleasesFormat = 'offscreen.starter-releases.v1';
 
-export const starterReleaseKindSchema = z.enum(['template', 'experience']);
+const starterReleaseKindSchema = z.enum(['template', 'experience']);
+
+export type StarterReleaseKind = z.infer<typeof starterReleaseKindSchema>;
+
+/** One string per (kind, key, version): the inventory's identity of an item. */
+export function inventoryIdentity(
+  kind: StarterReleaseKind,
+  item: { readonly key: string; readonly version: number },
+): string {
+  return `${kind} ${item.key}@${item.version}`;
+}
 
 export const starterReleaseInventorySchema = z
   .strictObject({
@@ -11,8 +25,8 @@ export const starterReleaseInventorySchema = z
     entries: z.array(
       z.strictObject({
         kind: starterReleaseKindSchema,
-        key: z.string().regex(/^[a-z0-9-]{1,64}$/),
-        version: z.number().int().positive(),
+        key: starterKeySchema,
+        version: releaseVersionSchema,
         digest: contentHashSchema,
         listed: z.boolean(),
       }),
@@ -21,9 +35,7 @@ export const starterReleaseInventorySchema = z
   .refine(
     (value) =>
       new Set(
-        value.entries.map(
-          (entry) => `${entry.kind}\u0000${entry.key}\u0000${entry.version}`,
-        ),
+        value.entries.map((entry) => inventoryIdentity(entry.kind, entry)),
       ).size === value.entries.length,
     { message: 'A (kind, key, version) may appear once in the inventory' },
   );
@@ -31,15 +43,15 @@ export const starterReleaseInventorySchema = z
 export type StarterReleaseInventory = z.infer<
   typeof starterReleaseInventorySchema
 >;
-export type StarterReleaseKind = z.infer<typeof starterReleaseKindSchema>;
 
 export interface StarterPin {
-  key: string;
-  version: number;
-  digest: string;
+  readonly key: string;
+  readonly version: number;
+  readonly digest: string;
 }
 
-export type StarterReleaseErrorCode = 'release-mismatch' | 'release-unrecorded';
+export type StarterReleaseErrorCode =
+  'release-incomplete' | 'release-mismatch' | 'release-unrecorded';
 
 export class StarterReleaseError extends Error {
   readonly code: StarterReleaseErrorCode;
@@ -60,23 +72,40 @@ export function requireInventoryEntry(
   kind: StarterReleaseKind,
   item: StarterPin,
 ): boolean {
+  const identity = inventoryIdentity(kind, item);
   const entry = inventory.entries.find(
-    (candidate) =>
-      candidate.kind === kind &&
-      candidate.key === item.key &&
-      candidate.version === item.version,
+    (candidate) => inventoryIdentity(candidate.kind, candidate) === identity,
   );
   if (!entry) {
     throw new StarterReleaseError(
       'release-unrecorded',
-      `${kind} ${item.key}@${item.version} has no inventory entry`,
+      `${identity} has no inventory entry`,
     );
   }
   if (entry.digest !== item.digest) {
     throw new StarterReleaseError(
       'release-mismatch',
-      `${kind} ${item.key}@${item.version} computed ${item.digest} but the inventory declares ${entry.digest}`,
+      `${identity} computed ${item.digest} but the inventory declares ${entry.digest}`,
     );
   }
   return entry.listed;
+}
+
+/**
+ * Requires every listed entry to be an item that was read and matched its
+ * entry. Delisted entries may have no files.
+ */
+export function requireListedItems(
+  inventory: StarterReleaseInventory,
+  matched: ReadonlySet<string>,
+): void {
+  for (const entry of inventory.entries) {
+    const identity = inventoryIdentity(entry.kind, entry);
+    if (entry.listed && !matched.has(identity)) {
+      throw new StarterReleaseError(
+        'release-incomplete',
+        `${identity} is listed but no such item is in the release`,
+      );
+    }
+  }
 }

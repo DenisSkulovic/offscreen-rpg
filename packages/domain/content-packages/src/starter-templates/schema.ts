@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import {
+  humanTextSchema,
+  releaseVersionSchema,
+  starterKeySchema,
+} from '../shared/document-schema.js';
 
 export const starterTemplatesFormat = 'offscreen.starter-templates.v1';
-export const maximumTemplateTextUnits = 24_000;
-
-const keySchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
 export const templateCatalogueSchema = z
   .strictObject({
@@ -12,12 +14,12 @@ export const templateCatalogueSchema = z
       .array(
         z
           .strictObject({
-            key: keySchema,
-            version: z.number().int().positive(),
-            title: z.string().min(1).max(160),
-            summary: z.string().min(1).max(512),
+            key: starterKeySchema,
+            version: releaseVersionSchema,
+            title: humanTextSchema(160),
+            summary: humanTextSchema(512),
             file: z.string(),
-            suggestedProfileKey: keySchema.optional(),
+            suggestedProfileKey: starterKeySchema.optional(),
           })
           .refine((entry) => entry.file === `${entry.key}.md`, {
             message: 'Template file must be <key>.md',
