@@ -25,24 +25,3 @@ export const logicalDocumentPathSchema = z
   .refine((value) => !['manifest.json', 'checksums.json'].includes(value), {
     message: 'Document path is reserved for export metadata',
   });
-
-export const documentAuthoritySchema = z.enum([
-  'canon',
-  'source',
-  'derived',
-  'attributed',
-  'projection',
-  'noncanonical',
-]);
-
-export const documentVisibilitySchema = z.enum([
-  'player-known',
-  'storyteller-private',
-  'developer-private',
-]);
-
-export const markdownSectionSchema = z.strictObject({
-  heading: z.string().min(1).max(240),
-  level: z.number().int().min(1).max(6),
-  line: z.number().int().positive(),
-});
