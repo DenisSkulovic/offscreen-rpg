@@ -25,6 +25,11 @@ const authEnvSchema = z.object({
   GITHUB_CLIENT_ID: z.string().min(1),
   GITHUB_CLIENT_SECRET: z.string().min(1),
   BETTER_AUTH_COOKIE_PREFIX: cookiePrefixField,
+  // The SDK turns telemetry on when this is truthy, whatever its configuration says.
+  BETTER_AUTH_TELEMETRY: z
+    .string()
+    .refine((value) => ['', '0', 'false'].includes(value.toLowerCase()))
+    .optional(),
 });
 
 export function readAuthConfig(env: Record<string, string | undefined>) {
