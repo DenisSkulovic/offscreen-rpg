@@ -103,10 +103,18 @@ export function createAccessRules(
         session = 'unavailable';
         failure = error;
       }
-      if (session === 'unavailable') reportFailure('session-check', failure);
-      if (session === 'changed') return 'web_owner_changed';
-      if (session === 'unauthenticated') return 'unauthenticated';
-      if (session !== 'current') return 'unavailable';
+      if (session === 'unavailable') {
+        reportFailure('session-check', failure);
+      }
+      if (session === 'changed') {
+        return 'web_owner_changed';
+      }
+      if (session === 'unauthenticated') {
+        return 'unauthenticated';
+      }
+      if (session !== 'current') {
+        return 'unavailable';
+      }
       for (const permission of permissions) {
         if (!findGrant(caller.actorId, permission)) {
           return permission.action === 'control.enter'

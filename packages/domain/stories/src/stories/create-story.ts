@@ -56,7 +56,9 @@ export async function createStory(
       createStoryInTransaction(tx, actor, input),
     );
   } catch (error) {
-    if (error instanceof StoryCreationRefused) return error.outcome;
+    if (error instanceof StoryCreationRefused) {
+      return error.outcome;
+    }
     throw error;
   }
 }
@@ -71,17 +73,19 @@ function initialSettings(
 ): { kind: 'ok'; settings: StoredCreativeSettings } | InvalidSettings {
   const prepared = origin?.kind === 'prepared' ? origin : undefined;
   const { inventionCeiling: stated, ...settings } = given;
-  if (prepared && stated)
+  if (prepared && stated) {
     return {
       kind: 'invalid-settings',
       issues: [{ code: 'ceiling-not-allowed' }],
     };
+  }
   const ceiling = prepared ? prepared.inventionCeiling : stated;
-  if (!ceiling)
+  if (!ceiling) {
     return {
       kind: 'invalid-settings',
       issues: [{ code: 'ceiling-required' }],
     };
+  }
   const locks = prepared?.locks ?? [];
   const checked = validateSettings(
     settings,
@@ -89,7 +93,9 @@ function initialSettings(
     locks,
     prepared?.releaseInvention,
   );
-  if (checked.kind !== 'ok') return checked;
+  if (checked.kind !== 'ok') {
+    return checked;
+  }
   return {
     kind: 'ok',
     settings: { ...settings, inventionCeiling: ceiling, locks },
@@ -126,11 +132,12 @@ export async function createStoryInTransaction(
     origin === undefined ? undefined : creationOriginSchema.parse(origin);
   const trusted = actorSchema.safeParse(actor);
   const parsed = createStorySchema.safeParse(input);
-  if (!trusted.success || !parsed.success)
+  if (!trusted.success || !parsed.success) {
     return {
       kind: 'invalid-input',
       issues: issuesOf((trusted.error ?? parsed.error) as never),
     };
+  }
   const {
     operationId: key,
     title,
@@ -140,7 +147,9 @@ export async function createStoryInTransaction(
     creativeSettings,
   } = parsed.data;
   const initial = initialSettings(creativeSettings, source);
-  if (initial.kind !== 'ok') return initial;
+  if (initial.kind !== 'ok') {
+    return initial;
+  }
   const intent = requestIntent('create-story', actor, {
     title,
     profilePin,
@@ -154,7 +163,9 @@ export async function createStoryInTransaction(
   const collectionOperationId = deriveManagedCollectionOperationId(actor, key);
 
   const replay = await replayCreate(tx, actor, key, request);
-  if (replay) return replay;
+  if (replay) {
+    return replay;
+  }
 
   // A native savepoint: a refusal after a provisional write rolls back to it, so even a
   // caller that catches the thrown error cannot commit a partial Story.
@@ -165,15 +176,20 @@ export async function createStoryInTransaction(
       { operationId: collectionOperationId, title },
     );
     // Both outcomes below precede this function's first write.
-    if (managed.kind === 'operation-conflict') return OPERATION_CONFLICT;
-    if (managed.kind === 'invalid-input')
+    if (managed.kind === 'operation-conflict') {
+      return OPERATION_CONFLICT;
+    }
+    if (managed.kind === 'invalid-input') {
       throw new Error(
         `managed collection input refused: ${managed.issues.join('; ')}`,
       );
+    }
     if (managed.replayed) {
       // A concurrent identical request committed first; adopt its result.
       const winner = await replayCreate(sp, actor, key, request);
-      if (winner) return winner;
+      if (winner) {
+        return winner;
+      }
       throw new Error('managed collection exists without a story receipt');
     }
 
@@ -198,13 +214,17 @@ export async function createStoryInTransaction(
       actor.userId,
       profilePin,
     );
-    if (selection.status === 'copy-first')
+    if (selection.status === 'copy-first') {
       throw new StoryCreationRefused(COPY_FIRST);
-    if (selection.status === 'not-available')
+    }
+    if (selection.status === 'not-available') {
       throw new StoryCreationRefused(NOT_AVAILABLE);
+    }
 
     const resolved = await resolveReferences(sp, actor, references, new Map());
-    if (resolved === undefined) throw new StoryCreationRefused(NOT_AVAILABLE);
+    if (resolved === undefined) {
+      throw new StoryCreationRefused(NOT_AVAILABLE);
+    }
 
     await writeConfiguration(sp, {
       storyId,
@@ -226,8 +246,9 @@ export async function createStoryInTransaction(
         storyId,
         1,
       ))
-    )
+    ) {
       throw new StoryCreationRefused(OPERATION_CONFLICT);
+    }
     return {
       kind: 'created',
       storyId,
@@ -244,16 +265,26 @@ async function replayCreate(
   request: ReceiptIntent,
 ): Promise<CreateStoryResult | undefined> {
   const receipt = await findReceipt(tx, actor, 'create-story', key);
-  if (!receipt) return undefined;
-  if (receipt.storyId === null || receipt.resultConfigurationRevision === null)
+  if (!receipt) {
+    return undefined;
+  }
+  if (
+    receipt.storyId === null ||
+    receipt.resultConfigurationRevision === null
+  ) {
     throw new Error('create-story receipt without a result');
+  }
   // Current authority first: a removed owner learns nothing (not even a conflict). Root, then member row.
   const root = await lockStory(tx, receipt.storyId, 'share');
   const member = root
     ? await lockMember(tx, receipt.storyId, actor.userId, 'share')
     : undefined;
-  if (!root || !member) return NOT_AVAILABLE;
-  if (!sameIntent(receipt, request)) return OPERATION_CONFLICT;
+  if (!root || !member) {
+    return NOT_AVAILABLE;
+  }
+  if (!sameIntent(receipt, request)) {
+    return OPERATION_CONFLICT;
+  }
   return {
     kind: 'created',
     storyId: receipt.storyId,

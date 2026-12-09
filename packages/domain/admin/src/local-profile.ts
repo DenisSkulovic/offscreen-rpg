@@ -49,7 +49,9 @@ function refuse(problem: string): never {
 }
 
 function parseLines(text: string): Map<string, string> {
-  if (Buffer.byteLength(text, 'utf8') > MAX_PROFILE_BYTES) refuse('too large');
+  if (Buffer.byteLength(text, 'utf8') > MAX_PROFILE_BYTES) {
+    refuse('too large');
+  }
   if (/[\0\r]/.test(text) || !text.endsWith('\n') || text.endsWith('\n\n')) {
     refuse('must be literal KEY=value lines');
   }
@@ -60,7 +62,9 @@ function parseLines(text: string): Map<string, string> {
     if (key === undefined || value === undefined) {
       refuse('must be literal KEY=value lines');
     }
-    if (values.has(key)) refuse('repeats a key');
+    if (values.has(key)) {
+      refuse('repeats a key');
+    }
     values.set(key, value);
   }
   if (values.size !== KEYS.length || !KEYS.every((key) => values.has(key))) {
@@ -103,7 +107,9 @@ export function parseLocalAdminProfile(
     refuse('belongs to another checkout');
   }
   const userId = value('ADMIN_USER_ID');
-  if (!userIdSchema.safeParse(userId).success) refuse('bad user ID');
+  if (!userIdSchema.safeParse(userId).success) {
+    refuse('bad user ID');
+  }
   const designationId = value('ADMIN_DESIGNATION_ID');
   if (!DESIGNATION_ID.test(designationId)) {
     refuse('bad designation ID');
@@ -137,7 +143,9 @@ export function parseLocalAdminProfile(
     grant('account.allowance.set', userId),
   ]);
   // Every other field is already checked, so only the expiry can fail here.
-  if (!grants.success) refuse('bad expiry time');
+  if (!grants.success) {
+    refuse('bad expiry time');
+  }
 
   return Object.freeze({
     environment,
@@ -165,11 +173,15 @@ export function readLocalAdminProfile(
   }
   try {
     const stat = fstatSync(file);
-    if (!stat.isFile()) refuse('must be a regular file');
+    if (!stat.isFile()) {
+      refuse('must be a regular file');
+    }
     if (process.getuid && stat.uid !== process.getuid()) {
       refuse('must be owned by this user');
     }
-    if ((stat.mode & 0o777) !== 0o600) refuse('must have mode 0600');
+    if ((stat.mode & 0o777) !== 0o600) {
+      refuse('must have mode 0600');
+    }
     // One spare byte shows that a file is over the limit.
     const buffer = Buffer.alloc(MAX_PROFILE_BYTES + 1);
     let length = 0;

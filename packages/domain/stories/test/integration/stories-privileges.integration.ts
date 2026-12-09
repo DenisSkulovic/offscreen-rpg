@@ -96,13 +96,14 @@ test('game_runtime is an ordinary role with no inherited or PUBLIC bypass', asyn
     const held = grants.rows
       .filter((g) => g.table_name === table && g.grantee === 'game_runtime')
       .map((g) => g.privilege_type);
-    for (const p of PRIVS)
+    for (const p of PRIVS) {
       assert.equal(held.includes(p), expected[p], `grant ${table} ${p}`);
+    }
   }
 });
 
 test('has_table_privilege matches the intended matrix', async () => {
-  for (const [table, expected] of Object.entries(MATRIX))
+  for (const [table, expected] of Object.entries(MATRIX)) {
     for (const p of PRIVS) {
       const r = await admin.query(
         `select has_table_privilege('game_runtime', $1, $2) as h`,
@@ -110,6 +111,7 @@ test('has_table_privilege matches the intended matrix', async () => {
       );
       assert.equal(r.rows[0].h, expected[p], `${table} ${p}`);
     }
+  }
 });
 
 test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', async () => {
@@ -126,7 +128,9 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     },
   });
   assert.equal(prof.status, 'applied');
-  if (prof.status !== 'applied' || !prof.revisionId) throw new Error('profile');
+  if (prof.status !== 'applied' || !prof.revisionId) {
+    throw new Error('profile');
+  }
   const mk = async (title: string) => {
     const c = await createCollection(
       db,
@@ -137,7 +141,9 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       },
     );
     assert.equal(c.kind, 'created');
-    if (c.kind !== 'created') throw new Error('collection');
+    if (c.kind !== 'created') {
+      throw new Error('collection');
+    }
     return c.collectionId;
   };
   const refSource = await mk('Lore');
@@ -155,7 +161,9 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     },
   );
   assert.equal(s.kind, 'created', JSON.stringify(s));
-  if (s.kind !== 'created') throw new Error('story');
+  if (s.kind !== 'created') {
+    throw new Error('story');
+  }
   const storyId = s.storyId;
   const observed: Record<string, Record<Priv, string>> = {};
   const note = (
@@ -168,7 +176,9 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       : `denied ${r.code}`;
     const expectOk = MATRIX[t]![p];
     assert.equal(r.ok, expectOk, `${t} ${p}: ${JSON.stringify(r)}`);
-    if (!expectOk) assert.equal(r.code, '42501', `${t} ${p} sqlstate`);
+    if (!expectOk) {
+      assert.equal(r.code, '42501', `${t} ${p} sqlstate`);
+    }
   };
   const ins = randomUUID();
 

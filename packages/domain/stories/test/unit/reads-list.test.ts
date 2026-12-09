@@ -41,7 +41,9 @@ test('only the actor readable member rows; fallback title; DTO carries nothing e
   assert.ok(result.kind === 'ok');
   assert.equal(result.nextCursor, undefined);
   assert.equal(result.items[1]!.title, 'Untitled story');
-  for (const item of result.items) memberStorySchema.parse(item);
+  for (const item of result.items) {
+    memberStorySchema.parse(item);
+  }
   const { sql, params } = rendered(seen.where!);
   assert.match(sql, /"user_id" = \$1 and "story_member"\."can_read" = \$2/);
   assert.deepEqual(params, ['u', true]);
@@ -75,17 +77,19 @@ test('a cursor of another actor or a malformed one is refused before any query',
     createdAt: '2026-02-30 10:00:00+00',
     storyId: id(1),
   });
-  for (const cursor of [foreign, badDay, 'not-a-cursor'])
+  for (const cursor of [foreign, badDay, 'not-a-cursor']) {
     assert.deepEqual(
       await listMemberStories(untouched, { userId: 'u' }, { cursor }),
       { kind: 'invalid-cursor' },
     );
+  }
   assert.equal(decodeStoryCursor('other', foreign)?.storyId, id(1));
 });
 
 test('limit is bounded and unknown input keys are refused', async () => {
-  for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }])
+  for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }]) {
     await assert.rejects(
       listMemberStories({} as Db, { userId: 'u' }, input as never),
     );
+  }
 });

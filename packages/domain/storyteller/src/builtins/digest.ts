@@ -12,7 +12,9 @@ function creativeDefaultsSha256OrNull(
   const canonical = canonicalCreativeDefaults(
     manifest.creativeDefaults ?? null,
   );
-  if (canonical === null) return null;
+  if (canonical === null) {
+    return null;
+  }
   return createHash('sha256')
     .update(canonicalJson(canonical), 'utf8')
     .digest('hex');

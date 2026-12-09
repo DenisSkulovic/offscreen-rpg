@@ -29,6 +29,8 @@ export async function resolveBuiltinRelease(
         eq(storytellerBuiltinRelease.sourceSequence, input.sourceSequence),
       ),
     );
-  if (!row || row.manifestDigest !== input.digest) return undefined;
+  if (!row || row.manifestDigest !== input.digest) {
+    return undefined;
+  }
   return { profileId: row.profileId, revisionId: row.revisionId };
 }

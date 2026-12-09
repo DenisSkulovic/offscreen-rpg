@@ -32,9 +32,11 @@ export async function resolveReferences(
   const fresh: ReferenceInput[] = [];
   for (const ref of requested) {
     const previous = carried.get(ref.collectionId);
-    if (previous && previous.edition === ref.edition)
+    if (previous && previous.edition === ref.edition) {
       kept.set(ref.collectionId, { ...ref, alias: previous.alias });
-    else fresh.push(ref);
+    } else {
+      fresh.push(ref);
+    }
   }
 
   const sorted = [...fresh].sort((a, b) =>
@@ -47,7 +49,9 @@ export async function resolveReferences(
   const titles = new Map<string, string>();
   for (const ref of sorted) {
     const admitted = await requireAdoptableEdition(tx, actor, ref);
-    if (admitted.kind !== 'ok') return undefined;
+    if (admitted.kind !== 'ok') {
+      return undefined;
+    }
     const [row] = await tx
       .select({ title: collectionEdition.title })
       .from(collectionEdition)
@@ -57,7 +61,9 @@ export async function resolveReferences(
           eq(collectionEdition.edition, ref.edition),
         ),
       );
-    if (row === undefined) return undefined;
+    if (row === undefined) {
+      return undefined;
+    }
     titles.set(ref.collectionId, row.title);
   }
 

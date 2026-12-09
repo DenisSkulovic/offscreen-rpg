@@ -47,11 +47,12 @@ export async function saveConfiguration(
 ): Promise<SaveConfigurationResult> {
   const trusted = actorSchema.safeParse(actor);
   const parsed = saveConfigurationSchema.safeParse(input);
-  if (!trusted.success || !parsed.success)
+  if (!trusted.success || !parsed.success) {
     return {
       kind: 'invalid-input',
       issues: issuesOf((trusted.error ?? parsed.error) as never),
     };
+  }
   const {
     storyId,
     expectedRevision,
@@ -73,9 +74,13 @@ export async function saveConfiguration(
 
   return db.transaction(async (tx): Promise<SaveConfigurationResult> => {
     const root = await lockStory(tx, storyId, 'no key update');
-    if (!root) return NOT_AVAILABLE;
+    if (!root) {
+      return NOT_AVAILABLE;
+    }
     const member = await lockMember(tx, storyId, actor.userId, 'share');
-    if (!member || !member.canAdmin) return NOT_AVAILABLE;
+    if (!member || !member.canAdmin) {
+      return NOT_AVAILABLE;
+    }
 
     const receipt = await findReceipt(tx, actor, 'save-configuration', key);
     if (receipt) {
@@ -83,8 +88,9 @@ export async function saveConfiguration(
         !sameIntent(receipt, request) ||
         receipt.storyId !== storyId ||
         receipt.resultConfigurationRevision === null
-      )
+      ) {
         return OPERATION_CONFLICT;
+      }
       return {
         kind: 'saved',
         storyId,
@@ -94,8 +100,9 @@ export async function saveConfiguration(
     }
 
     const current = root.currentConfigurationRevision;
-    if (current !== expectedRevision)
+    if (current !== expectedRevision) {
       return { kind: 'stale-revision', currentRevision: current };
+    }
 
     const [config] = await tx
       .select({
@@ -110,7 +117,9 @@ export async function saveConfiguration(
           eq(storyConfiguration.revision, current),
         ),
       );
-    if (!config) throw new Error('story has no current configuration');
+    if (!config) {
+      throw new Error('story has no current configuration');
+    }
     const stored = storedCreativeSettingsSchema.parse(config.creativeSettings);
     const checked = validateSettings(
       creativeSettings,
@@ -118,7 +127,9 @@ export async function saveConfiguration(
       stored.locks,
       stored.invention,
     );
-    if (checked.kind !== 'ok') return checked;
+    if (checked.kind !== 'ok') {
+      return checked;
+    }
 
     let pin = {
       profileId: config.profileId,
@@ -134,8 +145,12 @@ export async function saveConfiguration(
         actor.userId,
         profilePin,
       );
-      if (selection.status === 'copy-first') return COPY_FIRST;
-      if (selection.status === 'not-available') return NOT_AVAILABLE;
+      if (selection.status === 'copy-first') {
+        return COPY_FIRST;
+      }
+      if (selection.status === 'not-available') {
+        return NOT_AVAILABLE;
+      }
       pin = selection.pin;
     }
 
@@ -145,7 +160,9 @@ export async function saveConfiguration(
       references,
       await carriedReferences(tx, storyId, current),
     );
-    if (resolved === undefined) return NOT_AVAILABLE;
+    if (resolved === undefined) {
+      return NOT_AVAILABLE;
+    }
 
     const next = current + 1;
     await writeConfiguration(tx, {
@@ -176,8 +193,10 @@ export async function saveConfiguration(
         next,
       ))
     )
-      // The story-root lock makes a racing receipt impossible; roll back if it happens.
+    // The story-root lock makes a racing receipt impossible; roll back if it happens.
+    {
       throw new Error('save-configuration receipt lost its key');
+    }
     return {
       kind: 'saved',
       storyId,
