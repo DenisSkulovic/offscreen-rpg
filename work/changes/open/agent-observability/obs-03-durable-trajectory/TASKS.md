@@ -1,6 +1,6 @@
 # OBS-03 | task queue
 
-Base `833b48625`; recheck source at dispatch. SUBMITTED for readiness review; selected task: none. Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md). T01 → T02 → T03 → T04. T01 and T02 may be built side by side; T02 only needs T01 to type-check the join in T03. T05 is separate and needs only OBS-02 joined. No new dependency in T01–T04.
+Base `bf6cabcd5`; recheck source at dispatch. SUBMITTED for readiness review; selected task: none. Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md). T01 → T02 → T03 → T04. T01 and T02 may be built side by side; T02 only needs T01 to type-check the join in T03. T05 is separate and needs only OBS-02 joined. No new dependency in T01–T04.
 
 ## T01 | Write admitted spans from a plain record | PLANNER-READY
 

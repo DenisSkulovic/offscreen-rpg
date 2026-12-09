@@ -1,6 +1,6 @@
 # OBS-03 | Ordinary durable agent trajectory
 
-**Standing:** SUBMITTED for independent readiness review; not Ready, not commissioned. Both predecessors are joined. Facts reconciled with the joined source at `833b4862591871529f6bc95e7faa04f1f85d81c8`; target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory` (not before commission). [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
+**Standing:** SUBMITTED for independent readiness review; not Ready, not commissioned. Both predecessors are joined. Facts reconciled with the joined source at `bf6cabcd5dc6e27c8fc66c06ad0a32f556a8c932`; target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory` (not before commission). [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
 
 ## Outcome
 

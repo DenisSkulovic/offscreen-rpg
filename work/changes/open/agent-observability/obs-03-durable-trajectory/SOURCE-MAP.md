@@ -1,6 +1,6 @@
 # OBS-03 | source map
 
-Inspected 2026-12-09; reconciled with the joined source at `833b4862591871529f6bc95e7faa04f1f85d81c8`. Source reading plus two loopback checks; no OBS-03 source was built or tested.
+Inspected 2026-12-09; reconciled with the joined source at `bf6cabcd5dc6e27c8fc66c06ad0a32f556a8c932`. Source reading plus two loopback checks; no OBS-03 source was built or tested.
 
 ## Seams
 
