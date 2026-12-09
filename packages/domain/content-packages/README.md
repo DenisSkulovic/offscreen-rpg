@@ -1,6 +1,6 @@
 # Content packages
 
-`@offscreen/content-packages` turns the reviewed starter release (prompt templates and prepared experiences) into validated, deterministic, stable values. It stores nothing and decides nothing about stories. The [requirements](#requirements) below are its contract; the authoring formats are in the [authoring runbook](../../../docs/runbooks/content-package-authoring.md). The package still contains the traditional world, rule and start importers, which are [pending retirement](#existing-implementation-pending-retirement).
+`@offscreen/content-packages` turns the reviewed starter release (prompt templates and prepared experiences) into validated, deterministic, stable values. It stores nothing and decides nothing about stories. The [requirements](#requirements) below are its contract; the authoring formats are in the [authoring runbook](../../../docs/runbooks/content-package-authoring.md).
 
 ## Requirements
 
@@ -77,7 +77,7 @@ These belong to other owners:
 - Catalogue HTTP reads and the `STARTER_CONTENT_DIR` setting: the API. Shipping `content/starter` in the image: the deployment owner.
 - Actor authorization, funding and entitlement: Stories, Usage and Entitlements. This package has no actor.
 - Editorial, IP and rights acceptance of authored content ([SCP §6](../../../work/designs/open/starter-content/E2-CANDIDATE.md#6-engineering-fixtures-and-licensing)). A passing read is not legal clearance.
-- Reusable worlds, optional rule packages, authored starting situations and world invention ceilings remain intended product capabilities, owned by their product pages ([Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md#library-sources-and-authored-experiences), [rules](../../../docs/product/gameplay/rules.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). Their future implementation is designed against the renewed Library and gameplay architecture, not this package's legacy schemas.
+- Reusable worlds, optional rule packages, authored starting situations and world invention ceilings remain intended product capabilities, owned by their product pages ([Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md#library-sources-and-authored-experiences), [rules](../../../docs/product/gameplay/rules.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). Their future implementation is designed against the renewed Library and gameplay architecture, not the retired importer schemas.
 
 Not required at all: a CMS, a database-backed catalogue, user-authored templates, a plugin system, a cache, hot reload, a publication path, instant global withdrawal (delisting takes effect when rollout finishes and is not an emergency legal withdrawal route), and a hostile-filesystem sandbox.
 
@@ -88,10 +88,6 @@ Not required at all: a CMS, a database-backed catalogue, user-authored templates
 | Starter release aggregate limit ([Bounds](#bounds)) | Planner | No aggregate limit |
 | Whether release validation must refuse every value Stories refuses, and where it reads Stories' definitions | Planner, with Stories | Domains and levels mirrored here, with a Story Play equality test; presets and the `START.md` bound not checked |
 
-## Existing implementation pending retirement
-
-`src/world/`, `src/rules/` and `src/start/` hold the traditional world, rule and start v1 importers, with their source and prepared schemas, deterministic document IDs (`stableNamespacedDocumentId`) and Markdown helpers. They are not part of the requirements above. No production or tooling path reaches them; only their own tests do, over the engineering fixtures in `content/{worlds,rules,starts}`. The owner approved their retirement on 2026-12-09 ([CP-REQ-01](../../../work/changes/archive/2026-12/other/2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md)); the removal is a separate Change. Until then they keep their current behavior and limits (512 KiB per file, 8 MiB per package, 4 MiB descriptors).
-
 ## Source layout
 
 | Path | Responsibility |
@@ -99,8 +95,7 @@ Not required at all: a CMS, a database-backed catalogue, user-authored templates
 | `src/starter-release/` | Inventory rule and the release reader |
 | `src/starter-templates/` | Template catalogue and digest |
 | `src/narrative-start/` | Prepared experience schema, validation and digest |
-| `src/shared/` | Bounded source reads and path and hash schemas; also Markdown and ID helpers used only by the importers |
-| `src/world/`, `src/rules/`, `src/start/` | Traditional importers, pending retirement |
+| `src/shared/` | Bounded source reads and the path and hash schemas |
 
 The only runtime dependency is `zod`.
 
@@ -112,8 +107,6 @@ The only runtime dependency is `zod`.
 | `narrativeStartDigest`, `PreparedNarrativeStart` | Story Play re-verification (`publication/verify-prepared.ts`) |
 | `INVENTION_DOMAINS`, `INVENTION_LEVELS` | Story Play equality test only; production code uses the Stories copy |
 | Other starter schemas, formats, limits, `StarterReleaseError`, `contentHashSchema`, `logicalDocumentPathSchema` | Package tests only |
-| Importer functions, schemas, limits and types; `stableNamespacedDocumentId`, `markdownTitle`, `markdownSections`, `documentAuthoritySchema`, `documentVisibilitySchema` | Importer tests only |
-| `selectCompleteMarkdownSection`, `MarkdownSection` | None |
 
 ## Known gaps
 

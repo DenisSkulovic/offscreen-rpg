@@ -34,7 +34,7 @@ Content Packages keeps the production starter release and loses the traditional 
 - Exports with no consumer that the starter code still uses (`contentHashSchema`, `logicalDocumentPathSchema`, starter schemas and limits): a Knip lead for that later work.
 - The dead `.json` and reserved-name branches of `logicalDocumentPathSchema`, which the narrative `documents/*.md` refinement already excludes.
 - Authored fixtures `content/{worlds,rules,starts}`, `NOTICE.md` and licensing text stay.
-- Open Design drafts that cite the old source (`work/designs/open/{campaign,library,game-domain-decomposition}/E1-DRAFT.md`) are design history and are not edited.
+- Design drafts that cite the old source keep their bytes. Their standing was checked: `game-domain-decomposition/E1-DRAFT.md` is historical and superseded; `campaign/E1-DRAFT.md` and `library/E1-DRAFT.md` are superseded by their folders' current candidates, and their source facts are bound to a named baseline; `game-domain-decomposition/E1-REVISED.md` and `E2-CONSOLIDATED.md` state proposed ownership, not current source. The active DOM-D01 E3 candidate (`E3-STORY-PLAY-RECONSTRUCTION.md` §target tree: "existing starter/world/rule material") is under focused review and is not edited here; its planner reconciles the wording.
 
 ## Remaining references that stay
 
