@@ -14,40 +14,71 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 
 **Profiles**
 
-- **Create.** A verified actor creates a private custom profile. The root, the actor as first `OWNER`, revision 1 and the receipt commit together.
-- **Save.** An owner or editor of an active custom profile saves against an expected revision. A stale expectation refuses with the current head; saving content equal to the head returns the head and appends nothing. Otherwise one immutable revision is appended.
+- **Create.** A verified actor creates a private custom profile. The profile, the actor as its first `OWNER` and revision 1 appear together or not at all.
+- **Save.** An owner or editor of an active custom profile saves the complete intended content (name, description, body, presentation, skills and creative defaults) against the revision they saw. A save replaces the whole content; it is not a patch, so an editor that omits a field (for example creative defaults) saves it as absent. A stale expectation refuses and reports the current head. Content equal to the head returns the head and appends nothing. Otherwise exactly one immutable revision is appended.
 - **Restore.** An owner or editor appends the content of an earlier revision as a new revision, under the same expected-revision check.
-- **History.** Named collaborators (any role) read the current head, every retained revision by exact id, and the complete history in pages. Complete paging is (not built).
-- **Members.** Owners set or remove `OWNER`, `EDITOR` and `READER` memberships of verified accounts. Refused when it would leave no owner.
+- **History.** Named collaborators (any role) read the current head, any retained revision by exact id, and the complete history in bounded, stable pages. Complete paging is (not built).
+- **Members.** Owners set or remove `OWNER`, `EDITOR` and `READER` memberships. A change that would leave no owner is refused. The target must be a verified account, checked at the existing verified-account boundary that calls this package; no identity store or ACL system is added here.
 - **Public visibility.** An owner enables live public read only against the exact current revision they saw: a stale expectation refuses, so an unseen concurrent save is never exposed. Disabling needs no expectation. Visibility is current state, not a revision. (not built)
-- **Copy.** Any reader of an active profile copies an exact revision it may read into a new private profile it owns; a public-only reader may copy only the current head and otherwise gets `stale-revision`. The copy stores no source link, grant or synchronization.
+- **Copy.** Any reader of an active profile copies an exact revision it may read into a new private profile it owns; a public-only reader may copy only the current head and otherwise gets `stale-revision`. The copy keeps no source link, grant or synchronization. A new copy needs current read access to the source.
 - **Archive.** Owners archive and restore a custom profile; an operator does so for a built-in. An archived profile is absent from active lists, public reads, copying, editing and new selection, and keeps its revisions, members and visibility setting. Owners can list their archived profiles (not built) and read them by id.
-- **Lists.** An actor lists the active profiles it may read (built-ins, owned, shared, public) and, separately, those it may newly select, with their head revision and metadata, in stable keyset pages.
+- **Lists.** An actor lists the active profiles it may read (built-ins, owned, shared, public) and, separately, those it may newly select, with exact head revision and metadata, in bounded pages with a stable order.
 - **Default.** The default is the active head of built-in `novelist`, or `unavailable`; never another profile.
 
 **Story use**
 
-- **New selection.** Inside the caller's transaction, a pin `{ profileId, revisionId }` is admitted only for an active built-in or an active custom profile the selector owns, and only for a revision of that profile. Editors, readers and public readers get `copy-first`; anything else is `not-available`.
-- **Continued use.** A trusted read returns exactly the pinned revision (content, skill versions, creative defaults) whatever the profile's current archive, visibility, membership or head. Authorization of continued use belongs to the consuming story.
+- **New selection.** Within the consuming owner's transaction, a pin `{ profileId, revisionId }` is admitted only for an active built-in or an active custom profile the selector owns, and only for a revision of that profile. Editors, readers and public readers get `copy-first`; anything else is `not-available`. Stories writes the configuration in that same transaction.
+- **Continued use.** A trusted read returns exactly the pinned revision (content, skill versions, creative defaults) whatever the profile's current archive, visibility, membership or head. The consuming story authorizes continued use. A pin grants no direct read of the profile, no reuse in another story and no right to edit it ([selected resource authorization](../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
 
-**Built-ins and skills**
+**Built-ins**
 
-- **Built-in publication.** An operator explicitly publishes a reviewed release `(key, sourceSequence, manifest)`. The same release replays; the same sequence with different content conflicts; a sequence at or below the latest recorded one is stale; a higher one appends a revision only when content changed. Publication never changes archive state and never runs implicitly at startup or migration. `resolveBuiltinRelease` maps an exact release to its revision.
-- **Skill publication.** A skill is published as an immutable version identified by its tree digest. A revision pins exact skill versions, and the writer may load only those.
-- **Creative defaults.** A revision may carry typed writer-facing defaults (`WriterFacingSettingsV1`, exported from `./schemas`). They take part in revision identity, equality, copy and restore like the body. Their meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md#settings-with-distinct-meanings): application invariants, campaign permissions, mechanical facts and explicit overrides all outrank them.
+- **Operator custody.** Only an operator publishes built-ins, with the runtime database credential and outside the user API. Players never create, edit or publish them.
+- **Releases.** A release is `(key, sourceSequence)` with a manifest digest over its exact content. Each recorded release is immutable and records its operator and source reference.
+  - The same sequence and digest replays its original result, even after newer releases.
+  - The same sequence with a different digest conflicts.
+  - An unrecorded sequence at or below the highest recorded one is stale.
+  - A higher unrecorded sequence records a new release. It appends a profile revision only if the content (name, description, body, presentation, creative defaults or skill set) changed; unchanged content points the new release at the existing head.
+- **Atomic per profile.** One profile's revision, skill links and release record commit together. Its skill versions are published first in their own transactions; a skill version left by a failed profile publication is inert and reusable. There is no batch-wide atomicity across profiles.
+- **Integrity refusals.** A key held by another root, stored skill bytes that do not match their identity, or a manifest whose body length or digest does not match the file are refused with no profile write.
+- **Unknown outcome.** After an unknown commit acknowledgement, the outcome is resolved by reading the exact `(key, sequence, digest)`; absence while uncertain is not evidence that nothing was written.
+- **No implicit activation.** Publication runs only as an explicit command, never at startup or migration. The first release creates an active built-in; later releases never change its archive state. `resolveBuiltinRelease` maps an exact release to its revision, whatever the archive state.
+
+**Skills, creative defaults and portrait**
+
+- **Skills.** A skill is published as an immutable version identified by its content digest. A revision pins exact skill versions, and the writer may load only those.
+- **Creative defaults.** A revision may carry typed writer-facing defaults. They take part in revision identity, equality, copy and restore like the body. The schema is below.
 - **Portrait.** A profile revision may carry an optional immutable portrait, copied with the profile. (not built)
+
+#### Creative defaults schema (`WriterFacingSettingsV1`)
+
+Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, and Stories uses the same shape for explicit player overrides. This package owns the shape.
+
+| Field (all optional) | Content |
+| --- | --- |
+| `tone` | `tags`: at most 8 unique nonblank tags of at most 40 UTF-16 units; `guidance`: at most 1000 units |
+| `activityEmphasis` | `ordered`: at most 6 unique nonblank tags of at most 40 units, in priority order; `guidance`: at most 500 units |
+| `dramaticRhythm` | `policy`: `quiet`, `balanced` or `eventful`; `guidance`: at most 500 units |
+| `narrativeInitiative` | `policy`: `respond`, `cultivate`, `directed` or `none`; `guidance`: at most 500 units |
+| `surpriseCharacter` | `guidance`: at most 500 units |
+
+- **Closed.** Every object is strict: an unknown field is refused. Strings are well-formed Unicode without NUL.
+- **Absence means no direction.** An absent field gives no direction, and nothing is inferred from profile Markdown. An empty object and `null` are the same and stored as `null`.
+- **Not in V1.** Surprise frequency, risk permissions and pace keep their product meaning and are reserved for a later schema version.
+- **Stories owns the rest.** Campaign permissions, effective resolution and configuration capture belong to Stories. Meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md#settings-with-distinct-meanings): application invariants, campaign permissions, mechanical facts and explicit overrides all outrank profile defaults.
 
 ### Invariants
 
-- **Immutable history.** Revisions, skill versions, skill blobs, revision-skill links and built-in releases are never updated or deleted. Nothing in the schema cascades a delete.
+- **Immutable history.** Ordinary operations never rewrite a revision, skill version, skill blob, revision-skill link or built-in release, and never physically delete content a story may have pinned.
 - **Exact pins.** An exact read never falls back to the head. A missing revision or a body that no longer matches its digest is an integrity failure, not an absence.
-- **Serialized changes.** Every change to an existing profile locks its root, checks the actor's current role inside that transaction, and appends at most one revision. The head is the highest revision of the profile.
-- **Idempotent mutations.** Every profile mutation carries a request key. The same actor, scope, action and key with the same request returns the stored result; with a different request it conflicts. A replay is returned only to a caller still authorized at the time. A copy replay is found before the source is read, so it survives later unsharing or archive of the source. After an unknown commit outcome, the caller retries the same key; publication resolves by reading the exact release.
+- **Exact heads under concurrency.** Concurrent saves from one expected revision produce exactly one new revision; there is no lost update. A profile's head is always its latest committed revision.
+- **Coherent authorization.** Every read and mutation is decided against one committed state of the profile's visibility, archive state and the actor's role. A revocation that commits first is honored; disclosure after a read is not atomic with that check ([selected resource authorization](../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
+- **Idempotent mutations.** Every profile mutation carries a request key. The same actor, scope, action and key with the same request returns the stored result; with a different request it conflicts. A replay is returned only to a caller still authorized for the stored result. After an unknown commit outcome the caller retries with the same key, and the effect is never applied twice.
+- **Copy replay.** A completed copy replays even after the source is unshared, the copier's access to the source is revoked, or the source is archived, provided the actor is still a member of the copied profile. A new copy still needs current access to the source.
 - **Last owner.** Every custom profile has at least one owner, under concurrent demotion and removal.
 - **Concealment.** A profile the actor cannot read is indistinguishable from a missing one; lists never reveal private entries or counts.
 - **Public is read-only.** Public visibility never grants editing, history or direct selection.
 - **No origin relationship.** A copy depends on nothing about its source after it commits.
-- **Built-in identity.** A built-in root id is derived from its key; a custom profile never becomes a built-in, and built-ins are never edited through user operations.
+- **Built-in identity.** A built-in's identity is stable for its key; a custom profile never becomes a built-in, and built-ins are never edited through user operations.
 - **Inert skills.** A skill version contains only bounded `.md`, `.txt` and `.json` files, never scripts or binaries. Reusing a stored version verifies its bytes and refuses tampering. The skills of one revision have distinct names. Skills grant no tools, permissions or authority.
 - **Creative neutrality.** Nothing in a profile or skill grants game authority, permissions beyond profile roles, model access, tools or spending. The package never calls a model, provider or Usage.
 
@@ -57,31 +88,34 @@ Selected policy values. Changing one is a policy change through this package, wi
 
 | Bound | Value (policy) |
 | --- | --- |
-| Profile body | Limit: 1 to 8 KiB of UTF-8, nonblank, well-formed Unicode, no normalization or truncation |
-| Name / description | Limit: 1–120 / 0–512 UTF-16 units, well-formed |
+| Profile body | Limit: nonblank, well-formed Unicode, at most 8192 bytes of UTF-8; no normalization or truncation |
+| Name / description | Limit: 1–120 / 0–512 UTF-16 units, well-formed; the name is nonblank |
 | Skills per revision | Limit: 8 for any revision; a built-in release needs at least 1 |
 | Request key | Limit: 1–128 characters |
 | List and history page | Limit: 50 entries |
 | Skill version | Limit: 32 files, 256 KiB total, 64 KiB `SKILL.md`, 32 KiB per other file, paths of at most 256 characters and 4 segments, name 64 characters, description 1024 |
 | Built-in source sequence | Limit: 1 to 2³¹−2 |
-| Creative defaults | Owned by [CONVERGENCE §5](../../../work/designs/committee/first-playable/CONVERGENCE.md#51-persisted-shape) |
-| Presentation metadata | Must be bounded and inert. Needs clarification: no bound is selected or enforced. |
+| Creative defaults | [Schema above](#creative-defaults-schema-writerfacingsettingsv1) |
+| Presentation metadata | Must be bounded and inert. Needs clarification: no bound is selected or enforced, and no consumer writes it. |
 | Portrait | Proposed in [E1 §3](../../../work/designs/open/storyteller/E1-PROFILES-CANDIDATE.md#portrait-ordinary-profile-owned-image-no-new-media-service), not selected |
 
 ### Not required
 
-- Story assignment, configuration revisions and effective settings belong to Stories. Writer composition, mission capture and authoritative publication belong to Story Play. Generic execution belongs to Agents; inference and financial authority to Models and Usage.
-- Actor identity is verified by the calling boundary ([AuthN](../../platform/authn/README.md)); this package trusts the `actorId` it is given.
+- Story assignment, configuration revisions, campaign permissions and effective settings belong to Stories. Writer composition, mission capture and authoritative publication belong to Story Play. Generic execution belongs to Agents; inference and financial authority to Models and Usage.
+- Actor and member-target identity are verified by the calling boundary ([AuthN](../../platform/authn/README.md)); this package trusts the account ids it is given.
 - No source link, synchronization or update propagation between a copy and its original, and no per-story profile copies.
 - No realtime co-editing, ratings, marketplace or notifications.
-- No physical deletion. Account closure, abuse takedown, legal erasure and retention have no selected owner yet ([product note](../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles)).
+- Lawful erasure, account closure, abuse takedown, security withdrawal and retention are unresolved platform obligations with no selected owner ([product note](../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles)). They are neither prohibited nor authorized here; nothing deletes profile content today.
 
-## What it holds
+## How it is built
 
-- Eight tables in [`db/tables.ts`](src/db/tables.ts): profile root, revision, member, receipt, skill version, skill blob, revision-skill link and built-in release. There is no head column.
-- Who may do what is decided in [`sharing.ts`](src/sharing.ts). New selection requires the `OWNER` role, not just membership.
-- Built-in profiles are published from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
-- Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)).
+- **Tables.** Eight tables in [`db/tables.ts`](src/db/tables.ts): profile root, revision, member, receipt, skill version, skill blob, revision-skill link and built-in release. Foreign keys restrict deletes, and the runtime role cannot update or delete revisions, revision-skill links or releases.
+- **Concurrency.** Every mutation of an existing profile locks the root row `FOR UPDATE`, then authorizes, then checks its receipt, then writes ([`profiles/mutation.ts`](src/profiles/mutation.ts)). Single-profile reads, new selection and copy sources lock it `FOR SHARE`. There is no head column: the head is the highest revision number, read under the lock.
+- **Receipts.** Create and copy receipts are keyed by actor, action and key; others also by profile. A new custom root's id is a UUID v5 over actor, action, key and request digest; a built-in root's id is a UUID v5 over its key.
+- **Pages.** Lists use an opaque keyset cursor over `(created_at, id)`. `listProfiles` and `listSelectableProfiles` read candidates, lock their roots `FOR SHARE`, then read the page again.
+- **Rules.** Who may do what is decided in [`sharing.ts`](src/sharing.ts). New selection requires the `OWNER` role, not just membership.
+- **Built-ins** are published from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
+- **Skills.** Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)); version numbering per name is serialized by an advisory lock.
 
 ## Public entrypoints and consumers
 
@@ -119,12 +153,14 @@ Inspected at `main` `19de59dea` (2026-12-09).
 - **Public visibility has no mutation.** `is_public` is read by [`sharing.ts`](src/sharing.ts) and [`profiles/reads.ts`](src/profiles/reads.ts) but nothing sets it; tests set it directly.
 - **History stops at 50.** [`listProfileHistory`](src/profiles/reads.ts) returns the newest page with no cursor; older revisions are reachable only by exact id.
 - **Archived profiles cannot be found.** `listProfiles` excludes archived roots and there is no owner list of archived profiles; `getProfile` by id still works for owners.
-- **Presentation is unbounded.** `presentation` is `z.record(z.string(), z.string())` in [`profiles/schemas.ts`](src/profiles/schemas.ts) with no database check.
-- **Member targets are unverified.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`; the requirement is a verified account. No route exists yet to do it at the boundary.
+- **Presentation is unbounded.** `presentation` is `z.record(z.string(), z.string())` in [`profiles/schemas.ts`](src/profiles/schemas.ts) with no database check. Every current writer stores `{}`.
+- **NUL is not refused in custom content.** `profileContentSchema` rejects lone surrogates but not NUL in name, description, body or presentation, so PostgreSQL throws instead of the package refusing. Creative defaults and built-in manifests do refuse NUL.
+- **Lists lock only first-read candidates.** `listProfiles` and `listSelectableProfiles` lock the roots found by their first read, then read again. A profile that became eligible between the two reads is returned without its root locked, so the wait for an in-flight revocation applies to only some rows.
+- **Member targets are unverified.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. Verification belongs to the verified-account boundary that will call it; no such route exists yet.
 - **No built-in archive command.** `setBuiltinAvailability` exists but `storyteller-publish` does not call it, and its `operator` argument is not recorded.
 - **No management routes or screens.** No API route or web screen reaches the custom profile lifecycle.
 - **Portrait not built.**
-- **Publisher residuals** from [W6-02](../../../work/changes/archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07): `publishBuiltinProfile` turns every failure into `unknown` and drops the cause; the CLI's unknown resolution has no committed test; the UTF-8 decoder strips a leading BOM; publication builds content with `normalizeContent`, not `profileContentSchema`; a save that omits `creativeDefaults` clears them.
+- **Publisher residuals** from [W6-02](../../../work/changes/archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07): `publishBuiltinProfile` turns every failure of the profile transaction into `unknown` and drops the cause, including deterministic ones such as a body of only spaces that the database check refuses (the publisher does not check that the body is nonblank); the CLI's unknown resolution has no committed test; the UTF-8 decoder strips a leading BOM, so the stored body and its digest can differ from the manifest's bytes; publication builds content with `normalizeContent`, not `profileContentSchema`.
 - **Evidence scope.** Native STO-Q1/Q2 cases passed at WVW-03 source scope (12/12, joined `abe70cee8`) and W6-02 G01/G02 passed; both are historical source-scope evidence, not a proof of current source. W6-02 G03 group acceptance is NOT RUN.
 
 ## Build and test

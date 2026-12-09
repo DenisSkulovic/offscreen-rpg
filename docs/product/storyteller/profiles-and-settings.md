@@ -26,14 +26,14 @@ A profile is a reusable creative resource that exists independently of any story
 | --- | --- |
 | Browse | Built-ins, my profiles, profiles shared with me and public profiles. Private profiles, and counts of them, are never revealed to someone who cannot read them. |
 | Create | A new private profile. Its creator is the first owner and the content is its first revision. |
-| Edit | A save is made against the revision the editor is looking at. If someone else saved in between, the save is refused and the editor reloads and retries; there is no last-writer-wins. Every accepted save is a new revision; saving unchanged content creates none. |
+| Edit | A save submits the complete intended profile, made against the revision the editor is looking at. If someone else saved in between, the save is refused and the editor reloads and retries; there is no last-writer-wins. Every accepted save is a new revision; saving unchanged content creates none. |
 | History and restore | Named collaborators can read every retained revision. Restoring an old revision appends it as a new revision; history is never rewritten. |
 | Collaborate | Owners name other accounts as owner, editor or reader, change their roles or remove them. There may be several equal owners, but the last owner cannot leave or be demoted. Role changes are not revisions. |
 | Make public | An owner turns on live read-only public access while looking at the current revision. If an unseen newer revision was saved meanwhile, the change is refused, so a concurrent edit is never published by accident. Public readers see only the current revision, never history, and can never edit. Later saves become visible immediately. Turning public access off stops new public reads and copies and changes no revision. |
-| Copy | Anyone who can read an active profile can copy a revision they can see (a public-only reader: the current revision) into a new private profile they own. The copy has no link to its original: later edits, unsharing, archive or removal of the original never affect it. Retrying the same copy request returns the same copy, even if the original became unavailable meanwhile. |
+| Copy | Anyone who can read an active profile can copy a revision they can see (a public-only reader: the current revision) into a new private profile they own. The copy has no link to its original: later edits, unsharing, archive or removal of the original never affect it. Retrying the same copy request returns the same copy, even if the original became unavailable meanwhile, as long as the player still has access to the copy. |
 | Select for a story | A player directly selects an active built-in, or an active custom profile they own or co-own. To use anyone else's profile, they copy it first. The story pins the exact revision. |
 | Archive | An owner (a maintainer, for a built-in) archives a profile reversibly. An archived profile leaves lists, public reads, copying, editing and new selection. Owners can still find and restore it, with its revisions, collaborators and public setting intact. |
-| Built-in update | Maintainers publish a reviewed release. It becomes a new revision of the same built-in, not a copy per story. |
+| Built-in update | Maintainers publish a reviewed release. Changed content becomes a new revision of the same built-in, never a copy per story; a release with unchanged content adds no revision. |
 
 **Sharing discloses history.** Naming any collaborator gives that account every retained revision; naming an owner also gives full administration. The interface says so before sharing. To share only the current content, copy the profile and share the copy. Removing a collaborator ends their current access; it does not recall copies they made or a story's pinned revision.
 
@@ -45,7 +45,7 @@ A profile is a reusable creative resource that exists independently of any story
 
 **Not part of this product:** ratings or a marketplace, notifications, realtime co-editing and remote image links.
 
-> **Needs clarification.** Account closure, abuse reports and takedown, legal erasure and retention of profiles, copies, collaborators and portraits have no selected owner yet. Profiles are kept until that is decided; do not assume deletion or erasure behavior.
+> **Needs clarification.** Editing, archive, sharing and copying never rewrite or delete history. Account closure, abuse reports and takedown, legal erasure and retention of profiles, copies, collaborators and portraits are unresolved platform obligations with no selected owner. Until they are decided nothing deletes profiles; this neither rules such obligations out nor authorizes deletion.
 
 ## Settings with distinct meanings
 
