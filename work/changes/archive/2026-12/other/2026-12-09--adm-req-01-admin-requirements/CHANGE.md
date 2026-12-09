@@ -1,6 +1,6 @@
 # ADM-REQ-01 | Admin requirements consolidation
 
-**State:** Done (2026-12-09). First pass `32e774fe9`; review 01 REVISE; owner lane-policy decision; corrected candidate `51c829b41`; focused independent confirmation **ACCEPTED** `51c829b41d9dda880b23bde3c5d007a19ac72fc0` (observed main `373a7b5cf`) subject to two mechanical closure corrections, applied at closure. Squash-joined to `main` ([archive ledger](../../README.md)). The High lane-binding and Medium ambiguous-lane items pass to ADM-02.
+**State:** Done (2026-12-09). First pass `32e774fe9`; review 01 REVISE; owner lane-policy decision; corrected candidate `51c829b41`; focused independent confirmation **ACCEPTED** `51c829b41d9dda880b23bde3c5d007a19ac72fc0` (observed main `373a7b5cf`) subject to two mechanical closure corrections, applied at closure. Squash-joined to `main` at `dbd8b3ba5` ([archive ledger](../../README.md)). The High lane-binding and Medium ambiguous-lane items pass to ADM-02.
 **Kind:** documentation.
 **Approval and owner:** owner-authorized fast requirements pass under AEH-D02/D03 (2026-12-09); ChatGPT holds review authority. This Change promotes owner-accepted ADM-D01 E1/A meaning and the owner's 2026-12-09 lane-policy decision into their homes, and corrects stale Admin-specific statements. It ratifies nothing further.
 **Integration:** `main`, from `19de59dea`, refreshed by merges to `53090524f` (includes the landed USG-REQ-01). Branch `change/adm-req-01-admin-requirements`.
