@@ -155,7 +155,10 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
   const halt = (code: StreamGuardReason): StreamGuardError => {
     stopReason ??= code;
     const error = new StreamGuardError(stopReason);
-    void cancelSource(error)?.catch(() => undefined);
+    const cancel = cancelSource(error);
+    if (cancel !== undefined) {
+      void cancel.catch(() => undefined);
+    }
     return error;
   };
 

@@ -6,9 +6,7 @@ Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md); recheck source 
 
 May write `packages/foundation/observability/src/agent-tracing.ts`, `test/unit/agent-tracing.test.mjs`, `README.md`.
 
-**Built** (`d7421f687`, branch): `AgentSpanRecord`, `record()`, the new keys and their value lists, `llm.token_count.*` replacing the old token keys, bad optional values omitted.
-
-Remaining:
+**Built** (`d7421f687`, `15e6a8c90`). The core: `AgentSpanRecord`, `record()`, the new keys and their value lists, `llm.token_count.*` replacing the old token keys, bad optional values omitted. And:
 
 1. Option `modelNames?: readonly string[]`, passed into the admission processor itself and into `isAdmittedSpan`. `llm.model_name` is admitted only when it is one of them and at most 256 bytes. Record field `modelName`.
 2. Cross-field admission: `session.id` and `offscreen.attempt_id` are both present and equal, or both absent; `llm.model_name`, `llm.token_count.*`, `offscreen.transport`, `offscreen.dispatch`, `offscreen.settlement`, `offscreen.cost_usd` and `offscreen.coverage` only on `story.generate`; `offscreen.cost_usd` only with `offscreen.settlement=compatible`. `record` omits what would break a rule; admission drops a raw span that does.
@@ -20,6 +18,8 @@ Test: `pnpm --filter @offscreen/observability build && pnpm --filter @offscreen/
 Stop: the tracer API differs from [SOURCE-MAP](SOURCE-MAP.md#tracer-api).
 
 ## T02 | Story Play says what each Activity did
+
+**Built** (`05f95aff7`).
 
 May write `packages/domain/story-play/src/activities/{trace.ts (new),create-activities.ts,types.ts,index.ts}`, `src/writing/steps/{generate-step.ts,step-facts.ts (new)}`, `test/unit/execution-activities.test.ts`, `README.md`, and a comment at the manifest list in `test/unit/writer.test.ts` pointing to T01's tool list. Read the Activity wrapper, `generateStep`, `binding.ts::settlementObservationKind`, CHANGE "Spans" and "What a generation span claims".
 
@@ -38,6 +38,8 @@ Stop: permit, reservation, settlement, retry or an Activity's return would have 
 
 ## T03 | Worker connects the two
 
+**Built** (`30951b290`).
+
 May write `apps/worker/src/config/env.schema.ts`, `src/roles/story-play.ts`, `src/host.ts`, `test/` (new `agent-tracing-lifecycle.test.mjs`, `start.test.mjs`, `host.test.mjs`), `README.md`. Not `main.ts` or `transports/temporal.ts`.
 
 1. Schema: optional `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`, plain strings, no rule that can refuse startup.
@@ -51,11 +53,13 @@ Stop: shutdown could block draining or settlement, or `main.ts` would have to ch
 
 ## T04 | Launcher supplies the endpoint and key
 
+**Built** (`f3723b7f5`).
+
 May write `infra/development/config.mjs`, `config.test.mjs`, `launcher.test.mjs`, `scripts/dev-actions.sh`, `scripts/dev.sh` only if it lists actions, `docs/runbooks/development-observability.md`, `infra/development/README.md`. Read `observability_capture`, `observability_projection`, `observability_export`, `phoenix_state`, `run_worker`, the `observability-client` action. Frozen interface: `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`.
 
-1. `.env.phoenix.ingest` (already ignored by `.env.*`): written by the operator, mode 0600, exactly one key `PHOENIX_API_KEY`, 1–512 printable ASCII characters without spaces. `config.mjs emit agentTracing` reads it with `readPrivateNamed` and emits only `AGENT_TRACING_API_KEY`. The `worker` role does not carry it.
+1. `.env.phoenix.ingest` (already ignored by `.env.*`): written by the operator, mode 0600, exactly one key `PHOENIX_API_KEY`, 1–512 printable ASCII characters without spaces. Only the `agentTracingClient` projection reads it, with `readPrivateNamed`. The `worker` role does not carry it.
 2. Split `phoenix_state` so the inspection can run on roles already loaded; its output is unchanged.
-3. Private action `agent-tracing-client`: load the Phoenix roles **once**, require an owned pair with both members `running`, load `agentTracing`, print exactly `AGENT_TRACING_ENDPOINT=http://127.0.0.1:$PHOENIX_PORT/v1/traces`, `AGENT_TRACING_API_KEY=…`, `OFFSCREEN_CONFIG_OK`, NUL-framed. The port that was checked is the port that is emitted.
+3. Private action `agent-tracing-client`: load the Phoenix roles **once**, require an owned pair with both members `running`, emit `agentTracingClient` with that already loaded port, which prints exactly `AGENT_TRACING_ENDPOINT=http://127.0.0.1:$PHOENIX_PORT/v1/traces`, `AGENT_TRACING_API_KEY=…`, `OFFSCREEN_CONFIG_OK`, NUL-framed. The port that was checked is the port that is emitted, and neither side reads it again.
 4. `agent_tracing_projection`, shaped like `observability_projection`: nothing when the key file is absent (a dangling link counts as present); otherwise one clean child through `dev.sh`, one private scratch file capped at 16 KiB, one overall 9 s limit with kill-after, exact three records and byte equality, endpoint and key checked against their grammar once, scratch removed on every path. Failure prints one fixed line, `dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it`, and continues.
 5. `run_worker` calls it before `load_role worker`, so Docker never sees the Worker's secrets, and exports the two captured values only next to `observability_export`, immediately before `exec`. Nothing is read again.
 
@@ -65,6 +69,8 @@ Runbook: `phoenix up`; sign in as `admin@localhost` with the initial password; s
 Stop: `phoenix_state`'s printed answer would have to change.
 
 ## T05 | Synthetic connected tree
+
+**Built** (`a179f5679`).
 
 Independent of T01–T04. A test, never part of application startup. May write `packages/domain/story-play/test/integration/durable/{traced-tree.integration.ts,run-traced-tree.sh}` (new), `packages/domain/story-play/package.json` (dev dependencies, one script), `pnpm-lock.yaml`. Read `durable/setup.ts`, the first case of `attempt.integration.ts`, [SOURCE-MAP](SOURCE-MAP.md#t05-bindings).
 

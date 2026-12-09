@@ -1,0 +1,430 @@
+{
+  "variant": "recommended",
+  "metricShapes": [
+    {
+      "scope": "@opentelemetry/instrumentation-pg",
+      "version": "0.76.0",
+      "name": "db.client.operation.duration",
+      "unit": "s",
+      "type": 0,
+      "boundaries": [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10]
+    }
+  ],
+  "attributeKeys": ["db.system.name", "error.type"],
+  "errorTypes": ["23505", "57014", "57P01"],
+  "canariesInMetrics": [],
+  "portInMetrics": false,
+  "otherMetrics": ["offscreen.db.pool db.client.connection.count"],
+  "spanScopes": {
+    "offscreen.api.operations": 1,
+    "offscreen.http": 1
+  },
+  "canariesInSpans": [],
+  "cases": [
+    {
+      "case": "direct client connect",
+      "outcome": "ok",
+      "wallSeconds": 0.0182,
+      "observed": []
+    },
+    {
+      "case": "direct promise query ok",
+      "outcome": "ok",
+      "wallSeconds": 0.0029,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0024
+        }
+      ]
+    },
+    {
+      "case": "direct promise query unique violation",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.0023,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0021
+        }
+      ]
+    },
+    {
+      "case": "direct callback query unique violation",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.0013,
+      "observed": [
+        {
+          "attributes": {
+            "error.type": "23505",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.001
+        }
+      ]
+    },
+    {
+      "case": "pooled query ok",
+      "outcome": "ok",
+      "wallSeconds": 0.0106,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0014
+        }
+      ]
+    },
+    {
+      "case": "pooled query unique violation",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.0021,
+      "observed": [
+        {
+          "attributes": {
+            "error.type": "23505",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0012
+        }
+      ]
+    },
+    {
+      "case": "prepared statement name",
+      "outcome": "ok",
+      "wallSeconds": 0.0072,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0008
+        }
+      ]
+    },
+    {
+      "case": "leading comment and newline",
+      "outcome": "ok",
+      "wallSeconds": 0.001,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0007
+        }
+      ]
+    },
+    {
+      "case": "drizzle query ok",
+      "outcome": "ok",
+      "wallSeconds": 0.0022,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.001
+        }
+      ]
+    },
+    {
+      "case": "drizzle query unique violation",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.0017,
+      "observed": [
+        {
+          "attributes": {
+            "error.type": "23505",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0011
+        }
+      ]
+    },
+    {
+      "case": "transaction commit (begin, insert, commit)",
+      "outcome": "ok",
+      "wallSeconds": 0.0115,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 3,
+          "seconds": 0.0055
+        }
+      ]
+    },
+    {
+      "case": "transaction constraint violation (begin, insert, rollback)",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.0021,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 3,
+          "seconds": 0.0014
+        }
+      ]
+    },
+    {
+      "case": "transaction thrown by application (begin, rollback)",
+      "outcome": "error",
+      "errorCode": "(no code: application)",
+      "wallSeconds": 0.0017,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 2,
+          "seconds": 0.0011
+        }
+      ]
+    },
+    {
+      "case": "deferred constraint fails at commit",
+      "outcome": "error",
+      "errorCode": "23503",
+      "wallSeconds": 0.0036,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 3,
+          "seconds": 0.0027
+        }
+      ]
+    },
+    {
+      "case": "statement timeout, pooled",
+      "outcome": "error",
+      "errorCode": "57014",
+      "wallSeconds": 0.0559,
+      "observed": [
+        {
+          "attributes": {
+            "error.type": "57014",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.051
+        }
+      ]
+    },
+    {
+      "case": "statement timeout, in transaction (begin, set, sleep, rollback)",
+      "outcome": "error",
+      "errorCode": "57014",
+      "wallSeconds": 0.0528,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 4,
+          "seconds": 0.0521
+        }
+      ]
+    },
+    {
+      "case": "client query_timeout, pooled",
+      "outcome": "error",
+      "errorCode": "(no code: Query read timeout)",
+      "wallSeconds": 0.051,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0505
+        }
+      ]
+    },
+    {
+      "case": "server terminates the connection, pooled",
+      "outcome": "error",
+      "errorCode": "57P01",
+      "wallSeconds": 0.0055,
+      "observed": [
+        {
+          "attributes": {
+            "error.type": "57P01",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0007
+        }
+      ]
+    },
+    {
+      "case": "server terminates the connection, direct promise",
+      "outcome": "error",
+      "errorCode": "57P01",
+      "wallSeconds": 0.0069,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0015
+        }
+      ]
+    },
+    {
+      "case": "connection refused, pooled",
+      "outcome": "error",
+      "errorCode": "ECONNREFUSED",
+      "wallSeconds": 0.0009,
+      "observed": []
+    },
+    {
+      "case": "wrong password, pooled",
+      "outcome": "error",
+      "errorCode": "28P01",
+      "wallSeconds": 0.0057,
+      "observed": []
+    },
+    {
+      "case": "pool acquisition timeout",
+      "outcome": "error",
+      "errorCode": "(no code: timeout exceeded when trying to connect)",
+      "wallSeconds": 0.1062,
+      "observed": []
+    },
+    {
+      "case": "wait for a pool connection is outside the duration",
+      "outcome": "ok",
+      "wallSeconds": 0.3079,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0011
+        }
+      ]
+    },
+    {
+      "case": "wait behind another query on one client is inside the duration",
+      "outcome": "ok",
+      "wallSeconds": 0.2022,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 2,
+          "seconds": 0.4036
+        }
+      ]
+    },
+    {
+      "case": "two pools at once",
+      "outcome": "ok",
+      "wallSeconds": 0.0086,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 2,
+          "seconds": 0.0013
+        }
+      ]
+    },
+    {
+      "case": "queries inside request and operation spans",
+      "outcome": "ok",
+      "wallSeconds": 0.0132,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 6,
+          "seconds": 0.0035
+        }
+      ]
+    },
+    {
+      "case": "query outside any request, on a connection opened inside one",
+      "outcome": "ok",
+      "wallSeconds": 0.0013,
+      "observed": [
+        {
+          "attributes": {
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0008
+        }
+      ]
+    }
+  ],
+  "correlation": [
+    {
+      "at": "after first pooled query, new connection",
+      "logged": "725b080f93feda70a2c8c686e4066daa/ac1e2842d9d7c3f6",
+      "expected": "725b080f93feda70a2c8c686e4066daa/ac1e2842d9d7c3f6",
+      "activeSpan": "725b080f93feda70a2c8c686e4066daa/ac1e2842d9d7c3f6"
+    },
+    {
+      "at": "after drizzle query in operation",
+      "logged": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483",
+      "expected": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483",
+      "activeSpan": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483"
+    },
+    {
+      "at": "inside pooled query callback",
+      "logged": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483",
+      "expected": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483",
+      "activeSpan": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483"
+    },
+    {
+      "at": "inside transaction",
+      "logged": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483",
+      "expected": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483",
+      "activeSpan": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483"
+    },
+    {
+      "at": "after pool.connect",
+      "logged": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483",
+      "expected": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483",
+      "activeSpan": "725b080f93feda70a2c8c686e4066daa/0a8d9498af5f9483"
+    },
+    {
+      "at": "outside a request",
+      "logged": null,
+      "expected": null,
+      "activeSpan": null
+    }
+  ],
+  "warnings": []
+}

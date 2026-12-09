@@ -1,6 +1,6 @@
 # W6-10 | Developer story workbench, designation and dev progress stream
 
-**State: commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07).** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10-workbench`. Dispatch only under the group commission; no deployment or integration into main is authorized.
+**State: COMMISSIONED, nonfinal metadata checkpoint joined with DWB-E3-01 at `463fadfbf` (2026-12-09); T03a/T03b admission-pinned configuration and committed-publication metadata released under the existing commission, not built or qualified. Exact detail, expense, preview and full qualification remain open.** Releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07) and [TASKS](TASKS.md). [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10-workbench`. Dispatch only under the group commission; no deployment or integration into main is authorized.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 - **Owner direction:** OD-W6-3 option A, a non-production-only designation.
@@ -41,10 +41,9 @@
 
 - **Owned:**
   - `packages/domain/story-play/src/inspection/**` (`./inspection` export);
-  - `src/progress/{dev-stream,preview-publisher}.ts`;
   - `apps/api/src/modules/dev-stories/**`;
   - `packages/web/story-workbench/**` (`@offscreen/story-workbench-web`);
-  - `apps/web/app/(authenticated)/dev/stories/[storyId]/page.tsx`;
+  - the existing E3 development-only route `apps/web/app/(authenticated)/dev/stories/[storyId]/page.dev.tsx` and its shared inspection components, only where the remaining evidence views require changes;
   - one migration.
 - **Migration:**
   - `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at NULL)`, with CHECKs `user_id = granted_by` and creator equality enforced at insert;
@@ -88,7 +87,7 @@ The reasons:
 
 ## Design-level acceptance left open
 
-- The browser run on the real provider-free story path (DWB §10) is W6-11.
+- W6-11 owns DWB §10 browser proof; the E3 metadata portion passed (13 workbench, 15 ordinary; held and blocked cases excluded). The remaining full-content and preview cases and joint aggregate proof are still owed.
 - Measured physical bytes by content class before any retention limit (DWB §6).
 - Redis ACL isolation proof (LWP §14).
 - Production body capture before external onboarding waits on the player-data-lifecycle gate (security canon).

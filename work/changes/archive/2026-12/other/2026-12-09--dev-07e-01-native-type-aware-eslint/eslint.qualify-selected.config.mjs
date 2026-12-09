@@ -1,11 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import base from '../../../../../eslint.config.mjs';
+import base from '../../../../../../eslint.config.mjs';
 
 /** Repository root for native TypeScript projectService (disposable qualification only). */
 export const tsconfigRootDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../../',
+  '../../../../../../',
 );
 
 /** Five candidate type-aware rules on top of the maintained standard config. */

@@ -342,6 +342,43 @@ test('a close while a queued frame is being authorized withholds it', async () =
   assert.equal((await waiting).done, true);
 });
 
+test('a synchronous unsubscribe exception does not block remaining cleanup', async () => {
+  const h = harness();
+  let hintUnsub = false;
+  let previewUnsub = false;
+  h.deps.subscriber = {
+    async subscribe(channel, listener) {
+      h.state.channels.set(channel, listener);
+      return (): Promise<void> => {
+        hintUnsub = true;
+        h.state.channels.delete(channel);
+        throw new Error('hint unsubscribe sync');
+      };
+    },
+  };
+  h.deps.previewSubscriber = {
+    async subscribe(channel, listener) {
+      h.state.channels.set(channel, listener);
+      return async () => {
+        previewUnsub = true;
+        h.state.channels.delete(channel);
+      };
+    },
+  };
+  const stream = await open(h);
+  await take(stream, 5);
+  const waiting = stream.next();
+  assert.doesNotThrow(() => stream.close());
+  assert.equal(hintUnsub, true);
+  assert.equal(previewUnsub, true);
+  assert.equal(h.state.channels.size, 0);
+  assert.equal((await waiting).done, true);
+  const releaseFirst = h.deps.limits.acquire(USER, STORY);
+  const releaseSecond = h.deps.limits.acquire(USER, STORY);
+  releaseFirst();
+  releaseSecond();
+});
+
 test('the idle heartbeat re-authorizes and ends a revoked stream', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const h = harness();

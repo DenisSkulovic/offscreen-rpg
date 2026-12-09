@@ -52,13 +52,91 @@ W6-10 retains its actual exact content/revision/diff, per-read audit, replay aud
 
 ## Built-result review (2026-12-09)
 
-Reviewed candidate `435a93e10be0fa1abecd6f297a0a9641c7b90b63`. Recorded from the owner's relay of the verdict; no separate reviewer document was supplied.
+Reviewed candidate `435a93e10be0fa1abecd6f297a0a9641c7b90b63`. The original pass 01 receipt is preserved below; pass 02 confirmed H01 resolved, and the Change is DONE. The original receipt is historical evidence, not current dispatch instructions.
 
 > DWB-E3-01 built-result review: CORRECTION REQUIRED, one High, zero Critical. No architectural changes.
 
 **H01 (High), corrected in `bdee767ee`:** healthy typed heartbeats must trigger the existing authorized query reconciliation. `use-dev-events.ts` now rereads on a heartbeat; a same-ordinal, lost-hint regression test covers it. Selected attempt, single stream, cadence, authorization and preview holds are unchanged.
 
-The pass 01 review document itself was announced twice as supplied and never arrived, so only the relayed verdict is recorded here, and the text of its two Medium findings is unknown to this record.
+### Original pass 01 receipt (verbatim archival text)
+
+Recovered from the reviewer's original Markdown artifact, SHA-256 `7918d93f9c590876ab753e7232c1c11cb79a52880869a0cbb2245186d809936d`. The fenced text preserves the historical receipt without modifying its contents or changing this proof record's current standing.
+
+~~~~markdown
+# DWB-E3-01 | Built-result review, pass 01
+
+**Disposition: CORRECTION REQUIRED for the assembled Workbench; ACCEPTANCE PENDING.** Critical 0; High 1; Medium 2. No architectural reconsideration. The native isolation mechanisms and core source placement are supported. One narrow live-reconciliation correction and the recorded integration seam are required. The actual release, browser and SQL proofs remain mandatory, not waived by source review.
+
+## Identity and evidence
+
+- Repository: `DenisSkulovic/offscreen-rpg`; date 2026-12-09; read-only built-result reviewer, not implementation author (previously the planner).
+- E3 candidate `435a93e10be0fa1abecd6f297a0a9641c7b90b63`, branch `change/dwb-e3-01-embedded-workbench`; actual Change-only comparison `55a3a3fe9...435a93e10` (50 files). Integration target `implementation/story-workbench` at `172e64e4e3fe8d715a8dbf829f469c2bfd56ebc9`.
+- Direct companion boundaries reviewed at `change/w6-10-workbench` `5c6d6022d0982406531339ae1f168344e7843fa4` and `change/w6-11-joint-qualification` `8467ff4c056000bc3c538e1d711b0bf1f5f08661`. Published refs verified. Companion review covers the transport and harness seams, not a final review of all Wave VI scope.
+- Main observed `49d6712acf92aa28d71a35cb1b573f170102ab05`, ahead of the candidate's main baseline. Inspected the comparison and actual GAME-OBS-06B request-logging change; preserve it during refresh. Current root AGENTS blob `ff9948b315ebd5c078f44dc18ec49c86528b196a` matches the reviewed candidate.
+- Read AGENTS, ChatGPT adapter, review policy, diff-review skill, architecture boundaries, code-quality and web conventions, applicable verification and API/network knowledge, accepted E3/T02–T05 and LWP reconciliation, packet and proof. Inspected actual Web host, launch frame, shell/layout/session, query/preview/timeline, native resizable wrapper and relevant tests; API entry/module, compiler roots, Dockerfile, launcher and role projection, release preflight tests; companion durable stream, controller, transport tests, browser stack/profile, fixture and spec paths. Diff file statistics measured independently from GitHub comparison, not a local execution of repo:footprint.
+- Owner/coordinator reports P01–P03 source checks passing, including 404 tests across six groups, flagged Web release scan and API release compiler scan; baseline infra lint/format differences unchanged. These are reported evidence, not independently executed. No local worktree, dirty files, installed dependency or built artifact was accessible. Browser, native SQL, actual image and integrated candidate qualification not independently run. Current review is of published source, not a whole-repository audit or operational acceptance.
+
+## H01 | High | A healthy SSE connection can leave the inspector stale indefinitely
+
+Candidate `packages/web/story-workbench/src/live/use-dev-events.ts:99,116,126–156` (`reread`, `recover`, `receive`) excludes heartbeat from query invalidation. `components/inspection-session.tsx:94–119` disables fallback polling while the connection is `live`. Companion `packages/domain/story-play/src/inspection/live/stream.ts:266–272,336–351` authorizes on heartbeat and sets dirty, but later replay only sends `changed` when an actual hint was received. `inspection/events.ts:51,70` reads only rows whose ordinal exceeds the replay cursor. The manifest's existing revision includes latest ordinals and attempt-level status, not every in-place step/effect status transition. The existing hint publisher in `progress/hints.ts` catches publish failure without failing the writer.
+
+Concrete scenario: the browser has loaded a reserved/dispatched step or invoked effect. Its terminal status or receipt is committed to that same ordinal, but the best-effort Redis hint is lost. No further row is appended and the connection continues to send valid heartbeats. The authorized server replay finds no later ordinal and sends no changed frame; the browser treats the connection as healthy, ignores heartbeat for reconciliation, and never polls. A stale execution row (or manifest transition without new rows) survives indefinitely until another unrelated event or manual remount. This contradicts the selected LWP 15-second reconcile fallback and E3 truthful, bounded current-state view. It is not a new authorization or financial mutation path.
+
+**Required minimal correction, E3 T02:** use the existing typed, authorized heartbeat as a bounded reconciliation signal for the visible Workbench. In `useDevEvents.receive`, let the heartbeat reach the existing `reread()` path instead of excluding it (preserve snapshot preview clearing and all preview-specific branches). Reuse TanStack active-query invalidation with `cancelRefetch:false`; preserve the selected attempt, no new stream, timer, wire schema, revision service, or speculative abstraction. Keep the existing 15-second server cadence and only read the selected manifest/loaded pages while a panel is visible; no automatic extra pagination or detail fetching. If a heartbeat overlaps an in-flight authorized read, the next heartbeat must still reconcile. No body/preview permission changes. This is a bounded local dev correction; measure unnecessary read/audit amplification rather than introduce a new protocol.
+
+**Focused regression:** extend existing `embedded-workbench.test.tsx` fake EventSource/MSW coverage. After `ready`, load a row and wait for initial reads to settle; change the served same-ordinal row (and separately exercise a manifest status transition if convenient) with unchanged manifest revision, no `changed`, no timeline or disconnect. Deliver a typed heartbeat; assert fresh authorized row read, new row/status visible, connection still live, one source, unchanged selected attempt and no player mutation. Include existing healthy idle/silence and 404-clearing assertions. Run `pnpm --filter @offscreen/story-workbench-web test` and typecheck. W6-10 controller already emits heartbeat with last timeline cursor; keep its actual integration test. Do not repair by increasing polling frequency or disabling watchdog. Native browser healthy-idle test remains N03. Focused confirmation only of H01 and integration correction, not another full review.
+
+## Known integration correction (not a second architectural defect)
+
+W6-10's new `apps/api/test/dev-stories.test.mjs` test `a heartbeat is a typed frame that repeats the last timeline id` was authored against `withApp`; E3 deliberately changes `withApp` to the ordinary no-inspection app and introduces `withLocalApp`. On coordinated assembly use `withLocalApp` for this new positive test. Preserve the ordinary negative test with `withApp`. Coordinator reports 12/12 focused cases passing after one-word scratch-merge repair; not independently run. Correct on the branch that owns the joined seam; no duplicated fixture or changed production registration. Refresh main and preserve GAME-OBS-06B. Re-run affected API/transport checks on the assembled SHA, including request-logging tests, not only the two source branches in isolation.
+
+## Nonblocking findings
+
+- **M01 | Dependency graph coverage.** `@story-host` is the deliberate app-local TS alias with a phase-specific relative Turbopack replacement. The receipt reports two new dependency-cruiser unresolvable-alias warnings. Actual host adapters are thin and lawful; no new cycle or cross-package bypass identified. DEV/dependency tooling owner should make the checker resolve the ordinary alias and inspect the explicitly selected dev adapter through its normal source scan, with the existing checker configuration, not suppress unresolved imports globally. Record the known warning in Web README if not corrected cheaply in scope. This is tool-coverage debt, not a reason to reopen the alias design or block otherwise safe construction.
+- **M02 | Idle audit/read volume.** W6-10 `preparePage` writes an audit even for empty replay pages; 15-second idle replay implies four page audits/minute/stream, or 240/hour and 5,760/24h for a continuously open inspector, before HTTP reads. The correction H01 adds the existing authorized GET reconciliation cadence. This follows the assigned audit granularity and is restricted to local development; no reason to remove audit in this Change. Record the observed rate and bounded loaded-page behavior with W6-10 native proof. Story Play/Workbench README owns any later measured optimization; retain existing audit-before-disclosure and do not silently reduce granularity.
+
+The reported npm registry lookup remains a hypothesis, not a witnessed test failure. W6-11 must first reproduce actual failure with the unchanged guard, inspect the pinned Next implementation for a supported offline setting, and use that if available. Do not allow egress, waive the guard or silently redefine a failing run as PASS. An unavoidable native attempted lookup may be returned as exact evidence for a narrowly authorized proof-policy decision; not approved here. Existing infra lint/format debt and port-allocation intermittency should be preserved/recorded rather than expanded into a separate cleanup campaign. The current CHANGE.md publication statement is stale; reconcile at the next actual commit.
+
+## Review of built-result obligations
+
+| Dimension | Source judgment / remaining evidence |
+| --- | --- |
+| Replacement | Old standalone layout replaced by shared `WorkbenchShell`, with deep link retained under `page.dev.tsx`. Static `DevStoriesModule` dependency removed from `app.module.ts`; local-only registration and entrypoint are explicit. No competing gameplay implementation. Production evidence/domain contracts remain intentionally present. No unrelated legacy deletion. |
+| Placement | UI primitive in design-system; private query/session/layout in story-workbench; launch frame in stories-web; thin host adapters in Next; explicit Nest registration in API bootstrap; existing launcher and Dockerfile own configuration/packaging. W6-10 owns domain replay; W6-11 owns one browser harness. |
+| Readability / necessity | Native `react-resizable-panels` 4.27.1 wrapper (50 lines), native React state/media subscription, portals to keep shared session separate from stable player center, TanStack query cache, native EventSource, phase alias and native tsc entry roots. No new framework, generic state manager, bespoke resizer, service, table, capture protocol or second harness. `inspection-session.tsx` and `workbench-layout.tsx` add genuine lifecycle/layout responsibilities. Portal/ref and narrow CSS interactions warrant actual browser proof; do not infer correct layout from happy-dom. H01 is the concrete functional defect, not a reason to redesign. `usePanelRef` native re-export supports the focused primitive test; no custom drag layer. |
+| Release isolation | `next.config.ts` selects relative alias and dev page extension only in development with flag `1`; ordinary hosts import no Workbench implementation. API `main.ts` refuses even empty inspector/subscriber settings before dynamic startup import, ordinary composition lacks local callback by default, both local entries supply it after telemetry startup. `tsconfig.release.json` lists actual entry/export roots; Docker replaces full dist with fresh release dist and removes API src/test, build state and Turbo cache. No source contradiction identified in the intended scope. Final standalone/image filesystem and runtime witness still indispensable. |
+| Authority and mutation | Existing AuthN owner fence, owner/story/attempt keys, no-store audited HTTP reads, designation and read authority preserved; no write/control hooks in panels. Closed shell unmounts session, refusal clears panels without replacing authorized center. W6-10 prepares replay and audit in same transaction, publishes queue only after commit, checks fresh session/designation before private queued frame and checks closed after awaited authority. Preview remains separately held and no new projected credential. Source supports implementation, native SQL proof still owed. |
+| Tests | Existing tests address native resize, center retention, close/404 clearing, history, fallback, heartbeat watchdog and refusal preflight. Existing transport mocks prove shape/paths, not actual SQL commit/authorization. H01 live-but-missed-hint regression absent. Native browser tests are written and not run; they cover held/terminal, historic selection, 800px narrow switch and identity/refusal. N03 still needs actual active/failed presentation, 320px and visual scrolling witnesses (reuse existing scripted/fault scenarios where possible), not just waiting for terminal state. No blanket test-count inflation. |
+| Documentation / closure | Four code-adjacent/runbook docs updated in place for entry and flags; update current PROOF with receipt, reconcile stale publication status and known nonblocking findings beside code. Existing design/Change archive procedure after assigned acceptance and locked join; not yet archived/accepted. No new lifecycle gate. |
+
+## Actual footprint
+
+GitHub comparison against `55a3a3fe9`, excludes companion branches. 50 changed files total.
+
+| Area | Added | Removed | Net | Files |
+| --- | ---: | ---: | ---: | ---: |
+| Workbench feature | 686 | 184 | 502 | 8 |
+| API/image | 130 | 33 | 97 | 10 |
+| Web host/stories | 93 | 11 | 82 | 8 |
+| Shared UI | 58 | 1 | 57 | 3 |
+| Launcher/config/ignores | 37 | 2 | 35 | 4 |
+| **Product/config** | **1004** | **231** | **773** | **33** |
+| Tests | 855 | 31 | 824 | 8 |
+| Docs | 28 | 7 | 21 | 4 |
+| Lockfile | 20 | 0 | 20 | 1 |
+| Work records | 39 | 14 | 25 | 4 |
+
+Planned additions +250–500 product/config and +220–450 tests. Actual product/config additions 2.01× upper estimate, tests 1.90× upper estimate; net growth +773 versus +100–450. Largest product growth is Workbench state/layout (141 AgentPanel, 155 InspectionSession, 148 WorkbenchLayout, 167 added/152 removed WorkbenchScreen, 55 added/29 removed live hook). Tests include 382-line existing-style MSW/RTL embedded suite; not a new framework. The original estimate understated necessary shared lifecycle, responsive/resize behavior and fixture witnesses. Source provides an explanation; no demonstrated disproportionate custom framework or arbitrary line-quota failure. Preserve actual counts and rerun repository footprint command at final assembled candidate. Do not collapse private state and owner lifecycle merely to meet an estimate.
+
+## Release and next action
+
+1. Persist this candidate-bound receipt unchanged in the existing E3 PROOF record, update current standing. Correct H01 on E3 branch; coordinate the single known test seam with W6-10. Continue independent already commissioned W6-10 and W6-11 work; sensitive-detail and preview holds remain. Source authorship of other independent work is not blocked by H01.
+2. Publish corrected SHA and focused test result; confirm the affected H01 diff and seam only. Refresh against actual current main using the existing branch/worktree/locked join policy; do not discard concurrent work or force-push. Assemble a disposable candidate containing all three exact changes and main drift. No final join/activation while required Change-level evidence is missing. Do not merge unrelated Wave VI branches wholesale merely to resolve a one-line test seam.
+3. Run outstanding assigned P01–P03 affected checks; N01 actual opt-in/ordinary development routes, unflagged release and standalone runtime with flag; N02 real final API image filesystem and runtime release refusal; N03 ordinary then workbench browser profiles through existing harness, with visual layout and active/failed coverage; W6-10 native SQL replay audit/commit, queued revocation and typed native SSE witness. Reuse shared N03/G03 evidence once. No owner's stack, credentials or paid provider. Mark unexecuted proof NOT RUN.
+4. Return exact assembled SHA, actual pass/fail counts, artifact/readback identities and residual obligations for acceptance. No claim of full inspection contents while W6-10 exact body, revision, usage and preview gates remain. No additional full design, packet or built-result review unless material new contradiction or changed scope warrants it.
+
+Final: one High correction, two nonblocking Medium findings, no Critical finding, no architecture change, required acceptance pending. Read-only source review; no edits to remote repo, no native tests/builds executed here, no join, activation, real data or spend authorized by this receipt.
+~~~~
 
 ### Pass 02, focused confirmation (relayed by the owner, 2026-12-09)
 
@@ -68,7 +146,7 @@ The pass 01 review document itself was announced twice as supplied and never arr
 >
 > The heartbeat correction, focused regression, exact test-only version substitute and assembly-only withLocalApp correction are confirmed. No additional review stage.
 
-The reviewer's two Medium findings stay with their existing owners.
+The two nonblocking pass 01 Medium findings remain owned: M01 (dependency-cruiser `@story-host` alias coverage) by Web/dependency tooling, recorded in `apps/web/README.md`; M02 (idle replay audit and authorized reread volume) by W6-10/Story Play, recorded in its task packet and `packages/domain/story-play/README.md`. Zero dependency-rule errors do not establish that the earlier resolution warnings disappeared. Neither finding reopens E3.
 
 ## Join qualification (2026-12-09)
 
