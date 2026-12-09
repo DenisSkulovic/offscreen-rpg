@@ -1,13 +1,8 @@
 // Public `@offscreen/models/execution` entry: the guarded generation lane, the stream guard and the native mapping helpers.
 export { stepOperation } from './execute-generation.js';
 export type {
-  GenerationClock,
-  GenerationPolicy,
-  LaneAttempt,
-  LaneBinding,
+  AttemptRef,
   LaneCost,
-  LaneDenial,
-  LaneExecutor,
   LaneJson,
   LaneNativeRequest,
   LaneNativeResult,

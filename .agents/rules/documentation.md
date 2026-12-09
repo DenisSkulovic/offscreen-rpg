@@ -4,9 +4,37 @@
 
 ## Documentation is the product bible
 
-Product docs own intended behavior, rights and acceptance. Technical docs translate them into owned contracts: identity, authority, failure and retry, concurrency and cost guarantees. Code, tests and evidence describe realization, not product authority. A green suite with materially stale permanent owners is not successful delivery.
+Product docs own intended behavior, rights and acceptance. Technical docs own system-wide and cross-package guarantees: identity, authority, failure and retry, concurrency and cost. Each package owns its local requirements in its [requirement set](#requirement-sets). Code, tests and evidence describe realization, not authority. A green suite with materially stale permanent owners is not successful delivery.
 
 Promote owner-accepted meaning into its canonical heading, even before code exists, and distinguish the selected future from what is implemented and proven. Unratified ideas stay in the Design. Path placement grants no authority. For a settled defect, cite the accepted contract, repair the code and reconcile realization, maps, STATUS and evidence; do not rewrite unchanged intent to announce a passing test. If implementation contradicts authority, return the exact file, symbol, conflict and negative case to the owner or planner.
+
+## Requirement sets
+
+Requirements are the reference point of engineering here. Code, designs and plans are replaceable; the requirement set says why each of them exists. Every meaningful boundary (the product, a cross-package interaction, a package, a mechanism with its own consumers) has one discoverable requirement set, placed under [where requirements live](../../REPOSITORY-STRUCTURE.md#where-requirements-live). A shared obligation is stated once, by its owner, and linked from its dependents.
+
+A requirement set states what must be true, independently of how the current code achieves it. Use these headings in this order, and leave out any that would be empty:
+
+| Heading           | Holds                                                                                                                                                                        | Example                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Purpose           | What the boundary is for and who consumes it, in one or two sentences                                                                                                        | Execute one authorized model step for the agent turn.                                       |
+| Required behavior | Capabilities, with their preconditions, observable result and failure behavior                                                                                               | A player can submit an available intention and the story continues.                         |
+| Invariants        | Properties that hold in every applicable execution, including failure, retry and concurrency                                                                                 | An uncertain provider expense is never treated as zero.                                     |
+| Bounds            | Quantitative requirements, each labelled **limit** (never exceeded) or **objective** (a measured target such as a percentile), with the workload, conditions and measurement | Limit: refuse a request above the size cap. Objective: p95 under 200 ms at the stated load. |
+| Best effort       | The attempt, its resource bounds, its permitted failure and what it must never obstruct                                                                                      | A streaming preview is attempted; its failure never blocks execution or settlement.         |
+| Not required      | Exclusions, and responsibilities that belong to another owner (linked)                                                                                                       | Operation opening and closure belong to Usage.                                              |
+
+The headings say how strongly something must hold; each statement says what, functional or not. Security is usually an invariant, latency a bound, telemetry best effort.
+
+- **Best effort is a bounded obligation,** not permission to do nothing. It does not justify persistence, retries, recovery or delivery guarantees it does not require.
+- **A non-requirement gets no implementation,** unless another requirement needs the supporting mechanism.
+- **Quantify where it is consequential and feasible.** Do not invent numbers to fill a heading; an unknown bound that matters gets a Needs clarification note. An objective is met by design and measurement, not by enforcement machinery that a limit would need.
+- **A requirement is not its policy, mechanism, configuration or evidence.** "Execution cannot consume unbounded resources" is a requirement; a maximum duration chosen to satisfy it is policy; a native timer is mechanism; the deployed value is configuration; a test showing expiry is evidence. Record a selected policy value beside the requirement it serves, labelled as policy, and keep it until it is changed with evidence through its owner. A value is itself a requirement only when it carries a contractual, regulatory, security or financial limit.
+- **Write observable, verifiable statements** with their scope and conditions, and link shared obligations to their owner. A public or persisted contract that consumers rely on (an exported API, a wire or storage format) is a requirement. Internal functions, classes, interfaces, folders and helper choices are not.
+- **Keep intent, realization and proof apart.** A statement is selected intent; mark one that is not built yet `(not built)`. Whether it is proven belongs under the package's known gaps or in evidence. Design rationale belongs to decisions or the Design, structure to the source map, receipts and test counts to evidence.
+
+**Where requirements come from:** product intent, consumer needs, owner decisions, external and persisted contracts, and required production safeguards (security, privacy, financial integrity, durability, recovery, operability, capacity). Existing code, tests and earlier designs are evidence for discovering requirements, not their source: do not promote a behavior into a requirement because it exists. A missing or incomplete set is not permission to delete undocumented behavior or an intended capability either. Keep the behavior, note the gap as Needs clarification, and settle it with the owner of that kind of requirement ([work authority](work-authority.md)) before changing it.
+
+**Changing a set.** A proposed change lives in its Design or Change until accepted, then replaces the affected statements in place. Changes to product behavior, intended capabilities, guarantees and external or persisted contracts need the owner. A planner may add a derived local requirement only when it is a necessary consequence of an accepted requirement, an applicable external constraint or a justified operational need; an implementation technique or precaution does not become a requirement because the current code relies on it. Never remove a requirement in order to justify removing its implementation.
 
 ## Current state, not an edit log
 
@@ -51,7 +79,7 @@ At closure compare the actual diff with the planned dispositions and complete th
 
 ## Source-adjacent retrieval maps: required when ownership is complex
 
-For complex or high-traffic code, keep the nearest README current: source versus selected target, inspected revision and date, two to five useful starting symbols or paths, and contract and test links, with any meaningful risk or counterexample. Use [layered retrieval](../references/documentation-navigation-standard.md#2026-11-12-explicit-layered-retrieval-contract-for-cheap-coding-agents) for long documents. Update the map when an owner, route, public export, schema, async or retry behavior or authority boundary changes; not for an irrelevant rename.
+For complex or high-traffic code, keep the nearest README current: source versus selected target, inspected revision and date, two to five useful starting symbols or paths, and requirement-set and test links, with any meaningful risk or counterexample. Use [layered retrieval](../references/documentation-navigation-standard.md#2026-11-12-explicit-layered-retrieval-contract-for-cheap-coding-agents) for long documents. Update the map when an owner, route, public export, schema, async or retry behavior or authority boundary changes; not for an irrelevant rename.
 
 Knowledge-coverage review flags a new public route, exported contract, persisted entity, content package kind or command authority from the Git change inventory, and records its disposition: existing owner, new section, new owner, proposed design, task guide, or a reasoned no-op on the same line. An unlinked public endpoint still needs review. Use [navigation checks](../references/documentation-navigation-standard.md#maintenance-without-documentation-theater) when moving headings. A valid link does not prove the guarantee is still correct.
 
@@ -67,6 +95,7 @@ Product prose explains the player or operator promise, agency, consequences and 
 | ---------------------------------------- | ----------------------------------------------------------------- |
 | Product purpose, behavior and rights     | Existing product heading; root README only if orientation changes |
 | Technical contract, state authority      | Existing technical heading, constrained by product                |
+| A package's own requirements             | That package's requirement set                                    |
 | Actual capability or test outcome        | STATUS and dated evidence with revision, environment and limits   |
 | Current work                             | QUEUE, the selected Change or Task, optional checkpoint           |
 | Code location or cross-file route        | Nearest source map, linking the contract                          |

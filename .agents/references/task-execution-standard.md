@@ -14,7 +14,7 @@ A card is **READY** when it states:
 
 1. **Mechanism and outcome:** what the worker owns and the observable result.
 2. **Starting points:** base SHA, verified paths and symbols, and the affected callers. These are where to start reading, not a limit on what to read.
-3. **Contract constraints:** canonical links and the guarantees that must hold.
+3. **Requirements:** links to the requirement-set headings this mechanism serves, and the guarantees that must hold.
 4. **Boundaries:** the mechanisms other cards own and must not be touched, and each shared resource with its single owner (migrations, lockfile, package exports, workflow and Game Authority files, fixtures, ports, databases).
 5. **Consequential algorithm, in full,** when the card touches transaction, security, financial or migration semantics: lock order, allowed states, compare-and-swap condition, idempotency, retry and replay. Otherwise "none".
 6. **What disappears:** code, state, interfaces and tests expected to go.
@@ -29,7 +29,7 @@ About 150 words is a strong default, not a limit. Card readiness is not Change r
 ```text
 # <Change ID> | cards
 Base SHA: <inspected>; recheck before dispatch
-Contracts: <canonical links>
+Requirements: <target requirement set: links to owning headings>
 Shared resources: <resource → owning card>
 Cards: T01, T02 in parallel → T03
 ```
@@ -40,7 +40,7 @@ Mechanism: <bounded mechanism owned>
 Outcome: <observable result>
 Requires: <predecessor evidence, or none>
 Start from: <paths/symbols and affected callers>
-Contracts: <constraints and links>
+Requirements: <requirement-set links and guarantees that must hold>
 Boundaries: <other cards' mechanisms; shared resources and owners>
 Algorithm: <consequential algorithm in full, or none>
 Disappears: <what is removed>
@@ -56,7 +56,7 @@ A client may attach its own dispatch metadata, such as a model identifier, besid
 ## Worker duties
 
 1. **Verify the assignment:** commission, worktree, base, prerequisites and the named starting points.
-2. **Read the whole mechanism and its external contract** before rewriting: purpose, callers, state, guarantees and tests, not just the lines that look affected. The contract comes from the card's canonical links, not from the current code ([the goal](../../AGENTS.md#the-goal)). Never silently narrow behavior, remove failure handling, or weaken security, financial, durability or recovery guarantees to get smaller code. Reuse verified facts the coordinator supplied; recheck them if the source may have moved.
+2. **Read the whole mechanism and its external contract** before rewriting: purpose, callers, state, guarantees and tests, not just the lines that look affected. The requirements come from the card's links, not from the current code ([the goal](../../AGENTS.md#the-goal)). Never silently narrow behavior, remove failure handling, or weaken security, financial, durability or recovery guarantees to get smaller code. Reuse verified facts the coordinator supplied; recheck them if the source may have moved.
 3. **Design its final form,** then change it in place. Remove superseded code, duplicated state, unused interfaces and obsolete tests within the mechanism. Keep behavior, intended capabilities, contracts, architectural boundaries and guarantees. Follow [code quality](../rules/code-quality.md) and the matching stack file.
 4. **Keep the gate green.** Run `pnpm check:structure` while building and before handoff. Fix what it shows in the code; never edit quality controls, split cohesive files, hide logic or delete needed tests to satisfy a number. Read the magnitude report for the files you changed. Run the card's tests.
 5. **Stay inside the mechanism.** Ordinary local type, import and fixture repairs are in scope. Do not edit another card's mechanism or a shared resource you do not own. If the card omits a consequential contract, or the source contradicts the card, stop and report; do not invent it. An unexpected local failure gets one focused diagnosis and one materially changed retry ([work authority](../rules/work-authority.md#genuine-early-stop-conditions)).

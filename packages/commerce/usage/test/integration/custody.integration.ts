@@ -1012,6 +1012,12 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
           ).status,
           'closed',
         );
+        // A closed operation reserves nothing new.
+        const i5 = attemptInputs(racing, opId, 5, '100000');
+        assert.deepEqual(
+          await reserveAttempt(env.rtA, env.auth, opId, i5.binding, i5.quote),
+          { status: 'denied', reason: 'operation_closed' },
+        );
         // Raise the platform cap for everything that follows (cap-only change keeps rule semantics).
         const rules = [
           LIFETIME('p-life', '1000000000000'),

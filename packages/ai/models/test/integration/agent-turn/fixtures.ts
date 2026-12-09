@@ -31,11 +31,6 @@ import type {
 import type {
   AttemptRef,
   FinancialDisposition,
-  GenerationClock,
-  GenerationPolicy,
-  LaneAttempt,
-  LaneBinding,
-  LaneExecutor,
   LaneNativeRequest,
   LaneObservation,
   LaneStepObservation,
@@ -104,46 +99,7 @@ export const USAGE = {
   total_tokens: 7,
   cost: 0.000123,
 };
-export const EXECUTOR: LaneExecutor = {
-  namespace: 'ns',
-  workflowId: 'wf-1',
-  runId: 'run-1',
-};
 export const TASK_ID = 'task-1';
-
-// ---- clock and policy -------------------------------------------------------------------------------------
-export const clock: GenerationClock = {
-  wallNow: () => Date.now(),
-  monoNow: () => performance.now(),
-  sleep: (ms, signal) =>
-    new Promise<boolean>((resolve) => {
-      if (signal.aborted) {
-        return resolve(false);
-      }
-      const timer = setTimeout(() => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(true);
-      }, ms);
-      const onAbort = (): void => {
-        clearTimeout(timer);
-        resolve(false);
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-    }),
-};
-export function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
-  return {
-    deadlineAt: Date.now() + 20_000,
-    marginMs: 50,
-    attemptCapMs: 5000,
-    maxLogicalAttempts: 8,
-    maxPhysicalOrdinals: 8,
-    quantityCeiling: 1_000_000,
-    quantityPerAttempt: 1000,
-    cleanupMs: 1000,
-    ...over,
-  };
-}
 
 // ---- (2) scripted OpenRouter transport (local, no network) -------------------------------------------------
 // Untyped wire JSON from the synthetic fixture.
@@ -412,7 +368,7 @@ export const NOT_SENT: FinancialDisposition = {
   acknowledged: true,
 };
 export type Settle = (
-  attempt: LaneAttempt,
+  attempt: AttemptRef,
   observation: LaneObservation,
 ) => SettlementResult | undefined;
 export const LabelSchema = z.strictObject({
@@ -424,7 +380,6 @@ export const labelOutput: OutputInterface = Output.object({
 type NativeRequest = LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>;
 
 export interface PortRecordOptions {
-  readonly policy?: Partial<GenerationPolicy>;
   readonly settle?: Settle;
   /** Resolves the schema-only tool subset; undefined when a name is unknown (the lane refuses). */
   readonly selectTools: (exposure: readonly string[]) => ToolSet | undefined;
@@ -433,25 +388,19 @@ export function createPortRecord(
   model: LanguageModelV4,
   options: PortRecordOptions,
 ) {
-  const recorded = policy(options.policy);
+  // A small double of Usage's admission: one attempt in flight, one reservation per attempt id, one dispatch
+  // authorization per reservation, nothing new once the operation is closed.
   const state = {
     closed: false,
-    logical: 0,
-    physical: 0,
     quantity: 0,
     inFlight: false,
-    sticky: undefined as string | undefined,
-    ids: new Set<string>(),
     reserved: new Set<string>(),
     authorized: new Set<string>(),
-    leases: new Map<string, string>(),
-    settled: new Set<string>(),
   };
   const log = {
-    binds: 0,
     reserves: [] as AttemptRef[],
     authorizes: 0,
-    settles: [] as { attempt: LaneAttempt; observation: LaneObservation }[],
+    settles: [] as { attempt: AttemptRef; observation: LaneObservation }[],
     closes: [] as string[],
     requests: [] as NativeRequest[],
     invokes: 0,
@@ -464,13 +413,14 @@ export function createPortRecord(
   > & {
     random?: never;
   } = {
-    clock,
     reserveAttempt: async (attempt) => {
       log.reserves.push(attempt);
-      if (!state.leases.has(attempt.logicalAttemptId)) {
+      const id = attempt.logicalAttemptId;
+      if (state.closed || state.inFlight || state.reserved.has(id)) {
         return 'denied';
       }
-      state.reserved.add(attempt.logicalAttemptId);
+      state.reserved.add(id);
+      state.inFlight = true;
       return 'reserved';
     },
     authorizeDispatch: async (attempt) => {
@@ -484,73 +434,19 @@ export function createPortRecord(
     },
     selectTools: options.selectTools,
     outputSpec: labelOutput,
-    bindStep: async (
-      _operationId,
-      executor,
-      logicalAttemptId,
-    ): Promise<LaneBinding> => {
-      log.binds += 1;
-      if (
-        executor.namespace !== EXECUTOR.namespace ||
-        executor.workflowId !== EXECUTOR.workflowId ||
-        executor.runId !== EXECUTOR.runId
-      ) {
-        return { kind: 'denied', reason: 'executor' };
-      }
-      if (state.closed) {
-        return { kind: 'denied', reason: 'closed' };
-      }
-      if (state.sticky !== undefined) {
-        return { kind: 'denied', reason: 'sticky-stop' };
-      }
-      if (state.inFlight) {
-        return { kind: 'denied', reason: 'in-flight' };
-      }
-      if (state.ids.has(logicalAttemptId)) {
-        return { kind: 'denied', reason: 'duplicate' };
-      }
-      if (
-        state.logical >= recorded.maxLogicalAttempts ||
-        state.physical >= recorded.maxPhysicalOrdinals
-      ) {
-        return { kind: 'denied', reason: 'limit' };
-      }
-      state.ids.add(logicalAttemptId);
-      state.inFlight = true;
-      state.logical += 1;
-      state.physical += 1;
-      const lease = `lease-${state.logical}`;
-      state.leases.set(logicalAttemptId, lease);
-      return {
-        kind: 'bound',
-        policy: recorded,
-        logicalOrdinal: state.logical,
-        physicalOrdinal: state.physical,
-        quantity: state.quantity,
-        lease,
-      };
-    },
     settleAttempt: async (attempt, observation) => {
       log.settles.push({ attempt, observation });
-      // Lease fencing: a stale or foreign lease is refused and records nothing.
-      if (state.leases.get(attempt.logicalAttemptId) !== attempt.lease) {
+      if (!state.reserved.has(attempt.logicalAttemptId)) {
         return { kind: 'ack-unknown' };
       }
       state.inFlight = false;
-      state.settled.add(attempt.logicalAttemptId);
       if (observation.quantity.state === 'known') {
         state.quantity += observation.quantity.value;
       }
-      if (observation.stop !== undefined) {
-        state.sticky = observation.stop;
-      }
-      const result =
+      return (
         options.settle?.(attempt, observation) ??
-        (observation.sent ? COMPATIBLE : NOT_SENT);
-      if (result.kind === 'ack-unknown') {
-        state.sticky = 'ack-unknown';
-      }
-      return result;
+        (observation.sent ? COMPATIBLE : NOT_SENT)
+      );
     },
     invokeNative: async (request) => {
       log.invokes += 1;
@@ -561,7 +457,7 @@ export function createPortRecord(
       });
     },
   };
-  return { ports, log, state, recorded };
+  return { ports, log, state };
 }
 export type PortRecord = ReturnType<typeof createPortRecord>;
 
@@ -957,7 +853,6 @@ export function createTurnPorts(context: AdapterContext) {
       await context.hooks?.beforeGenerate?.(request, requests.length);
       const raw = (await stepOperation(
         'op-1',
-        EXECUTOR,
         request,
         record.ports,
         signal,
@@ -999,7 +894,6 @@ export interface RunOptions {
   readonly wire?: Wire;
   readonly model?: LanguageModelV4;
   readonly controller?: AbortController;
-  readonly policy?: Partial<GenerationPolicy>;
   readonly settle?: Settle;
   readonly hooks?: Hooks;
   readonly now?: () => number;
@@ -1041,7 +935,6 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
   }
   const controller = options.controller ?? new AbortController();
   const record = createPortRecord(model, {
-    ...(options.policy === undefined ? {} : { policy: options.policy }),
     ...(options.settle === undefined ? {} : { settle: options.settle }),
     selectTools: (exposure) => {
       try {

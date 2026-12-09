@@ -10,7 +10,6 @@ import {
   SKILL_NAMES,
 } from '../fixtures/skill-workspace.ts';
 import {
-  EXECUTOR,
   buildAgent,
   calls,
   createPortRecord,
@@ -57,8 +56,7 @@ describe('1 research with skill', () => {
     assert.deepEqual(run.effects, { known: [], unresolved: [] });
     assert.equal(run.record.log.invokes, 4);
     assert.equal(run.record.log.settles.length, 4);
-    assert.equal(run.record.state.logical, 4);
-    assert.equal(run.record.state.physical, 4);
+    assert.equal(run.record.log.reserves.length, 4);
     assert.equal(run.record.state.inFlight, false);
     assert.equal(run.closed, run.record.log.closes[0]);
     assert.equal(run.record.state.closed, true);
@@ -243,7 +241,13 @@ describe('4 early completion and hard final-only step', () => {
   it('inside the final-time reserve only the final-only step is offered', async () => {
     const agent = await buildAgent({ kind: 'research' });
     const wire = openRouter([text('short answer')]);
-    const run = await runOne({ agent, wire, deadlineMs: 500 });
+    // The lane keeps 1 s of the deadline for settlement, so the reserve window is widened to fit a send.
+    const run = await runOne({
+      agent,
+      wire,
+      deadlineMs: 2_500,
+      limits: { finalTimeReserveMs: 5_000 },
+    });
     assert.equal(run.outcome?.code, 'ok');
     assert.equal(wire.posts(), 1);
     assert.ok(run.requests[0]?.finalOnly);
@@ -487,7 +491,10 @@ describe('5 failure and admission matrix', () => {
       assert.equal(run.outcome?.status, 'cancelled');
       assert.equal(run.record.state.closed, true);
       assert.equal(run.record.state.inFlight, false);
-      assert.equal(run.record.log.settles.length, run.record.log.binds);
+      assert.equal(
+        run.record.log.settles.length,
+        run.record.log.reserves.length,
+      );
       assert.equal(run.outcome?.cleanup, 'settled');
       assert.ok(wire.posts() <= 4);
       assert.deepEqual(run.effects?.unresolved, []);
@@ -518,17 +525,17 @@ describe('6 lane and port', () => {
       assert.equal(run.record.state.closed, true);
     });
   }
-  it('a hung call is cut at the attempt cap with one POST', async () => {
+  it('a hung call is cut at the step deadline with one POST', async () => {
     const agent = await buildAgent({ kind: 'research' });
     const wire = openRouter([hang, text('never')]);
-    const run = await runOne({ agent, wire, policy: { attemptCapMs: 100 } });
+    const run = await runOne({ agent, wire, deadlineMs: 1_500 });
     assert.equal(wire.posts(), 1);
     assert.notEqual(run.outcome?.code, 'ok');
     assert.equal(run.record.state.inFlight, false);
     assert.equal(run.record.state.closed, true);
     assert.equal(run.attempts.length, 0);
   });
-  it('a lost settlement acknowledgement leaves a sticky stop and the next step is refused', async () => {
+  it('a lost settlement acknowledgement ends the turn with no further send', async () => {
     const agent = await buildAgent({ kind: 'research' });
     const wire = openRouter(researchFrames());
     let settles = 0;
@@ -538,7 +545,6 @@ describe('6 lane and port', () => {
       settle: () => (++settles === 2 ? { kind: 'ack-unknown' } : undefined),
     });
     assert.notEqual(run.outcome?.code, 'ok');
-    assert.equal(run.record.state.sticky, 'ack-unknown');
     assert.equal(wire.posts(), 2);
     assert.equal(run.record.log.invokes, 2);
     assert.equal(run.record.state.closed, true);
@@ -551,13 +557,14 @@ describe('6 lane and port', () => {
     assert.equal(first.closed, 'closed');
     const template = first.requests[0];
     assert.ok(template);
-    // Rebind a fresh logical id against the same, now closed, record: bindStep denies it.
-    const bound = await first.record.ports.bindStep(
-      'op-1',
-      EXECUTOR,
-      'turn-1:s9:a1',
+    // A fresh logical id against the same, now closed, record is not reserved.
+    assert.equal(
+      await first.record.ports.reserveAttempt({
+        operationId: 'op-1',
+        logicalAttemptId: 'turn-1:s9:a1',
+      }),
+      'denied',
     );
-    assert.deepEqual(bound, { kind: 'denied', reason: 'closed' });
     assert.equal(wire.posts(), 1);
     assert.equal(wire.remaining(), 1);
   });
@@ -728,7 +735,6 @@ describe('8 import hygiene and offline guard', () => {
   });
   it('no unexpected network attempt happened', () => {
     assert.equal(networkAttempts(), 0);
-    assert.equal(EXECUTOR.namespace, 'ns');
   });
 });
 

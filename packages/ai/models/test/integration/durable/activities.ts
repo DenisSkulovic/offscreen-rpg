@@ -30,17 +30,14 @@ import type {
   StepRequest,
   ToolOutcome,
 } from '@offscreen/agents/turn';
-import type {
-  GenerationClock,
-  LaneExecutor,
-  StepOperationPorts,
-} from '../../../dist/execution/execute-generation.js';
+import type { StepOperationPorts } from '../../../dist/execution/execute-generation.js';
 import { stepOperation } from '../../../dist/execution/execute-generation.js';
 import {
   createStepInvoker,
   createTransport,
 } from '../../../dist/execution/index.js';
 import { streamedCompletion } from '../completion-sse.ts';
+import type { LaneExecutor } from './fixture-server.ts';
 import { callFixtureTool, createUsagePorts, MODEL } from './fixture-server.ts';
 
 // ---- executor identity (the exact-Run owner) -----------------------------------------------------------------
@@ -386,26 +383,7 @@ export async function describeAgent(
   return { manifest, instructions };
 }
 
-// ---- lane composition (clock and native invocation copied from the AGF-05 fixtures) --------------------------
-const clock: GenerationClock = {
-  wallNow: () => Date.now(),
-  monoNow: () => performance.now(),
-  sleep: (ms, signal) =>
-    new Promise<boolean>((resolve) => {
-      if (signal.aborted) {
-        return resolve(false);
-      }
-      const timer = setTimeout(() => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(true);
-      }, ms);
-      const onAbort = (): void => {
-        clearTimeout(timer);
-        resolve(false);
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-    }),
-};
+// ---- lane composition (native invocation copied from the AGF-05 fixtures) --------------------------
 const ROUTING = {
   only: ['openai'],
   allow_fallbacks: false,
@@ -531,7 +509,6 @@ export function createActivities(config: ActivityConfig) {
           unknown
         > = {
           ...createUsagePorts(config.fixtureUrl, input.taskId, executor),
-          clock,
           outputSpec: labelOutput,
           selectTools: (exposure) => {
             try {
@@ -548,7 +525,6 @@ export function createActivities(config: ActivityConfig) {
         };
         const observed = await stepOperation(
           input.operationId,
-          executor,
           input.request,
           ports,
           signal,

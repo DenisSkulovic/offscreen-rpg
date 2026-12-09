@@ -377,45 +377,7 @@ export async function generateStep(
   };
 
   const ports: StepOperationPorts<Messages, Tools, never, unknown> = {
-    clock: {
-      wallNow: () => Date.now(),
-      monoNow: () => performance.now(),
-      sleep: (ms, stop) =>
-        new Promise<boolean>((resolve) => {
-          if (stop.aborted) {
-            resolve(false);
-            return;
-          }
-          const onAbort = () => {
-            clearTimeout(timer);
-            resolve(false);
-          };
-          const timer = setTimeout(() => {
-            stop.removeEventListener('abort', onAbort);
-            resolve(true);
-          }, ms);
-          stop.addEventListener('abort', onAbort, { once: true });
-        }),
-    },
     selectTools: () => tools,
-    bindStep: async () => ({
-      kind: 'bound',
-      lease: input.executorRef,
-      logicalOrdinal: 1,
-      physicalOrdinal: input.try,
-      quantity: 0,
-      // Money, dispatch count and authority are Usage's; these bound one send.
-      policy: {
-        deadlineAt,
-        marginMs: 1_000,
-        attemptCapMs: WRITER_EXECUTION.stepDeadlineMs,
-        maxLogicalAttempts: 1,
-        maxPhysicalOrdinals: WRITER_EXECUTION.maxStepTries,
-        quantityCeiling: Number.MAX_SAFE_INTEGER,
-        quantityPerAttempt: 1,
-        cleanupMs: 10_000,
-      },
-    }),
     reserveAttempt: () =>
       guard(async () => {
         const result = await custody.reserveStep(db, ctx, {
@@ -694,8 +656,9 @@ export async function generateStep(
             });
           }
         }
-        // Acceptance is decided once, here, before anything recoverable is stored: a sticky stop (invalid or
-        // overrun quantity, unconfirmed cleanup) means the output is never accepted, whatever the native result says.
+        // Acceptance is decided once, here, before anything recoverable is stored: a stop (invalid
+        // quantity, unconfirmed cleanup, cancellation or the deadline) means the output is never accepted, whatever
+        // the native result says.
         const result =
           identityConflict === undefined &&
           seen.stop === undefined &&
@@ -808,11 +771,12 @@ export async function generateStep(
 
   const result = await stepOperation<Messages, Tools, never, unknown>(
     input.operationId,
-    input.run,
     {
       ...request,
       finalOnly,
       logicalAttemptId: `${request.stepId}:${input.try}`,
+      // The one deadline of this step: the turn's own, or the step bound if that comes first.
+      remaining: { ...request.remaining, deadlineAt },
     },
     ports,
     signal,

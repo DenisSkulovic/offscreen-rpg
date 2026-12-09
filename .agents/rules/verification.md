@@ -33,7 +33,7 @@ Prefer speed of design and construction over perfection, without being reckless.
 
 When time is short, run Critical first, then High. Critical and High are never dropped to save time.
 
-**A passing suite does not prove the requirement set is complete.** It shows only what its tests assert. Check coverage against the required contract ([the goal](../../AGENTS.md#the-goal)) and report an untested required property as unproved, not met.
+**A passing suite does not prove the requirement set is complete.** It shows only what its tests assert. Check coverage against the [requirement set](documentation.md#requirement-sets) and report an untested required property as unproved, not met. Prove required behavior, not the shape of a historical implementation.
 
 **Tests are code we maintain.** Write the fewest tests that would fail if the behavior broke. Do not add: the same behavior proven again at another layer; tests of the framework, vendor or compiler; assertions about private helpers, file layout or source text; mocks that only confirm mock calls; near-identical cases that could be one table; harnesses and fixtures larger than what they prove. When you change an area, remove its obsolete and redundant tests under the [retirement table](#retiring-code-and-its-proof). If a change adds more test lines than product lines, say why.
 
@@ -50,7 +50,7 @@ Old code and old tests have no authority just because they exist; required guara
 | Optional assurance, or an unrelated inherited gap            | Record it and defer with ordinary severity.                              |
 
 - Matching every old test is not a precondition for deletion. Judge by guarantee, not by test count or size.
-- Whether a behavior is still required is decided by product and technical owners and the owner's protected outcomes ([simplification authority](work-authority.md#simplification-authority)), not by the existence of a test.
+- Whether a behavior is still required is decided by its requirement set and the owner's protected outcomes ([simplification authority](work-authority.md#simplification-authority)), not by the existence of a test.
 - A real missing safety or correctness guarantee blocks the affected acceptance. Removing the only proof of a required guarantee is not cleanup.
 - Retire proof machinery whose capability no longer exists, without claiming the removed proof passed and without discarding historical evidence.
 

@@ -805,7 +805,6 @@ describe('D2 equivalence', () => {
       'distinct logical attempt per step',
     );
     assert.equal(fixture.counters.opens, 1);
-    assert.equal(fixture.counters.binds, 2);
     assert.equal(fixture.counters.reservations, 2);
     assert.equal(fixture.counters.authorizes, 2);
     assert.equal(fixture.counters.settles, 2);
@@ -814,8 +813,7 @@ describe('D2 equivalence', () => {
     assert.equal(fixture.counters.executorRefusals, 0);
     const operation = fixture.operation(ids.taskId)!;
     assert.equal(operation.closed, true);
-    assert.equal(operation.logical, 2);
-    assert.equal(operation.physical, 2);
+    assert.equal(operation.attempts.length, 2);
     assert.equal(operation.inFlight, undefined);
     // History: every operation scheduled and completed exactly once, no retry, no timeout.
     assert.equal(countOf(summary, 'ActivityTaskScheduled'), 6); // open, 2 steps, 2 reads, close
@@ -855,10 +853,9 @@ describe('D2 equivalence', () => {
     // The lane may legitimately retry a transient failure as a new physical attempt; the SDK must not add POSTs.
     assert.equal(
       fixture.counters.modelPosts,
-      operation.physical,
+      operation.attempts.length,
       JSON.stringify(operation),
     );
-    assert.equal(operation.logical, 1);
     assert.equal(fixture.counters.unexpectedModelCalls, 0);
     await worker.shutdown();
   });
@@ -950,7 +947,7 @@ describe('D2 equivalence', () => {
     // The sticky stop is the turn core's: first stop wins, no later generation (script untouched), owner closed.
     assert.equal(result.outcome?.status, 'failed');
     assert.equal(result.outcome?.steps, 1);
-    assert.equal(fixture.operation(ids.taskId)!.logical, 1);
+    assert.equal(fixture.operation(ids.taskId)!.attempts.length, 1);
     assert.equal(fixture.counters.settles, 1);
     assert.equal(
       fixture.operation(ids.taskId)!.quantity,
@@ -966,9 +963,9 @@ describe('D2 equivalence', () => {
   });
 });
 
-// ---- port contract M2: serialized atomic bind ---------------------------------------------------------------
-describe('M2 concurrent bindStep', () => {
-  it('two simultaneous binds for one operation: exactly one bound, the other denied', async () => {
+// ---- port contract M2: serialized atomic admission ------------------------------------------------------------
+describe('M2 concurrent reserve', () => {
+  it('two simultaneous reserves for one operation: exactly one reserved, the other denied', async () => {
     const fixture = await newFixture();
     const executor = {
       namespace: 'default',
@@ -980,15 +977,12 @@ describe('M2 concurrent bindStep', () => {
     assert.equal(opened.kind, 'opened');
     const operationId = (opened as { operationId: string }).operationId;
     const [first, second] = await Promise.all([
-      ports.bindStep(operationId, executor, 'attempt-1'),
-      ports.bindStep(operationId, executor, 'attempt-2'),
+      ports.reserveAttempt({ operationId, logicalAttemptId: 'attempt-1' }),
+      ports.reserveAttempt({ operationId, logicalAttemptId: 'attempt-2' }),
     ]);
-    assert.equal(first.kind, 'bound');
-    assert.deepEqual(second, { kind: 'denied', reason: 'in-flight' });
-    assert.equal(fixture.counters.binds, 2);
-    assert.equal(fixture.counters.bound, 1);
-    assert.equal(fixture.counters.bindDenied, 1);
-    assert.equal(fixture.operation('task-m2')!.logical, 1);
+    assert.deepEqual([first, second], ['reserved', 'denied']);
+    assert.equal(fixture.counters.reservations, 1);
+    assert.equal(fixture.counters.reserveDenied, 1);
   });
 });
 
@@ -1180,29 +1174,18 @@ describe('M2 settle after close', () => {
     };
     const ports = createUsagePorts(fixture.url, 'task-m2b', executor);
     const opened = (await ports.openTask()) as { operationId: string };
-    const bound = await ports.bindStep(
-      opened.operationId,
-      executor,
-      'attempt-1',
-    );
-    assert.equal(bound.kind, 'bound');
-    assert.equal(await ports.closeTask('test'), 'closed');
     const attempt = {
-      taskId: opened.operationId,
+      operationId: opened.operationId,
       logicalAttemptId: 'attempt-1',
-      logicalOrdinal: 1,
-      physicalOrdinal: 1,
-      lease: (bound as { lease: string }).lease,
     };
-    const settled = await ports.settleAttempt(
-      attempt as never,
-      {
-        sent: false,
-        quantity: { state: 'absent' },
-        cost: { state: 'absent' },
-        cleanup: 'confirmed',
-      } as never,
-    );
+    assert.equal(await ports.reserveAttempt(attempt), 'reserved');
+    assert.equal(await ports.closeTask('test'), 'closed');
+    const settled = await ports.settleAttempt(attempt, {
+      sent: false,
+      quantity: { state: 'absent' },
+      cost: { state: 'absent' },
+      cleanup: 'confirmed',
+    } as never);
     assert.notEqual((settled as { kind: string }).kind, 'ack-unknown');
     assert.equal(fixture.counters.settlesAfterClose, 1);
     assert.equal(fixture.counters.settleRefused, 0);
@@ -1229,19 +1212,6 @@ describe('M4 import hygiene', () => {
   });
 });
 
-const waitUntil = async (
-  probe: () => boolean,
-  what: string,
-  timeoutMs = 30_000,
-): Promise<void> => {
-  const end = Date.now() + timeoutMs;
-  while (!probe()) {
-    if (Date.now() > end) {
-      throw new Error(`WAIT_TIMEOUT_${what}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-};
 const WRITE_INPUT = {
   recordId: 'doc-1',
   expectedRevision: 3,
@@ -1551,7 +1521,7 @@ describe('D7 owner fence', () => {
     );
     assert.equal(fixture.counters.modelPosts, before.modelPosts);
     assert.equal(fixture.counters.authorizes, before.authorizes);
-    assert.ok(fixture.counters.bindDenied > before.bindDenied);
+    assert.ok(fixture.counters.reserveDenied > before.reserveDenied);
     assert.equal(fixture.counters.closes, 1);
     await worker.shutdown();
   });
@@ -1591,7 +1561,7 @@ describe('D7 owner fence', () => {
     assert.notEqual(result.outcome?.code, 'ok');
     assert.equal(result.closed, undefined);
     assert.ok(
-      fixture.counters.bindDenied > before.bindDenied,
+      fixture.counters.reserveDenied > before.reserveDenied,
       'step refused by the exact-Run fence',
     );
     assert.equal(fixture.counters.modelPosts, 1, 'no second send');
@@ -1714,7 +1684,11 @@ describe('D7 owner fence', () => {
     assert.notEqual(result.outcome?.code, 'ok');
     assert.equal(fixture.counters.modelPosts, 0);
     assert.equal(fixture.counters.reservations, 0);
-    assert.equal(fixture.counters.binds, 0, 'refused before any lane call');
+    assert.equal(
+      fixture.counters.reserveDenied,
+      0,
+      'refused before any lane call',
+    );
     await worker.shutdown();
   });
 });

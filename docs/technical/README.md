@@ -1,6 +1,6 @@
 # Technical documentation
 
-Engineering guarantees and reusable foundations after the December 2026 reset. The product vision is [separate](../product/README.md). Current source and evidence establish implementation; a technical contract does not establish deployment, qualification or permission to operate.
+System-wide and cross-package engineering requirements and reusable foundations after the December 2026 reset. A package's own requirements live at its root ([where requirements live](../../REPOSITORY-STRUCTURE.md#where-requirements-live)); these pages link them rather than restate them. The product vision is [separate](../product/README.md). Current source and evidence establish implementation; a technical contract does not establish deployment, qualification or permission to operate.
 
 ## Start with the current architecture
 
