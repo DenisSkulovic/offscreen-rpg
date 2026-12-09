@@ -1,6 +1,6 @@
 # ENT-SIMP-01 | Entitlements simplification
 
-**State:** Done (2026-12-09). The independent built-result review ACCEPTED `83a694de4` with no Critical or High findings ([review record](REVIEW.md)). Before closure, current main (USG-SIMP-02 and others) was merged in, and M01 corrected the G-ENT-01/02 and ENT-M02 row of the verification programmes to separate the source-only export retirement from historical state retirement and financial cutover. Squash-joined to `main` (landed SHA in the [archive ledger](../../README.md)).
+**State:** Done (2026-12-09). The independent built-result review ACCEPTED `83a694de4` with no Critical or High findings ([review record](REVIEW.md)). Before closure, current main (USG-SIMP-02 and others) was merged in, and M01 corrected the G-ENT-01/02 and ENT-M02 row of the verification programmes to separate the source-only export retirement from historical state retirement and financial cutover. Squash-joined to `main` at `3d1acf53e` (landed SHA in the [archive ledger](../../README.md)).
 **Kind:** implementation (compact direct).
 **Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session. Source-only retirement of the legacy Entitlements modules was owner-authorized the same day, separately from any historical financial cutover ([ENT-REQ-01 review record](../2026-12-09--ent-req-01-entitlements-requirements/REVIEW.md)).
 **Executor and base:** Claude Code (Sonnet). Base `main` `1484e630a` (ENT-REQ-01 landed at `7c4bd5e17`).
