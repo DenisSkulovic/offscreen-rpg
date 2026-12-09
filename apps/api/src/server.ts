@@ -30,9 +30,9 @@ export async function run(
     const authConfig = readAuthConfig(process.env);
     story = await createStoryRuntime(process.env, logger);
     database = withPoolMetrics(
-      createDatabase(readDatabaseConfig(process.env), () =>
-        logger.error('database connection error outside a request'),
-      ),
+      createDatabase(readDatabaseConfig(process.env), () => {
+        logger.error('database connection error outside a request');
+      }),
       'runtime',
     );
     admin = await openLocalAdmin?.({

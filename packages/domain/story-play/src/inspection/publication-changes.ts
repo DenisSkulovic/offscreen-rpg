@@ -93,14 +93,16 @@ export function changeOf(row: DeltaRow): PublicationChange | undefined {
   ) {
     return undefined;
   }
-  const kind =
-    before === null
-      ? 'added'
-      : after === null
-        ? 'removed'
-        : before.path === after.path
-          ? 'changed'
-          : 'moved';
+  let kind: 'added' | 'removed' | 'changed' | 'moved';
+  if (before === null) {
+    kind = 'added';
+  } else if (after === null) {
+    kind = 'removed';
+  } else if (before.path === after.path) {
+    kind = 'changed';
+  } else {
+    kind = 'moved';
+  }
   return {
     documentId: row.documentId,
     kind,

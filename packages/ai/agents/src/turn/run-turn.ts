@@ -178,11 +178,8 @@ export async function runTurn(
       }
       finalSteps += 1;
     }
-    const exposure = finalOnly
-      ? submission === undefined
-        ? []
-        : [submission]
-      : visible;
+    const finalExposure = submission === undefined ? [] : [submission];
+    const exposure = finalOnly ? finalExposure : visible;
 
     recorder.reserveStep(); // reserved before the await, against the original limits
     const stepId = `${admitted.turnId}:s${stepNumber}`;
@@ -373,7 +370,9 @@ export async function runTurn(
     call: Call,
     effectKey: string,
   ): TurnCode | undefined {
-    const applied = (): void => recorder.knownEffect(effectKey);
+    const applied = (): void => {
+      recorder.knownEffect(effectKey);
+    };
     switch (outcome.kind) {
       case 'ok': {
         const bytes = jsonBytes(outcome.output);

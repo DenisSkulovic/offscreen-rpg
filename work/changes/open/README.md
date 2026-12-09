@@ -94,6 +94,8 @@
 
 **DEV-07F batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-batch-2-control-flow/CHANGE.md), source join 2026-12-09; `prefer-optional-chain` and `array-type` permanent (33 native rules), 45 files net −29 lines; review ACCEPT at `0c2b9e619`; squash join `bb505e4be`. Inherited story-play (13) and document-collections (3) integration failures remain open. Next: remaining type-quality families by package.
 
+**DEV-07F batch 3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-batch-3-explicit-flow/CHANGE.md), source join 2026-12-09; `no-nested-ternary` and `no-confusing-void-expression` permanent (35 native rules), 51 files net +165 lines; review ACCEPT at `5109a22fe`. Inherited story-play (13) and document-collections (3) integration failures remain open; one intermittent random-data story-play failure not conclusively inherited. Next: remaining type-quality families by package.
+
 **DEV-07E-06:** [archived read-only qualification](../archive/2026-12/other/2026-12-09--dev-07e-06-remaining-backend-typed-qualification/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `66f841d75`; joined `main` at `ceb4c431d`; fourteen backend production `src/` globs (**162** files); standard **0**/**0**, typed selected **4** errors; executable source delta **0**; corrections cleared by DEV-07E-07.
 
 **DEV-07E-03:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `dc97429a5`; permanent `offscreen/backend-type-aware` block + `pnpm lint:typed` on five backend production `src/` scopes; join-tree five-rule findings **0**; `pnpm lint:typed` exit **1** on standard debt only; `pnpm lint:web` PASS.

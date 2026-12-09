@@ -454,12 +454,15 @@ export async function readLaunchStatus(
 
 export const operationState = (
   attempt: Pick<Attempt, 'status' | 'startState'>,
-): OperationState =>
-  attempt.status === 'running' || attempt.status === 'sealed'
-    ? attempt.status === 'running' && attempt.startState === 'pending'
-      ? 'queued'
-      : 'running'
-    : attempt.status;
+): OperationState => {
+  if (attempt.status === 'running' && attempt.startState === 'pending') {
+    return 'queued';
+  }
+  if (attempt.status === 'running' || attempt.status === 'sealed') {
+    return 'running';
+  }
+  return attempt.status;
+};
 
 const NOT_AVAILABLE: OperationStatus = { status: 'not_available' };
 

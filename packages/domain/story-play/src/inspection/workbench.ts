@@ -109,11 +109,14 @@ export async function readWorkbench(
         },
       );
       // An authored opening has no writer context; no selection has nothing to pin.
-      const context: WorkbenchContext = !selected
-        ? { state: 'unavailable', coverage: 'not recorded' }
-        : selected.purpose === 'prepared-opening'
-          ? { state: 'unavailable', coverage: 'not applicable' }
-          : await readContextMetadata(tx, storyId, selected);
+      let context: WorkbenchContext;
+      if (!selected) {
+        context = { state: 'unavailable', coverage: 'not recorded' };
+      } else if (selected.purpose === 'prepared-opening') {
+        context = { state: 'unavailable', coverage: 'not applicable' };
+      } else {
+        context = await readContextMetadata(tx, storyId, selected);
+      }
       return {
         kind: 'ok',
         workbench: workbenchSchema.parse({

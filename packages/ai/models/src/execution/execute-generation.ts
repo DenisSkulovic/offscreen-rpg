@@ -884,7 +884,9 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     if (signal.aborted) {
       resolve('abort');
     } else {
-      onCallerAbort = () => resolve('abort');
+      onCallerAbort = () => {
+        resolve('abort');
+      };
       signal.addEventListener('abort', onCallerAbort, { once: true });
     }
   });
@@ -902,12 +904,13 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     ]);
     timer.abort();
     if (first === 'abort' || first === 'timeout') {
-      cause =
-        first === 'abort'
-          ? 'caller-abort'
-          : remaining() - recorded.marginMs <= 0
-            ? 'deadline-exhausted'
-            : 'attempt-timeout';
+      if (first === 'abort') {
+        cause = 'caller-abort';
+      } else if (remaining() - recorded.marginMs <= 0) {
+        cause = 'deadline-exhausted';
+      } else {
+        cause = 'attempt-timeout';
+      }
       ctl.abort();
       const cleanup = new AbortController();
       const raced = await Promise.race([
@@ -973,35 +976,45 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       ? bound.quantity + quantity.value
       : bound.quantity;
   const overrun = quantityValid && total > recorded.quantityCeiling;
-  const stopCode =
-    cause ??
-    (verdict.kind === 'unknown' || cleanup === 'unconfirmed'
-      ? 'cleanup-unconfirmed'
-      : !quantityValid
-        ? 'quantity-invalid'
-        : overrun
-          ? 'quantity-overrun'
-          : undefined);
+  let stopCode: LaneObservation['stop'];
+  if (cause !== undefined) {
+    stopCode = cause;
+  } else if (verdict.kind === 'unknown' || cleanup === 'unconfirmed') {
+    stopCode = 'cleanup-unconfirmed';
+  } else if (!quantityValid) {
+    stopCode = 'quantity-invalid';
+  } else if (overrun) {
+    stopCode = 'quantity-overrun';
+  }
+  let result: LaneObservation['result'];
+  if (cause !== undefined || verdict.kind === 'unknown') {
+    result = 'interrupted';
+  } else if (verdict.kind === 'accepted') {
+    result = 'accepted';
+  } else if (verdict.kind === 'error') {
+    result = 'error';
+  } else {
+    result = 'rejected';
+  }
+  let code: LaneObservation['code'];
+  if (cause !== undefined) {
+    code = cause;
+  } else if (verdict.kind === 'accepted') {
+    code = 'accepted';
+  } else if (
+    verdict.kind === 'rejected' ||
+    verdict.kind === 'error' ||
+    verdict.kind === 'unknown'
+  ) {
+    code = verdict.code;
+  } else {
+    code = 'unclassified';
+  }
   const observation: LaneObservation = {
     sent: true,
     authorized: true,
-    result:
-      cause !== undefined || verdict.kind === 'unknown'
-        ? 'interrupted'
-        : verdict.kind === 'accepted'
-          ? 'accepted'
-          : verdict.kind === 'error'
-            ? 'error'
-            : 'rejected',
-    code:
-      cause ??
-      (verdict.kind === 'accepted'
-        ? 'accepted'
-        : verdict.kind === 'rejected' ||
-            verdict.kind === 'error' ||
-            verdict.kind === 'unknown'
-          ? verdict.code
-          : 'unclassified'),
+    result,
+    code,
     quantity,
     cost,
     cleanup,

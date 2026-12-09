@@ -222,7 +222,9 @@ async function runStep(
         all.every(Boolean) ? ('confirmed' as const) : ('unconfirmed' as const),
       ),
       new Promise<'unconfirmed'>((resolve) => {
-        timer = setTimeout(() => resolve('unconfirmed'), cleanupMs);
+        timer = setTimeout(() => {
+          resolve('unconfirmed');
+        }, cleanupMs);
       }),
     ]);
     clearTimeout(timer);

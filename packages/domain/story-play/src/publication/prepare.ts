@@ -289,12 +289,17 @@ export async function preparePublication(
         passagePath,
         texts,
       });
-      const passage: PreparedPassage | null =
-        sealed.passage === null
-          ? null
-          : sealed.passage.kind === 'direct'
-            ? { kind: 'created', path: passagePath }
-            : { kind: 'document', documentId: sealed.passage.documentId ?? '' };
+      let passage: PreparedPassage | null;
+      if (sealed.passage === null) {
+        passage = null;
+      } else if (sealed.passage.kind === 'direct') {
+        passage = { kind: 'created', path: passagePath };
+      } else {
+        passage = {
+          kind: 'document',
+          documentId: sealed.passage.documentId ?? '',
+        };
+      }
       const intentions = parseIntentions(
         sealed.offeredIntentions,
         row.publication_kind,

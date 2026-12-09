@@ -48,15 +48,17 @@ export async function hostWorker(
   logger.info('worker starting');
   try {
     await work(
-      (message) =>
+      (message) => {
         logger.error(
           ROLE_DIAGNOSTICS.has(message) ? message : 'worker diagnostic',
-        ),
-      ({ event, ...fields }) =>
+        );
+      },
+      ({ event, ...fields }) => {
         logger[event === 'failed' ? 'error' : 'info'](
           fields,
           `activity ${event}`,
-        ),
+        );
+      },
     );
     logger.info('worker stopped');
     return true;

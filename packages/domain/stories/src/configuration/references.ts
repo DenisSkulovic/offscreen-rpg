@@ -39,13 +39,12 @@ export async function resolveReferences(
     }
   }
 
-  const sorted = [...fresh].sort((a, b) =>
-    a.collectionId < b.collectionId
-      ? -1
-      : a.collectionId > b.collectionId
-        ? 1
-        : 0,
-  );
+  const sorted = [...fresh].sort((a, b) => {
+    if (a.collectionId === b.collectionId) {
+      return 0;
+    }
+    return a.collectionId < b.collectionId ? -1 : 1;
+  });
   const titles = new Map<string, string>();
   for (const ref of sorted) {
     const admitted = await requireAdoptableEdition(tx, actor, ref);

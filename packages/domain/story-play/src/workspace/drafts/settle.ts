@@ -22,7 +22,12 @@ export function draftBelongsTo(
 
 /** Distinct digests in ascending code-unit order: the one lock order of every content writer. */
 export const ascendingDigests = (digests: readonly string[]): string[] =>
-  [...new Set(digests)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  [...new Set(digests)].sort((a, b) => {
+    if (a === b) {
+      return 0;
+    }
+    return a < b ? -1 : 1;
+  });
 
 /** Raised when a release names a draft that is not an active draft of the story. */
 export class UnknownDraftError extends Error {
