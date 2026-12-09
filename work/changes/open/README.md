@@ -100,7 +100,7 @@
 
 **MONO-CTL-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--mono-ctl-01-quality-control-protection/CHANGE.md), 2026-12-09; mechanical quality-control protection (D3); ChatGPT focused ACCEPT of `4755d62fe`; joined `main` at `b403dcc87`. Knip enforcement remains a named list (D1).
 
-**MONO-KNIP-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--mono-knip-01-automatic-unused-code/CHANGE.md), 2026-12-09; automatic unused-code enforcement (D1) with the shrink-only `knip-inherited.json`; ChatGPT focused ACCEPT of `75b8a85be`.
+**MONO-KNIP-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--mono-knip-01-automatic-unused-code/CHANGE.md), 2026-12-09; automatic unused-code enforcement (D1) with the shrink-only `knip-inherited.json`; ChatGPT focused ACCEPT of `75b8a85be`; joined `main` at `446682d09`.
 
 **DEV-07F batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-backend-quality-batch-1/CHANGE.md), source join 2026-12-09; 26 native rules permanently enforced on the nineteen backend production scopes and structural audit thresholds added to `eslint.quality.config.mjs`; review ACCEPT at `5c498bf87`; squash join `597dea8d3`. Next: remaining mechanical preset families by package, then promote qualified structural scopes.
 
