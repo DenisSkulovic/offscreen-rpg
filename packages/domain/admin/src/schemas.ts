@@ -210,19 +210,21 @@ const allowanceSchema = z.discriminatedUnion('status', [
   }),
 ]);
 
-const administrativeContextSchema = z.discriminatedUnion('status', [
-  z.strictObject({
-    status: z.enum(['missing', 'ambiguous', 'unavailable']),
-  }),
-  z.strictObject({
-    status: z.literal('present'),
-    mode: z.enum(['disabled', 'synthetic_only', 'live_enabled']),
-    revision: positiveRevisionSchema,
-    unresolvedEffect: z.boolean(),
-    unacknowledgedHold: z.boolean(),
-    resumeRequired: z.boolean(),
-  }),
-]);
+const administrativeContextSchema = z.strictObject({
+  status: z.literal('present'),
+  mode: z.enum(['disabled', 'synthetic_only', 'live_enabled']),
+  revision: positiveRevisionSchema,
+  unresolvedEffect: z.boolean(),
+  unacknowledgedHold: z.boolean(),
+  resumeRequired: z.boolean(),
+});
+
+const accountFactsShape = {
+  accountId: lowercaseUuidSchema,
+  enabled: z.boolean(),
+  accountRevision: positiveRevisionSchema,
+  observedAt: instantSchema,
+};
 
 export const accountUsageSchema = z.discriminatedUnion('status', [
   z.strictObject({
@@ -233,12 +235,20 @@ export const accountUsageSchema = z.discriminatedUnion('status', [
     status: z.literal('ambiguousAccount'),
     observedAt: instantSchema,
   }),
+  /* No single lane to administer, so no policy or money figure belongs here. */
+  z.strictObject({
+    status: z.literal('accountWithoutLane'),
+    ...accountFactsShape,
+    administrativeContext: z.strictObject({
+      status: z.enum(['missing', 'ambiguous']),
+    }),
+  }),
   z.strictObject({
     status: z.literal('account'),
-    accountId: lowercaseUuidSchema,
-    enabled: z.boolean(),
-    accountRevision: positiveRevisionSchema,
-    observedAt: instantSchema,
+    ...accountFactsShape,
+    /* Every figure belongs to this lane; an allowance command names it. */
+    laneId: lowercaseUuidSchema,
+    transport: z.enum(['scripted', 'live']),
     accountPolicy: policySchema,
     platformPolicy: policySchema,
     allowance: allowanceSchema,
@@ -247,7 +257,6 @@ export const accountUsageSchema = z.discriminatedUnion('status', [
       heldMicrousd: totalSchema,
     }),
     administrativeContext: administrativeContextSchema,
-    transport: z.enum(['unknown', 'scripted', 'live']),
     funding: z.literal('unknown'),
   }),
 ]);
@@ -256,6 +265,9 @@ export type AccountUsage = z.infer<typeof accountUsageSchema>;
 /* ---------- PUT .../usage/allowance/:commandId ---------- */
 
 export const setAllowanceSchema = z.strictObject({
+  /* The lane the operator read. Absent only to recover a receipt written before
+   * lane binding; such a request cannot save a new change. */
+  laneId: lowercaseUuidSchema.optional(),
   accountId: lowercaseUuidSchema,
   expectedRevision: expectedRevisionSchema,
   limitMicrousd: capSchema,

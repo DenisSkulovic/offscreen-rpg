@@ -109,6 +109,7 @@ test('me and account responses carry no extra facts', () => {
 });
 
 const change = {
+  laneId: ID,
   accountId: ID,
   expectedRevision: '0',
   limitMicrousd: '0',
@@ -144,8 +145,25 @@ test('an allowance change needs a plain reason and nothing extra', () => {
   for (const reason of ['', '   ', 'two\nlines', 'a'.repeat(1025)]) {
     assert.ok(!accepts(setAllowanceSchema, { ...change, reason }));
   }
-  assert.ok(!accepts(setAllowanceSchema, { ...change, laneId: ID }));
+  assert.ok(!accepts(setAllowanceSchema, { ...change, transport: 'live' }));
 });
+
+test('a new change names its lane; only legacy replay omits it', () => {
+  const { laneId, ...legacy } = change;
+  assert.ok(accepts(setAllowanceSchema, legacy));
+  for (const wrong of [laneId.toUpperCase(), 'lane-1', '', null]) {
+    assert.ok(!accepts(setAllowanceSchema, { ...change, laneId: wrong }));
+  }
+});
+
+const presentLane = {
+  status: 'present',
+  mode: 'synthetic_only',
+  revision: '3',
+  unresolvedEffect: false,
+  unacknowledgedHold: false,
+  resumeRequired: false,
+};
 
 const usage = {
   status: 'account',
@@ -153,6 +171,8 @@ const usage = {
   enabled: false,
   accountRevision: '1',
   observedAt: AT,
+  laneId: ID,
+  transport: 'scripted',
   accountPolicy: {
     status: 'effective',
     revision: '2',
@@ -173,8 +193,7 @@ const usage = {
     settledMicrousd: '99999999999999999999999',
     heldMicrousd: '0',
   },
-  administrativeContext: { status: 'missing' },
-  transport: 'unknown',
+  administrativeContext: presentLane,
   funding: 'unknown',
 };
 
@@ -222,17 +241,46 @@ test('usage accepts the live lane facts and refuses raw evidence', () => {
     accepts(accountUsageSchema, {
       ...usage,
       transport: 'live',
-      administrativeContext: {
-        status: 'present',
-        mode: 'live_enabled',
-        revision: '3',
-        unresolvedEffect: false,
-        unacknowledgedHold: false,
-        resumeRequired: false,
-      },
+      administrativeContext: { ...presentLane, mode: 'live_enabled' },
     }),
   );
   assert.ok(!accepts(accountUsageSchema, { ...usage, routeApprovals: [] }));
+});
+
+test('figures always name one selected lane and transport', () => {
+  for (const wrong of [
+    Object.fromEntries(Object.entries(usage).filter(([k]) => k !== 'laneId')),
+    { ...usage, transport: 'unknown' },
+    { ...usage, administrativeContext: { status: 'missing' } },
+  ]) {
+    assert.ok(!accepts(accountUsageSchema, wrong));
+  }
+});
+
+test('an account without a single lane carries no policy or money', () => {
+  const withoutLane = {
+    status: 'accountWithoutLane',
+    accountId: ID,
+    enabled: true,
+    accountRevision: '1',
+    observedAt: AT,
+    administrativeContext: { status: 'ambiguous' },
+  };
+  assert.ok(accepts(accountUsageSchema, withoutLane));
+  for (const extra of [
+    { lifetimeUsage: usage.lifetimeUsage },
+    { allowance: { status: 'missing' } },
+    { accountPolicy: { status: 'missing' } },
+    { transport: 'unknown' },
+    { laneId: ID },
+    { administrativeContext: presentLane },
+    { administrativeContext: { status: 'unavailable' } },
+  ]) {
+    assert.ok(
+      !accepts(accountUsageSchema, { ...withoutLane, ...extra }),
+      JSON.stringify(extra),
+    );
+  }
 });
 
 test('a receipt says what was applied and at which revision', () => {

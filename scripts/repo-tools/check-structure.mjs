@@ -1,5 +1,6 @@
-// Structure gate. Fails on quality-control changes that were not authorized, new structural
-// lint violations, a growing suppression baseline and unused exports in enforced packages.
+// Structure gate. Fails on quality-control changes that were not authorized, weakened compiler
+// strictness, new structural lint violations, a growing suppression baseline and unused exports
+// in enforced packages.
 // Prints, for review, how existing violations changed size and what is unused in the files
 // you touched in other packages.
 //
@@ -14,6 +15,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { ESLint } from 'eslint';
+import ts from 'typescript';
+import { parse } from 'yaml';
 
 const CONFIG = 'eslint.quality.config.mjs';
 const SUPPRESSIONS = 'eslint-suppressions.json';
@@ -29,6 +32,16 @@ const CONTROL_FILES = [
   'scripts/repo-tools/check-structure.mjs',
   '.githooks/pre-push',
   '.github/workflows/structure.yml',
+  '.github/workflows/code.yml',
+  'eslint.config.mjs',
+  '.dependency-cruiser.cjs',
+  'packages/foundation/config/typescript',
+  'packages/foundation/config/package.json',
+  '.prettierrc.json',
+  '.prettierignore',
+  'turbo.json',
+  '.node-version',
+  '.npmrc',
 ];
 // Packages with no unused production exports. Add a package once it is clean; never remove one.
 const KNIP_ENFORCED = [
@@ -88,53 +101,202 @@ if (authorized !== undefined)
       `--allow-control-change ${authorized} is not a commit in this repository.`,
     ]);
   }
-// The gate and ordinary lint commands, and how the lockfile resolves the tools it runs (version, peers, patches,
-// overrides). Unrelated dependency edits do not touch these lines. This keeps the gate's tools
-// from changing silently; it is not a supply-chain guarantee.
-const PROTECTED_SCRIPTS = ['check:structure', 'lint', 'lint:typed', 'lint:web'];
-const settings = (revision) => {
-  const lock = read(revision, 'pnpm-lock.yaml') ?? '';
-  const root = /\n {2}\.:\n([\s\S]*?)(\n {2}\S|$)/.exec(lock)?.[1] ?? '';
-  return JSON.stringify([
-    PROTECTED_SCRIPTS.map(
-      (name) =>
-        JSON.parse(read(revision, 'package.json') ?? '{}').scripts?.[name],
-    ),
-    root.match(/^ {6}(eslint|knip|typescript-eslint):\n.*\n.*$/gm),
-    lines(lock.slice(0, lock.indexOf('\nimporters:'))).filter((l) =>
-      /eslint|knip/.test(l),
-    ),
-  ]);
-};
-const controlChanges = changedSince(reference, ...CONTROL_FILES);
-if (settings(reference) !== settings())
-  controlChanges.push(
-    'package.json check:structure, lint, lint:typed or lint:web script, or pnpm-lock.yaml tool resolution',
+// Controls inside mixed-purpose files: the root scripts CI and the gate run, the pinned package
+// manager and Node range, the workspace globs, and how the quality tools are declared, pinned,
+// overridden, patched and resolved. Unrelated dependency edits do not change this projection.
+// It keeps the tools from changing silently; it is not a supply-chain guarantee.
+const PROTECTED_SCRIPTS = [
+  'check:structure',
+  'lint',
+  'lint:typed',
+  'lint:web',
+  'lint:deps',
+  'format:check',
+  'typecheck',
+  'test',
+  'build',
+  'test:db',
+  'test:auth',
+];
+const TOOLS = [
+  'eslint',
+  '@eslint/js',
+  'typescript-eslint',
+  '@next/eslint-plugin-next',
+  '@tanstack/eslint-plugin-query',
+  'eslint-plugin-react-hooks',
+  'globals',
+  'knip',
+  'dependency-cruiser',
+  'prettier',
+  'typescript',
+  'turbo',
+  'yaml',
+];
+// A pnpm selector names packages joined by `>`, each optionally `@<range>`: `eslint`,
+// `eslint@>=10`, `a>eslint@<10`, `eslint>minimatch`. A range may itself contain `>`, so a tool
+// is matched where a package name can start and end, never by splitting. A tool's own
+// dependency overrides count too: they change how the tool runs.
+const TOOL_SELECTOR = new RegExp(
+  `(?:^|>)(?:${TOOLS.map(RegExp.escape).join('|')})(?:@|>|$)`,
+);
+const tools = (record) =>
+  Object.fromEntries(
+    Object.entries(record ?? {}).filter(([n]) => TOOL_SELECTOR.test(n)),
   );
+// Named catalogs that pin no tool are left out, so a new unrelated catalog is no control.
+const toolCatalogs = (catalogs) =>
+  Object.fromEntries(
+    Object.entries(catalogs ?? {})
+      .map(([name, c]) => [name, tools(c)])
+      .filter(([, pinned]) => Object.keys(pinned).length),
+  );
+const dependencies = (m) => ({
+  dependencies: tools(m?.dependencies),
+  devDependencies: tools(m?.devDependencies),
+  optionalDependencies: tools(m?.optionalDependencies),
+});
+// Key order is not meaning: objects compare with sorted keys.
+const canonical = (value) =>
+  JSON.stringify(value, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : v,
+  );
+const settings = (revision) => {
+  const manifest = JSON.parse(read(revision, 'package.json') ?? '{}');
+  const workspace = parse(read(revision, 'pnpm-workspace.yaml') ?? '') ?? {};
+  const lock = parse(read(revision, 'pnpm-lock.yaml') ?? '') ?? {};
+  return {
+    ...Object.fromEntries(
+      PROTECTED_SCRIPTS.map((name) => [
+        `package.json script ${name}`,
+        manifest.scripts?.[name],
+      ]),
+    ),
+    'package.json packageManager and engines': [
+      manifest.packageManager,
+      manifest.engines,
+    ],
+    'pnpm-workspace.yaml packages': workspace.packages,
+    'quality tool declarations (package.json, pnpm-workspace.yaml)': {
+      ...dependencies(manifest),
+      overrides: tools(manifest.pnpm?.overrides),
+      patches: tools(manifest.pnpm?.patchedDependencies),
+      catalog: tools(workspace.catalog),
+      catalogs: toolCatalogs(workspace.catalogs),
+      workspaceOverrides: tools(workspace.overrides),
+      workspacePatches: tools(workspace.patchedDependencies),
+    },
+    'quality tool resolution (pnpm-lock.yaml)': {
+      ...dependencies(lock.importers?.['.']),
+      catalogs: toolCatalogs(lock.catalogs),
+      overrides: tools(lock.overrides),
+      patches: tools(lock.patchedDependencies),
+    },
+  };
+};
+const settingsChanged = (from, to = settings()) => {
+  const before = settings(from);
+  return Object.keys(to).filter(
+    (key) => canonical(before[key]) !== canonical(to[key]),
+  );
+};
+const controlChanges = [
+  ...changedSince(reference, ...CONTROL_FILES),
+  ...settingsChanged(reference),
+];
+
+// Effective compiler strictness, as TypeScript resolves each configuration through `extends`.
+// Every member of TypeScript's own strict family (`strict` or its individual override wins)
+// plus three stricter checks. Applies to every tsconfig, new ones included; a conventional one
+// inherits it unchanged. One that compiles nothing (a solution file, or no sources yet) must
+// still resolve.
+const STRICT_FAMILY = ts.optionDeclarations.filter((o) => o.strictFlag);
+const STRICTER = [
+  'noUncheckedIndexedAccess',
+  'exactOptionalPropertyTypes',
+  'noImplicitOverride',
+];
+const NO_INPUTS = 18003; // a configuration whose globs match no files yet
+const weakCompiler = lines(
+  git(
+    'ls-files',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '--',
+    '*tsconfig*.json',
+  ),
+)
+  .filter((file) => existsSync(file))
+  .flatMap((file) => {
+    const errors = [];
+    const parsed = ts.getParsedCommandLineOfConfigFile(
+      file,
+      {},
+      { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (d) => errors.push(d) },
+    );
+    errors.push(...(parsed?.errors ?? []).filter((d) => d.code !== NO_INPUTS));
+    if (errors.length)
+      return [
+        `${file} cannot be resolved: ${ts.flattenDiagnosticMessageText(errors[0].messageText, ' ')}`,
+      ];
+    if (!parsed.fileNames.length) return [];
+    const weak = [
+      ...STRICT_FAMILY.filter(
+        (o) => !ts.getStrictOptionValue(parsed.options, o.name),
+      ).map((o) => o.name),
+      ...STRICTER.filter((flag) => parsed.options[flag] !== true),
+    ];
+    return weak.length ? [`${file} does not keep ${weak.join(', ')}`] : [];
+  });
+
 const suppressionsAt = (revision) =>
   JSON.parse(read(revision, SUPPRESSIONS) ?? '{}');
-const allowed = suppressionsAt(reference);
+// Inherited debt only shrinks: no file/rule count may exceed the target's, and with
+// authorization not the reviewed revision's either. A missing entry allows zero.
+const targetBaseline = suppressionsAt(base);
+const reviewedBaseline =
+  authorized === undefined ? undefined : suppressionsAt(reference);
+const allowance = (file, rule) =>
+  Math.min(
+    targetBaseline[file]?.[rule]?.count ?? 0,
+    reviewedBaseline ? (reviewedBaseline[file]?.[rule]?.count ?? 0) : Infinity,
+  );
 const grown = Object.entries(suppressionsAt()).flatMap(([file, rules]) =>
   Object.entries(rules)
-    .filter(([rule, { count }]) => count > (allowed[file]?.[rule]?.count ?? 0))
+    .filter(([rule, { count }]) => count > allowance(file, rule))
     .map(([rule]) => `${file} ${rule}`),
 );
 if (grown.length)
   controlChanges.push(
     `${SUPPRESSIONS} grew for ${grown.length} file/rule pairs, e.g. ${grown.slice(0, 3).join(', ')}`,
   );
+// Ordinary lint never inherits debt, even through an authorized change.
+const ordinarySuppressions = JSON.parse(
+  read(undefined, 'eslint.code-suppressions.json') ?? '{}',
+);
 // Fail before --prune can write anything.
-if (controlChanges.length)
-  fail([
-    `Quality controls ${authorized ? `differ from the authorized revision ${authorized}` : 'changed without an authorized tooling Change'}:\n  ${controlChanges.join('\n  ')}`,
-  ]);
+const refusals = [
+  ...(controlChanges.length
+    ? [
+        `Quality controls ${authorized ? `differ from the authorized revision ${authorized}` : 'changed without an authorized tooling Change'}:\n  ${controlChanges.join('\n  ')}`,
+      ]
+    : []),
+  ...weakCompiler.map((problem) => `Compiler strictness: ${problem}`),
+  ...(Object.keys(ordinarySuppressions).length
+    ? ['eslint.code-suppressions.json must stay empty.']
+    : []),
+];
+if (refusals.length) fail(refusals);
 if (authorized)
   console.log(
     `Authorized control changes, as reviewed at ${authorized}:\n  ${[
       ...changedSince(base, ...CONTROL_FILES),
-      ...(settings(base) === settings()
-        ? []
-        : ['gate or ordinary lint command, or tool resolution']),
+      ...settingsChanged(base),
     ].join('\n  ')}`,
   );
 

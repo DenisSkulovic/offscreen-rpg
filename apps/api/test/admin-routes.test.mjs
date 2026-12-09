@@ -10,7 +10,9 @@ const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const ID = '11111111-1111-4111-8111-111111111111';
 const COMMAND = '22222222-2222-4222-8222-222222222222';
 const ALLOWANCE = `accounts/user-1/usage/allowance/${COMMAND}`;
+const LANE = '33333333-3333-4333-8333-333333333333';
 const BODY = {
+  laneId: LANE,
   accountId: ID,
   expectedRevision: '0',
   limitMicrousd: '1000000',
@@ -259,6 +261,37 @@ test('each refusal code has its HTTP status', async () => {
         ],
       );
     }
+  });
+});
+
+test('allowance: the lane reaches Usage unchanged; a lane mismatch saves nothing', async () => {
+  const seen = [];
+  let answer = { status: 'applied', actionId: COMMAND, resultRevision: '1' };
+  const admin = realAdmin({
+    usage: {
+      setAccountAllowance: async (input) => {
+        seen.push(input);
+        return answer;
+      },
+    },
+  });
+  await withApp({ admin }, async ({ call }) => {
+    assert.equal((await call('PUT', ALLOWANCE)).status, 200);
+    assert.equal(seen[0].laneId, LANE);
+    answer = { status: 'denied', reason: 'lane_mismatch' };
+    const refused = await call('PUT', ALLOWANCE);
+    assert.deepEqual(
+      [refused.status, refused.body.code],
+      [409, 'allowance_unavailable'],
+    );
+    const malformed = await call('PUT', ALLOWANCE, {
+      body: { ...BODY, laneId: 'scripted' },
+    });
+    assert.deepEqual(
+      [malformed.status, malformed.body.code],
+      [400, 'invalid_request'],
+    );
+    assert.equal(seen.length, 2);
   });
 });
 

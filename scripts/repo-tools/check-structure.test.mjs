@@ -4,9 +4,15 @@
 // stops pnpm from installing into the fixture.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
 const GATE = new URL('./check-structure.mjs', import.meta.url).pathname;
@@ -23,14 +29,56 @@ const SCRIPTS = {
   'lint:typed': 'eslint a',
   'lint:web': 'eslint b',
 };
+const MANIFEST = {
+  scripts: SCRIPTS,
+  packageManager: 'pnpm@11.0.0',
+  devDependencies: { eslint: '10.10.0', typescript: 'catalog:', zod: '4.0.0' },
+};
 const setScripts = (f, scripts) =>
-  f.write('package.json', JSON.stringify({ scripts }));
+  f.write('package.json', JSON.stringify({ ...MANIFEST, scripts }));
+const STRICT = {
+  strict: true,
+  noUncheckedIndexedAccess: true,
+  exactOptionalPropertyTypes: true,
+  noImplicitOverride: true,
+};
+const SHARED = 'packages/foundation/config/typescript/base.json';
+// A workspace configuration; with no sources yet TypeScript reports "no inputs", which is allowed.
+const tsconfig = (options, base = `../${SHARED}`) =>
+  JSON.stringify({ extends: base, compilerOptions: options, include: ['src'] });
+const LOCK = `lockfileVersion: '9.0'
+
+catalogs:
+  default:
+    typescript:
+      specifier: 5.9.3
+      version: 5.9.3
+
+importers:
+  .:
+    devDependencies:
+      eslint:
+        specifier: 10.10.0
+        version: 10.10.0
+      turbo:
+        specifier: 2.10.13
+        version: 2.10.13
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      zod:
+        specifier: 4.0.0
+        version: 4.0.0
+`;
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'check-structure-'));
   const git = (...args) =>
     execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
-  const write = (path, text) => writeFileSync(join(dir, path), text);
+  const write = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
   const suppress = (count) =>
     write(
       'eslint-suppressions.json',
@@ -42,11 +90,16 @@ function fixture() {
   write('eslint.quality.config.mjs', 'export default [];\n');
   write('knip.json', '{}\n');
   write('eslint.code-suppressions.json', '{}\n');
-  write('package.json', JSON.stringify({ scripts: SCRIPTS }));
+  write('package.json', JSON.stringify(MANIFEST));
   write(
-    'pnpm-lock.yaml',
-    "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    devDependencies:\n      eslint:\n        specifier: 10.10.0\n        version: 10.10.0\n",
+    'pnpm-workspace.yaml',
+    'packages:\n  - pkg\ncatalog:\n  typescript: 5.9.3\n  zod: 4.0.0\n',
   );
+  write('pnpm-lock.yaml', LOCK);
+  for (const control of CONTROLS) write(control, '{}\n');
+  write(SHARED, JSON.stringify({ compilerOptions: STRICT }));
+  write('pkg/tsconfig.json', tsconfig({ outDir: 'dist' }));
+  write('pkg/src/index.ts', 'export {};\n');
   suppress(3);
   git('add', '-A');
   git('commit', '-qm', 'base');
@@ -62,12 +115,21 @@ function fixture() {
   return { git, write, suppress, gate, read };
 }
 
+// Code-check controls the gate protects as whole files (one of each kind).
+const CONTROLS = [
+  'eslint.config.mjs',
+  '.dependency-cruiser.cjs',
+  '.github/workflows/code.yml',
+  'turbo.json',
+];
+
 // A tooling Change reviewed at `reviewed`, then squash-joined onto main as the work tree.
-function squashJoin(f) {
+function squashJoin(f, edit = () => f.suppress(2)) {
   f.git('checkout', '-qb', 'tooling');
   f.write('eslint.quality.config.mjs', 'export default [{ rules: {} }];\n');
-  f.suppress(2);
-  f.git('commit', '-qam', 'tooling');
+  edit();
+  f.git('add', '-A');
+  f.git('commit', '-qm', 'tooling');
   const reviewed = f.git('rev-parse', 'HEAD');
   f.git('checkout', '-q', 'main');
   f.git('merge', '-q', '--squash', 'tooling');
@@ -89,12 +151,91 @@ test('refuses suppression growth and a changed tool resolution', () => {
   const f = fixture();
   f.suppress(4);
   assert.match(f.gate(), /eslint-suppressions.json grew/);
-  const g = fixture();
-  g.write(
-    'pnpm-lock.yaml',
-    g.read('pnpm-lock.yaml').replace('version: 10.10.0', 'version: 10.9.0'),
+  for (const [from, to] of [
+    ['version: 10.10.0', 'version: 10.9.0'],
+    ['version: 2.10.13', 'version: 2.10.12'],
+    [
+      'specifier: 5.9.3\n      version: 5.9.3',
+      'specifier: 5.8.0\n      version: 5.8.0',
+    ],
+  ]) {
+    const g = fixture();
+    g.write('pnpm-lock.yaml', LOCK.replace(from, to));
+    assert.match(g.gate(), /quality tool resolution/);
+  }
+  const h = fixture();
+  h.write(
+    'pnpm-workspace.yaml',
+    h.read('pnpm-workspace.yaml').replace('5.9.3', '5.8.0'),
   );
-  assert.match(g.gate(), /tool resolution/);
+  assert.match(h.gate(), /quality tool declarations/);
+  for (const selector of [
+    'eslint',
+    'eslint@10.10.0',
+    'eslint@>=10',
+    'parent>eslint@>=10',
+    'parent@>=1>eslint@<11',
+    'eslint>minimatch',
+    '@eslint/js@^9',
+  ]) {
+    const g = fixture();
+    g.write(
+      'pnpm-workspace.yaml',
+      `${g.read('pnpm-workspace.yaml')}overrides:\n  '${selector}': 1.0.0\n`,
+    );
+    assert.match(g.gate(), /quality tool declarations/, selector);
+  }
+});
+
+test('refuses code-check, compiler, Turbo and CI script control changes', () => {
+  for (const control of [...CONTROLS, SHARED]) {
+    const f = fixture();
+    f.write(control, '{"weakened":true}\n');
+    assert.match(
+      f.gate(),
+      new RegExp(`authorized tooling Change:[\\s\\S]*${control}`),
+    );
+  }
+  const g = fixture();
+  setScripts(g, { ...SCRIPTS, test: 'echo ok' });
+  assert.match(g.gate(), /script test/);
+  const h = fixture(); // workspace order is the declared selection order
+  h.write(
+    'pnpm-workspace.yaml',
+    h.read('pnpm-workspace.yaml').replace('  - pkg\n', '  - other\n  - pkg\n'),
+  );
+  h.git('commit', '-qam', 'two workspaces');
+  h.write(
+    'pnpm-workspace.yaml',
+    h
+      .read('pnpm-workspace.yaml')
+      .replace('  - other\n  - pkg\n', '  - pkg\n  - other\n'),
+  );
+  assert.match(h.gate(), /pnpm-workspace.yaml packages/);
+});
+
+test('refuses weaker effective compiler settings and accepts new strict ones', () => {
+  const f = fixture();
+  f.write('next/tsconfig.json', tsconfig({ module: 'NodeNext' }));
+  f.write('tsconfig.json', '{"files":[],"references":[{"path":"./pkg"}]}');
+  assert.match(f.gate(), PAST_CONTROLS);
+  for (const weak of [
+    tsconfig({ exactOptionalPropertyTypes: false }),
+    tsconfig({ noImplicitAny: false }),
+    tsconfig({ strictNullChecks: false }),
+    tsconfig({ useUnknownInCatchVariables: false }),
+    JSON.stringify({ compilerOptions: { outDir: 'dist' } }),
+  ]) {
+    const g = fixture();
+    g.write('pkg/tsconfig.json', weak);
+    assert.match(
+      g.gate('--prune'),
+      /Compiler strictness: pkg\/tsconfig.json does not keep/,
+    );
+  }
+  const h = fixture();
+  h.write('pkg/tsconfig.json', tsconfig({}, '../missing.json'));
+  assert.match(h.gate(), /pkg\/tsconfig.json cannot be resolved/);
 });
 
 test('refuses changes to the ordinary lint suppression file and commands', () => {
@@ -109,13 +250,28 @@ test('refuses changes to the ordinary lint suppression file and commands', () =>
   for (const name of ['lint', 'lint:typed', 'lint:web']) {
     const g = fixture();
     setScripts(g, { ...SCRIPTS, [name]: `${SCRIPTS[name]} --quiet` });
-    assert.match(g.gate(), /lint:web script/);
+    assert.match(g.gate(), new RegExp(`script ${name}\\n`));
   }
 });
 
 test('allows unrelated package.json edits and baseline shrinking', () => {
   const f = fixture();
   setScripts(f, { ...SCRIPTS, x: 'y' });
+  f.write(
+    'package.json',
+    f
+      .read('package.json')
+      .replace('"zod":"4.0.0"', '"zod":"4.1.0","left-pad":"1.3.0"'),
+  );
+  f.write('pnpm-lock.yaml', LOCK.replace(/4\.0\.0/g, '4.1.0'));
+  f.write(
+    'pnpm-workspace.yaml',
+    f.read('pnpm-workspace.yaml').replace('zod: 4.0.0', 'zod: 4.1.0'),
+  );
+  f.write(
+    'pnpm-workspace.yaml',
+    `${f.read('pnpm-workspace.yaml')}catalogs:\n  schemas:\n    zod: 4.1.0\noverrides:\n  zod@>=3: 4.1.0\n  eslint-plugin-x>zod: 4.1.0\n  '@types/eslint': 9.0.0\n`,
+  );
   f.suppress(1);
   assert.match(f.gate(), PAST_CONTROLS);
 });
@@ -152,5 +308,48 @@ test('refuses control edits beyond the reviewed revision', () => {
   assert.match(
     f.gate('--allow-control-change', 'no-such-revision'),
     /is not a commit/,
+  );
+});
+
+test('authorization never lets structural or ordinary suppressions grow', () => {
+  const grows = fixture();
+  assert.match(
+    grows.gate(
+      '--allow-control-change',
+      squashJoin(grows, () => grows.suppress(5)),
+    ),
+    /eslint-suppressions.json grew/,
+  );
+  const newRule = fixture();
+  const reviewed = squashJoin(newRule, () =>
+    newRule.write(
+      'eslint-suppressions.json',
+      JSON.stringify({
+        'a.ts': { complexity: { count: 3 }, 'max-depth': { count: 1 } },
+      }),
+    ),
+  );
+  assert.match(
+    newRule.gate('--allow-control-change', reviewed),
+    /grew[\s\S]*max-depth/,
+  );
+  // The target pruned after review; the reviewed count may not come back.
+  const pruned = fixture();
+  const old = squashJoin(pruned, () => {});
+  pruned.git('reset', '-q', '--hard');
+  pruned.suppress(1);
+  pruned.git('commit', '-qam', 'prune');
+  pruned.git('merge', '-q', '--squash', 'tooling');
+  pruned.suppress(3);
+  assert.match(pruned.gate('--allow-control-change', old), /grew/);
+  const ordinary = fixture();
+  assert.match(
+    ordinary.gate(
+      '--allow-control-change',
+      squashJoin(ordinary, () =>
+        ordinary.write('eslint.code-suppressions.json', '{"a.ts":{}}\n'),
+      ),
+    ),
+    /eslint.code-suppressions.json must stay empty/,
   );
 });

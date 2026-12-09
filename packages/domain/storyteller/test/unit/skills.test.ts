@@ -143,11 +143,6 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
   assert.deepEqual(result, { status: 'refused', code: 'integrity-mismatch' });
 });
 
-test('publishSkill still prepares then persists', async () => {
-  assert.equal(typeof persistPreparedSkill, 'function');
-  assert.equal(typeof prepareSkill, 'function');
-});
-
 test('PostgresBlobStore has no deletion path', async () => {
   const store = new PostgresBlobStore({} as never);
   await assert.rejects(store.delete(), /never deleted/);

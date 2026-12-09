@@ -15,16 +15,17 @@ export type ReadableAccountUsage = Extract<AccountUsage, { status: 'account' }>;
 type Policy = ReadableAccountUsage['accountPolicy'];
 type Lane = ReadableAccountUsage['administrativeContext'];
 
-const TRANSPORT_LABEL = {
-  unknown: 'transport attribution unavailable',
-  scripted: 'scripted transport',
-  live: 'live transport',
+/** What an amount in each lane means. Scripted play costs no supplier money. */
+export const TRANSPORT_LABEL = {
+  scripted: 'scripted lane (simulated amounts, not real provider expense)',
+  live: 'live lane (real provider expense)',
 } as const;
 
 const NO_LANE_STATE = {
-  missing: 'none exists.',
-  ambiguous: 'more than one exists, so none is reported.',
-  unavailable: 'its state could not be read.',
+  missing:
+    'This account has no supplier lane to administer, so no policy, allowance or expenditure is shown.',
+  ambiguous:
+    'More than one supplier lane of one transport exists, so none is administered and no policy, allowance or expenditure is shown.',
 } as const;
 
 function describeWindow(window: AccountUsageRule['window']): string {
@@ -85,9 +86,6 @@ function PolicyRules({ title, policy }: { title: string; policy: Policy }) {
 }
 
 function LaneStatus({ lane }: { lane: Lane }) {
-  if (lane.status !== 'present') {
-    return <p>Supplier lane: {NO_LANE_STATE[lane.status]}</p>;
-  }
   const blockers = [
     lane.mode === 'disabled' && 'The lane is disabled.',
     lane.unresolvedEffect && 'An effect is unresolved.',
@@ -114,6 +112,29 @@ function LaneStatus({ lane }: { lane: Lane }) {
   );
 }
 
+function AccountFacts({
+  usage,
+}: {
+  usage: Exclude<
+    AccountUsage,
+    { status: 'missingAccount' | 'ambiguousAccount' }
+  >;
+}) {
+  return (
+    <>
+      <p className="text-sm">Observed at {usage.observedAt}</p>
+      <p className="break-all">
+        Usage account {usage.accountId} (revision {usage.accountRevision})
+      </p>
+      <p>
+        {usage.enabled
+          ? 'The account is enabled.'
+          : 'The account is disabled. Setting an allowance does not enable it.'}
+      </p>
+    </>
+  );
+}
+
 export function UsageView({ usage }: { usage: AccountUsage }) {
   const observed = <p className="text-sm">Observed at {usage.observedAt}</p>;
   if (usage.status === 'missingAccount') {
@@ -134,18 +155,20 @@ export function UsageView({ usage }: { usage: AccountUsage }) {
       </>
     );
   }
+  const account = <AccountFacts usage={usage} />;
+  if (usage.status === 'accountWithoutLane') {
+    return (
+      <div className="space-y-3">
+        {account}
+        <p role="status">{NO_LANE_STATE[usage.administrativeContext.status]}</p>
+      </div>
+    );
+  }
   const { allowance, lifetimeUsage } = usage;
   return (
     <div className="space-y-3">
-      {observed}
-      <p className="break-all">
-        Usage account {usage.accountId} (revision {usage.accountRevision})
-      </p>
-      <p>
-        {usage.enabled
-          ? 'The account is enabled.'
-          : 'The account is disabled. Setting an allowance does not enable it.'}
-      </p>
+      {account}
+      <p>Administered: {TRANSPORT_LABEL[usage.transport]}.</p>
       <p>
         {allowance.status === 'missing'
           ? 'No sponsored lifetime allowance is set.'
@@ -153,7 +176,7 @@ export function UsageView({ usage }: { usage: AccountUsage }) {
       </p>
       <div>
         <h3 className="font-semibold">
-          Recorded Usage expenditure ({TRANSPORT_LABEL[usage.transport]})
+          Recorded Usage expenditure in this lane
         </h3>
         <p>Settled: {formatUsd(lifetimeUsage.settledMicrousd)}</p>
         <p>Held: {formatUsd(lifetimeUsage.heldMicrousd)}</p>

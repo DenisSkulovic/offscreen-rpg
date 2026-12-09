@@ -38,7 +38,9 @@ const allOn = (userId: string) => [
   grant('account.allowance.set', userId),
 ];
 
-const command = {
+const LANE_ID = '00000000-0000-4000-8000-0000000000aa';
+/** Before lane binding; only recovers an existing receipt. */
+const legacyCommand = {
   targetUserId: 'player',
   commandId: COMMAND_ID,
   accountId: ID,
@@ -46,6 +48,7 @@ const command = {
   limitMicrousd: '5000000',
   reason: 'local development',
 };
+const command = { ...legacyCommand, laneId: LANE_ID };
 const applied: SetAccountAllowanceResult = {
   status: 'applied',
   actionId: COMMAND_ID,
@@ -311,6 +314,17 @@ test('a change is audited, rechecked, then written under that audit ID', async (
   ]);
 });
 
+test('the lane passes to Usage unchanged, and a legacy replay sends none', async () => {
+  const { operations, caller, written } = setup();
+  await operations.setAllowance(caller, command);
+  await operations.setAllowance(caller, legacyCommand);
+  assert.deepEqual(
+    written.map((input) => input.laneId),
+    [LANE_ID, undefined],
+  );
+  assert.ok(!('laneId' in written[1]!));
+});
+
 test('after Usage ran, a failed final check never sounds like "not saved"', async () => {
   for (const [session, expected] of [
     ['changed', 'web_owner_changed'],
@@ -350,6 +364,11 @@ test('Usage answers map to stable refusal codes', async () => {
       'allowance_revision_mismatch',
     ],
     [{ status: 'denied', reason: 'lane_missing' }, 'allowance_unavailable'],
+    [{ status: 'denied', reason: 'lane_mismatch' }, 'allowance_unavailable'],
+    [
+      { status: 'denied', reason: 'lane_binding_required' },
+      'allowance_unavailable',
+    ],
     [{ status: 'denied', reason: 'transaction_failed' }, 'unavailable'],
     [{ status: 'denied', reason: 'something_new' }, 'outcome_unknown'],
   ] as const;
