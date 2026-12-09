@@ -1,6 +1,6 @@
 # STORIES-02 | Stories package simplification
 
-**State:** Done at source scope (2026-12-09). Candidate `9c5fe249c`; independent built-result review ACCEPT, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-09). Candidate `9c5fe249c`; independent built-result review ACCEPT, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` at `81a134549` ([archive ledger](../../README.md)).
 **Kind:** implementation (behavior-preserving simplification), compact direct route.
 **Approval and owner:** ChatGPT planner direction of 2026-12-09 ("STORIES-02 — Stories package simplification", baseline `3a7b49f53`). Requirements: [Stories requirements](../../../../../../packages/domain/stories/REQUIREMENTS.md), unchanged.
 **Integration:** `main`, standalone squash, from `c359f5b92`. Branch `change/stories-02-package-simplification`, worktree `../offscreen-rpg-stories-02`. The STORIES-01 worktree was retired first: it was clean and its landed tree matched `main`.
