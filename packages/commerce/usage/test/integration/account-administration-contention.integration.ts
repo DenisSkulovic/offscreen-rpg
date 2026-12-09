@@ -175,6 +175,7 @@ async function command(
     limitMicrousd,
     reason: 'native fixture',
     auditId: randomUUID(),
+    laneId: view.laneId,
   };
 }
 

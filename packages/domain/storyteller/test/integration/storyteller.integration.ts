@@ -6,7 +6,6 @@ import { Client } from 'pg';
 import { eq, sql } from 'drizzle-orm';
 import {
   builtinReleaseDigest,
-  builtinRootId,
   cloneProfile,
   createProfile,
   defaultProfile,
@@ -51,6 +50,7 @@ import {
 } from '../fixtures/lost-commit-ack.js';
 import { provision, type StorytellerFixture } from '../fixtures/postgres.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
+import { builtinRootId } from '../../src/builtins/digest.js';
 
 let fx: StorytellerFixture;
 let db: StorytellerFixture['runtime'];
@@ -2233,4 +2233,57 @@ test('catalogue and history cursors and page sizes are validated before SQL', as
     assert.deepEqual(await history(bad), { status: 'invalid-cursor' }, bad);
   }
   assert.equal(b64('2147483647').length, 14);
+});
+
+/* ---------- STO-META-01: presentation authoring bound ---------- */
+
+test('presentation bound: new content over 1,024 bytes is refused; restore and copy append a retained revision unchanged', async () => {
+  const p = await newProfile('u-meta', 'Retained.');
+  await share('u-meta', p.profileId, 'u-meta-copier', 'READER');
+  const oversized = { k: 'a'.repeat(1017) };
+  const save = (presentation: Record<string, string>) =>
+    saveProfile(db, {
+      actorId: 'u-meta',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      content: { ...content('Retained.'), presentation },
+    });
+  await assert.rejects(save(oversized));
+  const history = await listProfileHistory(db, 'u-meta', p.profileId);
+  assert.ok(history.status === 'ok' && history.items.length === 1);
+
+  // A revision authored before the bound, stood in for by an administrator write.
+  await asAdmin((admin) =>
+    admin.query(
+      `update storyteller_profile_revision set presentation = $1 where id = $2`,
+      [JSON.stringify(oversized), p.revisionId],
+    ),
+  );
+  const restored = revisionOf(
+    await restoreProfile(db, {
+      actorId: 'u-meta',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      sourceRevisionId: p.revisionId,
+    }),
+  );
+  const restoredView = await readProfileRevision(db, {
+    profileId: p.profileId,
+    revisionId: restored,
+  });
+  assert.deepEqual(restoredView.presentation, oversized);
+
+  const copy = applied(
+    await cloneProfile(db, {
+      actorId: 'u-meta-copier',
+      requestKey: key(),
+      sourceProfileId: p.profileId,
+      sourceRevisionId: p.revisionId,
+    }),
+  );
+  const copied = await getProfile(db, 'u-meta-copier', copy.profileId);
+  assert.ok(copied.status === 'ok');
+  assert.deepEqual(copied.value.head.presentation, oversized);
 });

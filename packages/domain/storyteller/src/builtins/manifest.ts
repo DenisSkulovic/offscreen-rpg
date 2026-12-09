@@ -9,9 +9,6 @@ import {
 import { wellFormed } from '../settings/writer-facing.js';
 const hex64 = /^[0-9a-f]{64}$/;
 
-export const BUILTIN_MANIFEST_SCHEMA_ID =
-  'offscreen.storyteller-builtin.v1' as const;
-
 const manifestSkillSchema = z.strictObject({
   name: z.string().refine((v) => SKILL_NAME_PATTERN.test(v)),
   sourceVersion: z.string().min(1).max(256).refine(wellFormed),
