@@ -1,12 +1,12 @@
 # USG-REQ-01 | Usage requirement set
 
-**State:** Verifying. Review 01 of `dc706c8a9` returned findings F01–F06 ([review record](REVIEW.md)); the corrected candidate is held for final delta confirmation before join.
+**State:** Done (2026-12-09). Review 01 of `dc706c8a9` returned F01–F06; review 02 ACCEPTED `f1bff1cb3` with two editorial corrections, applied ([review record](REVIEW.md)). Joined to main by squash under the main join lock; the landed SHA is recorded in the [archive ledger](../../README.md).
 **Kind:** documentation.
-**Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session as a requirements-first consolidation under AEH-D02/D03. On 2026-12-09 the owner ratified the target concurrency, failure-isolation and qualification requirements ([record](../../../designs/open/usage/OWNER-ACCEPTANCE.md#target-requirements-2026-12-09)). Executor: Claude Code (Sonnet), branch `change/usage-requirements-consolidation`, base `main` `19de59dea`.
+**Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session as a requirements-first consolidation under AEH-D02/D03. On 2026-12-09 the owner ratified the target concurrency, failure-isolation and qualification requirements ([record](../../../../../designs/open/usage/OWNER-ACCEPTANCE.md#target-requirements-2026-12-09)). Executor: Claude Code (Sonnet), branch `change/usage-requirements-consolidation`, base `main` `19de59dea`.
 **Planner admission:** compact direct work; this file alone. Pre-join review: coordinator's final focused review.
 
-> **Current-source map:** [Usage README](../../../../packages/commerce/usage/README.md), inspected at `19de59dea` on 2026-12-09.
-> **Primary governing heading:** [Usage requirements](../../../../packages/commerce/usage/REQUIREMENTS.md); cross-package: [spending contract](../../../../docs/technical/platform/spending-and-entitlements.md).
+> **Current-source map:** [Usage README](../../../../../../packages/commerce/usage/README.md), inspected at `19de59dea` on 2026-12-09.
+> **Primary governing heading:** [Usage requirements](../../../../../../packages/commerce/usage/REQUIREMENTS.md); cross-package: [spending contract](../../../../../../docs/technical/platform/spending-and-entitlements.md).
 > **Known trap:** promoting the E2 candidate's mechanism (derived totals, payer slots, incident classes, new tables) as the way to meet the ratified concurrency requirement. Only the requirements are ratified.
 > **Scope/permission:** documentation only. No product code, schema, migration, grant or operational change.
 
@@ -23,7 +23,7 @@ Existing meaning that must stay intact: exact accounting, unknown is never zero,
 
 ## Authority and baseline
 
-- **Product:** [play and decisions](../../../../docs/product/experience/play-and-decisions.md#denied-waiting-error-lost-connection-and-a-stale-offer); [commercial and trust](../../../../docs/product/admin/commercial-and-trust.md). Owner decision 2026-12-07: the allowance is shared by the account.
+- **Product:** [play and decisions](../../../../../../docs/product/experience/play-and-decisions.md#denied-waiting-error-lost-connection-and-a-stale-offer); [commercial and trust](../../../../../../docs/product/admin/commercial-and-trust.md). Owner decision 2026-12-07: the allowance is shared by the account.
 - **Technical:** spending contract; USG-D01 E1 (ratified 2026-12-04); owner target requirements (2026-12-09).
 - **Evidence / source:** `packages/commerce/usage` at `19de59dea`; no source behavior changed.
 - **Integration:** main, after review. The branch merged `main` `444f66b69` (no conflicts, no rebase); the Stories requirements stream's edit of `play-and-decisions.md` (Narrative-only campaign E1 recovery) is preserved and consistent with Usage's new-task rule.
@@ -46,9 +46,9 @@ Replaces nothing executable.
 | ----------------------------------- | -------------- | ---------------- | ------------ | -------------- |
 | Product code and config             | 0              | 0                | 0            | 0              |
 | Tests                               | 0              | 0                | 0            | 0              |
-| Documentation (docs / work records) | ~250           | ~60              | 227 / 105    | 52 / 13        |
+| Documentation (docs / work records) | ~250           | ~60              | 236 / 144    | 52 / 13        |
 
-Growth is the new requirement set; Usage-local text moved out of the spending contract and the README, not copied.
+Growth is the new requirement set and this record with its review; Usage-local text moved out of the spending contract and the README, not copied.
 
 ## Acceptance and assigned proof
 
@@ -59,7 +59,7 @@ Growth is the new requirement set; Usage-local text moved out of the spending co
 
 ## Handoff and next action
 
-- Next: coordinator's final focused review, then join to main under the Git lifecycle and archive this record.
+- Done. No product code, simplification construction, paid call or experiment is commissioned by this acceptance.
 - Successor: the concurrency and failure-isolation target design (USG-D01 E2 or its replacement) must meet REQUIREMENTS and the envelope; no automatic selection.
 
 ## Reconciliation ledger

@@ -22,3 +22,18 @@ Stable finding IDs and current dispositions for [this Change](CHANGE.md). The ve
 | F06 | Renewable allowance wording could imply the continuation intent itself is unselected                                                                                                                                            | Fixed: continuation is owner-accepted future behavior, deferred for construction; only renewal periods, subscription terms and allowance policies are unselected                                                                                                                                                                                                                                                                                                                                                         |
 
 Integration custody: main refreshed to `444f66b69` (beyond the reviewer's `4d6c9f90d`) and merged without conflicts. The overlapping Stories edit of `docs/product/experience/play-and-decisions.md` changes a different paragraph and is preserved; `work/changes/open/README.md` merged cleanly; Story Play's new requirement set defers to Usage's selected concurrency restrictions, consistent with this Change.
+
+## Review 02: final focused confirmation
+
+- Reviewed candidate: f1bff1cb3c09df4d4d3b0929d16d0d158724a37e
+- Main observed by reviewer: d873ce268d186f7da9782d4db70ae3cb6001a350
+- Reviewer: coordinating ChatGPT session
+- Date: 2026-12-09
+- Verdict: ACCEPTED. F01–F06 confirmed resolved by inspection of the corrective commit. The ratified requirements, current activation restrictions, financial guarantees and the unratified standing of the E2 mechanism are preserved.
+
+Two nonmaterial editorial corrections were requested, with no further independent review required. Both are applied in `c43c3e9e6`:
+
+| ID  | Correction                                                                                               | Disposition                                    |
+| --- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| E01 | README recovery gap must keep the released-without-effect acknowledgement exception for `state_mismatch` | Applied                                        |
+| E02 | Scope the lane-wide hold and resume obligation to the binding E1 policy                                  | Applied in REQUIREMENTS incidents and recovery |
