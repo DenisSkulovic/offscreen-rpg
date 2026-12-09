@@ -1,36 +1,62 @@
 # @offscreen/usage
 
-Provider-expense custody component for Usage E1: whole-task cost envelopes, reservations, one-use private dispatch permits, exact settlement and protected operator recovery. Selected by [USG-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md); contract in its [INTERFACES](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/INTERFACES.md).
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Cross-package spending obligations: [spending contract](../../../docs/technical/platform/spending-and-entitlements.md). This README is the source map, consumer list, known gaps and verification notes, inspected at `main` `19de59dea` on 2026-12-09.
 
-**Status:** private workspace (`private: true`). Local Offscreen Control uses `@offscreen/usage/administration`. Production funded activation is not provided.
+Provider-expense custody: whole-task envelopes, reservations, one-use dispatch permits, exact settlement, holds and protected operator recovery, on native PostgreSQL/Drizzle with one finance advisory lock. Private workspace (`private: true`). Built by [USG-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md), corrected by [USG-D01-02](https://github.com/DenisSkulovic/offscreen-rpg/blob/3d1c7b381e3695fa0bbcf0a10d042e2837d43f33/work/changes/archive/2026-12/other/2026-12-05--usg-d01-02-released-hold-recovery/CHANGE.md), extended by ADM-D01 A, LIVE-ACTIVATE-01 and the Story Play dual execution-mode checkpoint. Funded production activation is not provided.
 
-## Exports
+## Exports and consumers
 
-| Path | Content |
+| Subpath | Content | Consumers |
+| --- | --- | --- |
+| `@offscreen/usage` | `inspectOperation` (read-only) and the types `DenyReason`, `OperationLocator`, `ReadScope`, `OperationInspection`, `FinancialDisposition` | Story Play (`commands/retry.ts`, `writing/attempts/close.ts`, refusal-code types) |
+| `@offscreen/usage/composition` | `financeTransaction` and the transaction-scoped forms: open, reserve, authorize, claim and consume permit, observe, release, close, inspect, `bindRun`, `lockActorAndPayer`, `discoverMonetaryPolicy`, `checkCombinedAffordability`, `publicationClearance`, `readOperationExpense` | Story Play only; ESLint (`eslint.config.mjs`) and dependency-cruiser (`usage-composition-importers`) restrict importers |
+| `@offscreen/usage/administration` | Server only: `createAccountAdministration(db, { environment, grants })` with `readAccountUsage` and `setAccountAllowance` | `@offscreen/admin`, composed by the API's local Offscreen Control (`apps/api/src/bootstrap/local-admin.ts`) |
+| `@offscreen/usage/reconcile-held-generation` | Prepare and run the protected `reconcile_attempt` for a held live attempt from qualified supplier metadata | `infra/development/reconcile-held-openrouter-generation.mjs` (loads the built file); Story Play live-finality tests |
+| `@offscreen/usage/db` | The seven Drizzle tables | `tools/db-migrations` schema registry; Story Play reads `usage_operation` and `usage_lane` directly (`commands/story-execution-mode.ts`, `commands/continue-opening.ts`, `publication/publish-attempt.ts`, `writing/attempts/close.ts`, `writing/steps/reserve.ts`, `writing/usage.ts`) |
+
+Operator commands (`executeAdminCommand`: create and configure lanes, create and control accounts, publish policy, reconcile, acknowledge, resume) are package-private, reached only through the subpaths above and the local scripts below. There is no public permit or command API.
+
+Other consumers of the tables and commands:
+
+- **Migrations** in `packages/foundation/db/migrations/`: `0001_provider_expense_custody` creates the tables and revokes PUBLIC and `game_runtime`; `0014` adds lane transport and mode; `0015_live_permission_association`; `0017`; `0018_usage_policy_lane` fills `lane_id` from each revision's unique publish receipt and refuses a missing or ambiguous one.
+- **Grants, local development only:** [usage-custody-grants.sql](../../../infra/development/usage-custody-grants.sql) for the composed gameplay runtime, [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql) for the `game_admin_allowance` login. `@offscreen/admin` checks both logins at startup (`allowance-login-check.ts`, `runtime-login-check.ts`).
+- **Local provisioning:** `infra/development/synthetic-funding.mjs` (scripted lane and sponsored accounts); `live-funding.mjs`, `provision-live.mjs`, `activate-live-lane.mjs`, `live-operator.mjs` (live lane, payer with zero allowance, resume).
+- **Story Play erasure** locks funded attempts by `usage_operation_id` and never deletes Usage rows.
+
+Adjacent owners: [Entitlements](../entitlements/CONTRACT.md) (capability permission), [Models](../../../docs/technical/platform/inference.md) (wire, transport, metering), Story Play (composition, durable execution, publication), [Billing](../billing/README.md) and [Pricing](../pricing/README.md) (customer money; candidates).
+
+## Source map
+
+| File | Responsibility |
 | --- | --- |
-| `@offscreen/usage` | `inspectOperation` (read-only) and the types `OperationLocator`, `ReadScope`, `OperationInspection`, `FinancialDisposition` only |
-| `@offscreen/usage/administration` | Server only, for local Admin: `createAccountAdministration(db, { environment, grants })` with `readAccountUsage` and `setAccountAllowance` |
-| `@offscreen/usage/db` | Exactly the seven Drizzle table objects, consumed by `tools/db-migrations` for schema generation |
+| `src/composition/finance.ts` | The one transaction runner: opens the transaction, takes the finance lock, classifies refusal, conflict and commit-unknown |
+| `src/operations.ts` | Open (T0), reserve (T1), close, release, inspect; authority, lane, rule and snapshot checks |
+| `src/dispatch.ts` | Authorize (T2), permit claim and synchronous consume |
+| `src/settlement.ts` | Observations, final charge, hold reasons and incidents |
+| `src/admin.ts` | Protected operator commands and policy publication |
+| `src/account-administration.ts` | Local allowance read and write |
+| `src/db/queries.ts` | Finance lock, rule sums, windows, lane eligibility, totals |
+| `src/budgets.ts` | Pure rule, snapshot and continuity logic; `deriveTotals` is a test-only specification of the SQL totals |
+| `src/money.ts` | Exact decimal and micro-USD arithmetic |
+| `src/composition/*` | Admission helpers, clearance, durable run binding, expense read |
+| `src/db/tables.ts` | Schema; CHECKs constrain shape only, transitions are owned by the code above |
 
-Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consumePermit`, `observeAttempt`, `executeAdminCommand`, `closeOperation`) is a **private API** in package-local modules under `src/`. There is no public permit or operator command.
+Starting symbols: `financeTransaction`, `openIn`, `authorizeDispatch`, `observeAttempt`, `executeAdminCommand`.
 
-## Monetary policy belongs to the lane
+## Known gaps
 
-Every policy revision carries the `lane_id` of the lane it governs: the key is `(lane_id, scope_kind, scope_key, revision)` and the `publish_policy` receipt names the same lane. The account stays shared; each lane keeps its own platform and account rules, so a live lane and a scripted lane never read, consume or replace each other's allowances. Admission, reserve, authorize, account administration and the expense read use the lane of the admitted operation; a lane with no policy refuses new expenditure and never falls back to another lane's. Settlement and closure do not read policy, so an old liability always settles and closes. A retired story policy that still holds rules in any lane refuses new funding for its story. Migration `0018` filled `lane_id` from each revision's unique publish receipt and refuses a revision whose receipt is missing or ambiguous.
+- **Concurrency and failure isolation not built.** One possibly sent attempt per lane, and one open operation per live lane, so one unresolved attempt stops every payer on the lane. These E1 restrictions stay binding until a successor meets the ratified [concurrent funded execution](REQUIREMENTS.md#required-behavior) requirement and [qualification envelope](REQUIREMENTS.md#bounds). An attempt with no provider effect ID and no affirmative non-execution evidence holds it indefinitely; no operator runbook exists for that case.
+- **One global finance lock.** All finance work across lanes and payers serializes on advisory lock `714092631`.
+- **History scans.** Admission and the administration read sum all platform history under the lock. Gameplay admission measured about 1.0–1.2 s at 100,000 operations, against the p95 ≤ 100 ms objective at 1,000,000; the collision with the 1 s lock wait was not reproduced. [USG-D01 E2](../../../work/designs/open/usage/E2-CANDIDATE.md) holds proposals and evidence for the successor; none is selected.
+- **Recovery gaps.** `ackRefusal` (`src/admin.ts`) always refuses `amount_conflict` (`invoice_correction_unresolved`), refuses `effect_conflict`, `route_anomaly` and `reported_conflict` whenever custody is incompatible or the attempt is unsettled, and refuses `state_mismatch` whenever custody is incompatible or the attempt is neither settled nor released without effect. Those cases have no recovery through the current commands, so their lane cannot be resumed. `reported_conflict` itself is acknowledgeable once settled with compatible custody.
+- **Caller-trusted inputs.** `reserveAttempt` trusts the composer's bound (Models must derive it as price × native maxima, rounded up); `observedAt` is caller time (not used in predicates); the account owner check depends on the composer's authority callback.
+- **Retired paths kept for compatibility.** Live-permission mission spending (`live_permission_*` columns, migration 0015) and story-scope policy are refused for new work and kept only while stored operations depend on them; both are eligible for safe retirement under [historical compatibility](REQUIREMENTS.md#invariants).
+- **Expense read.** The only caller is Story Play's local `development-poc` inspection, under the `play prepare` grant profile; the shipped `game_runtime` role is not qualified for it. Its unbounded incident `EXISTS` predicate must be reconciled whenever incident, disposition or totals semantics change.
+- **Administration lane binding (High, with Admin; source-derived, not native-reproduced).** `setAccountAllowance()` in `src/account-administration.ts` calls `pickAdministrativeLane()` again for a new publication instead of using the lane the operator read, so a live lane provisioned after a scripted read can receive the change. With an ambiguous lane set, `readUsageSnapshot()` reports zero totals and missing policies instead of `unavailable`. Both are recorded in [Admin limits](../../domain/admin/README.md#limits).
+- **Administration.** The allowance login cannot insert `usage_admin_action.attempt_id` or `incident_id`, so it cannot acknowledge or reconcile. With no free Admin connection for 2 s a write is reported unconfirmed although nothing was sent; resending is safe. Holding the allowance login's password still allows inserting any policy row, so it is for a trusted local host only.
+- **Tests.** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10. A finance-lock expiry test depends on a 600 ms sleep and can flake on WSL2. Five Story Play `usage-binding` unit fixtures fail because their fake transaction lacks `selectDistinctOn` (open since the 2026-12-09 checkpoint).
 
-## Selected-operation expense read
-
-`@offscreen/usage/composition` exports `readOperationExpense(tx, scope, after?)`, a read-only projection of one operation's dispatch rows, exact booked USD, micro-USD totals, final-observation token coverage and the admitted sponsored-lifetime limit. Run it inside the caller's repeatable-read transaction. It takes no finance lock and writes nothing. The scope must be well formed and match the stored operation exactly, and the account must be owned by `actorId`; otherwise the result is `unavailable`. An `after` cursor beyond the operation's admitted dispatch bound gives `invalid-after`. The current Workbench caller is local `development-poc` only, using the existing `play prepare` grant profile in `infra/development/usage-custody-grants.sql`; the shipped game_runtime role is not qualified for this read. Reconcile its unbounded incident EXISTS predicate with the owning incident/disposition and totals semantics whenever those change. No new financial authority or production activation follows from this interface.
-
-## Local account administration
-
-`readAccountUsage` reads one user's account in a single read-only repeatable-read snapshot without the finance lock. `setAccountAllowance` publishes the `sponsored-lifetime` rule of that account's policy as an absolute amount, leaving every other rule as it was. It does not enable a payer, resume a lane or touch recorded expense. Both check the caller's shell and exact-target grants at database time.
-
-`db` must be the `game_admin_allowance` login. Its column grants are [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql); a query that needs another column fails until the file changes. That login cannot write acknowledgment or reconciliation receipts. Holding its password still allows inserting any policy row, so it is for a trusted local process only.
-
-Time limits: each transaction sets `transaction_timeout = 5s`; a write waits at most 1s for the finance lock before that 5s starts. A read projects up to 40 rules plus one lifetime sum for the administration-selected transport (`live` when a live lane exists, otherwise the sole scripted lane) and returns `unavailable` rather than partial totals. Rule headroom and administration usage never mix scripted and live lane accounting.
-
-Measured on one developer machine, synthetic history (2 attempts and 2 observations per operation, 2 account and 1 platform rule), PostgreSQL 18. Not a capacity claim.
+Administration read, measured on one developer machine with synthetic history (2 attempts and 2 observations per operation, 2 account and 1 platform rule), PostgreSQL 18. Not a capacity claim.
 
 | Operations | Account read (median) |
 | --- | --- |
@@ -38,35 +64,25 @@ Measured on one developer machine, synthetic history (2 attempts and 2 observati
 | 10,000 | 85 ms |
 | 100,000 | 1.2 s (1.0 s on 17) |
 | 300,000 | 3.1 s |
-| 500,000 | `unavailable` at the 5s limit |
+| 500,000 | `unavailable` at the 5 s limit |
 
 The uncontended allowance write stayed at 6–9 ms up to 300,000. Request duration and connection use under sustained load are not measured.
-
-Known limits:
-
-- **Medium:** read time grows with total platform history, because the platform sum and the lane hold facts scan all of it; more rules reach the timeout sooner. A partial index on `usage_observation(attempt_id) where requires_hold` is an untested idea for the hold facts only.
-- **Medium, gameplay admission:** it runs the same sums while holding the finance lock, about 1.0–1.2 s at 100,000 operations, longer than the 1s other finance work waits. Durations measured; the collision was not reproduced. [USG-D01 E2](../../../work/designs/open/usage/E2-INVESTIGATION.md) holds the capacity investigation.
-- **Low:** with no free Admin connection for 2s the write throws and is reported as unconfirmed although nothing was sent. Resending is safe. A fix belongs in the finance runner shared with gameplay.
-- **Low, tests:** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10.
-- **Low, tests:** WSL2 can step the wall clock back by seconds; the "grant expires while waiting for the finance lock" test depends on a 600 ms sleep and can flake.
 
 ## Scripts
 
 | Script | Meaning |
 | --- | --- |
 | `build` / `typecheck` | `tsc` / `tsc --noEmit` |
-| `test` | `tsc -p tsconfig.test.json` into `build/`, then offline `build/test/unit/*.test.js`; never imports a native fixture and never needs a database |
-| `test:integration` | `tsc -p tsconfig.test.json` then `node --test --test-concurrency=1 build/test/integration/*.integration.js` (G03; native) |
+| `test` | Offline unit tests in `build/test/unit`; never needs a database |
+| `test:integration` | Native integration suite in `build/test/integration`, one file at a time |
 
-## Native custody qualification (G03) — not accepted
-
-The assigned native command is
+## Native qualification
 
 ```text
 USAGE_TEST_DISPOSABLE=1 USAGE_TEST_PG_MAJOR=<17|18> USAGE_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres \
   pnpm --filter @offscreen/usage test:integration
 ```
 
-It requires a separately authorized, owned, fresh, loopback PostgreSQL primary (dev pin 18 and CI compatibility 17) on a distinct port, plus `psql` and `bash`. The fixture refuses ambient `DATABASE_URL`, any URL option or role/database override, a non-`postgres` admin, other databases or roles, and any preexisting `game`, `lab`, `game_migrate`, `game_runtime` or fixture role. It creates and removes only its own databases and roles, never adopts anything, and uses a loopback plaintext fault proxy only against that instance. `USAGE_TEST_DISPOSABLE=1` is an operator assertion, not proof of ownership or authorization.
+It needs a separately authorized, owned, fresh loopback PostgreSQL (18 for development, 17 for compatibility) on its own port, plus `psql` and `bash`. The fixture refuses an ambient `DATABASE_URL`, URL options, role or database overrides, a non-`postgres` admin and any preexisting application or fixture role, and creates and removes only its own databases and roles. `USAGE_TEST_DISPOSABLE=1` is an operator assertion, not proof of ownership.
 
-The suite passed for ADM-D01 A: 97/97 on PostgreSQL 18.7 at `08c1ce878`, and 96/96 on 17.12 at the earlier `03d12e8f9` source (before one later Usage case). That is not a G03 or G04 acceptance. Nothing here claims actual supplier charge, privacy or funded activation.
+Evidence, not acceptance: G03 14/14 on PostgreSQL 17.11 and 18.7 (2026-12-05); ADM-D01 A 97/97 on 18.7 at `08c1ce878`; the dual-mode checkpoint (2026-12-09) passed scripted-lane-provision 10, custody 14 and live-bootstrap 2 on 18. G03 and G04 are not accepted. Nothing here claims an actual supplier charge, privacy or funded activation.

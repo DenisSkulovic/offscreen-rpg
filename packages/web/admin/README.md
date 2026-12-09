@@ -33,7 +33,7 @@ Give a designated local operator an honest view of the accounts they were grante
 
 ### Not required
 
-- Deciding authorization, auditing, concealment or financial validity: [`@offscreen/admin`](../../domain/admin/README.md#requirements) and [Usage](../../commerce/usage/README.md#local-account-administration).
+- Deciding authorization, auditing, concealment or financial validity: [`@offscreen/admin`](../../domain/admin/README.md#requirements) and [Usage](../../commerce/usage/REQUIREMENTS.md#required-behavior).
 - A receipt lookup, an audit view, grant management, browser persistence of figures, or any production staff surface.
 - Latency targets; none is selected (see the [domain package](../../domain/admin/README.md#bounds)).
 
