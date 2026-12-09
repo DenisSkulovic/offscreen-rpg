@@ -92,6 +92,6 @@ Applicable to the CI exercise commit `dc2ab21da` (executable config unchanged on
 
 **Merge protection:** remote step execution is evidence only; this Change does not configure required checks, rulesets, or branch protection.
 
-Joined `main` at `JOIN_SHA_PLACEHOLDER`.
+Joined `main` at `476400d101caaf564213664110c5b7217ae242d9`.
 
 Receipt: [QUALIFICATION-RECEIPT.json](./QUALIFICATION-RECEIPT.json).
