@@ -30,6 +30,8 @@ export const storytellerProfile = pgTable(
   },
   (t) => [
     unique('storyteller_profile_builtin_key_key').on(t.builtinKey),
+    // Catalogue keyset order: `(created_at, id)` in both catalogue reads.
+    index('storyteller_profile_created_at_id_idx').on(t.createdAt, t.id),
     check(
       'storyteller_profile_kind_check',
       sql`${t.kind} in ('custom', 'builtin')`,

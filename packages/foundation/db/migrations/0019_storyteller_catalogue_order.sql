@@ -1,0 +1,1 @@
+CREATE INDEX "storyteller_profile_created_at_id_idx" ON "storyteller_profile" USING btree ("created_at","id");
