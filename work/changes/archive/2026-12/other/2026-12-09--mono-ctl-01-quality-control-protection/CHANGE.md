@@ -1,6 +1,6 @@
 # MONO-CTL-01 | Quality-control protection
 
-**Status:** Done at source scope (2026-12-09). ChatGPT REVISE of `8e3328e45`, then focused ACCEPT of `4755d62fe` ([review](REVIEW.md)). Squash-joined to `main` with `--allow-control-change 4755d62fe`.
+**Status:** Done at source scope (2026-12-09). ChatGPT REVISE of `8e3328e45`, then focused ACCEPT of `4755d62fe` ([review](REVIEW.md)). Squash-joined to `main` at `b403dcc87` with `--allow-control-change 4755d62fe`.
 
 **Commission:** owner, 2026-12-09, bounded tooling Change that modifies protected controls. Baseline `c359f5b92`; the reviewed revision `4755d62fe` was refreshed onto `main` `dccd388a4`, and the closure onto `69e2bc0e2`, keeping main's suppression pruning and dependency changes. Neither refresh changed control content. The mechanism was selected by ChatGPT from the D1/D3 investigation. Requirement: [D3, mechanical control protection](../../../../../../docs/technical/platform/monorepo-engineering.md). The Knip inversion (D1) is excluded.
 
@@ -52,7 +52,7 @@ Real-tree specimens:
 - **Passed:** a new strict workspace; a new configuration with no inputs yet; an exact authorized ESLint change.
 - **Passed the control check:** an unrelated dependency, catalog, lockfile and `exports` edit, and baseline shrinking. These were checked with a scratch controls-only copy of the gate that is not shipped. On the real tree the shrunk case then fails structural lint, correctly, because its violations still exist.
 
-At the join, under the lock, on the reconciled tree: the target's gate with `--allow-control-change 4755d62fe` and the replacement gate both ran; see the join record below. Remote CI is NOT RUN.
+At the join, under the lock, on the reconciled tree: the target's gate with `--allow-control-change 4755d62fe` and the replacement gate both PASS against `69e2bc0e2`, with no control drift from `4755d62fe`, and the witness 9/9 PASS; the pre-push hook passed with the same authorization. Remote CI is NOT RUN.
 
 ## Limitations (review-owned)
 
