@@ -1,25 +1,25 @@
 # STO-REQ-01 | Storyteller requirements consolidation
 
-**State:** Proposed. [Review 01](review-pass-01.md) of `fe75a615b` returned REVISE; corrected candidate published for focused confirmation. Not joined.
+**State:** Done (2026-12-09). [Review 01](review-pass-01.md) of `fe75a615b` returned REVISE (H01–H03 blocking); [focused confirmation 02](review-pass-02.md) of `a18ef4217` returned ACCEPT WITH MINOR CORRECTIONS, applied before closure.
 **Kind:** documentation.
 **Approval and owner:** owner-authorized fast renewal pass (2026-12-09); ChatGPT holds requirements, design, planning and independent review authority. This Change promotes already ratified intent; it ratifies no new guarantee, policy or mechanism.
-**Integration:** `main`, from `19de59dea`. Branch `change/sto-req-01-storyteller-requirements`.
+**Integration:** `main`, standalone squash from `19de59dea`. Branch `change/sto-req-01-storyteller-requirements`. **Landed SHA:** recorded in a follow-up commit.
 
 ## Outcome
 
 A reader finds Storyteller profile requirements in their permanent homes instead of reconstructing them from E1/E2 design dossiers:
 
-- the player-facing profile lifecycle in [reusable profiles](../../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles);
-- the package requirement set, selected policy values, consumers and known gaps in the [Storyteller package README](../../../../packages/domain/storyteller/README.md#requirements);
-- a current standing in the [STO-D01 dossier](../../../designs/open/storyteller/README.md);
-- the Storyteller row of [STATUS](../../../../STATUS.md).
+- the player-facing profile lifecycle in [reusable profiles](../../../../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles);
+- the package requirement set, selected policy values, consumers and known gaps in the [Storyteller package README](../../../../../../packages/domain/storyteller/README.md#requirements);
+- a current standing in the [STO-D01 dossier](../../../../../designs/open/storyteller/README.md);
+- the Storyteller row of [STATUS](../../../../../../STATUS.md).
 
 Meaning that must stay intact: the eight creative controls, their precedence and the captured-settings semantics; copy-first reuse; full named history versus public head-only; frozen continued story use; Stories, Story Play, Agents, Models and Usage ownership.
 
 ## Authority
 
-- **Product:** E1-PROFILES-CANDIDATE §1, §4–§6 as carried by the owner-ratified [E2](../../../designs/open/storyteller/E2-CONSOLIDATED.md) ([ratification §10–11](../../../designs/committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md#11-ratification-owner-decision-2026-12-05-reviewed-candidate-3904ba3c1)); [CONVERGENCE §5](../../../designs/committee/first-playable/CONVERGENCE.md#5-creative-settings) (the `WriterFacingSettingsV1` contract, now owned by the package README); [SCP E2 §3](../../../designs/open/starter-content/E2-CANDIDATE.md).
-- **Technical:** [selected resource authorization](../../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1) already owns named roles, live public read, copy-first and frozen selection; unchanged and linked.
+- **Product:** E1-PROFILES-CANDIDATE §1, §4–§6 as carried by the owner-ratified [E2](../../../../../designs/open/storyteller/E2-CONSOLIDATED.md) ([ratification §10–11](../../../../../designs/committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md#11-ratification-owner-decision-2026-12-05-reviewed-candidate-3904ba3c1)); [CONVERGENCE §5](../../../../../designs/committee/first-playable/CONVERGENCE.md#5-creative-settings) (the `WriterFacingSettingsV1` contract, now owned by the package README); [SCP E2 §3](../../../../../designs/open/starter-content/E2-CANDIDATE.md).
+- **Technical:** [selected resource authorization](../../../../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1) already owns named roles, live public read, copy-first and frozen selection; unchanged and linked.
 - **Source:** `packages/domain/storyteller` and `tools/storyteller-publish` at `19de59dea`, inspected for realization and gaps only.
 
 ## Planned impact | planned-impact.v1
@@ -50,7 +50,7 @@ Meaning that must stay intact: the eight creative controls, their precedence and
 
 ## Handoff
 
-Next: focused confirmation of the review 01 corrections. No join until confirmed. Cross-package deltas and owner questions are reported to ChatGPT, not edited here.
+Closed. Implementation gaps stay in the package README [known gaps](../../../../../../packages/domain/storyteller/README.md#known-gaps). Cross-package deltas and owner questions are reported to ChatGPT, not edited here.
 
 **For the Agents owner** (`docs/technical/platform/agent-core.md`, currently edited on `change/agents-requirements-consolidation`). The stale sentence in the amended skills bullet:
 

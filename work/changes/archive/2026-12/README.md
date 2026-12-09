@@ -1,4 +1,5 @@
 # Change archive | 2026-12
+- [STO-REQ-01](other/2026-12-09--sto-req-01-storyteller-requirements/CHANGE.md) — Done (2026-12-09); Storyteller profile requirements promoted to the product page and package README; review 01 REVISE (H01–H03), confirmation 02 ACCEPT WITH MINOR CORRECTIONS at `a18ef4217`; documentation only, code NOT RUN
 - [AEH-D03](other/2026-12-09--aeh-d03-requirements-first/CHANGE.md) — Done (2026-12-09); requirements-first engineering: requirement sets, placement, design order; joined `568d6dbe8`; review SUPPORTED, M01–M04 applied.
 - [DEV-07F lint suppression isolation](other/2026-12-09--dev-07f-lint-suppression-isolation/CHANGE.md) — Done at source scope (2026-12-09); squash join `4a70dc816`; ordinary lint isolated from the structure baseline and protected as a control; CI and browser NOT RUN
 - [DEV-07F batch 4](other/2026-12-09--dev-07f-batch-4-structural-enforcement/CHANGE.md) — Done at source scope (2026-12-09); five non-null assertions removed and pruned from the structure baseline; source ACCEPT at `248f7a9d7`; squash join `bb3687fd5`; proposed scoped ESLint blocks superseded and removed; CI and browser NOT RUN

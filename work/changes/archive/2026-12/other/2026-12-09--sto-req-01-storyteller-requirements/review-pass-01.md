@@ -1,6 +1,6 @@
 # STO-REQ-01 | Independent documentation review 01
 
-Date: 2026-12-09. Reviewer: ChatGPT, independent of the candidate author. Repository DenisSkulovic/offscreen-rpg; branch `change/sto-req-01-storyteller-requirements`; exact candidate `fe75a615b1cd5a97a7241bec332abb71b8ff760d`; baseline `main` `19de59dea`. Verdict: **REVISE, narrowly scoped documentation corrections.** The overall requirements direction, package boundary and documentation arrangement are accepted. Recorded by the candidate author as received; findings are not reinterpreted. Severity labels were not stated in the verdict.
+Date: 2026-12-09. Reviewer: ChatGPT, independent of the candidate author. Repository DenisSkulovic/offscreen-rpg; branch `change/sto-req-01-storyteller-requirements`; exact candidate `fe75a615b1cd5a97a7241bec332abb71b8ff760d`; baseline `main` `19de59dea`. Verdict: **REVISE, narrowly scoped documentation corrections.** The overall requirements direction, package boundary and documentation arrangement are accepted. Recorded by the candidate author as received; findings are not reinterpreted. Findings H01–H03 were explicitly blocking.
 
 ## Documentation corrections
 

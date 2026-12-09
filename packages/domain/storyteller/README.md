@@ -62,7 +62,7 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
 | `surpriseCharacter` | `guidance`: at most 500 units |
 
 - **Closed.** Every object is strict: an unknown field is refused. Strings are well-formed Unicode without NUL.
-- **Absence means no direction.** An absent field gives no direction, and nothing is inferred from profile Markdown. An empty object and `null` are the same and stored as `null`.
+- **Absence means no direction.** An absent field gives no direction, and nothing is inferred from profile Markdown. In persisted profile creative defaults, an empty object and `null` are the same and stored as `null`.
 - **Not in V1.** Surprise frequency, risk permissions and pace keep their product meaning and are reserved for a later schema version.
 - **Stories owns the rest.** Campaign permissions, effective resolution and configuration capture belong to Stories. Meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md#settings-with-distinct-meanings): application invariants, campaign permissions, mechanical facts and explicit overrides all outrank profile defaults.
 
@@ -70,10 +70,10 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
 
 - **Immutable history.** Ordinary operations never rewrite a revision, skill version, skill blob, revision-skill link or built-in release, and never physically delete content a story may have pinned.
 - **Exact pins.** An exact read never falls back to the head. A missing revision or a body that no longer matches its digest is an integrity failure, not an absence.
-- **Exact heads under concurrency.** Concurrent saves from one expected revision produce exactly one new revision; there is no lost update. A profile's head is always its latest committed revision.
+- **Exact heads under concurrency.** Competing valid content-changing saves from one expected revision append at most one new revision; the others refuse as stale, so there is no lost update. A save whose content equals the head appends none. A profile's head is always its latest committed revision.
 - **Coherent authorization.** Every read and mutation is decided against one committed state of the profile's visibility, archive state and the actor's role. A revocation that commits first is honored; disclosure after a read is not atomic with that check ([selected resource authorization](../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
 - **Idempotent mutations.** Every profile mutation carries a request key. The same actor, scope, action and key with the same request returns the stored result; with a different request it conflicts. A replay is returned only to a caller still authorized for the stored result. After an unknown commit outcome the caller retries with the same key, and the effect is never applied twice.
-- **Copy replay.** A completed copy replays even after the source is unshared, the copier's access to the source is revoked, or the source is archived, provided the actor is still a member of the copied profile. A new copy still needs current access to the source.
+- **Copy replay.** A completed copy replays even after the source is unshared, the copier's access to the source is revoked, or the source is archived, provided the actor is still currently authorized for the copied profile (for an archived copy, as an owner). Membership alone is not enough. A new copy still needs current access to the source.
 - **Last owner.** Every custom profile has at least one owner, under concurrent demotion and removal.
 - **Concealment.** A profile the actor cannot read is indistinguishable from a missing one; lists never reveal private entries or counts.
 - **Public is read-only.** Public visibility never grants editing, history or direct selection.
@@ -155,6 +155,7 @@ Inspected at `main` `19de59dea` (2026-12-09).
 - **Archived profiles cannot be found.** `listProfiles` excludes archived roots and there is no owner list of archived profiles; `getProfile` by id still works for owners.
 - **Presentation is unbounded.** `presentation` is `z.record(z.string(), z.string())` in [`profiles/schemas.ts`](src/profiles/schemas.ts) with no database check. Every current writer stores `{}`.
 - **NUL is not refused in custom content.** `profileContentSchema` rejects lone surrogates but not NUL in name, description, body or presentation, so PostgreSQL throws instead of the package refusing. Creative defaults and built-in manifests do refuse NUL.
+- **Copy replay checks membership only.** `replayCreate` in [`profiles/create-profile.ts`](src/profiles/create-profile.ts) replays to any member of the copied profile. When the copy is archived, a nonowner member still receives the replay even though they can no longer read it.
 - **Lists lock only first-read candidates.** `listProfiles` and `listSelectableProfiles` lock the roots found by their first read, then read again. A profile that became eligible between the two reads is returned without its root locked, so the wait for an in-flight revocation applies to only some rows.
 - **Member targets are unverified.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. Verification belongs to the verified-account boundary that will call it; no such route exists yet.
 - **No built-in archive command.** `setBuiltinAvailability` exists but `storyteller-publish` does not call it, and its `operator` argument is not recorded.
