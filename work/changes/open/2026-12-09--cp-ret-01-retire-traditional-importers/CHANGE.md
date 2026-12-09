@@ -1,0 +1,78 @@
+# CP-RET-01 | Retire the traditional world, rule and start importers
+
+**State:** prepared, not released. Construction starts only after [CP-REQ-01](../2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md) is accepted and this Change is released.
+**Kind:** implementation (retirement), compact direct route: one agent investigates, builds and tests; one independent review of the result before the join.
+**Authority:** owner decision 2026-12-09, option B ([CP-REQ-01](../2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md#owner-decision)). Requirements: the [Content Packages set](../../../../packages/domain/content-packages/README.md#requirements). No new Design.
+**Integration:** `main`. Branch `change/cp-ret-01-retire-traditional-importers`, rebased onto `main` once CP-REQ-01 is joined.
+
+## Outcome
+
+Content Packages keeps the production starter release and loses the traditional world, rule and start v1 importers. Release identities, digest formats, pin resolution and every listed requirement are unchanged. The product intent for reusable worlds, rule packages, authored starts and invention ceilings stays with its product pages.
+
+## Removal map
+
+| Path or symbol                                                                                                                          | Disposition                                 | Reachability evidence (at `57d4fe32e`)                        |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------- |
+| `src/world/{import,schema}.ts`                                                                                                          | Delete                                      | Importer tests only                                           |
+| `src/rules/{import,schema}.ts`                                                                                                          | Delete                                      | Importer tests only                                           |
+| `src/start/{import,schema}.ts`                                                                                                          | Delete                                      | Importer tests only                                           |
+| `src/shared/markdown-metadata.ts` (`stableNamespacedDocumentId`, `markdownTitle`, `markdownSections`)                                   | Delete                                      | Importers only                                                |
+| `src/shared/markdown-section.ts` (`selectCompleteMarkdownSection`, `MarkdownSection`)                                                   | Delete                                      | No consumer anywhere; recheck with `git grep` at construction |
+| `src/shared/document-schema.ts`: `documentAuthoritySchema`, `documentVisibilitySchema`, `markdownSectionSchema`                         | Delete                                      | Importers only                                                |
+| `src/index.ts`: all exports of the items above (world, rule, start, Markdown, ID, authority and visibility)                             | Delete                                      | No consumer outside the package                               |
+| `test/imports.test.mjs`                                                                                                                 | Delete                                      | Importer behavior only                                        |
+| `test/source-files.test.mjs`: importer imports, `maximumDescriptorBytes`, the descriptor helpers and the two rule/start directory tests | Delete; keep the two `readSourceFile` tests | Importer behavior only                                        |
+| `eslint-suppressions.json` entries for the four deleted files                                                                           | Remove with `pnpm check:structure --prune`  | Debt leaves with its file                                     |
+
+**Kept:** `src/narrative-start/**`, `src/starter-templates/**`, `src/starter-release/**`, `src/shared/source-files.ts`, and `contentHashSchema` and `logicalDocumentPathSchema` in `document-schema.ts` (used by the starter schemas) with their current exports. `INVENTION_DOMAINS` and `INVENTION_LEVELS` stay exported (Story Play's equality test). No surviving folder is renamed.
+
+**Documentation in this Change:** the package README drops "Existing implementation pending retirement" and the importer rows in the source layout and API tables. `docs/runbooks/content-package-authoring.md` loses the importer paragraphs and limits and keeps the starter release section.
+
+**Out of scope:**
+
+- Starter hardening (the README known gaps).
+- Exports with no consumer that the starter code still uses (`contentHashSchema`, `logicalDocumentPathSchema`, starter schemas and limits): a Knip lead for that later work.
+- The dead `.json` and reserved-name branches of `logicalDocumentPathSchema`, which the narrative `documents/*.md` refinement already excludes.
+- Authored fixtures `content/{worlds,rules,starts}`, `NOTICE.md` and licensing text stay.
+- Open Design drafts that cite the old source (`work/designs/open/{campaign,library,game-domain-decomposition}/E1-DRAFT.md`) are design history and are not edited.
+
+## Remaining references that stay
+
+None of these import a removed symbol, so the build is unaffected. They are left to a separately owned infrastructure scope.
+
+- `infra/verification/release-acceptance/content-bootstrap/{build.sh,Dockerfile}` builds `@offscreen/content-packages` and copies `content/{worlds,rules,starts}`; its entrypoint only reports the retired importer. The build still succeeds.
+- Other content-bootstrap references:
+  - `infra/images/distribution/kind-image-loader{,.test}.mjs` (image aliases);
+  - `infra/environments/release/owned-app-resources.json` (`lab-content-bootstrap` namespace);
+  - `infra/environments/release/content.mjs`;
+  - `infra/verification/fixtures/document-access/credentials.mjs` and `infra/verification/source/test/{object-storage-bootstrap-split,volume-guard}.test.mjs`;
+  - `scripts/repo-tools/stack.mjs:138`;
+  - `docs/runbooks/kubernetes-content-bootstrap.md` and its row in `docs/runbooks/README.md`.
+
+**Separately owned infrastructure scope (not commissioned):** retire the content-bootstrap image, Jobs, namespace preservation, image aliases, smoke and credential fixtures and their runbook, and decide whether `content/{worlds,rules,starts}` stay as fixtures. It needs explicit owner authorization; live namespaces, Jobs and objects are never deleted on the strength of this Change. A pre-existing failure belongs there too: `object-storage-bootstrap-split.test.mjs` "content bootstrap runbook requires existing store and gates smoke" fails on `main` `444f66b69`.
+
+## Collisions
+
+- Open lint and toolchain branches edit files in this scope: `change/dev-07f-batch-2-control-flow` (`src/world/{import,schema}.ts`), `change/dev-07f-batch-4-structural-enforcement` (`src/shared/source-files.ts`), `change/DEV-05A-typescript-node` (`tsconfig.json`) and `change/dev-watch-loop` (`package.json`). Whichever joins second resolves; a deleted file wins over a lint edit to it.
+- `work/changes/open/monorepo-engineering/dev-07c-5-eslint-standard-remaining/INVENTORY.md` cites `test/source-files.test.mjs` by line; it is revision-bound evidence and is not edited.
+
+## Proof
+
+Provider-free and local. Rebuild from a clean `dist`, so that stale `dist/world` output cannot satisfy an import.
+
+| Gate                     | Check                                                                                                                                                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1 consumers             | `git grep` for every removed symbol and path outside `work/` and the package finds nothing                                                                                                                                                      |
+| P2 starter behavior      | `pnpm exec turbo run test --filter=@offscreen/content-packages --force`: release read, listing, exact pin, stale pin, edited-byte refusal, unrecorded and delisted items, symlinked body, templates and narrative-start cases                   |
+| P3 digests               | `starter-content.test.mjs` (SCP discriminator and real release read) passes; `git diff --exit-code main -- content/` is empty                                                                                                                   |
+| P4 read safety           | The kept `readSourceFile` tests: traversal, final, ancestor and inner symlinks, directory, exact and exceeded byte limits                                                                                                                       |
+| P5 transferred witnesses | Three new cases, about 25 test lines: a starter descriptor that is not UTF-8 or not JSON refuses the release; a starter body above 256 KiB refuses the release through the reader; a narrative document path `documents/../START.md` is refused |
+| P6 consumers compile     | `pnpm exec turbo run typecheck --filter=@offscreen/api --filter=@offscreen/story-play`, and Story Play unit tests (including the vocabulary equality test)                                                                                      |
+| P7 controls              | `pnpm lint:deps`, `pnpm check:structure` (with `--prune` for the suppression entries) through the pre-push gate; no control, threshold or suppression added or raised                                                                           |
+| P8 footprint             | `pnpm repo:footprint --base main`, reported in the receipt                                                                                                                                                                                      |
+
+Not transferred, because the behavior is retired: the 8 MiB aggregate and 4 MiB descriptor limits, the activation-class, license and orientation rules, document IDs and the world-directory skip.
+
+## Expected footprint
+
+About 1,600 lines removed: roughly 1,060 source lines (987 in the deleted files, about 55 in `index.ts`, about 20 in `document-schema.ts`), roughly 520 test lines (`imports.test.mjs` 286, about 230 in `source-files.test.mjs`) and about 25 suppression lines. About 25 test lines added. No new file, helper or abstraction.
