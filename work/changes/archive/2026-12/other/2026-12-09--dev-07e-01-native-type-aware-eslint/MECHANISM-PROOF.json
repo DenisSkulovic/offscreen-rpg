@@ -1,0 +1,122 @@
+{
+  "wallMs": 2800,
+  "peakRssKb": 373816,
+  "allPass": true,
+  "cases": [
+    {
+      "file": "01-floating-rejected-promise.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/no-floating-promises",
+      "ok": true,
+      "findings": [
+        {
+          "file": "work/changes/open/monorepo-engineering/dev-07e-01-native-type-aware-eslint/fixtures/01-floating-rejected-promise.ts",
+          "line": 7,
+          "column": 3,
+          "ruleId": "@typescript-eslint/no-floating-promises",
+          "severity": "error",
+          "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+          "source": "  rejecting();"
+        }
+      ]
+    },
+    {
+      "file": "02-void-unhandled-promise.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/no-floating-promises",
+      "ok": true,
+      "findings": [
+        {
+          "file": "work/changes/open/monorepo-engineering/dev-07e-01-native-type-aware-eslint/fixtures/02-void-unhandled-promise.ts",
+          "line": 7,
+          "column": 3,
+          "ruleId": "@typescript-eslint/no-floating-promises",
+          "severity": "error",
+          "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+          "source": "  void pending();"
+        }
+      ]
+    },
+    {
+      "file": "03-handled-promise.ts",
+      "expectFail": false,
+      "ok": true,
+      "findings": []
+    },
+    {
+      "file": "04-misused-async-callback.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/no-misused-promises",
+      "ok": true,
+      "findings": [
+        {
+          "file": "work/changes/open/monorepo-engineering/dev-07e-01-native-type-aware-eslint/fixtures/04-misused-async-callback.ts",
+          "line": 3,
+          "column": 15,
+          "ruleId": "@typescript-eslint/no-misused-promises",
+          "severity": "error",
+          "message": "Promise returned in function argument where a void return was expected.",
+          "source": "  [1].forEach(async () => {"
+        }
+      ]
+    },
+    {
+      "file": "05-await-non-thenable.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/await-thenable",
+      "ok": true,
+      "findings": [
+        {
+          "file": "work/changes/open/monorepo-engineering/dev-07e-01-native-type-aware-eslint/fixtures/05-await-non-thenable.ts",
+          "line": 3,
+          "column": 3,
+          "ruleId": "@typescript-eslint/await-thenable",
+          "severity": "error",
+          "message": "Unexpected `await` of a non-Promise (non-\"Thenable\") value.",
+          "source": "  await 1;"
+        }
+      ]
+    },
+    {
+      "file": "06-switch-non-exhaustive.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/switch-exhaustiveness-check",
+      "ok": true,
+      "findings": [
+        {
+          "file": "work/changes/open/monorepo-engineering/dev-07e-01-native-type-aware-eslint/fixtures/06-switch-non-exhaustive.ts",
+          "line": 5,
+          "column": 11,
+          "ruleId": "@typescript-eslint/switch-exhaustiveness-check",
+          "severity": "error",
+          "message": "Switch is not exhaustive. Cases not matched: \"square\"",
+          "source": "  switch (shape.kind) {"
+        }
+      ]
+    },
+    {
+      "file": "07-throw-string.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/only-throw-error",
+      "ok": true,
+      "findings": [
+        {
+          "file": "work/changes/open/monorepo-engineering/dev-07e-01-native-type-aware-eslint/fixtures/07-throw-string.ts",
+          "line": 3,
+          "column": 9,
+          "ruleId": "@typescript-eslint/only-throw-error",
+          "severity": "error",
+          "message": "Expected an error object to be thrown.",
+          "source": "  throw 'not an Error';"
+        }
+      ]
+    },
+    {
+      "file": "08-throw-error.ts",
+      "expectFail": false,
+      "ok": true,
+      "findings": []
+    }
+  ],
+  "stderr": "Command exited with non-zero status 1\npeak_rss_kb=373816\nwall_sec=2.80\n"
+}
