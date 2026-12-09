@@ -1,6 +1,6 @@
 # ADM-02 | Stable allowance identity and honest financial projections
 
-**State:** Review 01 (built result) REVISE corrected; candidate awaits ChatGPT's focused confirmation. Not joined.
+**State:** Accepted (Review 02 ACCEPT of `babae0769`); reconciling with `main` for the join.
 **Kind:** implementation.
 **Approval and owner:** the owner ratified independent lane policies (2026-12-09) and authorized this corrective simplification; ChatGPT settled the mechanism and holds review authority. No new design dossier.
 **Integration:** `main`, from `747aa79c5` (ADM-REQ-01 landed). Branch `change/adm-02-stable-allowance-identity`.
@@ -53,7 +53,9 @@ ChatGPT reviewed `a3eb0de2b`. The Usage implementation, lane binding, v1/v2 rece
 - **H01, account ownership of browser mutation state.** `AllowanceForm` kept its mutation state across every Usage response, so a refresh that resolved another account could keep the previous account's draft, receipt or retry. The screen now mounts it only for a resolved account and keys it by `accountId`; the command type requires `laneId`; a refusal names its lane. Component tests: another account on the same lane gets an empty draft and no write; an unconfirmed change on account A disappears after a refresh showing account B, a missing account or ambiguous accounts; the same-account lane-switch and no-lane recovery tests still pass.
 - **H02, the local Admin witness.** The live-configured journey case still used the former global transport model (`play prepare <port> live` and rewriting the scripted lane to `live`). It now uses the current one-argument `play prepare`, provisions the live lane through the protected `provision-live` path, checks that `WRITER_ROUTES` holds both routes and that no model key reaches the API, and checks that the Admin change moves only the live allowance. No lane is activated and no Worker starts.
 
-Focused confirmation by ChatGPT is next.
+## Review 02 | focused confirmation | ACCEPT
+
+ChatGPT independently accepted candidate `babae0769a0534710b373be7a3840105a287d754`. H01 and H02 are closed; no further design, simplification or corrective review is required. Join authorized after reconciling current `main`, without another approval.
 
 ## Operational incident
 
