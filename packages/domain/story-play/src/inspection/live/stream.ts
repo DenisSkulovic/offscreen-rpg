@@ -133,7 +133,11 @@ export async function openDevStream(
       clearInterval(timer);
     }
     for (const unsubscribe of unsubscribes) {
-      unsubscribe().catch(() => undefined);
+      try {
+        unsubscribe().catch(() => undefined);
+      } catch {
+        // One failed unsubscribe must not block the rest.
+      }
     }
     release();
     wake?.();
@@ -298,15 +302,18 @@ export async function openDevStream(
 
   /** The idle re-authorization, independent of whether the consumer is reading. */
   const heartbeat = async (): Promise<void> => {
-    if (checking) {
+    if (closed || checking) {
       return;
     }
     checking = true;
-    if (await stillAllowed()) {
-      beat = dirty = true;
-      wake?.();
+    try {
+      if (await stillAllowed()) {
+        beat = dirty = true;
+        wake?.();
+      }
+    } finally {
+      checking = false;
     }
-    checking = false;
   };
 
   /** Audit commits before disclosure. `undefined` withholds the batch. */
@@ -471,7 +478,9 @@ export async function openDevStream(
     throw error;
   }
   if (!closed) {
-    timer = setInterval(() => void heartbeat(), DEV_STREAM_LIMITS.heartbeatMs);
+    timer = setInterval(() => {
+      heartbeat().catch(close);
+    }, DEV_STREAM_LIMITS.heartbeatMs);
   }
 
   const done = { done: true, value: undefined } as const;
