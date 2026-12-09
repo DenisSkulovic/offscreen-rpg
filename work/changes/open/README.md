@@ -16,7 +16,7 @@
 
 **DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 Done at source scope on `implementation/development-platform-services` (native two-checkout proof NOT RUN); DEV-D01-05 Redis and -07 Temporal proposed, -06 object store proposed and evidence-gated (C-G01); all at portfolio committee. No direct-main exception, commission, consumer binding, live or deployment activation.
 
-**USG-REQ-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--usg-req-01-usage-requirements/CHANGE.md), 2026-12-09; canonical Usage [requirement set](../../../packages/commerce/usage/REQUIREMENTS.md) with the owner-ratified concurrency, failure-isolation and qualification targets; review 01 F01–F06 fixed, review 02 ACCEPTED `f1bff1cb3`. No construction commissioned.
+**USG-REQ-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--usg-req-01-usage-requirements/CHANGE.md), 2026-12-09; canonical Usage [requirement set](../../../packages/commerce/usage/REQUIREMENTS.md) with the owner-ratified concurrency, failure-isolation and qualification targets; review 01 F01–F06 fixed, review 02 ACCEPTED `f1bff1cb3`; squash join `a52862dd8`. No construction commissioned.
 
 **ENT-D01:** [ENT-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md), Done at source scope (`implementation/entitlements`); no native/consumer proof assigned. AUTHZ source-free; operation-grants and funded integration held.
 
