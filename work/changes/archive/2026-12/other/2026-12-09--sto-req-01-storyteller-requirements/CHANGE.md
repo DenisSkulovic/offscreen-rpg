@@ -3,7 +3,7 @@
 **State:** Done (2026-12-09). [Review 01](review-pass-01.md) of `fe75a615b` returned REVISE (H01–H03 blocking); [focused confirmation 02](review-pass-02.md) of `a18ef4217` returned ACCEPT WITH MINOR CORRECTIONS, applied before closure.
 **Kind:** documentation.
 **Approval and owner:** owner-authorized fast renewal pass (2026-12-09); ChatGPT holds requirements, design, planning and independent review authority. This Change promotes already ratified intent; it ratifies no new guarantee, policy or mechanism.
-**Integration:** `main`, standalone squash from `19de59dea`. Branch `change/sto-req-01-storyteller-requirements`. **Landed SHA:** recorded in a follow-up commit.
+**Integration:** `main`, standalone squash from `19de59dea`. Branch `change/sto-req-01-storyteller-requirements`. **Landed SHA:** `03ff41a372b7fbb06e31d273e1cf38ac4ec29d2e`.
 
 ## Outcome
 
