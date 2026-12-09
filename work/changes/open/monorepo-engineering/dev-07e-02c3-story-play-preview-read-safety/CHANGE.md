@@ -11,6 +11,7 @@ Owner commission 2026-12-09, integration target `main`. Planner-inspected baseli
 | Item               | Value                                                                          |
 | ------------------ | ------------------------------------------------------------------------------ |
 | Baseline           | `9c85d902b9db7c4d05cd199f6935cb22a8e0f8bf`                                     |
+| Candidate          | `43ac7037b`                                                                    |
 | Dedicated worktree | `/home/dskul/projects/offscreen-rpg-dev-07e-02c`                               |
 | Branch             | `change/DEV-07E-02C3-story-play-preview-read-safety`                           |
 | Integration target | `main`                                                                         |
@@ -34,3 +35,21 @@ Regression witnesses: `execution-activities.test.ts`, `working-tools.test.ts`. N
 | `packages/domain/story-play/test/unit/execution-activities.test.ts`                            | MODIFY |
 | `packages/domain/story-play/test/unit/working-tools.test.ts`                                   | MODIFY |
 | `work/changes/open/monorepo-engineering/dev-07e-02c3-story-play-preview-read-safety/CHANGE.md` | CREATE |
+
+## Proof
+
+| Check                                                                                                     | Result                                                                 |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm --filter @offscreen/story-play^... build` (workspace prerequisites)                                 | PASS                                                                   |
+| `pnpm --filter @offscreen/story-play typecheck`                                                           | PASS                                                                   |
+| `build/test/unit/execution-activities.test.js` and `build/test/unit/working-tools.test.js` (59 witnesses) | PASS                                                                   |
+| Prettier on changed production and test paths and CHANGE                                                  | PASS                                                                   |
+| Maintained `eslint.config.mjs` on changed production and test paths                                       | PASS                                                                   |
+| DEV-07E-01 `eslint.qualify-selected.config.mjs` on two production files                                   | **0** findings (five selected typed rules); no parser/project failures |
+
+**Regression witnesses added**
+
+- `execution-activities.test.ts`: pending preview publisher (mock timers, deferred publish) and rejecting preview publisher do not block proposals or settlement evidence.
+- `working-tools.test.ts`: pre-aborted read asserts `recoverable` without served observations; late abort at `base_class` query after content insert (two transactions, one recoverable row); late abort with authority denied at recovery fence (`AuthorityDenied`, no rows); uncertain commit with same abort message but distinct `Error` identity (one transaction, rethrown).
+
+**NOT RUN:** full `@offscreen/story-play` unit suite, integration tests, CI, independent diff review, main integration.
