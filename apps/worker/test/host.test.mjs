@@ -77,6 +77,10 @@ test('known role messages keep their text and nothing else is forwarded', async 
     'story play opening start failed; left to the reconciler',
     'story play reconciliation of a row failed',
     'story play attempt start failed; left to the reconciler',
+    'agent_tracing_config_invalid',
+    'agent_tracing_span_rejected',
+    'agent_tracing_shutdown_failed',
+    'agent_tracing_start_failed',
   ];
   const { records } = await host(t, async (log) => {
     for (const message of known) log(message, new Error('secret-error'));

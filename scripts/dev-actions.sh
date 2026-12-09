@@ -285,9 +285,9 @@ phoenix_compose() {
 }
 
 # Prints "absent" or "present <phoenixStatus> <phoenixHealth> <haproxyStatus> <haproxyHealth>".
-phoenix_state() {
+# Requires Phoenix roles to be loaded already.
+phoenix_inspect() {
   local project answer
-  phoenix_roles
   project="${COMPOSE_PROJECT_NAME}-phoenix"
   verify_local_docker_context
   answer="$(node "$ROOT/infra/development/phoenix-ownership.mjs" inspect "$ROOT" "$DOCKER_CONTEXT" \
@@ -296,6 +296,11 @@ phoenix_state() {
     absent) echo absent ;;
     *) echo "present $answer" ;;
   esac
+}
+
+phoenix_state() {
+  phoenix_roles
+  phoenix_inspect
 }
 
 phoenix_wait_version() {
@@ -623,6 +628,59 @@ observability_export() {
   for entry in "${OBS_PROJECTION[@]}"; do export "${entry%%=*}=${entry#*=}"; done
 }
 
+# Optional agent metadata tracing to a running owned Phoenix pair. Same fail-open posture as Grafana export.
+AGENT_TRACING_PROJECTION=()
+AGENT_TRACING_SCRATCH=''
+
+agent_tracing_scratch_remove() {
+  [ -n "$AGENT_TRACING_SCRATCH" ] || return 0
+  rm -f -- "$AGENT_TRACING_SCRATCH/projection"
+  rmdir -- "$AGENT_TRACING_SCRATCH" 2>/dev/null || true
+  AGENT_TRACING_SCRATCH=''
+}
+
+# Runs in a condition context (no errexit): every step returns explicitly.
+agent_tracing_capture() {
+  local file entries=() capture_status=0
+  AGENT_TRACING_SCRATCH="$(mktemp -d 2>/dev/null)" || return 1
+  file="$AGENT_TRACING_SCRATCH/projection"
+  (umask 077; : >"$file") || return 1
+  exec 3>&2
+  exec 2>/dev/null
+  capture_status=0
+  (
+    umask 077
+    ulimit -f 16
+    exec timeout --signal=TERM --kill-after=1s 9s bash "$ROOT/scripts/dev.sh" agent-tracing-client
+  ) </dev/null >"$file" 2>/dev/null || capture_status=$?
+  exec 2>&3
+  exec 3>&-
+  [ "$capture_status" -eq 0 ] || return 1
+  mapfile -d '' -t entries <"$file" || return 1
+  [ "${#entries[@]}" -eq 3 ] && [ "${entries[2]}" = OFFSCREEN_CONFIG_OK ] || return 1
+  printf '%s\0' "${entries[@]}" | cmp -s - "$file" || return 1
+  unset 'entries[2]'
+  [[ "${entries[0]}" =~ ^AGENT_TRACING_ENDPOINT=http://127\.0\.0\.1:[0-9]{4,5}/v1/traces$ ]] \
+    || return 1
+  [[ "${entries[1]}" =~ ^AGENT_TRACING_API_KEY=[!-~]{1,512}$ ]] || return 1
+  AGENT_TRACING_PROJECTION=("${entries[@]}")
+}
+
+agent_tracing_projection() {
+  [ -e "$ROOT/.env.phoenix.ingest" ] || [ -L "$ROOT/.env.phoenix.ingest" ] || return 0
+  trap agent_tracing_scratch_remove EXIT
+  agent_tracing_capture || {
+    echo "dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it" >&2
+  }
+  agent_tracing_scratch_remove
+  trap - EXIT
+}
+
+agent_tracing_export() {
+  local entry
+  for entry in "${AGENT_TRACING_PROJECTION[@]}"; do export "${entry%%=*}=${entry#*=}"; done
+}
+
 # Validate one role (and its identity) in a subshell so nothing is exported into the caller.
 admit() { ( load_role "$1" ) || exit 1; }
 
@@ -662,6 +720,7 @@ run_worker() {
   observability_projection
   # The Worker runs with preview off: none of these may come from the caller's shell.
   unset DEV_INSPECTORS PREVIEW_REDIS_URL PREVIEW_SUBSCRIBER_REDIS_URL
+  agent_tracing_projection
   load_role worker
   temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
   # Pinned versioning: new Runs need a current deployment version, which exists only once the
@@ -677,6 +736,7 @@ run_worker() {
   ) &
   cd "$ROOT/apps/worker"
   observability_export
+  agent_tracing_export
   exec node dist/main.js
 }
 
@@ -892,6 +952,16 @@ case "$action" in
     observability_custody activate
     [ "${OBS_STATUSES[0]}" = running ] || refuse "the observability collector is not running"
     exec node "$ROOT/infra/development/config.mjs" emit observabilityClient ;;
+  agent-tracing-client)
+    # Private child of agent_tracing_projection: stdout carries only the Worker tracing projection.
+    arity 0 "$@"
+    phoenix_roles
+    state="$(phoenix_inspect)"
+    [ "$state" != absent ] || refuse "Phoenix is not running"
+    read -r _present p_status _p_health h_status _h_health <<<"$state"
+    [ "${p_status:-}" = running ] && [ "${h_status:-}" = running ] \
+      || refuse "Phoenix is not running"
+    exec node "$ROOT/infra/development/config.mjs" emit agentTracingClient ;;
   web)
     arity 0 "$@"
     for name in .env .env.local .env.development .env.development.local; do

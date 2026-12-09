@@ -46,6 +46,14 @@ import {
   type SettleStepDeps,
 } from './settle.js';
 import { WRITER_EXECUTION } from '../run.js';
+import {
+  createStepFacts,
+  markDispatchConflict,
+  markDispatchSent,
+  markUnacknowledged,
+  tokenCount,
+  type StepFacts,
+} from './step-facts.js';
 
 /** The configured writer route for the attempt's admission purpose. */
 async function purposePolicyForStep(
@@ -236,9 +244,12 @@ function measured(native: Native | undefined) {
   );
 }
 
+const USD_DECIMAL = /^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/;
+
 export async function generateStep(
   ctx: GenerateStepContext,
   input: GenerateStepInput,
+  facts: StepFacts = createStepFacts(),
 ): Promise<StepObservation> {
   const custody: StepCustody = { ...STEP_CUSTODY, ...ctx.custody };
   const { db } = ctx;
@@ -279,6 +290,8 @@ export async function generateStep(
     try: input.try,
   };
   const purposePolicy = await custody.purposePolicyForStep(db, ctx, identity);
+  facts.modelName = purposePolicy.modelId;
+  facts.transport = purposePolicy.transport;
   // One cap for the wire, the send and the quote.
   const maxOutputTokens = Math.min(
     WRITER_EXECUTION.maxStepOutputTokens,
@@ -335,6 +348,7 @@ export async function generateStep(
       return await run();
     } catch (error) {
       unacknowledged = true;
+      markUnacknowledged(facts);
       throw error;
     }
   };
@@ -419,6 +433,7 @@ export async function generateStep(
         if (result.status !== 'committed') {
           if (result.status === 'commitUnknown') {
             unacknowledged = true;
+            markUnacknowledged(facts);
             return 'unknown';
           }
           override = {
@@ -456,10 +471,19 @@ export async function generateStep(
           return 'authorized';
         }
         if (result.kind === 'refused' || result.kind === 'denied') {
+          // `refused` released the reservation in the same transaction.
+          if (result.kind === 'refused') {
+            facts.dispatch = 'not_sent';
+          }
           override = { kind: 'refused', code: result.reason };
           return 'denied';
         }
         // `no_permit` is committed as dispatched: the row then reads `unknown`.
+        if (result.kind === 'no_permit') {
+          facts.settlement = 'unresolved';
+        } else {
+          markUnacknowledged(facts);
+        }
         unacknowledged = true;
         return 'unknown';
       }),
@@ -486,6 +510,7 @@ export async function generateStep(
           }
           if (effectId === undefined) {
             effectId = id;
+            markDispatchSent(facts);
             const builder = ensureLiveReceiptBuilder();
             if (builder !== undefined) {
               builder.withIdentity(id);
@@ -515,6 +540,7 @@ export async function generateStep(
             return;
           }
           identityConflict = { first: effectId, second: id };
+          markDispatchConflict(facts);
           ensureLiveReceiptBuilder()?.withUnresolved({
             stage: 'unresolved',
             providerEffectId: effectId,
@@ -524,6 +550,9 @@ export async function generateStep(
           });
         },
       });
+      if (native?.kind === 'ok') {
+        markDispatchSent(facts);
+      }
       // Bounded and never awaited: a slow broker cannot delay a paid step.
       void preview?.drain();
       return native;
@@ -537,6 +566,7 @@ export async function generateStep(
         } as const;
         if (!seen.sent) {
           if (seen.authorized) {
+            facts.settlement = 'unresolved';
             return open;
           }
           if (binding === undefined) {
@@ -550,12 +580,16 @@ export async function generateStep(
             released.status === 'committed' &&
             released.value.kind === 'released'
           ) {
+            facts.dispatch = 'not_sent';
             return notSent;
           }
+          markUnacknowledged(facts);
           unacknowledged = true;
           return open;
         }
+        facts.settlement = 'unacknowledged';
         await effectWrite;
+        let contradicted = identityConflict !== undefined;
         if (identityConflict !== undefined) {
           override = { kind: 'failed', code: 'provider-identity-conflict' };
         }
@@ -600,6 +634,7 @@ export async function generateStep(
             });
             if (metadata.kind === 'ok') {
               if (streamContradictsMetadata(native, metadata, streamAmount)) {
+                contradicted = true;
                 builder?.withUnresolved({
                   stage: 'unresolved',
                   providerEffectId: effectId,
@@ -686,6 +721,13 @@ export async function generateStep(
           evidence,
           builtReceipt,
         );
+        if (!contradicted) {
+          facts.inputTokens = tokenCount(evidence.measurements, 'input_tokens');
+          facts.outputTokens = tokenCount(
+            evidence.measurements,
+            'output_tokens',
+          );
+        }
         if (liveReceiptBuilder !== undefined) {
           registerObservationOnReceipt(liveReceiptBuilder, {
             kind: observationKind,
@@ -727,8 +769,10 @@ export async function generateStep(
           return open;
         }
         if (settled.value.kind === 'refused') {
+          facts.settlement = 'refused';
           return open;
         }
+        facts.settlement = settled.value.financialDisposition;
         // An erased result is settled but never returned.
         if (settled.value.reason === 'content-erased') {
           override = { kind: 'failed', code: 'content-erased' };
@@ -743,6 +787,15 @@ export async function generateStep(
           return { kind: 'unresolved', reason: 'pending' };
         }
         const amount = evidence.amountLexeme;
+        if (
+          observationKind === 'final_charge' &&
+          identityConflict === undefined &&
+          effectId !== undefined &&
+          amount !== null &&
+          USD_DECIMAL.test(amount)
+        ) {
+          facts.costUsd = amount;
+        }
         // Without a final charge and its effect id the money stays held: end the turn.
         return amount === null || effectId === undefined
           ? { kind: 'unresolved', reason: 'pending' }

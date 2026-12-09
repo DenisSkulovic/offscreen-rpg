@@ -21,8 +21,42 @@ export type AgentTracingDiagnostic =
   | 'agent_tracing_span_rejected'
   | 'agent_tracing_shutdown_failed';
 
+export type AgentSpanName =
+  | 'story.bind'
+  | 'story.generate'
+  | 'story.tool'
+  | 'story.seal'
+  | 'story.close'
+  | 'story.publish'
+  | 'story.recover'
+  | 'story.release'
+  | 'story.abandon'
+  | 'story.opening'
+  | 'story.reconcile';
+
+export interface AgentSpanRecord {
+  readonly span: AgentSpanName;
+  readonly startedAtMs: number;
+  readonly endedAtMs: number;
+  readonly outcome: string;
+  readonly failed: boolean;
+  readonly attemptId?: string | undefined;
+  readonly step?: number | undefined;
+  readonly try?: number | undefined;
+  readonly toolName?: string | undefined;
+  readonly holdReason?: string | undefined;
+  readonly modelName?: string | undefined;
+  readonly transport?: string | undefined;
+  readonly dispatch?: string | undefined;
+  readonly settlement?: string | undefined;
+  readonly inputTokens?: number | undefined;
+  readonly outputTokens?: number | undefined;
+  readonly costUsd?: string | undefined;
+}
+
 export interface AgentTracing {
   readonly tracer: Tracer;
+  record(agentRecord: AgentSpanRecord): void;
   rejectedSpanCount(): number;
   shutdown(): Promise<void>;
 }
@@ -31,6 +65,7 @@ export interface StartAgentTracingOptions {
   readonly deployment: string | undefined;
   readonly endpoint?: string | undefined;
   readonly apiKey?: string | undefined;
+  readonly modelNames?: readonly string[] | undefined;
   readonly onDiagnostic?: ((code: AgentTracingDiagnostic) => void) | undefined;
 }
 
@@ -72,6 +107,55 @@ const OUTCOMES = new Set([
 
 const COVERAGE_VALUES = new Set(['partial', 'observed']);
 
+const TOOL_NAMES = new Set([
+  'read_file',
+  'write_file',
+  'edit_file',
+  'list_files',
+  'delete',
+  'move_file',
+  'list_changes',
+  'discard_change',
+  'grep',
+  'search_documents',
+  'document_history',
+  'submit_proposal',
+  'skill',
+  'skill_read',
+]);
+
+const TRANSPORT_VALUES = new Set(['scripted', 'live']);
+
+const DISPATCH_VALUES = new Set(['not_sent', 'sent', 'unknown']);
+
+const SETTLEMENT_VALUES = new Set([
+  'compatible',
+  'held',
+  'unresolved',
+  'refused',
+  'unacknowledged',
+]);
+
+const HOLD_REASON_VALUES = new Set([
+  'unsettled_attempt',
+  'open_incident',
+  'finance_not_cleared',
+  'unresolved_tool_effect',
+]);
+
+const COST_USD_PATTERN = /^(0|[1-9]\d{0,8})(\.\d{1,18})?$/;
+
+const GENERATION_ONLY_ATTRIBUTE_KEYS = new Set([
+  'llm.model_name',
+  'llm.token_count.prompt',
+  'llm.token_count.completion',
+  'offscreen.transport',
+  'offscreen.dispatch',
+  'offscreen.settlement',
+  'offscreen.cost_usd',
+  'offscreen.coverage',
+]);
+
 const RESOURCE_ATTRS = {
   'service.name': 'game-worker',
   'openinference.project.name': 'offscreen-development',
@@ -89,6 +173,7 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const MAX_API_KEY_LENGTH = 512;
+const MAX_MODEL_NAME_BYTES = 256;
 const MAX_POSITIVE_INT = 2_147_483_647;
 
 const BATCH_OPTIONS = {
@@ -218,10 +303,6 @@ function isExactScope(span: ReadableSpan): boolean {
   return true;
 }
 
-function isValidOpenInferenceKind(name: string, value: unknown): boolean {
-  return typeof value === 'string' && value === SPAN_KIND_BY_NAME.get(name);
-}
-
 function isValidAttemptId(value: unknown): boolean {
   return typeof value === 'string' && UUID.test(value);
 }
@@ -244,55 +325,182 @@ function isValidNonnegativeTokenCount(value: unknown): boolean {
   );
 }
 
-function isValidAttributes(name: string, span: ReadableSpan): boolean {
+function isValidListedModelName(
+  value: unknown,
+  modelNames: readonly string[] = [],
+): boolean {
+  return (
+    typeof value === 'string' &&
+    Buffer.byteLength(value) <= MAX_MODEL_NAME_BYTES &&
+    modelNames.includes(value)
+  );
+}
+
+function isValidAttributeValue(
+  key: string,
+  value: unknown,
+  spanName: string,
+  modelNames?: readonly string[],
+): boolean {
+  switch (key) {
+    case 'openinference.span.kind':
+      return (
+        typeof value === 'string' && value === SPAN_KIND_BY_NAME.get(spanName)
+      );
+    case 'offscreen.attempt_id':
+    case 'session.id':
+      return isValidAttemptId(value);
+    case 'offscreen.step_ordinal':
+    case 'offscreen.try':
+      return isValidPositiveBoundedInt(value);
+    case 'offscreen.outcome':
+      return typeof value === 'string' && OUTCOMES.has(value);
+    case 'offscreen.coverage':
+      return typeof value === 'string' && COVERAGE_VALUES.has(value);
+    case 'tool.name':
+      return typeof value === 'string' && TOOL_NAMES.has(value);
+    case 'offscreen.transport':
+      return typeof value === 'string' && TRANSPORT_VALUES.has(value);
+    case 'offscreen.dispatch':
+      return typeof value === 'string' && DISPATCH_VALUES.has(value);
+    case 'offscreen.settlement':
+      return typeof value === 'string' && SETTLEMENT_VALUES.has(value);
+    case 'offscreen.hold_reason':
+      return typeof value === 'string' && HOLD_REASON_VALUES.has(value);
+    case 'offscreen.cost_usd':
+      return typeof value === 'string' && COST_USD_PATTERN.test(value);
+    case 'llm.model_name':
+      return isValidListedModelName(value, modelNames);
+    case 'llm.token_count.prompt':
+    case 'llm.token_count.completion':
+      return isValidNonnegativeTokenCount(value);
+    default:
+      return false;
+  }
+}
+
+/** `observed` says what was seen of the send, not that the money cleared. */
+function coverageOf(dispatch: unknown, settlement: unknown): string {
+  const partial =
+    dispatch === 'unknown' ||
+    settlement === 'unacknowledged' ||
+    (dispatch === 'sent' && settlement === undefined);
+  return partial ? 'partial' : 'observed';
+}
+
+function passesCrossFieldAdmission(
+  spanName: string,
+  attributes: Readonly<Record<string, unknown>>,
+): boolean {
+  const attemptId = attributes['offscreen.attempt_id'];
+  const sessionId = attributes['session.id'];
+  const hasAttempt = attemptId !== undefined;
+  const hasSession = sessionId !== undefined;
+  if (hasAttempt !== hasSession) {
+    return false;
+  }
+  if (hasAttempt && attemptId !== sessionId) {
+    return false;
+  }
+  if (spanName !== 'story.generate') {
+    for (const key of GENERATION_ONLY_ATTRIBUTE_KEYS) {
+      if (attributes[key] !== undefined) {
+        return false;
+      }
+    }
+  }
+  if (
+    attributes['offscreen.cost_usd'] !== undefined &&
+    attributes['offscreen.settlement'] !== 'compatible'
+  ) {
+    return false;
+  }
+  const coverage = attributes['offscreen.coverage'];
+  return (
+    coverage === undefined ||
+    coverage ===
+      coverageOf(
+        attributes['offscreen.dispatch'],
+        attributes['offscreen.settlement'],
+      )
+  );
+}
+
+function attributesFromRecord(
+  agentRecord: AgentSpanRecord,
+  modelNames?: readonly string[],
+): Record<string, string | number> {
+  const name = agentRecord.span;
+  const openInferenceKind = SPAN_KIND_BY_NAME.get(name);
+  const attributes: Record<string, string | number> = {
+    'offscreen.outcome': agentRecord.outcome,
+  };
+  if (openInferenceKind !== undefined) {
+    attributes['openinference.span.kind'] = openInferenceKind;
+  }
+
+  const setIfValid = (key: string, value: unknown): void => {
+    if (value === undefined) {
+      return;
+    }
+    if (isValidAttributeValue(key, value, name, modelNames)) {
+      attributes[key] = value as string | number;
+    }
+  };
+
+  setIfValid('offscreen.attempt_id', agentRecord.attemptId);
+  if (
+    agentRecord.attemptId !== undefined &&
+    attributes['offscreen.attempt_id'] !== undefined
+  ) {
+    attributes['session.id'] = agentRecord.attemptId;
+  }
+  setIfValid('offscreen.step_ordinal', agentRecord.step);
+  setIfValid('offscreen.try', agentRecord.try);
+  setIfValid('tool.name', agentRecord.toolName);
+  setIfValid('offscreen.hold_reason', agentRecord.holdReason);
+
+  if (name === 'story.generate') {
+    setIfValid('llm.model_name', agentRecord.modelName);
+    setIfValid('offscreen.transport', agentRecord.transport);
+    setIfValid('offscreen.dispatch', agentRecord.dispatch);
+    setIfValid('offscreen.settlement', agentRecord.settlement);
+    setIfValid('llm.token_count.prompt', agentRecord.inputTokens);
+    setIfValid('llm.token_count.completion', agentRecord.outputTokens);
+    if (attributes['offscreen.settlement'] === 'compatible') {
+      setIfValid('offscreen.cost_usd', agentRecord.costUsd);
+    }
+    attributes['offscreen.coverage'] = coverageOf(
+      attributes['offscreen.dispatch'],
+      attributes['offscreen.settlement'],
+    );
+  }
+
+  return attributes;
+}
+
+function isValidAttributes(
+  name: string,
+  span: ReadableSpan,
+  modelNames?: readonly string[],
+): boolean {
   const attributes = span.attributes;
   const keys = Object.keys(attributes);
   if (!keys.includes('openinference.span.kind')) {
     return false;
   }
   for (const key of keys) {
-    const value = attributes[key];
-    switch (key) {
-      case 'openinference.span.kind':
-        if (!isValidOpenInferenceKind(name, value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.attempt_id':
-        if (!isValidAttemptId(value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.step_ordinal':
-      case 'offscreen.try':
-        if (!isValidPositiveBoundedInt(value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.outcome':
-        if (typeof value !== 'string' || !OUTCOMES.has(value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.coverage':
-        if (typeof value !== 'string' || !COVERAGE_VALUES.has(value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.input_tokens':
-      case 'offscreen.output_tokens':
-        if (!isValidNonnegativeTokenCount(value)) {
-          return false;
-        }
-        break;
-      default:
-        return false;
+    if (!isValidAttributeValue(key, attributes[key], name, modelNames)) {
+      return false;
     }
   }
-  return true;
+  return passesCrossFieldAdmission(name, attributes);
 }
 
-export function isAdmittedSpan(span: ReadableSpan): boolean {
+export function isAdmittedSpan(
+  span: ReadableSpan,
+  modelNames?: readonly string[],
+): boolean {
   if (!span.ended) {
     return false;
   }
@@ -337,7 +545,7 @@ export function isAdmittedSpan(span: ReadableSpan): boolean {
   if (!isExactResource(span) || !isExactScope(span)) {
     return false;
   }
-  return isValidAttributes(span.name, span);
+  return isValidAttributes(span.name, span, modelNames);
 }
 
 function isValidCollectorEndpoint(endpoint: string): boolean {
@@ -379,6 +587,14 @@ function isValidApiKey(apiKey: string): boolean {
   return true;
 }
 
+/** The native exporter would add these to every request, whatever the options say. */
+function hasAmbientOtelExporterHeaders(): boolean {
+  return [
+    process.env.OTEL_EXPORTER_OTLP_HEADERS,
+    process.env.OTEL_EXPORTER_OTLP_TRACES_HEADERS,
+  ].some((headers) => headers?.trim());
+}
+
 function reportDiagnostic(
   onDiagnostic: StartAgentTracingOptions['onDiagnostic'],
   code: AgentTracingDiagnostic,
@@ -399,6 +615,7 @@ class AdmissionSpanProcessor implements SpanProcessor {
   constructor(
     private readonly downstream: SpanProcessor,
     private readonly onDiagnostic: StartAgentTracingOptions['onDiagnostic'],
+    private readonly modelNames: readonly string[] | undefined,
   ) {}
 
   rejectedSpanCount(): number {
@@ -420,7 +637,7 @@ class AdmissionSpanProcessor implements SpanProcessor {
   onEnd(span: ReadableSpan): void {
     let admitted: boolean;
     try {
-      admitted = isAdmittedSpan(span);
+      admitted = isAdmittedSpan(span, this.modelNames);
     } catch {
       admitted = false;
     }
@@ -467,6 +684,10 @@ export function startAgentTracing(
     reportDiagnostic(options.onDiagnostic, 'agent_tracing_config_invalid');
     return undefined;
   }
+  if (hasAmbientOtelExporterHeaders()) {
+    reportDiagnostic(options.onDiagnostic, 'agent_tracing_config_invalid');
+    return undefined;
+  }
 
   const resource = resourceFromAttributes({ ...RESOURCE_ATTRS });
   const exporter = new OTLPTraceExporter({
@@ -480,6 +701,7 @@ export function startAgentTracing(
   const admissionProcessor = new AdmissionSpanProcessor(
     batchProcessor,
     options.onDiagnostic,
+    options.modelNames,
   );
   const provider = new BasicTracerProvider({
     resource,
@@ -488,9 +710,26 @@ export function startAgentTracing(
   });
   const tracer = provider.getTracer(SCOPE_NAME);
 
+  const recordSpan = (agentRecord: AgentSpanRecord): void => {
+    try {
+      const span = tracer.startSpan(agentRecord.span, {
+        root: true,
+        startTime: agentRecord.startedAtMs,
+      });
+      span.setAttributes(attributesFromRecord(agentRecord, options.modelNames));
+      if (agentRecord.failed) {
+        span.setStatus({ code: SpanStatusCode.ERROR });
+      }
+      span.end(agentRecord.endedAtMs);
+    } catch {
+      // recording must not affect callers
+    }
+  };
+
   let stopped: Promise<void> | undefined;
   return {
     tracer,
+    record: recordSpan,
     rejectedSpanCount() {
       return admissionProcessor.rejectedSpanCount();
     },

@@ -45,9 +45,16 @@ import {
   generateStep,
   type StepCustody,
 } from '../writing/steps/generate-step.js';
+import {
+  createStepFacts,
+  type StepFacts,
+} from '../writing/steps/step-facts.js';
+import { activityTraceFrom } from './trace.js';
 import type {
   ActivityReport,
+  ActivityTrace,
   CompletedDetail,
+  GenerateStepActivityInput,
   StoryPlayActivities,
   ToolActivityInput,
   ToolActivityResult,
@@ -72,6 +79,8 @@ export interface StoryPlayActivityDeps extends ReconcileDeps {
   readonly writer?: Partial<Pick<WriterDeps, 'loadContext' | 'readBase'>>;
   /** Told when each Activity starts and how it ends. */
   readonly reportActivity?: (report: ActivityReport) => void;
+  /** Metadata-only span per Activity; must not throw back into the Activity. */
+  readonly traceActivity?: (trace: ActivityTrace) => void;
   /** Replaced only by unit tests. */
   readonly runtime?: () => ActivityRuntime;
   readonly operations?: Partial<typeof OPERATIONS>;
@@ -94,8 +103,15 @@ const OPERATIONS = {
 };
 
 /** `reconcile` hands its report to the diagnostic below; the Workflow still receives nothing. */
-type Implementations = Omit<StoryPlayActivities, 'reconcile'> & {
+type Implementations = Omit<
+  StoryPlayActivities,
+  'reconcile' | 'generateStep'
+> & {
   reconcile(): Promise<ReconcileReport>;
+  generateStep(
+    input: GenerateStepActivityInput,
+    stepFacts?: StepFacts,
+  ): Promise<Awaited<ReturnType<StoryPlayActivities['generateStep']>>>;
 };
 
 type Result<N extends keyof Implementations> = Awaited<
@@ -302,7 +318,7 @@ export function createActivities(
       await hint(found.story_id);
     },
 
-    generateStep: ({ attemptId, request, try: tryNumber }) =>
+    generateStep: ({ attemptId, request, try: tryNumber }, stepFacts) =>
       alive(runtime, async (signal) => {
         const attempt = forNewWork(await requireOwned(attemptId));
         const writer = await getOrCreateWriter(attemptId, attempt);
@@ -331,6 +347,7 @@ export function createActivities(
             tools: writer.bindings,
             signal,
           },
+          stepFacts,
         );
       }),
 
@@ -468,6 +485,29 @@ export function createActivities(
     }
   };
 
+  const trace = (
+    activity: keyof StoryPlayActivities,
+    input: unknown,
+    ended: Parameters<typeof activityTraceFrom>[2],
+    startedAtMs: number,
+    stepFacts: StepFacts | undefined,
+  ): void => {
+    try {
+      const record = activityTraceFrom(
+        activity,
+        input,
+        ended,
+        { startedAtMs, endedAtMs: Date.now() },
+        stepFacts,
+      );
+      if (record !== undefined) {
+        deps.traceActivity?.(record);
+      }
+    } catch {
+      // Tracing never changes what the Activity does.
+    }
+  };
+
   /** A result that cannot be read reports no detail; the Activity is unaffected. */
   const detailOf = (
     activity: keyof StoryPlayActivities,
@@ -482,21 +522,35 @@ export function createActivities(
 
   return Object.fromEntries(
     Object.entries(activities).map(
-      ([name, run]: [string, (input: never) => Promise<unknown>]) => [
+      ([name, run]: [
+        string,
+        (input: never, stepFacts?: StepFacts) => Promise<unknown>,
+      ]) => [
         name,
         async (input: never) => {
           const activity = name as keyof StoryPlayActivities;
           const startedAt = performance.now();
+          const startedAtMs = Date.now();
           const durationMs = () => Math.round(performance.now() - startedAt);
+          // Only `generateStep` takes it.
+          const stepFacts =
+            activity === 'generateStep' ? createStepFacts() : undefined;
           report({ activity, event: 'started' });
           try {
-            const result = await run(input);
+            const result = await run(input, stepFacts);
             report({
               activity,
               event: 'completed',
               durationMs: durationMs(),
               ...detailOf(activity, result),
             });
+            trace(
+              activity,
+              input,
+              { kind: 'returned', result },
+              startedAtMs,
+              stepFacts,
+            );
             return activity === 'reconcile' ? undefined : result;
           } catch (error) {
             const failure = sanitized(error);
@@ -509,6 +563,13 @@ export function createActivities(
                     durationMs: durationMs(),
                     failureCode: failure.type,
                   },
+            );
+            trace(
+              activity,
+              input,
+              { kind: 'thrown', error: failure },
+              startedAtMs,
+              stepFacts,
             );
             throw failure;
           }

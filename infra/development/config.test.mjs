@@ -1237,6 +1237,71 @@ test('phoenix admission and role validation refuse foreign, malformed or unsafe 
   assert.throws(() => readRole(linked, 'phoenixPorts'), /regular file/);
 });
 
+const PHOENIX_INGEST = '.env.phoenix.ingest';
+
+function withPhoenixPort(value, body) {
+  process.env.PHOENIX_PORT = value;
+  try {
+    body();
+  } finally {
+    delete process.env.PHOENIX_PORT;
+  }
+}
+
+test('agent tracing ingest emits only AGENT_TRACING_API_KEY and never through the worker role', () => {
+  const dir = dbOnly();
+  setupService(dir, 'phoenix', { port: '16006' });
+  const key = 'a'.repeat(43);
+  write(dir, PHOENIX_INGEST, `PHOENIX_API_KEY=${key}\n`);
+  chmodSync(join(dir, PHOENIX_INGEST), 0o600);
+  // The port is the caller's, even when the file says something else by now.
+  withPhoenixPort('16999', () =>
+    assert.deepEqual(lines(dir, 'agentTracingClient'), [
+      'AGENT_TRACING_ENDPOINT=http://127.0.0.1:16999/v1/traces',
+      `AGENT_TRACING_API_KEY=${key}`,
+    ]),
+  );
+  assert.throws(() => lines(dir, 'agentTracingClient'), /PHOENIX_PORT/);
+  assert.throws(() => lines(dir, 'worker'), /readable regular file/);
+});
+
+test('agent tracing ingest refuses malformed, duplicate, symlink or unsafe files without echoing the key', () => {
+  const dir = dbOnly();
+  setupService(dir, 'phoenix', { port: '16006' });
+  const key = 'b'.repeat(43);
+  const refuse = (body, pattern) => {
+    write(dir, PHOENIX_INGEST, body);
+    chmodSync(join(dir, PHOENIX_INGEST), 0o600);
+    withPhoenixPort('16006', () =>
+      assert.throws(
+        () => emit(dir, 'agentTracingClient'),
+        (error) => pattern.test(error.message) && !error.message.includes(key),
+      ),
+    );
+  };
+  refuse('PHOENIX_API_KEY=\n', /malformed|must not be empty/);
+  refuse(`PHOENIX_API_KEY=${'x'.repeat(513)}\n`, /malformed/);
+  refuse('PHOENIX_API_KEY=has space\n', /literal/);
+  refuse(`PHOENIX_API_KEY=${key}\nEXTRA=1\n`, /literal|expected keys/);
+  refuse(`PHOENIX_API_KEY=${key}\nPHOENIX_API_KEY=other\n`, /repeat/);
+  chmodSync(join(dir, PHOENIX_INGEST), 0o644);
+  withPhoenixPort('16006', () =>
+    assert.throws(
+      () => emit(dir, 'agentTracingClient'),
+      /0600|group or others/,
+    ),
+  );
+  const linked = dbOnly();
+  setupService(linked, 'phoenix', { port: '16007' });
+  write(linked, PHOENIX_INGEST, `PHOENIX_API_KEY=${key}\n`);
+  chmodSync(join(linked, PHOENIX_INGEST), 0o600);
+  rmSync(join(dir, PHOENIX_INGEST));
+  symlinkSync(join(linked, PHOENIX_INGEST), join(dir, PHOENIX_INGEST));
+  withPhoenixPort('16006', () =>
+    assert.throws(() => emit(dir, 'agentTracingClient'), /regular file/),
+  );
+});
+
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const PLAY_ROUTE_FILE = '.env.play.route.json';
 const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
