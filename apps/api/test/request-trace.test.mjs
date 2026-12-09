@@ -31,6 +31,8 @@ const { MeterProvider, MetricReader } =
 const { createAuth, deriveOwnerTag } = await import('@offscreen/authn');
 const { createLogger } = await import('@offscreen/observability');
 const { createApp } = await import('../dist/src/app.js');
+const { createLocalInspection } =
+  await import('../dist/src/bootstrap/local-inspection.js');
 const { default: express } = await import('express');
 const { requestMetricsAndSpan } =
   await import('../dist/src/bootstrap/request-metrics.js');
@@ -111,10 +113,10 @@ test('each request is one new server span, one observation and correlated logs',
   let streams = 0;
   const app = await createApp(database, auth, ORIGIN, {
     logger,
-    devOperations: {
+    localInspection: createLocalInspection({
       openDevStream: (...input) =>
         openDevStream(streams++ === 0 ? {} : { storyId: SECOND }, ...input),
-    },
+    }),
     story: {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
