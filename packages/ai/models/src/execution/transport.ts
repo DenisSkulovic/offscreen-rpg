@@ -113,7 +113,7 @@ export async function createTransport(
     providerSettings: () => ({ baseURL: config.baseURL, apiKey }),
     fetchFor(ctx) {
       return async (input, init) => {
-        const request = new Request(input as string | URL | Request, init);
+        const request = new Request(input, init);
         if (request.url !== expectedUrl) {
           throw new TransportRefused('url');
         }

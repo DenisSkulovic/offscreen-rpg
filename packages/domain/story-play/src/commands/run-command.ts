@@ -24,7 +24,7 @@ import {
 import { currentPlayer, lockStoryAndCheckReadAccess } from './eligibility.js';
 import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import { openAttemptOperation } from './funding.js';
-import { prepareIntent, type JsonValue } from './intent.js';
+import { prepareIntent } from './intent.js';
 import type { QuoteKeyRing } from './quote-token.js';
 import { commandSelectionDigest } from './quotes.js';
 import {
@@ -124,9 +124,9 @@ export async function acceptStoryCommand(
       kind: purpose,
       actor: userId,
       storyId,
-      tuple: command.tuple as JsonValue,
+      tuple: command.tuple,
       quoteTokenDigest: terms.quoteTokenDigest,
-      consent: terms.consent as JsonValue,
+      consent: terms.consent,
     },
     texts: {},
   });

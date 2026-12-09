@@ -44,7 +44,7 @@ export interface TelemetryOptions {
 
 export interface Telemetry {
   /** Idempotent: repeated calls return the same promise. */
-  shutdown(): Promise<void>;
+  shutdown: () => Promise<void>;
 }
 
 const NOOP: Telemetry = { shutdown: () => Promise.resolve() };

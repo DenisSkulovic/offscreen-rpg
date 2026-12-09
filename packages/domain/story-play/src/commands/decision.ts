@@ -64,7 +64,7 @@ export async function admitDecision(
           deps.liveAuthority.authorization.spendingPermission !== undefined
             ? (() => {
                 const permission =
-                  deps.liveAuthority.authorization.spendingPermission!;
+                  deps.liveAuthority.authorization.spendingPermission;
                 if (
                   permission.missionKind !== 'continuation' &&
                   permission.missionKind !== 'diagnostic'

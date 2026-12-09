@@ -151,7 +151,7 @@ export function parseOpenRouterGenerationBody(text: string): unknown {
 function extractTotalCostLexeme(
   data: Record<string, unknown>,
 ): string | 'missing' {
-  const wrapped = data['total_cost'];
+  const wrapped = data.total_cost;
   if (wrapped === undefined || wrapped === null) {
     return 'missing';
   }
@@ -159,7 +159,7 @@ function extractTotalCostLexeme(
     typeof wrapped === 'object' &&
     wrapped !== null &&
     'lexeme' in wrapped &&
-    typeof (wrapped as { lexeme: unknown }).lexeme === 'string'
+    typeof wrapped.lexeme === 'string'
   ) {
     return (wrapped as { lexeme: string }).lexeme;
   }
@@ -358,13 +358,13 @@ async function lookupOpenRouterGenerationOnce(
     return unresolved('malformed-envelope');
   }
   const envelope = parsed as Record<string, unknown>;
-  const data = envelope['data'];
+  const data = envelope.data;
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return unresolved('missing-data');
   }
   const row = data as Record<string, unknown>;
 
-  const id = row['id'];
+  const id = row.id;
   if (typeof id !== 'string' || id !== input.generationId) {
     return unresolved('identity-mismatch', {
       expectedId: input.generationId,
@@ -372,7 +372,7 @@ async function lookupOpenRouterGenerationOnce(
     });
   }
 
-  const model = row['model'];
+  const model = row.model;
   if (typeof model !== 'string' || model !== input.modelId) {
     return unresolved('model-mismatch', {
       expectedModel: input.modelId,
@@ -380,7 +380,7 @@ async function lookupOpenRouterGenerationOnce(
     });
   }
 
-  const providerName = row['provider_name'];
+  const providerName = row.provider_name;
   if (
     typeof providerName !== 'string' ||
     !openRouterMetadataProviderMatchesRoute(input.providerId, providerName)
@@ -393,7 +393,7 @@ async function lookupOpenRouterGenerationOnce(
     });
   }
 
-  if (row['is_byok'] !== false) {
+  if (row.is_byok !== false) {
     return unresolved('byok');
   }
 
@@ -410,13 +410,13 @@ async function lookupOpenRouterGenerationOnce(
     return unresolved('invalid-total-cost');
   }
 
-  if (row['cancelled'] !== false) {
+  if (row.cancelled !== false) {
     return unresolved(
-      row['cancelled'] === true ? 'cancelled' : 'missing-cancelled-flag',
+      row.cancelled === true ? 'cancelled' : 'missing-cancelled-flag',
     );
   }
 
-  const finishReason = row['finish_reason'];
+  const finishReason = row.finish_reason;
   if (
     typeof finishReason !== 'string' ||
     !TERMINAL_FINISH_REASONS.has(finishReason)
@@ -426,8 +426,8 @@ async function lookupOpenRouterGenerationOnce(
     });
   }
 
-  const prompt = row['native_tokens_prompt'];
-  const completion = row['native_tokens_completion'];
+  const prompt = row.native_tokens_prompt;
+  const completion = row.native_tokens_completion;
   const promptCount = safeNonnegativeInt(prompt);
   const completionCount = safeNonnegativeInt(completion);
   if (promptCount === undefined || completionCount === undefined) {

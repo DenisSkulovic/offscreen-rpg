@@ -47,7 +47,7 @@ export const builtinManifestSchema = z.strictObject({
     if (
       typeof value === 'object' &&
       value !== null &&
-      Object.keys(value as object).length === 0
+      Object.keys(value).length === 0
     ) {
       return null;
     }

@@ -511,7 +511,7 @@ export async function matchContent<T extends { readonly digest: string }>(
         contextLines: scan.request.contextLines,
       });
       if (out.matches.length > 0) {
-        found(document, out.matches as LineMatch[]);
+        found(document, out.matches);
         remaining -= out.matches.length;
       }
     } catch (error) {
@@ -588,7 +588,7 @@ export function workingGrepMount(options: {
               document_id: r.documentId,
               revision: discarded.get(r.documentId) ?? 0,
             },
-            matches: r.matches as LineMatch[],
+            matches: r.matches,
           });
         }
       }

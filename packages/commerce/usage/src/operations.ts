@@ -10,7 +10,6 @@ import {
   ruleRemaining,
   scopeId,
   selectorMatches,
-  type ScopeRef,
   type ScopeRules,
   type SelectorFacts,
 } from './budgets.js';
@@ -529,7 +528,7 @@ export async function checkRules(
     return snapshot;
   }
   const windows: MoneyRule['window'][] = [];
-  for (const scope of requiredScopes(facts) as ScopeRef[]) {
+  for (const scope of requiredScopes(facts)) {
     for (const rule of snapshot.rules.get(scopeId(scope)) ?? []) {
       const matching = proposals.filter((proposal) =>
         selectorMatches(rule.selector, proposal),

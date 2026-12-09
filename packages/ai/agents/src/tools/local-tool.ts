@@ -456,7 +456,7 @@ export function createLocalToolInvoker(bindings: readonly LocalToolBinding[]) {
   return Object.freeze({
     definitions: Object.freeze(
       Object.fromEntries(bindings.map((b) => [b.name, b.definition])),
-    ) as Record<string, Tool>,
+    ),
     async invoke(
       name: string,
       input: unknown,

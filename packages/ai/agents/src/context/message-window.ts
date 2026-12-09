@@ -115,14 +115,10 @@ export function resolveCaps(overrides?: Partial<ContextCaps>): ContextCaps {
   }
   const out: Record<string, number> = { ...CONTEXT_CAPS };
   for (const [key, value] of Object.entries(overrides)) {
-    if (
-      !(key in CONTEXT_CAPS) ||
-      !Number.isSafeInteger(value) ||
-      (value as number) < 0
-    ) {
+    if (!(key in CONTEXT_CAPS) || !Number.isSafeInteger(value) || value < 0) {
       return refuse('caps-invalid');
     }
-    out[key] = Math.min(out[key] as number, value as number);
+    out[key] = Math.min(out[key] as number, value);
   }
   return Object.freeze(out) as unknown as ContextCaps;
 }
@@ -203,7 +199,7 @@ function jsonValue(
     return refuse('invalid-json');
   }
   if (v === null || typeof v === 'boolean') {
-    return v as JSONValue;
+    return v;
   }
   if (typeof v === 'number') {
     return Number.isFinite(v) ? v : refuse('invalid-json');

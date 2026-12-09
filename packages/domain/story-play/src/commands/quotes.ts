@@ -76,7 +76,7 @@ export function selectionContent(selection: EffectiveSelection): {
       },
       texts: {
         premise: text,
-        overrides: canonicalIntentJson(overrides as JsonValue),
+        overrides: canonicalIntentJson(overrides),
       },
     };
   }
@@ -91,7 +91,7 @@ export function selectionContent(selection: EffectiveSelection): {
         creativeSettings: choices,
       },
     },
-    texts: { overrides: canonicalIntentJson(overrides as JsonValue) },
+    texts: { overrides: canonicalIntentJson(overrides) },
   };
 }
 
