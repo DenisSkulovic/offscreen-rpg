@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -16,7 +22,10 @@ import {
   lookupLegacyNamespacedObject,
   scopedObjectKey,
 } from '../inventory.mjs';
-import { classifyInventory } from '../readiness.mjs';
+import {
+  classifyInventory,
+  observeOperationalObservability,
+} from '../readiness.mjs';
 import { loadArtifacts } from '../artifacts.mjs';
 
 const releaseKind = readKindProfile('release');
@@ -44,6 +53,65 @@ function okJson(body) {
     missing: false,
   };
 }
+
+// A kubectl that hangs until signalled and records a SIGTERM. The bounded
+// observability read runner stops it with SIGKILL, so a recorded SIGTERM means
+// the production default is some other runner.
+function withHungKubectl(body) {
+  const binDir = mkdtempSync(join(tmpdir(), 'obs-hung-kubectl-'));
+  const marker = join(binDir, 'sigterm-received');
+  const kubectl = join(binDir, 'kubectl');
+  writeFileSync(
+    kubectl,
+    `#!${process.execPath}\n` +
+      `process.on('SIGTERM', () => {\n` +
+      `  require('node:fs').writeFileSync(${JSON.stringify(marker)}, '');\n` +
+      '  process.exit(0);\n' +
+      '});\n' +
+      'setInterval(() => {}, 1000);\n',
+  );
+  chmodSync(kubectl, 0o755);
+  const savedPath = process.env.PATH;
+  process.env.PATH = binDir;
+  try {
+    body();
+  } finally {
+    process.env.PATH = savedPath;
+    const receivedSigterm = existsSync(marker);
+    rmSync(binDir, { recursive: true, force: true });
+    assert.equal(receivedSigterm, false, 'kubectl received SIGTERM');
+  }
+}
+
+test('collectInventory defaults to the SIGKILL read runner', () => {
+  withHungKubectl(() => {
+    assert.throws(
+      () =>
+        collectInventory(
+          fakeIdentity(),
+          { releases: [] },
+          {
+            deadline: Date.now() + 300,
+            readPending: () => ({ pending: false, valid: true }),
+          },
+        ),
+      /unreadable: timeout/,
+    );
+  });
+});
+
+test('operational observation defaults to the SIGKILL read runner', () => {
+  withHungKubectl(() => {
+    const result = observeOperationalObservability('release', {
+      identity: fakeIdentity(),
+      artifactSet: { desired: { releases: [] } },
+      deadline: Date.now() + 300,
+      readPending: () => ({ pending: false, valid: true }),
+    });
+    assert.equal(result.state, 'unreadable');
+    assert.equal(result.detail, 'timeout');
+  });
+});
 
 test('defaultReadPending reports real absence when pending file missing', () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'obs-pending-read-'));
@@ -777,10 +845,7 @@ function collectScoped(run, identity = fakeIdentity()) {
 }
 
 test('scopedObjectKey requires a namespace except for explicit cluster RBAC', () => {
-  assert.equal(
-    scopedObjectKey('ns', 'Deployment', 'a'),
-    'ns/Deployment/a',
-  );
+  assert.equal(scopedObjectKey('ns', 'Deployment', 'a'), 'ns/Deployment/a');
   assert.equal(
     scopedObjectKey('', 'ClusterRole', 'obs-prometheus-kubelet'),
     '/ClusterRole/obs-prometheus-kubelet',
@@ -794,7 +859,10 @@ test('legacy namespaced lookup adapter is retained alongside scoped keys', () =>
   const snapshot = collectScoped(
     scopedHarness({ namespaceAbsent: false, helm: () => okJson([]) }),
   );
-  assert.equal(lookupLegacyNamespacedObject(snapshot, 'ConfigMap', 'x'), undefined);
+  assert.equal(
+    lookupLegacyNamespacedObject(snapshot, 'ConfigMap', 'x'),
+    undefined,
+  );
   assert.deepEqual(Object.keys(snapshot.objects), []);
   const withObject = {
     objects: { 'ConfigMap/x': { kind: 'ConfigMap' } },
@@ -809,7 +877,11 @@ test('binding ownership assessment accepts exact and refuses foreign roleRef, su
   const name = 'obs-prometheus-kubelet';
   const wrap = (object) => ({ absent: false, object });
   assert.deepEqual(
-    assessClusterBindingOwnership(wrap(rbacObject('ClusterRoleBinding', name)), name, ns),
+    assessClusterBindingOwnership(
+      wrap(rbacObject('ClusterRoleBinding', name)),
+      name,
+      ns,
+    ),
     { ok: true },
   );
   const foreignRef = rbacObject('ClusterRoleBinding', name, {
@@ -819,14 +891,20 @@ test('binding ownership assessment accepts exact and refuses foreign roleRef, su
       name: 'cluster-admin',
     },
   });
-  assert.equal(assessClusterBindingOwnership(wrap(foreignRef), name, ns).reason, 'rbac-foreign-roleref');
+  assert.equal(
+    assessClusterBindingOwnership(wrap(foreignRef), name, ns).reason,
+    'rbac-foreign-roleref',
+  );
   const foreignSubject = rbacObject('ClusterRoleBinding', name, {
     subjects: [
       ...rbacObject('ClusterRoleBinding', name).subjects,
       { kind: 'ServiceAccount', name: 'intruder', namespace: 'other' },
     ],
   });
-  assert.equal(assessClusterBindingOwnership(wrap(foreignSubject), name, ns).reason, 'rbac-foreign-subject');
+  assert.equal(
+    assessClusterBindingOwnership(wrap(foreignSubject), name, ns).reason,
+    'rbac-foreign-subject',
+  );
   const wrongNs = assessClusterBindingOwnership(
     wrap(rbacObject('ClusterRoleBinding', name)),
     name,
@@ -835,12 +913,24 @@ test('binding ownership assessment accepts exact and refuses foreign roleRef, su
   assert.equal(wrongNs.reason, 'rbac-foreign-subject');
   const terminating = rbacObject('ClusterRoleBinding', name);
   terminating.metadata.deletionTimestamp = '2026-11-28T00:00:00Z';
-  assert.equal(assessClusterBindingOwnership(wrap(terminating), name, ns).reason, 'rbac-terminating');
+  assert.equal(
+    assessClusterBindingOwnership(wrap(terminating), name, ns).reason,
+    'rbac-terminating',
+  );
   const noUid = rbacObject('ClusterRoleBinding', name);
   delete noUid.metadata.uid;
-  assert.equal(assessClusterBindingOwnership(wrap(noUid), name, ns).reason, 'rbac-uid');
-  assert.equal(assessClusterBindingOwnership({ absent: true }, name, ns).reason, 'rbac-absent');
-  assert.equal(assessClusterBindingOwnership(wrap(foreignRef), 'someone-else', ns).reason, 'rbac-unknown-identity');
+  assert.equal(
+    assessClusterBindingOwnership(wrap(noUid), name, ns).reason,
+    'rbac-uid',
+  );
+  assert.equal(
+    assessClusterBindingOwnership({ absent: true }, name, ns).reason,
+    'rbac-absent',
+  );
+  assert.equal(
+    assessClusterBindingOwnership(wrap(foreignRef), 'someone-else', ns).reason,
+    'rbac-unknown-identity',
+  );
 });
 
 test('wrong context refuses before any read', () => {
@@ -864,7 +954,10 @@ test('duplicate scoped identity refuses', () => {
     () =>
       collectScoped((command, args) => {
         if (command === 'kubectl' && args.join(' ').includes('/configmaps?')) {
-          return okJson({ items: [dup, { ...dup, metadata: { ...dup.metadata, uid: 'u2' } }], metadata: {} });
+          return okJson({
+            items: [dup, { ...dup, metadata: { ...dup.metadata, uid: 'u2' } }],
+            metadata: {},
+          });
         }
         return base(command, args);
       }, identity),
