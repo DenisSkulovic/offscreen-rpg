@@ -199,11 +199,55 @@ test('logs and metrics admit the three services; web logs stay dropped', () => {
   const byService = admission.metric_conditions.filter((line) =>
     line.includes('service.name'),
   );
-  assert.equal(byService.length, 2);
-  assert.match(
-    byService[1],
-    /^scope\.name == "offscreen\.http" and \(resource\.attributes\["service\.name"\] != "game-api"/,
-    'only the request duration differs between services',
+  // Besides the shared list: only the request duration and the pools differ between services.
+  assert.deepEqual(byService.slice(1), [
+    'scope.name == "offscreen.http" and (resource.attributes["service.name"] != "game-api" or metric.name != "http.server.request.duration")',
+    'scope.name == "offscreen.db.pool" and resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"',
+    'scope.name == "offscreen.db.pool" and datapoint.attributes["db.client.connection.pool.name"] == "admin" and resource.attributes["service.name"] != "game-api"',
+  ]);
+});
+
+test('pool metrics are bounded to what the pool module records', () => {
+  const source = read('packages/foundation/observability/src/pool-metrics.ts');
+  const conditions = admission.metric_conditions.filter((line) =>
+    line.startsWith('scope.name == "offscreen.db.pool" and '),
+  );
+  assert.equal(conditions.length, 10);
+  assert.equal(
+    only(source, /getMeter\('([^']+)'\)/),
+    'offscreen.db.pool',
+    'the meter the rules name',
+  );
+  const names = quoted(source).filter((word) =>
+    /^db\.client\.connection\.(count|limit|pending_requests)$/.test(word),
+  );
+  assert.equal(names.length, 3);
+  const listed = (text) => {
+    const found = conditions.filter((line) => line.includes(text));
+    assert.equal(found.length, 1, text);
+    return patterns(found[0])[0];
+  };
+  // `[.]` is a literal dot, as in the operation names.
+  assert.deepEqual(
+    listed('not IsMatch(metric.name')
+      .source.slice(2, -2)
+      .replaceAll('[.]', '.')
+      .split('|'),
+    names,
+  );
+  admitsExactly(
+    listed(
+      'not IsString(datapoint.attributes["db.client.connection.pool.name"',
+    ),
+    quoted(only(source, /type PoolName =([^;]*);/)),
+    ['primary', 'game', ''],
+  );
+  admitsExactly(
+    listed('datapoint.attributes["db.client.connection.state"]'),
+    [...source.matchAll(/'db\.client\.connection\.state': '(\w+)'/g)].map(
+      (match) => match[1],
+    ),
+    ['active', 'waiting', ''],
   );
 });
 
