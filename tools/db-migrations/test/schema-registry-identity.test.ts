@@ -209,7 +209,9 @@ function collectTables(
 ): Map<string, PgTable> {
   const tables = new Map<string, PgTable>();
   for (const [name, value] of Object.entries(moduleNs)) {
-    if (is(value, PgTable)) tables.set(name, value);
+    if (is(value, PgTable)) {
+      tables.set(name, value);
+    }
   }
   return tables;
 }

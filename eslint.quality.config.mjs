@@ -6,7 +6,6 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: {
-      curly: ['error', 'all'],
       'no-nested-ternary': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
     },

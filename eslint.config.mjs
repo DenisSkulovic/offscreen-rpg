@@ -219,6 +219,13 @@ export default ts.config(
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
+    ignores: ['work/designs/**'],
+    rules: {
+      curly: ['error', 'all'],
+    },
+  },
+  {
+    files: ['**/*.ts', '**/*.tsx'],
     ignores: [
       'packages/domain/story-play/**',
       'packages/commerce/usage/**',
