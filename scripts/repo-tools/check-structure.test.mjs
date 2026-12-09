@@ -17,6 +17,15 @@ writeFileSync(join(STUB, 'pnpm'), '#!/bin/sh\nexit 1\n');
 chmodSync(join(STUB, 'pnpm'), 0o755);
 const env = { ...process.env, PATH: `${STUB}:${process.env.PATH}` };
 
+const SCRIPTS = {
+  'check:structure': 'node gate.mjs',
+  lint: 'eslint .',
+  'lint:typed': 'eslint a',
+  'lint:web': 'eslint b',
+};
+const setScripts = (f, scripts) =>
+  f.write('package.json', JSON.stringify({ scripts }));
+
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'check-structure-'));
   const git = (...args) =>
@@ -32,7 +41,8 @@ function fixture() {
   git('config', 'user.name', 'gate');
   write('eslint.quality.config.mjs', 'export default [];\n');
   write('knip.json', '{}\n');
-  write('package.json', '{"scripts":{"check:structure":"node gate.mjs"}}\n');
+  write('eslint.code-suppressions.json', '{}\n');
+  write('package.json', JSON.stringify({ scripts: SCRIPTS }));
   write(
     'pnpm-lock.yaml',
     "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    devDependencies:\n      eslint:\n        specifier: 10.10.0\n        version: 10.10.0\n",
@@ -87,12 +97,25 @@ test('refuses suppression growth and a changed tool resolution', () => {
   assert.match(g.gate(), /tool resolution/);
 });
 
+test('refuses changes to the ordinary lint suppression file and commands', () => {
+  const f = fixture();
+  f.write('eslint.code-suppressions.json', '{"a.ts":{}}\n');
+  const before = f.read('eslint-suppressions.json');
+  assert.match(
+    f.gate('--prune'),
+    /changed without an authorized tooling Change[\s\S]*eslint\.code-suppressions\.json/,
+  );
+  assert.equal(f.read('eslint-suppressions.json'), before);
+  for (const name of ['lint', 'lint:typed', 'lint:web']) {
+    const g = fixture();
+    setScripts(g, { ...SCRIPTS, [name]: `${SCRIPTS[name]} --quiet` });
+    assert.match(g.gate(), /lint:web script/);
+  }
+});
+
 test('allows unrelated package.json edits and baseline shrinking', () => {
   const f = fixture();
-  f.write(
-    'package.json',
-    '{"scripts":{"check:structure":"node gate.mjs","x":"y"}}\n',
-  );
+  setScripts(f, { ...SCRIPTS, x: 'y' });
   f.suppress(1);
   assert.match(f.gate(), PAST_CONTROLS);
 });
