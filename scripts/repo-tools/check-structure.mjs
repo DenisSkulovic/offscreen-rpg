@@ -7,7 +7,7 @@
 //   --prune                 shrink eslint-suppressions.json after fixing inherited debt
 //   --allow-control-change  only for an explicitly authorized tooling or harness Change
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { ESLint } from 'eslint';
 
@@ -109,10 +109,23 @@ const eslintArgs = [
   '--quiet',
   ...SOURCE_GLOBS,
 ];
-if (args.includes('--prune'))
+const readSuppressions = () => JSON.parse(readFileSync(SUPPRESSIONS, 'utf8'));
+if (args.includes('--prune')) {
   run('pnpm', [...eslintArgs, '--prune-suppressions']);
+  // ESLint only prunes files it lints, so drop entries for deleted files here.
+  const kept = Object.entries(readSuppressions()).filter(([file]) =>
+    existsSync(file),
+  );
+  writeFileSync(
+    SUPPRESSIONS,
+    `${JSON.stringify(Object.fromEntries(kept), null, 2)}\n`,
+  );
+}
 const lint = run('pnpm', eslintArgs);
-if (lint === 2)
+const stale = Object.keys(readSuppressions()).filter(
+  (file) => !existsSync(file),
+);
+if (lint === 2 || stale.length)
   failures.push(
     'Inherited debt was fixed; run `pnpm check:structure --prune` to shrink the baseline.',
   );
@@ -145,11 +158,12 @@ for (const file of git(
   '--diff-filter=M',
   base,
   '--',
-  ...SOURCE_GLOBS,
+  '*.ts',
+  '*.tsx',
 )
   .split('\n')
   .filter(Boolean)) {
-  if (await eslint.isPathIgnored(file)) continue;
+  if (!(await eslint.calculateConfigForFile(file))) continue;
   const before = messages(
     await eslint.lintText(atBase(file) ?? '', { filePath: file }),
   );
