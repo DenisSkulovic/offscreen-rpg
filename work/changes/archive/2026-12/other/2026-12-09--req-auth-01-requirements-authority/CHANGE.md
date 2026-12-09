@@ -1,6 +1,6 @@
 # REQ-AUTH-01 | Requirements are the authority
 
-**State:** Done (2026-12-10). Owner directed the join to `main`. Independent review was **not** performed. Squash-joined to `main`; the landed SHA is recorded in the closure commit.
+**State:** Done (2026-12-10). Owner directed the join to `main`. Independent review was **not** performed. Squash-joined to `main` at `cef7dca27`.
 **Kind:** `documentation` (harness instructions).
 **Class:** Requirements evolution of the coding-agent instructions. Game product and technical contracts are unchanged.
 **Candidate:** `0cda2eb542b2bf9c620aed2254ec420144f6177d` on `change/req-auth-01-requirements-authority`, based on `main` `d451115475a97449c3948ff8f68ba9356891cf6d`.
