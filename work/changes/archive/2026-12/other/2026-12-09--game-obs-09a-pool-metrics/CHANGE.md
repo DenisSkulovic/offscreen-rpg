@@ -1,6 +1,6 @@
 # GAME-OBS-09A | database connection pool metrics
 
-**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `f485c353a`, zero blocking findings; squash-joined to `main`. Grafana rendering and a real local Admin process are NOT RUN.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `f485c353a`, zero blocking findings; squash-joined to `main` at `0d31151a2`. Grafana rendering and a real local Admin process are NOT RUN.
 
 ## Authority
 
