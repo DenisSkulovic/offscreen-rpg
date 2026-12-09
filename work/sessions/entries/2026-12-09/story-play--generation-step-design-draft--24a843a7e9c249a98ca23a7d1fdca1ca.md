@@ -5,3 +5,5 @@
 The same day, the [SP-CLEANUP-01 record](../../../changes/archive/2026-12/other/2026-12-09--sp-cleanup-01-writer-bounds-anchors/CHANGE.md) landed on `main` as `6c8b89fb0`. It states that the cleanup's join pushed past a failed test invocation.
 
 Updated in place the same day: ChatGPT's I1–I7 resolutions replace the open questions; the proof table became a property-to-owner allocation with two new regression witnesses and the migration of Models' agent-turn and durable specimens; the baseline is now `c359f5b92`. Owner ratification and the TEMPORAL-OPS-01 overlap remain pending.
+
+Final planner corrections applied in place: complete I1–I4 and I7 decisions, Models owns the 10 s bounded invocation and identity reconciliation, five separate regression cases, an alternatives comparison, and DUR §7.1–7.2 pointed at its E2 candidate. Ratification and the TEMPORAL-OPS-01 overlap remain pending.
