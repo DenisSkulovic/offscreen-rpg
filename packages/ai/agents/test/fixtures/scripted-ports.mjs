@@ -4,33 +4,14 @@ import { fixtureTurnLimits } from '../../dist/turn/limits.js';
 
 export const DEADLINE = 100_000;
 export const DIGEST = 'a'.repeat(64);
-export const ATTACHMENT = { id: 'base', version: '1.0.0' };
 
 const tool = (name, kind = 'read') => ({
   name,
   version: '1.0.0',
   kind,
-  attachment: 'base',
   digest: DIGEST,
   bytes: 100,
 });
-
-export function createManifest({
-  tools = [],
-  terminal = 'text',
-  limits = { maxSteps: 4, maxToolCalls: 4 },
-} = {}) {
-  return {
-    format: 'agent-manifest-v1',
-    definition: { id: 'turn-fixture', version: '1.0.0' },
-    attachments: [ATTACHMENT],
-    tools: tools.map(([name, kind]) => tool(name, kind)),
-    skills: [],
-    modelPolicy: { id: 'policy', version: '1.0.0' },
-    limits,
-    terminal,
-  };
-}
 
 export const RESEARCH_TOOLS = [['read_doc_v1', 'read']];
 export const EDIT_TOOLS = [
@@ -38,10 +19,18 @@ export const EDIT_TOOLS = [
   ['edit_record_v1', 'write'],
 ];
 
-export function createDefinition(
-  manifest = createManifest({ tools: RESEARCH_TOOLS }),
-) {
-  return { manifest, instructions: 'You are a bounded research agent.' };
+/** A TurnDefinition: the execution definition (tools, terminal, limits) plus instructions. */
+export function createDefinition({
+  tools = RESEARCH_TOOLS,
+  terminal = 'text',
+  limits = { maxSteps: 4, maxToolCalls: 4 },
+} = {}) {
+  return {
+    tools: tools.map(([name, kind]) => tool(name, kind)),
+    terminal,
+    limits,
+    instructions: 'You are a bounded research agent.',
+  };
 }
 
 export function createAdmitted(overrides = {}) {

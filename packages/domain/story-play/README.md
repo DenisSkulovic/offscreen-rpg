@@ -16,6 +16,32 @@ now take the writer's read observations and return `{ outcome, observations }`
 (`activities/types.ts`). A workflow history started on the old shape cannot continue on this
 code, so open `attemptWorkflow` executions must be drained before it is activated.
 
+**Composition integrity.** Each admission's `composition_digest` binds the captured configuration
+and what the writer actually runs: its tool descriptors (from the same tool factories the attempt
+runs, built over inert providers at admission), terminal and limits, the pinned Mastra version,
+and the effective execution policy (`WRITER_POLICY`, `WRITER_EXECUTION`, the resolved context
+ceilings and the workspace tool configuration) (`writing/composition-digest.ts`,
+`writing/admission-tools.ts`). A changed bound refuses execution even if no version label
+changes. It is checked before a Run binds (`writing/attempts/bind.ts`), before a retry opens a
+new operation (`commands/retry.ts`) and at every writer lookup, cached or rebuilt
+(`activities/create-activities.ts`). A mismatch there is a known refusal with no effect: `bind`
+refuses with `manifest_mismatch`, `generateStep` returns `refused` and the tool Activities return
+`denied` with `effect: 'none'`, so nothing is dispatched or invoked and no write is held as
+unknown.
+
+An admission written before this digest still holds if its configuration digest matches and the
+running identity (tools, terminal, limits, implementation and policy) equals the values frozen
+from the reviewed baseline `c359f5b92`. That keeps its contract and checks what runs now, but does
+not prove what ran at admission. This legacy path and `compositionDigest` go once no pre-A01
+admission can still bind, retry or open: every one is closed, sealed or no longer retryable.
+
+**Cutover.** The bound mission now carries the tool definition without a manifest, and new
+admissions carry the new digest, so:
+- API and Worker are cut over together: the API writes admissions the Worker must verify.
+- The Worker gets a new build ID; running attempts stay on their pinned build until drained.
+- An old-build Run that admits an automatic opening writes an old-form digest; the new build
+  accepts it through the legacy path only while its running identity equals the frozen baseline.
+
 **Requirement realization gaps.** Where the source falls short of [REQUIREMENTS.md](REQUIREMENTS.md):
 
 - **Live development hold.** The hold is required for authorized development users in both
@@ -90,6 +116,10 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
   `dispatched`, so the Activity fails as `StepUnacknowledged` and goes to recovery, although
   the call is known to be unsent. Nothing is sent or charged. Correct it in its own change,
   coordinated with `TEMPORAL-OPS-01`.
+- Known gap, owner Story Play: the retry offer in a story's status and quote
+  (`commands/quotes.ts`) does not check composition integrity. An admission whose composition no
+  longer holds is still offered a retry, and admission then refuses it with `retry_not_eligible`
+  before any operation opens. Nothing is charged; the player sees an offer that cannot be taken.
 - Readability, owner Story Play: in `activities/trace.ts` the helpers `namedBy`, `saidBy` and
   the `Said` type are less direct than "the outcome this Activity returned"; rename when the
   file is next touched. No behavior change.
@@ -172,7 +202,9 @@ previews; the writer knows only the preview shape in `writing/preview.ts`.
 
 Everything else is internal and tests reach it by relative import. Cross-package foreign keys
 use only the public `./db` exports of the owning packages. Only `writing/steps/settle.ts` may
-import `observeAttempt` from Usage (enforced by lint).
+import `observeAttempt` from Usage (enforced by lint). Story Play reads Usage facts only through
+`@offscreen/usage/composition` (`readOperationIdentity`, `findUsageLane` and the finance forms),
+never by querying Usage tables.
 
 ## Codec saturation
 

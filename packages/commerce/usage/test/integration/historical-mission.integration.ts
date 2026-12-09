@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { findUsageLane } from '../../src/composition/admission.js';
+import { readOperationIdentity } from '../../src/db/queries.js';
 import { authorizeDispatch } from '../../src/dispatch.js';
 import {
   closeOperation,
@@ -15,6 +17,8 @@ import {
   attemptInputs,
   createAuthority,
   createAuthoritySchema,
+  ISSUER,
+  NAMESPACE,
   setupWorld,
   sha,
 } from '../fixtures/authority.js';
@@ -154,5 +158,60 @@ test('a historical bound operation gets no new reservation, and no dispatch for 
     status: 'closed',
     operationId,
     releasedAttempts: 1,
+  });
+});
+
+test('operation identity and lane lookup report stored metadata, and no invented identity', async (t) => {
+  const { p, rt, w, auth } = await world(t);
+  const admission = admissionFor(w, 'identity-1', '1000');
+  const opened = await openOperation(rt, auth, admission);
+  const { operationId } = opened as { operationId: string };
+  const identity = await readOperationIdentity(rt, operationId);
+  assert.deepEqual(
+    { ...identity, expiresAt: undefined },
+    {
+      transport: 'scripted',
+      routeId: admission.routeId,
+      routeVersion: admission.routeVersion,
+      priceDigest: admission.priceDigest,
+      actorId: admission.actorId,
+      accountId: admission.accountId,
+      purpose: admission.purpose,
+      expiresAt: undefined,
+      executionInvocationId: admission.executionInvocationId,
+      missionAdmitted: false,
+    },
+  );
+  assert.equal(
+    Date.parse(identity?.expiresAt ?? ''),
+    Date.parse(admission.expiresAt),
+  );
+  assert.equal(await readOperationIdentity(rt, randomUUID()), undefined);
+
+  await markBound(p, operationId, admission);
+  assert.equal(
+    (await readOperationIdentity(rt, operationId))?.missionAdmitted,
+    true,
+  );
+  await withClient(p.urlOf(MIGRATOR), (c) =>
+    c.query(
+      `update usage_operation set execution_binding = '{"executionInvocationId":"not-a-uuid"}'
+       where id = $1`,
+      [operationId],
+    ),
+  );
+  const malformed = await readOperationIdentity(rt, operationId);
+  assert.equal(malformed?.executionInvocationId, undefined);
+  assert.equal(malformed?.actorId, admission.actorId);
+
+  await rt.transaction(async (tx) => {
+    assert.deepEqual(
+      await findUsageLane(tx, { issuer: ISSUER, billingNamespace: NAMESPACE }),
+      { status: 'found', laneId: w.laneId },
+    );
+    assert.deepEqual(
+      await findUsageLane(tx, { issuer: ISSUER, billingNamespace: 'absent' }),
+      { status: 'denied', reason: 'lane_missing' },
+    );
   });
 });

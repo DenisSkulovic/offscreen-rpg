@@ -1,11 +1,11 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   financeTransaction,
   publicationClearance,
+  readOperationIdentity,
   type ClearanceBlock,
 } from '@offscreen/usage/composition';
-import { usageOperation } from '@offscreen/usage/db';
 import type { Db, Tx } from '@offscreen/db';
 import { commitPublication, type PublicationResult } from './commit.js';
 import {
@@ -92,10 +92,7 @@ export async function publishAttempt(
     if (operationId === null) {
       throw new Error('story play attempt has no funded operation');
     }
-    const [operation] = await tx
-      .select({ actorId: usageOperation.actorId })
-      .from(usageOperation)
-      .where(eq(usageOperation.id, operationId));
+    const operation = await readOperationIdentity(tx, operationId);
     if (!operation) {
       throw new Error('story play operation is missing');
     }

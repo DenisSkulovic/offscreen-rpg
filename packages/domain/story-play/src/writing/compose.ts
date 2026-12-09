@@ -1,20 +1,17 @@
 import { Workspace, type WorkspaceFilesystem } from '@mastra/core/workspace';
 import { formatSkillsCatalog } from '@mastra/core/processors';
 import {
-  assembleAgent,
+  composeAgent,
   MASTRA_TOOL_VERSION,
   skillToolBindings,
   workspaceToolBindings,
   WORKSPACE_TOOLS_CONFIG,
   bindLocalTool,
   type AgentBindings,
-  type LocalToolBinding,
   type ObserveEffect,
+  type VersionedTool,
 } from '@offscreen/agents/composition';
-import {
-  type AgentManifest,
-  type TurnDefinition,
-} from '@offscreen/agents/turn';
+import type { Terminal, TurnDefinition } from '@offscreen/agents/turn';
 import { z } from 'zod';
 import type { Db } from '@offscreen/db';
 import type { Fence } from './attempts/fence.js';
@@ -76,7 +73,6 @@ export interface WriterParts {
 
 export interface WriterMission {
   readonly purpose: WriterPurpose;
-  readonly manifest: AgentManifest;
   readonly bindings: AgentBindings;
   readonly definition: TurnDefinition;
   readonly tracker: ReadObservationTracker;
@@ -100,10 +96,18 @@ const FILE_POLICY = {
   edit_file: { maxInputBytes: WRITER_POLICY.toolInputBytes.edit_file },
 } as const;
 
-/** Composes the purpose-specific writer: mounts, instructions, the real manifest and the bindings. */
-export async function composeWriter(
-  parts: WriterParts,
-): Promise<WriterMission> {
+/** The semantic version of every writer tool contract. */
+export const WRITER_TOOL_VERSION = '1.0.0';
+export const WRITER_TERMINAL: Terminal = Object.freeze({
+  tool: 'submit_proposal',
+});
+
+/**
+ * The writer's tools in their fixed order, built by the same native factories for admission and
+ * for a running attempt. The tool descriptors depend only on the purpose and on whether a skill
+ * source is present; the providers in `parts` are reached only when a tool runs.
+ */
+export async function writerTools(parts: WriterParts) {
   const workspaceFor = (
     invocation: Invocation,
     disclose?: (disclosure: Disclosure) => void,
@@ -192,33 +196,36 @@ export async function composeWriter(
     (input, signal, observe, context) =>
       parts.seal(input, signal, observe, context?.effectKey ?? ''),
   );
-  const tools: LocalToolBinding[] = [
+  const tools: VersionedTool[] = [
     ...mastra,
     ...skills,
     ...working,
     ...bindResearchTools(parts.research),
     submit,
-  ];
+  ].map((binding) => ({ binding, version: WRITER_TOOL_VERSION }));
+  return { tools, base, tracker };
+}
 
-  const ref = { id: `story-writer-${parts.purpose}`, version: '1.0.0' };
-  const assembled = assembleAgent({
-    definition: {
-      ref,
-      attachments: [ref],
-      modelPolicy: { id: 'story-writer-model', version: '1.0.0' },
-      limits: WRITER_POLICY.limits,
-      terminal: { tool: 'submit_proposal' },
-    },
-    admittedTask: { taskId: `writer-${parts.purpose}` },
-    contributions: [
-      { ref, tools: tools.map((binding) => ({ binding, version: '1.0.0' })) },
-    ],
+export function composeTools(tools: readonly VersionedTool[]) {
+  const composed = composeAgent({
+    tools,
+    terminal: WRITER_TERMINAL,
+    limits: WRITER_POLICY.limits,
   });
-  if (!assembled.ok) {
+  if (!composed.ok) {
     throw new Error(
-      `writer manifest refused: ${assembled.code}: ${assembled.detail}`,
+      `writer tools refused: ${composed.code}: ${composed.detail}`,
     );
   }
+  return composed;
+}
+
+/** Composes the purpose-specific writer: mounts, instructions, the tool definition and the bindings. */
+export async function composeWriter(
+  parts: WriterParts,
+): Promise<WriterMission> {
+  const { tools, base, tracker } = await writerTools(parts);
+  const composed = composeTools(tools);
 
   const catalog =
     base.skills === undefined
@@ -247,10 +254,9 @@ export async function composeWriter(
 
   return {
     purpose: parts.purpose,
-    manifest: assembled.manifest,
-    bindings: assembled.bindings,
+    bindings: composed.bindings,
     definition: {
-      manifest: assembled.manifest,
+      ...composed.definition,
       instructions,
       caps: WRITER_POLICY.caps,
     },

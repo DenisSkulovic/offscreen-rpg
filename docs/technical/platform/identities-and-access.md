@@ -18,19 +18,20 @@
 
 ### Sessions and sign-in (implemented)
 
-- Better Auth owns PostgreSQL-backed sessions and GitHub OAuth (`packages/platform/authn/src/auth.ts`, tables in `packages/platform/authn/src/db/tables.ts`). Its handler is mounted directly in Nest's Express server on exactly three routes (`apps/api/src/modules/auth/auth-http.ts`); no community Nest wrapper is used.
+- Better Auth owns PostgreSQL-backed sessions and GitHub OAuth (`packages/platform/authn/src/auth.ts`, tables in `packages/platform/authn/src/db/tables.ts`). The package's own guarantees, with its open corrections, are its [requirement set](../../../packages/platform/authn/README.md#requirements). Its handler is mounted directly in Nest's Express server on exactly three routes (`apps/api/src/modules/auth/auth-http.ts`); no community Nest wrapper is used.
 - Sessions expire after 7 days. `updateAge` is one day, but the API's session read disables refresh and the native session route is not mounted, so the API never renews a session; a renewal, if added, keeps the session id. Cookie caching is off, account linking is off, OAuth tokens are encrypted, and secure cookies are used on HTTPS origins. The GitHub scope is `user:email`.
-- `resolveSession()` (`packages/platform/authn/src/session.ts`) is the one session read behind the API `AuthGuard`. It reads the session from the database with refresh and cookie cache disabled. A missing, expired or revoked session is unauthenticated (401); a storage failure is unavailable (503). It projects the verified local `userId`, `name` and `email`.
+- `resolveSession()` (`packages/platform/authn/src/session.ts`) is the one session read behind the API `AuthGuard`. It reads the session from the database with refresh and cookie cache disabled. A missing, expired or revoked session is unauthenticated (401); a storage failure is unavailable (503). It projects the verified local `userId`, `name`, `email` and the session's `ownerTag` ([below](#session-incarnation-tag)).
 - GitHub client id, client secret and `BETTER_AUTH_SECRET` are required; there is no open-access mode, fixed local player or email/password sign-in. The [local development guide](../../runbooks/local-development.md) describes the canonical local origin and callback.
+- Sign-out reports success only after revocation of the current session is confirmed. On a failed or uncertain revocation it withholds success and keeps the browser credential so the player can retry. The installed SDK reports success even when the revocation fails; this is an open correction ([Authn known gaps](../../../packages/platform/authn/README.md#known-gaps)).
 - OAuth is an identity connection, not the application's access model. The library handles provider callbacks, state and session lifecycle. Session tokens are HttpOnly cookies, never localStorage or query strings; cookie-authenticated mutations are protected by trusted origins and the Origin check.
 
-### Session incarnation tag (selected, not implemented)
+### Session incarnation tag
 
-The Wave VI selection ([First Story Experience §6](../../../work/designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8)):
-- `resolveSession` already holds the native session id before projecting it away. It returns `ownerTag = "v1.player." + hex(HMAC-SHA-256(key, "v1|player|" + userId + "|" + sessionId))`, where the key is derived from `BETTER_AUTH_SECRET` by HKDF with the label `offscreen.owner-tag.v1`. `currentUserSchema` gains `ownerTag`.
-- The tag is stable across same-session renewal and across replicas, and changes on re-login. Rotating the secret invalidates it.
-- It is non-authorizing correlation metadata held only in browser memory: not a credential, operation id or business identity. No raw session id, token, cookie or secret appears in a browser payload, URL, cache key or log.
-- Its use on story routes (428/409) is the [HTTP contract's](http-api-and-client-contracts.md#session-incarnation-selected-not-implemented).
+Selected by [First Story Experience §6](../../../work/designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8) and implemented in `packages/platform/authn/src/owner-tag.ts`:
+- `resolveSession` derives `ownerTag` from the verified session by a keyed hash, with the key derived from `BETTER_AUTH_SECRET`, so the tag reveals neither the session id nor the secret. `currentUserSchema` carries it. The derivation is in the [Authn README](../../../packages/platform/authn/README.md#public-interface-and-consumers).
+- The tag is the same for one session at every replica, and changes on re-login. Rotating the secret invalidates it.
+- It is non-authorizing correlation metadata held only in browser memory: not a credential, operation id or business identity. No raw session id, token, cookie or secret appears in a browser payload, URL, cache key or log; the tag itself may appear in the event-stream URL ([HTTP contract](http-api-and-client-contracts.md#session-incarnation)).
+- Its use on story routes (428, 400, 409) is the [HTTP contract's](http-api-and-client-contracts.md#session-incarnation).
 
 ### Authorization is separate from the session
 
@@ -52,7 +53,7 @@ The HOR demolition removed the source of two implemented capabilities. Their pro
 
 ### Rate limits and funding
 
-Better Auth rate-limits its own routes in the database (60 requests per 60 s window). Account and IP limits also apply to story creation and expensive commands, with stronger per-story and funding limits before inference. Submitted text and payload sizes are bounded. OAuth proves a provider identity; it does not make unlimited free generation safe to fund. Membership checks on this page are not a privacy export and not a right to another person's data.
+Better Auth rate-limits its own routes in the database: 60 requests per 60 s by default, and its native 3 per 10 s for sign-in ([Authn bounds](../../../packages/platform/authn/README.md#bounds)). Account and IP limits also apply to story creation and expensive commands, with stronger per-story and funding limits before inference. Submitted text and payload sizes are bounded. OAuth proves a provider identity; it does not make unlimited free generation safe to fund. Membership checks on this page are not a privacy export and not a right to another person's data.
 
 ## Boundaries that stay next door
 

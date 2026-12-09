@@ -1,6 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { usageLane, usageOperation } from '@offscreen/usage/db';
-import type { Db, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import { storyPlayAdmission } from '../db/tables/index.js';
 
 /** The execution mode fixed on the story's first admission; undefined when the story is unknown. */
@@ -15,23 +14,6 @@ export async function readStoryExecutionMode(tx: Tx, storyId: string) {
       ),
     );
   return root?.executionMode ?? undefined;
-}
-
-/** Usage identity for one funded attempt operation, including actor and expiry. */
-export async function readOperationIdentity(db: Db | Tx, operationId: string) {
-  const [row] = await db
-    .select({
-      transport: usageLane.transport,
-      routeId: usageOperation.routeId,
-      routeVersion: usageOperation.routeVersion,
-      priceDigest: usageOperation.priceDigest,
-      actorId: usageOperation.actorId,
-      expiresAt: usageOperation.expiresAt,
-    })
-    .from(usageOperation)
-    .innerJoin(usageLane, eq(usageLane.id, usageOperation.laneId))
-    .where(eq(usageOperation.id, operationId));
-  return row;
 }
 
 /** Confirms the Usage row matches the configured policy for the story mode. */

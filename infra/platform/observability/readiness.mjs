@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
-import { runPlatformCommand } from '../common/commands.mjs';
 import { readPlatformProfile } from '../common/profile.mjs';
 import {
   captureIdentity,
   recheckIdentity,
+  runObservabilityReadCommand,
   INVENTORY_BUDGET_MS,
   OBSERVABILITY_ARTIFACT_BUDGET_MS,
   OBSERVABILITY_OBSERVATION_WORKER_MS,
@@ -1898,7 +1898,7 @@ const OBSERVATION_START_BUDGET_MS =
  * @param {{
  *   identity?: ReturnType<typeof captureIdentity>,
  *   artifacts?: ReturnType<typeof loadArtifacts>,
- *   run?: typeof runPlatformCommand,
+ *   run?: typeof runObservabilityReadCommand,
  *   now?: () => number,
  *   deadline?: number,
  *   readPending?: (contextName: string) => { pending: boolean, valid: boolean },
@@ -1908,7 +1908,7 @@ const OBSERVATION_START_BUDGET_MS =
  * }} [deps]
  */
 export function observeObservability(profileId, deps = {}) {
-  const run = deps.run ?? runPlatformCommand;
+  const run = deps.run ?? runObservabilityReadCommand;
   const now = deps.now ?? (() => Date.now());
   const started = now();
   const absoluteCap = started + OBSERVABILITY_OBSERVATION_WORKER_MS;
@@ -2038,7 +2038,7 @@ export function observeObservability(profileId, deps = {}) {
  * @param {{
  *   identity?: ReturnType<typeof captureIdentity>,
  *   artifactSet?: ReturnType<typeof loadOperationalArtifactSet>,
- *   run?: typeof runPlatformCommand,
+ *   run?: typeof runObservabilityReadCommand,
  *   now?: () => number,
  *   deadline?: number,
  *   readPending?: (contextName: string) => { pending: boolean, valid: boolean },
@@ -2048,7 +2048,7 @@ export function observeObservability(profileId, deps = {}) {
  * }} [deps]
  */
 export function observeOperationalObservability(profileId, deps = {}) {
-  const run = deps.run ?? runPlatformCommand;
+  const run = deps.run ?? runObservabilityReadCommand;
   const now = deps.now ?? (() => Date.now());
   const started = now();
   const absoluteCap = started + OBSERVABILITY_OBSERVATION_WORKER_MS;
