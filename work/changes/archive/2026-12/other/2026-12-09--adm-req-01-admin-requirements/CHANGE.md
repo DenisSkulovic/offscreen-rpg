@@ -1,16 +1,16 @@
 # ADM-REQ-01 | Admin requirements consolidation
 
-**State:** Proposed, corrected after review 01 and the owner's lane-policy decision; published for focused independent confirmation. Not joined.
+**State:** Done (2026-12-09). First pass `32e774fe9`; review 01 REVISE; owner lane-policy decision; corrected candidate `51c829b41`; focused independent confirmation **ACCEPTED** `51c829b41d9dda880b23bde3c5d007a19ac72fc0` (observed main `373a7b5cf`) subject to two mechanical closure corrections, applied at closure. Squash-joined to `main` ([archive ledger](../../README.md)). The High lane-binding and Medium ambiguous-lane items pass to ADM-02.
 **Kind:** documentation.
 **Approval and owner:** owner-authorized fast requirements pass under AEH-D02/D03 (2026-12-09); ChatGPT holds review authority. This Change promotes owner-accepted ADM-D01 E1/A meaning and the owner's 2026-12-09 lane-policy decision into their homes, and corrects stale Admin-specific statements. It ratifies nothing further.
-**Integration:** `main`, from `19de59dea`, refreshed by merges to `3bed8f5a4` (includes the landed USG-REQ-01). Branch `change/adm-req-01-admin-requirements`.
+**Integration:** `main`, from `19de59dea`, refreshed by merges to `53090524f` (includes the landed USG-REQ-01). Branch `change/adm-req-01-admin-requirements`.
 
 ## Outcome
 
 A reader finds Admin's requirements in their permanent homes instead of reconstructing them from the E1 design and the archived A Change:
 
-- the server requirement set, selected bounds and known limits in the [Admin package README](../../../../packages/domain/admin/README.md#requirements);
-- the browser requirement set in the [Admin Web README](../../../../packages/web/admin/README.md#requirements);
+- the server requirement set, selected bounds and known limits in the [Admin package README](../../../../../../packages/domain/admin/README.md#requirements);
+- the browser requirement set in the [Admin Web README](../../../../../../packages/web/admin/README.md#requirements);
 - one current lane-policy meaning across the Admin product page, the Admin READMEs and the Administration design;
 - current, not retired, Admin architecture on the shared pages that mention it.
 
@@ -32,11 +32,16 @@ Meaning that must stay intact: exact environment-bound grants and authorized sel
 | R06 Latency and capacity                                                       | Left unselected; bounded failure and measured evidence retained                                                                     |
 | R07 (High, new) Allowance change does not bind the intended lane               | Recorded as High, joint Admin/Usage, source-derived and not native-reproduced; requirement marked `(not built)`. Not corrected here |
 
+**Review 02 (ChatGPT, focused confirmation of `51c829b41`): ACCEPT**, subject to two mechanical closure corrections, both applied:
+
+- Administration README: "No separate synthetic allowance" replaced by the selected meaning: each lane's policy is held by the same Usage implementation, not a separate accounting subsystem.
+- E1-DRAFT §9 joint counterpart: both transports now each consult their own lane's effective account policy.
+
 ## Authority
 
-- **Product:** [Admin product](../../../../docs/product/admin/README.md); [authority and governance](../../../../docs/product/admin/authority-and-governance.md) (local self-designation exception, unchanged).
-- **Design:** [E1-DRAFT](../../../designs/open/administration/E1-DRAFT.md) §§4–9, owner-ratified at `0735bfaf9`, accepted 2026-12-08 ([archived A Change](../../archive/2026-12/other/2026-12-08--adm-d01-a-local-control/CHANGE.md)); lane meaning per the owner decision above.
-- **Technical:** [database exception](../../../../docs/technical/platform/database-infrastructure.md#ratified-db-d01-native-runtime-target), [spending](../../../../docs/technical/platform/spending-and-entitlements.md), [identities](../../../../docs/technical/platform/identities-and-access.md), [Usage lane policy](../../../../packages/commerce/usage/REQUIREMENTS.md#invariants); linked, not copied.
+- **Product:** [Admin product](../../../../../../docs/product/admin/README.md); [authority and governance](../../../../../../docs/product/admin/authority-and-governance.md) (local self-designation exception, unchanged).
+- **Design:** [E1-DRAFT](../../../../../designs/open/administration/E1-DRAFT.md) §§4–9, owner-ratified at `0735bfaf9`, accepted 2026-12-08 ([archived A Change](../2026-12-08--adm-d01-a-local-control/CHANGE.md)); lane meaning per the owner decision above.
+- **Technical:** [database exception](../../../../../../docs/technical/platform/database-infrastructure.md#ratified-db-d01-native-runtime-target), [spending](../../../../../../docs/technical/platform/spending-and-entitlements.md), [identities](../../../../../../docs/technical/platform/identities-and-access.md), [Usage lane policy](../../../../../../packages/commerce/usage/REQUIREMENTS.md#invariants); linked, not copied.
 - **Source:** Admin packages, Admin API module and bootstrap, `apps/web/app/(control)`, Usage `account-administration.ts` and `db/queries.ts`, inspected at `19de59dea` and unchanged through `d873ce268`, for realization and gaps only.
 
 ## Planned impact | planned-impact.v1
@@ -69,9 +74,28 @@ USG-REQ-01 landed on main (`a52862dd8`, recorded `3bed8f5a4`) during this pass a
 
 ## Proof
 
-- `pnpm docs:check`, `pnpm check:structure`, Prettier on changed files; semantic before/after review against E1-DRAFT §§4–7, SOURCE-MAP §1 and the owner decision; focused independent confirmation by ChatGPT.
+Run on the closure candidate (main `53090524f` merged):
+
+- `pnpm docs:links`: 11 warnings, all in files this Change does not touch and present on main (9 missing `Denis_stuff_dont_delete`, 2 runbook headings); none in changed files
+- `pnpm docs:orphans`: PASS, 90 pages reachable, 0 orphaned
+- `pnpm check:structure`: PASS against `origin/main` `53090524f`
+- Prettier on changed files: PASS, except `E1-DRAFT.md`, which fails on main before this Change
+- Semantic before/after review against E1-DRAFT §§4–7, SOURCE-MAP §1 and the owner decision; independent focused confirmation ACCEPT (review 02).
 - Code tests: NOT RUN (no executable change).
+
+## Reconciliation ledger
+
+| Owner                                                    | Disposition                                                                      |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Admin package and Web READMEs                            | CREATE `#requirements`; limits carry R07 High and the Medium ambiguous-lane read |
+| Usage `REQUIREMENTS.md`, `README.md#known-gaps`          | setter lane-binding guarantee `(not built)`; known gaps linked                   |
+| Admin product and governance pages                       | lane-owned allowance; status corrected                                           |
+| Security and trust boundaries                            | current owners; retired pages linked as history                                  |
+| `packages/README.md`, `packages/foundation/db/README.md` | inventory and table entry current                                                |
+| Administration design README and E1-DRAFT                | lane meaning edited in place; ratified text at `0735bfaf9`                       |
+| `topology.md` DO02                                       | reported, unchanged (historical topology broader than Admin)                     |
+| Change catalog                                           | archived; ledger row added at join                                               |
 
 ## Handoff
 
-Next: ChatGPT focused confirmation of the published revision. No join until then. The High lane-binding correction and the ambiguous-lane read correction are later executable scope; ChatGPT settles the mechanism.
+Closed. The High lane-binding correction and the ambiguous-lane read correction are executable scope of ADM-02, whose mechanism ChatGPT settled.
