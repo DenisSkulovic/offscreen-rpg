@@ -829,7 +829,7 @@ const pending = async (promise: Promise<unknown>) => {
   );
 };
 
-test('R01 a membership removal in flight serializes with every profile read', async () => {
+test('R01 a membership removal in flight serializes with single-profile reads; the catalogue reads its committed snapshot', async () => {
   const p = await newProfile('u-own');
   await share('u-own', p.profileId, 'u-rdr', 'READER');
   assert.equal((await getProfile(db, 'u-rdr', p.profileId)).status, 'ok');
@@ -850,26 +850,46 @@ test('R01 a membership removal in flight serializes with every profile read', as
     await gate;
   });
   await holding;
-  const reads = [
-    getProfile(db, 'u-rdr', p.profileId),
-    listProfileHistory(db, 'u-rdr', p.profileId),
-    getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
-  ];
-  for (const read of reads) {
-    assert.equal(await pending(read), true);
+  try {
+    const reads = [
+      getProfile(db, 'u-rdr', p.profileId),
+      listProfileHistory(db, 'u-rdr', p.profileId),
+      getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
+    ];
+    for (const read of reads) {
+      assert.equal(await pending(read), true);
+    }
+    // Catalogue snapshot: the uncommitted removal neither delays the page nor
+    // hides the entry authorized by the last committed state.
+    const during = await listProfiles(db, 'u-rdr');
+    assert.ok(
+      'items' in during && during.items.some((item) => item.id === p.profileId),
+    );
+    release();
+    await removal;
+    assert.deepEqual(await Promise.all(reads), [
+      { status: 'not-available' },
+      { status: 'not-available' },
+      { status: 'not-available' },
+    ]);
+  } finally {
+    release();
+    await removal.catch(() => undefined);
   }
-  const listed = listProfiles(db, 'u-rdr');
-  assert.equal(await pending(listed), true);
-  release();
-  await removal;
-  assert.deepEqual(await Promise.all(reads), [
-    { status: 'not-available' },
-    { status: 'not-available' },
-    { status: 'not-available' },
-  ]);
-  const page = await listed;
+  // After the commit a fresh page excludes it, and selection checks current state.
+  const committed = await listProfiles(db, 'u-rdr');
   assert.ok(
-    'items' in page && !page.items.some((item) => item.id === p.profileId),
+    'items' in committed &&
+      !committed.items.some((item) => item.id === p.profileId),
+  );
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      requireSelectableProfileInTransaction(tx, 'u-rdr', {
+        profileId: p.profileId,
+        revisionId: p.revisionId,
+      }),
+    ),
+    { status: 'not-available' },
   );
 });
 
@@ -1000,24 +1020,29 @@ test('visibility: enabling serializes with a concurrent save and never exposes a
     await gate;
   });
   await holding;
-  const save = saveProfile(db, {
-    actorId: 'u-vser',
-    profileId: p.profileId,
-    requestKey: key(),
-    expectedRevisionId: p.revisionId,
-    content: content('Unseen.'),
-  });
-  assert.equal(await pending(save), true);
-  const visibility = setProfileVisibility(db, {
-    actorId: 'u-vser',
-    profileId: p.profileId,
-    requestKey: key(),
-    isPublic: true,
-    expectedRevisionId: p.revisionId,
-  });
-  assert.equal(await pending(visibility), true);
-  release();
-  await hold;
+  let save: Promise<MutationResult> | undefined;
+  let visibility: Promise<MutationResult> | undefined;
+  try {
+    save = saveProfile(db, {
+      actorId: 'u-vser',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      content: content('Unseen.'),
+    });
+    assert.equal(await pending(save), true);
+    visibility = setProfileVisibility(db, {
+      actorId: 'u-vser',
+      profileId: p.profileId,
+      requestKey: key(),
+      isPublic: true,
+      expectedRevisionId: p.revisionId,
+    });
+    assert.equal(await pending(visibility), true);
+  } finally {
+    release();
+    await hold;
+  }
   const saved = revisionOf(await save);
   assert.deepEqual(await visibility, {
     status: 'stale-revision',
@@ -1709,4 +1734,196 @@ test('G02 privileges: the runtime role cannot update or delete a built-in releas
     );
   }
   assert.equal((await rowCounts()).releases, 1);
+});
+
+/* ---------- STO-CAT-01: catalogue snapshot, archived discovery, cursors ---------- */
+
+async function catalogue(
+  actorId: string,
+  status: 'active' | 'archived' = 'active',
+) {
+  const page = await listProfiles(db, actorId, { status });
+  assert.ok('items' in page);
+  return page.items;
+}
+
+const archive = async (owner: string, profileId: string) =>
+  applied(
+    await setProfileAvailability(db, {
+      actorId: owner,
+      profileId,
+      requestKey: key(),
+      isArchived: true,
+    }),
+  );
+
+test('catalogue: archived mode lists only archived custom profiles the actor owns or co-owns', async () => {
+  await emptyStoryteller();
+  await publish(await builtin('novelist'));
+  await setBuiltinAvailability(db, 'op-cat', 'novelist', true);
+
+  const shared = await newProfile('c-own', 'Shared one.');
+  const sharedHead = revisionOf(
+    await saveProfile(db, {
+      actorId: 'c-own',
+      profileId: shared.profileId,
+      requestKey: key(),
+      expectedRevisionId: shared.revisionId,
+      content: content('Shared two.'),
+    }),
+  );
+  await share('c-own', shared.profileId, 'c-co', 'OWNER');
+  await share('c-own', shared.profileId, 'c-ed', 'EDITOR');
+  await share('c-own', shared.profileId, 'c-rd', 'READER');
+  await archive('c-own', shared.profileId);
+
+  const pub = await newProfile('c-pub');
+  await share('c-pub', pub.profileId, 'c-ed', 'EDITOR');
+  applied(
+    await setProfileVisibility(db, {
+      actorId: 'c-pub',
+      profileId: pub.profileId,
+      requestKey: key(),
+      isPublic: true,
+      expectedRevisionId: pub.revisionId,
+    }),
+  );
+  await archive('c-pub', pub.profileId);
+  const live = await newProfile('c-own');
+
+  const ids = async (actor: string, status: 'active' | 'archived') =>
+    (await catalogue(actor, status)).map((item) => item.id);
+  assert.deepEqual(await ids('c-own', 'archived'), [shared.profileId]);
+  assert.deepEqual(await ids('c-co', 'archived'), [shared.profileId]);
+  assert.deepEqual(await ids('c-pub', 'archived'), [pub.profileId]);
+  for (const actor of ['c-ed', 'c-rd', 'c-x']) {
+    assert.deepEqual(await ids(actor, 'archived'), [], actor);
+  }
+  // Active mode excludes every archived profile, built-in included.
+  assert.deepEqual(await ids('c-own', 'active'), [live.profileId]);
+  for (const actor of ['c-ed', 'c-rd', 'c-x']) {
+    assert.deepEqual(await ids(actor, 'active'), [], actor);
+  }
+  // Exact head metadata and archive state for a management view.
+  const [entry] = await catalogue('c-co', 'archived');
+  assert.deepEqual(entry, {
+    id: shared.profileId,
+    kind: 'custom',
+    role: 'OWNER',
+    isPublic: false,
+    isArchived: true,
+    headRevisionId: sharedHead,
+    headRevision: 2,
+    name: 'Dry wit',
+    description: 'A test profile',
+  });
+});
+
+test('catalogue: private entries are filtered before pagination; equal timestamps page by id with microsecond cursors', async () => {
+  await emptyStoryteller();
+  const mine: string[] = [];
+  for (let n = 0; n < 5; n += 1) {
+    mine.push((await newProfile('c-pg')).profileId);
+    await newProfile('c-other');
+  }
+  await asAdmin((admin) =>
+    admin.query(
+      `update storyteller_profile set created_at = '2026-12-09 10:00:00.123456+00'`,
+    ),
+  );
+  const walk = async (
+    list: (cursor?: string) => Promise<{ ids: string[]; nextCursor?: string }>,
+  ) => {
+    const seen: string[] = [];
+    const cursors: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list(cursor);
+      assert.ok(page.ids.length <= 2);
+      seen.push(...page.ids);
+      cursor = page.nextCursor;
+      if (cursor !== undefined) {
+        cursors.push(cursor);
+      }
+    } while (cursor !== undefined);
+    return { seen, cursors };
+  };
+  const sorted = [...mine].sort();
+  const listed = await walk(async (cursor) => {
+    const page = await listProfiles(db, 'c-pg', {
+      limit: 2,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    assert.ok('items' in page);
+    return {
+      ids: page.items.map((item) => item.id),
+      ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
+    };
+  });
+  assert.deepEqual(listed.seen, sorted);
+  const selectable = await walk(async (cursor) => {
+    const page = await listSelectableProfiles(db, 'c-pg', {
+      limit: 2,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    assert.ok('items' in page);
+    return {
+      ids: page.items.map((item) => item.profileId),
+      ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
+    };
+  });
+  assert.deepEqual(selectable.seen, sorted);
+  // The cursor keeps PostgreSQL's exact text, microseconds included.
+  const [first] = listed.cursors;
+  assert.ok(first);
+  assert.deepEqual(
+    JSON.parse(Buffer.from(first, 'base64url').toString('utf8')),
+    ['2026-12-09 10:00:00.123456+00', sorted[1]],
+  );
+});
+
+test('catalogue and history cursors and page sizes are validated before SQL', async () => {
+  const b64 = (text: string) => Buffer.from(text).toString('base64url');
+  const id = '00000000-0000-4000-8000-000000000001';
+  const valid = b64(JSON.stringify(['2026-12-09 10:00:00.5+05:30', id]));
+  for (const list of [listProfiles, listSelectableProfiles]) {
+    const ok = await list(db, 'c-cur', { cursor: valid });
+    assert.ok('items' in ok);
+    for (const bad of [
+      '',
+      '!!',
+      'A'.repeat(513),
+      `${valid}=`,
+      b64('x'),
+      b64('{}'),
+      b64(JSON.stringify(['2026-12-09 10:00:00+00'])),
+      b64(JSON.stringify(['2026-12-09 10:00:00+00', id, 'x'])),
+      b64(`[ "2026-12-09 10:00:00+00", "${id}" ]`),
+      b64(JSON.stringify(['2026-13-01 10:00:00+00', id])),
+      b64(JSON.stringify(['2026-02-30 10:00:00+00', id])),
+      b64(JSON.stringify(['2026-12-09 24:00:00+00', id])),
+      b64(JSON.stringify(['2026-12-09T10:00:00.000Z', id])),
+      b64(JSON.stringify(['2026-12-09 10:00:00.1234567+00', id])),
+      b64(JSON.stringify(['2026-12-09 10:00:00+00', 'not-a-uuid'])),
+      b64(JSON.stringify([1, id])),
+    ]) {
+      assert.deepEqual(
+        await list(db, 'c-cur', { cursor: bad }),
+        { status: 'invalid-cursor' },
+        bad.slice(0, 40),
+      );
+    }
+    for (const limit of [0, 51, 2.5, -1]) {
+      await assert.rejects(list(db, 'c-cur', { limit }), String(limit));
+    }
+  }
+  // History: canonical decimal of a positive integer, at most 14 characters.
+  const p = await newProfile('c-hist');
+  const history = (cursor: string) =>
+    listProfileHistory(db, 'c-hist', p.profileId, { cursor });
+  assert.equal((await history(b64('2'))).status, 'ok');
+  for (const bad of ['MR', 'MQ==', b64('01'), b64(' 1'), 'A'.repeat(15)]) {
+    assert.deepEqual(await history(bad), { status: 'invalid-cursor' }, bad);
+  }
+  assert.equal(b64('2147483647').length, 14);
 });
