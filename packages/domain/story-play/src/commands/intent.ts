@@ -42,16 +42,14 @@ function canonical(value: JsonValue | undefined): string {
   if (value === null || value === undefined) {
     return 'null';
   }
-  switch (typeof value) {
-    case 'string':
-    case 'boolean':
-      return JSON.stringify(value);
-    case 'number':
-      if (!Number.isFinite(value)) {
-        throw new RangeError('intent numbers must be finite');
-      }
-      return JSON.stringify(value);
-    default:
+  if (typeof value === 'string' || typeof value === 'boolean') {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new RangeError('intent numbers must be finite');
+    }
+    return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
     return `[${(value as readonly JsonValue[]).map(canonical).join(',')}]`;

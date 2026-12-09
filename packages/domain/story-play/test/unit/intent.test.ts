@@ -33,7 +33,26 @@ test('canonical JSON keeps a lone surrogate distinct from its neighbours', () =>
 });
 
 test('canonical JSON refuses a non-finite number', () => {
-  assert.throws(() => canonicalIntentJson({ n: Number.NaN }), RangeError);
+  for (const n of [
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+  ]) {
+    assert.throws(() => canonicalIntentJson({ n }), RangeError);
+  }
+});
+
+test('canonical JSON witness: mixed values, -0 and omitted undefined members', () => {
+  assert.equal(
+    canonicalIntentJson({
+      a: [
+        { b: true, c: null, n: -0, s: 'x' },
+        { z: 1, omit: undefined },
+      ],
+      flag: false,
+    }),
+    '{"a":[{"b":true,"c":null,"n":0,"s":"x"},{"z":1}],"flag":false}',
+  );
 });
 
 test('free text becomes a digest; the body is returned for content storage', async () => {
