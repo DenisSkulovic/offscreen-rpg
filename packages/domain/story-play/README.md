@@ -1,5 +1,8 @@
 # @offscreen/story-play
 
+**Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md) states what this package must do and guarantee.
+This README is the source map, realization notes and known gaps.
+
 Playing a story: accept what the player asked for, run the writer, keep its drafts private,
 publish the result, and show it back. The API host and the Worker host call this package;
 neither holds story logic of its own. All paths below are under `src/`.
