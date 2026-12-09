@@ -96,6 +96,8 @@
 
 **Monorepo engineering requirements:** [archived compact Change](../archive/2026-12/other/2026-12-09--monorepo-engineering-requirements/CHANGE.md), 2026-12-09; canonical [requirement set](../../../docs/technical/platform/monorepo-engineering.md); focused ACCEPT of `a2fd99c81`; squash join `87048158e`; D1–D3 recorded as targets, no tooling commissioned.
 
+**MONO-COV-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--mono-cov-01-native-lint-coverage/CHANGE.md), 2026-12-09; family-glob coverage for typed lint, its CI prerequisite build and the dependency-rule tools roots; ChatGPT ACCEPT of `ad6d0eb58`. Knip enforcement remains a named list (D1).
+
 **DEV-07F batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-backend-quality-batch-1/CHANGE.md), source join 2026-12-09; 26 native rules permanently enforced on the nineteen backend production scopes and structural audit thresholds added to `eslint.quality.config.mjs`; review ACCEPT at `5c498bf87`; squash join `597dea8d3`. Next: remaining mechanical preset families by package, then promote qualified structural scopes.
 
 **DEV-07F batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-batch-2-control-flow/CHANGE.md), source join 2026-12-09; `prefer-optional-chain` and `array-type` permanent (33 native rules), 45 files net −29 lines; review ACCEPT at `0c2b9e619`; squash join `bb505e4be`. Inherited story-play (13) and document-collections (3) integration failures remain open. Next: remaining type-quality families by package.
