@@ -28,7 +28,7 @@ The maintained workspace is [`@offscreen/agents`](../../../packages/ai/agents/RE
 
 The SDK-owned loop (`ToolLoopAgent`/multi-step `generateText`) is not used for these turns. It would execute tools before batch admission and call the model outside the LLM/Usage policy.
 
-**Tool outcomes and effects across the seam.** The five outcome classes, effect classification, cancellation and terminal-outcome rules are package requirements ([Agents requirements](../../../packages/ai/agents/REQUIREMENTS.md#required-behavior)). The cross-package obligations are:
+**Tool outcomes and effects across the seam.** The six outcome classes (`ok`, `recoverable`, `denied`, `failed`, `cancelled`, `unknown`), effect classification, cancellation and terminal-outcome rules are package requirements ([Agents requirements](../../../packages/ai/agents/REQUIREMENTS.md#required-behavior)). The cross-package obligations are:
 
 - A `recoverable` result is owner-proven no effect: validation, `not-available` (covering both absent and undisclosable objects, so a refusal never discloses existence), stale revision or failed precondition. It returns to the model as a native `error-json` tool result, consumes its attempt and is never retried by the runtime.
 - Tool calls carry three identities: a semantic tool version, the untrusted provider call ID, and the domain effect key. A no-effect refusal never binds a committed-write slot.

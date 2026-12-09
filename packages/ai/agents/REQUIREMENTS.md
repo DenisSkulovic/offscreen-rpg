@@ -4,7 +4,7 @@ The requirement set of `@offscreen/agents`, in the [requirement-set shape](../..
 
 ## Purpose
 
-Execute one admitted agent task: alternate guarded model generation steps with authorized tool calls, inside trusted limits, and return a truthful terminal outcome. The consumer is a domain package that owns authorization, money, persistence, recovery and publication. Today the production consumer is Story Play's writer; Models holds joint integration specimens in its tests.
+Execute one admitted agent task: alternate guarded model generation steps with authorized tool calls, inside trusted limits, and return a truthful terminal outcome. The consumer is a domain package that owns authorization, persistence, recovery and publication; Usage owns money. Today the production consumer is Story Play's writer; Models holds joint integration specimens in its tests.
 
 ## Required behavior
 
