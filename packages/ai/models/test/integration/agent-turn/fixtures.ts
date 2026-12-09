@@ -141,12 +141,7 @@ export function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
     maxPhysicalOrdinals: 8,
     quantityCeiling: 1_000_000,
     quantityPerAttempt: 1000,
-    backoffBaseMs: 5,
-    backoffMaxMs: 20,
-    maxRetryAfterMs: 50,
     cleanupMs: 1000,
-    maxPreviewCount: 1,
-    maxPreviewBytes: 1,
     ...over,
   };
 }
@@ -400,7 +395,7 @@ export function v4Model(steps: readonly V4Step[]) {
 }
 
 // ---- the native composition (copied from proposal-lane.test.ts; the F01 injected port) ---------------------
-/** The offline guard caps for the production step path (same shape as the generation-policy fixtures). */
+/** The offline guard caps for the production step path (the selected streaming profile). */
 const STEP_CAPS: StreamGuardCaps = {
   events: 8192,
   textUnits: 16384,

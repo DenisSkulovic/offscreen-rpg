@@ -35,7 +35,6 @@ export type {
   PreviewHandoff,
   PreviewHandoffOptions,
 } from './preview-handoff.js';
-export type { PreviewChunk } from './execute-generation.js';
 export { createStreamGuard, StreamGuardError } from './stream-guard.js';
 export type {
   StreamGuard,
@@ -105,6 +104,7 @@ export type {
   StepContext,
   StepInvoker,
   StepInvokerConfig,
+  StepTimeout,
   StepRequest,
   StepResultMapped,
 } from './step-invoker.js';

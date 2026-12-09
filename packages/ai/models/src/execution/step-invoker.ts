@@ -15,7 +15,6 @@ import {
 } from 'ai';
 import type {
   LanguageModelV4,
-  LanguageModelV4Middleware,
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider';
 import type { ModelMessage, OutputInterface, StepResult, ToolSet } from 'ai';
@@ -54,6 +53,13 @@ export type StepInvokerConfig = {
   readonly caps: StreamGuardCaps;
   /** Bounded wait for the source cancellation acknowledgement after a stop. Default 2000. */
   readonly cleanupMs?: number;
+  /** Native SDK stream stall bounds in ms (`timeout.firstChunkMs` / `timeout.chunkMs`); unset means no stall bound. */
+  readonly timeout?: StepTimeout;
+};
+/** The SDK's own streaming timeouts; the overall deadline stays with the lane's abort signal. */
+export type StepTimeout = {
+  readonly firstChunkMs?: number;
+  readonly chunkMs?: number;
 };
 export type StepContext = {
   /** Synchronous permit port: the exact request bytes; `false` sends nothing. */
@@ -100,47 +106,35 @@ export function nativeFailure(error: unknown): StepResultMapped {
 }
 
 /** Reports the first non-empty `response-metadata` id without touching or delaying the stream. */
-function effectIdPeek(
+function effectIdReporter(
   onEffectId: StepContext['onEffectId'],
-): LanguageModelV4Middleware {
+): (part: LanguageModelV4StreamPart) => void {
   let reported = false;
-  return {
-    specificationVersion: 'v4',
-    async wrapStream({ doStream }) {
-      const result = await doStream();
-      const peek = new TransformStream<
-        LanguageModelV4StreamPart,
-        LanguageModelV4StreamPart
-      >({
-        transform(part, controller) {
-          if (
-            !reported &&
-            part.type === 'response-metadata' &&
-            typeof part.id === 'string' &&
-            part.id !== ''
-          ) {
-            reported = true;
-            const id = part.id;
-            queueMicrotask(() => {
-              try {
-                void Promise.resolve(onEffectId(id)).catch(() => undefined);
-              } catch {
-                // the effect-id port never reaches the consumer path
-              }
-            });
-          }
-          controller.enqueue(part);
-        },
-      });
-      return { ...result, stream: result.stream.pipeThrough(peek) };
-    },
+  return (part) => {
+    if (
+      reported ||
+      part.type !== 'response-metadata' ||
+      typeof part.id !== 'string' ||
+      part.id === ''
+    ) {
+      return;
+    }
+    reported = true;
+    const id = part.id;
+    queueMicrotask(() => {
+      try {
+        void Promise.resolve(onEffectId(id)).catch(() => undefined);
+      } catch {
+        // the effect-id port never reaches the consumer path
+      }
+    });
   };
 }
 
 const utf8 = new TextEncoder();
 const CLEANUP_MS = 2000;
 
-const callOptions = (request: StepRequest) => ({
+const callOptions = (request: StepRequest, timeout?: StepTimeout) => ({
   instructions: request.instructions,
   messages: [...request.messages],
   ...(request.tools === undefined ? {} : { tools: request.tools }),
@@ -150,6 +144,7 @@ const callOptions = (request: StepRequest) => ({
   stopWhen: isStepCount(1),
   maxRetries: 0,
   abortSignal: request.abortSignal,
+  ...(timeout === undefined ? {} : { timeout }),
   include: { requestBody: false, requestMessages: false, rawChunks: false },
 });
 
@@ -163,15 +158,16 @@ async function runStep(
   request: StepRequest,
   ctx: StepContext,
   cleanupMs: number,
+  timeout?: StepTimeout,
 ): Promise<StepResultMapped> {
   const model = wrapLanguageModel({
     model: base,
-    middleware: [guard.middleware, effectIdPeek(ctx.onEffectId)],
+    middleware: [guard.middleware],
   });
   let step: StepResult<ToolSet, never> | undefined;
   const errors: unknown[] = [];
   const result = streamTextLowMemory({
-    ...callOptions(request),
+    ...callOptions(request, timeout),
     model,
     onStepEnd: (event) => {
       step = event as unknown as StepResult<ToolSet, never>;
@@ -209,15 +205,22 @@ async function runStep(
   }
   request.abortSignal.removeEventListener('abort', stop);
 
-  const pending = [
-    cancelled,
-    guard.sourceCancellation()?.catch(() => undefined),
+  // Only a resolved source cancel confirms; a rejected one does not. The outer SDK reader's own cancel is read
+  // for completion only: it rejects on an already-errored stream, which says nothing about the source.
+  const acknowledged = [
+    cancelled?.then(() => true),
+    guard.sourceCancellation()?.then(
+      () => true,
+      () => false,
+    ),
   ].filter((p) => p !== undefined);
   let cleanup: 'confirmed' | 'unconfirmed' = 'confirmed';
-  if (pending.length > 0) {
+  if (acknowledged.length > 0) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     cleanup = await Promise.race([
-      Promise.all(pending).then(() => 'confirmed' as const),
+      Promise.all(acknowledged).then((all) =>
+        all.every(Boolean) ? ('confirmed' as const) : ('unconfirmed' as const),
+      ),
       new Promise<'unconfirmed'>((resolve) => {
         timer = setTimeout(() => resolve('unconfirmed'), cleanupMs);
       }),
@@ -271,8 +274,16 @@ export function invokeStepOnModel(
   request: StepRequest,
   ctx: StepContext,
   cleanupMs: number = CLEANUP_MS,
+  timeout?: StepTimeout,
 ): Promise<StepResultMapped> {
-  return runStep(model, createStreamGuard(caps), request, ctx, cleanupMs);
+  return runStep(
+    model,
+    createStreamGuard(caps, effectIdReporter(ctx.onEffectId)),
+    request,
+    ctx,
+    cleanupMs,
+    timeout,
+  );
 }
 
 /**
@@ -364,14 +375,17 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
     },
 
     invokeNative(request, ctx) {
-      const guard = createStreamGuard(config.caps);
+      const guard = createStreamGuard(
+        config.caps,
+        effectIdReporter(ctx.onEffectId),
+      );
       const base = modelFor({
         consume: ctx.consume,
         onEffectId: ctx.onEffectId,
         signal: request.abortSignal,
         guard,
       });
-      return runStep(base, guard, request, ctx, cleanupMs);
+      return runStep(base, guard, request, ctx, cleanupMs, config.timeout);
     },
   };
 }
