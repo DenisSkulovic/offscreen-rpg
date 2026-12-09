@@ -53,9 +53,6 @@ export const WRITER_POLICY = Object.freeze({
   }),
   /** Lower-only caps passed to `resolveCaps`. */
   caps: Object.freeze({}) as Partial<ContextCaps>,
-  /** The maximum supported prompt inputs. */
-  maxProfileBytes: 8 * 1024,
-  maxDirectionBytes: 8 * 1024,
   maxAtHand: 20,
 });
 
