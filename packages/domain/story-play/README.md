@@ -122,6 +122,10 @@ launch to allow a held opening and to mark a story inspectable (`inspection/desi
 record each access through `inspection/audit.ts`. `inspection/live/preview.ts` publishes live
 previews; the writer knows only the preview shape in `writing/preview.ts`.
 
+**Current coverage:** the embedded E3 shell and metadata replay are joined and qualified at their assigned scope. Exact body, context, revision, diff, expense and preview disclosure remain under W6-10's recorded gates. Do not equate captured evidence with permission to expose it.
+
+**Known cost (E3 review M02, W6-10):** even an empty replay page writes one audit row. At the current 15-second heartbeat this implies roughly 4 page-audit rows/minute, or 240/hour per idle stream, before the authorized HTTP rereads; a full replay page also rechecks authority per private frame. This is a source-derived estimate, not a workload measurement. Measure actual reads, audit rows/bytes and loaded-page bounds in W6-10/W6-11 qualification before optimizing. Preserve audit-before-disclosure, fresh authorization and fail-closed behavior; no retention limit or weaker audit granularity is authorized.
+
 ## Public imports
 
 | Import | Used by | Contents |

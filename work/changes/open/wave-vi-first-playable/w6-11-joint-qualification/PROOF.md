@@ -1,6 +1,6 @@
 # W6-11 | Proof
 
-All NOT RUN at planning. Provider-free throughout: the W6-05 scripted transport on `synthetic_only` lanes. Nothing proven here carries over to live supplier behavior or creative quality.
+Current standing: nonfinal Workbench T01/T04 source and metadata browser proof joined with DWB-E3-01 (`463fadfbf`); [shared E3 join receipt](../../../archive/2026-12/story-workbench/2026-12-09--dwb-e3-01-embedded-workbench/PROOF.md#join-qualification-2026-12-09) records ordinary profile 15 passed / 2 blocked, opt-in profile 13 passed / 3 held, including running, failed, 320px, scrolling and clean global teardown. The exact test-only Next version lookup substitute preserves the egress guard; reuse this proof once. The earlier journey run is recorded in the Wave VI group register. Remaining held details/preview, other scenarios, measurements and G04 aggregate stay open; no blanket PASS. Provider-free throughout: the W6-05 scripted transport on `synthetic_only` lanes. Nothing proven here carries over to live supplier behavior or creative quality.
 
 ## Environment
 

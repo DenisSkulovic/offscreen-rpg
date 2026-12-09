@@ -1,6 +1,8 @@
 # W6-10 | Proof
 
-All NOT RUN at planning. Native gates use a disposable PostgreSQL 18 (`DB_TEST_ADMIN_URL`) and a disposable Redis with a dedicated ACL user. Unset means NOT RUN. Provider-free.
+Current standing: nonfinal metadata/transport checkpoint joined with DWB-E3-01 (`463fadfbf`). The [E3 join qualification](../../../archive/2026-12/story-workbench/2026-12-09--dwb-e3-01-embedded-workbench/PROOF.md#join-qualification-2026-12-09) records 21/21 native metadata SQL tests in `inspection-{access,launch}.integration.ts`, 8/8 player HTTP integration, typed native heartbeat and the two browser profiles (13 workbench / 15 ordinary, with 3 held / 2 blocked cases). Reuse those exact witnesses and their recorded revision limits; full G02/G03 is not accepted. The SQL subset exercises actual `readDevEvents`, replay audit commit/failure, metadata authority loss, launch and idempotent designation. Sensitive-body, revision/diff, expense, stale-cookie/tag HTTP concealment and preview/ACL obligations remain open to their existing owners. No held case is released by this record.
+
+Native gates use a disposable PostgreSQL 18 (`DB_TEST_ADMIN_URL`) and a disposable Redis with a dedicated ACL user. Unset means NOT RUN. Provider-free.
 
 | Gate | Before | Content |
 | --- | --- | --- |

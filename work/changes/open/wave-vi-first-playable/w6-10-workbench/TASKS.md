@@ -44,7 +44,7 @@
   - A revoked or expired designation, or a non-member, is refused.
 - **Stop:** the creator identity is not available inside T0 without another read.
 
-- **Done:** `src/inspection/{config,designation,audit}.ts` and the two tables; not yet exported from the package. "`user_id` is the story creator" cannot be a CHECK, because `story` has no creator column: it rests on `designateInTransaction` being called only in T0 with the launching actor. T03 and T05 must commit denial audits outside the refused transaction, and `requireInspector` takes `FOR SHARE`, so that transaction is not read-only. The T07 migration makes `story_diagnostic_access` append-only for `game_runtime`.
+- **Done:** `src/inspection/{config,designation,audit}.ts` and the two tables; the server-only `./inspection` entry exports the implemented capability, audit, launch, read and stream interfaces. "`user_id` is the story creator" cannot be a CHECK, because `story` has no creator column: it rests on `designateInTransaction` being called only in T0 with the launching actor. T03 and T05 must commit denial audits outside the refused transaction, and `requireInspector` takes `FOR SHARE`, so that transaction is not read-only. The T07 migration makes `story_diagnostic_access` append-only for `game_runtime`.
 
 ## T02 | Designation and hold providers | PLANNER-READY
 
@@ -68,7 +68,7 @@
 
 - **Trap:** `designate` runs inside `financeTransaction`, which reports any thrown error with a string `code` as `transaction_failed`. The provider must catch `InspectionRefused` and return `inspection_not_permitted`.
 
-- **T02 built (unit scope):** `inspectionLaunchDeps(cfg)` supplies `designate` and `holdPermitted` only under `development-poc`; the API reads `DEV_INSPECTORS` through `readInspectionConfig` (T05 reuses it). Native launch with `inspect`, replay and refused-launch rows are NOT RUN; the Worker reads `DEV_INSPECTORS` for preview disclosure.
+- **T02 built and metadata-qualified:** `inspectionLaunchDeps(cfg)` supplies `designate` and `holdPermitted` only under `development-poc`; the API reads `DEV_INSPECTORS` through `readInspectionConfig` (T05 reuses it). Native launch with `inspect`, replay and refused-launch rows passed in `test/integration/inspection-launch.integration.ts` (shared 21/21 metadata receipt); the Worker preview path remains disabled in the local launcher.
 
 ## T03 | Inspection reads and diff | PLANNER-READY
 
@@ -100,7 +100,7 @@
   - Probing a foreign story's document id returns 404.
 - **Stop:** `served_observations` cannot identify the exact served revision.
 
-- **Done (unit scope):** `inspection/{manifest,events}.ts`, `schemas/inspection.ts` (metadata only; `inspectedRead` is the shared authorize, read and audit seam). Step detail, revisions and diff held on RH-04/H02. Usage and expense are not projected. T05 maps `AuditUnavailable` to the concealed 404.
+- **Metadata source joined and native-qualified:** `inspection/{workbench,events}.ts`, `schemas/inspection.ts` (metadata only; `inspectedRead` is the shared authorize, read and audit seam). Step detail, revisions and diff held on RH-04/H02. Usage and expense are not projected. T05 maps `AuditUnavailable` to the concealed 404.
 
 ## T04 | Dev stream and preview publisher | PLANNER-READY
 
@@ -130,7 +130,7 @@
   - In production configuration no publish call occurs (spy).
 - **Stop:** the ACL-isolated Redis user cannot be configured locally.
 
-- **Done (unit scope):** `progress/{dev-stream,preview-publisher}.ts`, `schemas/dev-stream.ts`. The cursor is `<attemptId>:<stepOrdinal>.<effectOrdinal>` because steps and effects are numbered separately. The Worker installs the publisher only under `development-poc` with `PREVIEW_REDIS_URL` set (off by default); The API subscribes to the preview channel only with `PREVIEW_SUBSCRIBER_REDIS_URL` (its own user, `development-poc` only), otherwise the stream reports `preview-unavailable`. Open streams re-verify the opening session. The ACL rules are proven on a disposable Redis by `packages/foundation/cache/test/integration/acl.test.ts`; provisioning those users in a deployed Redis is open.
+- **Metadata stream joined and native-qualified; preview source only:** `inspection/live/{stream,preview}.ts`, `schemas/dev-stream.ts`. The cursor is `<attemptId>:<stepOrdinal>.<effectOrdinal>` because steps and effects are numbered separately. The Worker installs the publisher only under `development-poc` with `PREVIEW_REDIS_URL` set (off by default); The API subscribes to the preview channel only with `PREVIEW_SUBSCRIBER_REDIS_URL` (its own user, `development-poc` only), otherwise the stream reports `preview-unavailable`. Open streams re-verify the opening session. The ACL rules are proven on a disposable Redis by `packages/foundation/cache/test/integration/acl.test.ts`; provisioning those users in a deployed Redis is open.
 - **For T05:** export a transaction-level event reader with the `ReadDevEvents` shape from `inspection/events.ts` and pass it to `openDevStream`.
 
 ## T05 | Dev API module | PLANNER-READY
@@ -141,7 +141,7 @@
 - **Read:** [DWB §3](../../../../designs/open/story-workbench/E2-CANDIDATE.md#3-reads) route table.
 - **Algorithm:**
   - `env.schema.ts` composes `inspectionConfigSchema`.
-  - `buildAppModule` imports `DevStoriesModule` only when the deployment is `development-poc`.
+  - E3 owns registration: only `dev-main.ts` and `admin-dev-main.ts` supply the local callback from `bootstrap/local-inspection.ts`; it registers `DevStoriesModule` only for `development-poc`. Release `main.ts` and its compile graph exclude the local routes; do not restore a static import in `buildAppModule`.
   - The six DWB routes run under `AuthGuard` and `OwnerTagGuard`. The dev SSE is an `@Sse()` route over `openDevStream`.
   - `GET /api/dev/capabilities` returns `devCapabilities(cfg, actor)` = `{inspect, hold}`. It exists only when the module is registered; elsewhere the client receives 404 and treats it as no capabilities.
   - Responses carry `Cache-Control: private, no-store`.
@@ -164,13 +164,13 @@
   - [DWB §2](../../../../designs/open/story-workbench/E2-CANDIDATE.md#2-experience);
   - [PLIB §2.3](../../../../designs/open/product-library/E2-CANDIDATE.md#23-shared-document-viewer).
 - **Algorithm:**
-  - **Layout:** a three-pane layout, with tabs under a narrow width. The selection lives in the URL.
+  - **Layout:** use the joined E3 embedded shell with its independently collapsible/resizable side panels and mutually exclusive narrow mode. Keep the existing standalone URL selection and embedded local attempt selection. Populate the current components; do not create a second layout or host.
   - **Artifact pane:** shows bodies through `@offscreen/document-viewer` in escaped-text mode.
   - **Diff:** rendered from the server result.
   - **Preview pane:** labelled provisional and cleared on a gap.
   - **Query keys:** separate from the player keys (tier `dev`). The cache is cleared on a change of identity, designation or attempt.
   - **Owner tag:** the page receives `ownerTag` as a prop; `queries.ts` sets `X-Offscreen-Owner` itself and uses `useQueryClient()`; no import of `OwnerScope` or another capability `-web` package.
-  - A 404 from the API makes the page call `notFound()`.
+  - Concealed 404 clears the affected private data and removes the inspector; the embedded authorized player remains. Preserve the existing standalone refusal and AuthN owner fence.
   - **Read-only:** no controls. A link to Now covers a held opening.
 - **Test:**
   - Coverage labels.
@@ -179,9 +179,9 @@
   - Changing tabs sends no mutation request (MSW spy).
 - **Stop:** none.
 
-- **T05 and T06 built (unit scope; web build passes):** `/api/dev/capabilities`, workbench, attempt events and developer stream, registered only under `development-poc`; `@offscreen/story-workbench-web` at `/dev/stories/[storyId]`. Web and API shapes were matched by source reading only.
-- **Remaining:** held file tree, artifact and diff views (RH-04/H02); no context, usage or publication-change views (no DTO); two tabs instead of three panes; `readDevEvents` untested. Native full G02 acceptance stays pending. E3 owns embedded shell and release packaging; serialize shared web component edits, do not duplicate them.
-- **Dev stream transport (source built, DWB-E3 prerequisite):** each replay page authorizes and appends one metadata-page audit row before its frames are available; each queued private frame re-checks session and designation, and refusal closes and clears; the dev heartbeat is a typed frame repeating the last timeline cursor. Focused unit and API tests pass. Native metadata witnesses pass: 21/21 in `test/integration/inspection-{access,launch}.integration.ts` (flat files, because the integration glob is not recursive), and the typed heartbeat reaches a browser listener in the workbench profile. **Remaining:** the held body, revision, diff and preview cases; HTTP-level concealment of a stale cookie or tag. Medium, owner W6-10: empty replay pages are audited too (about 4 rows per minute per idle stream) and a full page costs one authorization transaction per frame; neither is measured. This does not release the RH-04/H02 body or served-revision holds, and preview stays disabled.
+- **T05/T06 metadata checkpoint joined (2026-12-09):** `/api/dev/capabilities`, workbench manifest, attempt events and developer stream use the E3 local-only registration. Embedded launch/Now panels and standalone `page.dev.tsx` share `@offscreen/story-workbench-web`. Native browser and metadata SQL evidence is recorded in [E3 PROOF](../../../archive/2026-12/story-workbench/2026-12-09--dwb-e3-01-embedded-workbench/PROOF.md); no held detail route or preview activation is claimed.
+- **Remaining:** exact file tree, artifact, revision and diff views (RH-04/H02), context, usage/expense and publication-change views with authoritative DTOs, and full native G02/G03 acceptance including held preview cases. `readDevEvents` is exercised by the joined native SQL tests. E3 owns the completed embedded shell and release packaging; extend its existing components and serialize shared writes, do not duplicate them.
+- **Dev stream transport (joined with DWB-E3-01):** each replay page authorizes and appends one metadata-page audit row before its frames are available; each queued private frame re-checks session and designation, and refusal closes and clears; the dev heartbeat is a typed frame repeating the last timeline cursor. Focused unit and API tests pass. Native metadata witnesses pass: 21/21 in `test/integration/inspection-{access,launch}.integration.ts` (flat files, because the integration glob is not recursive), and the typed heartbeat reaches a browser listener in the workbench profile. **Remaining:** the held body, revision, diff and preview cases; HTTP-level concealment of a stale cookie or tag. Medium, owner W6-10: empty replay pages are audited too (about 4 rows per minute per idle stream) and a full page costs one authorization transaction per frame; neither is measured. This does not release the RH-04/H02 body or served-revision holds, and preview stays disabled.
 
 ## T07 | Migration and native suite | PLANNER-READY
 
@@ -192,5 +192,5 @@
 - **Algorithm:** generate the migration last on the stream. Run [PROOF G02](PROOF.md#g02-cases) on a disposable PostgreSQL 18, a disposable Redis and the W6-05 scripted transport.
 - **Stop:** any case needs a live provider or shared Redis.
 
-- **Migration built:** `0013_opposite_santa_claus.sql`, with `REVOKE UPDATE, DELETE` on the audit table; on PostgreSQL 18.7 all 14 migrations apply and the runtime role may only insert and read audit rows. The designation table still permits update and delete (decide). The rest of the native suite is NOT RUN.
+- **Migration built:** `0013_opposite_santa_claus.sql`, with `REVOKE UPDATE, DELETE` on the audit table; on PostgreSQL 18.7 all 14 migrations apply and the runtime role may only insert and read audit rows. The designation table still permits update and delete (decide). The metadata/launch native subset passed 21/21 and the E3 image migration qualification applied 17/17 migrations from empty as `game_migrate`. The unproven full G02 cases remain in [PROOF](PROOF.md); the prior 14-migration witness is historical.
 - **Preview review and ACL proof (2026-12-07):** independent review found no Critical and two High, both fixed: open streams now re-verify the session (developer stream before each replay and preview batch and on heartbeat; player stream on heartbeat), and `DEV_INSPECTORS` accepts real opaque user ids. A refused `:dev` subscribe keeps the timeline; `PREVIEW_SUBSCRIBER_REDIS_URL` is a separate user. ACL proof 3 of 3 on Redis 8 (`packages/foundation/cache/test/integration/acl.test.ts`). **Before enabling previews:** provision those users in compose and the chart and the variable in the environment generator; rows already queued for a slow consumer can still leave until the next heartbeat. **Open:** preview loss is not always marked interrupted (LWP §8); creator identity is not a database constraint; nothing sets `revokedAt`.
