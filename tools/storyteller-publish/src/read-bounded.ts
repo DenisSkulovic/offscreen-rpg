@@ -39,26 +39,33 @@ export async function readBoundedBytes(
     logicalPath.includes('\0') ||
     win32.parse(logicalPath).root !== '' ||
     parts.some((part) => part === '' || part === '.' || part === '..')
-  )
+  ) {
     throw unsafe();
-  if (!(await lstat(root)).isDirectory() || (await realpath(root)) !== root)
+  }
+  if (!(await lstat(root)).isDirectory() || (await realpath(root)) !== root) {
     throw unsafe();
+  }
 
   let filePath = root;
   for (const [index, part] of parts.entries()) {
     filePath = join(filePath, part);
     const metadata = await lstat(filePath);
-    if (index < parts.length - 1 ? !metadata.isDirectory() : !metadata.isFile())
+    if (
+      index < parts.length - 1 ? !metadata.isDirectory() : !metadata.isFile()
+    ) {
       throw unsafe();
+    }
   }
   const expected = await lstat(filePath);
-  if (!expected.isFile() || (await realpath(filePath)) !== filePath)
+  if (!expected.isFile() || (await realpath(filePath)) !== filePath) {
     throw unsafe();
-  if (expected.size > maxBytes)
+  }
+  if (expected.size > maxBytes) {
     throw new ReleaseValidationError(
       'file-too-large',
       `file exceeds ${maxBytes} bytes`,
     );
+  }
 
   const handle = await open(
     filePath,
@@ -70,15 +77,18 @@ export async function readBoundedBytes(
       !stat.isFile() ||
       stat.dev !== expected.dev ||
       stat.ino !== expected.ino
-    )
+    ) {
       throw unsafe();
-    if (stat.size > maxBytes)
+    }
+    if (stat.size > maxBytes) {
       throw new ReleaseValidationError(
         'file-too-large',
         `file exceeds ${maxBytes} bytes`,
       );
-    if (stat.size === 0)
+    }
+    if (stat.size === 0) {
       throw new ReleaseValidationError('empty-file', 'file is empty');
+    }
     const buffer = Buffer.alloc(maxBytes + 1);
     let offset = 0;
     while (offset < buffer.length) {
@@ -88,19 +98,23 @@ export async function readBoundedBytes(
         buffer.length - offset,
         offset,
       );
-      if (bytesRead === 0) break;
+      if (bytesRead === 0) {
+        break;
+      }
       offset += bytesRead;
     }
-    if (offset > maxBytes)
+    if (offset > maxBytes) {
       throw new ReleaseValidationError(
         'file-too-large',
         `file exceeds ${maxBytes} bytes`,
       );
-    if (offset !== stat.size)
+    }
+    if (offset !== stat.size) {
       throw new ReleaseValidationError(
         'read-error',
         'file length changed while reading',
       );
+    }
     return buffer.subarray(0, offset);
   } finally {
     await handle.close();

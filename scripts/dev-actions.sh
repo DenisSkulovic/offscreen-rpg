@@ -39,6 +39,7 @@ load_role() {
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
       temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
       observability*) refuse "Observability configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      phoenix*) refuse "Phoenix configuration is invalid or inconsistent; see infra/development/README.md" ;;
       admin) refuse "local Admin profile .env.admin is invalid or inconsistent; see infra/development/README.md" ;;
       *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
     esac
@@ -174,6 +175,20 @@ console.log(String(c.status) + " " + String(c.health?.Status ?? "none"));
 # Prints "absent" or "present <status> <health>" for this checkout's owned service ("postgres" or
 # "redis" or "temporal"); refuses (never repairs, adopts or deletes) anything foreign, ambiguous or unreadable.
 # Needs DOCKER_CONTEXT and COMPOSE_PROJECT_NAME; metadata projections only.
+# Refuses when the selected Docker context is not a verified local engine socket.
+verify_local_docker_context() {
+  local ctx_out host skip_tls
+  ctx_out="$(timeout --kill-after=5 15 docker context inspect "$DOCKER_CONTEXT" \
+    --format '{{.Endpoints.docker.Host}}|{{.Endpoints.docker.SkipTLSVerify}}' 2>/dev/null)" \
+    || refuse "Docker context '$DOCKER_CONTEXT' is unreadable"
+  host="${ctx_out%|*}"
+  skip_tls="${ctx_out##*|}"
+  if ! [[ "$host" =~ ^unix:///[^[:space:]]+$ ]]; then
+    node "$ROOT/infra/development/docker-identity.mjs" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
+      || refuse "Docker context must use a local unix socket"
+  fi
+}
+
 resource_state() {
   local service="$1" host_port="$2" what volume='' network=''
   case "$service" in
@@ -183,16 +198,8 @@ resource_state() {
     objects) what='Object storage'; volume=objects-data; network=objects ;;
     *) refuse "unknown service" ;;
   esac
-  local ctx_out host skip_tls ids_label ids_name id listing volume_json='null' network_json='null' container_json='null' result
-  ctx_out="$(docker context inspect "$DOCKER_CONTEXT" \
-    --format '{{.Endpoints.docker.Host}}|{{.Endpoints.docker.SkipTLSVerify}}' 2>/dev/null)" \
-    || refuse "Docker context '$DOCKER_CONTEXT' is unreadable"
-  host="${ctx_out%|*}"
-  skip_tls="${ctx_out##*|}"
-  if ! [[ "$host" =~ ^unix:///[^[:space:]]+$ ]]; then
-    node "$ROOT/infra/development/docker-identity.mjs" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
-      || refuse "Docker context must use a local unix socket"
-  fi
+  local ids_label ids_name id listing volume_json='null' network_json='null' container_json='null' result
+  verify_local_docker_context
   ids_label="$(dk ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
     --filter "label=com.docker.compose.service=$service" --format '{{.ID}}' 2>/dev/null)" \
     || refuse "Docker is not reachable through the selected context"
@@ -259,6 +266,107 @@ service_roles() {
   [ -e "$ROOT/.env.$service.ports" ] || [ -L "$ROOT/.env.$service.ports" ] \
     || refuse "${service^} is not configured for this checkout; run: pnpm dev:service $service setup $setup_args"
   load_role "$role" "${2:-}"
+}
+
+# Optional Phoenix pair (application container + loopback relay): separate Compose project; custody and
+# readiness live in phoenix-ownership.mjs. Session SQLite lives in tmpfs; stop and restart discard it.
+
+phoenix_roles() {
+  load_role compose
+  [ -e "$ROOT/.env.phoenix.ports" ] || [ -L "$ROOT/.env.phoenix.ports" ] \
+    || refuse "Phoenix is not configured for this checkout; run: pnpm dev:service phoenix setup <port>"
+  load_role phoenixPorts "${1:-}"
+}
+
+phoenix_compose() {
+  timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" compose --project-name "${COMPOSE_PROJECT_NAME}-phoenix" \
+    --project-directory "$ROOT" --env-file "$ROOT/.env.phoenix.ports" \
+    -f "$ROOT/compose.phoenix.yaml" "$@"
+}
+
+# Prints "absent" or "present <phoenixStatus> <phoenixHealth> <haproxyStatus> <haproxyHealth>".
+phoenix_state() {
+  local project answer
+  phoenix_roles
+  project="${COMPOSE_PROJECT_NAME}-phoenix"
+  verify_local_docker_context
+  answer="$(node "$ROOT/infra/development/phoenix-ownership.mjs" inspect "$ROOT" "$DOCKER_CONTEXT" \
+    "$project" "$PHOENIX_PORT")" || exit 1
+  case "$answer" in
+    absent) echo absent ;;
+    *) echo "present $answer" ;;
+  esac
+}
+
+phoenix_wait_version() {
+  node "$ROOT/infra/development/phoenix-ownership.mjs" version "$1" \
+    || refuse "Phoenix did not report version 22.1.0 on the loopback port; inspect with: pnpm dev:service phoenix logs"
+}
+
+phoenix_require_both_running() {
+  local action="$1" state _present p_status _p_health h_status _h_health
+  state="$(phoenix_state)"
+  read -r _present p_status _p_health h_status _h_health <<<"$state"
+  [ "${p_status:-}" = running ] && [ "${h_status:-}" = running ] \
+    || refuse "Phoenix $action did not leave both members running; inspect with: pnpm dev:service phoenix ps"
+}
+
+phoenix_loss_warning() {
+  echo "dev: Phoenix stop and restart discard stored traces and native API keys in this checkout's session store" >&2
+}
+
+phoenix_verify_stopped() {
+  local state _present p_status _p_health h_status _h_health
+  state="$(phoenix_state)"
+  [ "$state" = absent ] && return 0
+  read -r _present p_status _p_health h_status _h_health <<<"$state"
+  case "$p_status:$h_status" in
+    exited:exited|exited:created|created:exited|created:created) return 0 ;;
+    *) refuse "Phoenix stop did not complete; inspect with: pnpm dev:service phoenix ps" ;;
+  esac
+}
+
+phoenix_action() {
+  local action="$1" state
+  case "$action" in
+    up) phoenix_roles admit ;;
+    *) phoenix_roles ;;
+  esac
+  state="$(phoenix_state)"
+  case "$action" in
+    ps)
+      case "$state" in
+        absent) echo "dev: no Phoenix containers for this checkout"; return 0 ;;
+        present\ *)
+          read -r _present p_status p_health h_status h_health <<<"$state"
+          printf 'phoenix - %s %s configured-port=127.0.0.1:%s\nhaproxy - %s %s port=127.0.0.1:%s\n' \
+            "$p_status" "$p_health" "$PHOENIX_PORT" "$h_status" "$h_health" "$PHOENIX_PORT"
+          return 0 ;;
+      esac ;;
+    logs)
+      [ "$state" != absent ] || { echo "dev: no Phoenix containers for this checkout"; return 0; }
+      phoenix_compose logs --tail 200 phoenix haproxy
+      return 0 ;;
+    stop)
+      [ "$state" != absent ] || { echo "dev: no Phoenix containers for this checkout"; return 0; }
+      phoenix_loss_warning
+      phoenix_compose stop phoenix haproxy || refuse "Phoenix stop did not complete; inspect with: pnpm dev:service phoenix ps"
+      phoenix_verify_stopped
+      return 0 ;;
+    restart)
+      [ "$state" != absent ] || refuse "no Phoenix containers for this checkout; run: pnpm dev:service phoenix up"
+      phoenix_loss_warning
+      phoenix_compose restart phoenix haproxy \
+        || refuse "Phoenix restart did not complete; resources are left in place"
+      phoenix_wait_version "$PHOENIX_PORT"
+      phoenix_require_both_running restart ;;
+    up)
+      phoenix_compose up -d --wait phoenix haproxy \
+        || refuse "Phoenix up did not complete; resources are left in place"
+      phoenix_wait_version "$PHOENIX_PORT"
+      phoenix_require_both_running up ;;
+    *) refuse "unknown phoenix action" ;;
+  esac
 }
 
 # This checkout's database must be the one healthy owned container, published on the configured port.
@@ -520,7 +628,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | dev-scripted | api-dev | api-start | api-watch | check-db | web | play <prepare|fund|provision-live|activate-live-lane|grant-mission-permission|mission-digest|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>"; }
 
 check_play_services() {
   local service state
@@ -599,7 +707,8 @@ case "$action" in
       temporal) setup_usage='setup <port> <ui-port>' ;;
       objects) setup_usage='setup <port>' ;;
       observability) setup_usage='setup <otlp-port> <grafana-port>' ;;
-      *) refuse "usage: dev.sh service <redis|temporal|objects|observability> <setup|up|ps|logs|stop|restart>" ;;
+      phoenix) setup_usage='setup <port>' ;;
+      *) refuse "usage: dev.sh service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart>" ;;
     esac
     shift
     action="${1:-}"
@@ -613,6 +722,7 @@ case "$action" in
       up|ps|logs|stop|restart)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh service $service $action"
         [ "$service" != observability ] || { observability_action "$action"; exit 0; }
+        [ "$service" != phoenix ] || { phoenix_action "$action"; exit 0; }
         # Port-collision admission is a start-time check only.
         admit_arg=""
         [ "$action" != up ] || admit_arg=admit

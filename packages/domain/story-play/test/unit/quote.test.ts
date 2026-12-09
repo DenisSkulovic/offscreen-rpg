@@ -327,8 +327,9 @@ test('stale pins, a missing default and unsupported input are refused', async ()
       experiencePin: pin,
       supportedCustomization: { locks: [] },
     },
-  ])
+  ]) {
     assert.equal(await refusal(selection), 'invalid_selection');
+  }
 });
 
 test('a quote lifetime above ten minutes is refused', async () => {

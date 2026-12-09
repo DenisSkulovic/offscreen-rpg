@@ -49,7 +49,9 @@ before(async () => {
           and table_name = 'story_play_step'`,
     );
     assert.ok(grants.rows.length > 0);
-    for (const row of grants.rows) await admin.query(row.grant);
+    for (const row of grants.rows) {
+      await admin.query(row.grant);
+    }
   } finally {
     await admin.end();
   }
@@ -419,9 +421,13 @@ test('release against authorize has exactly one winner', async () => {
     const reserved = await reserve(r);
     const releaseFirst = i % 2 === 0;
     const a = releaseFirst ? undefined : authorize(r, reserved);
-    if (!releaseFirst) await sleep(i);
+    if (!releaseFirst) {
+      await sleep(i);
+    }
     const b = release(r);
-    if (releaseFirst) await sleep(i);
+    if (releaseFirst) {
+      await sleep(i);
+    }
     const [authorized, released] = await Promise.all([
       a ?? authorize(r, reserved),
       b,
@@ -634,7 +640,9 @@ test('T1, T2 and settle against concurrent launches of the same payer do not dea
   // A launch that meets the committed attempt is refused by Usage; neither outcome hangs.
   const launching = async (player: Player) => {
     const quoted = await h.quote(player).catch(() => undefined);
-    if (quoted === undefined) return 'unquoted';
+    if (quoted === undefined) {
+      return 'unquoted';
+    }
     const launched = await h.launch(player, quoted);
     return launched.status === 'refused' ? launched.code : launched.status;
   };

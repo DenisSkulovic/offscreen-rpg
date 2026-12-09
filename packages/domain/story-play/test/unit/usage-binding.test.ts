@@ -158,7 +158,9 @@ function fakeDb(world: World) {
         return [{ id: ACCOUNT, revision: 3n, enabled: world.payerEnabled }];
       case 'usage_policy_revision': {
         const [kind] = new PgDialect().sqlToQuery(condition).params;
-        if (kind === 'platform') return [PLATFORM];
+        if (kind === 'platform') {
+          return [PLATFORM];
+        }
         return kind === 'account' ? [world.accountRules ?? ACCOUNT_POLICY] : [];
       }
       case 'usage_lane':
@@ -249,8 +251,9 @@ test('the price digest covers every price field and nothing else', () => {
         outputMicrousdPerMillionTokens: '401',
       },
     },
-  ])
+  ]) {
     assert.notEqual(digest(over), base, JSON.stringify(over));
+  }
   assert.equal(digest({ issuer: 'other', maxPhysicalDispatches: 5 }), base);
 });
 
@@ -494,8 +497,9 @@ test('each lost authority is refused with its reason', async () => {
       check({ policy: POLICY, funding: async () => undefined }),
     ],
   ] as const;
-  for (const [reason, answer] of cases)
+  for (const [reason, answer] of cases) {
     assert.deepEqual(await answer, { ok: false, reason });
+  }
 });
 
 test('a route without a Usage lane is refused', async () => {
@@ -532,8 +536,9 @@ test('synthetic funding is off unless explicitly enabled', () => {
     {},
     { OFFSCREEN_DEPLOYMENT: 'development-poc', MODELS_TRANSPORT: 'scripted' },
     { MODELS_TRANSPORT: 'live', OFFSCREEN_DEPLOYMENT: 'production' },
-  ])
+  ]) {
     assert.equal(readSyntheticFunding(env), undefined);
+  }
 });
 
 test('synthetic funding refuses every incompatible configuration', () => {
@@ -559,12 +564,13 @@ test('synthetic funding refuses every incompatible configuration', () => {
     // A designation without the switch is a half-made setting, not "off".
     [{ STORY_SYNTHETIC_FUNDING: undefined }, 'STORY_SYNTHETIC_FUNDING'],
   ];
-  for (const [over, name] of cases)
+  for (const [over, name] of cases) {
     assert.throws(
       () => readSyntheticFunding({ ...SYNTHETIC, ...over }),
       new RegExp(`Invalid synthetic funding: .*${name}`),
       JSON.stringify(over),
     );
+  }
 });
 
 test('synthetic funding answers only for a designated account', async () => {

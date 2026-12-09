@@ -174,11 +174,12 @@ export async function recordPublishedDocument(
         sequence: 1,
         kind: 'foundation',
       }));
-    for (const d of documents)
+    for (const d of documents) {
       await c.query(
         `insert into story_publication_document (publication_id, document_id, version_id, role) values ($1, $2, $3, $4)`,
         [id, d.documentId, randomUUID(), d.role],
       );
+    }
     return id;
   });
 }
@@ -244,13 +245,16 @@ export function baseReader(h: WorkingHarness): {
     readBase: async (tx, wanted) => {
       calls.push(wanted);
       const documentId = byDigest.get(wanted);
-      if (documentId === undefined)
+      if (documentId === undefined) {
         throw new Error(`no base document ${wanted}`);
+      }
       const r = await readDocument(tx, h.owner, {
         ref: { collectionId: h.base.collectionId, edition: h.base.edition },
         documentId,
       });
-      if (r.kind !== 'ok') throw new Error(`base read: ${r.kind}`);
+      if (r.kind !== 'ok') {
+        throw new Error(`base read: ${r.kind}`);
+      }
       return r.text;
     },
   };
@@ -296,7 +300,9 @@ export function scriptedPorts(
   const ports: TurnPorts = {
     async generateStep() {
       const entry = generate[step++];
-      if (entry === undefined) throw new Error('unscripted generateStep');
+      if (entry === undefined) {
+        throw new Error('unscripted generateStep');
+      }
       return entry as never;
     },
     async invokeTool(invocation) {

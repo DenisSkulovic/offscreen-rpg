@@ -315,7 +315,9 @@ test('generateStep settles after bounded lookup survives transient metadata gaps
         apiKey: 'fixture-key',
         fetch: async () => {
           lookupCalls += 1;
-          if (lookupCalls === 1) return new Response('', { status: 404 });
+          if (lookupCalls === 1) {
+            return new Response('', { status: 404 });
+          }
           if (lookupCalls === 2) {
             return new Response(
               qualifiedMetadataBody(id, { total_cost: undefined }),

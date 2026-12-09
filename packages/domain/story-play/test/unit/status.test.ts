@@ -167,13 +167,15 @@ function fakeDb(world: World = {}) {
         ];
       case 'story_play_admission':
         // The slot check selects only an id; the hold read selects policy and block.
-        if (fields.join() === 'id')
+        if (fields.join() === 'id') {
           return admissions.filter((row) => row.baseSequence === 1);
-        if (fields.join() === 'policy,block')
+        }
+        if (fields.join() === 'policy,block') {
           return admissions.map((row) => ({
             policy: row.openingPolicy,
             block: row.openingBlock,
           }));
+        }
         return admissions;
       case 'story_play_attempt':
         return world.attempts ?? [attempt()];
@@ -204,7 +206,7 @@ function fakeDb(world: World = {}) {
     }),
     execute: async (statement: SQL) => {
       const { sql } = new PgDialect().sqlToQuery(statement);
-      if (sql.includes('from usage_operation o'))
+      if (sql.includes('from usage_operation o')) {
         return {
           rows: [
             {
@@ -216,7 +218,8 @@ function fakeDb(world: World = {}) {
             },
           ],
         };
-      if (sql.includes('from usage_observation'))
+      }
+      if (sql.includes('from usage_observation')) {
         return {
           rows: world.usage?.held
             ? [
@@ -230,17 +233,22 @@ function fakeDb(world: World = {}) {
               ]
             : [],
         };
-      if (sql.includes('lock_timeout')) log.push('lock timeout');
-      else if (sql.includes('clock_timestamp')) {
+      }
+      if (sql.includes('lock_timeout')) {
+        log.push('lock timeout');
+      } else if (sql.includes('clock_timestamp')) {
         log.push('clock');
         return { rows: [{ past: past.shift() }] };
       } else if (sql.includes('pg_advisory_xact_lock(')) {
         log.push('command lock');
-        if (world.lockError)
+        if (world.lockError) {
           throw new Error('query failed', {
             cause: Object.assign(new Error('lock'), { code: world.lockError }),
           });
-        if (world.lateReceipt) receipt = 'launch';
+        }
+        if (world.lateReceipt) {
+          receipt = 'launch';
+        }
       }
       return { rows: [] };
     },
@@ -314,11 +322,12 @@ test('a lock timeout or an unconfirmed expiry never proves absence', async () =>
   for (const world of [
     { past: [true], lockError: '55P03' },
     { past: [true, false] },
-  ])
+  ]) {
     assert.deepEqual(
       await readLaunchStatus(fakeDb(world).db, deps(), ACTOR, LAUNCH, token()),
       unknown,
     );
+  }
   await assert.rejects(
     readLaunchStatus(
       fakeDb({ past: [true], lockError: '08006' }).db,
@@ -369,8 +378,9 @@ test('the phase follows the durable facts', async () => {
     ],
     [{ publications: [foundation, passage] }, 'ready'],
   ];
-  for (const [world, phase] of cases)
+  for (const [world, phase] of cases) {
     assert.equal((await launchOf(world)).phase, phase);
+  }
 });
 
 test('a ready launch offers the first scene only', async () => {
@@ -403,11 +413,12 @@ test('opening review is offered to a player on a held or blocked foundation', as
       .reviewOpeningCost,
   );
   // The backend advances a `continue` foundation; a reader may not start one.
-  for (const world of [{}, { admissions: held, player: false }])
+  for (const world of [{}, { admissions: held, player: false }]) {
     assert.equal(
       (await launchOf({ ...published, ...world })).actions.reviewOpeningCost,
       undefined,
     );
+  }
 });
 
 test('retry is offered only to a player whose own operation is cleared', async () => {
@@ -429,8 +440,9 @@ test('retry is offered only to a player whose own operation is cleared', async (
     { ...failed, usage: { attemptState: 'uncertain' } },
     { ...failed, usage: { pending: '5' } },
   ];
-  for (const world of refusals)
+  for (const world of refusals) {
     assert.equal((await launchOf(world)).actions.retry, undefined);
+  }
 });
 
 test('an operation reads its own attempt and proves nothing without its quote', async () => {
@@ -441,8 +453,9 @@ test('an operation reads its own attempt and proves nothing without its quote', 
     await read({ receipt: 'launch' }),
     await read({ receipt: 'decision', reader: false }),
     await read({ receipt: 'decision' }, ADMISSION),
-  ])
+  ]) {
     assert.deepEqual(result, { status: 'not_available' });
+  }
 
   const failed = await read({
     receipt: 'decision',
@@ -509,9 +522,10 @@ test('a live, foreign or contended command quote proves nothing', async () => {
       commandProof(),
     ],
   ];
-  for (const [world, proof] of cases)
+  for (const [world, proof] of cases) {
     assert.deepEqual(
       await readOperationStatus(fakeDb(world).db, ACTOR, STORY, LAUNCH, proof),
       { status: 'not_available' },
     );
+  }
 });

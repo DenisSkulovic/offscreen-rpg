@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -16,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:https';
+import { createServer as createHttp } from 'node:http';
 import { createServer as createTcp } from 'node:net';
 import { tmpdir } from 'node:os';
 import process from 'node:process';
@@ -80,6 +82,9 @@ before(async () => {
     'infra/development/host-identity.mjs',
     'infra/development/observability-identity.mjs',
     'infra/development/docker-identity.mjs',
+    'infra/development/phoenix-ownership.mjs',
+    'compose.phoenix.yaml',
+    'infra/development/phoenix-haproxy.cfg',
   ])
     copyFileSync(join(repo, file), join(tree, file));
   writeFileSync(join(tree, 'compose.yaml'), 'services: {}\n');
@@ -133,13 +138,35 @@ case " $* " in
   " context inspect "*) [ -f "$dir/ctxhost" ] || exit 1
     printf '%s|%s\n' "$(cat "$dir/ctxhost")" "$(cat "$dir/ctxskip" 2>/dev/null || echo false)" ;;
   *" info "*) emit info ;;
-  *" container inspect "*) emit container ;;
+  *" container inspect "*) id="\${@: -1}"
+    if [ -f "$dir/container-$id" ]; then emit "container-$id"; else emit container; fi ;;
   *" volume inspect "*) emit volume ;;
   *" volume ls "*) emit volumes ;;
-  *" network inspect "*) emit network ;;
-  *" network ls "*) emit networks ;;
-  *" container ls "*) emit ls ;;
-  *" ps "*) emit ps ;;
+  *" network inspect "*) case " $* " in
+    *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
+      [ -f "$dir/network-phoenix-backend" ] && emit network-phoenix-backend || emit network ;;
+    *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
+      [ -f "$dir/network-phoenix-ingress" ] && emit network-phoenix-ingress || emit network ;;
+    *) emit network ;; esac ;;
+  *" network ls "*) case " $* " in
+    *--no-trunc*) [ -f "$dir/networks-ls" ] && emit networks-ls || emit networks ;;
+    *) emit networks ;; esac ;;
+  *" container ls "*) case " $* " in
+    *-phoenix-phoenix-1*) [ -f "$dir/ls-phoenix" ] && emit ls-phoenix || emit ls ;;
+    *-phoenix-haproxy-1*) [ -f "$dir/ls-haproxy" ] && emit ls-haproxy || emit ls ;;
+    *) emit ls ;; esac ;;
+  *" ps "*) case " $* " in
+    *network=*) case " $* " in
+      *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
+        [ -f "$dir/holders-phoenix-backend" ] && emit holders-phoenix-backend
+        ;;
+      *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
+        [ -f "$dir/holders-phoenix-ingress" ] && emit holders-phoenix-ingress
+        ;; esac
+      ;;
+    *label=com.docker.compose.service=phoenix*) [ -f "$dir/ps-phoenix" ] && emit ps-phoenix || emit ps ;;
+    *label=com.docker.compose.service=haproxy*) [ -f "$dir/ps-haproxy" ] && emit ps-haproxy || emit ps ;;
+    *) emit ps ;; esac ;;
   *" port "*) emit port ;;
 esac`,
   );
@@ -154,6 +181,22 @@ else printf '%s%s\\n' "\${root%\\\\}" "$(printf '%s' "$2" | tr / '\\\\')"; fi`,
   );
   stub('sleep', 'exit 0');
   stub(
+    'timeout',
+    `dir="$(dirname "$0")"
+real=""
+for candidate in /usr/bin/timeout /bin/timeout; do
+  [ -x "$candidate" ] && real="$candidate" && break
+done
+[ -n "$real" ] || { echo "timeout: real binary missing" >&2; exit 127; }
+args=( "$@" )
+for i in "\${!args[@]}"; do
+  if [ "\${args[$i]}" = docker ]; then
+    exec docker "\${args[@]:$((i + 1))}"
+  fi
+done
+exec "$real" "$@"`,
+  );
+  stub(
     'pnpm',
     `echo "pnpm $* [$(env | cut -d= -f1 | sort | paste -sd, -)]" >> "$(dirname "$0")/receipts.log"`,
   );
@@ -167,6 +210,8 @@ else printf '%s%s\\n' "\${root%\\\\}" "$(printf '%s' "$2" | tr / '\\\\')"; fi`,
 });
 after(async () => {
   await new Promise((resolve) => apiServer.close(resolve));
+  if (phoenixVersionServer)
+    await new Promise((resolve) => phoenixVersionServer.close(resolve));
   rmSync(tree, { recursive: true, force: true });
 });
 
@@ -228,14 +273,40 @@ const FILES = [
   'ctxskip',
   'info',
   'wslroot',
+  'ps-phoenix',
+  'ps-haproxy',
+  'ls-phoenix',
+  'ls-haproxy',
+  'network-phoenix-backend',
+  'network-phoenix-ingress',
+  'networks-ls',
+  'holders-phoenix-backend',
+  'holders-phoenix-ingress',
 ];
 // Optional fixture files: absent unless a scenario sets them.
-const OPTIONAL = ['ctxskip', 'info', 'wslroot'];
+const OPTIONAL = [
+  'ctxskip',
+  'info',
+  'wslroot',
+  'ps-phoenix',
+  'ps-haproxy',
+  'ls-phoenix',
+  'ls-haproxy',
+  'network-phoenix-backend',
+  'network-phoenix-ingress',
+  'networks-ls',
+  'holders-phoenix-backend',
+  'holders-phoenix-ingress',
+];
 
 /** Run the public launcher; a null scenario entry makes that Docker query fail. */
 function run(args, scenario = owned(), extraEnv = {}, script = 'dev.sh') {
   writeFileSync(receipts, '');
   writeFileSync(composeEnv, '');
+  for (const name of readdirSync(bin)) {
+    if (/^container-[0-9a-f]{12,64}$/.test(name))
+      rmSync(join(bin, name), { force: true });
+  }
   for (const name of FILES) {
     const value = scenario[name];
     const path = join(bin, name);
@@ -246,6 +317,14 @@ function run(args, scenario = owned(), extraEnv = {}, script = 'dev.sh') {
       path,
       `${typeof value === 'string' ? value : JSON.stringify(value)}\n`,
     );
+  }
+  for (const [key, value] of Object.entries(scenario)) {
+    if (!FILES.includes(key) && /^container-[0-9a-f]{12,64}$/.test(key)) {
+      writeFileSync(
+        join(bin, key),
+        `${typeof value === 'string' ? value : JSON.stringify(value)}\n`,
+      );
+    }
   }
   return new Promise((resolve) => {
     const child = spawn('bash', [join(tree, 'scripts', script), ...args], {
@@ -1114,6 +1193,430 @@ test('redis state never gates or alters the PostgreSQL commands', async () => {
   const stopped = await run(['stop']);
   assert.equal(stopped.status, 0, stopped.stderr);
   assert.doesNotMatch(stopped.log, /redis/);
+});
+
+const PHOENIX_IMAGE =
+  'docker.io/arizephoenix/phoenix@sha256:c72f6ca6d61b19d1f037c4e0830d030ef219d6ef31076a7d2b8b0adc191dcccd';
+const HAPROXY_IMAGE =
+  'docker.io/library/haproxy@sha256:12f5bd5226e570b7f600a3569406c1a53b000e2359d163d5960b357b92918e82';
+const PHOENIX_APP_ID = 'c'.repeat(64);
+const PHOENIX_RELAY_ID = 'd'.repeat(64);
+const PHOENIX_BACKEND_NET_ID = 'b'.repeat(64);
+const PHOENIX_INGRESS_NET_ID = 'e'.repeat(64);
+const PHOENIX_FOREIGN_ID = 'f'.repeat(64);
+const PHOENIX_MEMORY = 768 * 1024 * 1024;
+const HAPROXY_MEMORY = 128 * 1024 * 1024;
+let phoenixPort;
+let phoenixProject;
+let phoenixVersionServer;
+
+function phoenixMember(service, id, extra = {}) {
+  const relay = service === 'haproxy';
+  const projectName = phoenixProject ?? `${project}-phoenix`;
+  const port = phoenixPort ?? '59206';
+  const backendNet = `${projectName}_phoenix-backend`;
+  const ingressNet = `${projectName}_phoenix-ingress`;
+  const status = extra.status ?? 'running';
+  const running = status === 'running';
+  const endpoint = (netId) =>
+    running
+      ? { NetworkID: netId, EndpointID: 'a'.repeat(64) }
+      : { NetworkID: '' };
+  return {
+    id,
+    name: `/${projectName}-${service}-1`,
+    labels: {
+      'com.docker.compose.project': projectName,
+      'com.docker.compose.service': service,
+      'com.docker.compose.project.working_dir': tree,
+      'com.docker.compose.project.config_files': `${tree}/compose.phoenix.yaml`,
+      'com.docker.compose.container-number': '1',
+      'com.docker.compose.oneoff': 'False',
+    },
+    image: relay ? HAPROXY_IMAGE : PHOENIX_IMAGE,
+    user: relay ? 'haproxy' : '65532',
+    ports: relay
+      ? { '6006/tcp': [{ HostIp: '127.0.0.1', HostPort: port }] }
+      : {},
+    mounts: relay
+      ? [
+          {
+            Type: 'bind',
+            Source: `${tree}/infra/development/phoenix-haproxy.cfg`,
+            Destination: '/usr/local/etc/haproxy/haproxy.cfg',
+            RW: false,
+          },
+        ]
+      : [
+          { Type: 'tmpfs', Destination: '/data' },
+          { Type: 'tmpfs', Destination: '/tmp' },
+        ],
+    tmpfs: relay
+      ? {}
+      : {
+          '/data': 'uid=65532,gid=65532,mode=0700,size=192m',
+          '/tmp': 'size=32m',
+        },
+    networks: relay
+      ? {
+          [backendNet]: endpoint(PHOENIX_BACKEND_NET_ID),
+          [ingressNet]: endpoint(PHOENIX_INGRESS_NET_ID),
+        }
+      : { [backendNet]: endpoint(PHOENIX_BACKEND_NET_ID) },
+    privileged: false,
+    capDrop: ['ALL'],
+    capAdd: [],
+    readonlyRootfs: true,
+    securityOpt: ['no-new-privileges:true'],
+    sysctls: { 'net.ipv4.ip_forward': '0' },
+    memory: relay ? HAPROXY_MEMORY : PHOENIX_MEMORY,
+    status,
+    health: null,
+    ...extra,
+  };
+}
+
+function ownedPhoenix(overrides = {}) {
+  phoenixProject = `${project}-phoenix`;
+  const backend = {
+    id: PHOENIX_BACKEND_NET_ID,
+    name: `${phoenixProject}_phoenix-backend`,
+    labels: {
+      'com.docker.compose.project': phoenixProject,
+      'com.docker.compose.network': 'phoenix-backend',
+    },
+    driver: 'bridge',
+    internal: true,
+    enableIPv6: false,
+    options: { 'com.docker.network.bridge.gateway_mode_ipv4': 'isolated' },
+    containers: {
+      [PHOENIX_APP_ID]: {},
+      [PHOENIX_RELAY_ID]: {},
+    },
+  };
+  const ingress = {
+    id: PHOENIX_INGRESS_NET_ID,
+    name: `${phoenixProject}_phoenix-ingress`,
+    labels: {
+      'com.docker.compose.project': phoenixProject,
+      'com.docker.compose.network': 'phoenix-ingress',
+    },
+    driver: 'bridge',
+    internal: false,
+    enableIPv6: false,
+    options: {},
+    containers: { [PHOENIX_RELAY_ID]: {} },
+  };
+  return structuredClone({
+    ctxhost: 'unix:///var/run/docker.sock',
+    'ps-phoenix': PHOENIX_APP_ID,
+    'ps-haproxy': PHOENIX_RELAY_ID,
+    'ls-phoenix': PHOENIX_APP_ID,
+    'ls-haproxy': PHOENIX_RELAY_ID,
+    networks: `other\n${phoenixProject}_phoenix-backend\n${phoenixProject}_phoenix-ingress`,
+    'networks-ls': `${PHOENIX_BACKEND_NET_ID}|${phoenixProject}_phoenix-backend\n${PHOENIX_INGRESS_NET_ID}|${phoenixProject}_phoenix-ingress`,
+    'holders-phoenix-backend': `${PHOENIX_APP_ID}\n${PHOENIX_RELAY_ID}`,
+    'holders-phoenix-ingress': PHOENIX_RELAY_ID,
+    'network-phoenix-backend': backend,
+    'network-phoenix-ingress': ingress,
+    [`container-${PHOENIX_APP_ID}`]: phoenixMember(
+      'phoenix',
+      PHOENIX_APP_ID,
+      overrides.phoenix,
+    ),
+    [`container-${PHOENIX_RELAY_ID}`]: phoenixMember(
+      'haproxy',
+      PHOENIX_RELAY_ID,
+      overrides.haproxy,
+    ),
+    ps: '',
+    ls: '',
+    container: phoenixMember('phoenix', PHOENIX_APP_ID),
+    ...overrides.scenario,
+  });
+}
+
+const ABSENT_PHOENIX = () =>
+  ownedPhoenix({
+    scenario: {
+      'ps-phoenix': '',
+      'ps-haproxy': '',
+      'ls-phoenix': '',
+      'ls-haproxy': '',
+      [`container-${PHOENIX_APP_ID}`]: 'null',
+      [`container-${PHOENIX_RELAY_ID}`]: 'null',
+      networks: 'other',
+      'networks-ls': 'other',
+      'network-phoenix-backend': 'null',
+      'network-phoenix-ingress': 'null',
+      'holders-phoenix-backend': null,
+      'holders-phoenix-ingress': null,
+    },
+  });
+
+const PHOENIX_COMPOSE = (verb) =>
+  new RegExp(
+    `docker --context ctx compose --project-name ${project}-phoenix --project-directory ${tree} --env-file ${tree}/\\.env\\.phoenix\\.ports -f ${tree}/compose\\.phoenix\\.yaml ${verb}`,
+  );
+
+async function configuredPhoenix() {
+  if (!phoenixPort) {
+    const portsFile = join(tree, '.env.phoenix.ports');
+    if (existsSync(portsFile)) {
+      phoenixPort = readFileSync(portsFile, 'utf8').match(
+        /PHOENIX_PORT=(\S+)/,
+      )[1];
+    } else {
+      phoenixPort = await freePort();
+      setupService(tree, 'phoenix', { port: phoenixPort });
+    }
+    phoenixVersionServer = createHttp((req, res) => {
+      if (req.url === '/arize_phoenix_version') res.end('22.1.0');
+      else {
+        res.statusCode = 404;
+        res.end();
+      }
+    });
+    await new Promise((resolve, reject) => {
+      phoenixVersionServer.on('error', reject);
+      phoenixVersionServer.listen(Number(phoenixPort), '127.0.0.1', resolve);
+    });
+  }
+}
+
+test('an unconfigured phoenix refuses every action with the setup instruction and no Docker call', async () => {
+  for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
+    const result = await run(['service', 'phoenix', action]);
+    assert.notEqual(result.status, 0, action);
+    assert.match(result.stderr, /pnpm dev:service phoenix setup <port>/);
+    assert.equal(result.log, '', action);
+  }
+});
+
+test('service phoenix setup forwards one port and never overwrites', async () => {
+  const port = await freePort();
+  const created = await run(['service', 'phoenix', 'setup', port]);
+  assert.equal(created.status, 0, created.stderr);
+  assert.equal(created.log, '');
+  assert.doesNotMatch(created.stdout + created.stderr, /[A-Za-z0-9_-]{43}/);
+  const again = await run(['service', 'phoenix', 'setup', await freePort()]);
+  assert.notEqual(again.status, 0);
+  assert.match(again.stderr, /already exists/);
+});
+
+test('phoenix up, ps, logs and stop verify the owned pair first and run one literal Compose call', async () => {
+  await configuredPhoenix();
+  const exited = ownedPhoenix({
+    phoenix: { status: 'exited' },
+    haproxy: { status: 'exited' },
+  });
+  for (const [action, tail, scenario] of [
+    ['up', 'up -d --wait phoenix haproxy', ownedPhoenix()],
+    ['ps', null, ownedPhoenix()],
+    ['logs', 'logs --tail 200 phoenix haproxy', ownedPhoenix()],
+    ['stop', 'stop phoenix haproxy', exited],
+  ]) {
+    const result = await run(['service', 'phoenix', action], scenario);
+    assert.equal(result.status, 0, `${action}: ${result.stderr}`);
+    if (tail) assert.match(result.log, PHOENIX_COMPOSE(tail), action);
+    else assert.doesNotMatch(result.log, / compose --project-name /);
+    assert.doesNotMatch(result.log, / down |-v\b|prune|--remove-orphans/);
+    if (action === 'stop') assert.match(result.stderr, /discard stored traces/);
+  }
+});
+
+test('phoenix actions refuse a foreign, partial, or ambiguous pair without mutation', async () => {
+  await configuredPhoenix();
+  const mutate = (change) => {
+    const scenario = ownedPhoenix();
+    change(scenario);
+    return scenario;
+  };
+  const cases = {
+    'half pair': mutate((s) => {
+      s['ps-haproxy'] = '';
+      s['ls-haproxy'] = '';
+      s[`container-${PHOENIX_RELAY_ID}`] = 'null';
+    }),
+    'wrong phoenix image': mutate((s) => {
+      s[`container-${PHOENIX_APP_ID}`].image = 'other@sha256:deadbeef';
+    }),
+    'extra published port on phoenix': mutate((s) => {
+      s[`container-${PHOENIX_APP_ID}`].ports = {
+        '6006/tcp': [{ HostIp: '127.0.0.1', HostPort: '1' }],
+      };
+    }),
+    'wrong relay port': mutate((s) => {
+      s[`container-${PHOENIX_RELAY_ID}`].ports = {
+        '6006/tcp': [{ HostIp: '127.0.0.1', HostPort: '9999' }],
+      };
+    }),
+    'backend not internal': mutate((s) => {
+      s['network-phoenix-backend'].internal = false;
+    }),
+    'backend gateway': mutate((s) => {
+      delete s['network-phoenix-backend'].options[
+        'com.docker.network.bridge.gateway_mode_ipv4'
+      ];
+    }),
+    'foreign phoenix project': mutate((s) => {
+      s[`container-${PHOENIX_APP_ID}`].labels['com.docker.compose.project'] =
+        'other';
+    }),
+    'extra backend holder': mutate((s) => {
+      s['holders-phoenix-backend'] =
+        `${PHOENIX_APP_ID}\n${PHOENIX_RELAY_ID}\n${PHOENIX_FOREIGN_ID}`;
+      s['network-phoenix-backend'].containers[PHOENIX_FOREIGN_ID] = {};
+    }),
+    'extra ingress holder': mutate((s) => {
+      s['holders-phoenix-ingress'] =
+        `${PHOENIX_RELAY_ID}\n${PHOENIX_FOREIGN_ID}`;
+      s['network-phoenix-ingress'].containers[PHOENIX_FOREIGN_ID] = {};
+    }),
+    'mismatched backend network id': mutate((s) => {
+      s[`container-${PHOENIX_APP_ID}`].networks[
+        `${phoenixProject}_phoenix-backend`
+      ].NetworkID = 'a'.repeat(64);
+    }),
+    'extra capability': mutate((s) => {
+      s[`container-${PHOENIX_APP_ID}`].capAdd = ['NET_ADMIN'];
+    }),
+    'writable root filesystem': mutate((s) => {
+      s[`container-${PHOENIX_RELAY_ID}`].readonlyRootfs = false;
+    }),
+    'privilege escalation allowed': mutate((s) => {
+      s[`container-${PHOENIX_APP_ID}`].securityOpt = [];
+    }),
+    'root user': mutate((s) => {
+      s[`container-${PHOENIX_RELAY_ID}`].user = '';
+    }),
+    'wrong memory limit': mutate((s) => {
+      s[`container-${PHOENIX_APP_ID}`].memory = 0;
+    }),
+    'unbounded tmpfs': mutate((s) => {
+      s[`container-${PHOENIX_APP_ID}`].tmpfs['/tmp'] = '';
+    }),
+    'paused member without a network id': mutate((s) => {
+      const app = s[`container-${PHOENIX_APP_ID}`];
+      app.status = 'paused';
+      app.networks[`${phoenixProject}_phoenix-backend`].NetworkID = '';
+    }),
+  };
+  for (const [name, scenario] of Object.entries(cases)) {
+    for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
+      const result = await run(['service', 'phoenix', action], scenario);
+      assert.notEqual(result.status, 0, `${action}: ${name}`);
+      assert.doesNotMatch(
+        result.log,
+        / compose --project-name /,
+        `${action}: ${name}`,
+      );
+    }
+  }
+  const secretsPath = join(tree, '.env.phoenix');
+  const savedSecrets = readFileSync(secretsPath, 'utf8');
+  writeFileSync(
+    secretsPath,
+    'PHOENIX_SECRET=short\nPHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD=x\n',
+  );
+  const invalidUp = await run(['service', 'phoenix', 'up'], ownedPhoenix());
+  assert.notEqual(invalidUp.status, 0);
+  assert.equal(invalidUp.log, '');
+  writeFileSync(secretsPath, savedSecrets);
+});
+
+test('phoenix inspect accepts stopped or created pairs without compose', async () => {
+  await configuredPhoenix();
+  for (const status of ['exited', 'created']) {
+    const scenario = ownedPhoenix({
+      phoenix: { status },
+      haproxy: { status },
+    });
+    const result = await run(['service', 'phoenix', 'ps'], scenario);
+    assert.equal(result.status, 0, `${status}: ${result.stderr}`);
+    assert.doesNotMatch(result.log, / compose --project-name /);
+    assert.match(result.stdout, new RegExp(`phoenix - ${status}`));
+  }
+});
+
+test('phoenix up and restart require both members running and version 22.1.0', async () => {
+  await configuredPhoenix();
+  const up = await run(['service', 'phoenix', 'up'], ownedPhoenix());
+  assert.equal(up.status, 0, up.stderr);
+  assert.match(up.log, PHOENIX_COMPOSE('up -d --wait phoenix haproxy'));
+
+  const asymmetric = ownedPhoenix({
+    phoenix: { status: 'running' },
+    haproxy: { status: 'exited' },
+  });
+  const badRestart = await run(['service', 'phoenix', 'restart'], asymmetric);
+  assert.notEqual(badRestart.status, 0);
+  assert.match(badRestart.stderr, /did not leave both members running/);
+});
+
+test('phoenix version wait refuses wrong, oversized, truncated and slow responses', async () => {
+  const { waitForPhoenixVersion } = await import('./phoenix-ownership.mjs');
+  const responses = {
+    'wrong version': (res) => res.end('22.0.0'),
+    'error status': (res) => {
+      res.statusCode = 503;
+      res.end('22.1.0');
+    },
+    oversized: (res) => res.end('22.1.0' + ' '.repeat(200)),
+    truncated: (res) => {
+      res.writeHead(200, { 'content-length': '64' });
+      res.write('22.1.0', () => res.destroy());
+    },
+    'slow trickle': (res) => {
+      res.writeHead(200);
+      const drip = setInterval(() => res.write(' '), 50);
+      res.on('close', () => clearInterval(drip));
+    },
+  };
+  for (const [name, respond] of Object.entries(responses)) {
+    const server = createHttp((req, res) => respond(res));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const startedAt = Date.now();
+    const ready = await waitForPhoenixVersion(server.address().port, {
+      attemptMs: 200,
+      totalMs: 500,
+      pauseMs: 50,
+    });
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    assert.equal(ready, false, name);
+    assert.ok(Date.now() - startedAt < 3000, `${name}: bounded`);
+  }
+});
+
+test('phoenix ps and stop succeed when no pair exists', async () => {
+  await configuredPhoenix();
+  for (const action of ['ps', 'stop']) {
+    const result = await run(['service', 'phoenix', action], ABSENT_PHOENIX());
+    assert.equal(result.status, 0, `${action}: ${result.stderr}`);
+    assert.doesNotMatch(result.stdout, /present/);
+    assert.doesNotMatch(result.log, / compose --project-name /);
+  }
+});
+
+test('phoenix stop verifies both members are stopped or created', async () => {
+  await configuredPhoenix();
+  const half = ownedPhoenix({
+    phoenix: { status: 'exited' },
+    haproxy: { status: 'running' },
+  });
+  const fail = await run(['service', 'phoenix', 'stop'], half);
+  assert.notEqual(fail.status, 0);
+  assert.match(fail.stderr, /stop did not complete/);
+});
+
+test('phoenix lifecycle does not change redis service commands', async () => {
+  await configured();
+  await configuredPhoenix();
+  const redis = await run(['service', 'redis', 'ps'], ownedRedis());
+  assert.equal(redis.status, 0, redis.stderr);
+  assert.match(redis.log, REDIS_COMPOSE('ps redis'));
+  assert.doesNotMatch(redis.log, /-phoenix/);
 });
 
 let temporalPorts;

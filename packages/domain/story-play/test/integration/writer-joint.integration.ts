@@ -97,13 +97,17 @@ function memorySource(files: Record<string, string>) {
     exists: async (p: string) => p in files || isDir(p),
     stat: async (p: string) => stat(p, p in files ? 'file' : 'directory'),
     readFile: async (p: string) => {
-      if (files[p] === undefined) throw new Error(`ENOENT ${p}`);
+      if (files[p] === undefined) {
+        throw new Error(`ENOENT ${p}`);
+      }
       return files[p];
     },
     readdir: async (p: string) => {
       const names = new Map<string, 'file' | 'directory'>();
       for (const x of paths) {
-        if (!x.startsWith(`${p}/`)) continue;
+        if (!x.startsWith(`${p}/`)) {
+          continue;
+        }
         const rest = x.slice(p.length + 1);
         names.set(
           rest.split('/')[0]!,
@@ -154,9 +158,15 @@ const BODYLESS = new Set(['list_files', 'list_changes', 'document_history']);
 
 /** The observation scope a `read_file` of this path serves. */
 const scopeOf = (path: string): string => {
-  if (path.startsWith('/story/')) return 'working:candidate';
-  if (path.startsWith('/scratch/')) return 'working:scratch';
-  if (path.startsWith('/drafts/')) return 'draft';
+  if (path.startsWith('/story/')) {
+    return 'working:candidate';
+  }
+  if (path.startsWith('/scratch/')) {
+    return 'working:scratch';
+  }
+  if (path.startsWith('/drafts/')) {
+    return 'draft';
+  }
   return `adoption:${A.lore.collectionId}@${A.lore.edition}`;
 };
 
@@ -192,19 +202,21 @@ async function census(
     assert.equal(row.receipt_ref, applied ? effectKey : null, what);
     if (outcome.kind !== 'ok' || MUTATIONS.has(name)) {
       assert.equal(row.served_observations, null, what);
-      if (outcome.kind !== 'ok') assert.equal(row.result_digest, null, what);
-      else if (name === 'write_file')
+      if (outcome.kind !== 'ok') {
+        assert.equal(row.result_digest, null, what);
+      } else if (name === 'write_file') {
         assert.equal(
           row.result_digest,
           sha256((input as { content: string }).content),
           what,
         );
-      else if (name === 'submit_proposal')
+      } else if (name === 'submit_proposal') {
         assert.equal(
           row.result_digest,
           (outcome.output as { sealed: string }).sealed,
           what,
         );
+      }
       continue;
     }
     assert.equal(
@@ -258,7 +270,9 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
     'pacing',
   );
   assert.equal(skill.status, 'published');
-  if (skill.status !== 'published') return;
+  if (skill.status !== 'published') {
+    return;
+  }
   const pin = await profileWithSkills(
     fx.runtime,
     alice.userId,
@@ -981,8 +995,9 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
       publicationId: publication.id,
     });
     assert.ok(listed.kind === 'ok');
-    for (const d of listed.items)
+    for (const d of listed.items) {
       assert.doesNotMatch(d.path, /scratch|idea|never|late|extra/);
+    }
   }
 });
 
@@ -993,8 +1008,9 @@ test('CAM-Q5: at-hand rows per publication drop scratch and unselected files and
     [A.storyId],
   );
   assert.ok(rows.length > 0);
-  for (const r of rows)
+  for (const r of rows) {
     assert.ok(!/scratch/.test(r.scope), 'scratch never appears');
+  }
   assert.ok(rows.every((r) => r.ordinal < 20));
   // The adopted body read in the initialization is at hand; the body only grep matched is not.
   const adopted = rows.filter((r) => r.scope.startsWith('adoption:'));
@@ -1184,7 +1200,9 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
   ).output;
   assert.equal(out.incomplete, 'deadline');
   assert.ok(elapsed < 5000 + 2500, `grep took ${elapsed}ms`);
-  if (elapsed > 500) assert.ok(ticks > 0, 'the event loop stayed responsive');
+  if (elapsed > 500) {
+    assert.ok(ticks > 0, 'the event loop stayed responsive');
+  }
 });
 
 test('Export safety: exports cannot reach the publication or admission bodies; no non-test importer; commitManagedEdition stays in publication/', async () => {
@@ -1210,8 +1228,9 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
     'publishGenerated',
     'persistAdmission',
     'insertFundedAttempt',
-  ])
+  ]) {
     assert.ok(!commands.includes(name), `${name} exported by ./commands`);
+  }
   const root = resolve(__dirname, '../../../../../..');
   const indexText = readFileSync(
     resolve(root, 'packages/domain/story-play/src/index.ts'),
@@ -1222,11 +1241,12 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
     'publishGenerated',
     'commitPreparedOpening',
     'prepareAuthored',
-  ])
+  ]) {
     assert.ok(
       !new RegExp(`\\b${name}\\b`).test(indexText.replace(/\/\/.*$/gm, '')),
       `${name} exported`,
     );
+  }
   // The public values are the archive reads, the two verified prepared-release entries and the deployment schema.
   assert.deepEqual(
     Object.keys(await import('../../src/index.js'))
@@ -1259,16 +1279,19 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
           'test',
           'tests',
         ].includes(e)
-      )
+      ) {
         continue;
+      }
       const p = join(dir, e);
       const s = statSync(p);
-      if (s.isDirectory()) walk(p);
-      else if (
+      if (s.isDirectory()) {
+        walk(p);
+      } else if (
         /\.(ts|tsx|mts|mjs|js)$/.test(e) &&
         !/\.(test|integration)\./.test(e)
-      )
+      ) {
         sources.push(p);
+      }
     }
   };
   walk(resolve(root, 'packages'));

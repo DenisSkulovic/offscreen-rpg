@@ -57,7 +57,14 @@ const ROLE_FILES = {
   temporalPorts: '.env.temporal.ports',
   objectsPorts: '.env.objects.ports',
   observabilityPorts: '.env.observability.ports',
+  phoenixPorts: '.env.phoenix.ports',
 };
+/** Native Phoenix signing secret and initial admin password; read by Compose only, never an emitted role. */
+const PHOENIX_SECRETS_FILE = '.env.phoenix';
+const PHOENIX_SECRETS_KEYS = [
+  'PHOENIX_SECRET',
+  'PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD',
+];
 /** Initial Grafana admin credential: read by Compose and activation validation, never an emitted role. */
 const GRAFANA_ADMIN_FILE = '.env.observability.grafana';
 const GRAFANA_ADMIN_KEYS = [
@@ -65,7 +72,7 @@ const GRAFANA_ADMIN_KEYS = [
   'GF_SECURITY_ADMIN_PASSWORD',
 ];
 /** Optional services admitted by `setupService`. */
-const SERVICES = ['redis', 'temporal', 'objects', 'observability'];
+const SERVICES = ['phoenix', 'redis', 'temporal', 'objects', 'observability'];
 /** Optional port metadata that a new optional port must not collide with (read-only; a service skips its own file). */
 const OPTIONAL_PORT_FILES = {
   '.env.redis.ports': ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
@@ -80,6 +87,7 @@ const OPTIONAL_PORT_FILES = {
     'OTLP_PORT',
     'GRAFANA_PORT',
   ],
+  '.env.phoenix.ports': ['COMPOSE_PROJECT_NAME', 'PHOENIX_PORT'],
 };
 const REDIS_DIR = 'redis';
 /** Local scripted story play. `.env.play` present means the whole story set is supplied. */
@@ -152,6 +160,7 @@ const FILE_KEYS = {
   temporalPorts: ['COMPOSE_PROJECT_NAME', 'TEMPORAL_PORT', 'TEMPORAL_UI_PORT'],
   objectsPorts: ['COMPOSE_PROJECT_NAME', 'OBJECT_STORAGE_PORT'],
   observabilityPorts: ['COMPOSE_PROJECT_NAME', 'OTLP_PORT', 'GRAFANA_PORT'],
+  phoenixPorts: ['COMPOSE_PROJECT_NAME', 'PHOENIX_PORT'],
 };
 /** Developer inspection opt-in: the one extra line a role file may carry, added by hand. */
 const OPT_IN_KEYS = { api: 'DEV_INSPECTORS', web: 'OFFSCREEN_DEV_WORKBENCH' };
@@ -178,6 +187,8 @@ const UTC_INSTANT =
   /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?Z$/;
 const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
+/** Phoenix requires at least 32 characters with a lowercase letter and a digit. */
+const PHOENIX_SIGNING_SECRET = /^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{32,}$/;
 
 /** Project name derived from the canonical checkout path, never from a branch or supplied name. */
 export function projectName(root) {
@@ -213,6 +224,11 @@ function port(value, label) {
 
 function secret() {
   return randomBytes(32).toString('base64url');
+}
+
+/** Phoenix auth signing secret: lowercase hex, at least 32 characters. */
+function phoenixSigningSecret() {
+  return randomBytes(32).toString('hex');
 }
 
 function uri(role, password, postgresPort) {
@@ -343,6 +359,7 @@ export function setupService(root, service, { port: requested, uiPort } = {}) {
   if (!SERVICES.includes(service))
     throw new Error(`unknown optional service ${service}`);
   const compose = readCompose(root);
+  if (service === 'phoenix') return setupPhoenix(root, compose, requested);
   if (service === 'temporal')
     return setupTemporal(root, compose, requested, uiPort);
   if (service === 'observability')
@@ -399,6 +416,52 @@ export function setupService(root, service, { port: requested, uiPort } = {}) {
     0o600,
   );
   return compose.values.COMPOSE_PROJECT_NAME;
+}
+
+/** Optional native Phoenix: project-bound port file plus Compose-only auth secrets. */
+function setupPhoenix(root, compose, requested) {
+  const phoenixPort = port(requested, 'phoenix port');
+  const project = compose.values.COMPOSE_PROJECT_NAME;
+  if ([compose.web, compose.api, compose.pg].includes(phoenixPort))
+    throw new Error('phoenix port must differ from the base ports');
+  if (
+    otherOptionalPorts(root, project, ROLE_FILES.phoenixPorts).includes(
+      phoenixPort,
+    )
+  )
+    throw new Error('phoenix port must differ from other optional ports');
+  const workerHealth = configuredWorkerHealthPort(root);
+  if (workerHealth !== undefined && workerHealth === phoenixPort)
+    throw new Error('phoenix port must differ from the worker health port');
+  const portsFile = join(root, ROLE_FILES.phoenixPorts);
+  const secretsFile = join(root, PHOENIX_SECRETS_FILE);
+  if (exists(portsFile) || exists(secretsFile))
+    throw new Error(
+      'phoenix state already exists; setup never overwrites or adopts it',
+    );
+  writeExclusive(
+    secretsFile,
+    serialize({
+      PHOENIX_SECRET: phoenixSigningSecret(),
+      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: secret(),
+    }),
+    0o600,
+  );
+  writeExclusive(
+    portsFile,
+    serialize({
+      COMPOSE_PROJECT_NAME: project,
+      PHOENIX_PORT: phoenixPort,
+    }),
+    0o600,
+  );
+  return project;
+}
+
+function configuredWorkerHealthPort(root) {
+  if (!exists(join(root, PLAY_FILE))) return undefined;
+  const play = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS]);
+  return port(play.WORKER_HEALTH_PORT, 'WORKER_HEALTH_PORT');
 }
 
 /** Local S3 (SeaweedFS): one port, one generated identity in a private directory. */
@@ -1051,6 +1114,18 @@ function validateTemporalRole(values, compose) {
     throw new Error(`${name}: a Temporal port collides with a base port`);
 }
 
+/** Phoenix ports role shape: one canonical loopback port bound to this checkout. */
+function validatePhoenixRole(values, compose) {
+  const name = ROLE_FILES.phoenixPorts;
+  if (values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME)
+    throw new Error(
+      `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+    );
+  const phoenixPort = port(values.PHOENIX_PORT, 'PHOENIX_PORT');
+  if ([compose.web, compose.api, compose.pg].includes(phoenixPort))
+    throw new Error(`${name}: PHOENIX_PORT collides with a base port`);
+}
+
 /** Observability ports role shape: base configuration only, so recovery ignores other optional files. */
 function validateObservabilityRole(values, compose) {
   const name = ROLE_FILES.observabilityPorts;
@@ -1153,6 +1228,7 @@ export function readRole(root, role) {
     );
   if (role === 'observabilityPorts') validateObservabilityRole(values, compose);
   if (Object.hasOwn(OPT_IN_KEYS, role)) validateOptIn(root, role, values);
+  if (role === 'phoenixPorts') validatePhoenixRole(values, compose);
   if (role === 'postgres') {
     if (
       new Set(Object.values(values)).size !== 3 ||
@@ -1194,6 +1270,30 @@ function admitObservability(root) {
   )
     throw new Error('observability port collides with another optional port');
   return { ports, identity };
+}
+
+/** Admission for Phoenix lifecycle: private secrets and no port collisions with other optional files. */
+function admitPhoenix(root) {
+  const ports = readRole(root, 'phoenixPorts');
+  const project = ports.COMPOSE_PROJECT_NAME;
+  const secrets = readPrivateNamed(root, PHOENIX_SECRETS_FILE, [
+    PHOENIX_SECRETS_KEYS,
+  ]);
+  if (!PHOENIX_SIGNING_SECRET.test(secrets.PHOENIX_SECRET))
+    throw new Error(`${PHOENIX_SECRETS_FILE}: PHOENIX_SECRET is malformed`);
+  if (!SECRET.test(secrets.PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD))
+    throw new Error(
+      `${PHOENIX_SECRETS_FILE}: PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD is malformed`,
+    );
+  if (secrets.PHOENIX_SECRET === secrets.PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD)
+    throw new Error(`${PHOENIX_SECRETS_FILE}: credentials must be independent`);
+  const workerHealth = configuredWorkerHealthPort(root);
+  if (workerHealth !== undefined && workerHealth === Number(ports.PHOENIX_PORT))
+    throw new Error('phoenix port collides with the worker health port');
+  const taken = otherOptionalPorts(root, project, ROLE_FILES.phoenixPorts);
+  if (taken.includes(Number(ports.PHOENIX_PORT)))
+    throw new Error('phoenix port collides with another optional port');
+  return ports;
 }
 
 /**
@@ -1382,6 +1482,7 @@ export function emit(root, role, { admit = false } = {}) {
     )
       throw new Error('temporal port collides with another optional port');
   }
+  if (admit && role === 'phoenixPorts') admitPhoenix(root);
   let entries = Object.entries(values);
   if (role === 'api' || role === 'web') {
     validateIdentity(root, projectName(root), {
@@ -1467,6 +1568,15 @@ if (invoked) {
       console.log(
         `Created object storage configuration for project ${project}.`,
       );
+    } else if (
+      command === 'setup-service' &&
+      args.length === 2 &&
+      args[0] === 'phoenix'
+    ) {
+      const project = setupService(root, 'phoenix', { port: args[1] });
+      process.stdout.write(
+        `Created phoenix configuration for project ${project}.\n`,
+      );
     } else if (command === 'setup-play' && args.length === 2) {
       if (playConfigured(root)) {
         if (readPlayMode(root) !== args[1])
@@ -1501,7 +1611,7 @@ if (invoked) {
       process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> <live|scripted> | assert-play-mode <live|scripted> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient>',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service phoenix <port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | setup-service observability <otlp-port> <grafana-port> | setup-play <worker-health-port> <live|scripted> | assert-play-mode <live|scripted> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts|phoenixPorts|worker> [admit] | emit admin | emit <observabilityPorts|observabilityActivation|observabilityClient>',
       );
     }
   } catch (error) {
