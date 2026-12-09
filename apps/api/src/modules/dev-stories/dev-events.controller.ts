@@ -20,7 +20,6 @@ import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import type { Auth } from '@offscreen/authn';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
   AUTH,

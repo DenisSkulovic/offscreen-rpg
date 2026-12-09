@@ -19,8 +19,6 @@ const microusd = z
   .string()
   .regex(/^(0|[1-9][0-9]{0,18})$/)
   .refine((value) => value !== '0');
-const missionKind = z.enum(['diagnostic', 'begin', 'continuation']);
-
 const phaseMaximumSchema = z.strictObject({
   capMicrousd: microusd,
   maxPhysicalDispatches: z.number().int().min(1).max(1000),
@@ -74,10 +72,10 @@ export const storyLiveAuthorizationSchema = z.strictObject({
 export type StoryLiveAuthorization = z.infer<
   typeof storyLiveAuthorizationSchema
 >;
-export type LiveMissionKind = z.infer<typeof missionKind>;
 export type LiveSpendingPermission = NonNullable<
   StoryLiveAuthorization['spendingPermission']
 >;
+export type LiveMissionKind = LiveSpendingPermission['missionKind'];
 
 export type LivePermissionBinding = {
   readonly livePermissionId: string;

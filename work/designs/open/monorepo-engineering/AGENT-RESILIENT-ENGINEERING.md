@@ -2,7 +2,7 @@
 
 **Standing:** in progress, 2026-12-09. Owner direction: strengthen the repository's mechanical enforcement of engineering conventions across all coding agents. This is a working design direction and continuation register, not a new Undertaking, full design defense, blanket construction commission, or replacement for the ratified MONO-D01 design. Existing compact Changes and their receipts retain execution and acceptance custody.
 
-**Source baseline:** `DenisSkulovic/offscreen-rpg`, integration branch `main` refreshed at `fae502b579e63354bceb5cd594820a24945c70d7` before DEV-07E-03 join; DEV-07E-03 activation publishes at `c0c2d892d54c83c38cef92468b286000374cf573`. Refresh published main and applicable instructions before resuming; local dirty paths and running workloads were not inspected for this closure.
+**Source baseline:** `DenisSkulovic/offscreen-rpg`, integration branch `main` refreshed at `ca14bf4f0cc6e29923ceb4b4e54b665127ad8bd9` for DEV-07E-04 join (review-time main identical to candidate baseline); DEV-07E-03 activation at `c0c2d892d54c83c38cef92468b286000374cf573`. Refresh published main and applicable instructions before resuming; primary checkout dirty paths on unrelated branches were not disturbed for this closure.
 
 ## 1. Owner intent
 
@@ -50,6 +50,7 @@ The DEV-01–19 labels below are the existing developer ecosystem working tracke
 | DEV-07E-02C2 | Story Play exhaustive state mappings; candidate ACCEPT `2de21b0d1`, joined `2c37a0ae0`; intent/reads-story/working unit **23** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c2-story-play-exhaustive-state-mappings/CHANGE.md) |
 | DEV-07E-02C3 | Story Play preview/read abort safety; candidate ACCEPT `a8fa5eec8`, joined `a4f421538`; witness files **74** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c3-story-play-preview-read-safety/CHANGE.md) |
 | DEV-07E-03 | Permanent five-rule type-aware ESLint on backend production `src/`; ChatGPT ACCEPT `dc97429a5`; M01 recovery `93126bd6e`; joined `c0c2d892d54c83c38cef92468b286000374cf573`; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md) |
+| DEV-07E-04 | Scoped production standard-rule debt cleared on five backend `src/` globs; ChatGPT ACCEPT WITH MINOR CORRECTIONS of `fcc150fd9`; L01 acquire witness; joined receipt recorded in [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/CHANGE.md) |
 
 ### Native typed ESLint qualification and permanent activation
 
@@ -69,23 +70,26 @@ Five rules at error: `no-floating-promises` (`ignoreVoid: false`, `checkThenable
 
 **Witness evidence (maintained config):** seven negative and five positive specimens archived under [DEV-07E-03 evidence](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/); temporary tree specimens removed before publish.
 
-**Baseline and joined-tree diagnostics (245 production files after `origin/main` refresh):** genuine pre-activation standard mode **12** errors / **1** warning / **0** five-rule findings (~0.66 GiB / ~3.5 s); typed-overlay qualification **7** / **5** / **0** five-rule (~1.8 GiB / ~11.5 s). Post-activation join-tree: **0** five-rule findings, **0** parser/project-service fatals; **7** standard errors, **5** unused-disable warnings; `pnpm lint:typed` exit **1** (`--max-warnings 0`); `pnpm lint:web` exit **0** (~1.0 GiB / ~5.9 s). Scoped typed lint ~11.0 s / ~1.79 GiB peak RSS. These remain scoped agent measurements, not full-repository guarantees.
+**DEV-07E-03 joined-tree diagnostics (245 production files; historical):** genuine pre-activation standard mode **12** errors / **1** warning / **0** five-rule findings (~0.66 GiB / ~3.5 s); typed-overlay qualification **7** / **5** / **0** five-rule (~1.8 GiB / ~11.5 s). Post-activation join-tree before DEV-07E-04: **0** five-rule findings, **0** parser/project-service fatals; **7** standard errors, **5** unused-disable warnings; `pnpm lint:typed` exit **1** (`--max-warnings 0`); `pnpm lint:web` exit **0** (~1.0 GiB / ~5.9 s).
 
-**Outstanding:** CI enforcement of `lint:typed`; frontend and test typed coverage; native `strictTypeChecked` / `stylisticTypeChecked` presets; clearing residual scoped standard-rule debt so `lint:typed` can exit 0 without weakening the five-rule gate.
+**DEV-07E-04 fresh baseline on `ca14bf4f` (pre-correction):** **8** errors, **5** warnings, **245** files, **0** fatals. The extra error versus the DEV-07E-03 join receipt is `continue-opening.ts` unused type-only `LivePermissionBinding` import (obsolete after concurrent opening work). Raw JSON: [pre-lint-typed.json](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/evidence/pre-lint-typed.json).
+
+**DEV-07E-04 joined-tree scoped production lint:** `pnpm lint:typed` exit **0** with **0** errors, **0** warnings, **0** suppressed diagnostics on **245** files; five selected typed rules remain **0**; `pnpm lint:web` exit **0**. Post-correction JSON: [post-lint-typed.json](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/evidence/post-lint-typed.json). These remain five-scope agent measurements, not full-repository guarantees.
+
+**Outstanding:** CI enforcement of `lint:typed`; frontend and test typed coverage; native `strictTypeChecked` / `stylisticTypeChecked` presets; broader standard-rule inventory outside the five production globs (DEV-07C5).
 
 ## 4. Immediate continuation: typed enforcement
 
-1. **Next:** eliminate residual standard-rule debt on the five permanent scopes (`no-unused-vars`, `preserve-caught-error`, stale unused `eslint-disable` directives) in a bounded Change; do not weaken the five selected rules or `--max-warnings 0` without owner approval.
-2. **Then:** extend native type-aware coverage to remaining maintained workspaces, frontend production code and tests. Named test tsconfigs do not establish `projectService` discovery: verify actual parser behavior and complete compiler graph before declaring coverage. Models inventory identified 11 of 18 test files outside direct include globs; follow imported files and ownership. No broad `allowDefaultProject` glob or test exclusion to avoid repair. Preserve provider-free, paid and live test authority boundaries.
-3. **Then:** qualify and adopt native `strictTypeChecked` plus `stylisticTypeChecked`, retaining only justified framework/contract overrides. Work by rule family from the archived 324-error specimen and refreshed inventories; broader activation remains open.
-4. **Carry forward:** provider-free tests may intentionally throw strings as negative witnesses; a future test lint policy should recognize narrow witnesses, not broad test exemptions. Error normalization does not establish downstream redaction of `cause`; retain sensitive-data boundaries. Story Play preview drain, stream queues, authorization, settlement and recovery semantics from DEV-07E-02C remain binding product contracts under lint.
+1. **Next:** extend native type-aware coverage to remaining maintained workspaces, frontend production code and tests. Named test tsconfigs do not establish `projectService` discovery: verify actual parser behavior and complete compiler graph before declaring coverage. Models inventory identified 11 of 18 test files outside direct include globs; follow imported files and ownership. No broad `allowDefaultProject` glob or test exclusion to avoid repair. Preserve provider-free, paid and live test authority boundaries.
+2. **Then:** qualify and adopt native `strictTypeChecked` plus `stylisticTypeChecked`, retaining only justified framework/contract overrides. Work by rule family from the archived 324-error specimen and refreshed inventories; broader activation remains open.
+3. **Carry forward:** provider-free tests may intentionally throw strings as negative witnesses; a future test lint policy should recognize narrow witnesses, not broad test exemptions. Error normalization does not establish downstream redaction of `cause`; retain sensitive-data boundaries. Story Play preview drain, stream queues, authorization, settlement and recovery semantics from DEV-07E-02C remain binding product contracts under lint.
 
 ## 5. Remaining enforcement and developer ecosystem roadmap
 
 | Lane | Remaining work / completion condition |
 | --- | --- |
 | DEV-07C5 | Refresh 89-finding standard inventory; remove genuine dead code and redundant assignments, preserve error causes, resolve import/regex/empty-block/redeclaration cases based on actual semantics. Reconcile syntax-only Nest DI false positives through typed mechanism. Do not remove suppressions used by another active quality config. Establish honest maintained-code baseline. |
-| DEV-07E | Five-rule backend production activation done (DEV-07E-03); residual scoped standard debt, test/frontend typed coverage, wider presets and CI gate remain. |
+| DEV-07E | Five-rule backend production activation done (DEV-07E-03); scoped production standard debt cleared on those globs (DEV-07E-04); test/frontend typed coverage, wider presets and CI gate remain. |
 | DEV-07F | Enforce readable control flow (nested ternary, needless nesting), identifier/file/export conventions and selected native stylistic rules. Evaluate maintained Unicorn and SonarJS at compatible exact pins. Measure complexity, nesting, file/function size and duplication; select useful checks and exceptions, not hard quotas by fiat. |
 | DEV-07G | Qualify full installed React Hooks recommended preset on real React source, fix findings, enforce suitable purity/immutability/effect rules. Review existing Next/TanStack warning/error coverage and actual framework constraints. |
 | DEV-07H | Review and correct dependency-cruiser warning-level boundaries (cycles, deep imports, schema purity, resolution); promote justified rules to errors. Validate package exports, ownership and forbidden dependency patterns using positive/negative specimens. Retain financial/SQL/browser/workflow safeguards. |

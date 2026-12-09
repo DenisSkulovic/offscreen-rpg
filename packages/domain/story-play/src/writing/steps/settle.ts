@@ -334,7 +334,7 @@ export async function recordEffectId(
       input,
       'uncertain',
       evidence,
-      async (_tx, step, _erasurePending, _financialDisposition) => step,
+      async (_tx, step) => step,
     ),
   );
 }
