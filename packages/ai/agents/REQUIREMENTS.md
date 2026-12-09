@@ -18,7 +18,7 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 **Capability selection and non-amplification.**
 
 - The model is offered exactly the definition's authorized tools for the current step, after narrowing. Nothing the model writes, and no admitted input or tool result, can add a tool, widen an allowlist, raise a limit or change the terminal.
-- Composing a definition refuses a duplicate tool name and an allowlist that names an unknown tool. Allowlists only narrow.
+- Assembling a definition's tool set refuses a duplicate tool name and any narrowing list that names an unknown tool. Narrowing only removes tools.
 
 **Proposal admission and tool input validation.** These are two separate checks with different consequences.
 
@@ -27,11 +27,11 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 
 **Working context.**
 
-- The model receives native instructions and messages built only from trusted instructions, the admitted mission and input, and accepted messages of this task.
+- The model receives native instructions and messages built only from the task's authorized initial context (trusted instructions, admitted mission and input) and its complete active-task context: every accepted step and complete call/result group of the task so far. Nothing accepted in the task is silently dropped from later steps.
 - Malformed or over-limit context is refused, never truncated or silently sanitized.
 - Only complete call/result groups enter the context. A result never appears without its call, nor a call without its result.
 - Provider continuation state is carried only where the selected routes are qualified for it; any other provider state is refused, not dropped. The admitted state is selected policy in the technical contract.
-- Caller-supplied prior turns are optional. When supplied, each must be complete and produced under the task's current disclosure scope, or the context is refused. A proposal to defer this capability is pending owner ratification ([technical contract](../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)).
+- Knowledge that must outlast the task is read through authorized tools from persistent domain knowledge, never carried as previous-task conversation.
 
 **Tool invocation and effect classification.**
 
@@ -79,7 +79,8 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 
 **Composition and versioned references.**
 
-- The definition carried into durable execution is serializable and identifies its tools (name, semantic version, read/write kind, model-visible descriptor identity) and its terminal. Before tools bind for a durable step, the bindings are verified to match the admitted definition, so a changed tool, descriptor or terminal is refused (integrity obligation M06). Which component performs the verification is selected architecture.
+- The execution definition carried into durable execution is the smallest serializable record of the task's instructions, its authorized tools (name, semantic version, read/write kind, model-visible descriptor identity) and its terminal.
+- Before any tool binds for a durable step, the bindings composed from trusted code are verified against the admitted composition, so a changed tool, descriptor, terminal, skill set or policy is refused. The consumer owns this verification, and it must give integrity equal to or stronger than M06 ([A01](../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)).
 - Skills are read through tools over an immutable, pinned skill set. Activating a skill grants no authority, and no skill script runs.
 
 ## Invariants
@@ -104,7 +105,7 @@ All limits come from trusted admission, never from the model. Admitted values th
 - **Limit:** cumulative output tokens per task, including reasoning output.
 - **Limit:** the task deadline.
 - **Limit:** final generation capacity (output tokens and time) is reserved from the same admitted allowance. Exploration is admitted only against the unreserved remainder, including the worst-case input the next steps will retransmit; the final step must still fit the remaining input allowance.
-- **Limit:** context size (instructions, mission and input, history, the whole step request, message and part counts, JSON depth and node count), definition size and counts, and for a tool terminal 1 to 3 reserved submission attempts.
+- **Limit:** context size (instructions, mission and input, the whole step request, message and part counts, JSON depth and node count), definition size and counts, and for a tool terminal 1 to 3 reserved submission attempts.
 
 Financial caps do not substitute for these limits: Usage bounds money; these bound work.
 
@@ -121,4 +122,6 @@ Configured values belong to consumers and to the technical contract's selected p
 - Effect deduplication: the owning operation, using the effect key.
 - Story fiction, prompts and tool semantics: the domain.
 - Telemetry: Agents emits none; consumers trace port calls.
+- Generic previous-turn conversation history ([A02](../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)): not provided until a real consumer requires it.
+- Generic attachment, contribution and manifest reconstruction machinery (A01): composition verification belongs to the consumer.
 - Streaming, parallel or asynchronous tools, conversations, compaction, delegation, approval, tool discovery, MCP and code mode: deferred with owners and triggers in the [Wave IV backlog](../../../work/designs/backlog/README.md#wave-iv-deferred-agent-capabilities). They are deferred, not withdrawn.
