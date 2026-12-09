@@ -53,7 +53,7 @@ A Design with several current Changes uses one group folder, `work/changes/open/
 ## Source-grounded investigation
 
 1. **Verify the ground.** Actual repository, integration branch and HEAD, rules, queue, related open and archived work, in-flight worktrees and permissions. Mark inaccessible indispensable source as such; never guess a path or readiness.
-2. **Establish the accepted outcome and its requirements.** Bind the evolution to the requirements it must meet and the guarantees it must preserve, each linked to its canonical owner ([the goal](../../AGENTS.md#the-goal)). Distinguish required intent from implemented behavior and from demonstrated qualification; current code and old tests are not the requirement. Apply [standard-first engineering](../rules/architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure): prefer deletion, native APIs, ordinary framework files and maintained dependencies over a new layer. Return an architecture-law conflict to the Design owner. Do the [external research](../rules/target-driven-renewal.md#external-research-is-an-engineering-input-not-optional-decoration) yourself; never delegate architecture research to construction workers.
+2. **Establish the target requirement set before the mechanism.** Read the affected [requirement sets](../rules/documentation.md#requirement-sets), then state what the outcome adds, changes, removes and excludes, each linked to its owner ([design method](../rules/target-driven-renewal.md#governing-rule)). Distinguish required intent from implemented behavior and from demonstrated qualification; current code and old tests are not the requirement. A bug fix cites the unchanged requirement it restores. A requirement set that is missing or contradictory for the affected scope is reconciled first, with its owner where the meaning is consequential. Apply [standard-first engineering](../rules/architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure): prefer deletion, native APIs, ordinary framework files and maintained dependencies over a new layer. Return an architecture-law conflict to the Design owner. Do the [external research](../rules/target-driven-renewal.md#external-research-is-an-engineering-input-not-optional-decoration) yourself; never delegate architecture research to construction workers.
 3. **Trace the real path:** entrypoints, owning functions, mutable rows and IDs, transaction or checkpoint, outbox and consumers, readers and UI. Read the implementations, schemas, tests, configuration, callers and composition roots. Identify retries, failure, concurrency, migration, permissions, privacy and spend. For workload-sensitive choices, establish the [production workload and capacity](../rules/target-driven-renewal.md#production-workload-and-capacity) envelope and carry the limits and overload behavior into the packet.
 4. **Settle consequential semantics.** Transaction, security, financial and migration algorithms, permissions, idempotency and failure behavior are decided before commission. A Critical or High choice that cannot be settled makes the affected scope PLANNER-BLOCKED.
 
@@ -61,11 +61,14 @@ Depth follows risk, not file count. Record common source facts once in the group
 
 ## The mechanism map
 
-Before writing cards, map each affected mechanism (a coherent unit such as "the writer-turn loop, its counters, limits and their tests"):
+Before writing cards, compare the existing implementation with the target and give each affected mechanism (a coherent unit such as "the writer-turn loop, its counters, limits and their tests") one disposition, tied to the requirements it serves:
 
-- **Changes:** the final shape and the observable outcome.
-- **Disappears:** superseded code, duplicated state, unnecessary interfaces, unconsumed generality and obsolete tests. Leaving unnecessary machinery in place is what needs justification.
-- **Stays, and why:** a real consumer, a protected capability the owner intends, a necessary boundary, or a required guarantee.
+- **Retain:** it already meets a target requirement. Name the requirement, consumer, protected capability or necessary boundary.
+- **Remove:** it serves no target requirement: superseded code, duplicated state, unnecessary interfaces, unconsumed generality and obsolete tests. Leaving unnecessary machinery in place is what needs justification.
+- **Modify:** it serves a requirement but contradicts or misses part of it. State the final shape and the observable outcome.
+- **Add:** a required capability or guarantee nothing provides yet.
+
+Every target requirement in scope ends up covered by a retained, modified or added mechanism, or is recorded as unproved with its proof owner.
 
 Name three approaches (fix at the point of failure, work around elsewhere, add an abstraction) and pick the direct fix unless one sentence says why it fails. Each fact gets one authoritative owner; an invariant may be enforced at several trust boundaries with distinct purposes. Build a capability only for a consumer in this evolution or an intent the owner expressed. Simplifying the implementation of an approved outcome needs no owner approval when behavior, intended capabilities, contracts, boundaries and guarantees are kept; a change to a protected outcome does ([work authority](../rules/work-authority.md)).
 

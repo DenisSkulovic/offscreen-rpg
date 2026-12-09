@@ -1,12 +1,34 @@
 # @offscreen/document-collections
 
-Collaborative document collections on ordinary PostgreSQL. Collections have named grants, write batch edits that each produce one edition, and support exact-edition reads, ranked search, grep, history, managed publication and frozen adoption.
+Collaborative document collections on ordinary PostgreSQL. Private workspace.
 
-Contracts:
-- [LIB E2](../../../work/designs/open/library/E2-CONSOLIDATED.md) and [RET E2](../../../work/designs/open/retrieval/E2-CONSOLIDATED.md);
-- storage and search projection: [STOR-INV-1 §7](../../../work/designs/open/library/STORAGE-INVESTIGATION.md) and OD-W10-1.
+## Requirements
 
-Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md). Private workspace. Consumed in source by the API [collections module](../../../apps/api/src/modules/collections), `@offscreen/stories`, `@offscreen/story-play` and, for its browser-safe schemas, `@offscreen/web-stories`; that is not operational acceptance or deployment. The native `Db`, `Tx` and `Executor` types come from [`@offscreen/db`](../../foundation/db/README.md).
+> **Wiki: Needs tracing.** This set restates what this README already said, regrouped without a change of meaning. The selected sources are still Design dossiers under `work/`: [LIB E2](../../../work/designs/open/library/E2-CONSOLIDATED.md), [RET E2](../../../work/designs/open/retrieval/E2-CONSOLIDATED.md), [STOR-INV-1 §7](../../../work/designs/open/library/STORAGE-INVESTIGATION.md) and OD-W10-1. Promote their accepted statements here and reconcile their wording at the Library Design's next touch ([where requirements live](../../../REPOSITORY-STRUCTURE.md#where-requirements-live)).
+
+**Purpose.** Store and serve versioned document collections with named access grants. Consumed in source by the API [collections module](../../../apps/api/src/modules/collections), `@offscreen/stories`, `@offscreen/story-play` and, for its browser-safe schemas, `@offscreen/stories-web`; that is not operational acceptance or deployment.
+
+**Required behavior.**
+
+- Create collections, and set and revoke named grants.
+- Apply a batch of edits; each batch produces one edition.
+- Read documents at an exact edition; ranked search, grep and history over an edition.
+- Managed publication (prepare, then commit) and frozen adoption of an edition.
+- A read-only filesystem view of an edition, with bounded grep, for agent tools.
+- Copy a collection, and lawfully erase its content (STOR-INV-1 §7.1) `(not built)`.
+
+**Invariants.**
+
+- Writes to one collection are serialized, each is authorized by a grant checked at write time, and each leaves an operation receipt.
+- A stored body never changes after it is written, and every read verifies the digest of every body it returns.
+- Search, grep and filesystem reads of an edition each see one consistent snapshot.
+- A search or grep that cannot cover the whole edition within its bounds returns an explicit `incomplete`, never a silent miss.
+
+**Bounds.** One on-demand search of an unindexed edition decodes at most 64 MiB and 500 bodies, within the grep scan bound and the deadlines. Adoption indexes an edition eagerly only within the same limits.
+
+> **Wiki: Needs clarification.** Is the 64 MiB / 500-body limit a requirement or a tunable policy? The eager-adoption note below lets the planner add a decode-cost estimate to it. Owner question, recorded by AEH-D03.
+
+**Not required here.** Text encoding, delta chains and codec admission belong to [`@offscreen/text-versioning`](../../foundation/text-versioning/CONTRACT.md). Database types and transactions (`Db`, `Tx`, `Executor`) belong to [`@offscreen/db`](../../foundation/db/README.md).
 
 ## Layout
 
@@ -31,7 +53,7 @@ Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/archive/2026
 
 **Search index.** Search text and chunks (`collection_search_text` and `collection_search_chunk`) exist only for digests of open versions and of editions adopted `eager`. Edits index new digests and prune superseded ones. Adoption pins an edition `eager` when its unindexed text is at most 64 MiB and 500 bodies, and `on-demand` otherwise (OD-W10-1).
 
-**Historical editions.** Editions that are not indexed are searched on demand by decoding, within the existing bounds (64 MiB and 500 bodies, the grep scan bound, the deadlines). Beyond those bounds the result is an explicit `incomplete`, never a silent miss.
+**Historical editions.** Editions that are not indexed are searched on demand by decoding, within the bounds above.
 
 **Read transactions.** Search, grep and filesystem reads run in one REPEATABLE READ transaction, retried once on a serialization failure. `authorize` may take only `FOR SHARE` or `FOR KEY SHARE` row locks. `editionFilesystem`'s `onRead` reports the document id of each body `readFile` returns, taken from that same read.
 
