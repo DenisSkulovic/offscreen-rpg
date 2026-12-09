@@ -22,7 +22,7 @@ The candidate was unpublished, so acceptance binds to the supplied diff and cand
    - With the candidate roots, both modules are cruised: `permitted.ts` has no violation, and `prohibited.ts` breaks `no-unresolvable` at severity `error`. The JSON summary shows 1 error, and `err-long` exits 1.
    - With the old named roots, neither module is cruised.
    - No configuration names the workspace.
-3. **Main refreshed.** Main moved to `53090524f` (STO-LIFE-01) after review. Nothing changed between `4af8e6438` and that tip in the controls, configs, lockfile, suppression files, hooks, `scripts/` or the requirement page. The reviewed controls are unchanged by reconciliation.
+3. **Main refreshed.** Main moved to `747aa79c5` (STO-LIFE-01, ADM-REQ-01) after review; it was merged into the Change branch. Nothing changed between `4af8e6438` and that tip in the controls, configs, lockfile, suppression files, hooks, `scripts/` or the requirement page. The reviewed controls are unchanged by reconciliation.
 4. **Publication.** Published with `CHECK_STRUCTURE_FLAGS="--allow-control-change ad6d0eb5869f6419307aa401152530347fe73f94"`; hooks not bypassed.
 5. **Authorized target-copy gate.** Result recorded in the [Change](CHANGE.md) status with the landed SHA.
 
