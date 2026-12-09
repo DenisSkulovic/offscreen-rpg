@@ -1,6 +1,6 @@
 # AUTHN-REQ-01 | Authn requirements consolidation
 
-**State:** Done (2026-12-09). Focused review REVISE of `5b5a11e65`; corrections at `5eb797352`; focused confirmation **ACCEPTED** at `5eb7973523d5281ad3e0756b928d25aa39606519`. Squash-joined to `main` ([archive ledger](../../README.md)). Documentation only.
+**State:** Done (2026-12-09). Focused review REVISE of `5b5a11e65`; corrections at `5eb797352`; focused confirmation **ACCEPTED** at `5eb7973523d5281ad3e0756b928d25aa39606519`. Squash-joined to `main` at `3a5b85654` ([archive ledger](../../README.md)). Documentation only.
 **Kind:** documentation and investigation. No source, dependency, migration or control change.
 **Authority:** the requirements-first assignment (ChatGPT planner, 2026-12-09). Historical input: the archived AUTHN-D01 dossier (last present at `5cd5118b5~1`, `work/designs/archive/authn/`), its terminal disposition, and the [foundation closure obligations](../../../../../../docs/technical/platform/verification-programmes.md#foundation-batch-closure-obligations-2026-12-04).
 **Integration:** `main`, from `cb095cf35`. Branch `change/authn-req-01-requirements`.
