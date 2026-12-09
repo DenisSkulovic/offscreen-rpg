@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createRedisClient } from '@offscreen/cache';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
+import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import {
   createStepInvoker,
   createTransport,
@@ -46,12 +47,13 @@ async function transportFor(config: WorkerConfig) {
     baseURL: config.providerBaseUrl,
     endpointPath: '/chat/completions',
   } as const;
-  if (config.MODELS_TRANSPORT === 'live')
+  if (config.MODELS_TRANSPORT === 'live') {
     return createTransport({
       ...bounds,
       kind: 'live',
       apiKey: config.MODELS_API_KEY!,
     });
+  }
   // The sender belongs to whoever runs the test; this host ships none.
   let loaded: { script?: ScriptedTransportConfig['script'] } = {};
   try {
@@ -61,10 +63,11 @@ async function transportFor(config: WorkerConfig) {
   } catch {
     // Refused below.
   }
-  if (typeof loaded.script !== 'function')
+  if (typeof loaded.script !== 'function') {
     throw new ConfigurationError(
       'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
     );
+  }
   return createTransport({
     ...bounds,
     kind: 'scripted',
@@ -139,12 +142,15 @@ export async function createStoryPlayRole(
     namespace: config.TEMPORAL_NAMESPACE,
     dataConverter,
   });
-  const database = createDatabase(databaseConfig, () =>
-    log('database connection error'),
+  const database = withPoolMetrics(
+    createDatabase(databaseConfig, () => log('database connection error')),
+    'runtime',
   );
 
   const redisFor = (url: string | undefined) => {
-    if (url === undefined) return undefined;
+    if (url === undefined) {
+      return undefined;
+    }
     const redis = createRedisClient(url, () => void log('redis error'));
     void redis.connect().catch(() => log('redis connection error'));
     return redis;

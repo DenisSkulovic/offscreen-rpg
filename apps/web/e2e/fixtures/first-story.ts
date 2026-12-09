@@ -47,8 +47,9 @@ export function launchPuts(page: Page): string[] {
     if (
       request.method() === 'PUT' &&
       request.url().includes('/api/stories/launches/')
-    )
+    ) {
       urls.push(request.url());
+    }
   });
   return urls;
 }

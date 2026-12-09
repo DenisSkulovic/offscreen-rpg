@@ -19,7 +19,6 @@ import type {
   LaneNativeRequest,
   LaneNativeResult,
   LaneObservation,
-  LaneStepObservation,
   LaneStepRequest,
   ProposalLaneOpen,
   ProposalLanePorts,
@@ -98,7 +97,11 @@ const EXECUTOR: LaneExecutor = {
 };
 
 test.afterEach(() => {
-  assert.equal(unexpectedNetworkAttempts, 0, 'the global fetch sentinel stayed untouched');
+  assert.equal(
+    unexpectedNetworkAttempts,
+    0,
+    'the global fetch sentinel stayed untouched',
+  );
 });
 
 const sleep = (ms: number): Promise<void> =>
@@ -106,7 +109,9 @@ const sleep = (ms: number): Promise<void> =>
 async function waitFor(predicate: () => boolean, what: string, ms = 4000) {
   const start = performance.now();
   while (!predicate()) {
-    if (performance.now() - start > ms) throw new Error(`timeout: ${what}`);
+    if (performance.now() - start > ms) {
+      throw new Error(`timeout: ${what}`);
+    }
     await sleep(5);
   }
 }
@@ -117,7 +122,9 @@ const clock: GenerationClock = {
   monoNow: () => performance.now(),
   sleep: (ms, signal) =>
     new Promise<boolean>((resolve) => {
-      if (signal.aborted) return resolve(false);
+      if (signal.aborted) {
+        return resolve(false);
+      }
       const timer = setTimeout(() => {
         signal.removeEventListener('abort', onAbort);
         resolve(true);
@@ -152,7 +159,10 @@ function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
 // Untyped wire JSON from the synthetic fixture.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;
-type FixtureStep = (request: Request, body: Json) => Response | Promise<Response>;
+type FixtureStep = (
+  request: Request,
+  body: Json,
+) => Response | Promise<Response>;
 function openRouter(steps: FixtureStep[]) {
   const queue = [...steps];
   const bodies: Json[] = [];
@@ -166,7 +176,9 @@ function openRouter(steps: FixtureStep[]) {
     bodies.push(body);
     urls.push(request.url);
     const next = queue.shift();
-    if (!next) throw new Error('UNEXPECTED_FIXTURE_CALL');
+    if (!next) {
+      throw new Error('UNEXPECTED_FIXTURE_CALL');
+    }
     return next(request, body);
   };
   const provider = createOpenRouter({
@@ -176,7 +188,10 @@ function openRouter(steps: FixtureStep[]) {
     fetch: transport,
   });
   return {
-    model: provider.chat(MODEL, { provider: ROUTING, usage: { include: true } }),
+    model: provider.chat(MODEL, {
+      provider: ROUTING,
+      usage: { include: true },
+    }),
     bodies,
     urls,
     posts: () => bodies.length,
@@ -285,7 +300,7 @@ type LaneNative = LaneNativeResult<ModelMessage, unknown>;
 function nativeFailure(error: unknown): LaneNative {
   // Thrown errors never carry a counted quantity, except the SDK's own present usage on a structured-output
   // failure. Everything else is absent (never zero) and settles through the lane as unknown.
-  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined)
+  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined) {
     return {
       kind: 'error',
       transient: false,
@@ -293,6 +308,7 @@ function nativeFailure(error: unknown): LaneNative {
       cost: { state: 'absent' },
       cleanup: 'confirmed',
     };
+  }
   return {
     kind: 'error',
     transient: APICallError.isInstance(error) && error.isRetryable,
@@ -368,7 +384,12 @@ function lane(
     requests: [] as LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>[],
     invokes: 0,
   };
-  const ports: ProposalLanePorts<ModelMessage, ToolSet, OutputInterface, unknown> = {
+  const ports: ProposalLanePorts<
+    ModelMessage,
+    ToolSet,
+    OutputInterface,
+    unknown
+  > = {
     clock,
     openTask: async () => ({ kind: 'opened', operationId: 'op-1' }),
     reserveAttempt: async (attempt) => {
@@ -386,23 +407,36 @@ function lane(
     selectTools: (exposure) => {
       const picked: Record<string, ToolSet[string]> = {};
       for (const name of exposure) {
-        if (!(name in toolRegistry)) return undefined;
+        if (!(name in toolRegistry)) {
+          return undefined;
+        }
         picked[name] = toolRegistry[name as keyof typeof toolRegistry];
       }
       return picked;
     },
     outputSpec: treeOutput,
-    bindStep: async (_operationId, executor, logicalAttemptId): Promise<LaneBinding> => {
+    bindStep: async (
+      _operationId,
+      executor,
+      logicalAttemptId,
+    ): Promise<LaneBinding> => {
       log.binds += 1;
       if (
         executor.namespace !== EXECUTOR.namespace ||
         executor.workflowId !== EXECUTOR.workflowId ||
         executor.runId !== EXECUTOR.runId
-      )
+      ) {
         return { kind: 'denied', reason: 'executor' };
-      if (state.sticky !== undefined) return { kind: 'denied', reason: 'sticky-stop' };
-      if (state.inFlight) return { kind: 'denied', reason: 'in-flight' };
-      if (state.ids.has(logicalAttemptId)) return { kind: 'denied', reason: 'duplicate' };
+      }
+      if (state.sticky !== undefined) {
+        return { kind: 'denied', reason: 'sticky-stop' };
+      }
+      if (state.inFlight) {
+        return { kind: 'denied', reason: 'in-flight' };
+      }
+      if (state.ids.has(logicalAttemptId)) {
+        return { kind: 'denied', reason: 'duplicate' };
+      }
       state.ids.add(logicalAttemptId);
       state.inFlight = true;
       state.logical += 1;
@@ -419,13 +453,18 @@ function lane(
     settleAttempt: async (attempt, observation) => {
       log.settles.push({ attempt, observation });
       state.inFlight = false;
-      if (observation.quantity.state === 'known')
+      if (observation.quantity.state === 'known') {
         state.quantity += observation.quantity.value;
-      if (observation.stop !== undefined) state.sticky = observation.stop;
+      }
+      if (observation.stop !== undefined) {
+        state.sticky = observation.stop;
+      }
       const result =
         options.settle?.(attempt, observation) ??
         (observation.sent ? COMPATIBLE : NOT_SENT);
-      if (result.kind === 'ack-unknown') state.sticky = 'ack-unknown';
+      if (result.kind === 'ack-unknown') {
+        state.sticky = 'ack-unknown';
+      }
       return result;
     },
     invokeNative: async (request) => {
@@ -452,15 +491,18 @@ async function open(
   built: ReturnType<typeof lane>,
   signal: AbortSignal = new AbortController().signal,
 ) {
-  const opened: ProposalLaneOpen<ModelMessage, unknown> = await openProposalLane(
-    'task-1',
-    built.recorded,
-    built.ports,
-    EXECUTOR,
-    signal,
-  );
+  const opened: ProposalLaneOpen<ModelMessage, unknown> =
+    await openProposalLane(
+      'task-1',
+      built.recorded,
+      built.ports,
+      EXECUTOR,
+      signal,
+    );
   assert.equal(opened.kind, 'owner');
-  if (opened.kind !== 'owner') throw new Error('owner expected');
+  if (opened.kind !== 'owner') {
+    throw new Error('owner expected');
+  }
   return opened;
 }
 const only = <T>(items: readonly T[]): T => {
@@ -470,23 +512,42 @@ const only = <T>(items: readonly T[]): T => {
 
 // ---- the shared mapping helper -------------------------------------------------------------------------------
 test('quantityFromUsage maps only present finite SDK usage; absent is never zero', () => {
-  assert.deepEqual(quantityFromUsage({ totalTokens: 7 }), { state: 'known', value: 7 });
-  assert.deepEqual(quantityFromUsage({ totalTokens: 0, raw: { total_tokens: 0 } }), {
+  assert.deepEqual(quantityFromUsage({ totalTokens: 7 }), {
     state: 'known',
-    value: 0,
+    value: 7,
   });
+  assert.deepEqual(
+    quantityFromUsage({ totalTokens: 0, raw: { total_tokens: 0 } }),
+    {
+      state: 'known',
+      value: 0,
+    },
+  );
   // A bare zero with no raw provider usage and no detail is the adapter's default for an omitted block.
   assert.deepEqual(quantityFromUsage({ totalTokens: 0 }), { state: 'absent' });
-  assert.deepEqual(quantityFromUsage({ totalTokens: 0, inputTokenDetails: { noCacheTokens: 0 } }), {
-    state: 'known',
-    value: 0,
+  assert.deepEqual(
+    quantityFromUsage({
+      totalTokens: 0,
+      inputTokenDetails: { noCacheTokens: 0 },
+    }),
+    {
+      state: 'known',
+      value: 0,
+    },
+  );
+  assert.deepEqual(quantityFromUsage({ totalTokens: undefined }), {
+    state: 'absent',
   });
-  assert.deepEqual(quantityFromUsage({ totalTokens: undefined }), { state: 'absent' });
   assert.deepEqual(quantityFromUsage(undefined), { state: 'absent' });
-  for (const bad of [Number.NaN, Infinity, -1, 1.5, 2 ** 60])
-    assert.deepEqual(quantityFromUsage({ totalTokens: bad }), { state: 'unresolved' });
+  for (const bad of [Number.NaN, Infinity, -1, 1.5, 2 ** 60]) {
+    assert.deepEqual(quantityFromUsage({ totalTokens: bad }), {
+      state: 'unresolved',
+    });
+  }
   assert.deepEqual(costFromMetadata(undefined), { state: 'absent' });
-  assert.deepEqual(costFromMetadata({ openrouter: { usage: {} } }), { state: 'absent' });
+  assert.deepEqual(costFromMetadata({ openrouter: { usage: {} } }), {
+    state: 'absent',
+  });
   assert.deepEqual(costFromMetadata({ openrouter: { usage: { cost: 0 } } }), {
     state: 'known',
     value: '0',
@@ -498,7 +559,9 @@ test('quantityFromUsage maps only present finite SDK usage; absent is never zero
 
 // ---- wire, proposals and the exact JSON ----------------------------------------------------------------------
 test('schema-only tools: exact JSON wire, one POST, proposals carry the native responseMessages', async () => {
-  const wire = openRouter([() => toolCalls(['call-1', 'plant', '{"species":"oak"}'])]);
+  const wire = openRouter([
+    () => toolCalls(['call-1', 'plant', '{"species":"oak"}']),
+  ]);
   const built = lane(wire.model);
   const owner = await open(built);
   const observation = await owner.step(request({ exposure: ['plant'] }));
@@ -507,7 +570,9 @@ test('schema-only tools: exact JSON wire, one POST, proposals carry the native r
   assert.equal(wire.urls[0], `${BASE}/chat/completions`);
   assert.deepEqual(wire.bodies[0], WIRE_TOOLS);
   assert.equal(observation.kind, 'proposals');
-  if (observation.kind !== 'proposals') return;
+  if (observation.kind !== 'proposals') {
+    return;
+  }
   assert.deepEqual(observation.calls, [
     { toolCallId: 'call-1', toolName: 'plant', input: { species: 'oak' } },
   ]);
@@ -548,7 +613,9 @@ const WIRE_TOOLS: Json = {
         parameters: {
           $schema: 'http://json-schema.org/draft-07/schema#',
           type: 'object',
-          properties: { species: { type: 'string', minLength: 1, maxLength: 32 } },
+          properties: {
+            species: { type: 'string', minLength: 1, maxLength: 32 },
+          },
           required: ['species'],
           additionalProperties: false,
         },
@@ -567,7 +634,11 @@ test('two exposed tools both serialize as native function tools with tool_choice
     (body['tools'] as Json[]).map((t) => t['function']['name']),
     ['plant', 'water'],
   );
-  assert.ok((body['tools'] as Json[]).every((t) => !('execute' in t) && !('execute' in t['function'])));
+  assert.ok(
+    (body['tools'] as Json[]).every(
+      (t) => !('execute' in t) && !('execute' in t['function']),
+    ),
+  );
   assert.equal(body['tool_choice'], 'auto');
 });
 
@@ -575,7 +646,9 @@ test('final-only step: toolChoice none, no tools key natively and on the wire', 
   const wire = openRouter([() => completion('done')]);
   const built = lane(wire.model);
   const owner = await open(built);
-  const observation = await owner.step(request({ finalOnly: true, exposure: [] }));
+  const observation = await owner.step(
+    request({ finalOnly: true, exposure: [] }),
+  );
   assert.equal(observation.kind, 'answer');
   const sent = only(built.log.requests);
   assert.equal(sent.toolChoice, 'none');
@@ -587,20 +660,29 @@ test('final-only step: toolChoice none, no tools key natively and on the wire', 
 });
 
 test('final-only step: a provider tool call is an SDK ToolChoiceViolationError, so unknown and sticky, one POST', async () => {
-  const wire = openRouter([() => toolCalls(['call-1', 'plant', '{"species":"oak"}'])]);
+  const wire = openRouter([
+    () => toolCalls(['call-1', 'plant', '{"species":"oak"}']),
+  ]);
   const built = lane(wire.model);
   const owner = await open(built);
-  const observation = await owner.step(request({ finalOnly: true, exposure: [] }));
+  const observation = await owner.step(
+    request({ finalOnly: true, exposure: [] }),
+  );
   // The SDK throws before the lane sees a call, and a thrown error carries no usage: absent, never zero.
   // (The lane's own `final-only-proposal` refusal is reachable only with a fake native result, in the unit suite.)
   assert.deepEqual(observation, { kind: 'unknown', code: 'quantity-invalid' });
   assert.equal(wire.posts(), 1);
   assert.equal(built.log.invokes, 1);
-  assert.deepEqual(only(built.log.settles).observation.quantity, { state: 'absent' });
-  assert.deepEqual(await owner.step(request({ finalOnly: true, exposure: [] })), {
-    kind: 'refused',
-    code: 'bind-sticky-stop',
+  assert.deepEqual(only(built.log.settles).observation.quantity, {
+    state: 'absent',
   });
+  assert.deepEqual(
+    await owner.step(request({ finalOnly: true, exposure: [] })),
+    {
+      kind: 'refused',
+      code: 'bind-sticky-stop',
+    },
+  );
   assert.equal(wire.posts(), 1);
 });
 
@@ -620,15 +702,15 @@ test('complete mode: native messages plus instructions reach the wire in order',
   );
   assert.equal(observation.kind, 'answer');
   assert.equal(wire.posts(), 1);
-  assert.deepEqual(
-    (wire.bodies[0] as Json)['messages'],
-    [
-      { role: 'system', content: [{ type: 'text', text: 'You are the tester.' }] },
-      { role: 'user', content: 'first' },
-      { role: 'assistant', content: 'second' },
-      { role: 'user', content: 'third' },
-    ],
-  );
+  assert.deepEqual((wire.bodies[0] as Json)['messages'], [
+    {
+      role: 'system',
+      content: [{ type: 'text', text: 'You are the tester.' }],
+    },
+    { role: 'user', content: 'first' },
+    { role: 'assistant', content: 'second' },
+    { role: 'user', content: 'third' },
+  ]);
 });
 
 test('a replayed history with an error-json tool result is the native tool-message pairing', async () => {
@@ -699,7 +781,10 @@ test('an image URL part is not downloaded: the sentinel and the fixture stay unt
           role: 'user',
           content: [
             { type: 'text', text: 'look' },
-            { type: 'image', image: new URL('https://example.invalid/tree.png') },
+            {
+              type: 'image',
+              image: new URL('https://example.invalid/tree.png'),
+            },
           ],
         },
       ],
@@ -718,7 +803,9 @@ test('structured terminal valid: Output.object with Zod yields the parsed object
     request({ finalOnly: true, terminal: 'object', exposure: [] }),
   );
   assert.equal(observation.kind, 'answer');
-  if (observation.kind !== 'answer') return;
+  if (observation.kind !== 'answer') {
+    return;
+  }
   assert.deepEqual(observation.object, { name: 'oak' });
   assert.equal(wire.posts(), 1);
   const body = wire.bodies[0] as Json;
@@ -728,14 +815,22 @@ test('structured terminal valid: Output.object with Zod yields the parsed object
 });
 
 test('structured terminal invalid: schema mismatch and malformed JSON fail with one POST, no repair', async () => {
-  for (const content of ['{"name":""}', '{"name":"oak","extra":1}', 'not json']) {
+  for (const content of [
+    '{"name":""}',
+    '{"name":"oak","extra":1}',
+    'not json',
+  ]) {
     const wire = openRouter([() => completion(content)]);
     const built = lane(wire.model);
     const owner = await open(built);
     const observation = await owner.step(
       request({ finalOnly: true, terminal: 'object', exposure: [] }),
     );
-    assert.deepEqual(observation, { kind: 'failed', code: 'native-error' }, content);
+    assert.deepEqual(
+      observation,
+      { kind: 'failed', code: 'native-error' },
+      content,
+    );
     assert.equal(wire.posts(), 1, content);
     // The charge the SDK itself reported still reaches settlement before the failure is returned.
     const settled = only(built.log.settles).observation;
@@ -771,8 +866,13 @@ test('duplicate provider call ids: the SDK makes the ids unique before the lane,
   const owner = await open(lane(wire.model));
   const observation = await owner.step(request());
   assert.equal(observation.kind, 'proposals');
-  if (observation.kind !== 'proposals') return;
-  assert.equal(new Set(observation.calls.map((call) => call.toolCallId)).size, 2);
+  if (observation.kind !== 'proposals') {
+    return;
+  }
+  assert.equal(
+    new Set(observation.calls.map((call) => call.toolCallId)).size,
+    2,
+  );
   assert.equal(observation.calls[0]?.toolCallId, 'call-1');
   assert.equal(observation.responseMessages.length, 1);
   assert.equal(wire.posts(), 1);
@@ -789,7 +889,9 @@ test('two proposals in one step keep both native tool calls and call ids', async
   const owner = await open(lane(wire.model));
   const observation = await owner.step(request());
   assert.equal(observation.kind, 'proposals');
-  if (observation.kind !== 'proposals') return;
+  if (observation.kind !== 'proposals') {
+    return;
+  }
   assert.deepEqual(
     observation.calls.map((call) => call.toolCallId),
     ['call-1', 'call-2'],
@@ -798,12 +900,21 @@ test('two proposals in one step keep both native tool calls and call ids', async
 });
 
 test('unknown, error, length and content-filter finishes classify as failed over the real adapter', async () => {
-  for (const finish of ['length', 'content_filter', 'error', 'something-unmapped']) {
+  for (const finish of [
+    'length',
+    'content_filter',
+    'error',
+    'something-unmapped',
+  ]) {
     const wire = openRouter([() => completion('partial', finish)]);
     const built = lane(wire.model);
     const owner = await open(built);
     const observation = await owner.step(request());
-    assert.deepEqual(observation, { kind: 'failed', code: 'unexpected-finish' }, finish);
+    assert.deepEqual(
+      observation,
+      { kind: 'failed', code: 'unexpected-finish' },
+      finish,
+    );
     assert.equal(wire.posts(), 1, finish);
     assert.deepEqual(only(built.log.settles).observation.quantity, {
       state: 'known',
@@ -817,11 +928,19 @@ test('unknown and error finishes over the independent typed V4 model', async () 
     ['error', 'error'],
     ['other', 'unknown'],
   ] as const) {
-    const fake = v4Model({ content: [{ type: 'text', text: 'x' }], finish, raw });
+    const fake = v4Model({
+      content: [{ type: 'text', text: 'x' }],
+      finish,
+      raw,
+    });
     const built = lane(fake.model);
     const owner = await open(built);
     const observation = await owner.step(request());
-    assert.deepEqual(observation, { kind: 'failed', code: 'unexpected-finish' }, finish);
+    assert.deepEqual(
+      observation,
+      { kind: 'failed', code: 'unexpected-finish' },
+      finish,
+    );
     assert.equal(fake.counts.doGenerate, 1);
     assert.equal(fake.counts.doStream, 0);
   }
@@ -855,7 +974,13 @@ test('the typed V4 model gets schema-only tools, toolChoice auto and one doGener
 // ---- usage and error mapping, end to end ---------------------------------------------------------------------
 test('explicit zero usage is known zero; a missing usage block is absent and ends the lane as unknown', async () => {
   const zero = openRouter([
-    () => completion('ok', 'stop', {}, { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, cost: 0 }),
+    () =>
+      completion(
+        'ok',
+        'stop',
+        {},
+        { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, cost: 0 },
+      ),
   ]);
   const zeroBuilt = lane(zero.model);
   assert.equal((await (await open(zeroBuilt)).step(request())).kind, 'answer');
@@ -864,15 +989,24 @@ test('explicit zero usage is known zero; a missing usage block is absent and end
     value: 0,
   });
 
-  const missing = openRouter([() => completion('ok', 'stop', {}, null), () => completion('again')]);
+  const missing = openRouter([
+    () => completion('ok', 'stop', {}, null),
+    () => completion('again'),
+  ]);
   const built = lane(missing.model);
   const owner = await open(built);
-  assert.deepEqual(await owner.step(request()), { kind: 'unknown', code: 'quantity-invalid' });
+  assert.deepEqual(await owner.step(request()), {
+    kind: 'unknown',
+    code: 'quantity-invalid',
+  });
   const observed = only(built.log.settles).observation;
   assert.deepEqual(observed.quantity, { state: 'absent' });
   assert.equal(observed.stop, 'quantity-invalid');
   // Sticky: the next step is refused locally with zero POSTs.
-  assert.deepEqual(await owner.step(request()), { kind: 'refused', code: 'bind-sticky-stop' });
+  assert.deepEqual(await owner.step(request()), {
+    kind: 'refused',
+    code: 'bind-sticky-stop',
+  });
   assert.equal(missing.posts(), 1);
 });
 
@@ -883,28 +1017,47 @@ test('typed V4 usage with an undefined total is absent end to end, never zero', 
   });
   const built = lane(fake.model);
   const owner = await open(built);
-  assert.deepEqual(await owner.step(request()), { kind: 'unknown', code: 'quantity-invalid' });
-  assert.deepEqual(only(built.log.settles).observation.quantity, { state: 'absent' });
-  assert.deepEqual(await owner.step(request()), { kind: 'refused', code: 'bind-sticky-stop' });
+  assert.deepEqual(await owner.step(request()), {
+    kind: 'unknown',
+    code: 'quantity-invalid',
+  });
+  assert.deepEqual(only(built.log.settles).observation.quantity, {
+    state: 'absent',
+  });
+  assert.deepEqual(await owner.step(request()), {
+    kind: 'refused',
+    code: 'bind-sticky-stop',
+  });
   assert.equal(fake.counts.doGenerate, 1);
 });
 
 test('provider HTTP errors give an absent quantity, one POST, no SDK retry, and a sticky unknown', async () => {
   for (const status of [400, 429, 500, 503]) {
     const wire = openRouter([
-      () => jsonResponse({ error: { message: 'fixture failure', code: status } }, status),
+      () =>
+        jsonResponse(
+          { error: { message: 'fixture failure', code: status } },
+          status,
+        ),
       () => completion('should never be requested'),
     ]);
     const built = lane(wire.model);
     const owner = await open(built);
-    assert.deepEqual(await owner.step(request()), { kind: 'unknown', code: 'quantity-invalid' }, String(status));
+    assert.deepEqual(
+      await owner.step(request()),
+      { kind: 'unknown', code: 'quantity-invalid' },
+      String(status),
+    );
     assert.equal(wire.posts(), 1, `no SDK retry on ${status}`);
     assert.equal(wire.remaining(), 1);
     const observed = only(built.log.settles).observation;
     assert.deepEqual(observed.quantity, { state: 'absent' });
     assert.deepEqual(observed.cost, { state: 'absent' });
     assert.equal(observed.result, 'error');
-    assert.deepEqual(await owner.step(request()), { kind: 'refused', code: 'bind-sticky-stop' });
+    assert.deepEqual(await owner.step(request()), {
+      kind: 'refused',
+      code: 'bind-sticky-stop',
+    });
     assert.equal(wire.posts(), 1);
   }
 });
@@ -939,7 +1092,10 @@ test('abort mid-request: exactly one POST, the request signal aborts, outcome cl
   assert.equal(observed.result, 'interrupted');
   assert.deepEqual(observed.quantity, { state: 'absent' });
   assert.equal(observed.stop, 'caller-abort');
-  assert.deepEqual(await owner.step(request()), { kind: 'cancelled', code: 'caller-abort' });
+  assert.deepEqual(await owner.step(request()), {
+    kind: 'cancelled',
+    code: 'caller-abort',
+  });
   assert.equal(wire.posts(), 1);
 });
 
@@ -958,7 +1114,9 @@ test('attempt-cap expiry mid-request: one POST, the request is aborted, settled 
 
 test('deadline expiry mid-request: one POST, classified deadline-exhausted, settled before the outcome', async () => {
   const wire = openRouter([hang]);
-  const built = lane(wire.model, { policy: { deadlineAt: Date.now() + 400, marginMs: 50 } });
+  const built = lane(wire.model, {
+    policy: { deadlineAt: Date.now() + 400, marginMs: 50 },
+  });
   const owner = await open(built);
   const observation = await owner.step(request());
   assert.deepEqual(observation, { kind: 'unknown', code: 'quantity-invalid' });
@@ -973,7 +1131,10 @@ test('deadline expiry mid-request: one POST, classified deadline-exhausted, sett
 
 // ---- lost settlement ACK, modeled ---------------------------------------------------------------------------
 test('ack-unknown from the disposition port: unknown, sticky, one POST, no second POST', async () => {
-  const wire = openRouter([() => completion('answer'), () => completion('never')]);
+  const wire = openRouter([
+    () => completion('answer'),
+    () => completion('never'),
+  ]);
   const built = lane(wire.model, {
     settle: (_attempt, observation) =>
       observation.sent ? { kind: 'ack-unknown' } : undefined,
@@ -984,7 +1145,10 @@ test('ack-unknown from the disposition port: unknown, sticky, one POST, no secon
     code: 'settlement-ack-unknown',
   });
   assert.equal(wire.posts(), 1);
-  assert.deepEqual(await owner.step(request()), { kind: 'refused', code: 'bind-sticky-stop' });
+  assert.deepEqual(await owner.step(request()), {
+    kind: 'refused',
+    code: 'bind-sticky-stop',
+  });
   assert.equal(wire.posts(), 1);
   assert.equal(built.log.invokes, 1);
 });
@@ -1000,11 +1164,16 @@ test('two distinct admitted steps on one owner each make exactly one POST with m
   const first = await owner.step(request({ stepId: 's1' }));
   assert.equal(first.kind, 'proposals');
   assert.equal(wire.posts(), 1);
-  const second = await owner.step(request({ stepId: 's2', finalOnly: true, exposure: [] }));
+  const second = await owner.step(
+    request({ stepId: 's2', finalOnly: true, exposure: [] }),
+  );
   assert.equal(second.kind, 'answer');
   assert.equal(wire.posts(), 2);
   assert.deepEqual(
-    built.log.settles.map((s) => [s.attempt.logicalOrdinal, s.attempt.physicalOrdinal]),
+    built.log.settles.map((s) => [
+      s.attempt.logicalOrdinal,
+      s.attempt.physicalOrdinal,
+    ]),
     [
       [1, 1],
       [2, 2],

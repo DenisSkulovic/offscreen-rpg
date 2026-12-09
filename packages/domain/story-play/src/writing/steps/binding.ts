@@ -282,7 +282,9 @@ const bindingMatchesReceipt = (
 export function scriptedEvidenceSource(): TrustedEvidenceSource {
   return {
     async authenticate(tx, request) {
-      if (request.source !== 'runtime') return { ok: false };
+      if (request.source !== 'runtime') {
+        return { ok: false };
+      }
       const stored = await storedAttemptBinding(tx, request.attemptId);
       return stored &&
         usageDigest(correlationOf(stored)) === usageDigest(request.correlation)
@@ -298,11 +300,14 @@ export function liveEvidenceSource(
 ): TrustedEvidenceSource {
   return {
     async authenticate(tx, request) {
-      if (request.source !== 'runtime') return { ok: false };
+      if (request.source !== 'runtime') {
+        return { ok: false };
+      }
       const stored = await storedAttemptBinding(tx, request.attemptId);
       if (
         stored === undefined ||
-        usageDigest(correlationOf(stored)) !== usageDigest(request.correlation) ||
+        usageDigest(correlationOf(stored)) !==
+          usageDigest(request.correlation) ||
         !bindingMatchesReceipt(stored, receipt.binding)
       ) {
         return { ok: false };
@@ -322,7 +327,9 @@ export function evidenceSourceForTransport(
   policy: Pick<WriterPurposePolicy, 'transport'>,
   receipt?: LiveExchangeReceipt,
 ): TrustedEvidenceSource {
-  if (policy.transport === 'scripted') return scriptedEvidenceSource();
+  if (policy.transport === 'scripted') {
+    return scriptedEvidenceSource();
+  }
   if (receipt === undefined) {
     throw new Error('live step requires an exchange-bound receipt');
   }

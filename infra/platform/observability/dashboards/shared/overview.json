@@ -198,8 +198,8 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "API completed response duration p50 / p95",
-      "description": "From the API's request duration histogram; export is best-effort. Time until a response finished, estimated from histogram buckets. A stream that completed counts its whole lifetime, so high values need not be slow requests. Abandoned requests are left out; anything above 10 s reads as 10 s.",
+      "title": "API duration of all completed responses p50 / p95",
+      "description": "From the API's request duration histogram; export is best-effort. Every completed response together, health probes and streams included, estimated from histogram buckets. A stream that completed counts its whole lifetime, so high values need not be slow requests. Abandoned requests are left out; anything above 10 s reads as 10 s.",
       "datasource": {
         "type": "prometheus",
         "uid": "offscreen-metrics"
@@ -279,13 +279,132 @@
       "options": {}
     },
     {
+      "id": 14,
+      "type": "timeseries",
+      "title": "API requests per second by method and route",
+      "description": "From the API's request duration histogram; export is best-effort. Completed and aborted requests together. `unclassified` had no listed route: unmatched URLs and most early refusals. A route does not mean its controller ran.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-api\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{http_request_method}} {{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "API response duration p95 by method and route",
+      "description": "From the API's request duration histogram; export is best-effort. Completed responses of named routes, estimated from histogram buckets. Health probes, the two event streams and unclassified requests are left out. Anything above 10 s reads as 10 s.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, http_request_method, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-api\",offscreen_http_outcome=\"completed\",http_route!=\"\",http_route!~\"/healthz/live|/healthz/ready|/api/stories/:storyId/events|/api/dev/stories/:storyId/events\"}[$__rate_interval])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{http_request_method}} {{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 16,
+      "type": "logs",
+      "title": "Recent API 5xx diagnostic records",
+      "description": "From delivered logs; export is best-effort. Terminal request records with status 500 or higher, and `request exception` records. One failure can appear as both, with the same request ID, so these are records, not a count of failures. An empty list does not mean none happened.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"game-api\"} |~ \"request (completed|failed|aborted)\" | status >= 500 | __error__=\"\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "maxLines": 100
+        },
+        {
+          "refId": "B",
+          "expr": "{service_name=\"game-api\"} |= \"request exception\" | line_format \"{{__line__}}: {{.status}} {{.code}} {{.requestId}}\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "maxLines": 100
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "wrapLogMessage": true,
+        "dedupStrategy": "none"
+      }
+    },
+    {
       "id": 7,
       "type": "row",
       "title": "Gameplay | observed log events, not current story state",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 45,
         "w": 24,
         "h": 1
       },
@@ -303,7 +422,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 46,
         "w": 12,
         "h": 8
       },
@@ -343,7 +462,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 46,
         "w": 12,
         "h": 8
       },
@@ -384,7 +503,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 54,
         "w": 12,
         "h": 8
       },
@@ -425,7 +544,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 12,
-        "y": 34,
+        "y": 54,
         "w": 12,
         "h": 8
       },
@@ -465,7 +584,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 42,
+        "y": 62,
         "w": 24,
         "h": 10
       },

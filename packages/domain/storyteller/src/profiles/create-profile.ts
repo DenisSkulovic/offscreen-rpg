@@ -76,14 +76,20 @@ export async function createRoot(
     db.transaction(async (tx): Promise<MutationResult> => {
       // 1. Receipt first: a completed copy is returned even if its source is gone.
       const replay = await replayCreate(tx, key, input.digest);
-      if (replay) return replay;
+      if (replay) {
+        return replay;
+      }
 
       // 2. A new request: the operation's own authorization and content.
       const prepared = await input.beforeInsert(tx);
-      if (prepared.status !== 'ok') return prepared;
+      if (prepared.status !== 'ok') {
+        return prepared;
+      }
       const content = normalizeContent(prepared.content);
       const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
-      if (skillRefusal) return skillRefusal;
+      if (skillRefusal) {
+        return skillRefusal;
+      }
 
       // 3. Root, first owner, revision 1. A same-id root already in flight
       //    means the same request committed first: read its receipt back.
@@ -103,7 +109,9 @@ export async function createRoot(
         .returning({ id: storytellerProfile.id });
       if (rootInserted.length === 0) {
         const winner = await replayCreate(tx, key, input.digest);
-        if (winner) return winner;
+        if (winner) {
+          return winner;
+        }
         throw new Error('profile root exists without a matching receipt');
       }
       await tx.insert(storytellerProfileMember).values({
@@ -125,7 +133,9 @@ export async function createRoot(
         profileId,
         revisionId,
       });
-      if (!stored) throw new Rollback({ status: 'operation-conflict' });
+      if (!stored) {
+        throw new Rollback({ status: 'operation-conflict' });
+      }
       return { status: 'applied', profileId, revisionId, replayed: false };
     }),
   ) as Promise<MutationResult>;
@@ -142,12 +152,18 @@ async function replayCreate(
   digest: string,
 ): Promise<MutationResult | undefined> {
   const receipt = await findReceipt(tx, key);
-  if (!receipt) return undefined;
-  if (receipt.requestDigest !== digest) return { status: 'operation-conflict' };
+  if (!receipt) {
+    return undefined;
+  }
+  if (receipt.requestDigest !== digest) {
+    return { status: 'operation-conflict' };
+  }
   // The caller must still hold the copy; a revoked caller learns nothing.
   const result = await lockRoot(tx, receipt.resultProfileId, 'share');
   const role = result ? await roleOf(tx, result.id, key.actorId) : null;
-  if (!result || role === null) return { status: 'not-available' };
+  if (!result || role === null) {
+    return { status: 'not-available' };
+  }
   return {
     status: 'applied',
     profileId: receipt.resultProfileId,

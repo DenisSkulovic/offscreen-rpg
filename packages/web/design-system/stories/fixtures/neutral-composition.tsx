@@ -136,7 +136,9 @@ export function NeutralComposition() {
             onSubmit={(event) => {
               event.preventDefault();
               setSubmitted(true);
-              if (invalid || inFlight.current) return;
+              if (invalid || inFlight.current) {
+                return;
+              }
               inFlight.current = true;
               setPending(true);
               setSubmitCount((count) => count + 1);

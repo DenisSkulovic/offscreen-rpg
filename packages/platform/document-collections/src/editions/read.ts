@@ -52,7 +52,9 @@ async function authorizeRead(
     })
     .from(documentCollection)
     .where(eq(documentCollection.id, collectionId));
-  if (root === undefined || root.mode !== 'ordinary') return false;
+  if (root === undefined || root.mode !== 'ordinary') {
+    return false;
+  }
   // FOR SHARE keeps the member row until the read commits: a revocation (which updates
   // or deletes that row) waits for the read, and a revocation committed first is seen.
   const [grant] = await executor
@@ -65,7 +67,9 @@ async function authorizeRead(
       ),
     )
     .for('share');
-  if (grant === undefined) return false;
+  if (grant === undefined) {
+    return false;
+  }
   return root.retiredAt === null || (grant.role as GrantRole) === 'owner';
 }
 
@@ -123,7 +127,9 @@ export function getCurrentEdition(
   | NotAvailable
 > {
   return readTransaction(executor, async (tx) => {
-    if (!(await authorizeRead(tx, actor, collectionId))) return NOT_AVAILABLE;
+    if (!(await authorizeRead(tx, actor, collectionId))) {
+      return NOT_AVAILABLE;
+    }
     const [row] = await tx
       .select({
         edition: collectionEdition.edition,
@@ -239,18 +245,24 @@ async function readLive(
           : eq(collectionDocumentVersion.versionId, versionId),
       ),
     );
-  if (row === undefined) return NOT_AVAILABLE;
+  if (row === undefined) {
+    return NOT_AVAILABLE;
+  }
 
   const text = (await readTexts(tx, ref.collectionId, [row.digest])).get(
     row.digest,
   );
-  if (text === undefined) throw new Error('document text is missing');
+  if (text === undefined) {
+    throw new Error('document text is missing');
+  }
   const utf16Length = text.length;
   const slice =
     range === undefined
       ? ({ kind: 'ok', text } as const)
       : sliceUtf16(text, range.start, range.end);
-  if (slice.kind === 'invalid-range') return slice;
+  if (slice.kind === 'invalid-range') {
+    return slice;
+  }
   const { path, title, mediaType, labels, utf8Bytes } = row;
   return {
     kind: 'ok',
@@ -274,9 +286,12 @@ export function listDocuments(
 ): Promise<DocumentPage | NotAvailable> {
   return readTransaction(executor, async (tx) => {
     const { ref } = input;
-    if (!(await authorizeRead(tx, actor, ref.collectionId)))
+    if (!(await authorizeRead(tx, actor, ref.collectionId))) {
       return NOT_AVAILABLE;
-    if (!(await editionExists(tx, ref))) return NOT_AVAILABLE;
+    }
+    if (!(await editionExists(tx, ref))) {
+      return NOT_AVAILABLE;
+    }
     return pageDocuments(tx, ref, input.afterPath, input.limit);
   });
 }
@@ -294,9 +309,12 @@ export function readDocument(
 ): Promise<DocumentRead> {
   return readTransaction(executor, async (tx) => {
     const { ref } = input;
-    if (!(await authorizeRead(tx, actor, ref.collectionId)))
+    if (!(await authorizeRead(tx, actor, ref.collectionId))) {
       return NOT_AVAILABLE;
-    if (!(await editionExists(tx, ref))) return NOT_AVAILABLE;
+    }
+    if (!(await editionExists(tx, ref))) {
+      return NOT_AVAILABLE;
+    }
     return readExact(tx, ref, input.documentId, input.versionId, input.range);
   });
 }
@@ -308,7 +326,9 @@ async function readExact(
   try {
     return await readLive(...args);
   } catch (error) {
-    if (error instanceof CorruptContentError) return NOT_AVAILABLE;
+    if (error instanceof CorruptContentError) {
+      return NOT_AVAILABLE;
+    }
     throw error;
   }
 }
@@ -331,7 +351,9 @@ export async function readDocumentAt(
   },
 ): Promise<DocumentRead> {
   await input.authorize(tx);
-  if (!(await editionExists(tx, input.ref))) return NOT_AVAILABLE;
+  if (!(await editionExists(tx, input.ref))) {
+    return NOT_AVAILABLE;
+  }
   return readExact(
     tx,
     input.ref,
@@ -351,7 +373,9 @@ export async function listDocumentsAt(
   },
 ): Promise<DocumentPage | NotAvailable> {
   await input.authorize(tx);
-  if (!(await editionExists(tx, input.ref))) return NOT_AVAILABLE;
+  if (!(await editionExists(tx, input.ref))) {
+    return NOT_AVAILABLE;
+  }
   return pageDocuments(tx, input.ref, input.afterPath, input.limit);
 }
 
@@ -380,8 +404,9 @@ export function listDocumentHistory(
   | NotAvailable
 > {
   return readTransaction(executor, async (tx) => {
-    if (!(await authorizeRead(tx, actor, input.collectionId)))
+    if (!(await authorizeRead(tx, actor, input.collectionId))) {
       return NOT_AVAILABLE;
+    }
     const limit = Math.min(Math.max(input.limit ?? MAX_PAGE, 1), MAX_PAGE);
     const rows = await tx
       .select({

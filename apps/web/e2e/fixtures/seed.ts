@@ -28,8 +28,9 @@ const collections = () =>
   );
 
 function expectKind<T extends Result>(result: T, ...kinds: string[]): T {
-  if (!kinds.includes(result.kind))
+  if (!kinds.includes(result.kind)) {
     throw new Error(`seed refused: ${result.kind}`);
+  }
   return result;
 }
 

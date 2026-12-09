@@ -213,8 +213,14 @@ test('reasoning parts pass the guard under the metadata cap and an over-cap reas
   const guard = createStreamGuard(small({ metadataBytes: 1000 }));
   const ok = await run(guard, reasoning);
   assert.equal(ok.error, undefined);
-  assert.deepEqual(ok.seen.map((part) => part.type), reasoning.map((part) => part.type));
-  assert.ok(guard.state().metadataBytes > 30, 'reasoning bytes count toward the metadata cap');
+  assert.deepEqual(
+    ok.seen.map((part) => part.type),
+    reasoning.map((part) => part.type),
+  );
+  assert.ok(
+    guard.state().metadataBytes > 30,
+    'reasoning bytes count toward the metadata cap',
+  );
   const tight = createStreamGuard(small({ metadataBytes: 60 }));
   assert.equal((await run(tight, reasoning)).error.code, 'metadata-limit');
 });
@@ -229,7 +235,10 @@ test('tool-call step parts pass the guard and count against the metadata cap', a
   const guard = createStreamGuard(small({ metadataBytes: 1000 }));
   const { seen, error } = await run(guard, toolParts);
   assert.equal(error, undefined);
-  assert.deepEqual(seen.map((part) => part.type), toolParts.map((part) => part.type));
+  assert.deepEqual(
+    seen.map((part) => part.type),
+    toolParts.map((part) => part.type),
+  );
   assert.ok(guard.state().metadataBytes > 0);
   const tight = createStreamGuard(small({ metadataBytes: 40 }));
   assert.equal((await run(tight, toolParts)).error.code, 'metadata-limit');
@@ -262,7 +271,12 @@ test('unsupported parts are refused, including reasoning, one-over reasoning cas
   // a valid stream with exactly one extra unsupported part
   const guard = createStreamGuard(small({ metadataBytes: 1000 }));
   const parts = text(...deltas(1));
-  parts.splice(2, 0, { type: 'source', sourceType: 'url', id: 's', url: 'https://x.invalid' });
+  parts.splice(2, 0, {
+    type: 'source',
+    sourceType: 'url',
+    id: 's',
+    url: 'https://x.invalid',
+  });
   assert.equal((await run(guard, parts)).error.code, 'unsupported-part');
   // multi-ID text
   const multi = createStreamGuard(small({ metadataBytes: 1000 }));

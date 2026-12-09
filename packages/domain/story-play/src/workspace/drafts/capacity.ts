@@ -37,8 +37,9 @@ export function checkDraftCapacity(input: {
 }): CapacityViolation | undefined {
   const released = new Set(input.release);
   const kept = input.active.filter((d) => !released.has(d.id));
-  if (kept.length + input.retainBytes.length > MAX_ACTIVE_DRAFTS)
+  if (kept.length + input.retainBytes.length > MAX_ACTIVE_DRAFTS) {
     return 'draft-count';
+  }
   const bytes =
     kept.reduce((sum, d) => sum + d.byteLength, 0) +
     input.retainBytes.reduce((sum, b) => sum + b, 0);

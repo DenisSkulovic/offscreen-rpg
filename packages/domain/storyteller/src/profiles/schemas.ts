@@ -54,20 +54,22 @@ export const profileContentSchema = z.strictObject({
     .max(PROFILE_LIMITS.skillsPerRevision)
     .refine((ids) => new Set(ids).size === ids.length)
     .default([]),
-  creativeDefaults: z.preprocess(
-    (value) => {
-      if (value === undefined) return undefined;
-      if (value === null) return null;
-      if (
-        typeof value === 'object' &&
-        value !== null &&
-        Object.keys(value as object).length === 0
-      )
-        return null;
-      return value;
-    },
-    writerFacingSettingsSchema.nullable().default(null),
-  ),
+  creativeDefaults: z.preprocess((value) => {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (value === null) {
+      return null;
+    }
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      Object.keys(value as object).length === 0
+    ) {
+      return null;
+    }
+    return value;
+  }, writerFacingSettingsSchema.nullable().default(null)),
 });
 
 type ParsedProfileContent = z.infer<typeof profileContentSchema>;

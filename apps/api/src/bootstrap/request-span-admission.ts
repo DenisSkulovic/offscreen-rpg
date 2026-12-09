@@ -1,0 +1,99 @@
+// The only spans the API exports: the server span of `request-metrics.ts` and the operation
+// spans of `operation-tracing.ts`. Anything else a library creates in this process is dropped
+// before it is queued. The Collector checks the same shapes again
+// (`infra/platform/observability/dev/collector.yaml`).
+//
+// Loaded before telemetry starts, so it must not import Pino or a framework.
+import {
+  isSpanContextValid,
+  SpanKind,
+  SpanStatusCode,
+} from '@opentelemetry/api';
+import type { ReadableSpan } from '@offscreen/observability/startup';
+import { OPERATION_NAMES, OPERATION_SCOPE } from './operation-tracing.js';
+import { isListedRoute, requestSpanName } from './request-outcome.js';
+
+const ATTRIBUTES = new Set([
+  'http.request.method',
+  'http.route',
+  'http.response.status_code',
+  'offscreen.http.outcome',
+]);
+const METHOD = /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$/;
+
+/** What both span families must be: from the named scope, and carrying nothing extra. */
+function isBare(span: ReadableSpan, scope: string, failed: boolean): boolean {
+  return (
+    span.instrumentationScope.name === scope &&
+    !span.instrumentationScope.version &&
+    !span.instrumentationScope.schemaUrl &&
+    span.spanContext().traceState === undefined &&
+    span.events.length === 0 &&
+    span.links.length === 0 &&
+    span.status.message === undefined &&
+    span.status.code === (failed ? SpanStatusCode.ERROR : SpanStatusCode.UNSET)
+  );
+}
+
+export function isRequestSpan(span: ReadableSpan): boolean {
+  const {
+    'http.request.method': method,
+    'http.route': route,
+    'http.response.status_code': status,
+    'offscreen.http.outcome': outcome,
+  } = span.attributes;
+  if (typeof method !== 'string' || !METHOD.test(method)) {
+    return false;
+  }
+  if (outcome !== 'completed' && outcome !== 'aborted') {
+    return false;
+  }
+  if (
+    route !== undefined &&
+    (typeof route !== 'string' || !isListedRoute(method, route))
+  ) {
+    return false;
+  }
+  if (
+    status !== undefined &&
+    (typeof status !== 'number' ||
+      !Number.isInteger(status) ||
+      status < 100 ||
+      status > 599)
+  ) {
+    return false;
+  }
+  // A completed response always has a status.
+  if (outcome === 'completed' && status === undefined) {
+    return false;
+  }
+
+  const failed =
+    outcome === 'completed' && status !== undefined && status >= 500;
+  return (
+    isBare(span, 'offscreen.http', failed) &&
+    span.kind === SpanKind.SERVER &&
+    span.name === requestSpanName(method, route) &&
+    span.parentSpanContext === undefined &&
+    Object.keys(span.attributes).every((key) => ATTRIBUTES.has(key))
+  );
+}
+
+export function isOperationSpan(span: ReadableSpan): boolean {
+  const outcome = span.attributes['offscreen.operation.outcome'];
+  const parent = span.parentSpanContext;
+  return (
+    (outcome === 'returned' || outcome === 'threw') &&
+    isBare(span, OPERATION_SCOPE, outcome === 'threw') &&
+    span.kind === SpanKind.INTERNAL &&
+    (OPERATION_NAMES as readonly string[]).includes(span.name) &&
+    parent !== undefined &&
+    isSpanContextValid(parent) &&
+    !parent.isRemote &&
+    Object.keys(span.attributes).length === 1
+  );
+}
+
+export function isApiSpan(span: ReadableSpan): boolean {
+  return isRequestSpan(span) || isOperationSpan(span);
+}

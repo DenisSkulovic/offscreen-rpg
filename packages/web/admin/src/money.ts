@@ -5,7 +5,9 @@ const MICRO_PER_USD = 1_000_000n;
 /** "12.5" to "12500000". Null unless it is plain, non-negative, with at most 6 decimals. */
 export function usdToMicrousd(usd: string): string | null {
   const match = /^([0-9]{1,13})(?:\.([0-9]{1,6}))?$/.exec(usd.trim());
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const [, whole = '', fraction = ''] = match;
   return BigInt(whole + fraction.padEnd(6, '0')).toString();
 }

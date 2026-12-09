@@ -41,4 +41,6 @@ try {
   await telemetry.shutdown();
 }
 // A failed start can leave connections open that would keep the process alive.
-if (!succeeded) process.exit(1);
+if (!succeeded) {
+  process.exit(1);
+}

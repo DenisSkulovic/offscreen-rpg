@@ -92,8 +92,9 @@ export function admitWriterContext(
   if (
     encoder.encode(input.instructions).length + descriptorBytes >
     caps.instructionsBytes
-  )
+  ) {
     return { ok: false, code: 'text-too-large' };
+  }
   const result = assembleModelContext({
     instructions: input.instructions,
     mission: input.mission,

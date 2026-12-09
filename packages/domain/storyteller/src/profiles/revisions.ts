@@ -46,15 +46,19 @@ export async function saveProfile(
     { ...input, ...base, action: 'save', digest, allow: canEdit },
     async (tx) => {
       const head = await headRevision(tx, base.profileId);
-      if (!head || head.id !== expectedRevisionId)
+      if (!head || head.id !== expectedRevisionId) {
         return head
           ? { status: 'stale-revision', headRevisionId: head.id }
           : { status: 'not-available' };
+      }
       const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
-      if (skillRefusal) return skillRefusal;
+      if (skillRefusal) {
+        return skillRefusal;
+      }
       // A fully identical save returns the head without a new revision.
-      if (await isIdentical(tx, head, content))
+      if (await isIdentical(tx, head, content)) {
         return { status: 'ok', revisionId: head.id };
+      }
       return appendRevision(tx, head, content, input.actorId);
     },
   );
@@ -87,17 +91,22 @@ export async function restoreProfile(
     { ...input, ...base, action: 'restore', digest, allow: canEdit },
     async (tx) => {
       const head = await headRevision(tx, base.profileId);
-      if (!head || head.id !== expectedRevisionId)
+      if (!head || head.id !== expectedRevisionId) {
         return head
           ? { status: 'stale-revision', headRevisionId: head.id }
           : { status: 'not-available' };
+      }
       const source = await exactRevision(tx, base.profileId, sourceRevisionId);
-      if (!source) return { status: 'revision-not-found' };
+      if (!source) {
+        return { status: 'revision-not-found' };
+      }
       const content = normalizeContent(
         contentOf(source, await skillIdsOf(tx, source.id)),
       );
       const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
-      if (skillRefusal) return skillRefusal;
+      if (skillRefusal) {
+        return skillRefusal;
+      }
       return appendRevision(tx, head, content, input.actorId);
     },
   );
@@ -110,8 +119,9 @@ async function appendRevision(
   actorId: string,
 ) {
   // Root writers alone advance the number; refuse rather than wrap.
-  if (head.revision >= 2_147_483_647)
+  if (head.revision >= 2_147_483_647) {
     throw new Error('profile revision counter exhausted');
+  }
   const revisionId = crypto.randomUUID();
   await insertRevision(tx, {
     revisionId,

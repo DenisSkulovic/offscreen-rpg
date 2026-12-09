@@ -117,14 +117,18 @@ export interface ScriptRun {
 export async function runScripted(
   mission: WriterMission,
   steps: readonly Step[],
-  hooks: { beforeInvoke?: (name: string, ordinal: number) => Promise<void> } = {},
+  hooks: {
+    beforeInvoke?: (name: string, ordinal: number) => Promise<void>;
+  } = {},
 ): Promise<ScriptRun> {
   const results: ToolResult[] = [];
   let generateCalls = 0;
   const ports: TurnPorts = {
     async generateStep() {
       const step = steps[generateCalls++];
-      if (step === undefined) throw new Error('unscripted generateStep');
+      if (step === undefined) {
+        throw new Error('unscripted generateStep');
+      }
       return step(results);
     },
     async invokeTool(c) {
@@ -133,7 +137,12 @@ export async function runScripted(
         effectKey: c.effectKey,
         signal: new AbortController().signal,
       });
-      results.push({ name: c.toolName, effectKey: c.effectKey, input: c.input, outcome: r.outcome });
+      results.push({
+        name: c.toolName,
+        effectKey: c.effectKey,
+        input: c.input,
+        outcome: r.outcome,
+      });
       return r.outcome;
     },
     now: () => Date.now(),
@@ -171,8 +180,9 @@ export async function profileWithSkills(
       skillVersionIds: [...skillVersionIds],
     },
   });
-  if (r.status !== 'applied' || r.revisionId === null)
+  if (r.status !== 'applied' || r.revisionId === null) {
     throw new Error(`profile refused: ${JSON.stringify(r)}`);
+  }
   return { profileId: r.profileId, revisionId: r.revisionId };
 }
 
@@ -192,10 +202,16 @@ export interface StartedAttempt {
  */
 export async function startAttempt(
   fx: StoryPlayFixture,
-  launched: { storyId: string; attemptId: string | null; owner?: { userId: string } },
+  launched: {
+    storyId: string;
+    attemptId: string | null;
+    owner?: { userId: string };
+  },
   userId = launched.owner?.userId ?? 'alice',
 ): Promise<StartedAttempt> {
-  if (launched.attemptId === null) throw new Error('no attempt to start');
+  if (launched.attemptId === null) {
+    throw new Error('no attempt to start');
+  }
   const attemptId = launched.attemptId;
   const executorRef = `exec-${randomUUID()}`;
   const setId = randomUUID();
@@ -271,7 +287,8 @@ export async function composeFor(
       loadContext: async (_db, identity) => ({
         userId: started.userId,
         profileBody: 'Narrate plainly.',
-        missionContext: options.missionContext ?? `The ${identity.purpose} mission.`,
+        missionContext:
+          options.missionContext ?? `The ${identity.purpose} mission.`,
         direction: 'Begin at dawn.',
         atHand: options.atHand ?? [],
         references: options.references ?? [],
@@ -289,7 +306,9 @@ async function purposeOf(
   db: Db,
   attemptId: string,
 ): Promise<WriterAttemptIdentity['purpose']> {
-  const { rows } = await db.execute<{ purpose: WriterAttemptIdentity['purpose'] }>(
+  const { rows } = await db.execute<{
+    purpose: WriterAttemptIdentity['purpose'];
+  }>(
     sql`select ad.purpose from story_play_admission ad
           join story_play_attempt a on a.admission_id = ad.id where a.id = ${attemptId}`,
   );
@@ -302,20 +321,26 @@ async function readBaseByDigest(
   started: StartedAttempt,
   digest: string,
 ): Promise<string> {
-  const { rows } = await tx.execute<{ document_id: string; version_id: string }>(
+  const { rows } = await tx.execute<{
+    document_id: string;
+    version_id: string;
+  }>(
     sql`select document_id, version_id from collection_document_version
          where collection_id = ${started.collectionId} and body_sha256 = ${digest} limit 1`,
   );
   const row = rows[0];
-  if (row === undefined) throw new Error(`no base document ${digest}`);
+  if (row === undefined) {
+    throw new Error(`no base document ${digest}`);
+  }
   const r = await readDocumentAt(tx, {
     ref: { collectionId: started.collectionId, edition: started.baseEdition },
     documentId: row.document_id,
     versionId: row.version_id,
     authorize: async () => undefined,
   } as never);
-  if ((r as { kind: string }).kind !== 'ok')
+  if ((r as { kind: string }).kind !== 'ok') {
     throw new Error(`base read: ${(r as { kind: string }).kind}`);
+  }
   return (r as unknown as { text: string }).text;
 }
 
@@ -331,7 +356,9 @@ export async function storyCollectionId(
       [storyId],
     );
     const id = result.rows[0]?.id;
-    if (typeof id !== 'string') throw new Error(`no managed collection for ${storyId}`);
+    if (typeof id !== 'string') {
+      throw new Error(`no managed collection for ${storyId}`);
+    }
     return id;
   });
 }
@@ -406,7 +433,10 @@ export async function competingEdition(
   started: StartedAttempt,
   baseEdition: number,
 ): Promise<void> {
-  const manager = { scopeId: `story:${started.storyId}`, actorId: started.userId };
+  const manager = {
+    scopeId: `story:${started.storyId}`,
+    actorId: started.userId,
+  };
   const prepared = prepareManagedEdition(manager, {
     collectionId: started.collectionId,
     operationId: randomUUID(),
@@ -421,10 +451,13 @@ export async function competingEdition(
       },
     ],
   });
-  if (prepared.kind !== 'ok') throw new Error('competing edition invalid');
+  if (prepared.kind !== 'ok') {
+    throw new Error('competing edition invalid');
+  }
   await db.transaction(async (tx) => {
     const r = await commitManagedEdition(tx, manager, prepared.prepared);
-    if ((r as { kind: string }).kind !== 'committed')
+    if ((r as { kind: string }).kind !== 'committed') {
       throw new Error(`competing edition: ${JSON.stringify(r)}`);
+    }
   });
 }

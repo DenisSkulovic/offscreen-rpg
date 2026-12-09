@@ -110,10 +110,15 @@ export function checkOpeningStart(input: {
   readonly policy: string | null;
   readonly block: string | null;
 }): PlayRefusal | undefined {
-  if (input.head?.kind !== 'foundation') return refuse('wrong-head');
-  if (input.policy !== 'hold' && input.block === null)
+  if (input.head?.kind !== 'foundation') {
+    return refuse('wrong-head');
+  }
+  if (input.policy !== 'hold' && input.block === null) {
     return refuse('opening-not-held');
-  if (input.slotTaken) return refuse('slot-taken');
+  }
+  if (input.slotTaken) {
+    return refuse('slot-taken');
+  }
   return undefined;
 }
 
@@ -128,13 +133,19 @@ export function checkDecision(input: {
   readonly slotTaken: boolean;
 }): PlayRefusal | undefined {
   const { head } = input;
-  if (!head || head.id !== input.expectedPublicationId)
+  if (!head || head.id !== input.expectedPublicationId) {
     return refuse('stale-head');
-  if (head.kind !== 'passage') return refuse('wrong-head');
+  }
+  if (head.kind !== 'passage') {
+    return refuse('wrong-head');
+  }
   const offered = head.offeredIntentions;
-  if (!Array.isArray(offered) || input.optionOrdinal >= offered.length)
+  if (!Array.isArray(offered) || input.optionOrdinal >= offered.length) {
     return refuse('option-not-offered');
-  if (input.slotTaken) return refuse('slot-taken');
+  }
+  if (input.slotTaken) {
+    return refuse('slot-taken');
+  }
   return undefined;
 }
 
@@ -195,7 +206,9 @@ export async function currentPlayer(
       capability: 'play',
     });
   } catch (error) {
-    if (error instanceof AuthorityDenied) return undefined;
+    if (error instanceof AuthorityDenied) {
+      return undefined;
+    }
     throw error;
   }
 }
@@ -206,7 +219,9 @@ export async function lockStoryAndCheckReadAccess(
   storyId: string,
   userId: string,
 ): Promise<boolean> {
-  if (!(await lockStoryRoot(tx, storyId))) return false;
+  if (!(await lockStoryRoot(tx, storyId))) {
+    return false;
+  }
   try {
     await requireCurrentParticipant(tx, {
       storyId,
@@ -215,7 +230,9 @@ export async function lockStoryAndCheckReadAccess(
     });
     return true;
   } catch (error) {
-    if (error instanceof AuthorityDenied) return false;
+    if (error instanceof AuthorityDenied) {
+      return false;
+    }
     throw error;
   }
 }

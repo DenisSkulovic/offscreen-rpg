@@ -114,7 +114,9 @@ export async function acceptStoryCommand(
   const { purpose, actor, storyId, operationId, quoteToken } = command;
   const userId = actor.userId;
   const terms = readUnverifiedQuoteTerms(quoteToken);
-  if (!terms) return { status: 'refused', code: 'quote_invalid' };
+  if (!terms) {
+    return { status: 'refused', code: 'quote_invalid' };
+  }
   // Only what was submitted, so that a replay compares after any change of state.
   const intent = await prepareIntent({
     envelope: {
@@ -137,17 +139,21 @@ export async function acceptStoryCommand(
       // A refused payer is acted on only after the replay.
       const payer = await lockActorAndPayer(tx, fin, userId);
       await lockCommandKey(tx, userId, operationId);
-      if (!(await lockStoryAndCheckReadAccess(tx, storyId, userId)))
+      if (!(await lockStoryAndCheckReadAccess(tx, storyId, userId))) {
         return refuse('not_available');
+      }
       const receipt = await findCommand(tx, userId, operationId);
       if (receipt) {
-        if (!sameCommandIntent(receipt, intent))
+        if (!sameCommandIntent(receipt, intent)) {
           return refuse('operation_conflict');
+        }
         const { admissionId, attemptId } = receipt;
         return { status: 'replayed', storyId, admissionId, attemptId };
       }
       const participant = await currentPlayer(tx, storyId, userId);
-      if (!participant) return refuse('not_available');
+      if (!participant) {
+        return refuse('not_available');
+      }
       const plan = await command.plan(tx);
       await requireLiveQuote(tx, deps.keys, quoteToken, {
         actorId: userId,
@@ -156,7 +162,9 @@ export async function acceptStoryCommand(
         selectionDigest: commandSelectionDigest(storyId, command),
         terms: currentTerms(deps.policy, [plan.phase]),
       });
-      if (payer.status === 'denied') return refuse(payer.reason);
+      if (payer.status === 'denied') {
+        return refuse(payer.reason);
+      }
       await lockContentScopeShared(tx, storyId);
       const { admissionId, attemptId } = await plan.admit({
         tx,
@@ -178,7 +186,9 @@ export async function acceptStoryCommand(
       return { status: 'admitted', storyId, admissionId, attemptId };
     },
   );
-  if (result.status === 'admitted') await hintStoryChanged(deps, storyId);
+  if (result.status === 'admitted') {
+    await hintStoryChanged(deps, storyId);
+  }
   return result;
 }
 

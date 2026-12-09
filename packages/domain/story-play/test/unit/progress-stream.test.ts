@@ -85,7 +85,9 @@ function harness() {
     verifySession: async () => state.session,
   };
   const hint = (message: string | null = '1') => {
-    for (const listener of [...state.listeners]) listener(message);
+    for (const listener of [...state.listeners]) {
+      listener(message);
+    }
   };
   return { state, deps, hint };
 }
@@ -94,7 +96,9 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const opened: PlayerStream[] = [];
 // An open stream holds a heartbeat timer.
 afterEach(() => {
-  for (const stream of opened.splice(0)) stream.close();
+  for (const stream of opened.splice(0)) {
+    stream.close();
+  }
 });
 async function open(h: ReturnType<typeof harness>) {
   const stream = await openPlayerStream(h.deps, ACTOR, STORY, 'tag-1');
@@ -111,8 +115,12 @@ test('ready and phase come first; a hint during the first snapshot is kept', asy
   const stream = await open(h);
   assert.equal(h.state.channel, hintChannel(STORY));
   const events = [];
-  for (let i = 0; i < 3; i += 1) events.push((await stream.next()).value);
-  for (const event of events) playerEventSchema.parse(event);
+  for (let i = 0; i < 3; i += 1) {
+    events.push((await stream.next()).value);
+  }
+  for (const event of events) {
+    playerEventSchema.parse(event);
+  }
   assert.deepEqual(events, [
     {
       type: 'ready',
@@ -174,7 +182,9 @@ test('the heartbeat reports changes only, and revocation ends the stream silentl
 test('a refusal before the first event rejects and frees its slot', async () => {
   const h = harness();
   h.state.member = false;
-  for (let i = 0; i < 3; i += 1) await assert.rejects(open(h), AuthorityDenied);
+  for (let i = 0; i < 3; i += 1) {
+    await assert.rejects(open(h), AuthorityDenied);
+  }
   assert.equal(h.state.reads, 0);
   assert.equal(h.state.listeners.size, 0);
 });
@@ -190,8 +200,9 @@ test('two streams per user and story, twenty per process', async () => {
   await assert.rejects(open(h), PlayerStreamLimitError);
 
   const limits = createStreamLimits();
-  for (let i = 0; i < PLAYER_STREAM_LIMITS.perProcess; i += 1)
+  for (let i = 0; i < PLAYER_STREAM_LIMITS.perProcess; i += 1) {
     limits.acquire(`user-${i}`, STORY);
+  }
   assert.throws(
     () => limits.acquire('user-new', STORY),
     PlayerStreamLimitError,
@@ -214,7 +225,9 @@ test('a hint publish failure is counted and never thrown', async () => {
   const publisher = createHintPublisher({
     async publish(channel, message) {
       sent.push([channel, message]);
-      if (sent.length > 1) throw new Error('down');
+      if (sent.length > 1) {
+        throw new Error('down');
+      }
     },
   });
   await publisher.publish(STORY);

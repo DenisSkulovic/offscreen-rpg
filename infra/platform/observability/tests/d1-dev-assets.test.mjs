@@ -432,6 +432,7 @@ const dashboards = () =>
   );
 
 const isLogPanel = (panel) => panel.datasource?.type === 'loki';
+const API_ERRORS = 'Recent API 5xx diagnostic records';
 
 const REQUEST_DURATION = 'http_server_request_duration_seconds';
 const isRequestPanel = (panel) =>
@@ -460,6 +461,26 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
       ['offscreen-traces', 'tempo', 'http://tempo:3200', false],
     ],
   );
+  // The one link between datasources: a log record's trace ID opens that trace.
+  assert.deepEqual(
+    yaml(`${DEV}/provisioning/datasources.yaml`).datasources.map(
+      (d) => d.jsonData?.derivedFields,
+    ),
+    [
+      undefined,
+      [
+        {
+          name: 'trace_id',
+          matcherType: 'label',
+          matcherRegex: 'trace_id',
+          url: '$${__value.raw}',
+          urlDisplayLabel: 'Open trace',
+          datasourceUid: 'offscreen-traces',
+        },
+      ],
+      undefined,
+    ],
+  );
   const { providers } = yaml(`${DEV}/provisioning/dashboards.yaml`);
   assert.equal(providers.length, 1);
   assert.equal(providers[0].type, 'file');
@@ -483,8 +504,11 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
       ['row', 'HTTP | API request metrics'],
       ['timeseries', 'API completed requests per second'],
       ['timeseries', 'API 5xx responses per second'],
-      ['timeseries', 'API completed response duration p50 / p95'],
+      ['timeseries', 'API duration of all completed responses p50 / p95'],
       ['timeseries', 'API aborted requests per second'],
+      ['timeseries', 'API requests per second by method and route'],
+      ['timeseries', 'API response duration p95 by method and route'],
+      ['logs', 'Recent API 5xx diagnostic records'],
       ['row', 'Gameplay | observed log events, not current story state'],
       ['timeseries', 'Worker activity duration p95 by activity'],
       ['timeseries', 'Worker technical failures by activity'],
@@ -500,7 +524,23 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
     new Set(overview.panels.map((p) => p.id)).size,
     overview.panels.length,
   );
-  assert.equal(runtime.panels.length + telemetry.panels.length, 6);
+  assert.deepEqual(
+    runtime.panels.map((p) => [p.type, p.title]),
+    [
+      ['timeseries', 'Event loop utilization'],
+      ['timeseries', 'Observed fresh heap used'],
+      ['timeseries', 'Heap used by space'],
+      [
+        'row',
+        "Database connection pools | each process's own pool, not the server",
+      ],
+      ['timeseries', 'Pool entries idle and not idle'],
+      ['timeseries', 'Pool connection limit'],
+      ['timeseries', 'Non-idle pool utilization'],
+      ['timeseries', 'Requests waiting for a pool connection'],
+    ],
+  );
+  assert.equal(telemetry.panels.length, 3);
   const datasource = { type: 'prometheus', uid: 'offscreen-metrics' };
   const logs = { type: 'loki', uid: 'offscreen-logs' };
   const targets = new Set([...uids.map((uid) => `/d/${uid}`), '/explore']);
@@ -537,6 +577,9 @@ test('metric queries select only actual families and jobs, without trace or RED 
     ),
   );
   assert.deepEqual([...families].sort(), [
+    'db_client_connection_count',
+    'db_client_connection_limit',
+    'db_client_connection_pending_requests',
     'nodejs_eventloop_utilization_ratio',
     'otelcol_exporter_sent_log_records',
     'otelcol_exporter_sent_metric_points',
@@ -598,7 +641,7 @@ test('metric queries select only actual families and jobs, without trace or RED 
 test('log queries count each request once, use admitted names and invent no values', () => {
   const [overview] = dashboards();
   const queries = overview.panels
-    .filter(isLogPanel)
+    .filter((p) => isLogPanel(p) && p.title !== API_ERRORS)
     .flatMap((p) => p.targets.map((t) => t.expr));
   const { log_statements: statements } = yaml(`${DEV}/collector.yaml`)
     .processors['transform/sanitize'];
@@ -618,23 +661,81 @@ test('log queries count each request once, use admitted names and invent no valu
   }
 });
 
+test('the API 5xx panel lists records by status and message and counts nothing', () => {
+  const [overview] = dashboards();
+  const panel = overview.panels.find((p) => p.title === API_ERRORS);
+  assert.equal(panel.type, 'logs');
+  assert.deepEqual(
+    panel.targets.map((t) => t.expr),
+    [
+      '{service_name="game-api"} |~ "request (completed|failed|aborted)" | status >= 500 | __error__="" | line_format "{{__line__}}: {{.status}} {{.method}} {{.route}} {{.requestId}}"',
+      '{service_name="game-api"} |= "request exception" | line_format "{{__line__}}: {{.status}} {{.code}} {{.requestId}}"',
+    ],
+  );
+});
+
 test('request queries keep abandoned requests apart and invent no values', () => {
   const [overview] = dashboards();
   const queries = overview.panels
     .filter(isRequestPanel)
     .flatMap((p) => p.targets.map((t) => t.expr));
-  assert.equal(queries.length, 5);
+  assert.equal(queries.length, 7);
   for (const query of queries) {
-    assert.match(query, /\{service_name="game-api",offscreen_http_outcome="/);
+    assert.match(query, /\{service_name="game-api"[,}]/);
     assert.match(query, /\[\$__rate_interval\]/);
     assert.doesNotMatch(query, /vector\(/);
   }
-  // Only the aborted panel reads abandoned requests; counts, 5xx and duration exclude them.
+  // Besides the aborted panel, only the rate by route reads abandoned requests; completed
+  // counts, 5xx and durations exclude them.
   assert.deepEqual(
     queries.filter((q) => !q.includes('offscreen_http_outcome="completed"')),
     [
       `sum(rate(${REQUEST_DURATION}_count{service_name="game-api",offscreen_http_outcome="aborted"}[$__rate_interval]))`,
+      `label_replace(sum by (http_request_method, http_route) (rate(${REQUEST_DURATION}_count{service_name="game-api"}[$__rate_interval])), "http_route", "unclassified", "http_route", "")`,
     ],
+  );
+  const byRoute = queries.find((q) => q.includes('sum by (le, http_request'));
+  assert.ok(byRoute.startsWith('histogram_quantile(0.95, '));
+  assert.ok(byRoute.includes('http_route!="",'));
+  const left = byRoute.match(/http_route!~"([^"]*)"/)[1].split('|');
+  assert.deepEqual(left, [
+    '/healthz/live',
+    '/healthz/ready',
+    '/api/stories/:storyId/events',
+    '/api/dev/stories/:storyId/events',
+  ]);
+});
+
+test('pool queries read current values per process and pool, and invent none', () => {
+  const [, runtime] = dashboards();
+  const panels = runtime.panels.filter((p) =>
+    p.targets?.some((t) => t.expr.includes('db_client_connection')),
+  );
+  assert.equal(panels.length, 4);
+  for (const panel of panels) {
+    const [{ expr, legendFormat }] = panel.targets;
+    assert.doesNotMatch(expr, /rate\(|increase\(|sum\b|avg\b|vector\(/);
+    assert.ok(legendFormat.includes('{{db_client_connection_pool_name}}'));
+    // Every series read is limited to the selection and to the last 60 seconds. A selector
+    // holds Grafana's own `${...}` variables.
+    const selectors = [
+      ...expr.matchAll(
+        /(timestamp\()?db_client\w+\{(?:\$\{[^}]*\}|[^}$])*\}(\) < 60)?/g,
+      ),
+    ];
+    assert.ok(selectors.length >= 2);
+    assert.equal(
+      selectors.filter(([, timestamp, bound]) => timestamp && bound).length,
+      selectors.length / 2,
+    );
+    for (const [selector] of selectors) {
+      assert.ok(selector.includes('job=~"${job:regex}"'));
+      assert.ok(selector.includes('instance=~"${instance:regex}"'));
+    }
+  }
+  assert.match(
+    panels[2].targets[0].expr,
+    /^100 \* \(.+state="used".+\) \/ ignoring \(db_client_connection_state\) \(db_client_connection_limit/,
   );
 });
 
@@ -646,7 +747,9 @@ test('the PromQL fixture keeps nine assertions over the actual runtime queries',
   assert.equal(assertions.length, 9);
   const shape = (expr) => expr.replace(/\b(job|instance)=~"[^"]*"/g, '$1=~"_"');
   const runtime = new Set(
-    dashboards()[1].panels.flatMap((p) => p.targets.map((t) => shape(t.expr))),
+    dashboards()[1].panels.flatMap((p) =>
+      (p.targets ?? []).map((t) => shape(t.expr)),
+    ),
   );
   for (const { expr } of assertions) {
     assert.ok(runtime.has(shape(expr)), 'fixture query matches a panel');

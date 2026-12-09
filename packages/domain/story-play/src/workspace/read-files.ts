@@ -49,8 +49,9 @@ export function workingReads(
     return db.transaction(async (tx) => {
       const budget = async (): Promise<void> => {
         const remaining = deadlineAt - performance.now();
-        if (remaining <= 0)
+        if (remaining <= 0) {
           throw Object.assign(new Error('deadline'), { code: QUERY_CANCELED });
+        }
         await tx.execute(
           sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
         );
@@ -63,14 +64,17 @@ export function workingReads(
 
   const bodyOf = async (tx: Tx, doc: EffectiveDocument): Promise<string> => {
     if (doc.origin === 'base') {
-      if (options.readBase === undefined)
+      if (options.readBase === undefined) {
         throw new Error('base body reader is not wired');
+      }
       return options.readBase(tx, doc.digest);
     }
     const text = (await readContentTexts(tx, storyId, [doc.digest])).get(
       doc.digest,
     );
-    if (text === undefined) throw new Error('document text is missing');
+    if (text === undefined) {
+      throw new Error('document text is missing');
+    }
     return text;
   };
 
@@ -116,13 +120,18 @@ export function workingReads(
       result = await run();
     } catch (error) {
       const refusal = refusalFor(error, path);
-      if (refusal === undefined) throw error;
-      if (disclose === undefined) await recordRefusal(refusal);
+      if (refusal === undefined) {
+        throw error;
+      }
+      if (disclose === undefined) {
+        await recordRefusal(refusal);
+      }
       throw refusal;
     }
     const served = serves(result);
-    if (disclose === undefined) await recordServed(served);
-    else if (served !== undefined)
+    if (disclose === undefined) {
+      await recordServed(served);
+    } else if (served !== undefined) {
       disclose({
         observation: {
           scope,
@@ -131,6 +140,7 @@ export function workingReads(
         },
         ...(served.origin === 'working' ? { source: served.digest } : {}),
       });
+    }
     return result;
   };
 
@@ -140,14 +150,17 @@ export function workingReads(
         path,
         async () => {
           const logical = toWorkingPath(path);
-          if (logical === undefined) throw new FileNotFoundError(path);
+          if (logical === undefined) {
+            throw new FileNotFoundError(path);
+          }
           return readTx(async (tx, budget) => {
             const found =
               logical === '' ? undefined : await findOne(tx, logical);
             if (found === undefined) {
               await budget();
-              if (await isDirectory(tx, logical))
+              if (await isDirectory(tx, logical)) {
                 throw new IsDirectoryError(path);
+              }
               throw new FileNotFoundError(path);
             }
             await budget();
@@ -161,10 +174,13 @@ export function workingReads(
     exists(path: string): Promise<boolean> {
       return observed(path, async () => {
         const logical = toWorkingPath(path);
-        if (logical === undefined) return false;
+        if (logical === undefined) {
+          return false;
+        }
         return readTx(async (tx, budget) => {
-          if (logical !== '' && (await findOne(tx, logical)) !== undefined)
+          if (logical !== '' && (await findOne(tx, logical)) !== undefined) {
             return true;
+          }
           await budget();
           return isDirectory(tx, logical);
         });
@@ -174,7 +190,9 @@ export function workingReads(
     stat(path: string): Promise<FileStat> {
       return observed(path, async () => {
         const logical = toWorkingPath(path);
-        if (logical === undefined) throw new FileNotFoundError(path);
+        if (logical === undefined) {
+          throw new FileNotFoundError(path);
+        }
         return readTx(async (tx, budget) => {
           const doc = logical === '' ? undefined : await findOne(tx, logical);
           if (doc !== undefined) {
@@ -210,16 +228,20 @@ export function workingReads(
     readdir(path: string, listOptions?: ListOptions): Promise<FileEntry[]> {
       return observed(path, async () => {
         const logical = toWorkingPath(path);
-        if (logical === undefined) throw new DirectoryNotFoundError(path);
+        if (logical === undefined) {
+          throw new DirectoryNotFoundError(path);
+        }
         return readTx(async (tx, budget) => {
-          if (logical !== '' && (await findOne(tx, logical)) !== undefined)
+          if (logical !== '' && (await findOne(tx, logical)) !== undefined) {
             throw new NotDirectoryError(path);
+          }
           await budget();
           const docs = await effectiveDocuments(tx, setId, area, {
             under: logical,
           });
-          if (logical !== '' && docs.length === 0)
+          if (logical !== '' && docs.length === 0) {
             throw new DirectoryNotFoundError(path);
+          }
           if (listOptions?.recursive === true) {
             const prefix = logical === '' ? '' : `${logical}/`;
             return docs.map((d) => ({

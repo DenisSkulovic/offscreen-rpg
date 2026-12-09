@@ -1,6 +1,5 @@
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import {
-  CanActivate,
-  ExecutionContext,
   Inject,
   Injectable,
   ServiceUnavailableException,
@@ -9,6 +8,7 @@ import {
 import type { Request } from 'express';
 import { resolveSession, type Auth } from '@offscreen/authn';
 import type { CurrentUser } from '@offscreen/authn/schemas';
+import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { AuthOperations } from './auth-operations.js';
 
 export const AUTH = Symbol('AUTH');
@@ -22,7 +22,9 @@ function lookupSession(
   request: Request,
 ) {
   const headers = new Headers();
-  if (request.headers.cookie) headers.set('cookie', request.headers.cookie);
+  if (request.headers.cookie) {
+    headers.set('cookie', request.headers.cookie);
+  }
   return operations.run(() => resolveSession(auth, headers));
 }
 
@@ -38,7 +40,9 @@ export function recheckSession(
   const { id, ownerTag } = request.user;
   return async () => {
     const now = await lookupSession(auth, operations, request);
-    if (now.status !== 'authenticated') return now.status;
+    if (now.status !== 'authenticated') {
+      return now.status;
+    }
     return now.user.id === id && now.user.ownerTag === ownerTag
       ? 'current'
       : 'changed';
@@ -65,12 +69,15 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
-    const resolution = await lookupSession(this.auth, this.operations, request);
+    const resolution = await traceOperation('auth.verify_session', () =>
+      lookupSession(this.auth, this.operations, request),
+    );
     if (resolution.status === 'unavailable') {
       throw new ServiceUnavailableException('Identity service unavailable');
     }
-    if (resolution.status !== 'authenticated')
+    if (resolution.status !== 'authenticated') {
       throw new UnauthorizedException();
+    }
     (request as AuthenticatedRequest).user = resolution.user;
     return true;
   }

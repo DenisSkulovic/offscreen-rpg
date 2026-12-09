@@ -126,7 +126,9 @@ const urlFor = (base: string, user: string, password: string, db?: string) => {
   const url = new URL(base);
   url.username = user;
   url.password = password;
-  if (db !== undefined) url.pathname = `/${db}`;
+  if (db !== undefined) {
+    url.pathname = `/${db}`;
+  }
   return url.toString();
 };
 
@@ -159,7 +161,9 @@ async function createRole(
       where p.grantee = 'game_runtime' and p.object_type = 'SEQUENCE' and tbl.relname = any($1::text[])`,
     [tables],
   );
-  for (const row of mirrored.rows) await admin.query(row.grant);
+  for (const row of mirrored.rows) {
+    await admin.query(row.grant);
+  }
 }
 
 async function usageGrants(admin: Client): Promise<void> {
@@ -169,8 +173,9 @@ async function usageGrants(admin: Client): Promise<void> {
     `grant insert on usage_operation, usage_attempt, usage_observation to ${ROLE}`,
     `grant update (closed_to_new_at, close_reason, close_digest, run_binding_version, run_namespace, run_workflow_id, run_id, run_bound_at) on usage_operation to ${ROLE}`,
     `grant update (state, effect_issuer, billing_namespace, provider_effect_id, actual_usd, final_observation_id, release_observation_id, finalized_at, permit_expires_at, dispatch_committed_at) on usage_attempt to ${ROLE}`,
-  ])
+  ]) {
     await admin.query(text);
+  }
 }
 
 type AdminCommand = Record<string, unknown>;
@@ -266,7 +271,9 @@ export async function createHarness(): Promise<Harness> {
     await reader.end().catch(() => undefined);
     await admin.end().catch(() => undefined);
     await fx.cleanup();
-    if (!created) return;
+    if (!created) {
+      return;
+    }
     // The database is gone, and with it every grant of the role.
     const bootstrap = new Client({ connectionString: raw });
     await bootstrap.connect();
@@ -521,7 +528,9 @@ export async function createHarness(): Promise<Harness> {
             'select clock_timestamp() > $1::timestamptz as past',
             [expiresAt],
           );
-          if (row!.past) return;
+          if (row!.past) {
+            return;
+          }
           await new Promise((r) => setTimeout(r, 25));
         }
         assert.fail('the quote did not expire');
@@ -698,7 +707,9 @@ async function someoneWaits(h: Harness): Promise<void> {
       `select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
         where not l.granted and a.datname = current_database()`,
     );
-    if (row!.n > 0) return;
+    if (row!.n > 0) {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
   assert.fail('nothing waited for a lock');

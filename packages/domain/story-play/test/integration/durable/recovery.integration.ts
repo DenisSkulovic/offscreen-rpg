@@ -165,7 +165,9 @@ async function rig(fault: Fault = {}) {
           scheduledTimestampMs,
           scheduleToCloseTimeoutMs,
           heartbeat: () => {
-            if (!dead.has(context)) context.heartbeat();
+            if (!dead.has(context)) {
+              context.heartbeat();
+            }
           },
         };
       },
@@ -231,7 +233,9 @@ async function rig(fault: Fault = {}) {
         try {
           await body();
         } finally {
-          for (const release of hung.splice(0)) release();
+          for (const release of hung.splice(0)) {
+            release();
+          }
         }
       });
     } catch (error) {
@@ -284,7 +288,9 @@ test('2: Worker dies after the reservation, before dispatch', async () => {
       authorizeStep: (
         ...args: Parameters<typeof STEP_CUSTODY.authorizeStep>
       ) => {
-        if (died) return STEP_CUSTODY.authorizeStep(...args);
+        if (died) {
+          return STEP_CUSTODY.authorizeStep(...args);
+        }
         died = true;
         return die();
       },
@@ -374,7 +380,9 @@ for (const [name, operation, cancel] of [
     const r = await rig({
       operations: {
         [operation]: async () => {
-          if (cancel) await stop();
+          if (cancel) {
+            await stop();
+          }
           throw new Error('database unavailable');
         },
       },
@@ -442,13 +450,16 @@ for (const how of ['cancel', 'erasure'] as const) {
     await r.run(async () => {
       await r.start();
       await sending;
-      if (how === 'cancel') await r.handle.cancel();
-      else
-        // Still running: asked to cancel, and the marker stays.
+      if (how === 'cancel') {
+        await r.handle.cancel();
+      } else
+      // Still running: asked to cancel, and the marker stays.
+      {
         assert.deepEqual(
           await deleteStoryExecutions(r.client, r.h.db, r.launched.storyId),
           { deleted: 0, pending: 1 },
         );
+      }
       await r.handle.result().catch(() => undefined);
       end?.();
       const found = await r.state();
@@ -471,7 +482,9 @@ for (const how of ['cancel', 'erasure'] as const) {
             () => false,
             () => true,
           );
-          if (!gone) await new Promise((resolve) => setTimeout(resolve, 100));
+          if (!gone) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
         }
         assert.ok(
           gone,
@@ -564,7 +577,9 @@ function coldWriter(
     calls,
     script: (wire: Uint8Array) => {
       const next = plan.shift();
-      if (!next) return script(wire);
+      if (!next) {
+        return script(wire);
+      }
       sent.push('tools');
       return completion(next);
     },
@@ -624,7 +639,9 @@ test('8: a read whose answer is lost fails the turn with no effect left open', a
   const writer = coldWriter(
     [[write], [read, edit('alpha', 'beta')]],
     (name) => {
-      if (name === 'read_file') throw new Error('answer lost');
+      if (name === 'read_file') {
+        throw new Error('answer lost');
+      }
     },
   );
   const r = await rig(writer);
@@ -688,8 +705,9 @@ test('10: cancelled while the seal waits for a lock: nothing is sealed or publis
   let unlock: (() => Promise<void>) | undefined;
   const r = await rig({
     signal: (activity, signal) => {
-      if (activity === 'seal')
+      if (activity === 'seal') {
         signal.addEventListener('abort', () => cancelled());
+      }
     },
     activities: (first) => ({
       ...first,

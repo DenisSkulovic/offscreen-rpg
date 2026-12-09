@@ -53,7 +53,9 @@ export function eligibilityRefusalCode(
   return reason.replaceAll('-', '_') as Underscored<PlayRefusalReason>;
 }
 
-export function fundingRefusalCode(reason: FundingReason): AdmissionRefusalCode {
+export function fundingRefusalCode(
+  reason: FundingReason,
+): AdmissionRefusalCode {
   return reason === 'rule_headroom' ? 'insufficient_allowance' : reason;
 }
 

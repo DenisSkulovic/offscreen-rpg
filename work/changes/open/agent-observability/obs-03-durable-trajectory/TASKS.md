@@ -1,55 +1,79 @@
 # OBS-03 | task queue
 
-Base `d4f3271df`; recheck source at dispatch. PROPOSED; selected task: none. Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md). T01 → T02 → T03 → T04. T01 and T02 may be built side by side; T02 only needs T01 to type-check the join in T03. T05 is separate. No new dependency in T01–T04.
+Contract [CHANGE](CHANGE.md), facts [SOURCE-MAP](SOURCE-MAP.md); recheck source at dispatch. T01, T02, T04 and T05 can be built side by side; T03 needs the T01 and T02 interfaces. T04 needs only the two variable names. T02 and T05 compile into the same `packages/domain/story-play/build`: use separate worktrees or run them one after the other.
 
-## T01 | Write admitted spans from a plain record | PLANNER-READY, after OBS-02 T01–T02 join
+## T01 | Write admitted spans from a plain record
 
-DEPTH=PATCH. May write `packages/foundation/observability/src/agent-tracing.ts`, `test/unit/agent-tracing.test.mjs`, `README.md`. Read the first two and CHANGE "Spans".
+May write `packages/foundation/observability/src/agent-tracing.ts`, `test/unit/agent-tracing.test.mjs`, `README.md`.
 
-1. Export `AgentSpanRecord`: `span` (the existing `story.*` names), `startedAtMs`, `endedAtMs`, `outcome`, `failed: boolean`, and optional `attemptId`, `step`, `try`, `toolName`, `holdReason`, `modelName`, `transport`, `dispatch`, `settlement`, `inputTokens`, `outputTokens`, `costUsd`.
-2. Add `record(record: AgentSpanRecord): void` to `AgentTracing`. It calls `tracer.startSpan(name, { root: true, startTime: startedAtMs })`, sets attributes, sets status `ERROR` with no message when `failed`, then `end(endedAtMs)`. It never throws.
-3. Add option `modelNames?: readonly string[]`.
-4. Extend the admission list: `session.id` and `offscreen.attempt_id` (same UUID); `tool.name` from `read_file, write_file, edit_file, list_files, delete, move_file, list_changes, discard_change, grep, search_documents, document_history, submit_proposal, skill, skill_read`; `llm.model_name` from `modelNames`; `offscreen.transport` `scripted|live`; `offscreen.dispatch` `not_sent|sent|unknown`; `offscreen.settlement` `compatible|held|unresolved|refused|unacknowledged`; `offscreen.hold_reason` `unsettled_attempt|open_incident|finance_not_cleared|unresolved_tool_effect`; `offscreen.cost_usd` matching `^(0|[1-9]\d{0,8})(\.\d{1,18})?$`.
-5. Rename `offscreen.input_tokens` and `offscreen.output_tokens` to `llm.token_count.prompt` and `llm.token_count.completion`; remove the old keys.
-6. `record` leaves out an optional value that is not on the list, so an unknown tool name loses the name, not the span. Admission still drops a whole span that carries a bad value by any other route.
-7. `offscreen.coverage`, only on `story.generate`: `observed` when `dispatch` is `not_sent`, or `sent` with a `settlement`; otherwise `partial`.
+**Built** (`d7421f687`, branch): `AgentSpanRecord`, `record()`, the new keys and their value lists, `llm.token_count.*` replacing the old token keys, bad optional values omitted.
 
-Test: `pnpm --filter @offscreen/observability build` then `pnpm --filter @offscreen/observability test`, using the existing loopback collector. Negative: a sentinel as tool name, model name, cost and hold reason never reaches the collector.
-Stop: OBS-02's joined API differs from [SOURCE-MAP](SOURCE-MAP.md#tracer-api). Receipt: diff, test result.
+Remaining:
 
-## T02 | Story Play says what each Activity did | PLANNER-READY
+1. Option `modelNames?: readonly string[]`, passed into the admission processor itself and into `isAdmittedSpan`. `llm.model_name` is admitted only when it is one of them and at most 256 bytes. Record field `modelName`.
+2. Cross-field admission: `session.id` and `offscreen.attempt_id` are both present and equal, or both absent; `llm.model_name`, `llm.token_count.*`, `offscreen.transport`, `offscreen.dispatch`, `offscreen.settlement`, `offscreen.cost_usd` and `offscreen.coverage` only on `story.generate`; `offscreen.cost_usd` only with `offscreen.settlement=compatible`. `record` omits what would break a rule; admission drops a raw span that does.
+3. `record` derives `offscreen.coverage` as in CHANGE "What a generation span claims".
+4. Before the exporter is built, a non-empty `process.env.OTEL_EXPORTER_OTLP_HEADERS` or `OTEL_EXPORTER_OTLP_TRACES_HEADERS` starts nothing and reports `agent_tracing_config_invalid`. No injected environment; never change `process.env` or global telemetry.
+5. Fold the single-use value-check helpers into the one attribute switch.
 
-DEPTH=PATCH. May write `packages/domain/story-play/src/activities/{trace.ts (new),create-activities.ts,types.ts,index.ts}`, `src/writing/steps/generate-step.ts`, `test/unit/execution-activities.test.ts` (already drives `generateStep` with faked custody), `README.md`. A comment in `test/unit/writer.test.ts` at the manifest list pointing to T01's tool list. Read `create-activities.ts` (the returned wrapper), `generate-step.ts::generateStep`, CHANGE "Spans".
+Test: `pnpm --filter @offscreen/observability build && pnpm --filter @offscreen/observability test`. Negatives: each cross-field rule and a model name off the list, structured and raw; for each header variable a **subprocess** started with it set: no tracer, and the loopback collector receives nothing.
+Stop: the tracer API differs from [SOURCE-MAP](SOURCE-MAP.md#tracer-api).
 
-1. In `types.ts` declare `ActivityTrace`, field for field the record in T01 step 1. Export it from `index.ts`. Add `traceActivity?: (trace: ActivityTrace) => void` to the Activity dependencies.
-2. `trace.ts`: one function from activity name, input, result or thrown failure, and times to `ActivityTrace | undefined`, following CHANGE "Spans". `undefined` for `recordNotInvoked` and an idle reconcile. `attemptId` from input; `step` from `request.stepId` or `stepId` (`:s<n>`); `try` from input, or from the `recoverStep` result; `toolName` from `input.call.toolName`.
-3. In the wrapper, make one mutable `details` object per execution, pass it as an optional second argument to the implementation, and merge it into the trace. Emit next to `report`, inside its own `try/catch`. Return values, thrown failures and `report` records stay unchanged.
-4. `GenerateStepContext` gets `observeStep?: (facts) => void`; `generateStep` passes `(facts) => Object.assign(details, facts)`. It is plain assignment: a throw inside `settleAttempt` would mark the step unacknowledged.
-5. Call it: after `purposePolicyForStep` with `modelName`, `transport`; in `settleAttempt` when `!seen.sent` with `dispatch: seen.authorized ? 'unknown' : 'not_sent'`; on the sent path first with `dispatch: 'sent'`; after `settleStep` with `settlement` (`unacknowledged`, `refused`, or `financialDisposition`), token counts from `evidence.measurements`, and `costUsd` from `evidence.amountLexeme` only when `compatible`.
+## T02 | Story Play says what each Activity did
 
-Test: `pnpm exec turbo run build --filter='@offscreen/story-play^...'` then `pnpm --filter @offscreen/story-play test`. Cases: a normal step, a refused-before-send step, a thrown tool. Negative: a throwing `traceActivity` changes nothing; no input, result or error text appears in a trace.
-Stop: permit, reservation, settlement or retry behavior would have to change. Receipt: diff, test result.
+May write `packages/domain/story-play/src/activities/{trace.ts (new),create-activities.ts,types.ts,index.ts}`, `src/writing/steps/{generate-step.ts,step-facts.ts (new)}`, `test/unit/execution-activities.test.ts`, `README.md`, and a comment at the manifest list in `test/unit/writer.test.ts` pointing to T01's tool list. Read the Activity wrapper, `generateStep`, `binding.ts::settlementObservationKind`, CHANGE "Spans" and "What a generation span claims".
 
-## T03 | Worker connects the two | PLANNER-READY, after T01 and T02
+1. `types.ts`: `ActivityTrace`, field for field the T01 record (declared here; no OpenTelemetry import). Export it. Optional dependency `traceActivity?: (trace: ActivityTrace) => void`.
+2. `step-facts.ts`: `StepFacts`, a plain mutable record (`modelName`, `transport`, `dispatch`, `settlement`, `inputTokens`, `outputTokens`, `costUsd`), starting as `{ dispatch: 'unknown' }`. `generateStep` takes it as an optional third argument and assigns to it in its existing branches. No callback, no new `await`, no new read.
+   - after `purposePolicyForStep`: `modelName`, `transport`.
+   - `authorizeStep` returns `refused`: `dispatch: 'not_sent'`. `no_permit`: `settlement: 'unresolved'`. `commit_unknown`, `not_reserved` or a throw: `settlement: 'unacknowledged'`. The same for an unknown or thrown reservation.
+   - unsent branch of `settleAttempt`: committed `released` → `dispatch: 'not_sent'`, no settlement. `seen.authorized` → `settlement: 'unresolved'`. Otherwise `unacknowledged`. None of these overrides a `not_sent` already proven (the existing code asks to release a try that `authorizeStep` already released).
+   - first effect identity → `dispatch: 'sent'`; a conflicting one → `unknown`, and no later fact turns it back. A native `ok` result → `sent` unless conflicting.
+   - sent branch: set `settlement: 'unacknowledged'` on entry; token counts from `evidence.measurements`, except in the identity-conflict and contradictory-receipt branches; after `settleStep`: `refused`, or the `financialDisposition`; `costUsd` under the four conditions in CHANGE.
+3. `trace.ts`: one pure function from activity name, input, result or thrown failure, and times to `ActivityTrace | undefined`, an explicit case per Activity following CHANGE "Spans". `attemptId` from input, or from the `admitOpening` result; `step` from `request.stepId` or `stepId` (`:s<n>`), never from a tool's `effectKey`; `try` from input or the `recoverStep` result; `toolName` from `input.call.toolName`; `holdReason` from a held close.
+4. The wrapper makes one `StepFacts` per `generateStep` execution and **copies** its fields into the trace when the Activity returns or throws. Emit beside `report`, in its own `try/catch` that also covers building the trace. Return values, thrown failures and `report` records are unchanged.
 
-DEPTH=PATCH. May write `apps/worker/src/config/env.schema.ts`, `src/roles/story-play.ts`, `src/host.ts`, `test/start.test.mjs`, `test/host.test.mjs`, `README.md`. Must not write `main.ts` or `transports/temporal.ts`.
+Test: `pnpm exec turbo run build --filter='@offscreen/story-play^...' && pnpm --filter @offscreen/story-play test`. Table test of the mapping, including abandon no-op, opening attempt id, failed-only reconcile and a thrown publish. Step cases with faked custody: normal; denied reservation; authorize refusal; unknown commit; native throw; hang; identity conflict; settlement refused, held, unacknowledged; live evidence qualified and not; contradictory and absent counts. Negative: a throwing `traceActivity` changes nothing; no input, result, error text, free reason or provider id appears in a trace.
+Stop: permit, reservation, settlement, retry or an Activity's return would have to change.
 
-1. Schema: optional `AGENT_TRACING_ENDPOINT` and `AGENT_TRACING_API_KEY`, plain strings, no rule that can refuse startup.
-2. In `createStoryPlayRole`: `startAgentTracing({ deployment: config.OFFSCREEN_DEPLOYMENT, endpoint, apiKey, modelNames: [route.modelId], onDiagnostic: (code) => log(code) })`. Pass `traceActivity: (trace) => tracing.record(trace)` to `createActivities` only when it started. `await tracing?.shutdown()` first in `close()`, which runs after the Worker has drained.
-3. Add the three diagnostic codes to `ROLE_DIAGNOSTICS`.
-4. README: the two variables, what is recorded, that spans can be lost.
+## T03 | Worker connects the two
 
-Test: `pnpm exec turbo run test --filter=@offscreen/worker`. Cases: absent and malformed values still start; the codes are logged as written. The wiring itself is a source check; behavior is proved in OBS-06.
-Stop: shutdown could block draining or settlement. Receipt: diff, test result.
+May write `apps/worker/src/config/env.schema.ts`, `src/roles/story-play.ts`, `src/host.ts`, `test/` (new `agent-tracing-lifecycle.test.mjs`, `start.test.mjs`, `host.test.mjs`), `README.md`. Not `main.ts` or `transports/temporal.ts`.
 
-## T04 | Launcher supplies the endpoint and key | PLANNER-BLOCKED (OBS-01 T03 not built)
+1. Schema: optional `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`, plain strings, no rule that can refuse startup.
+2. `createStoryPlayRole` holds `let tracing: AgentTracing | undefined` and gives `createActivities` `traceActivity: (trace) => tracing?.record(trace)`. It takes `startTracing = startAgentTracing` as a last parameter, replaced only by tests.
+3. `start()`: after `ensureReconcileSchedule`, `try { tracing = startTracing({ deployment: config.OFFSCREEN_DEPLOYMENT, endpoint, apiKey, modelNames: [route.modelId], onDiagnostic: log }) } catch { log('agent_tracing_start_failed') }`.
+4. `close()`: the existing cleanup in `try`; in `finally`, shut tracing down with an overall 3 s best-effort deadline that covers a synchronous throw, a rejection and a promise that never settles; log `agent_tracing_shutdown_failed`; clear the timer.
+5. Add the four `agent_tracing_*` codes to `ROLE_DIAGNOSTICS`. README: the two variables, what is recorded, that spans are separate traces and can be lost.
 
-Settled: a new private file `.env.phoenix.ingest` (mode 0600) holding only `PHOENIX_API_KEY`, written by the operator; `config.mjs` emits a new role from it with `AGENT_TRACING_ENDPOINT=http://127.0.0.1:<PHOENIX_PORT>/v1/traces` and `AGENT_TRACING_API_KEY`. Only `run_worker` asks for it, in a subshell, and exports it just before `exec`. The `worker` role itself does not carry it. No file: do nothing. Invalid file, or Phoenix not owned and running: print one fixed line and start without tracing. The ownership check matters: otherwise whatever listens on that port receives the key.
+Test: `pnpm exec turbo run test --filter=@offscreen/worker`, then `TEMPORAL_CLI=/home/dskul/.local/opt/temporal-cli-1.10.1/temporal node --test apps/worker/test/agent-tracing-lifecycle.test.mjs`: the real role against a disposable local Temporal server (`temporal server start-dev --headless` on a free port; skipped without `TEMPORAL_CLI`). Cases: absent and malformed values start; construction throw; shutdown that throws, rejects, never settles; core cleanup runs in every case; no database, Redis or object store is contacted.
+Stop: shutdown could block draining or settlement, or `main.ts` would have to change.
 
-Blocked: the ownership check comes from OBS-01 T03 (both members, Phoenix and HAProxy, owned and running), which is not built, so its function cannot be named. Then write the exact function, tests (`node --test infra/development/config.test.mjs infra/development/launcher.test.mjs`) and the runbook steps for creating the key.
+## T04 | Launcher supplies the endpoint and key
 
-## T05 | Synthetic connected tree | PLANNER-BLOCKED
+May write `infra/development/config.mjs`, `config.test.mjs`, `launcher.test.mjs`, `scripts/dev-actions.sh`, `scripts/dev.sh` only if it lists actions, `docs/runbooks/development-observability.md`, `infra/development/README.md`. Read `observability_capture`, `observability_projection`, `observability_export`, `phoenix_state`, `run_worker`, the `observability-client` action. Frozen interface: `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`.
 
-A fixture entry, never part of application startup, that runs a scripted durable attempt with `OpenTelemetryPlugin` on the client and Worker and synthetic content, against its own disposable Phoenix. `@temporalio/interceptors-opentelemetry-v2@1.24.0` would be a development dependency only. Facts: [SOURCE-MAP](SOURCE-MAP.md#temporal-plugin-1240).
+1. `.env.phoenix.ingest` (already ignored by `.env.*`): written by the operator, mode 0600, exactly one key `PHOENIX_API_KEY`, 1–512 printable ASCII characters without spaces. `config.mjs emit agentTracing` reads it with `readPrivateNamed` and emits only `AGENT_TRACING_API_KEY`. The `worker` role does not carry it.
+2. Split `phoenix_state` so the inspection can run on roles already loaded; its output is unchanged.
+3. Private action `agent-tracing-client`: load the Phoenix roles **once**, require an owned pair with both members `running`, load `agentTracing`, print exactly `AGENT_TRACING_ENDPOINT=http://127.0.0.1:$PHOENIX_PORT/v1/traces`, `AGENT_TRACING_API_KEY=…`, `OFFSCREEN_CONFIG_OK`, NUL-framed. The port that was checked is the port that is emitted.
+4. `agent_tracing_projection`, shaped like `observability_projection`: nothing when the key file is absent (a dangling link counts as present); otherwise one clean child through `dev.sh`, one private scratch file capped at 16 KiB, one overall 9 s limit with kill-after, exact three records and byte equality, endpoint and key checked against their grammar once, scratch removed on every path. Failure prints one fixed line, `dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it`, and continues.
+5. `run_worker` calls it before `load_role worker`, so Docker never sees the Worker's secrets, and exports the two captured values only next to `observability_export`, immediately before `exec`. Nothing is read again.
 
-Blocked: OBS-02 T03 (reasoning exclusion, correction awaiting confirmation), the fixture Phoenix, the fixture's location and write list, and whether it is built here or inside OBS-06.
+Test: `node --test infra/development/config.test.mjs infra/development/launcher.test.mjs`. Cases: no file → no Phoenix Docker call and no variable; owned running pair → exactly the two variables, Worker only; stopped, foreign, half pair, hung Docker, hung config read, wrong mode, symlink, extra or duplicate key, bad framing → Worker starts without them, fixed line; key file changed or deleted after capture → the captured value is used; ambient `OTEL_EXPORTER_OTLP_HEADERS` and `_TRACES_HEADERS` do not reach the Worker. Negative: the key never appears in stdout, stderr, a Docker argument, or the API's or Web's environment. Existing Grafana and Temporal launcher cases stay green.
+
+Runbook: `phoenix up`; sign in as `admin@localhost` with the initial password; set a new password when asked; create a system API key in Settings; save it as `PHOENIX_API_KEY=…` in `.env.phoenix.ingest`, `chmod 600`; restart `pnpm dev`. Stop or restart of Phoenix loses the key. The ownership check is a startup observation, not a guarantee about the port later.
+Stop: `phoenix_state`'s printed answer would have to change.
+
+## T05 | Synthetic connected tree
+
+Independent of T01–T04. A test, never part of application startup. May write `packages/domain/story-play/test/integration/durable/{traced-tree.integration.ts,run-traced-tree.sh}` (new), `packages/domain/story-play/package.json` (dev dependencies, one script), `pnpm-lock.yaml`. Read `durable/setup.ts`, the first case of `attempt.integration.ts`, [SOURCE-MAP](SOURCE-MAP.md#t05-bindings).
+
+1. Dev dependencies exactly as in [SOURCE-MAP](SOURCE-MAP.md#t05-bindings). `@opentelemetry/api` is **1.10.0** here: 1.9.1 splits `drizzle-orm` and Story Play stops compiling.
+2. Wiring, in this file only: `context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())`, `propagation.setGlobalPropagator(new W3CTraceContextPropagator())`; one `resource`; one processor, `OpenInferenceSimpleSpanProcessor({ exporter: new InMemorySpanExporter() })`; one `BasicTracerProvider({ resource, spanProcessors: [processor] })`; `registerTelemetry(new OpenTelemetry({ tracer, enrichSpan: enrichSpanWithOpenInference, providerMetadata: false }))`, once; one `new OpenTelemetryPlugin({ resource, spanProcessor: processor, tracer })` given to both Client and Worker, so workflow-sink, Activity and model spans end in the same processor.
+3. Run the funded opening of `attempt.integration.ts` with the scripted transport. Order: workflow result and `worker.runUntil` done → `env.teardown()` → `provider.forceFlush()` → read the spans → `provider.shutdown()` (which empties the in-memory exporter). Teardown in `finally`.
+4. Assert: the attempt publishes; the selected attempt's trace is non-empty and contains its workflow, Activity and model spans; every span in it reaches the root through recorded parents; a model (`LLM`) span is a descendant of the `generateStep` Activity span; no span has a reasoning part or attribute. The fixed completion has no reasoning, so this proves nothing about filtering; Models' `step-invoker-tracing.test.ts` owns that.
+5. Negative, run once while building and noted in the receipt: without the plugin on the Worker the hierarchy assertion fails (not a compile or setup failure).
+6. `run-traced-tree.sh` and script `test:traced-tree`: compile on the host, then one disposable container as in [SOURCE-MAP](SOURCE-MAP.md#t05-bindings): no network, fresh PostgreSQL server and Temporal server inside it, repository mounted read-only, `env -i` with only `HOME`, `DB_TEST_ADMIN_URL`, `TEMPORAL_CLI`, 300 s limit with kill-after, `--rm`. No fallback to a host server or the ordinary environment: a missing image or binary fails. Refuse a checkout that has any `.env*` file other than `.env.example`, so run it from a Change worktree.
+
+No exporter to Phoenix, no endpoint or key from the environment. Native readback is OBS-06.
+Stop: a change to Story Play or Worker source would be needed, a second copy of a global registry breaks the tree, or the container cannot run it.

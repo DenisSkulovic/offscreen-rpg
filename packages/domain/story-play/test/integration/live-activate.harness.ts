@@ -14,7 +14,11 @@ import {
 import { financeTransaction } from '@offscreen/usage/composition';
 import type { LaunchDeps, LaunchResult } from '../../src/commands/launch.js';
 import { launchStory } from '../../src/commands/launch.js';
-import { quoteLaunch, selectionDigest, type LaunchSelection } from '../../src/commands/quotes.js';
+import {
+  quoteLaunch,
+  selectionDigest,
+  type LaunchSelection,
+} from '../../src/commands/quotes.js';
 import {
   composeStoryPlayAuthority,
   storyLiveAuthorizationSchema,
@@ -26,7 +30,7 @@ import {
   type WriterRouteConfiguration,
 } from '../../src/writing/route-policy.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { newProfile, type Pin } from '../fixtures/rows.js';
+import { newProfile } from '../fixtures/rows.js';
 import { bell } from '../fixtures/starter.js';
 import {
   FURTHER_TABLES,
@@ -82,7 +86,11 @@ export const LIVE_ROUTE: WriterRouteConfiguration = {
   maxInputTokensPerStep: 128_000,
   maxOutputTokensPerStep: 8192,
   maxPhysicalDispatches: 4,
-  capMicrousd: { initialization: '500000', opening: '500000', continuation: '500000' },
+  capMicrousd: {
+    initialization: '500000',
+    opening: '500000',
+    continuation: '500000',
+  },
 };
 export const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
 
@@ -100,7 +108,9 @@ const urlFor = (base: string, user: string, password: string, db?: string) => {
   const url = new URL(base);
   url.username = user;
   url.password = password;
-  if (db !== undefined) url.pathname = `/${db}`;
+  if (db !== undefined) {
+    url.pathname = `/${db}`;
+  }
   return url.toString();
 };
 
@@ -112,7 +122,10 @@ const open = (url: string, max: number): Database =>
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
-async function createRole(admin: Client, tables: readonly string[]): Promise<void> {
+async function createRole(
+  admin: Client,
+  tables: readonly string[],
+): Promise<void> {
   const mirrored = await admin.query<{ grant: string }>(
     `select format('grant %s on table public.%I to ${ROLE}', privilege_type, table_name) as "grant"
        from information_schema.role_table_grants
@@ -131,7 +144,9 @@ async function createRole(admin: Client, tables: readonly string[]): Promise<voi
       where p.grantee = 'game_runtime' and p.object_type = 'SEQUENCE' and tbl.relname = any($1::text[])`,
     [tables],
   );
-  for (const row of mirrored.rows) await admin.query(row.grant);
+  for (const row of mirrored.rows) {
+    await admin.query(row.grant);
+  }
 }
 
 async function usageGrants(admin: Client): Promise<void> {
@@ -141,8 +156,9 @@ async function usageGrants(admin: Client): Promise<void> {
     `grant insert on usage_operation, usage_attempt, usage_observation to ${ROLE}`,
     `grant update (closed_to_new_at, close_reason, close_digest, run_binding_version, run_namespace, run_workflow_id, run_id, run_bound_at) on usage_operation to ${ROLE}`,
     `grant update (state, effect_issuer, billing_namespace, provider_effect_id, actual_usd, final_observation_id, release_observation_id, finalized_at, permit_expires_at, dispatch_committed_at) on usage_attempt to ${ROLE}`,
-  ])
+  ]) {
     await admin.query(text);
+  }
 }
 
 export interface LiveActivateHarness {
@@ -151,7 +167,10 @@ export interface LiveActivateHarness {
   readonly laneId: string;
   readonly release: Awaited<ReturnType<typeof bell>>['release'];
   readonly errors: string[];
-  rows<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<T[]>;
+  rows<T = Record<string, unknown>>(
+    text: string,
+    params?: unknown[],
+  ): Promise<T[]>;
   counts(): Promise<Record<string, number>>;
   player(allowanceMicrousd?: string): Promise<Player>;
   quote(player: Player, selection?: Partial<LaunchSelection>): Promise<Quoted>;
@@ -197,7 +216,9 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
     await reader.end().catch(() => undefined);
     await admin.end().catch(() => undefined);
     await fx.cleanup();
-    if (!created) return;
+    if (!created) {
+      return;
+    }
     const bootstrap = new Client({ connectionString: raw });
     await bootstrap.connect();
     try {
@@ -386,7 +407,10 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
     ): LaunchDeps => {
       assert.equal(quoted.selection.kind, 'custom');
       const digest = selectionDigest(
-        quoted.selection as Extract<typeof quoted.selection, { kind: 'custom' }>,
+        quoted.selection as Extract<
+          typeof quoted.selection,
+          { kind: 'custom' }
+        >,
       );
       const auth =
         authorization ??
@@ -398,7 +422,8 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
           phaseMaxima: {
             initialization: {
               capMicrousd: LIVE_POLICY.initialization.capMicrousd,
-              maxPhysicalDispatches: LIVE_POLICY.initialization.maxPhysicalDispatches,
+              maxPhysicalDispatches:
+                LIVE_POLICY.initialization.maxPhysicalDispatches,
             },
             opening: {
               capMicrousd: LIVE_POLICY.opening.capMicrousd,

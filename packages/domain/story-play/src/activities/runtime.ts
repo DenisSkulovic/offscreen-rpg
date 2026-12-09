@@ -29,8 +29,9 @@ export function currentRuntime(): ActivityRuntime {
     scheduledTimestampMs,
     scheduleToCloseTimeoutMs,
   } = context.info;
-  if (!namespace || !workflowExecution)
+  if (!namespace || !workflowExecution) {
     throw new Error('activity has no workflow execution');
+  }
   return {
     run: {
       namespace,
@@ -48,7 +49,9 @@ export function currentRuntime(): ActivityRuntime {
 export function sanitized(
   error: unknown,
 ): CancelledFailure | (ApplicationFailure & { type: ActivityFailureCode }) {
-  if (error instanceof CancelledFailure) return error;
+  if (error instanceof CancelledFailure) {
+    return error;
+  }
   const type: ActivityFailureCode =
     error instanceof AuthorityDenied
       ? 'story_play_authority_denied'
@@ -71,8 +74,12 @@ export function sealCutoffAt(
     activity.startToCloseTimeoutMs - SEAL_CLEANUP_MS,
   );
   const limits = [startedAt + budget, attemptDeadline.getTime()];
-  if (scheduleToCloseTimeoutMs > 0 && Number.isFinite(scheduleToCloseTimeoutMs))
+  if (
+    scheduleToCloseTimeoutMs > 0 &&
+    Number.isFinite(scheduleToCloseTimeoutMs)
+  ) {
     limits.push(scheduledTimestampMs + scheduleToCloseTimeoutMs);
+  }
   return Math.min(...limits);
 }
 
@@ -84,7 +91,9 @@ export async function abortingAt<T>(
 ): Promise<T> {
   const cutoff = new AbortController();
   const remaining = cutoffAt - Date.now();
-  if (remaining <= 0) cutoff.abort();
+  if (remaining <= 0) {
+    cutoff.abort();
+  }
   const timer = setTimeout(() => cutoff.abort(), Math.max(remaining, 0));
   try {
     return await body(AbortSignal.any([signal, cutoff.signal]));

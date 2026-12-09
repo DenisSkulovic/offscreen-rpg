@@ -6,14 +6,22 @@ import { createHash } from 'node:crypto';
  * Built as text so integer-like keys keep their sorted order.
  */
 export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean')
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean'
+  ) {
     return JSON.stringify(value);
+  }
   if (typeof value === 'number') {
-    if (!Number.isSafeInteger(value))
+    if (!Number.isSafeInteger(value)) {
       throw new TypeError('Non-integer number is not canonical');
+    }
     return String(value);
   }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
   if (
     typeof value === 'object' &&
     Object.getPrototypeOf(value) === Object.prototype

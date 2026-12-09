@@ -598,7 +598,12 @@ test('preview offered: no regeneration after a handoff offer, and the publisher 
       : result('transient');
   };
   const rows = [
-    { name: 'invalid after preview', results: [stream('invalid')], reason: 'rejected', code: 'bad' },
+    {
+      name: 'invalid after preview',
+      results: [stream('invalid')],
+      reason: 'rejected',
+      code: 'bad',
+    },
     {
       name: 'transient after preview',
       results: [stream('transient')],
@@ -635,7 +640,8 @@ test('preview offered: no regeneration after a handoff offer, and the publisher 
 test('a throwing, refusing, stalled or capped publisher gives the same outcome as no preview', async () => {
   const body = async (input) => {
     const seen = [];
-    for (const piece of ['a', 'b', 'c']) seen.push(await input.emitPreview('append', piece));
+    for (const piece of ['a', 'b', 'c'])
+      seen.push(await input.emitPreview('append', piece));
     assert.deepEqual(seen, [true, true, true]);
     return candidate();
   };
@@ -645,10 +651,23 @@ test('a throwing, refusing, stalled or capped publisher gives the same outcome a
   assert.equal(baseline.previewAttempted, false);
 
   const rows = [
-    { name: 'throws', publish: async () => { throw new Error('sink down'); } },
+    {
+      name: 'throws',
+      publish: async () => {
+        throw new Error('sink down');
+      },
+    },
     { name: 'refuses', publish: async () => false },
-    { name: 'stalls', publish: () => new Promise(() => undefined), extra: { maxChunks: 1 } },
-    { name: 'handoff overflow', publish: () => new Promise(() => undefined), extra: { maxChunks: 1 } },
+    {
+      name: 'stalls',
+      publish: () => new Promise(() => undefined),
+      extra: { maxChunks: 1 },
+    },
+    {
+      name: 'handoff overflow',
+      publish: () => new Promise(() => undefined),
+      extra: { maxChunks: 1 },
+    },
   ];
   for (const row of rows) {
     const c = makeClock();
@@ -693,10 +712,12 @@ test('policy preview caps turn preview off, emit keeps returning true, and gener
 test('emit returns true without preview and never sets previewAttempted', async () => {
   const clock = makeClock();
   const ports = makePorts(clock, {
-    results: [async (input) => {
-      assert.equal(await input.emitPreview('append', 'a'), true);
-      return candidate();
-    }],
+    results: [
+      async (input) => {
+        assert.equal(await input.emitPreview('append', 'a'), true);
+        return candidate();
+      },
+    ],
   });
   const outcome = await run(clock, ports);
   assert.equal(outcome.kind, 'accepted');
@@ -707,10 +728,12 @@ test('emit never awaits the publisher: it resolves while the publisher never doe
   const clock = makeClock();
   const ports = makePorts(clock, {
     preview: handoffFor(clock, () => new Promise(() => undefined)),
-    results: [async (input) => {
-      assert.equal(await input.emitPreview('append', 'a'), true);
-      return candidate();
-    }],
+    results: [
+      async (input) => {
+        assert.equal(await input.emitPreview('append', 'a'), true);
+        return candidate();
+      },
+    ],
   });
   const pending = run(clock, ports);
   await clock.advance(1_000);
@@ -722,10 +745,12 @@ test('the publisher drain is bounded and excluded from cleanup and the terminal 
   const preview = handoffFor(clock, () => new Promise(() => undefined));
   const ports = makePorts(clock, {
     preview,
-    results: [async (input) => {
-      await input.emitPreview('append', 'a');
-      return candidate();
-    }],
+    results: [
+      async (input) => {
+        await input.emitPreview('append', 'a');
+        return candidate();
+      },
+    ],
   });
   const pending = run(clock, ports);
   await clock.advance(999);
@@ -733,18 +758,23 @@ test('the publisher drain is bounded and excluded from cleanup and the terminal 
   const outcome = await pending;
   assert.equal(outcome.kind, 'accepted');
   assert.notEqual(outcome.reason, 'cleanup-unconfirmed');
-  assert.deepEqual(clock.sleeps.filter((ms) => ms === 1_000), [1_000]);
+  assert.deepEqual(
+    clock.sleeps.filter((ms) => ms === 1_000),
+    [1_000],
+  );
 });
 
 test('a deadline stop still returns false from emit', async () => {
   const clock = makeClock();
   const ports = makePorts(clock, {
     preview: handoffFor(clock, async () => undefined),
-    results: [async (input) => {
-      clock.jump(10_000_000);
-      assert.equal(await input.emitPreview('append', 'a'), false);
-      return candidate();
-    }],
+    results: [
+      async (input) => {
+        clock.jump(10_000_000);
+        assert.equal(await input.emitPreview('append', 'a'), false);
+        return candidate();
+      },
+    ],
   });
   const outcome = await run(clock, ports);
   assert.equal(outcome.kind, 'terminal');

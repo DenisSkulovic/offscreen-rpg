@@ -31,7 +31,9 @@ export async function admitOpeningStart(
   request: unknown,
 ): Promise<CommandResult> {
   const parsed = openingStartInputSchema.safeParse(request);
-  if (!parsed.success) return { status: 'refused', code: 'invalid_input' };
+  if (!parsed.success) {
+    return { status: 'refused', code: 'invalid_input' };
+  }
   if (isLiveAuthority(deps)) {
     return { status: 'refused', code: 'not_available' };
   }
@@ -50,9 +52,15 @@ export async function admitOpeningStart(
           context.tx,
           storyId,
         );
-        if (refusal) return refuse(eligibilityRefusalCode(refusal.reason));
-        if (!head) throw new Error('head check passed without a head');
-        if (head.id !== tuple.expectedFoundationId) return refuse('stale_head');
+        if (refusal) {
+          return refuse(eligibilityRefusalCode(refusal.reason));
+        }
+        if (!head) {
+          throw new Error('head check passed without a head');
+        }
+        if (head.id !== tuple.expectedFoundationId) {
+          return refuse('stale_head');
+        }
         return createFundedAdmission(
           deps,
           { ...context, actorId: actor.userId },

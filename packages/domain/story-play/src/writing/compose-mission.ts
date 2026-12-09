@@ -84,8 +84,9 @@ export async function composeWriterMission(
     )
     .innerJoin(workingSet, eq(workingSet.attemptId, storyPlayAttempt.id))
     .where(eq(storyPlayAttempt.id, input.attemptId));
-  if (row === undefined || row.purpose === 'prepared-opening')
+  if (row === undefined || row.purpose === 'prepared-opening') {
     throw new Error('attempt has no writer mission');
+  }
   const identity: WriterAttemptIdentity = {
     attemptId: input.attemptId,
     executorRef: input.executorRef,
@@ -257,8 +258,9 @@ export async function composeWriterMission(
     resolveDocument: async (path) => {
       const mount = splitMountPath(path);
       const rest = mount === undefined ? undefined : toWorkingPath(mount.rest);
-      if (mount === undefined || rest === undefined || rest === '')
+      if (mount === undefined || rest === undefined || rest === '') {
         return undefined;
+      }
       const docs = await db.transaction(async (tx) => {
         await readFence(tx);
         return effectiveDocuments(tx, identity.setId, mount.area, {

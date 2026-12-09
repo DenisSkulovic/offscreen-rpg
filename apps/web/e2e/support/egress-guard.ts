@@ -46,15 +46,16 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
     // `net.connect` passes one pre-normalized `[options, callback]` array.
     const first = Array.isArray(args[0]) ? (args[0] as unknown[])[0] : args[0];
     let options: ConnectOptions;
-    if (typeof first === 'object' && first !== null)
+    if (typeof first === 'object' && first !== null) {
       options = first as ConnectOptions;
-    else if (typeof first === 'string' && !/^\d+$/.test(first))
+    } else if (typeof first === 'string' && !/^\d+$/.test(first)) {
       options = { path: first };
-    else
+    } else {
       options = {
         port: first as number,
         ...(typeof args[1] === 'string' ? { host: args[1] } : {}),
       };
+    }
 
     if (!options.path) {
       const host = options.host ?? 'localhost';
@@ -72,5 +73,6 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
 }
 
 const log = process.env['OFFSCREEN_E2E_EGRESS_LOG'];
-if (log)
+if (log) {
   installEgressGuard(log, parseAlias(process.env['OFFSCREEN_E2E_HOST_ALIAS']));
+}

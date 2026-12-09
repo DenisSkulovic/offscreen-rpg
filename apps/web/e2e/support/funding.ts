@@ -73,7 +73,9 @@ function claim(state: FundingState): string {
       });
       return accountId;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error;
+      }
     }
   }
   throw new Error('every preset funded account is claimed');

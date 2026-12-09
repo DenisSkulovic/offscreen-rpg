@@ -15,7 +15,10 @@ import { publishSkill, skillSourceFor } from '@offscreen/storyteller';
 import { eraseContent } from '../../src/content/erase.js';
 import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { preparedRelease, THREE_INTENTIONS } from '../fixtures/prepared-release.js';
+import {
+  preparedRelease,
+  THREE_INTENTIONS,
+} from '../fixtures/prepared-release.js';
 import {
   call,
   competingEdition,
@@ -94,15 +97,22 @@ function memorySource(files: Record<string, string>) {
     exists: async (p: string) => p in files || isDir(p),
     stat: async (p: string) => stat(p, p in files ? 'file' : 'directory'),
     readFile: async (p: string) => {
-      if (files[p] === undefined) throw new Error(`ENOENT ${p}`);
+      if (files[p] === undefined) {
+        throw new Error(`ENOENT ${p}`);
+      }
       return files[p];
     },
     readdir: async (p: string) => {
       const names = new Map<string, 'file' | 'directory'>();
       for (const x of paths) {
-        if (!x.startsWith(`${p}/`)) continue;
+        if (!x.startsWith(`${p}/`)) {
+          continue;
+        }
         const rest = x.slice(p.length + 1);
-        names.set(rest.split('/')[0]!, rest.includes('/') ? 'directory' : 'file');
+        names.set(
+          rest.split('/')[0]!,
+          rest.includes('/') ? 'directory' : 'file',
+        );
       }
       return [...names].map(([name, type]) => ({ name, type }));
     },
@@ -118,8 +128,9 @@ const pubs = (storyId: string) =>
     [storyId],
   );
 const statusOf = async (attemptId: string) =>
-  (await q('select status from story_play_attempt where id = $1', [attemptId]))[0]
-    .status as string;
+  (
+    await q('select status from story_play_attempt where id = $1', [attemptId])
+  )[0].status as string;
 
 const submit = (id: string, input: Record<string, unknown>) =>
   call(id, 'submit_proposal', input);
@@ -133,7 +144,8 @@ const opening = (text: string, extra: Record<string, unknown> = {}) => ({
 });
 
 // ---- effect census -------------------------------------------------------------------------
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+const sha256 = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
 const MUTATIONS = new Set([
   'write_file',
   'edit_file',
@@ -146,9 +158,15 @@ const BODYLESS = new Set(['list_files', 'list_changes', 'document_history']);
 
 /** The observation scope a `read_file` of this path serves. */
 const scopeOf = (path: string): string => {
-  if (path.startsWith('/story/')) return 'working:candidate';
-  if (path.startsWith('/scratch/')) return 'working:scratch';
-  if (path.startsWith('/drafts/')) return 'draft';
+  if (path.startsWith('/story/')) {
+    return 'working:candidate';
+  }
+  if (path.startsWith('/scratch/')) {
+    return 'working:scratch';
+  }
+  if (path.startsWith('/drafts/')) {
+    return 'draft';
+  }
   return `adoption:${A.lore.collectionId}@${A.lore.edition}`;
 };
 
@@ -184,15 +202,32 @@ async function census(
     assert.equal(row.receipt_ref, applied ? effectKey : null, what);
     if (outcome.kind !== 'ok' || MUTATIONS.has(name)) {
       assert.equal(row.served_observations, null, what);
-      if (outcome.kind !== 'ok') assert.equal(row.result_digest, null, what);
-      else if (name === 'write_file')
-        assert.equal(row.result_digest, sha256((input as { content: string }).content), what);
-      else if (name === 'submit_proposal')
-        assert.equal(row.result_digest, (outcome.output as { sealed: string }).sealed, what);
+      if (outcome.kind !== 'ok') {
+        assert.equal(row.result_digest, null, what);
+      } else if (name === 'write_file') {
+        assert.equal(
+          row.result_digest,
+          sha256((input as { content: string }).content),
+          what,
+        );
+      } else if (name === 'submit_proposal') {
+        assert.equal(
+          row.result_digest,
+          (outcome.output as { sealed: string }).sealed,
+          what,
+        );
+      }
       continue;
     }
-    assert.equal(row.result_digest, sha256(JSON.stringify(outcome.output)), what);
-    const served = row.served_observations as { scope: string; document_id: string }[];
+    assert.equal(
+      row.result_digest,
+      sha256(JSON.stringify(outcome.output)),
+      what,
+    );
+    const served = row.served_observations as {
+      scope: string;
+      document_id: string;
+    }[];
     if (name === 'read_file') {
       assert.deepEqual(
         served.map((o) => o.scope),
@@ -202,7 +237,10 @@ async function census(
     } else if (BODYLESS.has(name)) {
       assert.deepEqual(served, [], what);
     } else if (name === 'grep') {
-      assert.ok(served.every((o) => o.scope === scopeOf('/reference/')), what);
+      assert.ok(
+        served.every((o) => o.scope === scopeOf('/reference/')),
+        what,
+      );
     }
   }
   assert.equal(rows.length, expected, 'no row beyond the invoked operations');
@@ -232,8 +270,15 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
     'pacing',
   );
   assert.equal(skill.status, 'published');
-  if (skill.status !== 'published') return;
-  const pin = await profileWithSkills(fx.runtime, alice.userId, [skill.skillVersionId], key());
+  if (skill.status !== 'published') {
+    return;
+  }
+  const pin = await profileWithSkills(
+    fx.runtime,
+    alice.userId,
+    [skill.skillVersionId],
+    key(),
+  );
   const launched = await seedStory(fx, {
     pin,
     openingPolicy: 'hold',
@@ -242,7 +287,10 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   A.storyId = launched.storyId;
   A.admissionId = launched.admissionId;
   const admission = (
-    await q('select purpose, base_sequence, base_kind, opening_policy from story_play_admission where id = $1', [launched.admissionId])
+    await q(
+      'select purpose, base_sequence, base_kind, opening_policy from story_play_admission where id = $1',
+      [launched.admissionId],
+    )
   )[0];
   assert.equal(admission.purpose, 'initialization');
   assert.equal(admission.base_sequence, 0);
@@ -261,18 +309,37 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
     ],
     skillSource: await skillSourceFor(fx.runtime, [skill.skillVersionId]),
   });
-  const skillTool = mission.manifest.tools.find((t) => /skill/.test(t.name))?.name;
+  const skillTool = mission.manifest.tools.find((t) =>
+    /skill/.test(t.name),
+  )?.name;
   assert.ok(skillTool, 'the skill tool is bound');
 
   const run = await runScripted(mission, [
-    () => proposals(call('c1', 'list_files', { path: '/reference/lore' }), call('c2', 'grep', { pattern: 'Alder', path: '/reference/lore' }), call('c2b', 'read_file', { path: '/reference/lore/lore/rivers.md' })),
+    () =>
+      proposals(
+        call('c1', 'list_files', { path: '/reference/lore' }),
+        call('c2', 'grep', { pattern: 'Alder', path: '/reference/lore' }),
+        call('c2b', 'read_file', { path: '/reference/lore/lore/rivers.md' }),
+      ),
     () => proposals(call('c3', skillTool, { name: 'pacing' })),
     () =>
       proposals(
-        call('c4', 'write_file', { path: '/story/characters/a.md', content: 'Ada, the ferrywoman.\n' }),
-        call('c5', 'write_file', { path: '/story/places/b.md', content: 'The Alder ferry landing.\n' }),
-        call('c6', 'write_file', { path: '/story/plans/c.md', content: 'Plan: the flood.\n' }),
-        call('c7', 'write_file', { path: '/scratch/idea.md', content: 'Maybe the flood comes early.\n' }),
+        call('c4', 'write_file', {
+          path: '/story/characters/a.md',
+          content: 'Ada, the ferrywoman.\n',
+        }),
+        call('c5', 'write_file', {
+          path: '/story/places/b.md',
+          content: 'The Alder ferry landing.\n',
+        }),
+        call('c6', 'write_file', {
+          path: '/story/plans/c.md',
+          content: 'Plan: the flood.\n',
+        }),
+        call('c7', 'write_file', {
+          path: '/scratch/idea.md',
+          content: 'Maybe the flood comes early.\n',
+        }),
       ),
     () =>
       proposals(
@@ -288,7 +355,11 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
       ),
   ]);
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
-  assert.equal(run.generateCalls, 4, 'no generateStep after the successful submission');
+  assert.equal(
+    run.generateCalls,
+    4,
+    'no generateStep after the successful submission',
+  );
   assert.equal(lastOutcome(run.results, 'submit_proposal')?.kind, 'ok');
   assert.equal(lastOutcome(run.results, 'grep')?.kind, 'ok');
   assert.equal(await statusOf(started.attemptId), 'sealed');
@@ -298,7 +369,13 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   const [foundation, ...rest] = await pubs(launched.storyId);
   assert.equal(rest.length, 0);
   assert.deepEqual(
-    [foundation.sequence, foundation.kind, foundation.provenance, foundation.passage_ordinal, foundation.offered_intentions],
+    [
+      foundation.sequence,
+      foundation.kind,
+      foundation.provenance,
+      foundation.passage_ordinal,
+      foundation.offered_intentions,
+    ],
     [1, 'foundation', 'generated', null, null],
   );
   assert.equal(foundation.attempt_id, started.attemptId);
@@ -312,12 +389,14 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
       where pd.publication_id = $1 order by d.path`,
     [foundation.id],
   );
-  assert.deepEqual(docs.map((d) => d.path), [
-    'characters/a.md',
-    'places/b.md',
-    'plans/c.md',
-  ]);
-  const drafts = await q('select id, path, created_at_sequence, released_at_sequence from story_retained_draft where story_id = $1', [launched.storyId]);
+  assert.deepEqual(
+    docs.map((d) => d.path),
+    ['characters/a.md', 'places/b.md', 'plans/c.md'],
+  );
+  const drafts = await q(
+    'select id, path, created_at_sequence, released_at_sequence from story_retained_draft where story_id = $1',
+    [launched.storyId],
+  );
   assert.equal(drafts.length, 1);
   assert.equal(drafts[0].released_at_sequence, null);
   assert.equal(drafts[0].created_at_sequence, 1);
@@ -333,13 +412,27 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
 
 test('Scenario A / opening: passage ordinal 1 publishes at sequence 2', async () => {
   const opened = await seedNextAdmission(fx, A.storyId);
-  const row = (await q('select purpose, base_sequence, base_kind from story_play_admission where id = $1', [opened.admissionId]))[0];
-  assert.deepEqual([row.purpose, row.base_sequence, row.base_kind], ['opening', 1, 'foundation']);
+  const row = (
+    await q(
+      'select purpose, base_sequence, base_kind from story_play_admission where id = $1',
+      [opened.admissionId],
+    )
+  )[0];
+  assert.deepEqual(
+    [row.purpose, row.base_sequence, row.base_kind],
+    ['opening', 1, 'foundation'],
+  );
   const started = await startAttempt(fx, opened);
   A.attempts.push(started);
   const mission = await composeFor(fx.runtime, started);
   const run = await runScripted(mission, [
-    () => proposals(call('o1', 'write_file', { path: '/story/passages/p1.md', content: 'Dawn over the ferry landing.\n' })),
+    () =>
+      proposals(
+        call('o1', 'write_file', {
+          path: '/story/passages/p1.md',
+          content: 'Dawn over the ferry landing.\n',
+        }),
+      ),
     () =>
       proposals(
         submit('o2', {
@@ -357,7 +450,10 @@ test('Scenario A / opening: passage ordinal 1 publishes at sequence 2', async ()
   const all = await pubs(A.storyId);
   assert.equal(all.length, 2);
   const p = all[1];
-  assert.deepEqual([p.sequence, p.kind, p.passage_ordinal, p.provenance], [2, 'passage', 1, 'generated']);
+  assert.deepEqual(
+    [p.sequence, p.kind, p.passage_ordinal, p.provenance],
+    [2, 'passage', 1, 'generated'],
+  );
   assert.equal(p.prior_publication_id, A.foundationId);
   assert.equal((p.offered_intentions as unknown[]).length, 3);
   A.passageIds = [p.id];
@@ -373,8 +469,16 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
   assert.equal(typeof before, 'string');
   assert.ok(before.length > 0);
   const chosen = await seedNextAdmission(fx, A.storyId, 1);
-  const adm = (await q('select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1', [chosen.admissionId]))[0];
-  assert.deepEqual([adm.purpose, adm.base_sequence, adm.base_kind, adm.chosen_option_ordinal], ['continuation', 2, 'passage', 1]);
+  const adm = (
+    await q(
+      'select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1',
+      [chosen.admissionId],
+    )
+  )[0];
+  assert.deepEqual(
+    [adm.purpose, adm.base_sequence, adm.base_kind, adm.chosen_option_ordinal],
+    ['continuation', 2, 'passage', 1],
+  );
   const started = await startAttempt(fx, chosen);
   A.attempts.push(started);
   const mission = await composeFor(fx.runtime, started);
@@ -382,36 +486,67 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
   const run = await runScripted(
     mission,
     [
-      () => proposals(call('k1', 'read_file', { path: '/story/characters/a.md' })),
-      () => proposals(call('k2', 'edit_file', { path: '/story/characters/a.md', old_string: 'ferrywoman', new_string: 'ferry-keeper' })),
-      () => proposals(call('k3', 'read_file', { path: '/story/characters/a.md' })),
+      () =>
+        proposals(call('k1', 'read_file', { path: '/story/characters/a.md' })),
+      () =>
+        proposals(
+          call('k2', 'edit_file', {
+            path: '/story/characters/a.md',
+            old_string: 'ferrywoman',
+            new_string: 'ferry-keeper',
+          }),
+        ),
+      () =>
+        proposals(call('k3', 'read_file', { path: '/story/characters/a.md' })),
       (prior) => {
         // Stale-read protection at the bound-tool boundary: the injected write is refused
         // before writeFile, as read-required. The retry edits the re-read text.
         const refused = prior.find((r) => r.name === 'edit_file')?.outcome;
         assert.equal(refused?.kind, 'recoverable');
         assert.equal((refused as { code?: string }).code, 'read-required');
-        return proposals(call('k4', 'edit_file', { path: '/story/characters/a.md', old_string: 'ferrywoman', new_string: 'ferry-keeper' }));
+        return proposals(
+          call('k4', 'edit_file', {
+            path: '/story/characters/a.md',
+            old_string: 'ferrywoman',
+            new_string: 'ferry-keeper',
+          }),
+        );
       },
-      () => proposals(
-        call('k5', 'move_file', { from: '/story/places/b.md', to: '/story/places/landing.md' }),
-        call('k6', 'write_file', { path: '/story/passages/p2.md', content: 'Ada pushes off.\n' }),
-      ),
-      () => proposals(
-        submit('k7', {
-          passage: { kind: 'selected-file', path: '/story/passages/p2.md' },
-          changes: [{ path: '/story/characters/a.md' }, { path: '/story/places/landing.md' }],
-          offeredIntentions: THREE_INTENTIONS.map((i) => ({ ...i })),
-          privateRetain: [],
-          releaseDrafts: [],
-        }),
-      ),
+      () =>
+        proposals(
+          call('k5', 'move_file', {
+            from: '/story/places/b.md',
+            to: '/story/places/landing.md',
+          }),
+          call('k6', 'write_file', {
+            path: '/story/passages/p2.md',
+            content: 'Ada pushes off.\n',
+          }),
+        ),
+      () =>
+        proposals(
+          submit('k7', {
+            passage: { kind: 'selected-file', path: '/story/passages/p2.md' },
+            changes: [
+              { path: '/story/characters/a.md' },
+              { path: '/story/places/landing.md' },
+            ],
+            offeredIntentions: THREE_INTENTIONS.map((i) => ({ ...i })),
+            privateRetain: [],
+            releaseDrafts: [],
+          }),
+        ),
     ],
     {
       beforeInvoke: async (name) => {
         if (name === 'edit_file' && !injected) {
           injected = true;
-          await injectWrite(fx.runtime, started, '/story/characters/a.md', 'Ada, the ferrywoman, waits.\n');
+          await injectWrite(
+            fx.runtime,
+            started,
+            '/story/characters/a.md',
+            'Ada, the ferrywoman, waits.\n',
+          );
         }
       },
     },
@@ -422,10 +557,20 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
   assert.equal(edits[0]!.outcome.kind, 'recoverable');
   assert.equal((edits[0]!.outcome as { code?: string }).code, 'read-required');
   const reread = run.results.filter(
-    (r) => r.name === 'read_file' && (r.input as { path?: string }).path === '/story/characters/a.md',
+    (r) =>
+      r.name === 'read_file' &&
+      (r.input as { path?: string }).path === '/story/characters/a.md',
   );
-  assert.equal(reread[1]?.outcome.kind, 'ok', 'the refused edit is followed by a successful reread');
-  assert.equal(edits[1]!.outcome.kind, 'ok', 'the edit after the reread is applied');
+  assert.equal(
+    reread[1]?.outcome.kind,
+    'ok',
+    'the refused edit is followed by a successful reread',
+  );
+  assert.equal(
+    edits[1]!.outcome.kind,
+    'ok',
+    'the edit after the reread is applied',
+  );
   await census(started, run.results);
   await publishSealed(fx.runtime, started);
   const all = await pubs(A.storyId);
@@ -455,45 +600,114 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
     [A.foundationId],
   );
   const run = await runScripted(mission, [
-    () => proposals(call('d1', 'read_file', { path: draftPath }), call('d2', 'read_file', { path: '/story/passages/p1.md' }), call('d9', 'search_documents', { query: 'ferry' }), call('d10', 'document_history', { documentId: researched.document_id })),
+    () =>
+      proposals(
+        call('d1', 'read_file', { path: draftPath }),
+        call('d2', 'read_file', { path: '/story/passages/p1.md' }),
+        call('d9', 'search_documents', { query: 'ferry' }),
+        call('d10', 'document_history', { documentId: researched.document_id }),
+      ),
     (prior) => {
       const read = prior[0]?.outcome;
       assert.equal(read?.kind, 'ok');
       assert.match(JSON.stringify(read), /Maybe the flood comes early\./);
       return proposals(
-        call('d3', 'write_file', { path: '/story/plans/flood.md', content: 'Maybe the flood comes early.\n' }),
-        call('d4', 'edit_file', { path: '/story/passages/p1.md', old_string: 'Dawn', new_string: 'Dusk' }),
+        call('d3', 'write_file', {
+          path: '/story/plans/flood.md',
+          content: 'Maybe the flood comes early.\n',
+        }),
+        call('d4', 'edit_file', {
+          path: '/story/passages/p1.md',
+          old_string: 'Dawn',
+          new_string: 'Dusk',
+        }),
       );
     },
-    () => proposals(submit('d5', { ...opening('The water rises.', { changes: [{ path: '/story/plans/flood.md' }, { path: '/scratch/idea.md' }] }) })),
     () =>
       proposals(
-        submit('d6', opening('The water rises.', { changes: [{ path: '/story/plans/flood.md' }] })),
-        call('d7', 'write_file', { path: '/story/plans/never.md', content: 'x' }),
+        submit('d5', {
+          ...opening('The water rises.', {
+            changes: [
+              { path: '/story/plans/flood.md' },
+              { path: '/scratch/idea.md' },
+            ],
+          }),
+        }),
       ),
-    () => proposals(submit('d8', opening('The water rises.', { changes: [{ path: '/story/plans/flood.md' }], releaseDrafts: [A.draftId] }))),
+    () =>
+      proposals(
+        submit(
+          'd6',
+          opening('The water rises.', {
+            changes: [{ path: '/story/plans/flood.md' }],
+          }),
+        ),
+        call('d7', 'write_file', {
+          path: '/story/plans/never.md',
+          content: 'x',
+        }),
+      ),
+    () =>
+      proposals(
+        submit(
+          'd8',
+          opening('The water rises.', {
+            changes: [{ path: '/story/plans/flood.md' }],
+            releaseDrafts: [A.draftId],
+          }),
+        ),
+      ),
   ]);
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
-  assert.equal(run.generateCalls, 5, 'no generateStep after the successful submission');
+  assert.equal(
+    run.generateCalls,
+    5,
+    'no generateStep after the successful submission',
+  );
   const edit = run.results.find((r) => r.name === 'edit_file')!.outcome;
-  assert.deepEqual([edit.kind, (edit as { code?: string }).code], ['recoverable', 'published-passage']);
+  assert.deepEqual(
+    [edit.kind, (edit as { code?: string }).code],
+    ['recoverable', 'published-passage'],
+  );
   const subs = run.results.filter((r) => r.name === 'submit_proposal');
-  assert.equal(subs[0]!.outcome.kind, 'recoverable', 'a scratch path in the proposal is a recoverable refusal');
+  assert.equal(
+    subs[0]!.outcome.kind,
+    'recoverable',
+    'a scratch path in the proposal is a recoverable refusal',
+  );
   assert.equal(subs.at(-1)!.outcome.kind, 'ok');
   // the mixed batch is submission-not-alone and nothing in it executed
-  assert.equal(run.results.filter((r) => r.name === 'submit_proposal').length, 2);
-  assert.equal(await q(`select 1 from working_file where working_set_id = $1 and path like '%never.md'`, [started.setId]).then((r) => r.length), 0);
+  assert.equal(
+    run.results.filter((r) => r.name === 'submit_proposal').length,
+    2,
+  );
+  assert.equal(
+    await q(
+      `select 1 from working_file where working_set_id = $1 and path like '%never.md'`,
+      [started.setId],
+    ).then((r) => r.length),
+    0,
+  );
   assert.equal(await statusOf(started.attemptId), 'sealed');
   assert.equal(lastOutcome(run.results, 'search_documents')?.kind, 'ok');
   assert.equal(lastOutcome(run.results, 'document_history')?.kind, 'ok');
   await census(started, run.results);
-  const late = await mission.bindings.invoke('write_file', { path: '/story/plans/late.md', content: 'x' }, { effectKey: 'late-2', signal: new AbortController().signal });
+  const late = await mission.bindings.invoke(
+    'write_file',
+    { path: '/story/plans/late.md', content: 'x' },
+    { effectKey: 'late-2', signal: new AbortController().signal },
+  );
   assert.notEqual(late.outcome.kind, 'ok', 'a later provider write is fenced');
   await publishSealed(fx.runtime, started);
   const p = (await pubs(A.storyId))[3];
   assert.deepEqual([p.sequence, p.passage_ordinal], [4, 3]);
   A.passageIds.push(p.id);
-  const draft = (await q('select released_at_sequence from story_retained_draft where id = $1', [A.draftId]))[0];
+  const draft = (
+    await q(
+      'select released_at_sequence from story_retained_draft where id = $1',
+      [A.draftId],
+    )
+  )[0];
   assert.equal(draft.released_at_sequence, 4);
 });
 
@@ -503,12 +717,32 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   A.attempts.push(started);
   const mission = await composeFor(fx.runtime, started);
   const run = await runScripted(mission, [
-    () => proposals(call('r1', 'delete', { path: '/story/plans/c.md' }), call('r2', 'write_file', { path: '/story/plans/c.md', content: 'Plan: the new flood.\n' }), call('r3', 'write_file', { path: '/story/places/extra.md', content: 'unused\n' })),
-    () => proposals(call('r4', 'discard_change', { path: '/story/places/extra.md' }), call('r5', 'list_changes', {})),
+    () =>
+      proposals(
+        call('r1', 'delete', { path: '/story/plans/c.md' }),
+        call('r2', 'write_file', {
+          path: '/story/plans/c.md',
+          content: 'Plan: the new flood.\n',
+        }),
+        call('r3', 'write_file', {
+          path: '/story/places/extra.md',
+          content: 'unused\n',
+        }),
+      ),
+    () =>
+      proposals(
+        call('r4', 'discard_change', { path: '/story/places/extra.md' }),
+        call('r5', 'list_changes', {}),
+      ),
     () =>
       proposals(
         submit('r6', {
-          ...opening('The ferry leaves.', { changes: [{ removed: '/story/plans/c.md' }, { path: '/story/plans/c.md' }] }),
+          ...opening('The ferry leaves.', {
+            changes: [
+              { removed: '/story/plans/c.md' },
+              { path: '/story/plans/c.md' },
+            ],
+          }),
         }),
       ),
   ]);
@@ -516,7 +750,12 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   await census(started, run.results);
   // lost acknowledgement: the seal committed; resolve the effect by key
   const submitCall = run.results.find((r) => r.name === 'submit_proposal')!;
-  const receipt = (await q(`select r.intent_sha256 from working_receipt r where r.working_set_id = $1 and r.effect_key = $2`, [started.setId, submitCall.effectKey]))[0];
+  const receipt = (
+    await q(
+      `select r.intent_sha256 from working_receipt r where r.working_set_id = $1 and r.effect_key = $2`,
+      [started.setId, submitCall.effectKey],
+    )
+  )[0];
   const resolved = await resolveWorkingEffect(fx.runtime, {
     attemptId: started.attemptId,
     executorRef: started.executorRef,
@@ -530,7 +769,11 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
     userId: started.userId,
   });
   const first = await publishSealed(fx.runtime, started, prepared);
-  await competingEdition(fx.runtime, started, (await pubs(A.storyId)).at(-1)!.collection_edition);
+  await competingEdition(
+    fx.runtime,
+    started,
+    (await pubs(A.storyId)).at(-1)!.collection_edition,
+  );
   const replay = await publishSealed(fx.runtime, started, prepared);
   assert.equal(replay.publicationId, first.publicationId);
   assert.equal(replay.sequence, first.sequence);
@@ -553,7 +796,12 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   assert.equal(typeof originalId, 'string');
   assert.ok(originalId.length > 0);
   assert.ok(created.length > 0);
-  assert.ok(created.every((row) => typeof row.document_id === 'string' && row.document_id.length > 0));
+  assert.ok(
+    created.every(
+      (row) =>
+        typeof row.document_id === 'string' && row.document_id.length > 0,
+    ),
+  );
   const recreated = created.find((row) => row.document_id !== originalId);
   assert.ok(recreated, 'the recreated path is a new document');
   assert.notEqual(recreated.document_id, originalId);
@@ -580,13 +828,41 @@ test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, t
     [1, 'passage', 'authored', 1, null],
   );
   assert.equal((p.offered_intentions as unknown[]).length, 3);
-  assert.equal((await q('select count(*)::int as n from story_play_attempt a join story_play_admission ad on ad.id = a.admission_id where ad.story_id = $1', [launched.storyId]))[0].n, 0);
-  const rel = (await q('select prepared_release_key, prepared_release_version, prepared_release_digest from story_publication where id = $1', [p.id]))[0];
-  assert.deepEqual([rel.prepared_release_key, rel.prepared_release_version, rel.prepared_release_digest], [release.key, release.version, release.digest]);
+  assert.equal(
+    (
+      await q(
+        'select count(*)::int as n from story_play_attempt a join story_play_admission ad on ad.id = a.admission_id where ad.story_id = $1',
+        [launched.storyId],
+      )
+    )[0].n,
+    0,
+  );
+  const rel = (
+    await q(
+      'select prepared_release_key, prepared_release_version, prepared_release_digest from story_publication where id = $1',
+      [p.id],
+    )
+  )[0];
+  assert.deepEqual(
+    [
+      rel.prepared_release_key,
+      rel.prepared_release_version,
+      rel.prepared_release_digest,
+    ],
+    [release.key, release.version, release.digest],
+  );
 
   const next = await seedNextAdmission(fx, launched.storyId, 1);
-  const adm = (await q('select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1', [next.admissionId]))[0];
-  assert.deepEqual([adm.purpose, adm.base_sequence, adm.base_kind, adm.chosen_option_ordinal], ['continuation', 1, 'passage', 1]);
+  const adm = (
+    await q(
+      'select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1',
+      [next.admissionId],
+    )
+  )[0];
+  assert.deepEqual(
+    [adm.purpose, adm.base_sequence, adm.base_kind, adm.chosen_option_ordinal],
+    ['continuation', 1, 'passage', 1],
+  );
 });
 
 test('Lifecycle refusals: shapes, intentions, composite FKs', async () => {
@@ -594,14 +870,25 @@ test('Lifecycle refusals: shapes, intentions, composite FKs', async () => {
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
   const l = await seedStory(fx, { pin, openingPolicy: 'hold' });
   await assert.rejects(
-    withMigrator(fx, (c) => insertAdmission(c, l.admissionId, { purpose: 'initialization', baseSequence: 0, baseKind: 'foundation' })),
+    withMigrator(fx, (c) =>
+      insertAdmission(c, l.admissionId, {
+        purpose: 'initialization',
+        baseSequence: 0,
+        baseKind: 'foundation',
+      }),
+    ),
   );
   // a foundation proposal containing a passage, and an opening without intentions, are recoverable refusals
   const started = await startAttempt(fx, l);
   const init = await composeFor(fx.runtime, started);
   const withPassage = await init.bindings.invoke(
     'submit_proposal',
-    { passage: { kind: 'direct', text: 'x' }, changes: [], privateRetain: [], releaseDrafts: [] },
+    {
+      passage: { kind: 'direct', text: 'x' },
+      changes: [],
+      privateRetain: [],
+      releaseDrafts: [],
+    },
     { effectKey: 'bad-1', signal: new AbortController().signal },
   );
   assert.equal(withPassage.outcome.kind, 'recoverable');
@@ -629,18 +916,34 @@ test('Lifecycle refusals: shapes, intentions, composite FKs', async () => {
       where a.id is null`,
   );
   assert.equal(bad.length, 0);
-  const invalid = await q(`select conname from pg_constraint where not convalidated`);
+  const invalid = await q(
+    `select conname from pg_constraint where not convalidated`,
+  );
   assert.deepEqual(invalid, []);
 });
 
 test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play reads; non-member and removed member are refused', async () => {
   await addMember(fx, A.storyId, bob.userId, [false, true, false]);
   await addMember(fx, A.storyId, 'dave', [false, true, true]);
-  await withMigrator(fx, (c) => c.query(`delete from story_member where story_id = $1 and user_id = 'dave'`, [A.storyId]));
-  const archive = await listPublications(fx.runtime, bob, { storyId: A.storyId });
-  assert.equal(archive.kind, 'ok', 'a reader without can_play is allowed (R1-5)');
+  await withMigrator(fx, (c) =>
+    c.query(
+      `delete from story_member where story_id = $1 and user_id = 'dave'`,
+      [A.storyId],
+    ),
+  );
+  const archive = await listPublications(fx.runtime, bob, {
+    storyId: A.storyId,
+  });
+  assert.equal(
+    archive.kind,
+    'ok',
+    'a reader without can_play is allowed (R1-5)',
+  );
   const all = await pubs(A.storyId);
-  assert.deepEqual([all[0].kind, all[0].provenance], ['foundation', 'generated']);
+  assert.deepEqual(
+    [all[0].kind, all[0].provenance],
+    ['foundation', 'generated'],
+  );
   const foundation = await readArchiveDocuments(fx.runtime, bob, {
     storyId: A.storyId,
     publicationId: all[0].id,
@@ -648,7 +951,12 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
   assert.ok(foundation.kind === 'ok');
   assert.equal(foundation.edition, all[0].collection_edition);
   // history keeps each version of the edited document
-  const docA = (await q(`select d.document_id, d.version_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%characters/a.md'`, [all[2].id]))[0];
+  const docA = (
+    await q(
+      `select d.document_id, d.version_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%characters/a.md'`,
+      [all[2].id],
+    )
+  )[0];
   const exact = await readArchiveDocument(fx.runtime, bob, {
     storyId: A.storyId,
     publicationId: all[2].id,
@@ -663,16 +971,33 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
   });
   assert.ok(JSON.stringify(history).length > 0);
   for (const actor of [carol, { userId: 'dave' }]) {
-    await assert.rejects(listPublications(fx.runtime, actor, { storyId: A.storyId }), AuthorityDenied);
-    await assert.rejects(readArchiveDocuments(fx.runtime, actor, { storyId: A.storyId, publicationId: all[0].id }), AuthorityDenied);
+    await assert.rejects(
+      listPublications(fx.runtime, actor, { storyId: A.storyId }),
+      AuthorityDenied,
+    );
+    await assert.rejects(
+      readArchiveDocuments(fx.runtime, actor, {
+        storyId: A.storyId,
+        publicationId: all[0].id,
+      }),
+      AuthorityDenied,
+    );
   }
   // no working, scratch, draft, receipt or adopted-source content is reachable: not in the player's
   // passages, and not as a document of any publication
-  assert.doesNotMatch(JSON.stringify(archive), /Maybe the flood comes early|late/);
+  assert.doesNotMatch(
+    JSON.stringify(archive),
+    /Maybe the flood comes early|late/,
+  );
   for (const publication of all) {
-    const listed = await readArchiveDocuments(fx.runtime, bob, { storyId: A.storyId, publicationId: publication.id });
+    const listed = await readArchiveDocuments(fx.runtime, bob, {
+      storyId: A.storyId,
+      publicationId: publication.id,
+    });
     assert.ok(listed.kind === 'ok');
-    for (const d of listed.items) assert.doesNotMatch(d.path, /scratch|idea|never|late|extra/);
+    for (const d of listed.items) {
+      assert.doesNotMatch(d.path, /scratch|idea|never|late|extra/);
+    }
   }
 });
 
@@ -683,13 +1008,21 @@ test('CAM-Q5: at-hand rows per publication drop scratch and unselected files and
     [A.storyId],
   );
   assert.ok(rows.length > 0);
-  for (const r of rows) assert.ok(!/scratch/.test(r.scope), 'scratch never appears');
+  for (const r of rows) {
+    assert.ok(!/scratch/.test(r.scope), 'scratch never appears');
+  }
   assert.ok(rows.every((r) => r.ordinal < 20));
   // The adopted body read in the initialization is at hand; the body only grep matched is not.
   const adopted = rows.filter((r) => r.scope.startsWith('adoption:'));
   assert.deepEqual(
     adopted.map((r) => [r.sequence, r.scope, r.document_id]),
-    [[1, `adoption:${A.lore.collectionId}@${A.lore.edition}`, A.lore.documents.get('lore/rivers.md')!.documentId]],
+    [
+      [
+        1,
+        `adoption:${A.lore.collectionId}@${A.lore.edition}`,
+        A.lore.documents.get('lore/rivers.md')!.documentId,
+      ],
+    ],
   );
 });
 
@@ -699,8 +1032,21 @@ test('Concurrency: two concurrent publications of one admission return one publi
   const started = await startAttempt(fx, l);
   const mission = await composeFor(fx.runtime, started);
   const run = await runScripted(mission, [
-    () => proposals(call('x1', 'write_file', { path: '/story/characters/z.md', content: 'Zed.\n' })),
-    () => proposals(submit('x2', { changes: [{ path: '/story/characters/z.md' }], privateRetain: [], releaseDrafts: [] })),
+    () =>
+      proposals(
+        call('x1', 'write_file', {
+          path: '/story/characters/z.md',
+          content: 'Zed.\n',
+        }),
+      ),
+    () =>
+      proposals(
+        submit('x2', {
+          changes: [{ path: '/story/characters/z.md' }],
+          privateRetain: [],
+          releaseDrafts: [],
+        }),
+      ),
   ]);
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
   const prepared = await preparePublication(fx.runtime, {
@@ -721,20 +1067,52 @@ test('Concurrency: two concurrent publications of one admission return one publi
   const reader = 'racer';
   await addMember(fx, l.storyId, reader, [false, true, false]);
   const reads = Array.from({ length: 8 }, () =>
-    readArchiveDocuments(fx.runtime, { userId: reader }, { storyId: l.storyId }).then(() => 'ok' as const, (e: unknown) => (e instanceof AuthorityDenied ? ('denied' as const) : Promise.reject(e))),
+    readArchiveDocuments(
+      fx.runtime,
+      { userId: reader },
+      { storyId: l.storyId },
+    ).then(
+      () => 'ok' as const,
+      (e: unknown) =>
+        e instanceof AuthorityDenied ? ('denied' as const) : Promise.reject(e),
+    ),
   );
-  await withMigrator(fx, (c) => c.query(`delete from story_member where story_id = $1 and user_id = $2`, [l.storyId, reader]));
+  await withMigrator(fx, (c) =>
+    c.query(`delete from story_member where story_id = $1 and user_id = $2`, [
+      l.storyId,
+      reader,
+    ]),
+  );
   const outcomes = await Promise.all(reads);
   assert.ok(outcomes.every((o) => o === 'ok' || o === 'denied'));
-  await assert.rejects(readArchiveDocuments(fx.runtime, { userId: reader }, { storyId: l.storyId }), AuthorityDenied);
+  await assert.rejects(
+    readArchiveDocuments(
+      fx.runtime,
+      { userId: reader },
+      { storyId: l.storyId },
+    ),
+    AuthorityDenied,
+  );
 });
 
 test('Evidence and erasure: every mutation has a revision and an effect row; erasing a sealed body before publication refuses it; eraseContent on a draft reads as erased', async () => {
   // contiguous revision ordinals and an effect row per tool invocation for every set of Scenario A
   for (const a of A.attempts) {
-    const revs = await q('select revision_seq::int as s from story_play_working_revision where working_set_id = $1 order by 1', [a.setId]);
-    revs.forEach((r, i) => assert.equal(r.s, i + 1, 'contiguous revisions survive settlement'));
-    assert.ok((await q('select count(*)::int as n from working_receipt where working_set_id = $1', [a.setId]))[0].n > 0);
+    const revs = await q(
+      'select revision_seq::int as s from story_play_working_revision where working_set_id = $1 order by 1',
+      [a.setId],
+    );
+    revs.forEach((r, i) =>
+      assert.equal(r.s, i + 1, 'contiguous revisions survive settlement'),
+    );
+    assert.ok(
+      (
+        await q(
+          'select count(*)::int as n from working_receipt where working_set_id = $1',
+          [a.setId],
+        )
+      )[0].n > 0,
+    );
   }
   // erase a sealed body before publication: publication refuses with nothing written
   const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
@@ -742,22 +1120,57 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
   const started = await startAttempt(fx, l);
   const mission = await composeFor(fx.runtime, started);
   const run = await runScripted(mission, [
-    () => proposals(call('e1', 'write_file', { path: '/story/characters/e.md', content: 'Erase me.\n' })),
-    () => proposals(submit('e2', { changes: [{ path: '/story/characters/e.md' }], privateRetain: [], releaseDrafts: [] })),
+    () =>
+      proposals(
+        call('e1', 'write_file', {
+          path: '/story/characters/e.md',
+          content: 'Erase me.\n',
+        }),
+      ),
+    () =>
+      proposals(
+        submit('e2', {
+          changes: [{ path: '/story/characters/e.md' }],
+          privateRetain: [],
+          releaseDrafts: [],
+        }),
+      ),
   ]);
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
-  const digest = (await q(`select content_digest from story_play_working_revision where working_set_id = $1 order by revision_seq desc limit 1`, [started.setId]))[0].content_digest as string;
+  const digest = (
+    await q(
+      `select content_digest from story_play_working_revision where working_set_id = $1 order by revision_seq desc limit 1`,
+      [started.setId],
+    )
+  )[0].content_digest as string;
   const erased = await eraseContent(fx.runtime, l.storyId, digest);
   assert.equal(erased.kind, 'erased');
   await assert.rejects(publishSealed(fx.runtime, started), /content-erased/);
   assert.equal((await pubs(l.storyId)).length, 0);
   assert.equal(await statusOf(started.attemptId), 'sealed');
   // a retained draft erased: draft, revision and effect read as erased with no substitution
-  const draftDigest = (await q('select content_digest from story_retained_draft where id = $1', [A.draftId]))[0].content_digest as string;
-  assert.equal((await eraseContent(fx.runtime, A.storyId, draftDigest)).kind, 'erased');
-  const erasedRows = await q('select erased_at from story_play_content where story_id = $1 and digest = $2', [A.storyId, draftDigest]);
+  const draftDigest = (
+    await q('select content_digest from story_retained_draft where id = $1', [
+      A.draftId,
+    ])
+  )[0].content_digest as string;
+  assert.equal(
+    (await eraseContent(fx.runtime, A.storyId, draftDigest)).kind,
+    'erased',
+  );
+  const erasedRows = await q(
+    'select erased_at from story_play_content where story_id = $1 and digest = $2',
+    [A.storyId, draftDigest],
+  );
   assert.ok(erasedRows[0].erased_at);
-  assert.equal(await q('select count(*)::int as n from story_play_content c where c.story_id = $1 and c.erased_at is null and c.base_digest = $2', [A.storyId, draftDigest]).then((r) => r[0].n), 0, 'I-1: no live row keeps an erased base');
+  assert.equal(
+    await q(
+      'select count(*)::int as n from story_play_content c where c.story_id = $1 and c.erased_at is null and c.base_digest = $2',
+      [A.storyId, draftDigest],
+    ).then((r) => r[0].n),
+    0,
+    'I-1: no live row keeps an erased base',
+  );
 });
 
 test('Grep safety: a polynomial pattern over /story returns incomplete deadline within the deadline plus slack, and the event loop stays responsive', async () => {
@@ -782,40 +1195,103 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
   const elapsed = performance.now() - t0;
   clearInterval(timer);
   assert.equal(r.outcome.kind, 'ok');
-  const out = (r.outcome as unknown as { output: { incomplete: string | null } }).output;
+  const out = (
+    r.outcome as unknown as { output: { incomplete: string | null } }
+  ).output;
   assert.equal(out.incomplete, 'deadline');
   assert.ok(elapsed < 5000 + 2500, `grep took ${elapsed}ms`);
-  if (elapsed > 500) assert.ok(ticks > 0, 'the event loop stayed responsive');
+  if (elapsed > 500) {
+    assert.ok(ticks > 0, 'the event loop stayed responsive');
+  }
 });
 
 test('Export safety: exports cannot reach the publication or admission bodies; no non-test importer; commitManagedEdition stays in publication/', async () => {
-  const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../../package.json'), 'utf8')) as { exports: Record<string, unknown> };
-  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './activities', './commands', './db', './execution', './inspection', './progress', './reads', './schemas', './workflows']);
+  const pkg = JSON.parse(
+    readFileSync(resolve(__dirname, '../../../package.json'), 'utf8'),
+  ) as { exports: Record<string, unknown> };
+  assert.deepEqual(Object.keys(pkg.exports).sort(), [
+    '.',
+    './activities',
+    './commands',
+    './db',
+    './execution',
+    './inspection',
+    './progress',
+    './reads',
+    './schemas',
+    './workflows',
+  ]);
   // `./commands` publishes composers and status reads, never the admission or publication bodies.
   const commands = Object.keys(await import('../../src/commands/index.js'));
-  for (const name of ['commitPublication', 'publishGenerated', 'persistAdmission', 'insertFundedAttempt'])
+  for (const name of [
+    'commitPublication',
+    'publishGenerated',
+    'persistAdmission',
+    'insertFundedAttempt',
+  ]) {
     assert.ok(!commands.includes(name), `${name} exported by ./commands`);
+  }
   const root = resolve(__dirname, '../../../../../..');
-  const indexText = readFileSync(resolve(root, 'packages/domain/story-play/src/index.ts'), 'utf8');
-  for (const name of ['commitPublication', 'publishGenerated', 'commitPreparedOpening', 'prepareAuthored'])
-    assert.ok(!new RegExp(`\\b${name}\\b`).test(indexText.replace(/\/\/.*$/gm, '')), `${name} exported`);
+  const indexText = readFileSync(
+    resolve(root, 'packages/domain/story-play/src/index.ts'),
+    'utf8',
+  );
+  for (const name of [
+    'commitPublication',
+    'publishGenerated',
+    'commitPreparedOpening',
+    'prepareAuthored',
+  ]) {
+    assert.ok(
+      !new RegExp(`\\b${name}\\b`).test(indexText.replace(/\/\/.*$/gm, '')),
+      `${name} exported`,
+    );
+  }
   // The public values are the archive reads, the two verified prepared-release entries and the deployment schema.
-  assert.deepEqual(Object.keys(await import('../../src/index.js')).filter((name) => name !== '__esModule' && name !== 'default' && name !== 'module.exports').sort(), [
-    'offscreenDeploymentSchema',
-    'publishPreparedOpening',
-    'readArchiveDocument',
-    'readArchiveDocuments',
-    'readDocumentHistory',
-    'verifyPreparedRelease',
-  ]);
+  assert.deepEqual(
+    Object.keys(await import('../../src/index.js'))
+      .filter(
+        (name) =>
+          name !== '__esModule' &&
+          name !== 'default' &&
+          name !== 'module.exports',
+      )
+      .sort(),
+    [
+      'offscreenDeploymentSchema',
+      'publishPreparedOpening',
+      'readArchiveDocument',
+      'readArchiveDocuments',
+      'readDocumentHistory',
+      'verifyPreparedRelease',
+    ],
+  );
   const sources: string[] = [];
   const walk = (dir: string) => {
     for (const e of readdirSync(dir)) {
-      if (['node_modules', 'dist', 'build', '.next', '.git', 'test', 'tests'].includes(e)) continue;
+      if (
+        [
+          'node_modules',
+          'dist',
+          'build',
+          '.next',
+          '.git',
+          'test',
+          'tests',
+        ].includes(e)
+      ) {
+        continue;
+      }
       const p = join(dir, e);
       const s = statSync(p);
-      if (s.isDirectory()) walk(p);
-      else if (/\.(ts|tsx|mts|mjs|js)$/.test(e) && !/\.(test|integration)\./.test(e)) sources.push(p);
+      if (s.isDirectory()) {
+        walk(p);
+      } else if (
+        /\.(ts|tsx|mts|mjs|js)$/.test(e) &&
+        !/\.(test|integration)\./.test(e)
+      ) {
+        sources.push(p);
+      }
     }
   };
   walk(resolve(root, 'packages'));
@@ -824,10 +1300,27 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
   const importers = sources.filter((f) => {
     const text = readFileSync(f, 'utf8');
     // Only the HTTP host and the Worker may compose admissions.
-    const hosts = [resolve(root, 'apps/api/src'), resolve(root, 'apps/worker/src')];
-    return /story-play\/(src|dist)\/(publication|commands)\//.test(text) || (!f.startsWith(own) && /@offscreen\/story-play\/publication/.test(text)) || (!f.startsWith(own) && !hosts.some((host) => f.startsWith(host)) && /@offscreen\/story-play\/(commands|execution|activities)/.test(text));
+    const hosts = [
+      resolve(root, 'apps/api/src'),
+      resolve(root, 'apps/worker/src'),
+    ];
+    return (
+      /story-play\/(src|dist)\/(publication|commands)\//.test(text) ||
+      (!f.startsWith(own) &&
+        /@offscreen\/story-play\/publication/.test(text)) ||
+      (!f.startsWith(own) &&
+        !hosts.some((host) => f.startsWith(host)) &&
+        /@offscreen\/story-play\/(commands|execution|activities)/.test(text))
+    );
   });
   assert.deepEqual(importers, []);
-  const callers = sources.filter((f) => !f.startsWith(resolve(root, 'packages/platform/document-collections/src')) && !f.startsWith(resolve(own, 'publication')) && /\bcommitManagedEdition\s*\(/.test(readFileSync(f, 'utf8')));
+  const callers = sources.filter(
+    (f) =>
+      !f.startsWith(
+        resolve(root, 'packages/platform/document-collections/src'),
+      ) &&
+      !f.startsWith(resolve(own, 'publication')) &&
+      /\bcommitManagedEdition\s*\(/.test(readFileSync(f, 'utf8')),
+  );
   assert.deepEqual(callers, [], 'R1-13');
 });

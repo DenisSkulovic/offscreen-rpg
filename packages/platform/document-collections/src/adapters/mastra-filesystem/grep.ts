@@ -149,11 +149,14 @@ export function isPgNarrowable(
   if (
     !caseSensitive &&
     [...pattern].some((ch) => (ch.codePointAt(0) ?? 0) > 0x7f)
-  )
+  ) {
     return false;
+  }
   // Without the `u` flag JavaScript sees an astral character as two code units (a bracket
   // `[🚀a]{2}` or `🚀{2}` matches one emoji there), PostgreSQL as one character.
-  if (/[\ud800-\udfff]/.test(pattern)) return false;
+  if (/[\ud800-\udfff]/.test(pattern)) {
+    return false;
+  }
   for (let i = 0; i < pattern.length; i++) {
     const c = pattern[i];
     if (c === '\\') {
@@ -161,9 +164,13 @@ export function isPgNarrowable(
     } else if (c === '.') {
       return false;
     } else if (c === '[') {
-      if (pattern[i + 1] === '^') return false;
+      if (pattern[i + 1] === '^') {
+        return false;
+      }
       const close = pattern.indexOf(']', i + 1);
-      if (close === -1) return false;
+      if (close === -1) {
+        return false;
+      }
       i = close;
     }
   }
@@ -387,22 +394,29 @@ function pgFetcher(
   // Each page statement runs under the time that remains (the transaction-wide value is only
   // the starting budget); an exhausted budget or an abort stops before the query.
   const budget = async (page: Tx): Promise<void> => {
-    if (signal?.aborted === true) throw new DecodeDeadlineError();
-    if (deadlineAt === undefined) return;
+    if (signal?.aborted === true) {
+      throw new DecodeDeadlineError();
+    }
+    if (deadlineAt === undefined) {
+      return;
+    }
     const remaining = deadlineAt - performance.now();
-    if (remaining <= 0) throw new DecodeDeadlineError();
+    if (remaining <= 0) {
+      throw new DecodeDeadlineError();
+    }
     await page.execute(
       sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
     );
   };
   // A savepoint per page: a statement timeout aborts only the page, so the enclosing
   // transaction stays usable and commits (the abort would otherwise surface as a rollback).
-  if (source === 'indexed')
+  if (source === 'indexed') {
     return async (after, size, maxBytes) =>
       tx.transaction(async (page) => {
         await budget(page);
         return buildPageQuery(page, where, after, size, maxBytes);
       });
+  }
   return async (after, size, maxBytes) =>
     tx.transaction(async (page) => {
       await budget(page);
@@ -418,14 +432,22 @@ function pgFetcher(
         if (
           (deadlineAt !== undefined && performance.now() > deadlineAt) ||
           signal?.aborted === true
-        )
+        ) {
           throw new DecodeDeadlineError();
-        for (const [digest, text] of await readTexts(page, collectionId, batch))
+        }
+        for (const [digest, text] of await readTexts(
+          page,
+          collectionId,
+          batch,
+        )) {
           texts.set(digest, text);
+        }
       }
       return rows.map(({ digest, ...row }): CandidateRow => {
         const text = texts.get(digest);
-        if (text === undefined) throw new Error('document text is missing');
+        if (text === undefined) {
+          throw new Error('document text is missing');
+        }
         return { ...row, text };
       });
     });
@@ -447,7 +469,9 @@ export function decodeBatches(
     current.push(row.digest);
     bytes += row.utf8Bytes;
   }
-  if (current.length > 0) batches.push(current);
+  if (current.length > 0) {
+    batches.push(current);
+  }
   return batches;
 }
 
@@ -461,7 +485,9 @@ const isStatementTimeout = (error: unknown): boolean => {
     e && d < 5;
     d++
   ) {
-    if (e.code === QUERY_CANCELED) return true;
+    if (e.code === QUERY_CANCELED) {
+      return true;
+    }
     e = e.cause as typeof e;
   }
   return false;
@@ -469,9 +495,12 @@ const isStatementTimeout = (error: unknown): boolean => {
 
 /** Path shown to Mastra: relative to the search root; a file root yields its basename. */
 export function relativeTo(scope: string, documentPath: string): string {
-  if (scope === '') return documentPath;
-  if (documentPath === scope)
+  if (scope === '') {
+    return documentPath;
+  }
+  if (documentPath === scope) {
     return documentPath.slice(documentPath.lastIndexOf('/') + 1);
+  }
   return documentPath.slice(scope.length + 1);
 }
 
@@ -502,14 +531,19 @@ export async function scanPages(
   let scanned = 0;
   let remaining = scan.maxTotalMatches ?? Infinity;
   let after: PageCursor | undefined;
-  if (remaining <= 0) return { results, incomplete: undefined };
+  if (remaining <= 0) {
+    return { results, incomplete: undefined };
+  }
   const match: BodyMatcher =
     scan.matcher ??
     (async (text, bounds) => extractLines(text, scan.regex, bounds));
   for (;;) {
-    if (isAborted(scan.signal)) return { results, incomplete: 'aborted' };
-    if (scan.deadlineAt !== undefined && performance.now() >= scan.deadlineAt)
+    if (isAborted(scan.signal)) {
+      return { results, incomplete: 'aborted' };
+    }
+    if (scan.deadlineAt !== undefined && performance.now() >= scan.deadlineAt) {
       return { results, incomplete: 'statement-timeout' };
+    }
     let page: readonly CandidateRow[];
     try {
       page = await fetchPage(
@@ -518,11 +552,12 @@ export async function scanPages(
         scan.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
       );
     } catch (error) {
-      if (isStatementTimeout(error))
+      if (isStatementTimeout(error)) {
         return {
           results,
           incomplete: isAborted(scan.signal) ? 'aborted' : 'statement-timeout',
         };
+      }
       throw error;
     }
     for (const row of page) {
@@ -542,12 +577,13 @@ export async function scanPages(
             : { contextLines: scan.contextLines }),
         });
       } catch (error) {
-        if (error instanceof BoundedMatchStopped)
+        if (error instanceof BoundedMatchStopped) {
           return {
             results,
             incomplete:
               error.reason === 'deadline' ? 'statement-timeout' : error.reason,
           };
+        }
         throw error;
       }
       const { matches, truncatedBy } = extracted;
@@ -607,7 +643,9 @@ export async function grepEdition(
   const predicate = toCandidateSql(options.pattern, options.caseSensitive);
   const scope = options.path;
   const masked = normalizeMaskedIds(options.maskedDocumentIds);
-  if (!masked.ok) throw new GrepMaskError(masked.reason, scope);
+  if (!masked.ok) {
+    throw new GrepMaskError(masked.reason, scope);
+  }
 
   const { rows } = await tx.execute<{ level: string }>(
     sql`select current_setting('transaction_isolation') as level`,

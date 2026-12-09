@@ -39,14 +39,24 @@ export function classifyChange(row: {
   baseSha: string | null;
   digest: string | null;
 }): ChangeKind | undefined {
-  if (row.state === 'discarded') return undefined;
-  if (row.area === 'scratch')
+  if (row.state === 'discarded') {
+    return undefined;
+  }
+  if (row.area === 'scratch') {
     return row.state === 'live' ? 'scratch' : undefined;
-  if (row.state === 'removed')
+  }
+  if (row.state === 'removed') {
     return row.basePath === null ? undefined : 'removed';
-  if (row.state !== 'live') return undefined;
-  if (row.basePath === null) return 'added';
-  if (row.path !== row.basePath) return 'moved';
+  }
+  if (row.state !== 'live') {
+    return undefined;
+  }
+  if (row.basePath === null) {
+    return 'added';
+  }
+  if (row.path !== row.basePath) {
+    return 'moved';
+  }
   return row.digest !== row.baseSha ? 'modified' : undefined;
 }
 
@@ -71,7 +81,9 @@ export async function listChanges(tx: Tx, setId: string): Promise<Change[]> {
       baseSha: row.base_sha,
       digest: row.digest,
     });
-    if (kind === undefined) continue;
+    if (kind === undefined) {
+      continue;
+    }
     changes.push({
       kind,
       documentId: row.document_id,

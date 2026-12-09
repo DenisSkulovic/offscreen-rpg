@@ -14,11 +14,18 @@ import type { PreparedPublication } from '../../src/publication/prepare.js';
 import { preparePublication } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/publish-attempt.js';
 import type { PublicationResult } from '../../src/publication/commit.js';
-import { createFence, type FenceIdentity } from '../../src/writing/attempts/fence.js';
+import {
+  createFence,
+  type FenceIdentity,
+} from '../../src/writing/attempts/fence.js';
 import { discardChange } from '../../src/workspace/discard.js';
 import { workingFilesystem } from '../../src/workspace/filesystem.js';
 import { createReadFence } from '../../src/writing/attempts/read-fence.js';
-import { recordEffect, type Invocation, type Observation } from '../../src/writing/tool-effects/records.js';
+import {
+  recordEffect,
+  type Invocation,
+  type Observation,
+} from '../../src/writing/tool-effects/records.js';
 import { sealProposal } from '../../src/publication/submit-proposal.js';
 import type { WorkingArea } from '../../src/workspace/views.js';
 import type { StoryPlayFixture } from './postgres.js';
@@ -64,9 +71,10 @@ export async function openManaged(
   assert.ok(attemptId, 'an attempt is required');
   const facts = await withMigrator(fx, async (c) => {
     const root = (
-      await c.query('select managed_collection_id as id from story where id = $1', [
-        story.storyId,
-      ])
+      await c.query(
+        'select managed_collection_id as id from story where id = $1',
+        [story.storyId],
+      )
     ).rows[0].id as string;
     const edition = (
       await c.query(
@@ -95,7 +103,9 @@ export async function openManaged(
         authorize: async () => undefined,
       });
       assert.equal(r.kind, 'ok');
-      if (r.kind !== 'ok') throw new Error('unreachable');
+      if (r.kind !== 'ok') {
+        throw new Error('unreachable');
+      }
       documents.set(d.path, {
         documentId: d.document_id,
         digest: d.body_sha256,
@@ -122,13 +132,17 @@ export async function openManaged(
   );
   const readBase = async (tx: Tx, digest: string): Promise<string> => {
     const documentId = byDigest.get(digest);
-    if (documentId === undefined) throw new Error(`no base document ${digest}`);
+    if (documentId === undefined) {
+      throw new Error(`no base document ${digest}`);
+    }
     const r = await readDocumentAt(tx, {
       ref: { collectionId: base.collectionId, edition: base.edition },
       documentId,
       authorize: async () => undefined,
     });
-    if (r.kind !== 'ok') throw new Error(`base read: ${r.kind}`);
+    if (r.kind !== 'ok') {
+      throw new Error(`base read: ${r.kind}`);
+    }
     return r.text;
   };
   const identity: FenceIdentity = {
@@ -200,8 +214,9 @@ export async function writeAll(
   h: WorkingHarness,
   files: Readonly<Record<string, string>>,
 ): Promise<void> {
-  for (const [path, text] of Object.entries(files))
+  for (const [path, text] of Object.entries(files)) {
     await h.mount().fs.writeFile(path, text);
+  }
 }
 
 /** Seals an initialization proposal selecting every written file. */
@@ -243,11 +258,14 @@ export async function sealPassage(
   const files = o.files ?? {};
   await writeAll(h, files);
   let passage:
-    | { kind: 'direct'; text: string }
-    | { kind: 'selected-file'; path: string };
-  const chapter = o.chapter ?? { path: 'chapter.md', text: 'The chapter text.' };
-  if ('direct' in chapter) passage = { kind: 'direct', text: chapter.direct };
-  else {
+    { kind: 'direct'; text: string } | { kind: 'selected-file'; path: string };
+  const chapter = o.chapter ?? {
+    path: 'chapter.md',
+    text: 'The chapter text.',
+  };
+  if ('direct' in chapter) {
+    passage = { kind: 'direct', text: chapter.direct };
+  } else {
     await h.mount().fs.writeFile(chapter.path, chapter.text);
     passage = { kind: 'selected-file', path: `/story/${chapter.path}` };
   }
@@ -333,10 +351,7 @@ export async function startDecisionStep(
   storyId: string,
   optionOrdinal = 0,
 ): Promise<WorkingHarness> {
-  return openManaged(
-    fx,
-    await seedNextAdmission(fx, storyId, optionOrdinal),
-  );
+  return openManaged(fx, await seedNextAdmission(fx, storyId, optionOrdinal));
 }
 
 export interface Chain {
@@ -369,7 +384,12 @@ export async function publishedChain(
     files: o.continuationFiles ?? {},
   });
   const continuation = { h: h2, result: await publish(fx, h2) };
-  return { storyId, foundation: { h: foundation.h, result: foundation.result }, opening, continuation };
+  return {
+    storyId,
+    foundation: { h: foundation.h, result: foundation.result },
+    opening,
+    continuation,
+  };
 }
 
 /**
@@ -407,7 +427,9 @@ export async function competingEdition(
     ],
   });
   assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') throw new Error('unreachable');
+  if (result.kind !== 'ok') {
+    throw new Error('unreachable');
+  }
   await fx.runtime.transaction(async (tx) => {
     const r = await commitManagedEdition(tx, scope, result.prepared);
     assert.equal(r.kind, 'committed');

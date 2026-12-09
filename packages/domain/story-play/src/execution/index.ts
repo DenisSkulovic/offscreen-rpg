@@ -1,9 +1,7 @@
 // What a host needs to configure writing runs, start them and schedule recovery.
 import type { FundingPolicyProvider } from '../writing/usage.js';
 import type { LocalLiveAuthority } from './local-live-funding.js';
-import {
-  readLocalLiveAuthority,
-} from './local-live-funding.js';
+import { readLocalLiveAuthority } from './local-live-funding.js';
 import { readSyntheticFunding } from './synthetic-funding.js';
 
 export { startAdmitted } from './start.js';

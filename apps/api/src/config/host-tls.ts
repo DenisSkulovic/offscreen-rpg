@@ -22,18 +22,26 @@ function readPrivateFile(path: string, label: string): string {
   }
   try {
     const stat = fstatSync(fd);
-    if (!stat.isFile()) throw new Error(`${label} must be a regular file`);
-    if (typeof process.getuid === 'function' && stat.uid !== process.getuid())
+    if (!stat.isFile()) {
+      throw new Error(`${label} must be a regular file`);
+    }
+    if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) {
       throw new Error(`${label} must be owned by this user`);
+    }
     const mode = stat.mode & 0o777;
-    if (mode !== 0o600 && mode !== 0o400)
+    if (mode !== 0o600 && mode !== 0o400) {
       throw new Error(`${label} must have mode 0600 or 0400`);
-    if (stat.size > MAX_PEM_BYTES) throw new Error(`${label} is too large`);
+    }
+    if (stat.size > MAX_PEM_BYTES) {
+      throw new Error(`${label} is too large`);
+    }
     const buffer = Buffer.alloc(stat.size);
     let offset = 0;
     while (offset < buffer.length) {
       const count = readSync(fd, buffer, offset, buffer.length - offset, null);
-      if (count === 0) break;
+      if (count === 0) {
+        break;
+      }
       offset += count;
     }
     return buffer.subarray(0, offset).toString('utf8');
@@ -52,20 +60,27 @@ export function readHostTlsOptions(
 ): HostTlsOptions | undefined {
   const certPath = env.DEV_API_TLS_CERT_FILE;
   const keyPath = env.DEV_API_TLS_KEY_FILE;
-  if (certPath === undefined && keyPath === undefined) return undefined;
-  if (!certPath || !keyPath)
+  if (certPath === undefined && keyPath === undefined) {
+    return undefined;
+  }
+  if (!certPath || !keyPath) {
     throw new Error('Invalid API host TLS configuration: incomplete pair');
-  if (env.NODE_ENV === 'production')
+  }
+  if (env.NODE_ENV === 'production') {
     throw new Error('Invalid API host TLS configuration: not for production');
-  if (!isAbsolute(certPath) || !isAbsolute(keyPath))
+  }
+  if (!isAbsolute(certPath) || !isAbsolute(keyPath)) {
     throw new Error(
       'Invalid API host TLS configuration: paths must be absolute',
     );
+  }
   const cert = readPrivateFile(certPath, 'host certificate');
   const key = readPrivateFile(keyPath, 'host private key');
   try {
     const certificate = new X509Certificate(cert);
-    if (!certificate.checkPrivateKey(createPrivateKey(key))) throw new Error();
+    if (!certificate.checkPrivateKey(createPrivateKey(key))) {
+      throw new Error();
+    }
   } catch {
     throw new Error(
       'Invalid API host TLS configuration: malformed or mismatched pair',

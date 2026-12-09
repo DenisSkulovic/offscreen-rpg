@@ -235,7 +235,9 @@ const setTransactionTimeout = (tx: Tx) =>
 /** The latest rules, only if they parse and match the digest stored with them. */
 async function readTrustedPolicy(tx: Tx, scope: ScopeRef) {
   const row = await readLatestPolicy(tx, scope);
-  if (row === undefined) return { status: 'missing' } as const;
+  if (row === undefined) {
+    return { status: 'missing' } as const;
+  }
   const rules = policyRulesSchema.safeParse(row.rules);
   if (
     !rules.success ||
@@ -261,8 +263,12 @@ async function projectPolicy(
   now: string,
 ): Promise<PolicyUsage> {
   const policy = await readTrustedPolicy(tx, scope);
-  if (policy.status === 'missing') return { status: 'missing' };
-  if (policy.status === 'untrusted') throw new Error('Untrusted stored policy');
+  if (policy.status === 'missing') {
+    return { status: 'missing' };
+  }
+  if (policy.status === 'untrusted') {
+    throw new Error('Untrusted stored policy');
+  }
   const rules: RuleUsage[] = [];
   for (const rule of policy.rules) {
     const { settledInWindow, held } = await projectRule(tx, rule, scope, now);
@@ -353,8 +359,12 @@ async function readUsageSnapshot(
   const observedAt = await toUtcIso(tx, now);
   const accounts = await findOwnerAccounts(tx, targetUserId);
   const [account] = accounts;
-  if (account === undefined) return { status: 'missingAccount', observedAt };
-  if (accounts.length > 1) return { status: 'ambiguousAccount', observedAt };
+  if (account === undefined) {
+    return { status: 'missingAccount', observedAt };
+  }
+  if (accounts.length > 1) {
+    return { status: 'ambiguousAccount', observedAt };
+  }
 
   const scope: ScopeRef = { kind: 'account', key: account.id };
   const accountPolicy = await projectPolicy(tx, scope, now);
@@ -486,7 +496,9 @@ function withAllowance(
       },
     ];
   }
-  if (!isPlainLifetime(existing)) return undefined;
+  if (!isPlainLifetime(existing)) {
+    return undefined;
+  }
   return rules.map((rule) =>
     rule === existing ? { ...rule, limitMicrousd } : rule,
   );
@@ -532,9 +544,13 @@ export function createAccountAdministration(
       );
     const shell = find('control.enter', null);
     const exact = find(action, targetUserId);
-    if (shell === undefined || exact === undefined) return undefined;
+    if (shell === undefined || exact === undefined) {
+      return undefined;
+    }
     for (const grant of [shell, exact]) {
-      if (!(await isAfter(tx, grant.expiresAt, now))) return undefined;
+      if (!(await isAfter(tx, grant.expiresAt, now))) {
+        return undefined;
+      }
     }
     return exact;
   }
@@ -545,7 +561,9 @@ export function createAccountAdministration(
       input: ReadAccountUsageRequest,
     ): Promise<ReadAccountUsageResult> {
       const request = readRequestSchema.safeParse(input);
-      if (!request.success) return denied('invalid_input');
+      if (!request.success) {
+        return denied('invalid_input');
+      }
       try {
         return await db.transaction(
           async (tx): Promise<ReadAccountUsageResult> => {
@@ -557,7 +575,9 @@ export function createAccountAdministration(
               'account.usage.read',
               request.data,
             );
-            if (grant === undefined) return denied('not_authorized');
+            if (grant === undefined) {
+              return denied('not_authorized');
+            }
             return readUsageSnapshot(tx, request.data.targetUserId, now);
           },
           { isolationLevel: 'repeatable read', accessMode: 'read only' },
@@ -574,7 +594,9 @@ export function createAccountAdministration(
       input: SetAccountAllowanceRequest,
     ): Promise<SetAccountAllowanceResult> {
       const parsedRequest = setRequestSchema.safeParse(input);
-      if (!parsedRequest.success) return denied('invalid_input');
+      if (!parsedRequest.success) {
+        return denied('invalid_input');
+      }
       const request = parsedRequest.data;
       const { auditId, ...intent } = request;
       const requestDigest = canonicalDigest({ version: 1, ...intent });
@@ -589,9 +611,15 @@ export function createAccountAdministration(
 
         const accounts = await findOwnerAccounts(tx, request.targetUserId);
         const [account] = accounts;
-        if (account === undefined) refuse('account_missing');
-        if (accounts.length > 1) refuse('account_ambiguous');
-        if (account.id !== request.accountId) refuse('account_mismatch');
+        if (account === undefined) {
+          refuse('account_missing');
+        }
+        if (accounts.length > 1) {
+          refuse('account_ambiguous');
+        }
+        if (account.id !== request.accountId) {
+          refuse('account_mismatch');
+        }
 
         // Replay comes before anything that may have changed since the first try.
         const receipt = await findReceipt(tx, request.commandId);
@@ -602,14 +630,20 @@ export function createAccountAdministration(
         // The lane only satisfies the receipt's lane column; disabled or held is fine.
         const lanes = await findUpToTwoLanes(tx);
         const [lane] = lanes;
-        if (lane === undefined) refuse('lane_missing');
-        if (lanes.length > 1) refuse('lane_ambiguous');
+        if (lane === undefined) {
+          refuse('lane_missing');
+        }
+        if (lanes.length > 1) {
+          refuse('lane_ambiguous');
+        }
 
         const latest = await readTrustedPolicy(tx, {
           kind: 'account',
           key: account.id,
         });
-        if (latest.status === 'untrusted') refuse('policy_integrity');
+        if (latest.status === 'untrusted') {
+          refuse('policy_integrity');
+        }
         const revisionNow = latest.status === 'trusted' ? latest.revision : 0n;
         if (revisionNow !== BigInt(request.expectedRevision)) {
           refuse('revision_mismatch');
@@ -618,7 +652,9 @@ export function createAccountAdministration(
           latest.status === 'trusted' ? latest.rules : [],
           request.limitMicrousd,
         );
-        if (rules === undefined) refuse('allowance_rule_incompatible');
+        if (rules === undefined) {
+          refuse('allowance_rule_incompatible');
+        }
 
         // Check expiry again against a fresh clock, right before writing.
         const writeTime = await sampleNow(tx);

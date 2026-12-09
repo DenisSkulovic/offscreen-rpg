@@ -46,7 +46,9 @@ export async function insertBodies(
       await putContent(tx, storyId, content, mediaType, 'optional');
     } catch (error) {
       // Thrown before any write, so the transaction stays usable.
-      if (!(error instanceof ContentErasedError)) throw error;
+      if (!(error instanceof ContentErasedError)) {
+        throw error;
+      }
       erased.add(digest);
     }
   }
@@ -88,7 +90,8 @@ export async function inputsLive(
   const { rows } = await tx.execute<{ erased: boolean }>(sql`
     select erased_at is not null as erased from story_play_content
     where story_id = ${storyId} and digest = any(${sql.param(wanted)}::text[])`);
-  if (rows.length !== wanted.length)
+  if (rows.length !== wanted.length) {
     throw new CorruptContentError('content row is missing');
+  }
   return rows.every((row) => !row.erased);
 }

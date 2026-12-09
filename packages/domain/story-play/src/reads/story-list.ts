@@ -21,7 +21,9 @@ async function profileNames(
   tx: Tx,
   storyIds: string[],
 ): Promise<Map<string, string>> {
-  if (storyIds.length === 0) return new Map();
+  if (storyIds.length === 0) {
+    return new Map();
+  }
   const pins = await tx
     .select({
       storyId: story.id,
@@ -83,7 +85,9 @@ export async function listStories(
   return db.transaction(
     async (tx) => {
       const page = await listMemberStories(tx, actor, input);
-      if (page.kind !== 'ok') return page;
+      if (page.kind !== 'ok') {
+        return page;
+      }
       const items = await summarizeStories(tx, page.items);
       return page.nextCursor === undefined
         ? { kind: 'ok', items }

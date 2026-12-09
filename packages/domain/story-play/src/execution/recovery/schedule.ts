@@ -50,10 +50,14 @@ export async function ensureReconcileSchedule(
     });
     return 'created';
   } catch (error) {
-    if (!(error instanceof ScheduleAlreadyRunning)) throw error;
+    if (!(error instanceof ScheduleAlreadyRunning)) {
+      throw error;
+    }
   }
   const handle = client.schedule.getHandle(RECONCILE_SCHEDULE_ID);
-  if (isCurrentSchedule(await handle.describe(), taskQueue)) return 'unchanged';
+  if (isCurrentSchedule(await handle.describe(), taskQueue)) {
+    return 'unchanged';
+  }
   await handle.update((previous) => ({
     ...previous,
     ...wanted,

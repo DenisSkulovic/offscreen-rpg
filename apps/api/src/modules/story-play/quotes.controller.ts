@@ -13,6 +13,7 @@ import {
   commandQuoteSchema,
   type CommandQuoteRequest,
 } from '@offscreen/story-play/schemas';
+import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { composerRefusal } from '../../http/refusal-codes.js';
@@ -44,11 +45,13 @@ export class QuotesController {
     @Body() selection: unknown,
   ): Promise<object> {
     const { deps } = this.commands.requireConfigured();
-    const result = await this.operations.quoteLaunch(
-      this.database.db,
-      deps,
-      { userId: request.user.id },
-      selection,
+    const result = await traceOperation('story.quote_launch', () =>
+      this.operations.quoteLaunch(
+        this.database.db,
+        deps,
+        { userId: request.user.id },
+        selection,
+      ),
     );
     if (result.status === 'refused') {
       throw composerRefusal(result.code);
@@ -65,12 +68,14 @@ export class QuotesController {
     body: CommandQuoteRequest,
   ): Promise<object> {
     const { deps } = this.commands.requireConfigured();
-    const result = await this.operations.quoteCommand(
-      this.database.db,
-      deps,
-      { userId: request.user.id },
-      storyId,
-      body,
+    const result = await traceOperation('story.quote_command', () =>
+      this.operations.quoteCommand(
+        this.database.db,
+        deps,
+        { userId: request.user.id },
+        storyId,
+        body,
+      ),
     );
     if (result.status === 'refused') {
       throw composerRefusal(result.code);

@@ -21,9 +21,12 @@ export function sliceUtf16(
     start >= 0 &&
     start <= end &&
     end <= text.length;
-  if (!valid) return { kind: 'invalid-range' };
-  if (splitsPair(text, start) || splitsPair(text, end))
+  if (!valid) {
     return { kind: 'invalid-range' };
+  }
+  if (splitsPair(text, start) || splitsPair(text, end)) {
+    return { kind: 'invalid-range' };
+  }
   return { kind: 'ok', text: text.slice(start, end) };
 }
 
@@ -47,10 +50,16 @@ export type TextWindow =
  */
 export function windowUtf16(text: string, start = 0, end?: number): TextWindow {
   let stop = end ?? Math.min(text.length, start + MAX_WINDOW_UNITS);
-  if (end === undefined && splitsPair(text, stop)) stop -= 1;
-  if (stop - start > MAX_WINDOW_UNITS) return { kind: 'invalid-range' };
+  if (end === undefined && splitsPair(text, stop)) {
+    stop -= 1;
+  }
+  if (stop - start > MAX_WINDOW_UNITS) {
+    return { kind: 'invalid-range' };
+  }
   const slice = sliceUtf16(text, start, stop);
-  if (slice.kind !== 'ok') return slice;
+  if (slice.kind !== 'ok') {
+    return slice;
+  }
   return {
     kind: 'ok',
     text: slice.text,
@@ -61,7 +70,9 @@ export function windowUtf16(text: string, start = 0, end?: number): TextWindow {
 }
 
 function splitsPair(text: string, boundary: number): boolean {
-  if (boundary <= 0 || boundary >= text.length) return false;
+  if (boundary <= 0 || boundary >= text.length) {
+    return false;
+  }
   return (
     isHighSurrogate(text.charCodeAt(boundary - 1)) &&
     isLowSurrogate(text.charCodeAt(boundary))

@@ -87,7 +87,6 @@ const settle = <T>(p: Promise<T>) =>
     (error: unknown) => ({ ok: false as const, error }),
   );
 
-
 const passageText = (storyId: string, publicationId: string) =>
   rows(
     `select p.passage_document_id as doc, p.passage_version_id as ver, p.collection_edition as ed
@@ -169,9 +168,12 @@ test('a second publish with the same prepared value replays before a competing e
   assert.equal(second.replayed, true);
   assert.equal(second.publicationId, first.publicationId);
   assert.equal(
-    (await rows('select count(*)::int as n from story_publication where story_id = $1', [
-      story.storyId,
-    ]))[0]!.n,
+    (
+      await rows(
+        'select count(*)::int as n from story_publication where story_id = $1',
+        [story.storyId],
+      )
+    )[0]!.n,
     1,
   );
 });
@@ -191,8 +193,11 @@ test('a first publication with a prepared edition whose base was superseded refu
   const after = await writeCounts(fx, story.storyId);
   assert.deepEqual(after, before);
   assert.equal(
-    (await rows('select status from story_play_attempt where id = $1', [h.attemptId]))[0]!
-      .status,
+    (
+      await rows('select status from story_play_attempt where id = $1', [
+        h.attemptId,
+      ])
+    )[0]!.status,
     'sealed',
   );
 });
@@ -207,7 +212,8 @@ test('codec saturation leaves no partial publication or edition and the same ide
   const reading = codecBusyAt(
     fx.runtime,
     (method, query) =>
-      method === 'execute' && JSON.stringify(query).includes('story_play_content'),
+      method === 'execute' &&
+      JSON.stringify(query).includes('story_play_content'),
   );
   await assert.rejects(
     preparePublication(reading.db, {
@@ -219,7 +225,8 @@ test('codec saturation leaves no partial publication or edition and the same ide
   // Raised after the managed edition and the publication row were written.
   const writing = codecBusyAt(
     fx.runtime,
-    (method, table) => method === 'insert' && table === storyPublicationDocument,
+    (method, table) =>
+      method === 'insert' && table === storyPublicationDocument,
   );
   await assert.rejects(
     writing.db.transaction((tx) =>
@@ -251,9 +258,12 @@ test('two concurrent publish calls for one sealed admission share one publicatio
   ]);
   assert.equal(a.publicationId, b.publicationId);
   assert.equal(
-    (await rows('select count(*)::int as n from story_publication where story_id = $1', [
-      story.storyId,
-    ]))[0]!.n,
+    (
+      await rows(
+        'select count(*)::int as n from story_publication where story_id = $1',
+        [story.storyId],
+      )
+    )[0]!.n,
     1,
   );
   assert.ok(a.replayed !== b.replayed);
@@ -272,8 +282,11 @@ test('erasing a sealed body before prepare refuses content-erased and leaves cou
   await refusePublication(() => publish(fx, h), 'content-erased');
   assert.deepEqual(await writeCounts(fx, story.storyId), before);
   assert.equal(
-    (await rows('select status from story_play_attempt where id = $1', [h.attemptId]))[0]!
-      .status,
+    (
+      await rows('select status from story_play_attempt where id = $1', [
+        h.attemptId,
+      ])
+    )[0]!.status,
     'sealed',
   );
 });
@@ -341,9 +354,10 @@ test('publishGenerated refuses foreign-admission when the prepared story or atte
   const prepared = await prepareOf(fx, hOther);
   const pubCount = async (storyId: string) =>
     (
-      await rows('select count(*)::int as n from story_publication where story_id = $1', [
-        storyId,
-      ])
+      await rows(
+        'select count(*)::int as n from story_publication where story_id = $1',
+        [storyId],
+      )
     )[0]!.n as number;
   const wrongStory = { ...prepared, storyId: target.storyId };
   await refusePublication(
@@ -416,9 +430,10 @@ test('commitPreparedOpening publishes an authored opening at sequence 1 and repl
   );
   assert.equal(
     (
-      await rows('select count(*)::int as n from story_play_attempt where admission_id = $1', [
-        admittedStory.admissionId,
-      ])
+      await rows(
+        'select count(*)::int as n from story_play_attempt where admission_id = $1',
+        [admittedStory.admissionId],
+      )
     )[0]!.n,
     0,
   );
@@ -455,9 +470,10 @@ test('commitPreparedOpening refuses invalid-release and has-attempt before writi
   );
   assert.equal(
     (
-      await rows('select count(*)::int as n from story_publication where story_id = $1', [
-        empty.storyId,
-      ])
+      await rows(
+        'select count(*)::int as n from story_publication where story_id = $1',
+        [empty.storyId],
+      )
     )[0]!.n,
     0,
   );
@@ -480,9 +496,10 @@ test('commitPreparedOpening refuses invalid-release and has-attempt before writi
   );
   assert.equal(
     (
-      await rows('select count(*)::int as n from story_publication where story_id = $1', [
-        busy.storyId,
-      ])
+      await rows(
+        'select count(*)::int as n from story_publication where story_id = $1',
+        [busy.storyId],
+      )
     )[0]!.n,
     0,
   );
@@ -494,9 +511,13 @@ test('a generated publication stores collection bodies, search text, and authori
   const story = await seedHeldStory(fx);
   const h = await openManaged(fx, story);
   await h.mount('scratch').fs.writeFile('notes.md', scratchBody);
-  await sealFoundation(h, { 'lore/a.md': 'Alpha lore for search.' }, {
-    privateRetain: ['/scratch/notes.md'],
-  });
+  await sealFoundation(
+    h,
+    { 'lore/a.md': 'Alpha lore for search.' },
+    {
+      privateRetain: ['/scratch/notes.md'],
+    },
+  );
   const result = await publish(fx, h);
   const collectionId = await managedCollectionId(story.storyId);
   const contentRows = await rows(
@@ -531,9 +552,13 @@ test('a generated publication stores collection bodies, search text, and authori
 
 // PROOF: CAM-Q5 native
 test('at-hand rows keep managed candidates after recordServed, omit scratch, and survive rename', async () => {
-  const foundation = await publishedFoundation(fx, { 'lore/base.md': 'Base lore.' });
+  const foundation = await publishedFoundation(fx, {
+    'lore/base.md': 'Base lore.',
+  });
   const h = await startOpeningStep(fx, foundation.storyId);
-  await h.mount('candidate').fs.writeFile('picked.md', 'A selected candidate file.');
+  await h
+    .mount('candidate')
+    .fs.writeFile('picked.md', 'A selected candidate file.');
   await h.mount('scratch').fs.writeFile('scratch.md', 'Scratch only.');
   const pickedId = await workingDocumentId(fx, h, 'candidate', 'picked.md');
   const scratchId = await workingDocumentId(fx, h, 'scratch', 'scratch.md');
@@ -549,7 +574,7 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
       [await managedCollectionId(foundation.storyId)],
     )
   )[0]!.document_id as string;
-  for (const tool of ['grep', 'search_documents', 'edit_file'])
+  for (const tool of ['grep', 'search_documents', 'edit_file']) {
     await recordServed(
       fx,
       h,
@@ -557,6 +582,7 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
       'ok',
       tool,
     );
+  }
   await sealPassage(h, 'opening', {
     chapter: { path: 'chapter-1.md', text: 'Opening with served context.' },
     files: { 'picked.md': 'A selected candidate file.' },
@@ -569,7 +595,9 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
   );
   assert.ok(atHand.length > 0);
   assert.ok(atHand.every((r) => r.ordinal < 20));
-  assert.ok(atHand.some((r) => r.scope === 'managed' && r.document_id === pickedId));
+  assert.ok(
+    atHand.some((r) => r.scope === 'managed' && r.document_id === pickedId),
+  );
   assert.ok(!atHand.some((r) => r.document_id === scratchId));
   assert.ok(!atHand.some((r) => r.document_id === hitId));
 
@@ -581,7 +609,10 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
     (await attemptRow(staleH)).sealed_proposal as { baseEdition: number }
   ).baseEdition;
   await competingEdition(fx, stale.storyId, staleBase);
-  await refusePublication(() => publish(fx, staleH, { prepared: stalePrepared }), 'stale-base');
+  await refusePublication(
+    () => publish(fx, staleH, { prepared: stalePrepared }),
+    'stale-base',
+  );
   assert.equal(
     (
       await rows(
@@ -596,7 +627,12 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
   const renameStory = await seedHeldStory(fx);
   const renameH = await openManaged(fx, renameStory);
   await renameH.mount().fs.writeFile('note.md', 'Original title.');
-  const originalId = await workingDocumentId(fx, renameH, 'candidate', 'note.md');
+  const originalId = await workingDocumentId(
+    fx,
+    renameH,
+    'candidate',
+    'note.md',
+  );
   await renameH.mount().fs.moveFile('note.md', 'renamed.md');
   await sealFoundation(renameH, { 'renamed.md': 'Original title.' });
   await publish(fx, renameH);
@@ -621,7 +657,9 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
 // PROOF: Archive and drafts native
 test('archive reads label the chain, enforce membership, and keep released drafts readable', async () => {
   const scratchBody = 'Draft kept in the archive test.';
-  const foundation = await publishedFoundation(fx, { 'lore/a.md': 'Archive foundation.' });
+  const foundation = await publishedFoundation(fx, {
+    'lore/a.md': 'Archive foundation.',
+  });
   const storyId = foundation.storyId;
   const h = await startOpeningStep(fx, storyId);
   await h.mount('scratch').fs.writeFile('release-me.md', scratchBody);
@@ -631,9 +669,10 @@ test('archive reads label the chain, enforce membership, and keep released draft
   });
   const opening = await publish(fx, h);
   const draftId = (
-    await rows('select id from story_retained_draft where story_id = $1 order by created_at_sequence', [
-      storyId,
-    ])
+    await rows(
+      'select id from story_retained_draft where story_id = $1 order by created_at_sequence',
+      [storyId],
+    )
   )[0]!.id as string;
 
   const h2 = await startDecisionStep(fx, storyId);
@@ -654,9 +693,24 @@ test('archive reads label the chain, enforce membership, and keep released draft
     [storyId],
   );
   assert.deepEqual(chain, [
-    { sequence: 1, kind: 'foundation', provenance: 'generated', passage_ordinal: null },
-    { sequence: 2, kind: 'passage', provenance: 'generated', passage_ordinal: 1 },
-    { sequence: 3, kind: 'passage', provenance: 'generated', passage_ordinal: 2 },
+    {
+      sequence: 1,
+      kind: 'foundation',
+      provenance: 'generated',
+      passage_ordinal: null,
+    },
+    {
+      sequence: 2,
+      kind: 'passage',
+      provenance: 'generated',
+      passage_ordinal: 1,
+    },
+    {
+      sequence: 3,
+      kind: 'passage',
+      provenance: 'generated',
+      passage_ordinal: 2,
+    },
   ]);
   // The player sees the two passages with their exact text; the foundation is not one.
   const passages = await listPublications(fx.runtime, alice, { storyId });
@@ -679,10 +733,19 @@ test('archive reads label the chain, enforce membership, and keep released draft
   });
   assert.ok(atOpening.kind === 'ok');
   const paths = atOpening.items.map((d) => d.path);
-  assert.ok(paths.some((path) => path.includes('chapter-1')), paths.join());
-  assert.ok(!paths.some((path) => /chapter-2|release-me/.test(path)), paths.join());
+  assert.ok(
+    paths.some((path) => path.includes('chapter-1')),
+    paths.join(),
+  );
+  assert.ok(
+    !paths.some((path) => /chapter-2|release-me/.test(path)),
+    paths.join(),
+  );
 
-  const { doc: documentId, ver: versionId } = await passageText(storyId, opening.publicationId);
+  const { doc: documentId, ver: versionId } = await passageText(
+    storyId,
+    opening.publicationId,
+  );
   const exact = await readArchiveDocument(fx.runtime, alice, {
     storyId,
     publicationId: opening.publicationId,
@@ -690,7 +753,9 @@ test('archive reads label the chain, enforce membership, and keep released draft
     versionId,
   });
   assert.equal(exact.kind, 'ok');
-  if (exact.kind !== 'ok') throw new Error('unreachable');
+  if (exact.kind !== 'ok') {
+    throw new Error('unreachable');
+  }
   assert.equal(exact.text, 'First archive passage.');
 
   const history = await readDocumentHistory(fx.runtime, alice, {
@@ -699,7 +764,9 @@ test('archive reads label the chain, enforce membership, and keep released draft
     documentId,
   });
   assert.equal(history.kind, 'ok');
-  if (history.kind !== 'ok') throw new Error('unreachable');
+  if (history.kind !== 'ok') {
+    throw new Error('unreachable');
+  }
   assert.ok(history.versions.some((v) => v.versionId === versionId));
 
   await addMember(fx, storyId, bob.userId, [false, true, false]);
@@ -739,10 +806,10 @@ test('archive reads label the chain, enforce membership, and keep released draft
   assert.equal(content.erased_at, null);
 
   await withMigrator(fx, (client) =>
-    client.query('delete from story_member where story_id = $1 and user_id = $2', [
-      storyId,
-      bob.userId,
-    ]),
+    client.query(
+      'delete from story_member where story_id = $1 and user_id = $2',
+      [storyId, bob.userId],
+    ),
   );
   await assert.rejects(
     readArchiveDocuments(fx.runtime, bob, { storyId }),
@@ -752,7 +819,9 @@ test('archive reads label the chain, enforce membership, and keep released draft
 
 // PROOF: Archive reads serialize with revocation (R1-10). Source only; native execution is group acceptance.
 test('an archive read racing revocation either completes or is refused, and a later read is refused', async () => {
-  const foundation = await publishedFoundation(fx, { 'lore/a.md': 'Revocation race.' });
+  const foundation = await publishedFoundation(fx, {
+    'lore/a.md': 'Revocation race.',
+  });
   const storyId = foundation.storyId;
   await addMember(fx, storyId, bob.userId, [false, true, false]);
   const reads = Array.from({ length: 8 }, () =>
@@ -762,20 +831,27 @@ test('an archive read racing revocation either completes or is refused, and a la
         return 'ok' as const;
       },
       (error: unknown) => {
-        if (error instanceof AuthorityDenied) return 'denied' as const;
+        if (error instanceof AuthorityDenied) {
+          return 'denied' as const;
+        }
         throw error;
       },
     ),
   );
   await withMigrator(fx, (client) =>
-    client.query('delete from story_member where story_id = $1 and user_id = $2', [
-      storyId,
-      bob.userId,
-    ]),
+    client.query(
+      'delete from story_member where story_id = $1 and user_id = $2',
+      [storyId, bob.userId],
+    ),
   );
   const outcomes = await Promise.all(reads);
-  assert.ok(outcomes.every((outcome) => outcome === 'ok' || outcome === 'denied'));
-  await assert.rejects(readArchiveDocuments(fx.runtime, bob, { storyId }), AuthorityDenied);
+  assert.ok(
+    outcomes.every((outcome) => outcome === 'ok' || outcome === 'denied'),
+  );
+  await assert.rejects(
+    readArchiveDocuments(fx.runtime, bob, { storyId }),
+    AuthorityDenied,
+  );
 });
 
 // PROOF: CAM-Q5 native (failed attempt writes no at-hand)
@@ -792,8 +868,11 @@ test('a failed_known attempt never writes story_publication_at_hand rows', async
   );
   assert.equal(atHand[0]!.n, 0);
   assert.equal(
-    (await rows('select status from story_play_attempt where id = $1', [h.attemptId]))[0]!
-      .status,
+    (
+      await rows('select status from story_play_attempt where id = $1', [
+        h.attemptId,
+      ])
+    )[0]!.status,
     'failed_known',
   );
 });

@@ -61,12 +61,12 @@ function truncatedHistory(tag: string): { folder: string; remove(): void } {
   cpSync(join(REAL_HISTORY, 'meta'), join(root, 'meta'), { recursive: true });
   for (const entry of journal.entries) {
     const keep = kept.includes(entry);
-    if (keep)
+    if (keep) {
       cpSync(
         join(REAL_HISTORY, `${entry.tag}.sql`),
         join(root, `${entry.tag}.sql`),
       );
-    else
+    } else {
       rmSync(
         join(
           root,
@@ -75,6 +75,7 @@ function truncatedHistory(tag: string): { folder: string; remove(): void } {
         ),
         { force: true },
       );
+    }
   }
   writeFileSync(
     join(root, 'meta/_journal.json'),
@@ -118,10 +119,12 @@ export async function provision(
     const live = new Client({ connectionString: raw });
     await live.connect();
     try {
-      if (mine.db)
+      if (mine.db) {
         await live.query(`DROP DATABASE IF EXISTS ${mine.db} WITH (FORCE)`);
-      for (const role of mine.roles.reverse())
+      }
+      for (const role of mine.roles.reverse()) {
         await live.query(`DROP ROLE IF EXISTS ${role}`);
+      }
     } finally {
       await live.end();
       await admin.end().catch(() => undefined);

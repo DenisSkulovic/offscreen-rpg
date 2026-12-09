@@ -81,11 +81,12 @@ export function createSettledHistory(o: {
     } catch (error) {
       return refuseRead(effect, error);
     }
-    if (result.kind !== 'ok')
+    if (result.kind !== 'ok') {
       return refuseRead(
         effect,
         new LocalToolRefusal('recoverable', result.kind),
       );
+    }
     return settleRead<HistoryOutput>(
       effect,
       {

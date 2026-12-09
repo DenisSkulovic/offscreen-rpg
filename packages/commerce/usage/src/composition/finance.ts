@@ -35,9 +35,13 @@ export class Rollback extends Error {
 
 const hasDatabaseCode = (error: unknown): boolean => {
   for (let layer: unknown = error, depth = 0; depth < 4; depth += 1) {
-    if (typeof layer !== 'object' || layer === null) return false;
+    if (typeof layer !== 'object' || layer === null) {
+      return false;
+    }
     const record = layer as { code?: unknown; cause?: unknown };
-    if (typeof record.code === 'string') return true;
+    if (typeof record.code === 'string') {
+      return true;
+    }
     layer = record.cause;
   }
   return false;
@@ -52,7 +56,9 @@ export class FinanceLock {
   #state: HandleState = 'active';
 
   private constructor(secret: symbol, tx: Tx) {
-    if (secret !== CREATE) throw new Error('FINANCE_HANDLE_REFUSED');
+    if (secret !== CREATE) {
+      throw new Error('FINANCE_HANDLE_REFUSED');
+    }
     this.#tx = tx;
   }
 
@@ -62,7 +68,9 @@ export class FinanceLock {
   }
 
   static assertActive(fin: unknown, tx: Tx): void {
-    if (!(#state in Object(fin))) throw new Error('FINANCE_HANDLE_REFUSED');
+    if (!(#state in Object(fin))) {
+      throw new Error('FINANCE_HANDLE_REFUSED');
+    }
     const handle = fin as FinanceLock;
     if (handle.#state !== 'active' || handle.#tx !== tx) {
       throw new Error('FINANCE_HANDLE_REFUSED');
@@ -70,11 +78,15 @@ export class FinanceLock {
   }
 
   static close(fin: FinanceLock): void {
-    if (fin.#state === 'active') fin.#state = 'closed';
+    if (fin.#state === 'active') {
+      fin.#state = 'closed';
+    }
   }
 
   static markCommitted(fin: FinanceLock): void {
-    if (fin.#state === 'closed') fin.#state = 'committed';
+    if (fin.#state === 'closed') {
+      fin.#state = 'committed';
+    }
   }
 
   static isCommitted(fin: unknown): boolean {
@@ -118,12 +130,20 @@ export async function financeTransaction<T>(
         FinanceLock.close(fin);
       }
     });
-    if (handle !== undefined) FinanceLock.markCommitted(handle);
+    if (handle !== undefined) {
+      FinanceLock.markCommitted(handle);
+    }
     return { status: 'committed', value };
   } catch (error) {
-    if (error instanceof Rollback) return error.outcome;
-    if (finished) return { status: 'commitUnknown' };
-    if (hasDatabaseCode(error)) return denied('transaction_failed');
+    if (error instanceof Rollback) {
+      return error.outcome;
+    }
+    if (finished) {
+      return { status: 'commitUnknown' };
+    }
+    if (hasDatabaseCode(error)) {
+      return denied('transaction_failed');
+    }
     throw error;
   }
 }

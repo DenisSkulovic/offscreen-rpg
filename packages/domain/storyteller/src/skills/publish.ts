@@ -60,13 +60,19 @@ function validPath(path: string): boolean {
     path.length === 0 ||
     path.length > SKILL_LIMITS.pathChars ||
     !/^[\x21-\x7e]+$/.test(path)
-  )
+  ) {
     return false;
+  }
   const segments = path.split('/');
-  if (segments.length > SKILL_LIMITS.pathSegments) return false;
-  if (path === 'SKILL.md') return true;
-  if (segments.length < 2 || !RESOURCE_ROOTS.has(segments[0] as string))
+  if (segments.length > SKILL_LIMITS.pathSegments) {
     return false;
+  }
+  if (path === 'SKILL.md') {
+    return true;
+  }
+  if (segments.length < 2 || !RESOURCE_ROOTS.has(segments[0] as string)) {
+    return false;
+  }
   return segments.every(
     (segment) =>
       SEGMENT.test(segment) &&
@@ -106,32 +112,45 @@ export async function prepareSkill(
     typeof name !== 'string' ||
     name.length > SKILL_LIMITS.nameChars ||
     !SKILL_NAME_PATTERN.test(name)
-  )
+  ) {
     return refuse('invalid-name');
+  }
   const description = snapshot.description;
   if (
     typeof description !== 'string' ||
     description.trim().length === 0 ||
     Array.from(description).length > SKILL_LIMITS.descriptionChars
-  )
+  ) {
     return refuse('invalid-description');
+  }
 
   // 2. File set: counts, paths, types and sizes, from the manifest.
   const entries = Object.entries(tree.entries);
-  if (entries.length > SKILL_LIMITS.files) return refuse('too-many-files');
+  if (entries.length > SKILL_LIMITS.files) {
+    return refuse('too-many-files');
+  }
   let total = 0;
   for (const [file, entry] of entries) {
-    if (!validPath(file)) return refuse('invalid-path', file);
-    if (file !== 'SKILL.md' && !ALLOWED_EXTENSION.test(file))
+    if (!validPath(file)) {
+      return refuse('invalid-path', file);
+    }
+    if (file !== 'SKILL.md' && !ALLOWED_EXTENSION.test(file)) {
       return refuse('script-or-unsupported-file', file);
-    if (entry.encoding === 'base64') return refuse('binary-file', file);
+    }
+    if (entry.encoding === 'base64') {
+      return refuse('binary-file', file);
+    }
     const limit =
       file === 'SKILL.md'
         ? SKILL_LIMITS.skillMdBytes
         : SKILL_LIMITS.resourceBytes;
-    if (entry.size > limit) return refuse('file-too-large', file);
+    if (entry.size > limit) {
+      return refuse('file-too-large', file);
+    }
     total += entry.size;
-    if (total > SKILL_LIMITS.bundleBytes) return refuse('bundle-too-large');
+    if (total > SKILL_LIMITS.bundleBytes) {
+      return refuse('bundle-too-large');
+    }
   }
 
   // 3. Stored bytes must match their hash: the digest names exactly these bytes.
@@ -139,7 +158,9 @@ export async function prepareSkill(
     const actual = createHash('sha256')
       .update(blob.content, 'utf8')
       .digest('hex');
-    if (actual !== blob.hash) return refuse('unreadable-skill');
+    if (actual !== blob.hash) {
+      return refuse('unreadable-skill');
+    }
   }
 
   // Identity is the canonical tree; absent optional fields are dropped.
@@ -184,8 +205,9 @@ export async function persistPreparedSkill(
         existing.tree as SkillVersionTree,
         skill.digest,
       );
-      if (!intact)
+      if (!intact) {
         return { status: 'refused', code: 'integrity-mismatch' };
+      }
       return {
         status: 'published',
         skillVersionId: existing.id,
@@ -229,6 +251,8 @@ export async function publishSkill(
   path: string,
 ): Promise<PublishResult> {
   const prepared = await prepareSkill(source, path);
-  if (prepared.status === 'refused') return prepared;
+  if (prepared.status === 'refused') {
+    return prepared;
+  }
   return persistPreparedSkill(db, prepared.skill);
 }

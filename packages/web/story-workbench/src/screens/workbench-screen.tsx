@@ -134,7 +134,9 @@ function WorkbenchShell({
   const [open, setOpen] = useState(standalone ? ALL_OPEN : ALL_CLOSED);
   // After mount, because the server render has no storage.
   useEffect(() => {
-    if (!standalone) setOpen(loadSavedPanels());
+    if (!standalone) {
+      setOpen(loadSavedPanels());
+    }
   }, [standalone]);
 
   const narrow = useIsNarrow();
@@ -148,7 +150,9 @@ function WorkbenchShell({
       [name]: !shown[name],
     };
     setOpen(next);
-    if (!standalone) savePanels(next);
+    if (!standalone) {
+      savePanels(next);
+    }
   };
 
   const [documentsElement, setDocumentsElement] = useState<HTMLElement | null>(
@@ -157,15 +161,22 @@ function WorkbenchShell({
   const [agentElement, setAgentElement] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!standalone) return;
+    if (!standalone) {
+      return;
+    }
     const url = new URL(window.location.href);
-    if (attempt) url.searchParams.set('attempt', attempt);
-    else url.searchParams.delete('attempt');
+    if (attempt) {
+      url.searchParams.set('attempt', attempt);
+    } else {
+      url.searchParams.delete('attempt');
+    }
     url.searchParams.set('tab', tab);
     window.history.replaceState(window.history.state, '', url);
   }, [standalone, attempt, tab]);
 
-  if (concealed && standalone) notFound();
+  if (concealed && standalone) {
+    notFound();
+  }
 
   const canInspect = storyId !== undefined && !concealed;
   return (

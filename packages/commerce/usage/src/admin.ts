@@ -118,7 +118,9 @@ export function checkPolicyPublish(
 ): PolicyRefusal | undefined {
   if (previous !== undefined) {
     const continuity = checkRuleContinuity(previous, next);
-    if (continuity !== undefined) return continuity;
+    if (continuity !== undefined) {
+      return continuity;
+    }
   }
   return mandatoryRuleGap(kind, next) === undefined
     ? undefined
@@ -190,9 +192,15 @@ export function releasedNoEffectDecision(input: {
   readonly siblings: readonly StoredObservationFacts[];
 }): boolean {
   const { release, siblings } = input;
-  if (input.attemptState !== 'released') return false;
-  if (release === undefined) return false;
-  if (release.kind !== 'release_reserved' || release.requiresHold) return false;
+  if (input.attemptState !== 'released') {
+    return false;
+  }
+  if (release === undefined) {
+    return false;
+  }
+  if (release.kind !== 'release_reserved' || release.requiresHold) {
+    return false;
+  }
   const releaseEvidence = evidenceSchema.safeParse(release.evidence);
   if (
     !releaseEvidence.success ||
@@ -201,10 +209,16 @@ export function releasedNoEffectDecision(input: {
   ) {
     return false;
   }
-  if (siblings.length >= SIBLING_SCAN_LIMIT) return false;
+  if (siblings.length >= SIBLING_SCAN_LIMIT) {
+    return false;
+  }
   for (const row of siblings) {
-    if (row.id === release.id || row.requiresHold) continue;
-    if (row.kind === 'final_charge' || row.kind === 'conflict') return false;
+    if (row.id === release.id || row.requiresHold) {
+      continue;
+    }
+    if (row.kind === 'final_charge' || row.kind === 'conflict') {
+      return false;
+    }
     const evidence = evidenceSchema.safeParse(row.evidence);
     if (
       !evidence.success ||
@@ -234,7 +248,9 @@ function routeApprovalsValid(
   raw: unknown,
 ): string | undefined {
   const parsed = routeApprovalsSchema.safeParse(raw);
-  if (!parsed.success) return 'route_approvals_invalid';
+  if (!parsed.success) {
+    return 'route_approvals_invalid';
+  }
   for (const entry of parsed.data) {
     if (transport === 'live') {
       if (
@@ -258,11 +274,21 @@ export function resumeRefusal(facts: {
   readonly platformPolicyComplete: boolean;
   readonly headroomOk: boolean;
 }): ResumeRefusal | undefined {
-  if (facts.revision >= MAX_BIGINT) return 'revision_exhausted';
-  if (facts.unresolvedEffect) return 'unresolved_effect';
-  if (facts.unacknowledgedHold) return 'unacknowledged_hold';
-  if (facts.approvedRoutes === 0) return 'no_approved_route';
-  if (!facts.platformPolicyComplete) return 'platform_policy_missing';
+  if (facts.revision >= MAX_BIGINT) {
+    return 'revision_exhausted';
+  }
+  if (facts.unresolvedEffect) {
+    return 'unresolved_effect';
+  }
+  if (facts.unacknowledgedHold) {
+    return 'unacknowledged_hold';
+  }
+  if (facts.approvedRoutes === 0) {
+    return 'no_approved_route';
+  }
+  if (!facts.platformPolicyComplete) {
+    return 'platform_policy_missing';
+  }
   return facts.headroomOk ? undefined : 'rule_headroom';
 }
 
@@ -317,7 +343,9 @@ async function laneExposure(
           and not exists (select 1 from usage_admin_action x
             where x.kind = 'acknowledge_incident' and x.incident_id = b.id)) as unacked`);
   const row = result.rows[0];
-  if (row === undefined) throw new Error('Lane exposure returned no row');
+  if (row === undefined) {
+    throw new Error('Lane exposure returned no row');
+  }
   return row;
 }
 
@@ -345,7 +373,9 @@ async function policyState(
     const scope: ScopeRef = { kind: row.scope_kind, key: row.scope_key };
     const latest = await latestPolicy(tx, scope);
     const rules = policyRulesSchema.safeParse(latest?.rules);
-    if (!rules.success) return { platformComplete, headroomOk: false };
+    if (!rules.success) {
+      return { platformComplete, headroomOk: false };
+    }
     if (scope.kind === 'platform') {
       platformComplete = mandatoryRuleGap('platform', rules.data) === undefined;
     }
@@ -373,7 +403,9 @@ async function meteringVerified(
 ): Promise<boolean> {
   const quote = quoteSchema.safeParse(context.attempt.quoteEvidence);
   const actual = context.attempt.actualUsd;
-  if (!quote.success || actual === null) return false;
+  if (!quote.success || actual === null) {
+    return false;
+  }
   const rows = await tx
     .select({ evidence: usageObservation.evidence })
     .from(usageObservation)
@@ -387,17 +419,23 @@ async function meteringVerified(
     .limit(1000);
   for (const row of rows) {
     const evidence = evidenceSchema.safeParse(row.evidence);
-    if (!evidence.success || !evidence.data.final) continue;
+    if (!evidence.success || !evidence.data.final) {
+      continue;
+    }
     if (
       missingMetering(quote.data.nativeUnitMaxima, evidence.data.measurements)
         .length > 0
     ) {
       continue;
     }
-    if (evidence.data.amountLexeme === null) continue;
+    if (evidence.data.amountLexeme === null) {
+      continue;
+    }
     try {
       const amount = canonicalDecimal(parseDecimal(evidence.data.amountLexeme));
-      if (await numericEqual(tx, actual, amount)) return true;
+      if (await numericEqual(tx, actual, amount)) {
+        return true;
+      }
     } catch {
       continue;
     }
@@ -426,7 +464,9 @@ function custodyCompatible(context: AttemptContext): boolean {
 }
 
 const nextRevision = (current: bigint): bigint => {
-  if (current >= MAX_BIGINT) throw new Rollback(denied('revision_exhausted'));
+  if (current >= MAX_BIGINT) {
+    throw new Rollback(denied('revision_exhausted'));
+  }
   return current + 1n;
 };
 
@@ -472,7 +512,9 @@ export async function publishPolicyInTransaction(
     previous?.data,
     command.rules,
   );
-  if (refusal !== undefined) throw new Rollback(denied(refusal));
+  if (refusal !== undefined) {
+    throw new Rollback(denied(refusal));
+  }
   const revision = nextRevision(latestRevision);
   await tx.insert(usagePolicyRevision).values({
     scopeKind: command.scopeKind,
@@ -520,7 +562,9 @@ export async function executeAdminCommand(
   command: unknown,
 ): Promise<AdminResult> {
   const parsed = adminCommandSchema.safeParse(command);
-  if (!parsed.success) return denied('invalid_input');
+  if (!parsed.success) {
+    return denied('invalid_input');
+  }
   const cmd = parsed.data;
   const digest = canonicalDigest(cmd);
   const laneId = 'laneId' in cmd ? cmd.laneId : null;
@@ -531,8 +575,9 @@ export async function executeAdminCommand(
 
     const prior = await findAction(tx, cmd.commandId);
     if (prior !== undefined) {
-      if (prior.commandDigest !== digest)
+      if (prior.commandDigest !== digest) {
         throw new Rollback({ status: 'conflict' });
+      }
       return {
         status: 'sameCommand',
         actionId: prior.id,
@@ -549,7 +594,9 @@ export async function executeAdminCommand(
       commandDigest: digest,
       evidenceDigest: cmd.evidenceDigest,
     });
-    if (!authorized.ok) throw new Rollback(denied('operator_unauthorized'));
+    if (!authorized.ok) {
+      throw new Rollback(denied('operator_unauthorized'));
+    }
 
     const applied = (
       resultRevision: bigint | null,
@@ -576,7 +623,9 @@ export async function executeAdminCommand(
           .select({ id: usageLane.id })
           .from(usageLane)
           .limit(1);
-        if (any.length > 0) return refuse('lane_exists');
+        if (any.length > 0) {
+          return refuse('lane_exists');
+        }
         const transport = legacyScriptedTransport(cmd.transport);
         await tx.insert(usageLane).values({
           id: cmd.commandId,
@@ -599,7 +648,9 @@ export async function executeAdminCommand(
       }
 
       case 'configure_lane': {
-        if (lane === undefined) return refuse('lane_missing');
+        if (lane === undefined) {
+          return refuse('lane_missing');
+        }
         if (lane.revision !== BigInt(cmd.expectedRevision)) {
           return refuse('revision_mismatch');
         }
@@ -608,14 +659,18 @@ export async function executeAdminCommand(
           laneTransport,
           cmd.routeApprovals,
         );
-        if (approvalRefusal !== undefined) return refuse(approvalRefusal);
+        if (approvalRefusal !== undefined) {
+          return refuse(approvalRefusal);
+        }
         const revision = nextRevision(lane.revision);
         const approvalsChanged =
           canonicalDigest(cmd.routeApprovals) !==
           canonicalDigest(lane.routeApprovals);
         let mode = cmd.disable ? 'disabled' : lane.mode;
         // Live route binding changes require an explicit later resume.
-        if (laneTransport === 'live' && approvalsChanged) mode = 'disabled';
+        if (laneTransport === 'live' && approvalsChanged) {
+          mode = 'disabled';
+        }
         // Approved routes are replaced and the lane may be disabled, never enabled.
         const moved = await tx
           .update(usageLane)
@@ -632,7 +687,9 @@ export async function executeAdminCommand(
             ),
           )
           .returning({ id: usageLane.id });
-        if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+        if (moved.length !== 1) {
+          throw new Rollback({ status: 'conflict' });
+        }
         await tx.insert(usageAdminAction).values(
           actionRow(cmd, digest, now, {
             laneId: lane.id,
@@ -648,7 +705,9 @@ export async function executeAdminCommand(
           .select({ id: usageAccount.id })
           .from(usageAccount)
           .where(eq(usageAccount.accountKey, cmd.accountKey));
-        if (taken !== undefined) return refuse('account_exists');
+        if (taken !== undefined) {
+          return refuse('account_exists');
+        }
         // Created disabled (fail closed); attribution is immutable afterwards.
         await tx.insert(usageAccount).values({
           id: cmd.commandId,
@@ -670,7 +729,9 @@ export async function executeAdminCommand(
 
       case 'control_account': {
         const account = await findAccount(tx, cmd.accountId);
-        if (account === undefined) return refuse('account_missing');
+        if (account === undefined) {
+          return refuse('account_missing');
+        }
         if (account.revision !== BigInt(cmd.expectedRevision)) {
           return refuse('revision_mismatch');
         }
@@ -685,7 +746,9 @@ export async function executeAdminCommand(
             ),
           )
           .returning({ id: usageAccount.id });
-        if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+        if (moved.length !== 1) {
+          throw new Rollback({ status: 'conflict' });
+        }
         await tx.insert(usageAdminAction).values(
           actionRow(cmd, digest, now, {
             laneId: cmd.laneId,
@@ -699,7 +762,9 @@ export async function executeAdminCommand(
 
       case 'publish_policy': {
         // A recorded story publication still replays above; no new one is accepted.
-        if (cmd.scopeKind === 'story') return refuse('story_policy_retired');
+        if (cmd.scopeKind === 'story') {
+          return refuse('story_policy_retired');
+        }
         const scope: ScopeRef = { kind: cmd.scopeKind, key: cmd.scopeKey };
         if (
           (scope.kind === 'platform' && scope.key !== 'platform') ||
@@ -742,7 +807,9 @@ export async function executeAdminCommand(
         }
         // Same SQL-only helper as the runtime path, inside this one transaction.
         const outcome = await applyObservation(tx, context, observation, now);
-        if (outcome.status === 'denied') throw new Rollback(outcome);
+        if (outcome.status === 'denied') {
+          throw new Rollback(outcome);
+        }
         await tx.insert(usageAdminAction).values(
           actionRow(cmd, digest, now, {
             laneId: context.lane.id,
@@ -757,7 +824,9 @@ export async function executeAdminCommand(
       }
 
       case 'acknowledge_incident': {
-        if (lane === undefined) return refuse('lane_missing');
+        if (lane === undefined) {
+          return refuse('lane_missing');
+        }
         if (lane.revision !== BigInt(cmd.expectedRevision)) {
           return refuse('revision_mismatch');
         }
@@ -778,7 +847,9 @@ export async function executeAdminCommand(
           return refuse('incident_missing');
         }
         const reason = holdReasonOf(incident.evidence);
-        if (reason === undefined) return refuse('incident_unclassified');
+        if (reason === undefined) {
+          return refuse('incident_unclassified');
+        }
         const [competing] = await tx
           .select({ id: usageAdminAction.id })
           .from(usageAdminAction)
@@ -788,7 +859,9 @@ export async function executeAdminCommand(
               eq(usageAdminAction.incidentId, cmd.incidentId),
             ),
           );
-        if (competing !== undefined) throw new Rollback({ status: 'conflict' });
+        if (competing !== undefined) {
+          throw new Rollback({ status: 'conflict' });
+        }
         const settled = context.attempt.state === 'settled';
         let releaseObservationId: string | null = null;
         let releasedNoEffect = false;
@@ -834,7 +907,9 @@ export async function executeAdminCommand(
           custodyCompatible: custodyCompatible(context),
           releasedNoEffect,
         });
-        if (refusal !== undefined) return refuse(refusal);
+        if (refusal !== undefined) {
+          return refuse(refusal);
+        }
         // Append-only: no expense, revision or mode change; no other incident matters.
         await tx.insert(usageAdminAction).values(
           actionRow(cmd, digest, now, {
@@ -855,19 +930,24 @@ export async function executeAdminCommand(
       }
 
       case 'resume_lane': {
-        if (lane === undefined) return refuse('lane_missing');
+        if (lane === undefined) {
+          return refuse('lane_missing');
+        }
         if (lane.revision !== BigInt(cmd.expectedRevision)) {
           return refuse('revision_mismatch');
         }
         const laneTransport = lane.transport as LaneTransport;
         const requestedTransport = legacyScriptedTransport(cmd.transport);
-        if (requestedTransport !== laneTransport)
+        if (requestedTransport !== laneTransport) {
           return refuse('transport_mismatch');
+        }
         const approvalRefusal = routeApprovalsValid(
           laneTransport,
           lane.routeApprovals,
         );
-        if (approvalRefusal !== undefined) return refuse(approvalRefusal);
+        if (approvalRefusal !== undefined) {
+          return refuse(approvalRefusal);
+        }
         const exposure = await laneExposure(tx, lane.id);
         const policy = await policyState(tx, now);
         const approvals = routeApprovalsSchema.safeParse(lane.routeApprovals);
@@ -879,7 +959,9 @@ export async function executeAdminCommand(
           platformPolicyComplete: policy.platformComplete,
           headroomOk: policy.headroomOk,
         });
-        if (refusal !== undefined) return refuse(refusal);
+        if (refusal !== undefined) {
+          return refuse(refusal);
+        }
         const revision = nextRevision(lane.revision);
         const enabledMode =
           laneTransport === 'live' ? 'live_enabled' : 'synthetic_only';
@@ -899,7 +981,9 @@ export async function executeAdminCommand(
             ),
           )
           .returning({ id: usageLane.id });
-        if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+        if (moved.length !== 1) {
+          throw new Rollback({ status: 'conflict' });
+        }
         await tx.insert(usageAdminAction).values(
           actionRow(cmd, digest, now, {
             laneId: lane.id,

@@ -18,7 +18,9 @@ export const offeredIntentionsSchema = z.array(intention).min(1).max(4);
 
 /** The strict `submit_proposal` input of each purpose (CHANGE item 1). */
 export function proposalSchemaFor(purpose: WriterPurpose) {
-  if (purpose === 'initialization') return z.strictObject(common);
+  if (purpose === 'initialization') {
+    return z.strictObject(common);
+  }
   return z.strictObject({
     passage: z.union([
       z.strictObject({ kind: z.literal('direct'), text: z.string().min(1) }),
