@@ -28,6 +28,7 @@ import {
   generateStep,
   type GenerateStepContext,
 } from '../../src/writing/steps/generate-step.js';
+import { createStepFacts } from '../../src/writing/steps/step-facts.js';
 import { z } from 'zod';
 
 test('live lane authority uses exchange-bound evidence, not scripted final settlement', async (t) => {
@@ -99,7 +100,8 @@ test('qualified supplier metadata settles exactly once through generateStep', as
   const id = generationId();
   const lane = await launched(h);
   assertLiveLaneAuthority(lane);
-  const observation = await qualifiedGenerateStep(h, lane, id);
+  const facts = createStepFacts();
+  const observation = await qualifiedGenerateStep(h, lane, id, facts);
   assert.equal((await observation).kind, 'proposals');
   const attempts = await h.rows<{
     state: string;
@@ -114,6 +116,12 @@ test('qualified supplier metadata settles exactly once through generateStep', as
   assert.equal(attempts[0]!.state, 'settled');
   assert.equal(attempts[0]!.effect, id);
   assert.equal(attempts[0]!.actual, COST);
+  // The trace facts say what Usage booked, no more.
+  assert.equal(facts.dispatch, 'sent');
+  assert.equal(facts.settlement, 'compatible');
+  assert.equal(facts.costUsd, attempts[0]!.actual);
+  assert.equal(facts.inputTokens, 3031);
+  assert.equal(facts.outputTokens, 15);
   const finals = await h.rows<{ n: number }>(
     `select count(*)::int as n from usage_observation o
        join usage_attempt a on a.id = o.attempt_id
@@ -128,7 +136,19 @@ test('unqualified supplier metadata keeps the reservation held', async (t) => {
   const h = await createLiveActivateHarness();
   t.after(async () => h.close());
   const id = generationId();
-  const lane = await heldGenerateStep(h, id);
+  const facts = createStepFacts();
+  const lane = await heldGenerateStep(h, id, facts);
+  assert.equal(facts.dispatch, 'sent');
+  assert.notEqual(facts.settlement, 'compatible');
+  assert.equal(facts.costUsd, undefined);
+  const booked = await h.rows<{ actual: string | null }>(
+    `select actual_usd::text as actual from usage_attempt where operation_id = $1`,
+    [lane.operationId],
+  );
+  assert.deepEqual(
+    booked.map((row) => row.actual),
+    [null],
+  );
   await closeLaunched(h, lane.attemptId);
 });
 
@@ -137,6 +157,7 @@ test('contradictory stream measurements block qualified final settlement', async
   t.after(async () => h.close());
   const id = generationId();
   const lane = await launched(h);
+  const facts = createStepFacts();
   const outcome = await generateStep(
     {
       ...stepContext(
@@ -179,8 +200,13 @@ test('contradictory stream measurements block qualified final settlement', async
         },
       },
     },
+    facts,
   );
   assert.deepEqual(await outcome, { kind: 'unknown', code: 'pending' });
+  // Contradicted evidence yields no charge and no token counts that conflict with metadata.
+  assert.equal(facts.costUsd, undefined);
+  assert.equal(facts.inputTokens, undefined);
+  assert.equal(facts.outputTokens, undefined);
   const [row] = await h.rows<{ state: string }>(
     `select state from usage_attempt where operation_id = $1`,
     [lane.operationId],

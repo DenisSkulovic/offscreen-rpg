@@ -4,6 +4,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createRedisClient } from '@offscreen/cache';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
+import {
+  startAgentTracing,
+  type AgentTracing,
+} from '@offscreen/observability/agent-tracing';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import {
   createStepInvoker,
@@ -75,6 +79,31 @@ async function transportFor(config: WorkerConfig) {
   });
 }
 
+const TRACING_SHUTDOWN_MS = 3_000;
+
+/** Best effort: a slow or broken tracer never holds up or fails the Worker's shutdown. */
+async function shutDownTracing(
+  tracing: AgentTracing,
+  log: (message: string) => void,
+): Promise<void> {
+  let deadline: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      tracing.shutdown(),
+      new Promise((_, reject) => {
+        deadline = setTimeout(
+          () => reject(new Error('tracing shutdown timed out')),
+          TRACING_SHUTDOWN_MS,
+        );
+      }),
+    ]);
+  } catch {
+    log('agent_tracing_shutdown_failed');
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
 /** The database package's refusal names variables only, so it is safe to print. */
 function databaseSettings() {
   try {
@@ -88,6 +117,8 @@ export async function createStoryPlayRole(
   config: WorkerConfig,
   log: (message: string, error?: unknown) => void,
   reportActivity: (report: ActivityReport) => void,
+  // Replaced only by tests.
+  startTracing: typeof startAgentTracing = startAgentTracing,
 ) {
   const databaseConfig = databaseSettings();
   const transport = await transportFor(config);
@@ -158,6 +189,8 @@ export async function createStoryPlayRole(
   const cache = redisFor(config.REDIS_URL);
   const previewCache = redisFor(config.PREVIEW_REDIS_URL);
   const hints = cache && createHintPublisher(cache);
+  // Stays unset when tracing is off or could not start; nothing else changes then.
+  let tracing: AgentTracing | undefined;
 
   return {
     dataConverter,
@@ -171,6 +204,7 @@ export async function createStoryPlayRole(
       taskQueue: config.TEMPORAL_TASK_QUEUE,
       log,
       reportActivity,
+      traceActivity: (trace) => tracing?.record(trace),
       policy: writerAdmissionPolicy(route),
       funding: config.funding,
       liveAuthority: config.liveAuthority,
@@ -183,14 +217,31 @@ export async function createStoryPlayRole(
     }),
     async start(): Promise<void> {
       await ensureReconcileSchedule(client, config.TEMPORAL_TASK_QUEUE);
+      try {
+        tracing = startTracing({
+          deployment: config.OFFSCREEN_DEPLOYMENT,
+          endpoint: config.AGENT_TRACING_ENDPOINT,
+          apiKey: config.AGENT_TRACING_API_KEY,
+          modelNames: [route.modelId],
+          onDiagnostic: (code) => log(code),
+        });
+      } catch {
+        log('agent_tracing_start_failed');
+      }
     },
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {
-      cache?.destroy();
-      previewCache?.destroy();
-      await connection.close();
-      await database.close();
-      s3.destroy();
+      try {
+        cache?.destroy();
+        previewCache?.destroy();
+        await connection.close();
+        await database.close();
+        s3.destroy();
+      } finally {
+        if (tracing) {
+          await shutDownTracing(tracing, log);
+        }
+      }
     },
   };
 }

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import { execFile } from 'node:child_process';
 import http from 'node:http';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   context,
   createTraceState,
@@ -16,6 +20,13 @@ import {
 } from '@opentelemetry/sdk-trace-base';
 import { test } from 'node:test';
 import { isAdmittedSpan, startAgentTracing } from '../../dist/agent-tracing.js';
+
+const OBSERVABILITY_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
+const ALLOWED_MODEL = 'test-route-model';
+const MODEL_NAMES = [ALLOWED_MODEL];
 const SCOPE = 'offscreen-agent-metadata';
 const RESOURCE = resourceFromAttributes({
   'service.name': 'game-worker',
@@ -29,16 +40,22 @@ function validAttributes(name = 'story.generate') {
       : name === 'story.tool' || name === 'story.seal'
         ? 'TOOL'
         : 'CHAIN';
-  return {
+  const attemptId = '550e8400-e29b-41d4-a716-446655440000';
+  const attributes = {
     'openinference.span.kind': openInferenceKind,
-    'offscreen.attempt_id': '550e8400-e29b-41d4-a716-446655440000',
+    'offscreen.attempt_id': attemptId,
+    'session.id': attemptId,
     'offscreen.step_ordinal': 1,
     'offscreen.try': 1,
     'offscreen.outcome': 'ok',
-    'offscreen.coverage': 'observed',
-    'offscreen.input_tokens': 0,
-    'offscreen.output_tokens': 0,
   };
+  if (name === 'story.generate') {
+    attributes['offscreen.dispatch'] = 'not_sent';
+    attributes['offscreen.coverage'] = 'observed';
+    attributes['llm.token_count.prompt'] = 0;
+    attributes['llm.token_count.completion'] = 0;
+  }
+  return attributes;
 }
 
 function makeReadableSpan(overrides = {}) {
@@ -317,6 +334,7 @@ test('tracer forwards only admitted spans to the loopback collector', async () =
     deployment: 'development-poc',
     endpoint: collector.url,
     apiKey: 'local-test-key',
+    modelNames: MODEL_NAMES,
   });
   assert.ok(tracing);
 
@@ -600,6 +618,245 @@ test('startAgentTracing does not replace the global tracer provider', async () =
   await tracing.shutdown();
 });
 
+test('isAdmittedSpan rejects legacy token attribute keys', () => {
+  for (const legacyKey of [
+    'offscreen.input_tokens',
+    'offscreen.output_tokens',
+  ]) {
+    assert.equal(
+      isAdmittedSpan(
+        makeReadableSpan({
+          attributes: {
+            ...validAttributes(),
+            [legacyKey]: 1,
+          },
+        }),
+      ),
+      false,
+    );
+    assert.equal(
+      isAdmittedSpan(
+        makeReadableSpan({
+          attributes: {
+            ...validAttributes(),
+            'llm.token_count.prompt': 0,
+            'llm.token_count.completion': 0,
+            [legacyKey]: 1,
+          },
+        }),
+      ),
+      false,
+    );
+  }
+});
+
+test('isAdmittedSpan rejects invalid values for newly admitted attribute keys', () => {
+  const sentinel = 'ATTR_VAL_SENTINEL_7f3a';
+  const cases = [
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'session.id': 'not-a-uuid',
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'tool.name': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.transport': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.dispatch': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.settlement': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.hold_reason': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.cost_usd': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'llm.token_count.prompt': -1,
+        },
+      }),
+  ];
+  for (const build of cases) {
+    assert.equal(isAdmittedSpan(build()), false, build.toString());
+  }
+});
+
+test('record exports an admitted span with error status and renamed token keys', async () => {
+  const exports = [];
+  const attemptId = '550e8400-e29b-41d4-a716-446655440000';
+  const collector = await listenLoopbackCollector((request, response) => {
+    if (request.method === 'POST' && request.url === '/v1/traces') {
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        exports.push(Buffer.concat(chunks));
+        response.writeHead(200);
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+
+  const tracing = startAgentTracing({
+    deployment: 'development-poc',
+    endpoint: collector.url,
+    apiKey: 'local-test-key',
+    modelNames: MODEL_NAMES,
+  });
+  assert.ok(tracing);
+
+  const endedAtMs = Date.now();
+  const startedAtMs = endedAtMs - 50;
+  tracing.record({
+    span: 'story.generate',
+    startedAtMs,
+    endedAtMs,
+    outcome: 'answer',
+    failed: true,
+    attemptId,
+    step: 2,
+    try: 1,
+    modelName: ALLOWED_MODEL,
+    transport: 'live',
+    dispatch: 'sent',
+    settlement: 'compatible',
+    inputTokens: 12,
+    outputTokens: 3,
+    costUsd: '0.25',
+  });
+
+  await tracing.shutdown();
+  await collector.close();
+
+  assert.equal(exports.length, 1);
+  assert.equal(tracing.rejectedSpanCount(), 0);
+  const body = exports[0].toString('latin1');
+  assert.ok(body.includes('story.generate'));
+  assert.ok(body.includes(attemptId));
+  assert.ok(body.includes('session.id'));
+  assert.ok(body.includes(ALLOWED_MODEL));
+  assert.ok(body.includes('llm.token_count.prompt'));
+  assert.ok(body.includes('llm.token_count.completion'));
+  assert.ok(body.includes('0.25'));
+  assert.ok(body.includes('offscreen.coverage'));
+  assert.ok(!body.includes('offscreen.input_tokens'));
+  assert.ok(!body.includes('offscreen.output_tokens'));
+  const exportTail = exports[0].subarray(Math.max(0, exports[0].length - 40));
+  assert.ok(
+    exportTail.includes(Buffer.from([0x18, 0x02])),
+    'expected OTLP proto status code ERROR (2)',
+  );
+  assert.equal(body.includes('STATUS_MSG_SENTINEL'), false);
+});
+
+test('record omits invalid optional fields without leaking sentinels', async () => {
+  const exports = [];
+  const sentinel = 'RECORD_OPT_SENTINEL_7f3a';
+  const collector = await listenLoopbackCollector((request, response) => {
+    if (request.method === 'POST' && request.url === '/v1/traces') {
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        exports.push(Buffer.concat(chunks));
+        response.writeHead(200);
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+
+  const tracing = startAgentTracing({
+    deployment: 'development-poc',
+    endpoint: collector.url,
+    apiKey: 'local-test-key',
+    modelNames: MODEL_NAMES,
+  });
+  assert.ok(tracing);
+
+  const endedAtMs = Date.now();
+  tracing.record({
+    span: 'story.generate',
+    startedAtMs: endedAtMs - 10,
+    endedAtMs,
+    outcome: 'answer',
+    failed: false,
+    modelName: sentinel,
+    holdReason: sentinel,
+    transport: sentinel,
+    dispatch: sentinel,
+    settlement: sentinel,
+    costUsd: sentinel,
+  });
+
+  await tracing.shutdown();
+  await collector.close();
+
+  assert.equal(exports.length, 1);
+  assert.equal(tracing.rejectedSpanCount(), 0);
+  assert.equal(exportBodiesContain(exports, sentinel), false);
+});
+
+test('record does not throw after shutdown', async () => {
+  const collector = await listenLoopbackCollector((_request, response) => {
+    response.writeHead(200);
+    response.end();
+  });
+  const tracing = startAgentTracing({
+    deployment: 'development-poc',
+    endpoint: collector.url,
+    apiKey: 'local-test-key',
+  });
+  await tracing.shutdown();
+  assert.doesNotThrow(() => {
+    tracing.record({
+      span: 'story.bind',
+      startedAtMs: 1,
+      endedAtMs: 2,
+      outcome: 'bound',
+      failed: false,
+    });
+  });
+  await collector.close();
+});
+
 test('repeated shutdown on a hanging collector does not fail the caller', async () => {
   const collector = await listenLoopbackCollector(() => {
     // hang: never respond
@@ -619,4 +876,229 @@ test('repeated shutdown on a hanging collector does not fail the caller', async 
   assert.equal(tracing.shutdown(), first);
   await first;
   await collector.close();
+});
+
+function subprocessEnv(extraEnv) {
+  return {
+    PATH: process.env.PATH ?? '',
+    HOME: process.env.HOME ?? '',
+    LANG: process.env.LANG ?? 'C.UTF-8',
+    ...extraEnv,
+  };
+}
+
+function runStartTracingChild(collectorUrl, extraEnv) {
+  const distModuleUrl = pathToFileURL(
+    path.join(OBSERVABILITY_ROOT, 'dist/agent-tracing.js'),
+  ).href;
+  const childSource = `
+import { SpanKind } from '@opentelemetry/api';
+import { startAgentTracing } from ${JSON.stringify(distModuleUrl)};
+
+const diagnostics = [];
+const tracing = startAgentTracing({
+  deployment: 'development-poc',
+  endpoint: ${JSON.stringify(collectorUrl)},
+  apiKey: 'local-test-key',
+  onDiagnostic: (code) => diagnostics.push(code),
+});
+if (tracing) {
+  const span = tracing.tracer.startSpan('story.bind', { kind: SpanKind.INTERNAL });
+  span.setAttributes({
+    'openinference.span.kind': 'CHAIN',
+    'offscreen.outcome': 'bound',
+  });
+  span.end();
+  await tracing.shutdown();
+}
+console.log(JSON.stringify({ hadTracing: tracing !== undefined, diagnostics }));
+`;
+  // Not spawnSync: the collector the child talks to runs in this process.
+  return promisify(execFile)(
+    process.execPath,
+    ['--input-type=module', '-e', childSource],
+    {
+      cwd: OBSERVABILITY_ROOT,
+      env: subprocessEnv(extraEnv),
+      timeout: 20_000,
+    },
+  );
+}
+
+test('ambient OTEL exporter header variables refuse startup in a subprocess', async () => {
+  const exports = [];
+  const collector = await listenLoopbackCollector((request, response) => {
+    if (request.method === 'POST' && request.url === '/v1/traces') {
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        exports.push(Buffer.concat(chunks));
+        response.writeHead(200);
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+
+  try {
+    for (const extraEnv of [
+      { OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer leak' },
+      { OTEL_EXPORTER_OTLP_TRACES_HEADERS: 'x-test=1' },
+    ]) {
+      const child = await runStartTracingChild(collector.url, extraEnv);
+      const payload = JSON.parse(child.stdout.trim());
+      assert.equal(payload.hadTracing, false);
+      assert.deepEqual(payload.diagnostics, ['agent_tracing_config_invalid']);
+    }
+    assert.equal(exports.length, 0);
+  } finally {
+    await collector.close();
+  }
+});
+
+test('isAdmittedSpan rejects cross-field admission violations on raw spans', () => {
+  const otherAttempt = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
+  const cases = [
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes('story.generate'),
+          'offscreen.dispatch': 'unknown',
+          'offscreen.coverage': 'observed',
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes('story.bind'),
+          'offscreen.coverage': 'observed',
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes('story.generate'),
+          'session.id': otherAttempt,
+        },
+      }),
+    () => {
+      const attrs = { ...validAttributes('story.generate') };
+      delete attrs['session.id'];
+      return makeReadableSpan({ attributes: attrs });
+    },
+    () => {
+      const attrs = { ...validAttributes('story.bind') };
+      delete attrs['session.id'];
+      return makeReadableSpan({ attributes: attrs });
+    },
+    () => {
+      const attrs = { ...validAttributes('story.bind') };
+      delete attrs['offscreen.attempt_id'];
+      return makeReadableSpan({ attributes: attrs });
+    },
+    () =>
+      makeReadableSpan({
+        name: 'story.bind',
+        attributes: {
+          ...validAttributes('story.bind'),
+          'llm.token_count.prompt': 1,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes('story.generate'),
+          'offscreen.cost_usd': '1.00',
+          'offscreen.settlement': 'held',
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes('story.generate'),
+          'llm.model_name': 'not-on-list',
+        },
+      }),
+  ];
+  for (const build of cases) {
+    const span = build();
+    const admit = isAdmittedSpan(span, MODEL_NAMES);
+    assert.equal(admit, false, build.toString());
+  }
+});
+
+test('record omits cross-field violations and derives coverage on story.generate', async () => {
+  const exports = [];
+  const collector = await listenLoopbackCollector((request, response) => {
+    if (request.method === 'POST' && request.url === '/v1/traces') {
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        exports.push(Buffer.concat(chunks));
+        response.writeHead(200);
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+
+  const tracing = startAgentTracing({
+    deployment: 'development-poc',
+    endpoint: collector.url,
+    apiKey: 'local-test-key',
+    modelNames: MODEL_NAMES,
+  });
+  assert.ok(tracing);
+
+  const endedAtMs = Date.now();
+  tracing.record({
+    span: 'story.tool',
+    startedAtMs: endedAtMs - 5,
+    endedAtMs,
+    outcome: 'ok',
+    failed: false,
+    transport: 'live',
+    dispatch: 'sent',
+    inputTokens: 9,
+  });
+
+  tracing.record({
+    span: 'story.generate',
+    startedAtMs: endedAtMs - 10,
+    endedAtMs,
+    outcome: 'unknown',
+    failed: false,
+    dispatch: 'unknown',
+    modelName: 'not-allowed',
+  });
+
+  tracing.record({
+    span: 'story.generate',
+    startedAtMs: endedAtMs - 8,
+    endedAtMs: endedAtMs - 1,
+    outcome: 'answer',
+    failed: false,
+    dispatch: 'sent',
+    settlement: 'compatible',
+    costUsd: '0.10',
+    modelName: ALLOWED_MODEL,
+  });
+
+  await tracing.shutdown();
+  await collector.close();
+
+  assert.equal(exports.length, 1);
+  assert.equal(tracing.rejectedSpanCount(), 0);
+  const body = exports[0].toString('latin1');
+  assert.ok(body.includes('story.tool'));
+  assert.ok(!body.includes('offscreen.transport'));
+  assert.ok(!body.includes('llm.token_count'));
+  assert.equal(body.includes('not-allowed'), false);
+  assert.ok(body.includes('partial'));
+  assert.ok(body.includes('observed'));
+  assert.ok(body.includes('0.10'));
 });

@@ -64,6 +64,9 @@ const schema = z
     WORKER_ROLE: z.enum(['story-play']),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
     DEV_INSPECTORS: inspectionConfigSchema.shape.DEV_INSPECTORS,
+    // Set by the development launcher. Unset or invalid, the Worker runs without tracing.
+    AGENT_TRACING_ENDPOINT: z.string().optional(),
+    AGENT_TRACING_API_KEY: z.string().optional(),
     // Unset, no story hints are published and streams rely on their own reads.
     REDIS_URL: redisUrl.optional(),
     // Unset, no preview exists. Set it only once the dedicated ACL user's isolation is proven.
