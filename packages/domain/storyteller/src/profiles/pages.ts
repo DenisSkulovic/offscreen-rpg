@@ -16,7 +16,8 @@ export const pageLimitSchema = z
   .max(PROFILE_LIMITS.listMax);
 
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
-const utf8 = new TextDecoder('utf-8', { fatal: true });
+// ignoreBOM keeps a leading BOM in the text, so the exact-form checks refuse it.
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /**
  * The text inside an opaque page cursor, or undefined. The length is bounded

@@ -829,6 +829,15 @@ const pending = async (promise: Promise<unknown>) => {
   );
 };
 
+/** The promise's value, or a rejection once `ms` passes, so a lock holder can still release. */
+const within = <T,>(promise: Promise<T>, ms: number) =>
+  Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`still pending after ${ms} ms`)), ms),
+    ),
+  ]);
+
 test('R01 a membership removal in flight serializes with single-profile reads; the catalogue reads its committed snapshot', async () => {
   const p = await newProfile('u-own');
   await share('u-own', p.profileId, 'u-rdr', 'READER');
@@ -850,24 +859,28 @@ test('R01 a membership removal in flight serializes with single-profile reads; t
     await gate;
   });
   await holding;
+  const reads: Promise<unknown>[] = [];
   try {
-    const reads = [
+    reads.push(
       getProfile(db, 'u-rdr', p.profileId),
       listProfileHistory(db, 'u-rdr', p.profileId),
       getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
-    ];
+    );
     for (const read of reads) {
       assert.equal(await pending(read), true);
     }
     // Catalogue snapshot: the uncommitted removal neither delays the page nor
-    // hides the entry authorized by the last committed state.
-    const during = await listProfiles(db, 'u-rdr');
+    // hides the entry authorized by the last committed state. Bounded, so a
+    // regression that blocks the page fails here instead of holding the lock.
+    const catalogue = listProfiles(db, 'u-rdr');
+    reads.push(catalogue);
+    const during = await within(catalogue, 5_000);
     assert.ok(
       'items' in during && during.items.some((item) => item.id === p.profileId),
     );
     release();
     await removal;
-    assert.deepEqual(await Promise.all(reads), [
+    assert.deepEqual(await Promise.all(reads.slice(0, 3)), [
       { status: 'not-available' },
       { status: 'not-available' },
       { status: 'not-available' },
@@ -875,6 +888,8 @@ test('R01 a membership removal in flight serializes with single-profile reads; t
   } finally {
     release();
     await removal.catch(() => undefined);
+    // Drain every started read, so none outlives the test on a pool connection.
+    await Promise.allSettled(reads);
   }
   // After the commit a fresh page excludes it, and selection checks current state.
   const committed = await listProfiles(db, 'u-rdr');
@@ -1906,6 +1921,7 @@ test('catalogue and history cursors and page sizes are validated before SQL', as
       b64(JSON.stringify(['2026-12-09 10:00:00.1234567+00', id])),
       b64(JSON.stringify(['2026-12-09 10:00:00+00', 'not-a-uuid'])),
       b64(JSON.stringify([1, id])),
+      b64(`\uFEFF${JSON.stringify(['2026-12-09 10:00:00+00', id])}`),
     ]) {
       assert.deepEqual(
         await list(db, 'c-cur', { cursor: bad }),
@@ -1922,7 +1938,14 @@ test('catalogue and history cursors and page sizes are validated before SQL', as
   const history = (cursor: string) =>
     listProfileHistory(db, 'c-hist', p.profileId, { cursor });
   assert.equal((await history(b64('2'))).status, 'ok');
-  for (const bad of ['MR', 'MQ==', b64('01'), b64(' 1'), 'A'.repeat(15)]) {
+  for (const bad of [
+    'MR',
+    'MQ==',
+    b64('01'),
+    b64(' 1'),
+    b64('\uFEFF1'),
+    'A'.repeat(15),
+  ]) {
     assert.deepEqual(await history(bad), { status: 'invalid-cursor' }, bad);
   }
   assert.equal(b64('2147483647').length, 14);
