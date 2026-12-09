@@ -62,4 +62,18 @@ pnpm check:structure
 
 Inspect regenerated Models declarations, barrel, other genuine consumers, source/test/docs. No obsolete production lane; historical evidence references may stay, shared native types stay. Verify no schema/dependency/quality-control changes. No requirement dropped to make gate green. Verify the canonical requirements promotion in CHANGE.md preceded production edits, then reconcile realization and evidence in the owning documents; no normative requirement is silently inferred from code.
 
+At built-result review, report the actual before/after footprint at the immutable construction baseline and candidate for `packages/domain/story-play`, `packages/ai/models` and `packages/commerce/usage`, separately for production source and tests/fixtures (tracked file count, lines and net change); identify removed, moved and newly required machinery. Use the existing footprint command and source census, not a new measurement harness. Count relocation across packages once, not as deletion. Explain any added helper, retained mutable orchestration state or export by its required responsibility. Report the two principal orchestration files and combined affected footprint. No arbitrary line quota: reduction is expected, but the necessity test and protected guarantees determine acceptance.
+
+| Architectural discriminator | Required result |
+| --- | --- |
+| Paid-step lifecycle owners and production paths | One procedural Story Play orchestration, one production path; no generalized replacement lane |
+| Six financial callback ports, secondary financial mapping and overrides | Removed, including temporary compatibility paths and obsolete exports |
+| Reconstructed accepted result and duplicate release | Removed; exact authoritative result delivery and actual refusal after one release |
+| Provider identity and evidence qualification | One owner in Models; authenticated financial custody stays in Usage |
+| Native terminals and safety | All three selected capabilities, exact one-send/deadline, cancellation, recovery, erasure, live/scripted isolation and financial guarantees preserved |
+| Retained complexity | Ordinary readable procedural sequence; no compensating generalized adapters, unnecessary state or duplicated decisions |
+| New dependencies, persistent relations and schema changes | None |
+
+Passing tests do not excuse unnecessary machinery. Report actual gameplay qualification status independently; do not claim SPG-01 proves the rest of Story Play is simple or product-ready. These discriminators restate the accepted design and existing retirement/proof obligations, not additional product requirements or a new qualification campaign.
+
 Independent built-result review exact candidate: inspect actual outcome sequencing, one-send fence, evidence authentication, SQL-only B and recovery, Run/erasure, retirement and meaningful retained simplification. All indispensable proof required; correct blocking findings together. Reconcile actual target/main under lock, target-copy gate and proportionate merged-tree checks. Failed indispensable check stops push. Archive, record exact SHA, clean worktree retirement. Source integration is not live activation/full gameplay qualification. Outstanding live opening hold, unbound-attempt recovery, erasure authority, database operating conditions, HTTP/browser journey and operator visibility/decoder remain separately owned.
