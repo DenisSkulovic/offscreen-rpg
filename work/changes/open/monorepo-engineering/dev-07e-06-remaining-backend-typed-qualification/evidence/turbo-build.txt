@@ -1,0 +1,6 @@
+Command: pnpm turbo run build --filter=@offscreen/api... --filter=@offscreen/worker... --filter=@offscreen/models... --filter=@offscreen/usage... --filter=@offscreen/story-play...
+Exit: 0
+Wall: 231ms (FULL TURBO, 19/19 cached)
+Packages in scope (20): @offscreen/admin, @offscreen/agents, @offscreen/api, @offscreen/authn, @offscreen/cache, @offscreen/config, @offscreen/content-packages, @offscreen/db, @offscreen/document-collections, @offscreen/entitlements, @offscreen/models, @offscreen/object-storage, @offscreen/observability, @offscreen/stories, @offscreen/story-play, @offscreen/storyteller, @offscreen/temporal-payloads, @offscreen/text-versioning, @offscreen/usage, @offscreen/worker
+
+All fourteen qualification runtime packages built (@offscreen/config is the shared TypeScript configuration package; not a qualification glob).
