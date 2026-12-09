@@ -1,9 +1,9 @@
 # STORIES-01 | Configuration save as one atomic transaction with its documented refusals
 
-**State:** Done at source scope (2026-12-09). Candidate `2340dc261`; independent built-result review ACCEPT, no Critical or High ([review](REVIEW.md)); reconciled with `main` `49f07e317` and squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-09). Candidate `2340dc261`; independent built-result review ACCEPT, no Critical or High ([review](REVIEW.md)); reconciled with `main` `731a4be87` and squash-joined to `main` ([archive ledger](../../README.md)).
 **Kind:** implementation (correctness correction), compact direct route.
 **Approval and owner:** ChatGPT planner direction of 2026-12-09 ("STORIES-01 — Configuration transaction correctness and simplification", baseline `444f66b69`). Requirements: [Stories requirements](../../../../../../packages/domain/stories/REQUIREMENTS.md), accepted under STORIES-REQ-01.
-**Integration:** `main`, standalone squash, from `d873ce268`, reconciled with `49f07e317`. Branch `change/stories-01-configuration-transaction`, worktree `../offscreen-rpg-stories-01`.
+**Integration:** `main`, standalone squash, from `d873ce268`, reconciled with `731a4be87`. Branch `change/stories-01-configuration-transaction`, worktree `../offscreen-rpg-stories-01`.
 
 ## Outcome
 
@@ -34,7 +34,7 @@
 
 **Footprint** (`repo:footprint --base origin/main`): production code and config +180 / −142 (net +38; ignoring whitespace from the re-indent, +67 / −29); tests +138 / −0; docs +18 / −6.
 
-**Reconciliation with `main` `49f07e317`** (includes STO-LIFE-01): the profile-use contract Stories calls (`requireSelectableProfileInTransaction`, `profilePinSchema`, the selection decision in `sharing.ts`) is unchanged; STO-LIFE-01 added visibility, history pages and replay authorization only. On the reconciled tree, with a fresh owned disposable PostgreSQL 18 (removed afterwards): typecheck PASS, unit PASS 41/41, Stories native integration PASS 34/34, `pnpm check:structure` PASS. The concurrent `message-window.ts` suppression pruning on `main` is kept.
+**Reconciliation with `main` `49f07e317`** (includes STO-LIFE-01): the profile-use contract Stories calls (`requireSelectableProfileInTransaction`, `profilePinSchema`, the selection decision in `sharing.ts`) is unchanged; STO-LIFE-01 added visibility, history pages and replay authorization only. On the reconciled tree, with a fresh owned disposable PostgreSQL 18 (removed afterwards): typecheck PASS, unit PASS 41/41, Stories native integration PASS 34/34, `pnpm check:structure` PASS. The concurrent `message-window.ts` suppression pruning on `main` is kept. A second reconciliation with `731a4be87` brought only CP-RET-01 (Content Packages and records, outside the Stories dependency closure); `check:structure` PASS against it and its suppression pruning is kept.
 
 ## Carried
 
