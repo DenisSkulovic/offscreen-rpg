@@ -4,4 +4,6 @@
 
 [Current selected-evolution proposal](E1-DRAFT.md) is the single current design candidate. The former read-only A was ratified 2026-12-06 against `0b05212e5d1ebff1f022e643f665f74e2ae41801`, with O1–O4 and D3; the previous readiness review is historical for that narrower scope. The [archived A Change](../../../changes/archive/2026-12/other/2026-12-08--adm-d01-a-local-control/CHANGE.md) holds the construction, proof and acceptance. B1's defended membership-read seam and the B2/C investigation intent are retained for later evolution, not commissioned. Prior full dossier and packet remain recoverable at `5c1b1a090343cbe3ff39435a17b0abd9ba23ebe6`.
 
+The accepted A requirements are kept in the [Admin](../../../../packages/domain/admin/README.md#requirements) and [Admin Web](../../../../packages/web/admin/README.md#requirements) package READMEs; this dossier remains design history and the home of B1, B2 and C intent.
+
 **Next:** nothing is commissioned. B1 needs its own owner selection. Open A findings stay with the [Usage](../../../../packages/commerce/usage/README.md#local-account-administration) and [Admin](../../../../packages/domain/admin/README.md#limits) READMEs. No production exposure, deployment or provider spending is authorized.
