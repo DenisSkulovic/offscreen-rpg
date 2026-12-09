@@ -1,6 +1,6 @@
 # STORIES-01 | Configuration save as one atomic transaction with its documented refusals
 
-**State:** Done at source scope (2026-12-09). Candidate `2340dc261`; independent built-result review ACCEPT, no Critical or High ([review](REVIEW.md)); reconciled with `main` `731a4be87` and squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-09). Candidate `2340dc261`; independent built-result review ACCEPT, no Critical or High ([review](REVIEW.md)); reconciled with `main` `731a4be87` and squash-joined to `main` at `d87a4735c` ([archive ledger](../../README.md)).
 **Kind:** implementation (correctness correction), compact direct route.
 **Approval and owner:** ChatGPT planner direction of 2026-12-09 ("STORIES-01 — Configuration transaction correctness and simplification", baseline `444f66b69`). Requirements: [Stories requirements](../../../../../../packages/domain/stories/REQUIREMENTS.md), accepted under STORIES-REQ-01.
 **Integration:** `main`, standalone squash, from `d873ce268`, reconciled with `731a4be87`. Branch `change/stories-01-configuration-transaction`, worktree `../offscreen-rpg-stories-01`.
