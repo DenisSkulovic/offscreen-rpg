@@ -1,6 +1,6 @@
 # RH08-05 | Retire the direct Models owner loop (step 1)
 
-**State: DONE AT SOURCE SCOPE (Step 1 of RH08-05; RH08-05 overall is not complete).** Joined to `main` by squash on the owner's authorization of 2026-12-09; landed SHA recorded below. Compact direct Change under the existing RH-MDL ownership in [Wave VII repository health](../../../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No competing undertaking. Independent focused review not yet performed.
+**State: DONE AT SOURCE SCOPE (Step 1 of RH08-05; RH08-05 overall is not complete).** Joined to `main` by squash on the owner's authorization of 2026-12-09; squash-joined to `main` at `d265810aaf54fb18571bad35d39ed394c2c2d4c7` (accepted candidate `c604fb1b2`, branch head `2b6ff25a0`). Compact direct Change under the existing RH-MDL ownership in [Wave VII repository health](../../../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No competing undertaking. Independent focused review not yet performed.
 **Kind:** implementation (retirement of superseded executable code).
 **Baseline:** `origin/main` `c261975110bb07c2f7796b2bd25c3385c97ab659`; retirement evidence bound to `aa8ce1c12`. Branch `change/RH08-05-retire-execute-generation`, worktree `../offscreen-rpg-rh08-05`.
 **Integration target:** `main`, standalone squash, owner-authorized 2026-12-09.
