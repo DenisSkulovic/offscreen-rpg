@@ -235,7 +235,7 @@ What identifies a mounted file depends on how Docker reports it; see [bind-sourc
 
 ## Optional Phoenix trace UI (OBS-01)
 
-**Provisional local development use**; native container qualification is NOT RUN ([proof](../../work/changes/open/agent-observability/obs-01-phoenix-service/PROOF.md)).
+**Provisional local development use**; native container qualification is NOT RUN ([proof](../../work/changes/archive/2026-12/agent-observability/2026-12-09--obs-01-phoenix-service/PROOF.md)).
 
 Phoenix is an optional authenticated trace UI for agent development. It is **not** part of the Grafana observability group above: separate Compose project, credentials, and launcher path. Applications do not connect until a later Change wires them; `pnpm dev` does not start Phoenix.
 
@@ -278,6 +278,8 @@ Native policy is `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS=7` with a **weekly** swe
 All commands refuse before mutating anything when ownership cannot be proven (wrong context, foreign or partial pair, extra network holder, unexpected image, port, mount, memory or tmpfs limit, network ID or hardening). Phoenix Compose and Docker inspection paths are time-bounded so a hung daemon cannot block the launcher indefinitely. There is no automatic cleanup, volume adoption or `down`. Preserve your own containers and networks; recovery is deliberate owner maintenance.
 
 Run lifecycle commands from one terminal at a time: nothing locks the pair between its inspection and the action.
+
+Known, cause unknown (seen once, 2026-12-09, not in six later runs): `stop` stopped both members and then refused its own follow-up inspection with `docker-command`. Nothing is falsely reported as done; check with `ps`. If it recurs, record which Docker subcommand failed, without its output, before changing anything. Do not add a retry or loosen the ownership check to hide it.
 
 Not yet shown on real containers: egress and relay refusal on the current source, the memory and storage limits under load, login, API key and ingest, retention expiry, a full store and the browser. Do not send ordinary application or protected content to this service before those are qualified.
 

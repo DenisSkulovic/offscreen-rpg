@@ -13,6 +13,8 @@ Real containers, disposable copy of the branch with its own project and port, re
 
 NOT RUN: `logs`, egress and relay probes on this source, login, API key, ingest, retention expiry, saturation, browser.
 
-Corrected: H01 (network IDs, endpoint holders and hardening in `phoenix-ownership.mjs`), H02 (both members checked after `up`, `restart` and `stop`; bounded version probe and Docker commands), M01 (verifier out of the shell string; one context check). M02 and M03 are recorded in the runbook. Awaiting focused independent confirmation.
+Corrected: H01 (network IDs, endpoint holders and hardening in `phoenix-ownership.mjs`), H02 (both members checked after `up`, `restart` and `stop`; bounded version probe and Docker commands), M01 (verifier out of the shell string; one context check). M02 and M03 are recorded in the runbook. [Confirmed](BUILT-CONFIRMATION.md).
 
-**Join note:** TEMPORAL-OPS-01 edits the same `arity` usage line in `dev-actions.sh`; whoever joins second keeps both additions.
+## Integration 2026-12-09
+
+Merged with the target holding OBS-02 and current main, without conflicts. On the merged tree: `bash -n`; launcher, config and compose tests 126, 125 pass, 1 skipped; ESLint reports one unused constant that main already has; the three files this Change had left unformatted are formatted. Footprint against the target: code and config +854/-18, tests +872/-7, docs +54. TEMPORAL-OPS-01 is not joined: when it joins it keeps both additions to the `arity` usage line in `dev-actions.sh`.
