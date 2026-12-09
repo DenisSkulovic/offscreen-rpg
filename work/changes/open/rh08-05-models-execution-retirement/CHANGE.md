@@ -1,6 +1,6 @@
 # RH08-05 | Retire the direct Models owner loop (step 1)
 
-**State: SOURCE BUILT ON BRANCH — NOT JOINED, NOT ACCEPTED.** Compact direct Change under the existing RH-MDL ownership in [Wave VII repository health](../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No competing undertaking. Independent focused review not yet performed.
+**State: ACCEPTED BY FOCUSED CORRECTIVE CONFIRMATION — NOT JOINED.** Compact direct Change under the existing RH-MDL ownership in [Wave VII repository health](../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No competing undertaking. Independent focused review not yet performed.
 **Kind:** implementation (retirement of superseded executable code).
 **Baseline:** `origin/main` `c261975110bb07c2f7796b2bd25c3385c97ab659`; retirement evidence bound to `aa8ce1c12`. Branch `change/RH08-05-retire-execute-generation`, worktree `../offscreen-rpg-rh08-05`.
 **Integration target:** `main`, standalone squash, after review and owner direction.
@@ -51,7 +51,7 @@ Found while transferring the cleanup witness; corrected in two steps (candidate 
 
 - **Pipe decoupling (`56a6cf601`).** The old `effectIdPeek` re-wrapped the model stream with `pipeThrough`, so cancel resolved about 1 ms after an abort whatever the source did. Cleanup reported `confirmed` even when the source never acknowledged.
 - **Rejection counted as confirmed (review H01).** `runStep` turned a rejected source cancel into a resolved promise (`catch(() => undefined)`), so `Promise.all` still said `confirmed`. Now only a resolved source cancel confirms; a rejected one is `unconfirmed` at once, a missing one at the cleanup bound (`cleanupMs`, existing mechanism).
-- **Wrapper removed (review H01).** The effect-id peek is no longer a stream wrapper. `createStreamGuard(caps, onPart)` calls an optional observer for each admitted part before it reaches the SDK, and `effectIdReporter` (step-invoker) reports the first non-empty `response-metadata` id through `queueMicrotask`, as before. One reader, no second stream, no second middleware. Difference: a part the guard refuses is never reported.
+- **Wrapper removed (review H01).** The effect-id peek is no longer a stream wrapper. `createStreamGuard(caps, onPart)` calls an optional observer for each part before admission, and `effectIdReporter` (step-invoker) reports the first non-empty `response-metadata` id through `queueMicrotask`, as before. One reader, no second stream, no second middleware. A part the guard refuses is still reported, so refused content does not discard financial recovery evidence.
 - **Identity before refusal.** A late response's validated generation-id header is reported before its body is refused, and the guard reports `response-metadata` ids before admission, so a refused part does not discard financial recovery evidence.
 - **Late response after abort (review H03).** The strengthened test showed the late body was cancelled but had been read five times first, because the transport piped it at once. `transport.ts` now cancels the body and throws the abort reason when the signal is already aborted after `send` returns (after the id is reported).
 
@@ -107,7 +107,7 @@ Models source has no other writer. Overlap to refresh before the join: `change/s
 1. **`openProposalLane` retirement** (next bounded step): about twelve unit test callers in `proposal-lane.test.mjs`, `proposal-lane.test.ts:495`, `agent-turn.test.ts:586` and `agent-turn/fixtures.ts:1083` use it; the retry-once close and owner/observer behavior have no production counterpart; `durable/activities.ts` already uses `stepOperation`.
 2. **Owner decision:** production stall bounds for `firstChunkMs` and `chunkMs`, or none.
 3. **Owner decision:** keep or retire the untested lane checks `physical-cap`, `quantity-cap`, `policy-invalid` (redundant with custody).
-4. **Acceptance boundary:** focused independent review of this branch, owner join direction, then archive this packet at the join. Native Temporal, SQL and paid proofs stay NOT RUN and HELD.
+4. **Acceptance boundary:** focused independent review of this branch, owner join direction, then archive this packet at the join. Paid and live-provider proofs stay NOT RUN and HELD; the Temporal and SQL proof actually executed is the `recovery.integration.ts` row above, and the other native suites are individually listed as NOT RUN.
 
 ## Built-result review: REVISE (2026-12-09) and dispositions
 
@@ -123,3 +123,9 @@ Reviewed candidate `1fddac3a9` (source `56a6cf601`) against baseline `c26197511`
 **Limits, stated once.** Scripted source cancellation is proven (hand-written V4 stream with a timed, rejected or missing `cancel()`). Cancel delivery to the scripted transport's body is proven by polling, after the step returns. No real socket, `fetch` or undici body, live transport or provider was exercised. The financial effect of an unconfirmed cancel on the final charge was not verified.
 
 **Also:** `lint:deps` reports 46 errors, all unresolved modules of unbuilt packages in tools and apps, none in changed files. **NOT RUN:** `test:agent-durable`, `step-custody`, live-finality and the other Story Play integration suites, `knip`, the repository code-quality gate, full-repository qualification, any paid or live provider call.
+
+## Focused corrective confirmation: ACCEPT (2026-12-09)
+
+Independent confirmation of candidate `c604fb1b2c03c289d01fb67816e40eb8f4045285` (reviewed against integration HEAD `6cff81344`): H01, H02, H03 and the residual provider-identity finding are resolved at the reviewed boundary; no further general review is required. Accepted: retirement of `executeGeneration`, removal of the five policy fields, the single-reader stream simplification and the narrow execution-acceptance correction.
+
+**Limits that stand.** Model-source cancellation confirmation does not establish HTTP-body acknowledgement, remote provider termination or billing finality. The two typed-fixture failures are baseline. `lint:deps` FAILED (46 unresolved-module errors outside changed files) with no comparative baseline run. Suites listed NOT RUN stay NOT RUN. The entire Models retirement is not finished: `openProposalLane` and the active `stepOperation` complexity investigation are successor work.
