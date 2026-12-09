@@ -1,6 +1,6 @@
 # Content package preparation
 
-The `@offscreen/content-packages` workspace prepares authored world, rule and start bundles, and reads the reviewed starter release in `content/starter`. It does not publish roots, create stories or select a Library head. Product intent is in [product](../product/README.md); future domain design is not decided by this guide.
+The `@offscreen/content-packages` workspace reads the reviewed starter release in `content/starter`. It still contains the traditional world, rule and start importers described below; their retirement is approved and they are no product path. It does not publish roots, create stories or select a Library head. Product intent is in [product](../product/README.md); future domain design is not decided by this guide.
 
 The [package README](../../packages/domain/content-packages/README.md) holds the package's requirements and lists its entrypoints and consumers. Read the actual schemas under `src/world`, `src/rules`, `src/start` before authoring to them. `WORLD.md`, `RULES.md`, `START.md`, license declarations, engine pins and activation classes are validated by the relevant preparation path. Prepared document IDs are deterministic and UUID-shaped, not RFC 9562 version-5 UUIDs; no current store consumes them. Markdown cannot grant mechanics, access, clock or spend permission. Checked-in examples do not grant rights to third-party content.
 
