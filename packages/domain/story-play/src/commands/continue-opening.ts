@@ -16,7 +16,6 @@ import {
   requireAuthorityForMode,
   type StoryPlayAuthorityByTransport,
 } from '../execution/story-authority.js';
-import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
 import {
   currentPlayer,
@@ -24,7 +23,6 @@ import {
   readOpeningHold,
   slotTaken,
 } from './eligibility.js';
-import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import {
   isLiveAuthority,
   isLiveTransport,
@@ -174,10 +172,10 @@ export async function admitOpeningInTransaction(
   }
   const { actorUserId: actorId, storyId, attemptId: beginAttemptId } = launch;
   const storyMode = await readStoryExecutionMode(tx, storyId);
-  if (!storyMode.ok) {
+  if (storyMode === undefined) {
     return { status: 'refused', code: 'not_available' };
   }
-  const authority = requireAuthorityForMode(deps.authority, storyMode.mode);
+  const authority = requireAuthorityForMode(deps.authority, storyMode);
 
   const payer = await lockActorAndPayer(tx, fin, actorId);
   if (!(await lockStoryRoot(tx, storyId))) {

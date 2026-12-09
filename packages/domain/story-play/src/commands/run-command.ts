@@ -165,10 +165,10 @@ export async function acceptStoryCommand(
         return refuse('not_available');
       }
       const storyMode = await readStoryExecutionMode(tx, storyId);
-      if (!storyMode.ok) {
+      if (storyMode === undefined) {
         return refuse('not_available');
       }
-      const authority = requireAuthorityForMode(deps.authority, storyMode.mode);
+      const authority = requireAuthorityForMode(deps.authority, storyMode);
       const plan = await command.plan(tx, authority);
       await requireLiveQuote(tx, deps.keys, quoteToken, {
         actorId: userId,

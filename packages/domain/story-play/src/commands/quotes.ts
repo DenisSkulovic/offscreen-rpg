@@ -460,14 +460,14 @@ export async function quoteCommand(
       return { status: 'refused', code: 'retry_not_eligible' };
     }
     const storyMode = await readStoryExecutionMode(tx, storyId);
-    if (!storyMode.ok) {
+    if (storyMode === undefined) {
       return { status: 'refused', code: 'not_available' };
     }
     const commandPolicy = requireAuthorityForMode(
       deps.authority,
-      storyMode.mode,
+      storyMode,
     ).policy;
-    if (commandPolicy.initialization.transport !== storyMode.mode) {
+    if (commandPolicy.initialization.transport !== storyMode) {
       return { status: 'refused', code: 'not_available' };
     }
     return {

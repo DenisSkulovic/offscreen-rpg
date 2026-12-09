@@ -532,6 +532,7 @@ export async function createHarness(): Promise<Harness> {
             kind: 'custom',
             premise: 'A bell under the tide.',
             profilePin: who.pin,
+            executionMode: 'scripted',
             ...selection,
           } as LaunchSelection,
           over,
@@ -542,6 +543,7 @@ export async function createHarness(): Promise<Harness> {
           {
             kind: 'prepared',
             experiencePin,
+            executionMode: 'scripted',
             supportedCustomization: { profilePin: who.pin },
           },
           over,

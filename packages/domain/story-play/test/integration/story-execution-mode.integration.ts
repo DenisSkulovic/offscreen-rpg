@@ -125,7 +125,10 @@ test('dual runtime quotes default to live and honor an explicit scripted request
 test('a scripted launch pins execution mode for later reads', async () => {
   const who = await scriptedHarness.player();
   const authority = dualAuthority(who.accountId);
-  const launchDeps = scriptedHarness.deps({ authority, storyRuntime: dualRuntime });
+  const launchDeps = scriptedHarness.deps({
+    authority,
+    storyRuntime: dualRuntime,
+  });
   const q = await quoteLaunch(
     scriptedHarness.db,
     {
@@ -138,26 +141,18 @@ test('a scripted launch pins execution mode for later reads', async () => {
     customSelection(who, 'scripted'),
   );
   assert.equal(q.status, 'quoted');
-  const launch = await launchStory(
-    scriptedHarness.db,
-    launchDeps,
-    who.actor,
-    {
-      launchId: q.launchId,
-      selection: q.effectiveSelection,
-      quoteToken: q.quoteToken,
-      openingPolicy: 'continue',
-    },
-  );
+  const launch = await launchStory(scriptedHarness.db, launchDeps, who.actor, {
+    launchId: q.launchId,
+    selection: q.effectiveSelection,
+    quoteToken: q.quoteToken,
+    openingPolicy: 'continue',
+  });
   assert.equal(launch.status, 'admitted', JSON.stringify(launch));
   await scriptedHarness.db.transaction(async (tx) => {
-    assert.deepEqual(await readStoryExecutionMode(tx, launch.storyId), {
-      ok: true,
-      mode: 'scripted',
-    });
+    assert.equal(await readStoryExecutionMode(tx, launch.storyId), 'scripted');
   });
   const [row] = await scriptedHarness.rows<{ execution_mode: string }>(
-    `select execution_mode::text as execution_mode from story_play_admission
+    `select execution_mode from story_play_admission
      where story_id = $1 and base_sequence = 0`,
     [launch.storyId],
   );
@@ -167,7 +162,10 @@ test('a scripted launch pins execution mode for later reads', async () => {
 test('command quotes follow the persisted story mode on dual runtime', async () => {
   const who = await scriptedHarness.player();
   const authority = dualAuthority(who.accountId);
-  const launchDeps = scriptedHarness.deps({ authority, storyRuntime: dualRuntime });
+  const launchDeps = scriptedHarness.deps({
+    authority,
+    storyRuntime: dualRuntime,
+  });
   const q = await quoteLaunch(
     scriptedHarness.db,
     {
@@ -180,17 +178,12 @@ test('command quotes follow the persisted story mode on dual runtime', async () 
     customSelection(who, 'scripted'),
   );
   assert.equal(q.status, 'quoted', JSON.stringify(q));
-  const launch = await launchStory(
-    scriptedHarness.db,
-    launchDeps,
-    who.actor,
-    {
-      launchId: q.launchId,
-      selection: q.effectiveSelection,
-      quoteToken: q.quoteToken,
-      openingPolicy: 'continue',
-    },
-  );
+  const launch = await launchStory(scriptedHarness.db, launchDeps, who.actor, {
+    launchId: q.launchId,
+    selection: q.effectiveSelection,
+    quoteToken: q.quoteToken,
+    openingPolicy: 'continue',
+  });
   assert.equal(launch.status, 'admitted', JSON.stringify(launch));
 
   const quoted = await quoteCommand(

@@ -110,14 +110,14 @@ export async function bindAttempt(
         );
       }
       const storyMode = await readStoryExecutionMode(tx, attempt.story_id);
-      if (!storyMode.ok) {
+      if (storyMode === undefined) {
         return refused('manifest_mismatch');
       }
       const operation = await readOperationIdentity(tx, operationId);
-      if (!operation || operation.transport !== storyMode.mode) {
+      if (!operation || operation.transport !== storyMode) {
         return refused('manifest_mismatch');
       }
-      const authority = requireAuthorityForMode(deps.authority, storyMode.mode);
+      const authority = requireAuthorityForMode(deps.authority, storyMode);
       const purposePolicy = authority.policy[purpose];
       if (
         !routeIdentityMatchesPolicy(operation, purposePolicy) ||

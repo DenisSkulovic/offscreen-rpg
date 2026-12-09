@@ -1,193 +1,245 @@
-// Migration 0017 backfill for story_play_admission.execution_mode (disposable PostgreSQL only).
+// Migration 0017 backfill of story_play_admission.execution_mode, run against launches made
+// by the real code. Disposable PostgreSQL only (DB_TEST_ADMIN_URL); serial.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import {
-  cpSync,
-  mkdtempSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { Client } from 'pg';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { REAL_HISTORY } from '../fixtures/postgres.js';
+import { createHarness, type Harness } from './launch-admission.harness.js';
 import {
-  MIGRATOR,
-  REAL_HISTORY,
-  provision,
-  type StoryPlayFixture,
-} from '../fixtures/postgres.js';
+  createLiveActivateHarness,
+  type LiveActivateHarness,
+} from './live-activate.harness.js';
 
-function historyThrough(lastTag: string): string {
-  const dir = mkdtempSync(join(tmpdir(), 'sp-exec-mode-mig-'));
-  mkdirSync(join(dir, 'meta'));
-  const journal = JSON.parse(
-    readFileSync(join(REAL_HISTORY, 'meta/_journal.json'), 'utf8'),
-  ) as { entries: Array<{ tag: string }> };
-  const lastIdx = journal.entries.findIndex((entry) => entry.tag === lastTag);
-  assert.ok(lastIdx >= 0, `missing migration tag ${lastTag}`);
-  const entries = journal.entries.slice(0, lastIdx + 1);
-  for (const entry of entries) {
-    cpSync(
-      join(REAL_HISTORY, `${entry.tag}.sql`),
-      join(dir, `${entry.tag}.sql`),
+const MIGRATION = readFileSync(
+  join(REAL_HISTORY, '0017_vengeful_next_avengers.sql'),
+  'utf8',
+).split('--> statement-breakpoint');
+
+// The fixture owns the cluster-wide game_* roles, so the two harnesses run one after the other.
+let scripted: Harness;
+let live: LiveActivateHarness;
+
+const OPEN = { openingPolicy: 'continue' } as const;
+
+/** Runs migration 0017 again on the current schema: drop the column, then every statement. */
+async function runBackfill(c: Client): Promise<Record<string, string>> {
+  await c.query('alter table story_play_admission drop column execution_mode');
+  for (const statement of MIGRATION) {
+    await c.query(statement);
+  }
+  const { rows } = await c.query(
+    `select story_id, execution_mode from story_play_admission where base_sequence = 0`,
+  );
+  return Object.fromEntries(rows.map((r) => [r.story_id, r.execution_mode]));
+}
+
+/** Applies `prepare`, runs the backfill, and rolls everything back. */
+async function backfillRolledBack(
+  h: { fx: { migratorUrl: string } },
+  prepare: (c: Client) => Promise<unknown>,
+): Promise<Record<string, string>> {
+  const c = new Client({ connectionString: h.fx.migratorUrl });
+  await c.connect();
+  try {
+    await c.query('begin');
+    await prepare(c);
+    return await runBackfill(c);
+  } finally {
+    await c.query('rollback').catch(() => undefined);
+    await c.end();
+  }
+}
+
+/** Makes the root look like one admitted before the mode existed: no mode in its intent. */
+const dropIntentMode = (storyId: string) => (c: Client) =>
+  c.query(
+    `update story_play_admission set intent = (intent::jsonb #- '{selection,executionMode}')::text
+     where story_id = $1 and base_sequence = 0`,
+    [storyId],
+  );
+
+const setIntentMode = (storyId: string, json: string) => (c: Client) =>
+  c.query(
+    `update story_play_admission
+     set intent = jsonb_set(intent::jsonb, '{selection,executionMode}', $2::jsonb)::text
+     where story_id = $1 and base_sequence = 0`,
+    [storyId, json],
+  );
+
+async function scriptedStory() {
+  const who = await scripted.player();
+  const quoted = await scripted.quote(who);
+  const result = await scripted.launch(who, quoted, {}, OPEN);
+  assert.equal(result.status, 'admitted', JSON.stringify(result));
+  return {
+    who,
+    quoted,
+    result,
+    storyId: (result as { storyId: string }).storyId,
+  };
+}
+
+async function liveStory() {
+  const who = await live.player('1000000');
+  const quoted = await live.quote(who);
+  const deps = live.missionLiveDeps(who, quoted);
+  const result = await live.launch(who, quoted, deps, OPEN);
+  assert.equal(result.status, 'admitted', JSON.stringify(result));
+  return { storyId: (result as { storyId: string }).storyId };
+}
+
+describe('scripted deployment', () => {
+  before(async () => {
+    scripted = await createHarness();
+  });
+  after(async () => {
+    await scripted?.close();
+  });
+
+  test('a historical scripted launch backfills from its funded lane; its receipt still replays', async () => {
+    const { who, quoted, result, storyId } = await scriptedStory();
+    const receipts = `select * from story_play_command where story_id = $1`;
+    const before = await scripted.rows(receipts, [storyId]);
+    assert.equal(before.length, 1);
+
+    const c = new Client({ connectionString: scripted.fx.migratorUrl });
+    await c.connect();
+    try {
+      await dropIntentMode(storyId)(c);
+      assert.equal((await runBackfill(c))[storyId], 'scripted');
+    } finally {
+      await c.end();
+    }
+
+    assert.deepEqual(await scripted.rows(receipts, [storyId]), before);
+    const replay = await scripted.launch(who, quoted, {}, OPEN);
+    assert.equal(replay.status, 'replayed', JSON.stringify(replay));
+    assert.equal((replay as { storyId: string }).storyId, storyId);
+    assert.equal(result.status, 'admitted');
+  });
+
+  test('a prepared root without funded history backfills to scripted', async () => {
+    const who = await scripted.player();
+    const quoted = await scripted.quotePrepared(who);
+    const launched = await scripted.launch(who, quoted, {}, OPEN);
+    assert.equal(launched.status, 'admitted', JSON.stringify(launched));
+    const storyId = (launched as { storyId: string }).storyId;
+    const [row] = await scripted.rows<{ execution_mode: string }>(
+      `select execution_mode from story_play_admission where story_id = $1 and base_sequence = 0`,
+      [storyId],
     );
-  }
-  journal.entries = entries;
-  writeFileSync(
-    join(dir, 'meta/_journal.json'),
-    JSON.stringify(journal, null, 2),
-  );
-  return dir;
-}
-
-const PRE_0017 = historyThrough('0016_safe_maginty');
-
-async function insertPreparedRoot(
-  admin: Client,
-  options: {
-    readonly intent: string;
-    readonly purpose?: 'prepared-opening' | 'initialization';
-  },
-): Promise<string> {
-  const storyId = randomUUID();
-  const admissionId = randomUUID();
-  const collectionId = randomUUID();
-  const memberId = randomUUID();
-  const profileId = randomUUID();
-  await admin.query(
-    `insert into document_collection (id, title, owner_user_id, managed_scope_kind)
-     values ($1, 'Managed', 'alice', 'story_managed')`,
-    [collectionId],
-  );
-  await admin.query(
-    `insert into story (id, title, lifecycle, managed_collection_id, current_configuration_revision)
-     values ($1, 'Historical', 'active', $2, 1)`,
-    [storyId, collectionId],
-  );
-  await admin.query(
-    `insert into story_configuration (
-       story_id, revision, profile_id, profile_revision_id, direction
-     ) values ($1, 1, $2, $3, '"Begin."')`,
-    [storyId, profileId, randomUUID()],
-  );
-  await admin.query(
-    `insert into story_play_admission (
-       id, story_id, purpose, base_sequence, member_id, configuration_revision, intent
-     ) values ($1, $2, $3, 0, $4, 1, $5)`,
-    [
-      admissionId,
-      storyId,
-      options.purpose ?? 'prepared-opening',
-      memberId,
-      options.intent,
-    ],
-  );
-  return storyId;
-}
-
-test('0017 backfills prepared roots without funded history to scripted', async (t) => {
-  const fx: StoryPlayFixture = await provision(PRE_0017);
-  t.after(() => fx.cleanup());
-  const admin = new Client({ connectionString: fx.migratorUrl });
-  await admin.connect();
-  t.after(() => admin.end().catch(() => undefined));
-  const storyId = await insertPreparedRoot(admin, {
-    intent: JSON.stringify({ v: 1, kind: 'fixture' }),
+    assert.equal(row?.execution_mode, 'scripted');
+    assert.equal(
+      (await backfillRolledBack(scripted, dropIntentMode(storyId)))[storyId],
+      'scripted',
+    );
   });
-  const database = new URL(fx.migratorUrl).pathname.slice(1);
-  await applyMigrations(
-    {
-      connectionString: fx.migratorUrl,
-      expectedDatabase: database,
-      expectedRole: MIGRATOR,
-    },
-    REAL_HISTORY,
-  );
-  const row = (
-    await admin.query(
-      `select execution_mode::text from story_play_admission
-       where story_id = $1 and base_sequence = 0`,
-      [storyId],
-    )
-  ).rows[0];
-  assert.equal(row.execution_mode, 'scripted');
-});
 
-test('0017 refuses contradictory funded lane transports', async (t) => {
-  const fx: StoryPlayFixture = await provision(PRE_0017);
-  t.after(() => fx.cleanup());
-  const admin = new Client({ connectionString: fx.migratorUrl });
-  await admin.connect();
-  t.after(() => admin.end().catch(() => undefined));
-  const storyId = await insertPreparedRoot(admin, {
-    purpose: 'initialization',
-    intent: JSON.stringify({
-      v: 1,
-      kind: 'launch',
-      selection: { executionMode: 'live' },
-    }),
+  test('an explicit mode that is not live or scripted, including null, refuses the migration', async () => {
+    const { storyId } = await scriptedStory();
+    for (const json of ['"bogus"', 'null', '7']) {
+      await assert.rejects(
+        backfillRolledBack(scripted, setIntentMode(storyId, json)),
+        /malformed explicit mode/,
+        json,
+      );
+    }
   });
-  const laneScripted = randomUUID();
-  const laneLive = randomUUID();
-  const opScripted = randomUUID();
-  const opLive = randomUUID();
-  const attemptScripted = randomUUID();
-  const attemptLive = randomUUID();
-  const admissionId = (
-    await admin.query(
-      `select id from story_play_admission where story_id = $1 and base_sequence = 0`,
-      [storyId],
-    )
-  ).rows[0].id;
-  await admin.query(
-    `insert into usage_lane (id, issuer, billing_namespace, mode, transport, revision, route_approvals, changed_at)
-     values
-       ($1, 'i1', 'n1', 'synthetic_only', 'scripted', 1, '[]'::jsonb, now()),
-       ($2, 'i2', 'n2', 'live_enabled', 'live', 1, '[]'::jsonb, now())`,
-    [laneScripted, laneLive],
-  );
-  await admin.query(
-    `insert into usage_operation (
-       id, lane_id, actor_id, route_id, route_version, price_digest, task_id, task_namespace,
-       status, opened_at, expires_at, revision
-     ) values
-       ($1, $3, 'alice', 'r', '1', repeat('a', 64), $5, 'story-play', 'open', now(), now() + interval '1 hour', 1),
-       ($2, $4, 'alice', 'r', '1', repeat('b', 64), $6, 'story-play', 'open', now(), now() + interval '1 hour', 1)`,
-    [
-      opScripted,
-      opLive,
-      laneScripted,
-      laneLive,
-      randomUUID(),
-      randomUUID(),
-    ],
-  );
-  await admin.query(
-    `insert into story_play_attempt (id, admission_id, ordinal, status, usage_operation_id)
-     values ($1, $3, 1, 'running', $4), ($2, $3, 2, 'running', $5)`,
-    [attemptScripted, attemptLive, admissionId, opScripted, opLive],
-  );
-  const database = new URL(fx.migratorUrl).pathname.slice(1);
-  await assert.rejects(
-    () =>
-      applyMigrations(
-        {
-          connectionString: fx.migratorUrl,
-          expectedDatabase: database,
-          expectedRole: MIGRATOR,
-        },
-        REAL_HISTORY,
+
+  test('an intent that is not JSON refuses the migration', async () => {
+    const { storyId } = await scriptedStory();
+    await assert.rejects(
+      backfillRolledBack(scripted, (c) =>
+        c.query(
+          `update story_play_admission set intent = 'not json' where story_id = $1 and base_sequence = 0`,
+          [storyId],
+        ),
       ),
-    /contradictory funded transports/,
-  );
+      /invalid input syntax for type json/,
+    );
+  });
+
+  test('an explicit mode that contradicts funded history refuses the migration', async () => {
+    const { storyId } = await scriptedStory();
+    await assert.rejects(
+      backfillRolledBack(scripted, setIntentMode(storyId, '"live"')),
+      /contradicts funded evidence/,
+    );
+  });
+
+  test('a root with no mode and no funded history refuses the migration', async () => {
+    const { storyId } = await scriptedStory();
+    await assert.rejects(
+      backfillRolledBack(scripted, async (c) => {
+        await dropIntentMode(storyId)(c);
+        await c.query(
+          `update story_play_attempt set usage_operation_id = null
+         where admission_id in (select id from story_play_admission where story_id = $1)`,
+          [storyId],
+        );
+      }),
+      /ambiguous root/,
+    );
+  });
+
+  test('funded history on two transports refuses the migration', async () => {
+    const { storyId } = await scriptedStory();
+    await assert.rejects(
+      backfillRolledBack(scripted, async (c) => {
+        // A second attempt funded through copies of the lane and operation on the other transport.
+        await c.query(
+          `insert into usage_lane
+         select (jsonb_populate_record(null::usage_lane, to_jsonb(l) || jsonb_build_object(
+           'id', gen_random_uuid(), 'issuer', 'issuer-copy', 'billing_namespace', 'namespace-copy',
+           'transport', 'live', 'mode', 'live_enabled'))).*
+         from usage_lane l where transport = 'scripted' limit 1`,
+        );
+        await c.query(
+          `insert into usage_operation
+         select (jsonb_populate_record(null::usage_operation, to_jsonb(o) || jsonb_build_object(
+           'id', gen_random_uuid(), 'task_id', gen_random_uuid(),
+           'lane_id', (select id from usage_lane where transport = 'live')))).*
+         from usage_operation o
+         where id = (select usage_operation_id from story_play_attempt
+                     where admission_id in (select id from story_play_admission where story_id = $1) limit 1)`,
+          [storyId],
+        );
+        await c.query(
+          `insert into story_play_attempt
+         select (jsonb_populate_record(null::story_play_attempt, to_jsonb(a) || jsonb_build_object(
+           'id', gen_random_uuid(), 'ordinal', 2, 'status', 'failed_known',
+           'usage_operation_id', (select o.id from usage_operation o
+                                  join usage_lane l on l.id = o.lane_id where l.transport = 'live')))).*
+         from story_play_attempt a
+         where admission_id in (select id from story_play_admission where story_id = $1) limit 1`,
+          [storyId],
+        );
+      }),
+      /contradictory funded transports/,
+    );
+  });
 });
 
-after(async () => {
-  for (const dir of [PRE_0017]) {
-    rmSync(dir, { recursive: true, force: true });
-  }
+describe('live deployment', () => {
+  before(async () => {
+    live = await createLiveActivateHarness();
+  });
+  after(async () => {
+    await live?.close();
+  });
+
+  test('a new live launch persists its mode, and a historical one backfills live', async () => {
+    const { storyId } = await liveStory();
+    const [row] = await live.rows<{ execution_mode: string }>(
+      `select execution_mode from story_play_admission where story_id = $1 and base_sequence = 0`,
+      [storyId],
+    );
+    assert.equal(row?.execution_mode, 'live');
+    assert.equal(
+      (await backfillRolledBack(live, dropIntentMode(storyId)))[storyId],
+      'live',
+    );
+  });
 });

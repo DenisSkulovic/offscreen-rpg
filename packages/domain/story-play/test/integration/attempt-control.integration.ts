@@ -29,6 +29,7 @@ import {
   openingProposal,
   sealInvocation,
 } from '../fixtures/seal.js';
+import { withMigrator } from '../fixtures/rows.js';
 import {
   createHarness,
   POLICY,
@@ -67,7 +68,11 @@ async function bind(attemptId: string, run = newRun(attemptId)) {
     h.db,
     {
       authority: {
-        scripted: { policy: POLICY, funding: undefined, liveAuthority: undefined },
+        scripted: {
+          policy: POLICY,
+          funding: undefined,
+          liveAuthority: undefined,
+        },
       },
     },
     { attemptId, run },
@@ -329,4 +334,38 @@ test('reconciler selections: pending after 30 s, held, erasure pending', async (
     createHash('sha256').update(text).digest('hex'),
   );
   assert.ok((await selected(erasurePendingQuery())).includes(l.attemptId));
+});
+
+test('an attempt funded on another transport than its story mode is refused at bind', async () => {
+  const { storyId, attemptId } = await launched();
+  const setMode = (mode: string) =>
+    withMigrator(h.fx, (c) =>
+      c.query(
+        `update story_play_admission set execution_mode = $2 where story_id = $1 and base_sequence = 0`,
+        [storyId, mode],
+      ),
+    );
+  await setMode('live');
+  try {
+    const result = await bindAttempt(
+      h.db,
+      {
+        authority: {
+          scripted: {
+            policy: POLICY,
+            funding: undefined,
+            liveAuthority: undefined,
+          },
+        },
+      },
+      { attemptId, run: newRun(attemptId) },
+    );
+    assert.ok(result.status === 'committed', JSON.stringify(result));
+    assert.deepEqual(result.value, {
+      kind: 'refused',
+      reason: 'manifest_mismatch',
+    });
+  } finally {
+    await setMode('scripted');
+  }
 });

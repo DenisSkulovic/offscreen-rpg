@@ -169,9 +169,9 @@ test('the Bell opening publishes into a prepared-origin story with no attempt or
   const admissionId = randomUUID();
   await admin.query(
     `insert into story_play_admission
-       (id, story_id, purpose, base_sequence, base_kind, chosen_option_ordinal, member_id, configuration_revision, intent)
+       (id, story_id, purpose, base_sequence, base_kind, chosen_option_ordinal, member_id, configuration_revision, intent, execution_mode)
      select $1, $2, 'prepared-opening', 0, null, null,
-            (select id from story_member where story_id = $2), 1, intent
+            (select id from story_member where story_id = $2), 1, intent, 'scripted'
        from story_play_admission where id = $3`,
     [admissionId, created.storyId, template.admissionId],
   );

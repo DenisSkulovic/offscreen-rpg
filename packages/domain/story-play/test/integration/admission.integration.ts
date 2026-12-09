@@ -38,7 +38,6 @@ import {
   createHarness,
   holding,
   KEYS,
-  POLICY,
   SCRIPTED_DEV_AUTHORITY,
   SCRIPTED_DEV_RUNTIME,
   launchedRef,
@@ -525,8 +524,8 @@ test('CHECK refusals by raw insert: each purpose takes only its own base, policy
     chosen?: number | null;
   }) =>
     admin.query(
-      `insert into story_play_admission (id, story_id, purpose, base_sequence, base_kind, opening_policy, opening_block, chosen_option_ordinal, member_id, configuration_revision, intent)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, 'x')`,
+      `insert into story_play_admission (id, story_id, purpose, base_sequence, base_kind, opening_policy, opening_block, chosen_option_ordinal, member_id, configuration_revision, intent, execution_mode)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, 'x', $10)`,
       [
         randomUUID(),
         l.storyId,
@@ -537,6 +536,7 @@ test('CHECK refusals by raw insert: each purpose takes only its own base, policy
         v.block ?? null,
         v.chosen ?? null,
         member.id,
+        v.base === 0 ? 'scripted' : null,
       ],
     );
   const prepared = { purpose: 'prepared-opening', base: 0, baseKind: null };
