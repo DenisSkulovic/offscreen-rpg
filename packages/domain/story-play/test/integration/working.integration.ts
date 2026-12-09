@@ -20,7 +20,10 @@ import {
 import { EffectHeldError } from '../../src/workspace/receipts.js';
 import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
 import { listChanges } from '../../src/workspace/changes.js';
-import { CaptureRefusal, captureSelected } from '../../src/workspace/capture.js';
+import {
+  CaptureRefusal,
+  captureSelected,
+} from '../../src/workspace/capture.js';
 import { DiscardRefusal } from '../../src/workspace/discard.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
@@ -686,9 +689,8 @@ test('every provider error maps to its class; no host or absolute path appears',
   await assert.rejects(m().readdir('nowhere'), DirectoryNotFoundError);
   await assert.rejects(m().readdir('dir/file.md'), NotDirectoryError);
   // stat's missing-file error is the ESM class Mastra's read-before-write check recognizes.
-  const { FileNotFoundError: MastraFileNotFoundError } = await import(
-    '@mastra/core/workspace'
-  );
+  const { FileNotFoundError: MastraFileNotFoundError } =
+    await import('@mastra/core/workspace');
   await assert.rejects(m().stat('nothing.md'), MastraFileNotFoundError);
   for (const bad of ['../escape.md', 'a/../b.md', 'a\\b.md', 'a//b.md', '']) {
     await assert.rejects(m().writeFile(bad, 'x'), InvalidWorkingPathError, bad);
@@ -721,8 +723,9 @@ test('every provider error maps to its class; no host or absolute path appears',
     () => m().writeFile('../x', 'x'),
     () => m().deleteFile('nothing.md'),
     () => m().readdir('nowhere'),
-  ])
+  ]) {
     await op().catch((e: Error) => seen.push(e.message));
+  }
   seen.push(JSON.stringify(await m().stat('dir/file.md')));
   seen.push(JSON.stringify(await m().readdir('/', { recursive: true })));
   for (const text of seen) {

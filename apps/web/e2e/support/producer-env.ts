@@ -45,7 +45,9 @@ export function baseEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const name of ['PATH', 'HOME', 'LANG', 'TMPDIR']) {
     const value = process.env[name];
-    if (value) env[name] = value;
+    if (value) {
+      env[name] = value;
+    }
   }
   return {
     ...env,
@@ -107,8 +109,11 @@ export function serviceEnvs(input: EnvInput) {
   const merged = (env: Record<string, string>): Record<string, string> => {
     const result = { ...env };
     for (const [name, value] of Object.entries(input.overrides ?? {})) {
-      if (value === undefined) delete result[name];
-      else result[name] = value;
+      if (value === undefined) {
+        delete result[name];
+      } else {
+        result[name] = value;
+      }
     }
     return result;
   };

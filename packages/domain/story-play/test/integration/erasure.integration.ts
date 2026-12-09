@@ -120,7 +120,9 @@ function holdShared(
     const { rows: r } = await tx.execute<{ pid: number }>(
       sql`select pg_backend_pid() as pid`,
     );
-    if (during) await during(tx);
+    if (during) {
+      await during(tx);
+    }
     acquire(Number(r[0]!.pid));
     await gate;
   });
@@ -204,8 +206,9 @@ test('an erasure waits for an in-flight shared holder; shared holders do not blo
 test('erasures of one story serialize: at most one holds the exclusive scope lock at any time', async () => {
   const { storyId } = await seedStory(fx);
   const digests: string[] = [];
-  for (let i = 0; i < 4; i += 1)
+  for (let i = 0; i < 4; i += 1) {
     digests.push(await put(storyId, prose(80, 20 + i), 'authoritative'));
+  }
   const holder = holdShared(storyId);
   await holder.acquired;
   const erasures = digests.map((d) => eraseContent(fx.runtime, storyId, d));
@@ -228,7 +231,9 @@ test('erasures of one story serialize: at most one holds the exclusive scope loc
   stop = true;
   await sampler;
   assert.ok(maxExclusive <= 1);
-  for (const r of results) assert.equal(r.kind, 'erased');
+  for (const r of results) {
+    assert.equal(r.kind, 'erased');
+  }
   await assertI1(storyId, 'four serialized erasures');
 });
 
@@ -262,10 +267,15 @@ test('a read during an erasure sees the prior text or an honest gap, never a tor
             t,
             'a read returned a torn text',
           );
-          if (d === c.midD) seen.text += 1;
+          if (d === c.midD) {
+            seen.text += 1;
+          }
         } catch (e) {
-          if (e instanceof ContentErasedError && d === c.midD) seen.gap += 1;
-          else throw e; // CorruptContentError or anything else is a torn chain
+          if (e instanceof ContentErasedError && d === c.midD) {
+            seen.gap += 1;
+          } else {
+            throw e;
+          } // CorruptContentError or anything else is a torn chain
         }
       }
     }
@@ -275,12 +285,15 @@ test('a read during an erasure sees the prior text or an honest gap, never a tor
   const result = await bounded(erasure);
   assert.equal(result.kind, 'erased');
   // Let the readers observe the post-erasure state at least once, then stop them.
-  while (seen.gap === 0) await new Promise((r) => setImmediate(r));
+  while (seen.gap === 0) {
+    await new Promise((r) => setImmediate(r));
+  }
   stop = true;
   await bounded(Promise.all(readers));
   assert.ok(seen.gap > 0 && seen.text > 0, JSON.stringify(seen));
-  for (let i = 0; i < c.leafDs.length; i += 1)
+  for (let i = 0; i < c.leafDs.length; i += 1) {
     assert.equal(await read(storyId, c.leafDs[i]!), c.leafTexts[i]);
+  }
   await assert.rejects(read(storyId, c.midD), ContentErasedError);
   await assertI1(storyId, 'readers racing an erasure');
   console.log(
@@ -291,8 +304,9 @@ test('a read during an erasure sees the prior text or an honest gap, never a tor
 /** The SQLSTATE of a driver error, which drizzle wraps as `cause`. */
 const sqlState = (e: unknown): string | undefined => {
   for (let x = e as { code?: string; cause?: unknown } | undefined; x;) {
-    if (typeof x.code === 'string' && /^[0-9A-Z]{5}$/.test(x.code))
+    if (typeof x.code === 'string' && /^[0-9A-Z]{5}$/.test(x.code)) {
       return x.code;
+    }
     x = x.cause as typeof x;
   }
   return undefined;
@@ -361,8 +375,11 @@ test('an unordered race of a write, an erasure and a revocation never deadlocks'
       ]),
       20000,
     );
-    for (const r of results)
-      if (r.status === 'rejected') codes.push(sqlState(r.reason) ?? 'other');
+    for (const r of results) {
+      if (r.status === 'rejected') {
+        codes.push(sqlState(r.reason) ?? 'other');
+      }
+    }
     await assertI1(h.storyId, `unordered race ${i}`);
   }
   assert.ok(!codes.includes('40P01'), `deadlocks: ${codes.join(',')}`);
@@ -376,9 +393,12 @@ async function waitBlocked(count: number, timeoutMs = 20000): Promise<void> {
       `select count(*)::int as n from pg_stat_activity
        where datname = current_database() and wait_event_type = 'Lock'`,
     );
-    if (r[0].n >= count) return;
-    if (Date.now() > deadline)
+    if (r[0].n >= count) {
+      return;
+    }
+    if (Date.now() > deadline) {
       throw new Error(`timed out waiting for ${count} blocked backends`);
+    }
     await new Promise((r2) => setTimeout(r2, 10));
   }
 }
@@ -422,7 +442,9 @@ test('eraseContent runs in its own transaction: it cannot be awaited from a lock
 /** Everything the re-encode assertions need: row values before and after. */
 async function snapshot(storyId: string, digests: string[]) {
   const out = new Map<string, Awaited<ReturnType<typeof row>>>();
-  for (const d of digests) out.set(d, await row(storyId, d));
+  for (const d of digests) {
+    out.set(d, await row(storyId, d));
+  }
   return out;
 }
 
@@ -604,8 +626,9 @@ test('re-encode work is bounded and measured: ordinary documents with K dependen
     kind: 'erased',
     reencoded: CHAIN_POLICY.maxDependents,
   });
-  for (let i = 0; i < c.leafDs.length; i += 1)
+  for (let i = 0; i < c.leafDs.length; i += 1) {
     assert.equal(await read(storyId, c.leafDs[i]!), c.leafTexts[i]);
+  }
   await assertI1(storyId, 'ordinary K re-encodes');
 
   // 8 MiB: root <- mid <- dependents, all near the per-file cap.
@@ -642,8 +665,9 @@ test('re-encode work is bounded and measured: ordinary documents with K dependen
   const big = await eraseContent(fx.runtime, s2.storyId, midD);
   const bigMs = Number(process.hrtime.bigint() - t0) / 1e6;
   assert.deepEqual(big, { kind: 'erased', reencoded: dependents });
-  for (let i = 0; i < dependents; i += 1)
+  for (let i = 0; i < dependents; i += 1) {
     assert.equal(await read(s2.storyId, ds[i]!), texts[i]);
+  }
   await assertI1(s2.storyId, '8 MiB re-encode');
   console.log(
     `erasure re-encode: ordinary ${CHAIN_POLICY.maxDependents} dependents ${ordinaryMs.toFixed(0)} ms (${(ordinaryMs / CHAIN_POLICY.maxDependents).toFixed(1)} ms each); 8 MiB ${dependents} dependents ${bigMs.toFixed(0)} ms (${(bigMs / dependents).toFixed(0)} ms each; K=${CHAIN_POLICY.maxDependents} extrapolates to ~${((bigMs / dependents) * CHAIN_POLICY.maxDependents).toFixed(0)} ms)`,
@@ -673,18 +697,22 @@ test('two concurrent erasures of a base and its dependent finish without deadloc
       Promise.allSettled([e1, e2, holder.done]),
       20000,
     );
-    for (const r of results)
-      if (r.status === 'rejected')
+    for (const r of results) {
+      if (r.status === 'rejected') {
         assert.fail(
           `${first}+${second}: code ${(r.reason as { code?: string }).code} ${String(r.reason)}`,
         );
-    for (const r of results.slice(0, 2))
+      }
+    }
+    for (const r of results.slice(0, 2)) {
       assert.equal(
         (r as PromiseFulfilledResult<{ kind: string }>).value.kind,
         'erased',
       );
-    for (const name of [first, second])
+    }
+    for (const name of [first, second]) {
       assert.equal((await row(storyId, pick[name])).erased, true, name);
+    }
     // Whatever stayed live reads back exactly.
     const survivors: [string, string][] = [
       [c.rootD, c.root],
@@ -692,7 +720,9 @@ test('two concurrent erasures of a base and its dependent finish without deadloc
       ...c.leafDs.map((d, i) => [d, c.leafTexts[i]!] as [string, string]),
     ];
     for (const [d, t] of survivors) {
-      if ((await row(storyId, d)).erased) continue;
+      if ((await row(storyId, d)).erased) {
+        continue;
+      }
       assert.equal(await read(storyId, d), t, `${first}+${second}`);
     }
     await assertI1(storyId, `concurrent erase ${first}+${second}`);
@@ -720,7 +750,9 @@ test('a multi-row writer racing an erasure of one of its bases falls back to a f
       run: (tx: Tx, between?: () => Promise<void>) =>
         (async () => {
           await putContent(tx, storyId, p1, 'text/plain', 'authoritative');
-          if (between) await between();
+          if (between) {
+            await between();
+          }
           await putContent(tx, storyId, p2, 'text/plain', 'authoritative');
         })(),
     };
@@ -817,8 +849,11 @@ test('a multi-row writer racing an erasure of one of its bases falls back to a f
       ]),
       20000,
     );
-    for (const r of results)
-      if (r.status === 'rejected') assert.fail(String(r.reason));
+    for (const r of results) {
+      if (r.status === 'rejected') {
+        assert.fail(String(r.reason));
+      }
+    }
     assert.equal(await read(storyId, w.d1), w.t1);
     assert.equal(await read(storyId, w.d2), w.t2);
     await assertI1(storyId, `unordered writer/erasure race ${i}`);
@@ -876,7 +911,9 @@ test('an erasure across several attempts locks attempts in id order, then workin
       return true;
     } catch (e) {
       await c.query('rollback').catch(() => undefined);
-      if ((e as { code?: string }).code === '55P03') return false;
+      if ((e as { code?: string }).code === '55P03') {
+        return false;
+      }
       throw e;
     } finally {
       await c.end();
@@ -925,12 +962,13 @@ test('an erasure across several attempts locks attempts in id order, then workin
   const erasure2 = eraseContent(fx.runtime, launched.storyId, digest2);
   erasure2.catch(() => undefined);
   await waitForBlockedOn(lastSet);
-  for (const a of sorted)
+  for (const a of sorted) {
     assert.equal(
       await tryLock('story_play_attempt', a),
       false,
       `attempt ${a} held before any working set wait`,
     );
+  }
   await holder.query('rollback');
   await holder.end();
   assert.equal((await bounded(erasure2)).kind, 'erased');
@@ -950,9 +988,12 @@ async function waitForBlockedOn(
        where not l.granted and l.locktype in ('transactionid', 'tuple')
          and a.datname = current_database()`,
     );
-    if (r[0].n >= 1) return;
-    if (Date.now() > deadline)
+    if (r[0].n >= 1) {
+      return;
+    }
+    if (Date.now() > deadline) {
       throw new Error('timed out waiting for a row-lock wait');
+    }
     await new Promise((r2) => setTimeout(r2, 10));
   }
 }

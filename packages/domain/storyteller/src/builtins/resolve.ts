@@ -1,9 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
-import {
-  storytellerBuiltinRelease,
-  storytellerProfile,
-} from '../db/tables.js';
+import { storytellerBuiltinRelease, storytellerProfile } from '../db/tables.js';
 
 export interface BuiltinReleasePin {
   profileId: string;
@@ -32,6 +29,8 @@ export async function resolveBuiltinRelease(
         eq(storytellerBuiltinRelease.sourceSequence, input.sourceSequence),
       ),
     );
-  if (!row || row.manifestDigest !== input.digest) return undefined;
+  if (!row || row.manifestDigest !== input.digest) {
+    return undefined;
+  }
   return { profileId: row.profileId, revisionId: row.revisionId };
 }

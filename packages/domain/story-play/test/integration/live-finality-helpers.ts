@@ -5,7 +5,11 @@ import {
   createTransport,
   type OpenRouterGenerationReceipt,
 } from '@offscreen/models/execution';
-import { bindRun, financeTransaction, type RunRef } from '@offscreen/usage/composition';
+import {
+  bindRun,
+  financeTransaction,
+  type RunRef,
+} from '@offscreen/usage/composition';
 import type { QualifiedSupplierCharge } from '@offscreen/usage/reconcile-held-generation';
 import { z } from 'zod';
 import {
@@ -27,7 +31,9 @@ export const COST = '0.00046365';
 
 export const generationId = () => `gen-${randomUUID()}`;
 
-export const qualifiedSupplier = (generationId: string): QualifiedSupplierCharge => ({
+export const qualifiedSupplier = (
+  generationId: string,
+): QualifiedSupplierCharge => ({
   generationId,
   amountLexeme: COST,
   inputTokens: 3031,
@@ -56,7 +62,9 @@ export const toolResponse = (
     `data: ${JSON.stringify({
       id: generationId,
       object: 'chat.completion.chunk',
-      choices: [{ index: 0, delta: { role: 'assistant' }, finish_reason: null }],
+      choices: [
+        { index: 0, delta: { role: 'assistant' }, finish_reason: null },
+      ],
     })}\n\n`,
     `data: ${JSON.stringify({
       id: generationId,
@@ -278,5 +286,8 @@ export function assertLiveLaneAuthority(
   assert.equal(lane.deps.policy.initialization.transport, 'live');
   assert.ok(lane.deps.liveAuthority);
   assert.ok(lane.deps.funding);
-  assert.equal(lane.deps.policy.initialization.capMicrousd, LIVE_POLICY.initialization.capMicrousd);
+  assert.equal(
+    lane.deps.policy.initialization.capMicrousd,
+    LIVE_POLICY.initialization.capMicrousd,
+  );
 }

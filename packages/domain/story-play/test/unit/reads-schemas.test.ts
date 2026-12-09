@@ -32,9 +32,10 @@ test('every DTO rejects a field outside the FSX list, at every level', () => {
   for (const nested of [
     { paragraphs: [{ id: 'p', text: 't', extra: 1 }] },
     { offeredIntentions: [{ ordinal: 0, label: 'Go', intent: 'private' }] },
-  ])
+  ]) {
     assert.equal(
       publicationSchema.safeParse({ ...publication, ...nested }).success,
       false,
     );
+  }
 });

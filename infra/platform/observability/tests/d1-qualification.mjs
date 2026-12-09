@@ -2186,9 +2186,16 @@ const COMPLETION_FIELDS = {
     'doubleValue',
   ),
 };
+/** Optional: a capture sends no other request that has a listed route, and both are GETs. */
+const HEALTH_ROUTE = typed(
+  (v) => v === '/healthz/live' || v === '/healthz/ready',
+  'stringValue',
+);
+
 const LOG_BODIES = {
   'request completed': COMPLETION_FIELDS,
   'request failed': COMPLETION_FIELDS,
+  'request aborted': COMPLETION_FIELDS,
   // The producer omits requestId when the request never got one; a capture request always has one.
   'request exception': {
     requestId: typed(isUuid, 'stringValue'),
@@ -2250,6 +2257,10 @@ function checkScope(scope, name, version) {
 }
 
 function checkLogRecord({ scope, record, body }) {
+  // An API record made inside a request carries both of its IDs; any other carries neither.
+  const traced =
+    /^[0-9a-f]{32}$/.test(record.traceId) &&
+    /^[0-9a-f]{16}$/.test(record.spanId);
   checkScope(scope, '@opentelemetry/instrumentation-pino', '0.69.0');
   need(
     onlyKeys(record, [
@@ -2265,10 +2276,10 @@ function checkLogRecord({ scope, record, body }) {
       'spanId',
       'eventName',
     ]) &&
-      !record.traceId &&
-      !record.spanId &&
+      (traced
+        ? (record.flags ?? 0) <= 1
+        : !record.traceId && !record.spanId && !record.flags) &&
       !record.eventName &&
-      !record.flags &&
       !record.droppedAttributesCount,
     'capture-log-record',
   );
@@ -2286,12 +2297,59 @@ function checkLogRecord({ scope, record, body }) {
     {
       service: typed((v) => v === 'game-api', 'stringValue'),
       ...LOG_BODIES[body],
+      ...(LOG_BODIES[body] === COMPLETION_FIELDS &&
+        record.attributes?.some((a) => a.key === 'route') && {
+          route: HEALTH_ROUTE,
+        }),
     },
     'capture-log-field',
   );
 }
 
-function checkMetric({ scope, metric, kind, name }) {
+/** The API's own request duration, whose scope has a name and no version. */
+function checkRequestDuration({ metric, kind, name }) {
+  need(
+    name === 'http.server.request.duration' &&
+      kind === 'histogram' &&
+      metric.unit === 's' &&
+      metric.histogram.aggregationTemporality === CUMULATIVE,
+    'capture-metric-type',
+  );
+  for (const point of metric.histogram.dataPoints) {
+    const status = point.attributes?.some(
+      (a) => a.key === 'http.response.status_code',
+    );
+    const route = point.attributes?.some((a) => a.key === 'http.route');
+    checkTyped(
+      point.attributes,
+      {
+        'http.request.method': typed(
+          (v) => /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$/.test(v),
+          'stringValue',
+        ),
+        'offscreen.http.outcome': typed(
+          (v) => v === 'aborted' || (v === 'completed' && status),
+          'stringValue',
+        ),
+        ...(status && {
+          'http.response.status_code': typed(
+            (v) => Number(v) >= 100 && Number(v) <= 599,
+            'intValue',
+          ),
+        }),
+        ...(route && { 'http.route': HEALTH_ROUTE }),
+      },
+      'capture-metric-attributes',
+    );
+  }
+}
+
+function checkMetric(item) {
+  const { scope, metric, kind, name } = item;
+  if (scope?.name === 'offscreen.http') {
+    checkRequestDuration(item);
+    return;
+  }
   checkScope(scope, '@opentelemetry/instrumentation-runtime-node', '0.36.0');
   const dropped = DROPPED_FAMILIES.test(name);
   need(
@@ -2357,6 +2415,11 @@ export function checkCaptureContract(logs, metrics) {
   const seen = new Map();
   const families = new Set();
   for (const { service, instance, items } of metrics) {
+    need(
+      service === 'game-api' ||
+        items.every((item) => item.scope?.name !== 'offscreen.http'),
+      'capture-scope',
+    );
     items.forEach(checkMetric);
     const id = `${service} ${instance}`;
     if (!seen.has(id)) seen.set(id, new Set());

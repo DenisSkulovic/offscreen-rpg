@@ -100,9 +100,12 @@ export async function createManagedCollection(
           eq(documentCollection.creationOperationId, operationId),
         ),
       );
-    if (existing === undefined)
+    if (existing === undefined) {
       throw new Error('Creation conflict without a stored root');
-    if (existing.digest !== digest) return OPERATION_CONFLICT;
+    }
+    if (existing.digest !== digest) {
+      return OPERATION_CONFLICT;
+    }
     return { kind: 'created', collectionId: existing.id, replayed: true };
   }
 
@@ -136,24 +139,28 @@ export function prepareManagedEdition(
   input: unknown,
 ): PrepareManagedResult {
   const trusted = managerSchema.safeParse(manager);
-  if (!trusted.success)
+  if (!trusted.success) {
     return {
       kind: 'invalid-input',
       issues: trusted.error.issues.map(
         (i) => `manager.${i.path.join('.')}: ${i.message}`,
       ),
     };
+  }
   const base = z
     .object({ baseEdition: z.number().int().min(0) })
     .loose()
     .safeParse(input);
-  if (!base.success)
+  if (!base.success) {
     return {
       kind: 'invalid-input',
       issues: ['baseEdition: an exact base edition is required'],
     };
+  }
   const result = prepareBatch(input, { allowEmpty: true });
-  if (result.kind === 'invalid-input') return result;
+  if (result.kind === 'invalid-input') {
+    return result;
+  }
   const baseEdition = base.data.baseEdition;
   const digest = canonicalDigest(
     'publish-managed-edition',
@@ -189,8 +196,9 @@ export async function commitManagedEdition(
   if (
     manager.scopeId !== prepared.scopeId ||
     manager.actorId !== prepared.actorId
-  )
+  ) {
     return OPERATION_CONFLICT;
+  }
   return commitEdit(
     tx,
     { userId: manager.actorId },

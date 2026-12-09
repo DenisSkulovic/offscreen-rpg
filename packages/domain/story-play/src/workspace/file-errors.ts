@@ -77,7 +77,9 @@ export const refusalFor = (
     case 'corrupt':
       return new ContentCorruptRefusal(path);
     default:
-      if (isRefusal(error)) return error;
+      if (isRefusal(error)) {
+        return error;
+      }
       // A deadlock or serialization failure rolled the transaction back: known-no-effect, retryable.
       return isRolledBackConflict(error)
         ? new ContentBusyRefusal(path)

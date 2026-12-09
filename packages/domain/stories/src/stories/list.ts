@@ -62,7 +62,9 @@ export function decodeStoryCursor(
     return undefined;
   }
   const parsed = positionSchema.safeParse(value);
-  if (!parsed.success || parsed.data[0] !== bindingOf(userId)) return undefined;
+  if (!parsed.success || parsed.data[0] !== bindingOf(userId)) {
+    return undefined;
+  }
   return { createdAt: parsed.data[1], storyId: parsed.data[2] };
 }
 
@@ -81,7 +83,9 @@ export async function listMemberStories(
   let after: Position | undefined;
   if (cursor !== undefined) {
     after = decodeStoryCursor(userId, cursor);
-    if (after === undefined) return { kind: 'invalid-cursor' };
+    if (after === undefined) {
+      return { kind: 'invalid-cursor' };
+    }
   }
   const rows = await db
     .select({

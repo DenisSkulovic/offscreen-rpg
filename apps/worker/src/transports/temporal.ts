@@ -51,7 +51,9 @@ export async function runTemporalWorker(
       live: () => worker.getState() !== 'FAILED',
       started: () => started,
       async ready() {
-        if (!started || worker.getState() !== 'RUNNING') return false;
+        if (!started || worker.getState() !== 'RUNNING') {
+          return false;
+        }
         await role.checkReady();
         return true;
       },

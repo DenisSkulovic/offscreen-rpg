@@ -2,7 +2,10 @@ import { FilesystemError } from '@mastra/core/workspace';
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import type { Fence } from '../writing/attempts/fence.js';
-import { recordRefusedMutation, type Invocation } from '../writing/tool-effects/records.js';
+import {
+  recordRefusedMutation,
+  type Invocation,
+} from '../writing/tool-effects/records.js';
 import { applyWorkingEdit } from './edit-files.js';
 import { EffectHeldError } from './receipts.js';
 import { appendRevision, pointFile } from './revisions.js';
@@ -85,16 +88,20 @@ export async function discardChange(
   const logical = toWorkingPath(
     shown.replace(/^\/?(story|scratch)(?=\/|$)/, ''),
   );
-  if (logical === undefined || logical === '')
+  if (logical === undefined || logical === '') {
     return refuse(new DiscardRefusal('invalid-path', shown));
+  }
   try {
     await applyWorkingEdit(options, async (tx, { revisionSeq }) => {
       const target = await findTarget(tx, setId, area, selection, logical);
-      if (target === undefined) throw new DiscardRefusal('no-change', shown);
+      if (target === undefined) {
+        throw new DiscardRefusal('no-change', shown);
+      }
       if (target.base_path !== null && area === 'candidate') {
         const live = await livePaths(tx, setId, area, target.document_id);
-        if (occupiesBasePath(live, target.base_path))
+        if (occupiesBasePath(live, target.base_path)) {
           throw new DiscardRefusal('path_occupied', shown);
+        }
       }
       await appendRevision(tx, {
         setId,

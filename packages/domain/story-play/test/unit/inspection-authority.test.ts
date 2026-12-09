@@ -41,22 +41,25 @@ test('boot matrix: DEV_INSPECTORS only under development-poc', () => {
   const ok = (input: Record<string, string>) =>
     inspectionConfigSchema.safeParse(input).success;
   assert.ok(ok({}));
-  for (const deployment of ['development-poc', 'staging', 'production'])
+  for (const deployment of ['development-poc', 'staging', 'production']) {
     assert.ok(ok({ OFFSCREEN_DEPLOYMENT: deployment }), deployment);
+  }
   assert.ok(
     ok({ OFFSCREEN_DEPLOYMENT: 'development-poc', DEV_INSPECTORS: USER }),
   );
   assert.ok(!ok({ DEV_INSPECTORS: USER }));
-  for (const deployment of ['staging', 'production', 'dev', ''])
+  for (const deployment of ['staging', 'production', 'dev', '']) {
     assert.ok(
       !ok({ OFFSCREEN_DEPLOYMENT: deployment, DEV_INSPECTORS: USER }),
       deployment,
     );
-  for (const list of ['', ',', `${USER},`, 'x'.repeat(257)])
+  }
+  for (const list of ['', ',', `${USER},`, 'x'.repeat(257)]) {
     assert.ok(
       !ok({ OFFSCREEN_DEPLOYMENT: 'development-poc', DEV_INSPECTORS: list }),
       list,
     );
+  }
 });
 
 test('an opaque AuthN user id is allowed and compared without case folding', () => {

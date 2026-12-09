@@ -9,7 +9,6 @@ import { AuthorityDenied } from '@offscreen/stories';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { workingFile } from '../../src/db/tables/index.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
-import { ContentErasedError } from '../../src/content/errors.js';
 import { eraseContent } from '../../src/content/erase.js';
 import { readContentTexts } from '../../src/content/read.js';
 import {
@@ -81,7 +80,9 @@ async function items(
     new AbortController().signal,
   );
   assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') return [];
+  if (result.kind !== 'ok') {
+    return [];
+  }
   assert.equal(result.incomplete, undefined, `incomplete for "${query}"`);
   return result.items;
 }

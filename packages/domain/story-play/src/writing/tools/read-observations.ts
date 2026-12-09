@@ -83,7 +83,9 @@ export class ReadObservationTracker implements FileReadTracker {
   restore(snapshot: unknown): void {
     const observations = snapshotSchema.parse(snapshot);
     this.clear();
-    for (const observation of observations) this.record(observation);
+    for (const observation of observations) {
+      this.record(observation);
+    }
   }
 
   /** The records to hand to the next tool call, held to the same rules as `restore`. */
@@ -112,9 +114,13 @@ export class ReadObservationTracker implements FileReadTracker {
 
   async getReadRecord(path: string): Promise<FileReadRecord | undefined> {
     const doc = await this.options.resolve(path);
-    if (doc === undefined) return undefined;
+    if (doc === undefined) {
+      return undefined;
+    }
     const record = this.records.get(keyOf(doc.scope, doc.documentId));
-    if (record === undefined) return undefined;
+    if (record === undefined) {
+      return undefined;
+    }
     return {
       path,
       readAt: this.readAt,
@@ -133,28 +139,32 @@ export class ReadObservationTracker implements FileReadTracker {
       doc === undefined
         ? undefined
         : this.records.get(keyOf(doc.scope, doc.documentId));
-    if (doc === undefined || record === undefined)
+    if (doc === undefined || record === undefined) {
       return {
         needsReRead: true,
         reason: `File "${path}" has not been read. You must read a file before writing to it.`,
       };
-    if (scope !== undefined && scope !== this.filesystemScope)
+    }
+    if (scope !== undefined && scope !== this.filesystemScope) {
       return {
         needsReRead: true,
         reason: `File "${path}" was read in a different filesystem. You must read a file before writing to it.`,
       };
-    if (doc.revision !== record.revision)
+    }
+    if (doc.revision !== record.revision) {
       return {
         needsReRead: true,
         reason: `File "${path}" was modified since last read. Please re-read the file to get the latest contents.`,
       };
+    }
     return { needsReRead: false };
   }
 
   async clearReadRecord(path: string): Promise<void> {
     const doc = await this.options.resolve(path);
-    if (doc !== undefined)
+    if (doc !== undefined) {
       this.records.delete(keyOf(doc.scope, doc.documentId));
+    }
   }
 
   clear(): void {

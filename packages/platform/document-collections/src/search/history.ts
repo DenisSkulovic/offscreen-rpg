@@ -47,15 +47,25 @@ export async function documentHistory(
   if (
     beforeEdition !== undefined &&
     (!Number.isInteger(beforeEdition) || beforeEdition < 1)
-  )
+  ) {
     return { kind: 'invalid-cursor' };
+  }
   const masked = normalizeMaskedIds(options.maskedDocumentIds);
-  if (!masked.ok) return { kind: 'invalid-query', reason: masked.reason };
-  const limit = Math.min(Math.max(Math.floor(options.limit ?? MAX_PAGE) || 1, 1), MAX_PAGE);
+  if (!masked.ok) {
+    return { kind: 'invalid-query', reason: masked.reason };
+  }
+  const limit = Math.min(
+    Math.max(Math.floor(options.limit ?? MAX_PAGE) || 1, 1),
+    MAX_PAGE,
+  );
   return db.transaction(async (tx): Promise<DocumentHistoryResult> => {
     await options.authorize(tx);
-    if (!(await editionExists(tx, scope))) return NOT_AVAILABLE;
-    if (!UUID.test(documentId) || masked.ids.has(documentId.toLowerCase())) return NOT_AVAILABLE;
+    if (!(await editionExists(tx, scope))) {
+      return NOT_AVAILABLE;
+    }
+    if (!UUID.test(documentId) || masked.ids.has(documentId.toLowerCase())) {
+      return NOT_AVAILABLE;
+    }
     const rows = await tx
       .select({
         versionId: collectionDocumentVersion.versionId,

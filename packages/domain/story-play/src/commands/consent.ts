@@ -66,7 +66,9 @@ export function readUnverifiedQuoteTerms(
     return undefined;
   }
   const parsed = quotePayloadSchema.safeParse(value);
-  if (!parsed.success) return undefined;
+  if (!parsed.success) {
+    return undefined;
+  }
   const { phaseCaps, priceDigest, route } = parsed.data;
   return {
     quoteTokenDigest: sha256Hex(token),
@@ -94,7 +96,9 @@ export async function requireLiveQuote(
   > & { readonly terms: QuotedConsent },
 ): Promise<void> {
   const verified = verifyQuote(keys, token, expected);
-  if (!verified.ok) return refuse('quote_invalid');
+  if (!verified.ok) {
+    return refuse('quote_invalid');
+  }
   const {
     selectionDigest: digest,
     phaseCaps,
@@ -105,10 +109,13 @@ export async function requireLiveQuote(
     digest !== expected.selectionDigest ||
     canonicalIntentJson({ phaseCaps, priceDigest, route } as JsonValue) !==
       canonicalIntentJson(expected.terms as JsonValue)
-  )
+  ) {
     return refuse('quote_invalid');
+  }
   const { rows } = await tx.execute<{ live: boolean }>(
     sql`select clock_timestamp() < ${verified.payload.expiresAt}::timestamptz as "live"`,
   );
-  if (rows[0]?.live !== true) refuse('quote_expired');
+  if (rows[0]?.live !== true) {
+    refuse('quote_expired');
+  }
 }

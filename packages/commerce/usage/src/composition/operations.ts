@@ -74,7 +74,9 @@ export function reserveAttempt(
   quote: Quote,
 ): Promise<ReserveResult> {
   const parsed = parseReserve(operationId, binding, quote);
-  if ('status' in parsed) return Promise.resolve(parsed);
+  if ('status' in parsed) {
+    return Promise.resolve(parsed);
+  }
   return withRun(run, (checked) =>
     reserveIn(tx, fin, context, parsed, checked),
   );
@@ -112,7 +114,9 @@ export function observeAttempt(
   observation: Observation,
 ): Promise<ObserveResult> {
   const parsed = parseObservation(attemptId, correlation, observation);
-  if ('status' in parsed) return Promise.resolve(parsed);
+  if ('status' in parsed) {
+    return Promise.resolve(parsed);
+  }
   return withRun(run, (checked) =>
     observeIn(tx, fin, trusted, parsed, checked),
   );

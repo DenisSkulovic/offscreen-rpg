@@ -31,8 +31,9 @@ function requireHeldBytes(
     LONE_SURROGATE.test(text) ||
     encoded.byteLength !== held.bytes ||
     createHash('sha256').update(encoded).digest('hex') !== held.sha256
-  )
+  ) {
     throw new PublicationRefusal('corrupt');
+  }
 }
 
 /**
@@ -46,12 +47,15 @@ export function verifyPreparedRelease(
   pin: StarterPin,
 ): PreparedVerification {
   const found = release.resolveExperience(pin);
-  if (found.status !== 'ok') return { status: 'selection-stale' };
+  if (found.status !== 'ok') {
+    return { status: 'selection-stale' };
+  }
   const held = structuredClone(found.value);
 
   requireHeldBytes(held.start.text, held.start);
-  for (const document of held.documents)
+  for (const document of held.documents) {
     requireHeldBytes(document.text, document);
+  }
   requireHeldBytes(held.opening.passage, held.opening);
 
   const digest = narrativeStartDigest(held);
@@ -62,8 +66,9 @@ export function verifyPreparedRelease(
     held.version !== pin.version ||
     !Number.isSafeInteger(held.version) ||
     held.version < 1
-  )
+  ) {
     throw new PublicationRefusal('corrupt');
+  }
 
   return {
     status: 'verified',

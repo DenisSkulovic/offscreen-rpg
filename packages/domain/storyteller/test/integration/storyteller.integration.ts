@@ -82,7 +82,9 @@ const content = (
 
 function applied(result: MutationResult) {
   assert.equal(result.status, 'applied', JSON.stringify(result));
-  if (result.status !== 'applied') throw new Error('unreachable');
+  if (result.status !== 'applied') {
+    throw new Error('unreachable');
+  }
   assert.ok(
     result.revisionId === null || typeof result.revisionId === 'string',
   );
@@ -544,7 +546,9 @@ test('revision-skill rows and revisions are immutable to the runtime role; skill
     'pacing',
   );
   assert.equal(published.status, 'published');
-  if (published.status !== 'published') return;
+  if (published.status !== 'published') {
+    return;
+  }
   const again = await publishSkill(
     db,
     memorySource({
@@ -617,13 +621,17 @@ test('STO-Q1: same digest gives the same tree and bytes through PostgresBlobStor
   };
   const prepared = await prepareSkill(memorySource(files), 'craft');
   assert.equal(prepared.status, 'prepared');
-  if (prepared.status !== 'prepared') return;
+  if (prepared.status !== 'prepared') {
+    return;
+  }
   const published = await publishSkill(db, memorySource(files), 'craft');
   assert.ok(
     published.status === 'published' &&
       published.digest === prepared.skill.digest,
   );
-  if (published.status !== 'published') return;
+  if (published.status !== 'published') {
+    return;
+  }
   const [row] = await db
     .select()
     .from(skillVersion)
@@ -636,7 +644,9 @@ test('STO-Q1: same digest gives the same tree and bytes through PostgresBlobStor
     'tone',
   );
   assert.equal(other.status, 'published');
-  if (other.status !== 'published') return;
+  if (other.status !== 'published') {
+    return;
+  }
 
   const source = await skillSourceFor(db, [published.skillVersionId]);
   assert.equal(
@@ -683,7 +693,9 @@ test('R01 two selected skill versions sharing one name are refused before any re
       'dup-name',
     );
     assert.equal(result.status, 'published');
-    if (result.status !== 'published') throw new Error('unreachable');
+    if (result.status !== 'published') {
+      throw new Error('unreachable');
+    }
     return result.skillVersionId;
   };
   const first = await publish('# One\n');
@@ -752,7 +764,9 @@ test('T03: admin-tampered blob bytes are refused on reuse and stay unrewritten',
   };
   const prepared = await prepareSkill(memorySource(files), 'seal');
   assert.equal(prepared.status, 'prepared');
-  if (prepared.status !== 'prepared') return;
+  if (prepared.status !== 'prepared') {
+    return;
+  }
   const first = await publishSkill(db, memorySource(files), 'seal');
   assert.ok(first.status === 'published' && first.created);
   const blobHash = Object.values(prepared.skill.tree.entries)[0]!.blobHash;
@@ -815,7 +829,9 @@ test('R01 a membership removal in flight serializes with every profile read', as
     listProfileHistory(db, 'u-rdr', p.profileId),
     getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
   ];
-  for (const read of reads) assert.equal(await pending(read), true);
+  for (const read of reads) {
+    assert.equal(await pending(read), true);
+  }
   const listed = listProfiles(db, 'u-rdr');
   assert.equal(await pending(listed), true);
   release();
@@ -916,7 +932,9 @@ test('G02 first publication: 4 roots, revisions and releases, 5 skill versions, 
   const content = await loadBuiltinContent();
   assert.equal(content.length, 4);
   const first = [];
-  for (const prepared of content) first.push(await publish(prepared));
+  for (const prepared of content) {
+    first.push(await publish(prepared));
+  }
   assert.deepEqual(
     first.map((result) => result.status),
     Array(4).fill('published'),
@@ -929,7 +947,9 @@ test('G02 first publication: 4 roots, revisions and releases, 5 skill versions, 
   assert.equal(counts.members, 0);
 
   const second = [];
-  for (const prepared of content) second.push(await publish(prepared));
+  for (const prepared of content) {
+    second.push(await publish(prepared));
+  }
   assert.deepEqual(
     second,
     first.map((result) => ({ ...result, status: 'replayed' })),
@@ -1120,8 +1140,9 @@ test('G02 unknown acknowledgement: a connection killed after COMMIT resolves by 
 test('G02 selection and default: an archived novelist is unavailable and unlisted; another built-in pin stays selectable', async () => {
   await emptyStoryteller();
   const pins = new Map<string, ProfilePin>();
-  for (const prepared of await loadBuiltinContent())
+  for (const prepared of await loadBuiltinContent()) {
     pins.set(prepared.manifest.key, pinOf(await publish(prepared)));
+  }
   const available = await defaultProfile(db);
   assert.ok(available.status === 'available');
   assert.deepEqual(available.pin, pins.get('novelist'));
@@ -1155,7 +1176,7 @@ test('G02 selection: filtering precedes pagination', async () => {
   const owner = 'u-g02-page';
   const archived = [await newProfile(owner), await newProfile(owner)];
   const active = await newProfile(owner);
-  for (const { profileId } of archived)
+  for (const { profileId } of archived) {
     applied(
       await setProfileAvailability(db, {
         actorId: owner,
@@ -1164,6 +1185,7 @@ test('G02 selection: filtering precedes pagination', async () => {
         isArchived: true,
       }),
     );
+  }
   const page = await selectable(owner, 1);
   assert.deepEqual(
     page.items.map((item) => item.profileId),
@@ -1305,11 +1327,12 @@ test('G02 privileges: the runtime role cannot update or delete a built-in releas
   for (const statement of [
     sql`update storyteller_builtin_release set operator = 'tampered'`,
     sql`delete from storyteller_builtin_release`,
-  ])
+  ]) {
     await assert.rejects(
       db.execute(statement),
       (error: unknown) =>
         (error as { cause?: { code?: string } }).cause?.code === '42501',
     );
+  }
   assert.equal((await rowCounts()).releases, 1);
 });

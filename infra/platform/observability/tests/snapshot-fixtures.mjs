@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { parseHelmManifestDocuments } from '../inventory.mjs';
-import { GRAFANA_ADMIN_SECRET, EXPECTED_HELM_RELEASES } from '../inventory.mjs';
+import { GRAFANA_ADMIN_SECRET } from '../inventory.mjs';
 
 /**
  * @param {ReturnType<typeof import('../artifacts.mjs').loadArtifacts>} artifacts

@@ -113,7 +113,9 @@ export async function readArchiveDocuments(
   return db.transaction(async (tx) => {
     await authorizeRead(tx, storyId, actor.userId);
     const collectionId = await managedCollectionOf(tx, storyId);
-    if (collectionId === undefined) return NOT_AVAILABLE;
+    if (collectionId === undefined) {
+      return NOT_AVAILABLE;
+    }
     const [row] =
       publicationId === undefined
         ? await tx
@@ -123,12 +125,16 @@ export async function readArchiveDocuments(
             .orderBy(desc(storyPublication.sequence))
             .limit(1)
         : [await publicationById(tx, storyId, publicationId)];
-    if (row === undefined) return NOT_AVAILABLE;
+    if (row === undefined) {
+      return NOT_AVAILABLE;
+    }
     const view = [storyId, row.id, row.collectionEdition];
     let afterPath: string | undefined;
     if (cursor !== undefined) {
       afterPath = decodePathCursor(view, cursor);
-      if (afterPath === undefined) return { kind: 'invalid-cursor' };
+      if (afterPath === undefined) {
+        return { kind: 'invalid-cursor' };
+      }
     }
     const listed = await listDocumentsAt(tx, {
       ref: { collectionId, edition: row.collectionEdition },
@@ -136,7 +142,9 @@ export async function readArchiveDocuments(
       ...(limit === undefined ? {} : { limit }),
       authorize: (t) => authorizeRead(t, storyId, actor.userId),
     });
-    if (listed.kind !== 'ok') return NOT_AVAILABLE;
+    if (listed.kind !== 'ok') {
+      return NOT_AVAILABLE;
+    }
     return {
       kind: 'ok',
       publicationId: row.id,
@@ -165,20 +173,26 @@ export async function readArchiveDocument(
   return db.transaction(async (tx) => {
     await authorizeRead(tx, parsed.storyId, actor.userId);
     const scope = await scopeOf(tx, parsed.storyId, parsed.publicationId);
-    if (scope === undefined) return NOT_AVAILABLE;
+    if (scope === undefined) {
+      return NOT_AVAILABLE;
+    }
     const read = await readDocumentAt(tx, {
       ref: scope,
       documentId: parsed.documentId,
       versionId: parsed.versionId,
       authorize: (t) => authorizeRead(t, parsed.storyId, actor.userId),
     });
-    if (read.kind !== 'ok') return read;
+    if (read.kind !== 'ok') {
+      return read;
+    }
     const window = windowUtf16(
       read.text,
       parsed.range?.start,
       parsed.range?.end,
     );
-    if (window.kind !== 'ok') return window;
+    if (window.kind !== 'ok') {
+      return window;
+    }
     return {
       ...window,
       publicationId: parsed.publicationId,
@@ -225,7 +239,9 @@ export async function readDocumentHistory(
     await authorizeRead(tx, parsed.storyId, actor.userId);
     return scopeOf(tx, parsed.storyId, parsed.publicationId);
   });
-  if (scope === undefined) return NOT_AVAILABLE;
+  if (scope === undefined) {
+    return NOT_AVAILABLE;
+  }
   // The history transaction re-checks the member row before it reads a version row.
   const history = await documentHistory(db, scope, parsed.documentId, {
     authorize: (tx) => authorizeRead(tx, parsed.storyId, actor.userId),
@@ -233,12 +249,16 @@ export async function readDocumentHistory(
     limit: parsed.limit ?? ARCHIVE_PAGE,
   });
   // No mask is passed, so the query cannot be refused as invalid.
-  if (history.kind === 'invalid-query')
+  if (history.kind === 'invalid-query') {
     throw new Error('unexpected masked query');
-  if (history.kind !== 'ok') return history;
+  }
+  if (history.kind !== 'ok') {
+    return history;
+  }
   // A document with no version at all is the same answer as a missing publication.
-  if (history.versions.length === 0 && parsed.beforeEdition === undefined)
+  if (history.versions.length === 0 && parsed.beforeEdition === undefined) {
     return NOT_AVAILABLE;
+  }
   return db.transaction(async (tx) => {
     await authorizeRead(tx, parsed.storyId, actor.userId);
     const versions = [];
@@ -258,8 +278,9 @@ export async function readDocumentHistory(
         )
         .orderBy(asc(storyPublication.sequence))
         .limit(1);
-      if (shown !== undefined)
+      if (shown !== undefined) {
         versions.push({ ...version, publicationId: shown.id });
+      }
     }
     return { ...history, versions };
   });
@@ -271,7 +292,9 @@ async function scopeOf(
   publicationId: string,
 ): Promise<EditionRef | undefined> {
   const collectionId = await managedCollectionOf(tx, storyId);
-  if (collectionId === undefined) return undefined;
+  if (collectionId === undefined) {
+    return undefined;
+  }
   const row = await publicationById(tx, storyId, publicationId);
   return row === undefined
     ? undefined

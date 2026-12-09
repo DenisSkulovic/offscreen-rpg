@@ -12,7 +12,6 @@ import {
   seedFoundation,
   seedPassage,
   digestOf,
-  type Seeded,
 } from '../fixtures/publication.js';
 import { seedNextAdmission, seedStory } from '../fixtures/rows.js';
 
@@ -315,11 +314,12 @@ test('at-hand ordinals 0..19 are accepted and 20 or -1 refused; document roles a
     );
   await atHand(0);
   await atHand(19);
-  for (const bad of [20, 21, -1])
+  for (const bad of [20, 21, -1]) {
     await assert.rejects(atHand(bad), (e: { constraint?: string }) => {
       assert.equal(e.constraint, 'story_publication_at_hand_ordinal_check');
       return true;
     });
+  }
   const doc = (role: string) =>
     c.query(
       `insert into story_publication_document (publication_id, document_id, version_id, role) values ($1, $2, $3, $4)`,

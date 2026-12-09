@@ -17,11 +17,16 @@ import {
 } from '../settings/writer-facing.js';
 import { bodySha256, type ProfileContent } from './schemas.js';
 
-export function creativeDefaultsOf(stored: unknown): WriterFacingSettingsV1 | null {
-  if (stored === null) return null;
+export function creativeDefaultsOf(
+  stored: unknown,
+): WriterFacingSettingsV1 | null {
+  if (stored === null) {
+    return null;
+  }
   const parsed = writerFacingSettingsSchema.safeParse(stored);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new Error('profile revision creative defaults failed validation');
+  }
   return canonicalCreativeDefaults(parsed.data);
 }
 
@@ -120,7 +125,9 @@ export async function allSkillVersionsExist(
   tx: Tx,
   ids: readonly string[],
 ): Promise<boolean> {
-  if (ids.length === 0) return true;
+  if (ids.length === 0) {
+    return true;
+  }
   const rows = await tx
     .select({ id: skillVersion.id })
     .from(skillVersion)

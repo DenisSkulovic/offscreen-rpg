@@ -51,12 +51,15 @@ export async function mutateExisting(
     db.transaction(async (tx): Promise<MutationResult> => {
       // 1. Serialize on the profile root.
       const root = await lockRoot(tx, input.profileId, 'update');
-      if (!root) return { status: 'not-available' };
+      if (!root) {
+        return { status: 'not-available' };
+      }
 
       // 2. Current authority, before any receipt content is revealed.
       const role = await roleOf(tx, input.profileId, input.actorId);
-      if (!input.allow(accessOf(root, role)))
+      if (!input.allow(accessOf(root, role))) {
         return { status: 'not-available' };
+      }
 
       // 3. A lost acknowledgement retried by a still-authorized caller succeeds.
       const key = {
@@ -67,8 +70,9 @@ export async function mutateExisting(
       };
       const receipt = await findReceipt(tx, key);
       if (receipt) {
-        if (receipt.requestDigest !== input.digest)
+        if (receipt.requestDigest !== input.digest) {
           return { status: 'operation-conflict' };
+        }
         return {
           status: 'applied',
           profileId: receipt.resultProfileId,
@@ -79,14 +83,18 @@ export async function mutateExisting(
 
       // 4. The operation's own check and writes.
       const outcome = await apply(tx, root);
-      if (outcome.status !== 'ok') return outcome;
+      if (outcome.status !== 'ok') {
+        return outcome;
+      }
 
       // 5. Receipt with the writes; the root lock makes a loser impossible.
       const stored = await insertReceipt(tx, key, input.digest, {
         profileId: input.profileId,
         revisionId: outcome.revisionId,
       });
-      if (!stored) throw new Rollback({ status: 'operation-conflict' });
+      if (!stored) {
+        throw new Rollback({ status: 'operation-conflict' });
+      }
       return {
         status: 'applied',
         profileId: input.profileId,
@@ -105,9 +113,12 @@ export async function skillSetRefusal(
   tx: Tx,
   ids: readonly string[],
 ): Promise<Refusal | undefined> {
-  if (!(await allSkillVersionsExist(tx, ids)))
+  if (!(await allSkillVersionsExist(tx, ids))) {
     return { status: 'unknown-skill' };
-  if (ids.length < 2) return undefined;
+  }
+  if (ids.length < 2) {
+    return undefined;
+  }
   const rows = await tx
     .select({ name: skillVersion.name })
     .from(skillVersion)

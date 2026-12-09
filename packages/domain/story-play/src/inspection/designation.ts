@@ -26,7 +26,9 @@ export async function designateInTransaction(
   actor: Actor,
   storyId: string,
 ): Promise<void> {
-  if (!devCapabilities(cfg, actor).inspect) throw new InspectionRefused();
+  if (!devCapabilities(cfg, actor).inspect) {
+    throw new InspectionRefused();
+  }
   await tx.insert(storyDiagnosticDesignation).values({
     storyId,
     userId: actor.userId,
@@ -48,7 +50,9 @@ export async function requireInspector(
   actor: Actor,
   storyId: string,
 ): Promise<{ readonly memberId: string; readonly purpose: string }> {
-  if (!devCapabilities(cfg, actor).inspect) throw new AuthorityDenied();
+  if (!devCapabilities(cfg, actor).inspect) {
+    throw new AuthorityDenied();
+  }
   const { memberId } = await requireCurrentParticipant(tx, {
     storyId,
     userId: actor.userId,
@@ -68,6 +72,8 @@ export async function requireInspector(
         ),
       ),
     );
-  if (!designation) throw new AuthorityDenied();
+  if (!designation) {
+    throw new AuthorityDenied();
+  }
   return { memberId, purpose: designation.purpose };
 }

@@ -9,7 +9,6 @@ import {
   createVerificationReport,
   finalizeReport,
   normalizeEngineStatus,
-  persistReport,
   reportContainsForbiddenSecrets,
   sanitizeChildScenarioResult,
   SECRET_SENTINEL,

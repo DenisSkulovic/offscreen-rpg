@@ -21,13 +21,17 @@ export function checkWriteQuota(input: {
   readonly area: 'candidate' | 'scratch';
   readonly candidateBytesAfter: number;
 }): QuotaViolation | undefined {
-  if (input.createsEntry && input.entries + 1 > WORKING_QUOTAS.entriesPerSet)
+  if (input.createsEntry && input.entries + 1 > WORKING_QUOTAS.entriesPerSet) {
     return 'entries-per-set';
-  if (input.fileBytes > WORKING_QUOTAS.fileBytes) return 'file-bytes';
+  }
+  if (input.fileBytes > WORKING_QUOTAS.fileBytes) {
+    return 'file-bytes';
+  }
   if (
     input.area === 'candidate' &&
     input.candidateBytesAfter > WORKING_QUOTAS.candidateLiveBytes
-  )
+  ) {
     return 'candidate-live-bytes';
+  }
   return undefined;
 }

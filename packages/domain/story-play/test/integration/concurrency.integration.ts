@@ -10,7 +10,10 @@ import { Client } from 'pg';
 import { applyBatch, rankWorkingBodies } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { createFence } from '../../src/writing/attempts/fence.js';
-import { CaptureRefusal, captureSelected } from '../../src/workspace/capture.js';
+import {
+  CaptureRefusal,
+  captureSelected,
+} from '../../src/workspace/capture.js';
 import { listChanges } from '../../src/workspace/changes.js';
 import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
@@ -77,13 +80,18 @@ async function duringMatching(
 test('a multi-page grep with a concurrent working rename and a Collections removal between statements returns no duplicate and no miss', async () => {
   const bodies: Record<string, string> = {};
   const name = (i: number) => `lore/d${String(i).padStart(3, '0')}.md`;
-  for (let i = 0; i < 520; i++) bodies[name(i)] = `aab ${i}`;
+  for (let i = 0; i < 520; i++) {
+    bodies[name(i)] = `aab ${i}`;
+  }
   // One batch carries at most 256 changes: seed 200, add the rest in editions, then pin the set to the last.
   const h = await openWorking(fx, {
     base: Object.fromEntries(Object.entries(bodies).slice(0, 200)),
   });
   let edition = h.base.edition;
-  for (const [from, to] of [[200, 400], [400, 520]] as const) {
+  for (const [from, to] of [
+    [200, 400],
+    [400, 520],
+  ] as const) {
     const added = await applyBatch(fx.runtime, h.owner, {
       collectionId: h.base.collectionId,
       operationId: crypto.randomUUID(),
@@ -97,12 +105,21 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
       })),
     });
     assert.equal(added.kind, 'committed', JSON.stringify(added));
-    if (added.kind === 'committed') edition = added.edition;
-    if (added.kind === 'committed')
-      for (const c of added.changed)
-        (h.base.documents as Map<string, never>).set(c.path, { documentId: c.documentId } as never);
+    if (added.kind === 'committed') {
+      edition = added.edition;
+    }
+    if (added.kind === 'committed') {
+      for (const c of added.changed) {
+        (h.base.documents as Map<string, never>).set(c.path, {
+          documentId: c.documentId,
+        } as never);
+      }
+    }
   }
-  await migrate(`update working_set set base_edition = $2 where id = $1`, [h.setId, edition]);
+  await migrate(`update working_set set base_edition = $2 where id = $1`, [
+    h.setId,
+    edition,
+  ]);
   await h.mount().fs.writeFile('w/a-hit.md', 'aaab');
   await h.mount().fs.writeFile('w/cat.md', SLOW.body);
   const grep = settle(
@@ -123,22 +140,18 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
       [h.base.collectionId],
     ),
   );
-  const removed = await applyBatch(
-    fx.runtime,
-    h.owner,
-    {
-      collectionId: h.base.collectionId,
-      operationId: crypto.randomUUID(),
-      baseEdition: edition,
-      changes: [
-        {
-          kind: 'remove',
-          documentId: h.base.documents.get('lore/d000.md')!.documentId,
-          expectedVersionId: version.id,
-        },
-      ],
-    },
-  );
+  const removed = await applyBatch(fx.runtime, h.owner, {
+    collectionId: h.base.collectionId,
+    operationId: crypto.randomUUID(),
+    baseEdition: edition,
+    changes: [
+      {
+        kind: 'remove',
+        documentId: h.base.documents.get('lore/d000.md')!.documentId,
+        expectedVersionId: version.id,
+      },
+    ],
+  });
   assert.equal(removed.kind, 'committed');
   const out = await bounded(grep);
   assert.ok(out.ok, String(!out.ok && out.error));
@@ -162,7 +175,10 @@ test('a revocation committed during a grep makes its effect transaction deny: no
     );
   });
   assert.equal(outcome.ok, false);
-  assert.ok(!outcome.ok && outcome.error instanceof AuthorityDenied, String(!outcome.ok && outcome.error));
+  assert.ok(
+    !outcome.ok && outcome.error instanceof AuthorityDenied,
+    String(!outcome.ok && outcome.error),
+  );
   assert.equal(rowsAdded, 0);
 });
 
@@ -170,19 +186,34 @@ test('a seal-like attempt-row update proceeds while a grep is matching; the grep
   const h = await openWorking(fx);
   const { outcome, rowsAdded } = await duringMatching(h, async () => {
     const started = performance.now();
-    await migrate(`update story_play_attempt set status = 'sealed' where id = $1`, [h.attemptId]);
-    assert.ok(performance.now() - started < 1500, 'the seal did not wait for the grep');
+    await migrate(
+      `update story_play_attempt set status = 'sealed' where id = $1`,
+      [h.attemptId],
+    );
+    assert.ok(
+      performance.now() - started < 1500,
+      'the seal did not wait for the grep',
+    );
   });
-  assert.ok(!outcome.ok && outcome.error instanceof AuthorityDenied, String(!outcome.ok && outcome.error));
+  assert.ok(
+    !outcome.ok && outcome.error instanceof AuthorityDenied,
+    String(!outcome.ok && outcome.error),
+  );
   assert.equal(rowsAdded, 0);
 });
 
 test('a fence failure at the effect transaction (foreign executor) returns denied and no result', async () => {
   const h = await openWorking(fx);
   const { outcome, rowsAdded } = await duringMatching(h, async () => {
-    await migrate(`update story_play_attempt set executor_ref = 'someone-else' where id = $1`, [h.attemptId]);
+    await migrate(
+      `update story_play_attempt set executor_ref = 'someone-else' where id = $1`,
+      [h.attemptId],
+    );
   });
-  assert.ok(!outcome.ok && outcome.error instanceof AuthorityDenied, String(!outcome.ok && outcome.error));
+  assert.ok(
+    !outcome.ok && outcome.error instanceof AuthorityDenied,
+    String(!outcome.ok && outcome.error),
+  );
   assert.equal(rowsAdded, 0);
 });
 
@@ -195,18 +226,24 @@ test('concurrent reads do not block each other: two reads wait only on the data 
     const a = settle(h.mount().fs.readFile('a.md'));
     const b = settle(h.mount().fs.readFile('a.md'));
     await waitForBlocked(fx, 2);
-    const waits = await withSuperuser(fx, async (c) =>
-      (
-        await c.query(
-          `select l.locktype, l.relation::regclass::text as relation
+    const waits = await withSuperuser(
+      fx,
+      async (c) =>
+        (
+          await c.query(
+            `select l.locktype, l.relation::regclass::text as relation
            from pg_locks l join pg_stat_activity a on a.pid = l.pid
            where not l.granted and a.usename = 'game_runtime'`,
-        )
-      ).rows,
+          )
+        ).rows,
     );
     assert.equal(waits.length, 2);
     for (const w of waits) {
-      assert.equal(w.locktype, 'relation', 'neither read waits on a row/tuple lock held by the other');
+      assert.equal(
+        w.locktype,
+        'relation',
+        'neither read waits on a row/tuple lock held by the other',
+      );
       assert.equal(w.relation, 'working_file');
     }
     await hold.release();
@@ -214,10 +251,13 @@ test('concurrent reads do not block each other: two reads wait only on the data 
   } finally {
     await hold.release();
   }
-  assert.deepEqual(results.map((r) => r.ok && r.value), ['alpha', 'alpha']);
+  assert.deepEqual(
+    results.map((r) => r.ok && r.value),
+    ['alpha', 'alpha'],
+  );
 });
 
-test('a revocation waits at most one read statement: it is bounded by that read\'s remaining deadline', async () => {
+test("a revocation waits at most one read statement: it is bounded by that read's remaining deadline", async () => {
   const h = await openWorking(fx);
   await h.mount().fs.writeFile('a.md', 'alpha');
   const hold = await holdTableLock(fx, 'working_file');
@@ -229,15 +269,25 @@ test('a revocation waits at most one read statement: it is bounded by that read\
     const read = settle(reader.fs.readFile('a.md'));
     await waitForBlocked(fx, 1); // the read holds the member row FOR SHARE and waits on the data
     const revoked = revoker
-      .query(`update story_member set can_play = false where story_id = $1 and user_id = $2`, [h.storyId, h.owner.userId])
+      .query(
+        `update story_member set can_play = false where story_id = $1 and user_id = $2`,
+        [h.storyId, h.owner.userId],
+      )
       .then(() => performance.now());
     await waitForBlocked(fx, 2); // the revocation waits behind the read's share lock
     const readResult = await bounded(read);
     const readEnded = performance.now();
     const revokedAt = await bounded(revoked);
-    assert.equal(readResult.ok, false, 'the stalled read ended by its statement deadline');
+    assert.equal(
+      readResult.ok,
+      false,
+      'the stalled read ended by its statement deadline',
+    );
     assert.ok(readEnded - started >= 1000 && readEnded - started < 4000);
-    assert.ok(revokedAt - readEnded < 1500, 'the revocation committed as soon as the read statement ended');
+    assert.ok(
+      revokedAt - readEnded < 1500,
+      'the revocation committed as soon as the read statement ended',
+    );
   } finally {
     await hold.release();
     await revoker.end();
@@ -268,7 +318,10 @@ test('FK inserts referencing the attempt are not blocked by the write fence, whi
     );
     assert.ok(performance.now() - started < 1500);
     await assert.rejects(
-      migrate(`select 1 from story_play_attempt where id = $1 for no key update`, [h.attemptId]),
+      migrate(
+        `select 1 from story_play_attempt where id = $1 for no key update`,
+        [h.attemptId],
+      ),
       (e: { code?: string }) => e.code === '55P03',
     );
   } finally {
@@ -283,15 +336,26 @@ test('AUTHZ-Q1: every provider operation refuses a non-member, a foreign executo
     participant: { userId: 'bob', caps: [false, true, true] },
   });
   // Positive control: a member with play may write.
-  await directMount(h, { identity: { userId: 'bob' } }).fs.writeFile('bob.md', 'hi');
-  await migrate(`update story_member set can_play = false where story_id = $1 and user_id = 'bob'`, [h.storyId]);
+  await directMount(h, { identity: { userId: 'bob' } }).fs.writeFile(
+    'bob.md',
+    'hi',
+  );
+  await migrate(
+    `update story_member set can_play = false where story_id = $1 and user_id = 'bob'`,
+    [h.storyId],
+  );
   const variants: [string, Partial<ReturnType<typeof identityOf>>][] = [
     ['non-member', { userId: 'mallory' }],
     ['foreign executor', { executorRef: 'exec-foreign' }],
     ['revoked play', { userId: 'bob' }],
   ];
   const revisionCount = async () =>
-    (await migrate(`select count(*)::int as n from story_play_working_revision where working_set_id = $1`, [h.setId]))[0].n;
+    (
+      await migrate(
+        `select count(*)::int as n from story_play_working_revision where working_set_id = $1`,
+        [h.setId],
+      )
+    )[0].n;
   const revisionsBefore = await revisionCount();
   const effectsBefore = (await effectRows(fx, h.attemptId)).length;
   for (const [name, identity] of variants) {
@@ -308,39 +372,93 @@ test('AUTHZ-Q1: every provider operation refuses a non-member, a foreign executo
       ['discard', () => m().discard({ path: 'bob.md' })],
       ['grep', () => runGrep(h, { pattern: 'body', identity })],
     ];
-    for (const [op, run] of operations)
+    for (const [op, run] of operations) {
       await assert.rejects(run(), AuthorityDenied, `${name}: ${op}`);
+    }
   }
-  assert.equal(await revisionCount(), revisionsBefore, 'no revision appended by a denied operation');
-  assert.equal((await effectRows(fx, h.attemptId)).length, effectsBefore, 'no effect row recorded by a denied operation');
+  assert.equal(
+    await revisionCount(),
+    revisionsBefore,
+    'no revision appended by a denied operation',
+  );
+  assert.equal(
+    (await effectRows(fx, h.attemptId)).length,
+    effectsBefore,
+    'no effect row recorded by a denied operation',
+  );
   // The owner is unaffected.
   assert.equal(await h.mount().fs.readFile('lore/a.md'), 'A body');
 });
 
 test('R3 / R1-10: resolveWorkingEffect after sealing, and its own authority checks', async () => {
-  const h = await openWorking(fx, { participant: { userId: 'bob', caps: [false, true, true] } });
-  const base = { attemptId: h.attemptId, executorRef: h.executorRef, userId: h.owner.userId };
+  const h = await openWorking(fx, {
+    participant: { userId: 'bob', caps: [false, true, true] },
+  });
+  const base = {
+    attemptId: h.attemptId,
+    executorRef: h.executorRef,
+    userId: h.owner.userId,
+  };
   const kept = { effectKey: 'rk-1', intentSha256: sha256('ri-1') };
-  assert.deepEqual(await resolveWorkingEffect(fx.runtime, { ...base, ...kept }), { kind: 'not-found' });
-  await h.mount(undefined, { effectKey: 'rk-1', intent: 'ri-1' }).fs.writeFile('r.md', 'one');
+  assert.deepEqual(
+    await resolveWorkingEffect(fx.runtime, { ...base, ...kept }),
+    { kind: 'not-found' },
+  );
+  await h
+    .mount(undefined, { effectKey: 'rk-1', intent: 'ri-1' })
+    .fs.writeFile('r.md', 'one');
   const stored = await resolveWorkingEffect(fx.runtime, { ...base, ...kept });
   assert.equal(stored.kind, 'stored');
   assert.deepEqual(
-    await resolveWorkingEffect(fx.runtime, { ...base, effectKey: 'rk-1', intentSha256: sha256('other') }),
+    await resolveWorkingEffect(fx.runtime, {
+      ...base,
+      effectKey: 'rk-1',
+      intentSha256: sha256('other'),
+    }),
     { kind: 'held' },
   );
-  await migrate(`update story_play_attempt set status = 'sealed' where id = $1`, [h.attemptId]);
-  assert.deepEqual(await resolveWorkingEffect(fx.runtime, { ...base, effectKey: 'rk-never', intentSha256: sha256('z') }), { kind: 'known-no-effect' });
-  assert.deepEqual(await resolveWorkingEffect(fx.runtime, { ...base, ...kept }), stored, 'a stored receipt still resolves after sealing');
-  await assert.rejects(h.mount().fs.writeFile('after.md', 'x'), AuthorityDenied, 'a write after sealing is refused');
-  for (const bad of [{ executorRef: 'exec-foreign' }, { userId: 'mallory' }])
-    await assert.rejects(resolveWorkingEffect(fx.runtime, { ...base, ...bad, ...kept }), AuthorityDenied);
-  await migrate(`update story_member set can_play = false where story_id = $1 and user_id = 'bob'`, [h.storyId]);
-  await assert.rejects(resolveWorkingEffect(fx.runtime, { ...base, userId: 'bob', ...kept }), AuthorityDenied);
+  await migrate(
+    `update story_play_attempt set status = 'sealed' where id = $1`,
+    [h.attemptId],
+  );
+  assert.deepEqual(
+    await resolveWorkingEffect(fx.runtime, {
+      ...base,
+      effectKey: 'rk-never',
+      intentSha256: sha256('z'),
+    }),
+    { kind: 'known-no-effect' },
+  );
+  assert.deepEqual(
+    await resolveWorkingEffect(fx.runtime, { ...base, ...kept }),
+    stored,
+    'a stored receipt still resolves after sealing',
+  );
+  await assert.rejects(
+    h.mount().fs.writeFile('after.md', 'x'),
+    AuthorityDenied,
+    'a write after sealing is refused',
+  );
+  for (const bad of [{ executorRef: 'exec-foreign' }, { userId: 'mallory' }]) {
+    await assert.rejects(
+      resolveWorkingEffect(fx.runtime, { ...base, ...bad, ...kept }),
+      AuthorityDenied,
+    );
+  }
+  await migrate(
+    `update story_member set can_play = false where story_id = $1 and user_id = 'bob'`,
+    [h.storyId],
+  );
+  await assert.rejects(
+    resolveWorkingEffect(fx.runtime, { ...base, userId: 'bob', ...kept }),
+    AuthorityDenied,
+  );
 });
 
 test('R1-1: a removal is selected by its base path and a replacement at the same path is a different document', async () => {
-  const h = await openWorking(fx, { base: { 'lore/a.md': 'old', 'lore/b.md': 'bee' } });
+  const h = await openWorking(fx, {
+    base: { 'lore/a.md': 'old', 'lore/b.md': 'bee' },
+  });
   const baseId = h.base.documents.get('lore/a.md')!.documentId;
   await h.mount().fs.deleteFile('lore/a.md');
   const capture = (selection: Parameters<typeof captureSelected>[2]) =>
@@ -349,16 +467,31 @@ test('R1-1: a removal is selected by its base path and a replacement at the same
   assert.equal(removal!.kind, 'removed');
   assert.equal(removal!.documentId, baseId);
   assert.equal(removal!.path, null);
-  await assert.rejects(capture([{ path: '/story/lore/a.md' }]), (e) => e instanceof CaptureRefusal && e.code === 'no-change');
-  await assert.rejects(capture([{ removed: 'lore/b.md' }]), (e) => e instanceof CaptureRefusal && e.code === 'not-removed');
+  await assert.rejects(
+    capture([{ path: '/story/lore/a.md' }]),
+    (e) => e instanceof CaptureRefusal && e.code === 'no-change',
+  );
+  await assert.rejects(
+    capture([{ removed: 'lore/b.md' }]),
+    (e) => e instanceof CaptureRefusal && e.code === 'not-removed',
+  );
   // A replacement document at the freed path.
   await h.mount().fs.writeFile('lore/a.md', 'new');
-  const both = await capture([{ removed: 'lore/a.md' }, { path: '/story/lore/a.md' }]);
+  const both = await capture([
+    { removed: 'lore/a.md' },
+    { path: '/story/lore/a.md' },
+  ]);
   assert.equal(both.length, 2);
   assert.equal(both[0]!.documentId, baseId);
-  assert.notEqual(both[1]!.documentId, baseId, 'selection by path picks the replacement, not the removed base document');
+  assert.notEqual(
+    both[1]!.documentId,
+    baseId,
+    'selection by path picks the replacement, not the removed base document',
+  );
   assert.equal(both[1]!.kind, 'added');
-  const changes = await fx.runtime.transaction((tx) => listChanges(tx, h.setId));
+  const changes = await fx.runtime.transaction((tx) =>
+    listChanges(tx, h.setId),
+  );
   assert.equal(changes.filter((c) => c.kind === 'removed').length, 1);
 });
 
@@ -374,16 +507,22 @@ test('R1-2: after read, edit and discard, a write with the original token 0 is r
     StaleFileError,
   );
   const after = (await h.mount().fs.stat('lore/a.md')).modifiedAt;
-  assert.ok(after.getTime() > 1, 'the discarded row keeps its revision as the token');
+  assert.ok(
+    after.getTime() > 1,
+    'the discarded row keeps its revision as the token',
+  );
   await h.mount().fs.writeFile('lore/a.md', 'again', { expectedMtime: after });
   assert.equal(await h.mount().fs.readFile('lore/a.md'), 'again');
 });
 
 test('an 8 MiB working body is searched and ranked within the 5 s deadline', async () => {
   const h = await openWorking(fx);
-  const line = 'the ancient citadel stood above the frosted harbors while a dragon slept\n';
+  const line =
+    'the ancient citadel stood above the frosted harbors while a dragon slept\n';
   let text = '';
-  while (text.length + line.length <= 8 * 1024 * 1024) text += line;
+  while (text.length + line.length <= 8 * 1024 * 1024) {
+    text += line;
+  }
   text += 'x'.repeat(8 * 1024 * 1024 - text.length);
   assert.equal(Buffer.byteLength(text), 8 * 1024 * 1024);
   await h.mount().fs.writeFile('big.md', text);
@@ -391,14 +530,24 @@ test('an 8 MiB working body is searched and ranked within the 5 s deadline', asy
   const out = await runGrep(h, { pattern: 'dragon slept', maxResults: 5 });
   assert.ok(performance.now() - grepStart < 5000);
   assert.equal(out.matches.length, 5);
-  assert.ok(out.incomplete === 'result-limit' || out.incomplete === null, String(out.incomplete));
+  assert.ok(
+    out.incomplete === 'result-limit' || out.incomplete === null,
+    String(out.incomplete),
+  );
   const stored = await h.mount().fs.readFile('big.md');
   const rankStart = performance.now();
   const ranked = await fx.runtime.transaction(async (tx) => {
     await tx.execute(sql`select set_config('statement_timeout', '5000', true)`);
-    return rankWorkingBodies(tx, [{ id: 'b', text: stored as string }], 'dragon harbors');
+    return rankWorkingBodies(
+      tx,
+      [{ id: 'b', text: stored as string }],
+      'dragon harbors',
+    );
   });
   assert.ok(performance.now() - rankStart < 5000);
-  assert.ok(ranked.kind === 'ok' && ranked.ranked.length === 1, JSON.stringify(ranked).slice(0, 200));
+  assert.ok(
+    ranked.kind === 'ok' && ranked.ranked.length === 1,
+    JSON.stringify(ranked).slice(0, 200),
+  );
   void addMember;
 });

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
 import {
   ensureKindImage,
   manifestConfigDigestFromObject,
@@ -137,14 +136,18 @@ function releaseNodeScripts(opts = {}) {
       {
         stdout: 'offscreen-release\n',
       },
-    [`inspect\0--format\0{{.ImageManifestDescriptor.platform.os}}\0${NODE_CP}`]: { stdout: 'linux\n' },
-    [`inspect\0--format\0{{.ImageManifestDescriptor.platform.architecture}}\0${NODE_CP}`]: {
-      stdout: 'x86_64\n',
-    },
-    [`inspect\0--format\0{{.ImageManifestDescriptor.platform.os}}\0${NODE_WORKER}`]: { stdout: 'linux\n' },
-    [`inspect\0--format\0{{.ImageManifestDescriptor.platform.architecture}}\0${NODE_WORKER}`]: {
-      stdout: 'x86_64\n',
-    },
+    [`inspect\0--format\0{{.ImageManifestDescriptor.platform.os}}\0${NODE_CP}`]:
+      { stdout: 'linux\n' },
+    [`inspect\0--format\0{{.ImageManifestDescriptor.platform.architecture}}\0${NODE_CP}`]:
+      {
+        stdout: 'x86_64\n',
+      },
+    [`inspect\0--format\0{{.ImageManifestDescriptor.platform.os}}\0${NODE_WORKER}`]:
+      { stdout: 'linux\n' },
+    [`inspect\0--format\0{{.ImageManifestDescriptor.platform.architecture}}\0${NODE_WORKER}`]:
+      {
+        stdout: 'x86_64\n',
+      },
     [`exec\0${NODE_CP}\0ctr\0-n\0k8s.io\0images\0ls`]: {
       stdout: ctrLine(controlTarget),
     },
@@ -592,7 +595,10 @@ test('foreign docker label refuses before load', () => {
 });
 
 import { createHash } from 'node:crypto';
-import { matchesRuntimeImageDigest, resolveRuntimePlatformConfig } from './kind-image-loader.mjs';
+import {
+  matchesRuntimeImageDigest,
+  resolveRuntimePlatformConfig,
+} from './kind-image-loader.mjs';
 
 test('runtime import wrapper proves exact target by content hash, not alias name', () => {
   const expected = 'sha256:' + 'b'.repeat(64);
@@ -600,16 +606,33 @@ test('runtime import wrapper proves exact target by content hash, not alias name
   const index = 'application/vnd.oci.image.index.v1+json';
   const node = 'offscreen-release-worker';
   const check = (children, tampered = false, scheduledNode = node) => {
-    const bytes = JSON.stringify({ schemaVersion: 2, mediaType: index,
-      manifests: children.map(digest => ({ mediaType: index, digest, size: 856 })) });
+    const bytes = JSON.stringify({
+      schemaVersion: 2,
+      mediaType: index,
+      manifests: children.map((digest) => ({
+        mediaType: index,
+        digest,
+        size: 856,
+      })),
+    });
     const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
     return matchesRuntimeImageDigest({
-      profileId: 'release', node: scheduledNode, observedDigest: digest,
-      expectedDigest: expected, acceptedIds: [expected],
+      profileId: 'release',
+      node: scheduledNode,
+      observedDigest: digest,
+      expectedDigest: expected,
+      acceptedIds: [expected],
       run(command, args) {
-        if (command === 'kind') return { status: 0, stdout: 'offscreen-release-control-plane\noffscreen-release-worker\n' };
-        if (args[0] === 'inspect') return { status: 0, stdout: 'offscreen-release' };
-        if (args[0] === 'exec' && args.at(-1) === digest) return { status: 0, stdout: tampered ? bytes + ' ' : bytes };
+        if (command === 'kind')
+          return {
+            status: 0,
+            stdout:
+              'offscreen-release-control-plane\noffscreen-release-worker\n',
+          };
+        if (args[0] === 'inspect')
+          return { status: 0, stdout: 'offscreen-release' };
+        if (args[0] === 'exec' && args.at(-1) === digest)
+          return { status: 0, stdout: tampered ? bytes + ' ' : bytes };
         return { status: 1, stdout: '' };
       },
     });
@@ -626,15 +649,21 @@ test('release generation references use full digest and preserve repository fami
   const d = 'sha256:' + 'a'.repeat(64);
   const alias = 'offscreen-lab-content-bootstrap:boot02';
   const generation = releaseGenerationRef(alias, d);
-  assert.equal(generation, 'offscreen-lab-content-bootstrap:sha256-' + 'a'.repeat(64));
+  assert.equal(
+    generation,
+    'offscreen-lab-content-bootstrap:sha256-' + 'a'.repeat(64),
+  );
   assert.equal(validateRefForProfile('release', generation), generation);
   assert.throws(() => releaseGenerationRef(alias, 'sha256:bad'));
-  assert.notEqual(generation, releaseGenerationRef(alias, 'sha256:' + 'b'.repeat(64)));
+  assert.notEqual(
+    generation,
+    releaseGenerationRef(alias, 'sha256:' + 'b'.repeat(64)),
+  );
 });
 
 test('historical import wrapper accepts identical executable config across packaging generations', () => {
   const blobs = new Map();
-  const blob = body => {
+  const blob = (body) => {
     const raw = JSON.stringify(body);
     const digest = 'sha256:' + createHash('sha256').update(raw).digest('hex');
     blobs.set(digest, raw);
@@ -643,33 +672,73 @@ test('historical import wrapper accepts identical executable config across packa
   const index = 'application/vnd.oci.image.index.v1+json';
   const manifest = 'application/vnd.oci.image.manifest.v1+json';
   const config = 'sha256:' + 'a'.repeat(64);
-  const makeManifest = id => blob({ schemaVersion: 2, mediaType: manifest, config: { digest: id }, layers: [] });
+  const makeManifest = (id) =>
+    blob({
+      schemaVersion: 2,
+      mediaType: manifest,
+      config: { digest: id },
+      layers: [],
+    });
   const m = makeManifest(config);
-  const target = (annotation, digest = m) => blob({ schemaVersion: 2, mediaType: index,
-    annotations: { generation: annotation }, manifests: [{ mediaType: manifest, digest, platform: { os: 'linux', architecture: 'amd64' } }] });
+  const target = (annotation, digest = m) =>
+    blob({
+      schemaVersion: 2,
+      mediaType: index,
+      annotations: { generation: annotation },
+      manifests: [
+        {
+          mediaType: manifest,
+          digest,
+          platform: { os: 'linux', architecture: 'amd64' },
+        },
+      ],
+    });
   const expected = target('current');
   const historical = target('previous');
-  const wrap = digest => blob({ schemaVersion: 2, mediaType: index, manifests: [{ mediaType: index, digest }] });
+  const wrap = (digest) =>
+    blob({
+      schemaVersion: 2,
+      mediaType: index,
+      manifests: [{ mediaType: index, digest }],
+    });
   const run = (command, args) => {
-    if (command === 'kind') return { status: 0, stdout: NODE_CP + '\n' + NODE_WORKER };
-    if (args[0] === 'inspect') return { status: 0, stdout: args[2].includes('architecture') ? 'amd64' : args[2].includes('.os') ? 'linux' : 'offscreen-release' };
+    if (command === 'kind')
+      return { status: 0, stdout: NODE_CP + '\n' + NODE_WORKER };
+    if (args[0] === 'inspect')
+      return {
+        status: 0,
+        stdout: args[2].includes('architecture')
+          ? 'amd64'
+          : args[2].includes('.os')
+            ? 'linux'
+            : 'offscreen-release',
+      };
     const raw = blobs.get(args.at(-1));
     return { status: raw === undefined ? 1 : 0, stdout: raw ?? '' };
   };
-  const check = observedDigest => matchesRuntimeImageDigest({ profileId: 'release', node: NODE_WORKER,
-    observedDigest, expectedDigest: expected, acceptedIds: [expected, config, m], run });
+  const check = (observedDigest) =>
+    matchesRuntimeImageDigest({
+      profileId: 'release',
+      node: NODE_WORKER,
+      observedDigest,
+      expectedDigest: expected,
+      acceptedIds: [expected, config, m],
+      run,
+    });
   assert.equal(check(wrap(historical)), true);
-  assert.equal(check(wrap(target('foreign', makeManifest('sha256:' + 'b'.repeat(64))))), false);
+  assert.equal(
+    check(wrap(target('foreign', makeManifest('sha256:' + 'b'.repeat(64))))),
+    false,
+  );
   const tampered = wrap(historical);
   blobs.set(tampered, blobs.get(tampered) + ' ');
   assert.equal(check(tampered), false);
 });
 
-
 // ---- shared runtime platform-config resolver (DER-E1 native image equivalence) ----
 function releaseImageWorld() {
   const blobs = new Map();
-  const blob = body => {
+  const blob = (body) => {
     const raw = JSON.stringify(body);
     const digest = 'sha256:' + createHash('sha256').update(raw).digest('hex');
     blobs.set(digest, raw);
@@ -678,13 +747,45 @@ function releaseImageWorld() {
   const index = 'application/vnd.oci.image.index.v1+json';
   const manifest = 'application/vnd.oci.image.manifest.v1+json';
   const platform = { os: 'linux', architecture: 'amd64' };
-  const makeManifest = config => blob({ schemaVersion: 2, mediaType: manifest, config: { digest: config }, layers: [] });
-  const makeIndex = (annotation, ...manifests) => blob({ schemaVersion: 2, mediaType: index, annotations: { g: annotation },
-    manifests: manifests.map(digest => ({ mediaType: manifest, digest, platform })) });
-  const wrap = digest => blob({ schemaVersion: 2, mediaType: index, manifests: [{ mediaType: index, digest }] });
+  const makeManifest = (config) =>
+    blob({
+      schemaVersion: 2,
+      mediaType: manifest,
+      config: { digest: config },
+      layers: [],
+    });
+  const makeIndex = (annotation, ...manifests) =>
+    blob({
+      schemaVersion: 2,
+      mediaType: index,
+      annotations: { g: annotation },
+      manifests: manifests.map((digest) => ({
+        mediaType: manifest,
+        digest,
+        platform,
+      })),
+    });
+  const wrap = (digest) =>
+    blob({
+      schemaVersion: 2,
+      mediaType: index,
+      manifests: [{ mediaType: index, digest }],
+    });
   const run = (command, args) => {
-    if (command === 'kind') return { status: 0, stdout: 'offscreen-release-control-plane\noffscreen-release-worker\n' };
-    if (args[0] === 'inspect') return { status: 0, stdout: args[2].includes('architecture') ? 'amd64' : args[2].includes('.os') ? 'linux' : 'offscreen-release' };
+    if (command === 'kind')
+      return {
+        status: 0,
+        stdout: 'offscreen-release-control-plane\noffscreen-release-worker\n',
+      };
+    if (args[0] === 'inspect')
+      return {
+        status: 0,
+        stdout: args[2].includes('architecture')
+          ? 'amd64'
+          : args[2].includes('.os')
+            ? 'linux'
+            : 'offscreen-release',
+      };
     const raw = blobs.get(args.at(-1));
     return { status: raw === undefined ? 1 : 0, stdout: raw ?? '' };
   };
@@ -697,12 +798,20 @@ test('resolveRuntimePlatformConfig resolves an import wrapper over a different p
   const manifest = w.makeManifest(config);
   const admittedTarget = w.makeIndex('admitted', manifest);
   const wrapper = w.wrap(w.makeIndex('previous', manifest));
-  const resolve = (digest, node = 'offscreen-release-worker') => resolveRuntimePlatformConfig({ profileId: 'release', node, digest, run: w.run });
+  const resolve = (digest, node = 'offscreen-release-worker') =>
+    resolveRuntimePlatformConfig({
+      profileId: 'release',
+      node,
+      digest,
+      run: w.run,
+    });
   assert.equal(resolve(wrapper), config);
   assert.equal(resolve(admittedTarget), config);
   assert.equal(resolve(manifest), config);
   // a different executable config never resolves to the admitted one
-  const other = w.wrap(w.makeIndex('other', w.makeManifest('sha256:' + 'e'.repeat(64))));
+  const other = w.wrap(
+    w.makeIndex('other', w.makeManifest('sha256:' + 'e'.repeat(64))),
+  );
   assert.notEqual(resolve(other), config);
   assert.equal(resolve(other), 'sha256:' + 'e'.repeat(64));
   // foreign/unknown node, malformed digest, missing content
@@ -720,9 +829,19 @@ test('resolveRuntimePlatformConfig refuses an ambiguous platform and an artifact
   const m1 = w.makeManifest('sha256:' + 'a'.repeat(64));
   const m2 = w.makeManifest('sha256:' + 'b'.repeat(64));
   const ambiguous = w.makeIndex('ambiguous', m1, m2);
-  const resolve = digest => resolveRuntimePlatformConfig({ profileId: 'release', node: 'offscreen-release-worker', digest, run: w.run });
+  const resolve = (digest) =>
+    resolveRuntimePlatformConfig({
+      profileId: 'release',
+      node: 'offscreen-release-worker',
+      digest,
+      run: w.run,
+    });
   assert.equal(resolve(ambiguous), null);
-  const artifact = 'sha256:' + createHash('sha256').update('{"schemaVersion":2,"artifactType":"x"}').digest('hex');
+  const artifact =
+    'sha256:' +
+    createHash('sha256')
+      .update('{"schemaVersion":2,"artifactType":"x"}')
+      .digest('hex');
   w.blobs.set(artifact, '{"schemaVersion":2,"artifactType":"x"}');
   assert.equal(resolve(artifact), null);
 });

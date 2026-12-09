@@ -50,6 +50,18 @@ pnpm dev:service observability restart
 - `up` never pulls (`--pull never`). If an image is missing, pull the exact digest named in `compose.observability.yaml` yourself.
 - Before a `git pull`, checkout or merge that can replace mounted configuration, dashboard or rule files, run `stop` while the group is still verifiably yours.
 
+## Pulling changes to mounted files
+
+The containers read their configuration, dashboard and rule files from this checkout. To take a change to any of them:
+
+1. Stop the applications (Ctrl-C on `pnpm dev`). The dev watcher can otherwise restart them on new code while the containers still run the old files.
+2. Run `pnpm dev:service observability stop`.
+3. Pull.
+4. Run `pnpm dev:service observability up`, then start `pnpm dev`.
+5. Check that the change took effect.
+
+Starting again is not proof that it did. On this machine a container [may keep the old file content until it is recreated](#recovery-and-refusals), and `up` or `restart` does not recreate a container because a mounted file changed. If the old behaviour remains, stop there: no supported command recreates the group. Keep the volumes and ask the owner to authorize recreating your own containers.
+
 ## Signing in to Grafana
 
 Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up. The user is `admin`; the generated password is `GF_SECURITY_ADMIN_PASSWORD` in `.env.observability.grafana` at the checkout root.
@@ -79,12 +91,21 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | Where                       | What to check                                                                                                   |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `Offscreen \| Overview`     | Last runtime sample age, backend scrape success (1 succeeded, 0 failed), and the [HTTP and gameplay panels](#http-and-gameplay-panels). |
-| `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU) and observed fresh heap (not RSS). Filter by `job` and `instance`. |
+| `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU), observed fresh heap (not RSS) and [database connection pools](#database-pool-panels). Filter by `job` and `instance`. |
 | `Offscreen \| Telemetry`    | Metric points and log records per second at each pipeline stage. No exact loss figure.                          |
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
 | Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
 
-The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo is provisioned but empty: there are no application traces, HTTP metrics or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo holds the API's [request traces](#request-traces); there are no other application traces and no dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+
+Every request ends in exactly one of `request completed`, `request failed` or `request aborted`. An aborted record means the response did not finish: usually the client left, but a server that drops its own response, or shuts down with it open, looks the same. Without a `status`, no response headers were sent; with one, the response had started. It does not say whether the work behind the request was done: check the current state before retrying a command.
+
+```logql
+{service_name="game-api"} |= "request aborted"
+{service_name="game-api"} |= "request aborted" | status=""
+```
+
+The second finds requests that ended before any response. **Not verified:** neither query against a running Loki.
 
 Two API warnings concern story play (`{service_name="game-api"} | severity_text="warn"`; neither carries a story, request or error field):
 
@@ -93,22 +114,61 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 | `story play attempt start failed; left to the reconciler` | The command was admitted, but the request could not start its Workflow. The Worker's reconciler retries; look for the Worker's `activity` records, and for `story play reconciliation of a row failed`. |
 | `redis connection error` | An API Redis connection failed. It repeats on every reconnect attempt, so count it as an outage in progress, not as separate faults. Live progress hints and previews may stop; reload to read the current state. |
 
+### Request traces
+
+Each API request is one trace. Its root span has method, route template, status and whether the response completed. Under it are [child spans](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) for the session check and for story quotes, commands, reads and the request to start an attempt. Time outside those spans is not broken down: there are no database, Redis or Temporal spans.
+
+A child's `returned` means the call came back, not that it succeeded: a refusal is returned too. `story.request_attempt_start` returning does not mean a Workflow started; look for the `story play attempt start failed; left to the reconciler` record and the Worker's `activity` records.
+
+- From a log: in Explore with Loki, open a `game-api` record and use **Open trace** beside `trace_id`.
+- From a trace ID to its records: `{service_name="game-api"} | trace_id="<id>"`.
+- To find abandoned requests in Tempo: `{ span.offscreen.http.outcome = "aborted" }`.
+- A trace can be fetched by ID within seconds; Tempo's search may lag behind it.
+
+Taking the change that added traces needs the [steps for mounted files](#pulling-changes-to-mounted-files). An older Collector drops **every** log record of a traced request and has nowhere to put the spans, and an older Grafana has no **Open trace** link. To check: call the API, then find its `request completed` record in Loki with the link beside `trace_id`. The change that added child spans needs the same steps; an older Collector drops every child span. To check it, call `GET /api/me` signed in and see `auth.verify_session` in the trace.
+
+**Seen** (2026-12-09): traces read back from a throwaway pinned Tempo by ID, and their records from Loki, fed by the built API code; the link's configuration loaded by a throwaway pinned Grafana. Child spans were read back the same way from a throwaway pinned Tempo. **Not verified:** the link clicked in Grafana, either query above in a running Grafana, and traces from the running applications.
+
+### Database pool panels
+
+Each line is one pool of one process: `job` (API or Worker), `instance` and pool (`runtime`, or `admin` for local Admin).
+
+- **Used is "not idle"**, including connections still opening. It does not mean a query is running.
+- An unused pool shows 0 entries: connections open on demand and close after 30 seconds idle.
+- **Waiting above 0** with utilization at 100% means callers are queueing for that pool. Readings are 15 seconds apart, so short waits are missed; no waiting in the panel is not proof of none.
+- These are the application's pools, not PostgreSQL's connection limit or other clients of the server.
+- A stopped process disappears after 60 seconds. Nothing is shown as zero in its place.
+
 ### HTTP and gameplay panels
 
-The Overview dashboard counts and summarizes the log records in Loki. These are estimates: export is best-effort and Loki keeps 72 hours. They describe events that were observed, not what a story or settlement is now. **No data is unknown, not zero**, including on the 5xx and failure panels. Time buckets are at least one minute.
+**HTTP panels** read the API's request duration histogram in Prometheus (`http_server_request_duration_seconds_count`, `_sum` and `_bucket`; labels `http_request_method`, `http_response_status_code`, `offscreen_http_outcome` and, for a listed route, `http_route`). The aggregate panels count health probes, streams and ordinary requests together.
+
+A change to `dev/collector.yaml` needs the [steps for mounted files](#pulling-changes-to-mounted-files): an older Collector drops every request metric that has a route.
 
 | Panel | What it shows |
 | ----- | ------------- |
-| API request completions per interval | `request completed` and `request failed` records, one per request. `request exception` is not counted. |
-| API 5xx completions per interval | The same records with status 500 or higher. |
-| Observed request log latency p50 / p95 | Their `responseTime` in milliseconds. Long-lived connections such as streams are included. |
+| API completed requests per second | Responses that finished, whatever their status. |
+| API 5xx responses per second | Completed responses with status 500 or higher. |
+| API duration of all completed responses p50 / p95 | Every route together. Estimated from buckets. A completed stream counts its whole lifetime. Above 10 s reads as 10 s. |
+| API aborted requests per second | Responses that never finished. A browser closing a live story stream is one, so this is not a fault count. |
+| API requests per second by method and route | Completed and aborted together. `unclassified` had no listed route. |
+| API response duration p95 by method and route | Completed responses of listed routes, without the two health routes and the two event streams (`/api/stories/:storyId/events`, `/api/dev/stories/:storyId/events`). |
+| Recent API 5xx diagnostic records | From Loki, newest first, at most 100 of each: terminal request records with status 500 or higher, and `request exception` records with their code. One failure usually appears as both, with one request ID. |
+
+- Rates miss the first observations of each new method, route, status and outcome combination after an API start, so a single rare event may read as zero or not appear. The 5xx diagnostic records show it, as does the `_count` series itself.
+- With export off, or after an outage, there is no data. That is unknown, not zero.
+
+**Gameplay panels** count and summarize the log records in Loki. These are estimates: export is best-effort and Loki keeps 72 hours. They describe events that were observed, not what a story or settlement is now. **No data is unknown, not zero**, including on the failure panels. Time buckets are at least one minute.
+
+| Panel | What it shows |
+| ----- | ------------- |
 | Worker activity duration p95 by activity | `durationMs` of `activity completed`; failed and cancelled executions are not included. |
 | Worker technical failures by activity | `activity failed`, counting each retry. |
 | Business outcomes reported per interval | `outcome` by activity, including `held` and `blocked`. |
 | Reconcile failed-row observations per interval | The sum of `failed` over reconcile passes, not a number of distinct rows. |
 | Recent held, refused, blocked and failed reconciliation records | The newest such records, at most 100 of each of the four kinds. |
 
-**Seen:** these queries against a throwaway pinned Loki holding synthetic records (2026-12-09). **Not verified:** the panels in a running Grafana, and the same queries over records from the running applications.
+**Seen** (2026-12-09): the HTTP queries and both 5xx record queries against a throwaway pinned Collector, Prometheus and Loki fed by the built API code; the gameplay queries against a throwaway pinned Loki holding synthetic records. **Not verified:** the panels drawn in a running Grafana, and any of these queries over data from the running applications.
 
 Further queries for held settlements and reconciliation, in Explore with Loki. **Not verified:** neither these queries against a running Loki nor delivery of the outcome, reason and count fields from a running Worker.
 
@@ -182,5 +242,57 @@ What identifies a mounted file depends on how Docker reports it; see [bind-sourc
 - Loopback ports do not isolate checkouts from each other as browser trust domains.
 - No release, production or capacity claim, and no alerting.
 - Retention over days, backend outage recovery and behavior under sustained load are **not qualified**.
+
+## Optional Phoenix trace UI (OBS-01)
+
+**Provisional local development use**; native container qualification is NOT RUN ([proof](../../work/changes/archive/2026-12/agent-observability/2026-12-09--obs-01-phoenix-service/PROOF.md)).
+
+Phoenix is an optional authenticated trace UI for agent development. It is **not** part of the Grafana observability group above: separate Compose project, credentials, and launcher path. Applications do not connect until a later Change wires them; `pnpm dev` does not start Phoenix.
+
+### Setup
+
+```sh
+pnpm dev:service phoenix setup <port>   # once per checkout; no Docker action
+```
+
+The port is explicit, in 1024..65535, and must not collide with this checkout's base, worker health or other optional service ports. Setup writes ignored private files `.env.phoenix.ports` (project identity and `PHOENIX_PORT`) and `.env.phoenix` (signing secret and initial admin password only). Setup never overwrites or adopts partial state.
+
+### Daily commands
+
+```sh
+pnpm dev:service phoenix up
+pnpm dev:service phoenix ps
+pnpm dev:service phoenix logs
+pnpm dev:service phoenix stop
+pnpm dev:service phoenix restart
+```
+
+| Command | Intended behavior |
+| --- | --- |
+| `up` | Validates private configuration and ownership, starts the Phoenix and HAProxy members, waits up to 60s for `GET /arize_phoenix_version` on the loopback port to return exactly `22.1.0` (readiness only, not continuous authentication proof), then requires both members running. |
+| `ps` | State of both members; the relay line includes `port=` when running. Read-only. |
+| `logs` | Last 200 lines of both members. Read-only. |
+| `stop` | Warns that stored traces and native API keys are lost, stops both members, verifies both are exited or created. With no group it succeeds and does nothing. |
+| `restart` | Same data-loss warning as `stop`, restarts both members, same bounded version wait as `up`, verifies both are running. |
+
+Open `http://127.0.0.1:<phoenix-port>`. Initial admin password is `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` in `.env.phoenix`; treat it like any other generated local secret (local editor only, never paste into chat or logs).
+
+### Retention and session storage
+
+The working store is SQLite on tmpfs inside the Phoenix container (192 MiB cap on `/data`). **Stop and restart discard it**, including traces and API keys created in the UI.
+
+Native policy is `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS=7` with a **weekly** sweep (Sunday midnight in the container). A trace can therefore remain for **up to about 14 days** while the session keeps running; do not read that as a guaranteed seven-day maximum or a promise of seven days of retention.
+
+### Refusals
+
+All commands refuse before mutating anything when ownership cannot be proven (wrong context, foreign or partial pair, extra network holder, unexpected image, port, mount, memory or tmpfs limit, network ID or hardening). Phoenix Compose and Docker inspection paths are time-bounded so a hung daemon cannot block the launcher indefinitely. There is no automatic cleanup, volume adoption or `down`. Preserve your own containers and networks; recovery is deliberate owner maintenance.
+
+Run lifecycle commands from one terminal at a time: nothing locks the pair between its inspection and the action.
+
+Known, cause unknown (seen once, 2026-12-09, not in six later runs): `stop` stopped both members and then refused its own follow-up inspection with `docker-command`. Nothing is falsely reported as done; check with `ps`. If it recurs, record which Docker subcommand failed, without its output, before changing anything. Do not add a retry or loosen the ownership check to hide it.
+
+Not yet shown on real containers: egress and relay refusal on the current source, the memory and storage limits under load, login, API key and ingest, retention expiry, a full store and the browser. Do not send ordinary application or protected content to this service before those are qualified.
+
+---
 
 The older Kubernetes stack is a separate system with its own [Kubernetes observability runbook](kubernetes-observability.md), retained for its authorized recovery scope. It is not part of this route, and nothing on this page applies to it.

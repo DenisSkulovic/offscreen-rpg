@@ -38,7 +38,7 @@ import {
   attemptBindingSchema,
   canonicalDigest,
   livePermissionAssociationOf,
-  livePermissionAssociationSchema,
+  type livePermissionAssociationSchema,
   quoteSchema,
   scopeRevisionSchema,
   type Admission,
@@ -147,14 +147,18 @@ export function createPermitVault(
   const nowMs = (): bigint => {
     const reading = readNanos();
     // Never let a regressing clock extend a permit.
-    if (reading > last) last = reading;
+    if (reading > last) {
+      last = reading;
+    }
     return last / 1_000_000n;
   };
   return {
     nowMs,
     mint(grant) {
       const deadlineMs = grant.startMs + grant.validityMs;
-      if (grant.validityMs <= 0n || nowMs() >= deadlineMs) return undefined;
+      if (grant.validityMs <= 0n || nowMs() >= deadlineMs) {
+        return undefined;
+      }
       const permit = DispatchPermit.create();
       records.set(permit, {
         attemptId: grant.attemptId,
@@ -180,7 +184,9 @@ export function createPermitVault(
       if (record.processIdentity !== processIdentity()) {
         return { status: 'denied', reason: 'foreign_process' };
       }
-      if (signal.aborted) return { status: 'denied', reason: 'aborted' };
+      if (signal.aborted) {
+        return { status: 'denied', reason: 'aborted' };
+      }
       if (nowMs() >= record.deadlineMs) {
         return { status: 'denied', reason: 'expired' };
       }
@@ -272,7 +278,9 @@ export class PendingPermit {
   readonly #fin: FinanceLock;
   #claimed = false;
   private constructor(secret: symbol, grant: PermitGrant, fin: FinanceLock) {
-    if (secret !== PENDING) throw new Error('PENDING_PERMIT_REFUSED');
+    if (secret !== PENDING) {
+      throw new Error('PENDING_PERMIT_REFUSED');
+    }
     this.#grant = grant;
     this.#fin = fin;
   }
@@ -287,7 +295,9 @@ export class PendingPermit {
     if (!FinanceLock.isCommitted(own.#fin)) {
       return { status: 'denied', reason: 'not_committed' };
     }
-    if (own.#claimed) return { status: 'denied', reason: 'already_claimed' };
+    if (own.#claimed) {
+      return { status: 'denied', reason: 'already_claimed' };
+    }
     // Spent whatever the outcome: a committed transition is never reminted.
     own.#claimed = true;
     const grant = own.#grant;
@@ -355,9 +365,13 @@ function admissionOf(row: OperationRow): Admission | undefined {
     .array(scopeRevisionSchema)
     .max(100)
     .safeParse(row.scopeRevisions);
-  if (!owner.success || !vector.success) return undefined;
+  if (!owner.success || !vector.success) {
+    return undefined;
+  }
   const rowAssociation = associationFromOperationRow(row);
-  if (rowAssociation === 'corrupt') return undefined;
+  if (rowAssociation === 'corrupt') {
+    return undefined;
+  }
   const parsed = admissionSchema.safeParse({
     version: 1,
     taskNamespace: row.taskNamespace,
@@ -387,7 +401,9 @@ function admissionOf(row: OperationRow): Admission | undefined {
           liveMissionKey: rowAssociation.liveMissionKey,
         }),
   });
-  if (!parsed.success) return undefined;
+  if (!parsed.success) {
+    return undefined;
+  }
   return admissionDigest(parsed.data) === row.admissionDigest
     ? parsed.data
     : undefined;
@@ -419,9 +435,13 @@ async function freshAuthority(
   | { readonly refusal: DenyReason }
 > {
   const answer = await context.checkCurrentAdmission(tx, admission, binding);
-  if (!answer.ok) return { refusal: 'authority_refused' };
+  if (!answer.ok) {
+    return { refusal: 'authority_refused' };
+  }
   const parsed = currentAdmissionSchema.safeParse(answer.current);
-  if (!parsed.success) return { refusal: 'authority_refused' };
+  if (!parsed.success) {
+    return { refusal: 'authority_refused' };
+  }
   const current = parsed.data;
   const fields = [
     'accountId',
@@ -550,8 +570,12 @@ export async function authorizeDispatch(
   deadline: string,
 ): Promise<AuthorizeResult> {
   const parsed = parseAuthorize(attemptId, exactBinding, deadline);
-  if ('status' in parsed) return parsed;
-  if (signal.aborted) return { status: 'denied', reason: 'aborted' };
+  if ('status' in parsed) {
+    return parsed;
+  }
+  if (signal.aborted) {
+    return { status: 'denied', reason: 'aborted' };
+  }
 
   // Monotonic start precedes the database call; validity is measured from it.
   const startMs = productionVault.nowMs();
@@ -561,7 +585,9 @@ export async function authorizeDispatch(
       authorizeIn(tx, fin, context, parsed, undefined, startMs),
     ),
   );
-  if (outcome.status !== 'dispatchCommitted') return outcome;
+  if (outcome.status !== 'dispatchCommitted') {
+    return outcome;
+  }
   // Committed and acknowledged. Mint only here, never from inside the callback.
   return claimPermit(outcome.pending, signal);
 }
@@ -621,21 +647,35 @@ export async function authorizeIn(
     .select()
     .from(usageAttempt)
     .where(eq(usageAttempt.id, attemptId));
-  if (attempt === undefined) return refuse('attempt_missing');
+  if (attempt === undefined) {
+    return refuse('attempt_missing');
+  }
   // Already committed, uncertain, settled or released: never a new permit.
-  if (attempt.state !== 'reserved') return refuse('not_reserved');
+  if (attempt.state !== 'reserved') {
+    return refuse('not_reserved');
+  }
   const operation = await findOperationById(tx, attempt.operationId);
-  if (operation === undefined) return refuse('operation_missing');
+  if (operation === undefined) {
+    return refuse('operation_missing');
+  }
   if (run !== undefined) {
     const mismatch = requireRun(operation, run);
-    if (mismatch !== undefined) return refuse(mismatch);
+    if (mismatch !== undefined) {
+      return refuse(mismatch);
+    }
   }
   const lane = await findLane(tx, operation.laneId);
-  if (lane === undefined) return refuse('lane_missing');
+  if (lane === undefined) {
+    return refuse('lane_missing');
+  }
   const admission = admissionOf(operation);
-  if (admission === undefined) return refuse('operation_integrity');
+  if (admission === undefined) {
+    return refuse('operation_integrity');
+  }
   const quote = quoteSchema.safeParse(attempt.quoteEvidence);
-  if (!quote.success) return refuse('operation_integrity');
+  if (!quote.success) {
+    return refuse('operation_integrity');
+  }
 
   const mismatch = bindingRefusal(
     bindingData,
@@ -645,8 +685,12 @@ export async function authorizeIn(
     lane,
     quote.data,
   );
-  if (mismatch !== undefined) return refuse(mismatch);
-  if (operation.closedToNewAt !== null) return refuse('operation_closed');
+  if (mismatch !== undefined) {
+    return refuse(mismatch);
+  }
+  if (operation.closedToNewAt !== null) {
+    return refuse('operation_closed');
+  }
   if (!(await isAfter(tx, operation.expiresAt, now))) {
     return refuse('operation_expired');
   }
@@ -667,7 +711,9 @@ export async function authorizeIn(
     bindingData,
     now,
   );
-  if ('refusal' in authority) return refuse(authority.refusal);
+  if ('refusal' in authority) {
+    return refuse(authority.refusal);
+  }
 
   const account = await findAccount(tx, operation.accountId);
   if (account === undefined || !account.enabled) {
@@ -681,7 +727,9 @@ export async function authorizeIn(
     modelId: operation.modelId,
     priceDigest: operation.priceDigest,
   });
-  if (gate !== undefined) return refuse(gate);
+  if (gate !== undefined) {
+    return refuse(gate);
+  }
   // As at reserve: nothing further is needed, the operation's own hold is in H.
   const rules = await checkRules(
     tx,
@@ -689,7 +737,9 @@ export async function authorizeIn(
     [{ ...admission, capMicrousd: 0n }],
     now,
   );
-  if ('refusal' in rules) return refuse(rules.refusal);
+  if ('refusal' in rules) {
+    return refuse(rules.refusal);
+  }
 
   // Permit expiry: the earliest of every bound, in database time.
   const candidates: SQL[] = [
@@ -713,7 +763,9 @@ export async function authorizeIn(
     return refuse('permit_window_closed');
   }
   const validityMs = BigInt(row.ms);
-  if (validityMs <= 0n) return refuse('permit_window_closed');
+  if (validityMs <= 0n) {
+    return refuse('permit_window_closed');
+  }
 
   const moved = await tx
     .update(usageAttempt)
@@ -727,7 +779,9 @@ export async function authorizeIn(
     )
     .returning({ id: usageAttempt.id });
   // Exactly one fresh transition; anything else returns with nothing written.
-  if (moved.length !== 1) return { status: 'conflict' };
+  if (moved.length !== 1) {
+    return { status: 'conflict' };
+  }
   return {
     status: 'dispatchCommitted',
     pending: PendingPermit.create(
@@ -756,6 +810,8 @@ export function authorizeDispatchIn(
   deadline: string,
 ): Promise<ComposedAuthorizeResult> {
   const parsed = parseAuthorize(attemptId, exactBinding, deadline);
-  if ('status' in parsed) return Promise.resolve(parsed);
+  if ('status' in parsed) {
+    return Promise.resolve(parsed);
+  }
   return authorizeIn(tx, fin, context, parsed, run, productionVault.nowMs());
 }

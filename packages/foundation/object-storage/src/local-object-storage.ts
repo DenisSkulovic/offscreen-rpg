@@ -30,7 +30,9 @@ export class LocalObjectStorage implements ObjectStorage {
   readonly root: string;
 
   constructor(root: string) {
-    if (!root.trim()) throw new Error('Object storage root is required');
+    if (!root.trim()) {
+      throw new Error('Object storage root is required');
+    }
     this.root = resolve(root);
   }
 
@@ -50,7 +52,9 @@ export class LocalObjectStorage implements ObjectStorage {
       const created = await durableExclusiveWrite(path, bytes);
       return created ? 'written' : 'already-exists';
     } catch (error) {
-      if (error instanceof ObjectStorageError) throw error;
+      if (error instanceof ObjectStorageError) {
+        throw error;
+      }
       throw new ObjectStorageError('unavailable', { cause: error });
     }
   }
@@ -73,10 +77,14 @@ export class LocalObjectStorage implements ObjectStorage {
     try {
       handle = await openLocalObject(path);
       const info = await handle.stat();
-      if (!info.isFile()) throw new ObjectStorageError('unavailable');
+      if (!info.isFile()) {
+        throw new ObjectStorageError('unavailable');
+      }
       return await readBoundedFile(handle, maxBytes, signal);
     } catch (error) {
-      if (error instanceof ObjectStorageError) throw error;
+      if (error instanceof ObjectStorageError) {
+        throw error;
+      }
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         throw new ObjectStorageError('missing', { cause: error });
       }
@@ -92,7 +100,9 @@ export class LocalObjectStorage implements ObjectStorage {
       await stat(path);
       return true;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return false;
+      }
       throw new ObjectStorageError('unavailable', { cause: error });
     }
   }
@@ -110,7 +120,9 @@ export class LocalObjectStorage implements ObjectStorage {
       try {
         entries = await readdir(path, { withFileTypes: true });
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          return;
+        }
         throw new ObjectStorageError('unavailable', { cause: error });
       }
       for (const entry of entries) {
@@ -173,12 +185,16 @@ async function readBoundedFile(
     throwIfAborted(signal);
     const length = Math.min(readChunkBytes, maxBytes - offset);
     const { bytesRead } = await handle.read(destination, offset, length, null);
-    if (bytesRead === 0) return destination.slice(0, offset);
+    if (bytesRead === 0) {
+      return destination.slice(0, offset);
+    }
     offset += bytesRead;
   }
   throwIfAborted(signal);
   const { bytesRead } = await handle.read(Buffer.alloc(1), 0, 1, null);
-  if (bytesRead > 0) throw new ObjectStorageError('too-large');
+  if (bytesRead > 0) {
+    throw new ObjectStorageError('too-large');
+  }
   return destination;
 }
 
@@ -215,7 +231,9 @@ async function durableExclusiveWrite(path: string, bytes: Uint8Array) {
       return true;
     } catch (error) {
       // 6. Destination already present vs other failure.
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error;
+      }
       await unlink(temporary).catch(() => undefined);
       return false;
     }
@@ -227,5 +245,7 @@ async function durableExclusiveWrite(path: string, bytes: Uint8Array) {
 }
 
 function requireContentType(contentType: string) {
-  if (!contentType.trim()) throw new Error('Object content type is required');
+  if (!contentType.trim()) {
+    throw new Error('Object content type is required');
+  }
 }

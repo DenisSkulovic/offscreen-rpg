@@ -68,14 +68,24 @@ function classify(exception: unknown): Problem {
     expose?: unknown;
   };
   // Concealment: a denied membership and a missing resource are one body.
-  if (exception instanceof AuthorityDenied) return refusal('not_available');
-  if (exception instanceof AuditUnavailable) return refusal('not_available');
+  if (exception instanceof AuthorityDenied) {
+    return refusal('not_available');
+  }
+  if (exception instanceof AuditUnavailable) {
+    return refusal('not_available');
+  }
   if (exception instanceof PlayerStreamLimitError) {
     return refusal('rate_limited');
   }
-  if (exception instanceof CodecBusyError) return refusal('content_busy');
-  if (error.status === 'commitUnknown') return refusal('outcome_unknown');
-  if (isRefusalCode(error.code)) return refusal(error.code);
+  if (exception instanceof CodecBusyError) {
+    return refusal('content_busy');
+  }
+  if (error.status === 'commitUnknown') {
+    return refusal('outcome_unknown');
+  }
+  if (isRefusalCode(error.code)) {
+    return refusal(error.code);
+  }
   // body-parser's own client errors (size, encoding, charset, aborted read).
   if (
     error.expose === true &&
@@ -151,7 +161,9 @@ export class ProblemDetailsFilter extends BaseExceptionFilter {
       }
       return;
     }
-    if (status < 500) return;
+    if (status < 500) {
+      return;
+    }
     this.logger.error(
       {
         code,

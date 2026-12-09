@@ -7,10 +7,7 @@ import {
 } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
 import type { Db, Tx } from '@offscreen/db';
-import {
-  commitPublication,
-  type PublicationResult,
-} from './commit.js';
+import { commitPublication, type PublicationResult } from './commit.js';
 import {
   preparePublication,
   PublicationRefusal,
@@ -32,8 +29,9 @@ export async function publishGenerated(
     readonly prepared: PreparedPublication;
   },
 ): Promise<PublicationResult> {
-  if (input.prepared.attemptId !== input.attemptId)
+  if (input.prepared.attemptId !== input.attemptId) {
     throw new PublicationRefusal('foreign-admission');
+  }
   return commitPublication(tx, {
     prepared: input.prepared,
     provenance: 'generated',
@@ -87,16 +85,20 @@ export async function publishAttempt(
       select status, executor_ref, admission_id, usage_operation_id
       from story_play_attempt where id = ${input.attemptId}`);
     const row = rows[0];
-    if (row === undefined || row.executor_ref !== input.executorRef)
+    if (row === undefined || row.executor_ref !== input.executorRef) {
       throw new AuthorityDenied();
+    }
     const operationId = row.usage_operation_id;
-    if (operationId === null)
+    if (operationId === null) {
       throw new Error('story play attempt has no funded operation');
+    }
     const [operation] = await tx
       .select({ actorId: usageOperation.actorId })
       .from(usageOperation)
       .where(eq(usageOperation.id, operationId));
-    if (!operation) throw new Error('story play operation is missing');
+    if (!operation) {
+      throw new Error('story play operation is missing');
+    }
     return {
       status: row.status,
       admissionId: row.admission_id,
@@ -123,7 +125,9 @@ export async function publishAttempt(
 
   if (attempt.status === 'published') {
     const existing = await readBack();
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      return existing;
+    }
   }
 
   let prepared: PreparedPublication;
@@ -133,7 +137,9 @@ export async function publishAttempt(
       userId: attempt.userId,
     });
   } catch (error) {
-    if (!(error instanceof PublicationRefusal)) throw error;
+    if (!(error instanceof PublicationRefusal)) {
+      throw error;
+    }
     return (await readBack()) ?? { kind: 'refused', code: error.code };
   }
 
@@ -142,8 +148,9 @@ export async function publishAttempt(
   let refusal: PublicationRefusalCode | undefined;
   const result = await financeTransaction(db, async (tx, fin) => {
     const clearance = await publicationClearance(tx, fin, attempt.operationId);
-    if (clearance.status !== 'cleared')
+    if (clearance.status !== 'cleared') {
       return { kind: 'blocked', reason: clearance.reason } as const;
+    }
     try {
       const published = await publish(tx, {
         attemptId: input.attemptId,
@@ -152,14 +159,21 @@ export async function publishAttempt(
       });
       return { kind: 'published', ...published } as const;
     } catch (error) {
-      if (error instanceof PublicationRefusal) refusal = error.code;
+      if (error instanceof PublicationRefusal) {
+        refusal = error.code;
+      }
       throw error;
     }
   });
-  if (refusal !== undefined) return { kind: 'refused', code: refusal };
-  if (result.status === 'committed') return result.value;
-  if (result.status === 'commitUnknown')
+  if (refusal !== undefined) {
+    return { kind: 'refused', code: refusal };
+  }
+  if (result.status === 'committed') {
+    return result.value;
+  }
+  if (result.status === 'commitUnknown') {
     return (await readBack()) ?? { kind: 'commit_unknown' };
+  }
   return {
     kind: 'not_committed',
     reason: result.status === 'denied' ? result.reason : result.status,

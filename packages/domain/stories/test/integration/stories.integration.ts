@@ -89,7 +89,9 @@ async function newProfile(owner: string, skillVersionIds: string[] = []) {
     content: { ...content(), skillVersionIds },
   });
   assert.equal(r.status, 'applied', JSON.stringify(r));
-  if (r.status !== 'applied' || !r.revisionId) throw new Error('unreachable');
+  if (r.status !== 'applied' || !r.revisionId) {
+    throw new Error('unreachable');
+  }
   return { profileId: r.profileId, revisionId: r.revisionId };
 }
 async function newSource(owner = alice, title = 'Lore') {
@@ -98,7 +100,9 @@ async function newSource(owner = alice, title = 'Lore') {
     title,
   });
   assert.equal(r.kind, 'created');
-  if (r.kind !== 'created') throw new Error('unreachable');
+  if (r.kind !== 'created') {
+    throw new Error('unreachable');
+  }
   return { collectionId: r.collectionId, edition: 0 };
 }
 const retire = (collectionId: string) =>
@@ -123,7 +127,9 @@ const input = (
 async function made(actor: { userId: string }, i: Record<string, unknown>) {
   const r = await createStory(db, actor, i);
   assert.equal(r.kind, 'created', JSON.stringify(r));
-  if (r.kind !== 'created') throw new Error('unreachable');
+  if (r.kind !== 'created') {
+    throw new Error('unreachable');
+  }
   return r;
 }
 const save = (
@@ -357,7 +363,9 @@ test('4 adoption racing a source retire and revoke resolves cleanly without dead
 test('5 a carried-forward reference survives a source retire and keeps its alias; aliases suffix; at most four; revisions are immutable', async () => {
   const pin = await newProfile('alice');
   const sources = [];
-  for (let k = 0; k < 4; k++) sources.push(await newSource(alice, 'Lore'));
+  for (let k = 0; k < 4; k++) {
+    sources.push(await newSource(alice, 'Lore'));
+  }
   const five = [...sources, await newSource(alice, 'Lore')];
   assert.equal(
     (await createStory(db, alice, input(pin, { references: five }))).kind,
@@ -484,8 +492,14 @@ test('7 a share-locked participant check blocks removeMember until it commits; t
   let waiting = false;
   for (let k = 0; k < 100 && !waiting; k++) {
     waiting =
-      (await rows(`select 1 from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`)).length > 0;
-    if (!waiting) await sleep(50);
+      (
+        await rows(
+          `select 1 from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`,
+        )
+      ).length > 0;
+    if (!waiting) {
+      await sleep(50);
+    }
   }
   const wasRemoved = removed;
   release();
@@ -554,13 +568,17 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
     }),
     readFile: async (p: string) => {
       const c = files[p];
-      if (c === undefined) throw new Error(`ENOENT ${p}`);
+      if (c === undefined) {
+        throw new Error(`ENOENT ${p}`);
+      }
       return c;
     },
     readdir: async (p: string) => {
       const names = new Map<string, string>();
       for (const f of Object.keys(files)) {
-        if (!f.startsWith(`${p}/`)) continue;
+        if (!f.startsWith(`${p}/`)) {
+          continue;
+        }
         const rest = f.slice(p.length + 1);
         names.set(
           rest.split('/')[0]!,
@@ -573,11 +591,13 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
   };
   const published = await publishSkill(db, source as never, 'craft');
   assert.equal(published.status, 'published');
-  if (published.status !== 'published') return;
+  if (published.status !== 'published') {
+    return;
+  }
   const pin = await newProfile('alice', [published.skillVersionId]);
   const src = await newSource(alice, 'Atlas');
   const s = await made(alice, input(pin));
-  for (let rev = 1; rev <= 3; rev++)
+  for (let rev = 1; rev <= 3; rev++) {
     assert.equal(
       (
         await save(alice, s.storyId, rev, {
@@ -587,6 +607,7 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
       ).kind,
       'saved',
     );
+  }
   const capture = await db.transaction((tx) =>
     readCaptureForAdmission(tx, s.storyId),
   );

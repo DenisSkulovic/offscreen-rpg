@@ -47,14 +47,19 @@ async function expectKeyboardOnce(page: Page, state: string) {
         'a[href], button, input, select, textarea, [tabindex="0"]',
       ),
     ].filter((element) => {
-      if (element.matches(':disabled') || !element.checkVisibility())
+      if (element.matches(':disabled') || !element.checkVisibility()) {
         return false;
+      }
       if (element instanceof HTMLInputElement && element.type === 'radio') {
         const checked = document.querySelector(
           `input[name="${element.name}"]:checked`,
         );
-        if (checked && checked !== element) return false;
-        if (groups.has(element.name)) return false;
+        if (checked && checked !== element) {
+          return false;
+        }
+        if (groups.has(element.name)) {
+          return false;
+        }
         groups.add(element.name);
       }
       return true;
@@ -78,7 +83,9 @@ async function expectKeyboardOnce(page: Page, state: string) {
         (document.activeElement as HTMLElement | null)?.dataset['e2eTab'] ??
         'none',
     );
-    if (stop !== 'none') reached.push(stop);
+    if (stop !== 'none') {
+      reached.push(stop);
+    }
   }
   expect
     .soft([...reached].sort(), `${state}: tab stops`)
@@ -162,7 +169,9 @@ test('loading and error are distinct from empty', async ({
   const held = new Promise<void>((resolve) => (release = resolve));
   let fail = false;
   await page.route('**/api/stories/*/publications*', async (route) => {
-    if (fail) return route.fulfill({ status: 503, body: '{}' });
+    if (fail) {
+      return route.fulfill({ status: 503, body: '{}' });
+    }
     await held;
     return route.fallback();
   });

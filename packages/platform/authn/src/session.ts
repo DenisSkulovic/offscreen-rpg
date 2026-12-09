@@ -34,7 +34,9 @@ export async function resolveSession(
     }
     throw error;
   }
-  if (!session) return { status: 'unauthenticated' };
+  if (!session) {
+    return { status: 'unauthenticated' };
+  }
   const user = currentUserSchema.parse({
     id: session.user.id,
     name: session.user.name,

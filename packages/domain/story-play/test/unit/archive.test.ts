@@ -55,8 +55,9 @@ test('source: every read authorizes read capability before any row read; no work
   // Each transaction body opens with the member check.
   const bodies = code.split('db.transaction(async (tx) => {').slice(1);
   assert.equal(bodies.length, 4);
-  for (const body of bodies)
+  for (const body of bodies) {
     assert.match(body.trimStart(), /^await authorizeRead\(tx,/);
+  }
   // Published relations only; never the working, scratch, draft or receipt tables.
   assert.doesNotMatch(
     code,
@@ -68,9 +69,15 @@ test('source: every read authorizes read capability before any row read; no work
 test('exports: archive reads and the verified opening, none of the publication internals', () => {
   const index = readFileSync('src/index.ts', 'utf8')
     .replace(/\/\/.*/g, '')
-    .replace("export { publishPreparedOpening } from './publication/prepared-opening.js';", '');
+    .replace(
+      "export { publishPreparedOpening } from './publication/prepared-opening.js';",
+      '',
+    );
   // Only exported names are judged: a module path may say `publication`. `export *` would hide names.
   assert.doesNotMatch(index, /export \*/);
-  assert.doesNotMatch(index.replace(/from '[^']+'/g, ''), /publication|publish|commit|admit/i);
+  assert.doesNotMatch(
+    index.replace(/from '[^']+'/g, ''),
+    /publication|publish|commit|admit/i,
+  );
   assert.match(index, /readArchiveDocument\b/);
 });

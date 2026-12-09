@@ -14,8 +14,9 @@ export type ReadFence = (tx: Tx) => Promise<FenceGrant>;
  * or a grant row. Any failure is `AuthorityDenied`.
  */
 export function createReadFence(identity: FenceIdentity): ReadFence {
-  if (identity.executorRef.length === 0)
+  if (identity.executorRef.length === 0) {
     throw new RangeError('executorRef must not be empty');
+  }
   return async (tx) => {
     const participant = await requireCurrentParticipant(tx, {
       storyId: identity.storyId,
@@ -48,8 +49,9 @@ export function createReadFence(identity: FenceIdentity): ReadFence {
       attempt.status !== 'running' ||
       attempt.executorRef !== identity.executorRef ||
       attempt.erasurePendingAt
-    )
+    ) {
       throw new AuthorityDenied();
+    }
     return {
       memberId: participant.memberId,
       admissionId: attempt.admissionId,

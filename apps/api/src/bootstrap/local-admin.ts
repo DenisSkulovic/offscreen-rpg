@@ -17,6 +17,7 @@ import {
   type Database,
 } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
+import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import { readConfig } from '../config/env.schema.js';
 import type { LocalAdmin } from '../modules/admin/admin.module.js';
 
@@ -133,6 +134,8 @@ export async function openLocalAdmin(
     const { grants } = profile;
     const reportFailure = (step: string, error: unknown) =>
       logger.error(`local admin: ${step} failed (${errorCode(error)})`);
+    // Reported only from here: a refused login never shows up as a pool.
+    const reported = withPoolMetrics(pool, 'admin');
     return {
       operations: createAdminOperations({
         db: runtimeDb,
@@ -145,7 +148,7 @@ export async function openLocalAdmin(
         grants,
         reportFailure,
       }),
-      close: () => pool.close(),
+      close: () => reported.close(),
     };
   } catch (error) {
     await pool.close().catch(() => undefined);

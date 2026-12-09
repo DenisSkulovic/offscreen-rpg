@@ -17,9 +17,12 @@ export function resolveOutcome(
   attemptStatus: string,
 ): EffectResolution {
   const decided = decideReceipt(receipt, intentSha256);
-  if (decided.kind === 'same')
+  if (decided.kind === 'same') {
     return { kind: 'stored', result: decided.result };
-  if (decided.kind === 'different') return { kind: 'held' };
+  }
+  if (decided.kind === 'different') {
+    return { kind: 'held' };
+  }
   return attemptStatus === 'running'
     ? { kind: 'not-found' }
     : { kind: 'known-no-effect' };
@@ -49,7 +52,9 @@ export async function resolveWorkingEffect(
         eq(storyPlayAdmission.id, storyPlayAttempt.admissionId),
       )
       .where(eq(storyPlayAttempt.id, input.attemptId));
-    if (owner === undefined) throw new AuthorityDenied();
+    if (owner === undefined) {
+      throw new AuthorityDenied();
+    }
     await requireCurrentParticipant(tx, {
       storyId: owner.storyId,
       userId: input.userId,
@@ -63,8 +68,9 @@ export async function resolveWorkingEffect(
       .from(storyPlayAttempt)
       .where(and(eq(storyPlayAttempt.id, input.attemptId)))
       .for('share');
-    if (attempt === undefined || attempt.executorRef !== input.executorRef)
+    if (attempt === undefined || attempt.executorRef !== input.executorRef) {
       throw new AuthorityDenied();
+    }
     const { rows } = await tx.execute<{
       intent_sha256: string;
       result: WorkingResult;

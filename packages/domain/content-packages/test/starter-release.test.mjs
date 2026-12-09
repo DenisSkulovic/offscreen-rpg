@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { StarterReleaseError, readStarterRelease } from '../dist/index.js';
 
-const fixture = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'starter');
+const fixture = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'fixtures',
+  'starter',
+);
 const bodyPath = 'experiences/sample-experience/opening.md';
 
 async function withCopy(run) {
@@ -25,8 +37,16 @@ async function pins() {
   const [experience] = release.listExperiences();
   return {
     release,
-    template: { key: template.key, version: template.version, digest: template.digest },
-    experience: { key: experience.key, version: experience.version, digest: experience.digest },
+    template: {
+      key: template.key,
+      version: template.version,
+      digest: template.digest,
+    },
+    experience: {
+      key: experience.key,
+      version: experience.version,
+      digest: experience.digest,
+    },
   };
 }
 
@@ -48,19 +68,35 @@ test('the fixture release reads, lists and resolves exact pins', async () => {
 
 test('a wrong digest, older version or unknown key resolves stale', async () => {
   const { release, template, experience } = await pins();
-  assert.deepEqual(release.resolveTemplate({ ...template, digest: 'f'.repeat(64) }), { status: 'stale' });
-  assert.deepEqual(release.resolveExperience({ ...experience, digest: 'f'.repeat(64) }), { status: 'stale' });
-  assert.deepEqual(release.resolveExperience({ ...experience, version: 0 }), { status: 'stale' });
-  assert.deepEqual(release.resolveTemplate({ ...template, key: 'nope' }), { status: 'stale' });
+  assert.deepEqual(
+    release.resolveTemplate({ ...template, digest: 'f'.repeat(64) }),
+    { status: 'stale' },
+  );
+  assert.deepEqual(
+    release.resolveExperience({ ...experience, digest: 'f'.repeat(64) }),
+    { status: 'stale' },
+  );
+  assert.deepEqual(release.resolveExperience({ ...experience, version: 0 }), {
+    status: 'stale',
+  });
+  assert.deepEqual(release.resolveTemplate({ ...template, key: 'nope' }), {
+    status: 'stale',
+  });
 });
 
 test('one edited byte with an unchanged inventory is refused at read', async () => {
   await withCopy(async (root) => {
-    await writeFile(join(root, bodyPath), 'The tide went out and did not return!\n');
+    await writeFile(
+      join(root, bodyPath),
+      'The tide went out and did not return!\n',
+    );
     await assert.rejects(readStarterRelease(root), (error) => {
       assert.ok(error instanceof StarterReleaseError);
       assert.equal(error.code, 'release-mismatch');
-      assert.match(error.message, /computed [0-9a-f]{64} but the inventory declares [0-9a-f]{64}/);
+      assert.match(
+        error.message,
+        /computed [0-9a-f]{64} but the inventory declares [0-9a-f]{64}/,
+      );
       return true;
     });
   });
@@ -70,9 +106,14 @@ test('an item missing from the inventory is refused as unrecorded', async () => 
   await withCopy(async (root) => {
     const path = join(root, 'releases.json');
     const inventory = JSON.parse(await readFile(path, 'utf8'));
-    inventory.entries = inventory.entries.filter((entry) => entry.kind !== 'template');
+    inventory.entries = inventory.entries.filter(
+      (entry) => entry.kind !== 'template',
+    );
     await writeFile(path, JSON.stringify(inventory));
-    await assert.rejects(readStarterRelease(root), (error) => error.code === 'release-unrecorded');
+    await assert.rejects(
+      readStarterRelease(root),
+      (error) => error.code === 'release-unrecorded',
+    );
   });
 });
 
@@ -88,7 +129,9 @@ test('a delisted entry is hidden and its pin resolves stale', async () => {
     assert.equal(release.listExperiences().length, 0);
     assert.equal(release.getTemplate('sample-template'), undefined);
     assert.deepEqual(release.resolveTemplate(template), { status: 'stale' });
-    assert.deepEqual(release.resolveExperience(experience), { status: 'stale' });
+    assert.deepEqual(release.resolveExperience(experience), {
+      status: 'stale',
+    });
   });
 });
 

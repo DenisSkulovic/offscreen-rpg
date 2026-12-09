@@ -35,7 +35,9 @@ export function publishState(stack: Stack): void {
 
 export function readState(): StackState {
   const path = process.env[VARIABLE];
-  if (!path) throw new Error('NOT RUN: the global setup did not start a stack');
+  if (!path) {
+    throw new Error('NOT RUN: the global setup did not start a stack');
+  }
   return JSON.parse(readFileSync(path, 'utf8')) as StackState;
 }
 

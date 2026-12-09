@@ -79,10 +79,15 @@ async function run(load: (typeof formats)[number][1], options: Options = {}) {
       .toUpperCase()
       .split(/\s+/)[0]!;
     commands.push(command);
-    if (command === 'BEGIN' && options.failBegin) throw new Error('begin');
-    if (command === 'ROLLBACK' && options.failRollback)
+    if (command === 'BEGIN' && options.failBegin) {
+      throw new Error('begin');
+    }
+    if (command === 'ROLLBACK' && options.failRollback) {
       throw new Error('rollback');
-    if (command === 'COMMIT' && options.failCommit) throw new Error('commit');
+    }
+    if (command === 'COMMIT' && options.failCommit) {
+      throw new Error('commit');
+    }
     const tag =
       command === 'COMMIT' && options.commitTag ? options.commitTag : command;
     return { command: tag, rows: [], rowCount: 0, fields: [], oid: 0 };
@@ -99,8 +104,12 @@ async function run(load: (typeof formats)[number][1], options: Options = {}) {
         await tx.execute(
           (sql as (s: TemplateStringsArray) => unknown)`select 1`,
         );
-        if (options.emitClientError) client.emit('error', new Error('socket'));
-        if ('failCallback' in options) throw options.failCallback;
+        if (options.emitClientError) {
+          client.emit('error', new Error('socket'));
+        }
+        if ('failCallback' in options) {
+          throw options.failCallback;
+        }
         return 'ok';
       },
     );

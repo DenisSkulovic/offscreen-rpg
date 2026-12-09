@@ -27,7 +27,9 @@ test('adoptable root and grant predicates match adoption admission', () => {
   assert.ok(
     !isAdoptableRoot(root({ id: 'a', mode: 'managed', managerScopeId: 's' })),
   );
-  assert.ok(!isAdoptableRoot(root({ id: 'a', retiredAt: '2020-01-01T00:00:00Z' })));
+  assert.ok(
+    !isAdoptableRoot(root({ id: 'a', retiredAt: '2020-01-01T00:00:00Z' })),
+  );
   assert.ok(!hasCurrentGrant(undefined));
 });
 

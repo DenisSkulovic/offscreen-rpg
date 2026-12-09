@@ -31,7 +31,9 @@ export async function newCollection(db: Db, title = 'Story'): Promise<string> {
     title,
   });
   assert.equal(result.kind, 'created');
-  if (result.kind !== 'created') throw new Error('unreachable');
+  if (result.kind !== 'created') {
+    throw new Error('unreachable');
+  }
   return result.collectionId;
 }
 
@@ -60,7 +62,9 @@ export interface Committed {
 
 export function committed(result: EditResult): Committed {
   assert.equal(result.kind, 'committed', JSON.stringify(result));
-  if (result.kind !== 'committed') throw new Error('unreachable');
+  if (result.kind !== 'committed') {
+    throw new Error('unreachable');
+  }
   return result;
 }
 
@@ -92,7 +96,9 @@ export async function commitMany(
       collectionId,
       docs.slice(i, i + size).map((d) => create(d.path, d.body)),
     );
-    for (const c of result.changed) ids.set(c.path, c.documentId);
+    for (const c of result.changed) {
+      ids.set(c.path, c.documentId);
+    }
   }
   return ids;
 }
@@ -168,7 +174,9 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
   const workspace = new Workspace({
     filesystem: new LocalFilesystem({ basePath: dir }),
     // The tool otherwise truncates its output by tokens, which would hide differences.
-    tools: { [WORKSPACE_TOOLS.FILESYSTEM.GREP]: { maxOutputTokens: 100_000_000 } },
+    tools: {
+      [WORKSPACE_TOOLS.FILESYSTEM.GREP]: { maxOutputTokens: 100_000_000 },
+    },
   });
   const tools = await createWorkspaceTools(workspace);
   const tool = tools[WORKSPACE_TOOLS.FILESYSTEM.GREP];
@@ -205,16 +213,20 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
       for (const row of rows.slice(2)) {
         const m = /^\.?\/?([^:\n]+):(\d+):(\d+): (.*)$/s.exec(row);
         const c = /^\.?\/?([^:\n]+):(\d+)- (.*)$/s.exec(row);
-        if (m)
-          file((m[1] as string).replace(/^\.\//, '')).matches.set(Number(m[2]), {
-            column: Number(m[3]) - 1,
-            text: m[4] as string,
-          });
-        else if (c)
+        if (m) {
+          file((m[1] as string).replace(/^\.\//, '')).matches.set(
+            Number(m[2]),
+            {
+              column: Number(m[3]) - 1,
+              text: m[4] as string,
+            },
+          );
+        } else if (c) {
           file((c[1] as string).replace(/^\.\//, '')).context.set(
             Number(c[2]),
             c[3] as string,
           );
+        }
       }
       return { summary: rows[0] as string, view };
     },
@@ -246,14 +258,20 @@ export function providerView(
       );
       (m.after ?? []).forEach((t, i) => file.context.set(m.line + 1 + i, t));
     }
-    for (const line of file.matches.keys()) file.context.delete(line);
+    for (const line of file.matches.keys()) {
+      file.context.delete(line);
+    }
     view.set(prefix + result.path, file);
   }
   return view;
 }
 
 /** Order-insensitive deep comparison of two views (files, lines, columns, text, context). */
-export function assertSameView(actual: GrepView, expected: GrepView, label: string) {
+export function assertSameView(
+  actual: GrepView,
+  expected: GrepView,
+  label: string,
+) {
   assert.deepEqual(
     [...actual.keys()].sort(byPathC),
     [...expected.keys()].sort(byPathC),
@@ -290,8 +308,12 @@ export function prng(seed: number): () => number {
 
 export function percentile(samples: readonly number[], p: number): number {
   const sorted = [...samples].sort((a, b) => a - b);
-  if (sorted.length === 0) return Number.NaN;
-  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)] as number;
+  if (sorted.length === 0) {
+    return Number.NaN;
+  }
+  return sorted[
+    Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)
+  ] as number;
 }
 
 export const ms = (n: number) => Math.round(n * 100) / 100;

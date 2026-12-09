@@ -25,12 +25,15 @@ processors:
     - resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"
     - scope.name != "@opentelemetry/instrumentation-pino" or scope.version != "0.69.0"
     - not IsString(log.body)
-    - not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)
+    # Only game-api request records may carry a trace, and then both IDs.
+    - resource.attributes["service.name"] != "game-api" and (not IsEmpty(log.trace_id) or not IsEmpty(log.span_id))
+    - (IsEmpty(log.trace_id) and not IsEmpty(log.span_id)) or (not IsEmpty(log.trace_id) and IsEmpty(log.span_id))
     - log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR
     # Each service has its own fixed messages, and some are admitted at one severity only.
-    - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
+    - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
     - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|worker failed|worker diagnostic|database connection error|redis error|redis connection error|story play opening start failed; left to the reconciler|story play reconciliation of a row failed|story play attempt start failed; left to the reconciler|activity started|activity completed|activity cancelled|activity failed)$")
     - log.body == "request exception" and log.severity_number != SEVERITY_NUMBER_ERROR
+    - log.body == "request aborted" and log.severity_number != SEVERITY_NUMBER_INFO
     - resource.attributes["service.name"] == "game-api" and IsMatch(log.body, "^(redis connection error|story play attempt start failed; left to the reconciler)$") and log.severity_number != SEVERITY_NUMBER_WARN
     - resource.attributes["service.name"] == "game-worker" and IsMatch(log.body, "^(worker starting|worker stopped|activity started|activity completed|activity cancelled)$") and log.severity_number != SEVERITY_NUMBER_INFO
     - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|activity started|activity completed|activity cancelled)$") and log.severity_number != SEVERITY_NUMBER_ERROR
@@ -43,8 +46,25 @@ processors:
     - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")
     - resource.attributes["deployment.environment.name"] != "development"
     - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-    - scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0"
-    - not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
+    # Three meters are admitted: Node runtime from every service, the request duration of
+    # game-api and the database pools of game-api and game-worker.
+    - (scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0") and scope.name != "offscreen.http" and scope.name != "offscreen.db.pool"
+    - scope.name == "offscreen.http" and (resource.attributes["service.name"] != "game-api" or metric.name != "http.server.request.duration")
+    - scope.name == "offscreen.http" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_HISTOGRAM or metric.aggregation_temporality != AGGREGATION_TEMPORALITY_CUMULATIVE)
+    # A request duration point has a method, an outcome, a status if the headers were sent, a route
+    # if a listed one matched, and nothing else. A point of another shape is dropped, not stripped,
+    # which would merge it into another series.
+    - scope.name == "offscreen.http" and (not IsString(datapoint.attributes["http.request.method"]) or not IsMatch(datapoint.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$"))
+    - scope.name == "offscreen.http" and (not IsString(datapoint.attributes["offscreen.http.outcome"]) or not IsMatch(datapoint.attributes["offscreen.http.outcome"], "^(completed|aborted)$"))
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and (not IsInt(datapoint.attributes["http.response.status_code"]) or datapoint.attributes["http.response.status_code"] < 100 or datapoint.attributes["http.response.status_code"] > 599)
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and datapoint.attributes["offscreen.http.outcome"] == "completed"
+    # The route and method pairs of `apps/api/src/bootstrap/request-outcome.ts`.
+    - scope.name == "offscreen.http" and datapoint.attributes["http.route"] != nil and (not IsString(datapoint.attributes["http.route"]) or not IsMatch(Concat([datapoint.attributes["http.request.method"], datapoint.attributes["http.route"]], " "), "^(GET /healthz/live|GET /healthz/ready|GET /api/me|GET /api/auth/callback/github|GET /api/admin/me|GET /api/admin/accounts|GET /api/admin/accounts/:userId|GET /api/admin/accounts/:userId/usage|GET /api/collections|GET /api/collections/:collectionId/editions/:edition/documents|GET /api/collections/:collectionId/editions/:edition/documents/:documentId|GET /api/dev/capabilities|GET /api/dev/stories/:storyId/events|GET /api/dev/stories/:storyId/workbench|GET /api/dev/stories/:storyId/attempts/:attemptId/events|GET /api/storyteller/profiles|GET /api/creative-settings/options|GET /api/starter/templates|GET /api/starter/experiences|GET /api/stories/home|GET /api/stories|GET /api/stories/:storyId/archive|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history|GET /api/stories/launches/:launchId|GET /api/stories/:storyId|GET /api/stories/:storyId/operations/:operationId|GET /api/stories/:storyId/publications|GET /api/stories/:storyId/publications/:sequence|GET /api/stories/:storyId/events|POST /api/auth/sign-in/social|POST /api/auth/sign-out|POST /api/stories/launch-quotes|POST /api/stories/:storyId/quotes|PUT /api/admin/accounts/:userId/usage/allowance/:commandId|PUT /api/stories/launches/:launchId|PUT /api/stories/:storyId/decisions/:operationId|PUT /api/stories/:storyId/opening-start/:operationId|PUT /api/stories/:storyId/retries/:operationId)$"))
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and datapoint.attributes["http.route"] == nil and Len(datapoint.attributes) != 2
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] == nil and datapoint.attributes["http.route"] != nil and Len(datapoint.attributes) != 3
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and datapoint.attributes["http.route"] == nil and Len(datapoint.attributes) != 3
+    - scope.name == "offscreen.http" and datapoint.attributes["http.response.status_code"] != nil and datapoint.attributes["http.route"] != nil and Len(datapoint.attributes) != 4
+    - scope.name != "offscreen.http" and scope.name != "offscreen.db.pool" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
     - metric.name == "nodejs.eventloop.time" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
       != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != true)
     - metric.name == "nodejs.eventloop.time" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["nodejs.eventloop.state"])
@@ -71,6 +91,56 @@ processors:
     - metric.name == "v8js.resource.active" and (metric.unit != "{resource}" or metric.type != METRIC_DATA_TYPE_GAUGE)
     - metric.name == "v8js.resource.active" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.resource.type"]) or
       not IsMatch(datapoint.attributes["v8js.resource.type"], "^(PipeWrap|PipeServerWrap|TCPWrap|TCPServerWrap|TCPSocketWrap|TLSWrap|Timeout|Immediate|TTYWrap|SignalWrap|FSReqCallback|FSReqPromise|GetAddrInfoReqWrap|GetNameInfoReqWrap|ProcessWrap|UDPWrap|MessagePort|Worker|FileHandleCloseReq|StatWatcher|FSEventWrap|ShutdownWrap|ConnectWrap|WriteWrap|Zlib|HTTPParser|HttpClientRequest|HttpServerResponse)$"))
+    # Two span shapes of game-api are admitted: the request's server span
+    # (`apps/api/src/bootstrap/request-metrics.ts`) and its operation child spans.
+    # A span of another shape is dropped, not repaired. Type checks come first so that no
+    # comparison can raise.
+    # The pool metrics of `packages/foundation/observability/src/pool-metrics.ts`. As for the
+    # request duration, a point of another shape is dropped, not stripped.
+    - scope.name == "offscreen.db.pool" and resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"
+    - scope.name == "offscreen.db.pool" and not IsMatch(metric.name, "^(db[.]client[.]connection[.]count|db[.]client[.]connection[.]limit|db[.]client[.]connection[.]pending_requests)$")
+    - scope.name == "offscreen.db.pool" and (metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != false)
+    - scope.name == "offscreen.db.pool" and metric.name == "db.client.connection.pending_requests" and metric.unit != "{request}"
+    - scope.name == "offscreen.db.pool" and metric.name != "db.client.connection.pending_requests" and metric.unit != "{connection}"
+    - scope.name == "offscreen.db.pool" and (not IsString(datapoint.attributes["db.client.connection.pool.name"]) or not IsMatch(datapoint.attributes["db.client.connection.pool.name"], "^(runtime|admin)$"))
+    - scope.name == "offscreen.db.pool" and datapoint.attributes["db.client.connection.pool.name"] == "admin" and resource.attributes["service.name"] != "game-api"
+    - scope.name == "offscreen.db.pool" and metric.name == "db.client.connection.count" and (Len(datapoint.attributes) != 2 or not IsString(datapoint.attributes["db.client.connection.state"]) or not IsMatch(datapoint.attributes["db.client.connection.state"], "^(idle|used)$"))
+    - scope.name == "offscreen.db.pool" and metric.name != "db.client.connection.count" and Len(datapoint.attributes) != 1
+    # A value is zero or more and bounded; NaN and infinity fail the comparison. The unused one
+    # of the two value fields reads as zero.
+    - scope.name == "offscreen.db.pool" and (datapoint.flags != 0 or not (datapoint.value_double >= 0.0 and datapoint.value_double <= 1000000.0) or datapoint.value_int < 0 or datapoint.value_int > 1000000)
+    trace_conditions:
+    - resource.attributes["service.name"] != "game-api"
+    - resource.attributes["deployment.environment.name"] != "development"
+    - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+    - scope.name != "offscreen.http" and scope.name != "offscreen.api.operations"
+    - scope.version != ""
+    - span.trace_state != ""
+    - Len(span.events) != 0 or Len(span.links) != 0
+    - span.status.message != "" or span.status.code == STATUS_CODE_OK
+    # The request span.
+    - scope.name == "offscreen.http" and (span.kind != SPAN_KIND_SERVER or not IsEmpty(span.parent_span_id))
+    - scope.name == "offscreen.http" and (not IsString(span.attributes["http.request.method"]) or not IsMatch(span.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|_OTHER)$"))
+    - scope.name == "offscreen.http" and (not IsString(span.attributes["offscreen.http.outcome"]) or not IsMatch(span.attributes["offscreen.http.outcome"], "^(completed|aborted)$"))
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] != nil and (not IsInt(span.attributes["http.response.status_code"]) or span.attributes["http.response.status_code"] < 100 or span.attributes["http.response.status_code"] > 599))
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] == nil and span.attributes["offscreen.http.outcome"] == "completed")
+    - scope.name == "offscreen.http" and (span.attributes["http.route"] != nil and (not IsString(span.attributes["http.route"]) or not IsMatch(Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " "), "^(GET /healthz/live|GET /healthz/ready|GET /api/me|GET /api/auth/callback/github|GET /api/admin/me|GET /api/admin/accounts|GET /api/admin/accounts/:userId|GET /api/admin/accounts/:userId/usage|GET /api/collections|GET /api/collections/:collectionId/editions/:edition/documents|GET /api/collections/:collectionId/editions/:edition/documents/:documentId|GET /api/dev/capabilities|GET /api/dev/stories/:storyId/events|GET /api/dev/stories/:storyId/workbench|GET /api/dev/stories/:storyId/attempts/:attemptId/events|GET /api/storyteller/profiles|GET /api/creative-settings/options|GET /api/starter/templates|GET /api/starter/experiences|GET /api/stories/home|GET /api/stories|GET /api/stories/:storyId/archive|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history|GET /api/stories/launches/:launchId|GET /api/stories/:storyId|GET /api/stories/:storyId/operations/:operationId|GET /api/stories/:storyId/publications|GET /api/stories/:storyId/publications/:sequence|GET /api/stories/:storyId/events|POST /api/auth/sign-in/social|POST /api/auth/sign-out|POST /api/stories/launch-quotes|POST /api/stories/:storyId/quotes|PUT /api/admin/accounts/:userId/usage/allowance/:commandId|PUT /api/stories/launches/:launchId|PUT /api/stories/:storyId/decisions/:operationId|PUT /api/stories/:storyId/opening-start/:operationId|PUT /api/stories/:storyId/retries/:operationId)$")))
+    - scope.name == "offscreen.http" and (span.status.code == STATUS_CODE_ERROR and (span.attributes["offscreen.http.outcome"] != "completed" or span.attributes["http.response.status_code"] < 500))
+    - scope.name == "offscreen.http" and (span.status.code != STATUS_CODE_ERROR and span.attributes["offscreen.http.outcome"] == "completed" and span.attributes["http.response.status_code"] >= 500)
+    - scope.name == "offscreen.http" and (span.attributes["http.route"] == nil and span.attributes["http.request.method"] != "_OTHER" and span.name != span.attributes["http.request.method"])
+    - scope.name == "offscreen.http" and (span.attributes["http.route"] == nil and span.attributes["http.request.method"] == "_OTHER" and span.name != "HTTP")
+    - scope.name == "offscreen.http" and (span.attributes["http.route"] != nil and span.name != Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " "))
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] == nil and span.attributes["http.route"] == nil and Len(span.attributes) != 2)
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] == nil and span.attributes["http.route"] != nil and Len(span.attributes) != 3)
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] != nil and span.attributes["http.route"] == nil and Len(span.attributes) != 3)
+    - scope.name == "offscreen.http" and (span.attributes["http.response.status_code"] != nil and span.attributes["http.route"] != nil and Len(span.attributes) != 4)
+    # Its operation child spans (`apps/api/src/bootstrap/operation-tracing.ts`).
+    - scope.name == "offscreen.api.operations" and (span.kind != SPAN_KIND_INTERNAL or IsEmpty(span.parent_span_id))
+    - scope.name == "offscreen.api.operations" and not IsMatch(span.name, "^(auth[.]verify_session|story[.]quote_launch|story[.]quote_command|story[.]launch|story[.]admit_decision|story[.]admit_opening_start|story[.]admit_retry|story[.]read_launch_status|story[.]read_operation_status|story[.]read_view|story[.]list_publications|story[.]read_publication|story[.]read_home|story[.]list|story[.]request_attempt_start)$")
+    - scope.name == "offscreen.api.operations" and (not IsString(span.attributes["offscreen.operation.outcome"]) or not IsMatch(span.attributes["offscreen.operation.outcome"], "^(returned|threw)$"))
+    - scope.name == "offscreen.api.operations" and Len(span.attributes) != 1
+    - scope.name == "offscreen.api.operations" and span.status.code == STATUS_CODE_ERROR and span.attributes["offscreen.operation.outcome"] != "threw"
+    - scope.name == "offscreen.api.operations" and span.status.code != STATUS_CODE_ERROR and span.attributes["offscreen.operation.outcome"] == "threw"
   transform/sanitize:
     error_mode: propagate
     log_statements:
@@ -78,19 +148,21 @@ processors:
     - keep_keys(scope.attributes, [])
     - set(scope.version, "")
     - set(log.event_name, "")
-    - keep_keys(log.attributes, ["requestId", "responseTime", "method", "status"]) where (log.body == "request completed" or log.body == "request
-      failed")
+    - keep_keys(log.attributes, ["requestId", "responseTime", "method", "status", "route"]) where (log.body == "request completed" or log.body == "request
+      failed" or log.body == "request aborted")
     - keep_keys(log.attributes, ["port"]) where log.body == "api listening"
     - keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"
     - keep_keys(log.attributes, ["activity"]) where log.body == "activity started"
     - keep_keys(log.attributes, ["activity", "durationMs", "outcome", "reason", "started", "openingsAdmitted", "holdsResolved", "attemptsClosed", "sealsPublished", "executionsDeleted", "failed"]) where log.body == "activity completed"
     - keep_keys(log.attributes, ["activity", "durationMs"]) where log.body == "activity cancelled"
     - keep_keys(log.attributes, ["activity", "durationMs", "failureCode"]) where log.body == "activity failed"
-    - keep_keys(log.attributes, []) where not IsMatch(log.body, "^(request completed|request failed|request exception|api listening|activity started|activity completed|activity cancelled|activity failed)$")
+    - keep_keys(log.attributes, []) where not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|activity started|activity completed|activity cancelled|activity failed)$")
     - delete_key(log.attributes, "requestId") where log.attributes["requestId"] != nil and (not IsString(log.attributes["requestId"]) or not IsMatch(log.attributes["requestId"],
       "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
     - set(log.attributes["method"], "OTHER") where log.attributes["method"] != nil and (not IsString(log.attributes["method"]) or not IsMatch(log.attributes["method"],
       "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$"))
+    # A route is optional and removed unless it is a listed pair with the method, which is checked above.
+    - delete_key(log.attributes, "route") where log.attributes["route"] != nil and (not IsString(log.attributes["route"]) or log.attributes["method"] == nil or not IsMatch(Concat([log.attributes["method"], log.attributes["route"]], " "), "^(GET /healthz/live|GET /healthz/ready|GET /api/me|GET /api/auth/callback/github|GET /api/admin/me|GET /api/admin/accounts|GET /api/admin/accounts/:userId|GET /api/admin/accounts/:userId/usage|GET /api/collections|GET /api/collections/:collectionId/editions/:edition/documents|GET /api/collections/:collectionId/editions/:edition/documents/:documentId|GET /api/dev/capabilities|GET /api/dev/stories/:storyId/events|GET /api/dev/stories/:storyId/workbench|GET /api/dev/stories/:storyId/attempts/:attemptId/events|GET /api/storyteller/profiles|GET /api/creative-settings/options|GET /api/starter/templates|GET /api/starter/experiences|GET /api/stories/home|GET /api/stories|GET /api/stories/:storyId/archive|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId|GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history|GET /api/stories/launches/:launchId|GET /api/stories/:storyId|GET /api/stories/:storyId/operations/:operationId|GET /api/stories/:storyId/publications|GET /api/stories/:storyId/publications/:sequence|GET /api/stories/:storyId/events|POST /api/auth/sign-in/social|POST /api/auth/sign-out|POST /api/stories/launch-quotes|POST /api/stories/:storyId/quotes|PUT /api/admin/accounts/:userId/usage/allowance/:commandId|PUT /api/stories/launches/:launchId|PUT /api/stories/:storyId/decisions/:operationId|PUT /api/stories/:storyId/opening-start/:operationId|PUT /api/stories/:storyId/retries/:operationId)$"))
     - delete_key(log.attributes, "status") where log.attributes["status"] != nil and not IsInt(log.attributes["status"])
     - delete_key(log.attributes, "status") where log.attributes["status"] != nil and (log.attributes["status"] < 100 or log.attributes["status"]
       > 599)
@@ -129,11 +201,34 @@ processors:
     - set(metric.description, "")
     - keep_keys(metric.metadata, [])
     - set(datapoint.exemplars, nil)
+    trace_statements:
+    - keep_keys(resource.attributes, ["service.name", "deployment.environment.name", "service.instance.id"])
+    - set(resource.schema_url, "")
+    - keep_keys(scope.attributes, [])
+    - set(scope.version, "")
+    - set(scope.schema_url, "")
   batch:
     timeout: 1s
     send_batch_size: 512
     send_batch_max_size: 1024
 exporters:
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+    timeout: 3s
+    sending_queue:
+      enabled: true
+      sizer: bytes
+      queue_size: 4194304
+      num_consumers: 1
+      wait_for_result: false
+      block_on_overflow: false
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 5s
+      max_elapsed_time: 30s
   otlp_http/loki:
     endpoint: http://loki:3100/otlp
     timeout: 3s
@@ -198,3 +293,13 @@ service:
       - batch
       exporters:
       - otlp_http/prometheus
+    traces:
+      receivers:
+      - otlp
+      processors:
+      - memory_limiter
+      - filter/admission
+      - transform/sanitize
+      - batch
+      exporters:
+      - otlp_grpc/tempo

@@ -173,11 +173,15 @@ export async function clearedRetry(
   actorId: string,
   candidate: RetryCandidate | undefined,
 ): Promise<RetryOffer | undefined> {
-  if (!candidate) return undefined;
+  if (!candidate) {
+    return undefined;
+  }
   const { usageOperationId, phase, ...offer } = candidate;
   const result = await financeTransaction(db, async (tx, fin) => {
     const payer = await lockActorAndPayer(tx, fin, actorId);
-    if (payer.status === 'denied') return false;
+    if (payer.status === 'denied') {
+      return false;
+    }
     const scope = { actorId, accountId: payer.accountId, purpose: phase };
     return retryCleared(tx, fin, usageOperationId, scope);
   });
@@ -192,12 +196,21 @@ function launchPhase(input: {
   readonly attempt: Attempt | undefined;
 }): LaunchPhase {
   const { attempt } = input;
-  if (input.firstPassage) return 'ready';
-  if (attempt?.status === 'held') return 'held';
-  if (attempt?.status === 'failed_known') return 'failed_known';
-  if (input.opening) return 'opening';
-  if (input.foundation)
+  if (input.firstPassage) {
+    return 'ready';
+  }
+  if (attempt?.status === 'held') {
+    return 'held';
+  }
+  if (attempt?.status === 'failed_known') {
+    return 'failed_known';
+  }
+  if (input.opening) {
+    return 'opening';
+  }
+  if (input.foundation) {
     return input.block === null ? 'foundation_ready' : 'funding_hold';
+  }
   return attempt?.startState === 'pending' ? 'queued' : 'initializing';
 }
 
@@ -210,11 +223,16 @@ async function launchSnapshot(
   { view: LaunchView; retry?: RetryCandidate } | 'hidden' | undefined
 > {
   const storyId = await findCommandStory(tx, userId, launchId);
-  if (storyId === undefined) return undefined;
-  if (!(await lockStoryAndCheckReadAccess(tx, storyId, userId)))
+  if (storyId === undefined) {
+    return undefined;
+  }
+  if (!(await lockStoryAndCheckReadAccess(tx, storyId, userId))) {
     return 'hidden';
+  }
   const receipt = await findCommand(tx, userId, launchId);
-  if (receipt?.kind !== 'launch') return 'hidden';
+  if (receipt?.kind !== 'launch') {
+    return 'hidden';
+  }
 
   const admissions = await tx
     .select({
@@ -235,7 +253,9 @@ async function launchSnapshot(
       ),
     );
   const launched = admissions.find((row) => row.id === receipt.admissionId);
-  if (!launched) throw new Error('a launch receipt without its admission');
+  if (!launched) {
+    throw new Error('a launch receipt without its admission');
+  }
   const opening = admissions.find((row) => row.purpose === 'opening');
   const current = opening ?? launched;
 
@@ -272,7 +292,9 @@ async function launchSnapshot(
   let expectedFoundationId: string | undefined;
   if (player && foundation && !opening) {
     const { head, refusal } = await openingStartEligibility(tx, storyId);
-    if (!refusal) expectedFoundationId = head?.id;
+    if (!refusal) {
+      expectedFoundationId = head?.id;
+    }
   }
   const retry = retryCandidate(current, attempt, player);
 
@@ -316,9 +338,13 @@ async function readReceiptedLaunch(
     (tx) => launchSnapshot(tx, userId, launchId),
     { isolationLevel: 'read committed' },
   );
-  if (snapshot === undefined) return undefined;
+  if (snapshot === undefined) {
+    return undefined;
+  }
   // A receipt the actor may not read answers as a missing one and proves nothing.
-  if (snapshot === 'hidden') return UNKNOWN;
+  if (snapshot === 'hidden') {
+    return UNKNOWN;
+  }
   const { view } = snapshot;
   const retry = await clearedRetry(db, userId, snapshot.retry);
   return {
@@ -337,8 +363,11 @@ async function isPast(db: Db | Tx, expiresAt: string): Promise<boolean> {
 
 /** PostgreSQL `lock_not_available`, possibly wrapped by the driver layer. */
 function isLockTimeout(error: unknown): boolean {
-  for (let at = error; at instanceof Error; at = at.cause)
-    if ((at as { code?: unknown }).code === '55P03') return true;
+  for (let at = error; at instanceof Error; at = at.cause) {
+    if ((at as { code?: unknown }).code === '55P03') {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -358,14 +387,18 @@ async function proveAbsence(
       async (tx) => {
         await tx.execute(sql`set local lock_timeout = '2s'`);
         await lockCommandKey(tx, userId, commandKey);
-        if (!(await isPast(tx, expiresAt))) return 'unknown';
+        if (!(await isPast(tx, expiresAt))) {
+          return 'unknown';
+        }
         const storyId = await findCommandStory(tx, userId, commandKey);
         return storyId === undefined ? 'absent' : 'receipted';
       },
       { isolationLevel: 'read committed' },
     );
   } catch (error) {
-    if (isLockTimeout(error)) return 'unknown';
+    if (isLockTimeout(error)) {
+      return 'unknown';
+    }
     throw error;
   }
 }
@@ -385,21 +418,29 @@ export async function readLaunchStatus(
 ): Promise<LaunchStatus> {
   const { userId } = actor;
   const found = await readReceiptedLaunch(db, userId, launchId);
-  if (found) return found;
-  if (quoteToken === undefined) return UNKNOWN;
+  if (found) {
+    return found;
+  }
+  if (quoteToken === undefined) {
+    return UNKNOWN;
+  }
   const verified = verifyQuote(deps.keys, quoteToken, {
     actorId: userId,
     commandKey: launchId,
     purpose: 'launch',
   });
-  if (!verified.ok) return UNKNOWN;
+  if (!verified.ok) {
+    return UNKNOWN;
+  }
   const { expiresAt } = verified.payload;
   const unknown: LaunchStatus = {
     status: 'launch_unknown',
     certainAfter: expiresAt,
   };
   // No lock while the quote lives, so the read never delays its T0.
-  if (!(await isPast(db, expiresAt))) return unknown;
+  if (!(await isPast(db, expiresAt))) {
+    return unknown;
+  }
   switch (await proveAbsence(db, userId, launchId, expiresAt)) {
     case 'absent':
       return { status: 'launch_not_admitted' };
@@ -431,15 +472,20 @@ async function operationSnapshot(
   if (
     (await findCommandStory(tx, userId, operationId)) !== storyId ||
     !(await lockStoryAndCheckReadAccess(tx, storyId, userId))
-  )
+  ) {
     return undefined;
+  }
   const receipt = await findCommand(tx, userId, operationId);
   // A launch has its own status read.
-  if (!receipt || receipt.kind === 'launch') return undefined;
+  if (!receipt || receipt.kind === 'launch') {
+    return undefined;
+  }
   const { admissionId, attemptId } = receipt;
   const kind = receipt.kind as OperationView['kind'];
   // Only a prepared launch has no attempt.
-  if (attemptId === null) throw new Error('a command receipt without attempt');
+  if (attemptId === null) {
+    throw new Error('a command receipt without attempt');
+  }
 
   const [attempt] = await tx
     .select({
@@ -452,7 +498,9 @@ async function operationSnapshot(
     })
     .from(storyPlayAttempt)
     .where(eq(storyPlayAttempt.id, attemptId));
-  if (!attempt) throw new Error('a command receipt without its attempt');
+  if (!attempt) {
+    throw new Error('a command receipt without its attempt');
+  }
   const [publication] = await tx
     .select({
       id: storyPublication.id,
@@ -479,7 +527,9 @@ async function operationSnapshot(
       })
       .from(storyPlayAdmission)
       .where(eq(storyPlayAdmission.id, admissionId));
-    if (admission) retry = retryCandidate(admission, attempt, player);
+    if (admission) {
+      retry = retryCandidate(admission, attempt, player);
+    }
   }
 
   return {
@@ -512,7 +562,9 @@ async function readReceiptedOperation(
     (tx) => operationSnapshot(tx, userId, storyId, operationId),
     { isolationLevel: 'read committed' },
   );
-  if (!snapshot) return undefined;
+  if (!snapshot) {
+    return undefined;
+  }
   const { view } = snapshot;
   const retry = await clearedRetry(db, userId, snapshot.retry);
   return {
@@ -537,8 +589,12 @@ export async function readOperationStatus(
 ): Promise<OperationStatus> {
   const { userId } = actor;
   const found = await readReceiptedOperation(db, userId, storyId, operationId);
-  if (found) return found;
-  if (!proof) return NOT_AVAILABLE;
+  if (found) {
+    return found;
+  }
+  if (!proof) {
+    return NOT_AVAILABLE;
+  }
   const verified = COMMAND_PURPOSES.map((purpose) =>
     verifyQuote(proof.keys, proof.quoteToken, {
       actorId: userId,
@@ -546,10 +602,14 @@ export async function readOperationStatus(
       purpose,
     }),
   ).find((result) => result.ok);
-  if (!verified?.ok) return NOT_AVAILABLE;
+  if (!verified?.ok) {
+    return NOT_AVAILABLE;
+  }
   const { expiresAt } = verified.payload;
   // No lock while the quote lives, so the read never delays its admission.
-  if (!(await isPast(db, expiresAt))) return NOT_AVAILABLE;
+  if (!(await isPast(db, expiresAt))) {
+    return NOT_AVAILABLE;
+  }
   switch (await proveAbsence(db, userId, operationId, expiresAt)) {
     case 'absent':
       return { status: 'command_not_admitted' };

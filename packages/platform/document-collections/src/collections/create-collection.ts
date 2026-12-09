@@ -38,7 +38,9 @@ export async function createCollection(
   input: unknown,
 ): Promise<CreateCollectionResult> {
   const parsed = createCollectionSchema.safeParse(input);
-  if (!parsed.success) return invalidInput(parsed.error);
+  if (!parsed.success) {
+    return invalidInput(parsed.error);
+  }
   const { operationId, title } = parsed.data;
   const digest = canonicalDigest('create-collection', actor, { title });
   const collectionId = randomUUID();
@@ -72,9 +74,12 @@ export async function createCollection(
             eq(documentCollection.creationOperationId, operationId),
           ),
         );
-      if (existing === undefined)
+      if (existing === undefined) {
         throw new Error('Creation conflict without a stored root');
-      if (existing.digest !== digest) return OPERATION_CONFLICT;
+      }
+      if (existing.digest !== digest) {
+        return OPERATION_CONFLICT;
+      }
       return {
         kind: 'created',
         collectionId: existing.id,

@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import type { ObserveEffect } from '@offscreen/agents/composition';
 import type { Invocation } from '../tool-effects/records.js';
 import type { SealOperation } from '../compose.js';
-import { sealProposal, type SealContext } from '../../publication/submit-proposal.js';
+import {
+  sealProposal,
+  type SealContext,
+} from '../../publication/submit-proposal.js';
 
 const TOOL_VERSION = '1';
 
@@ -13,8 +16,9 @@ const TOOL_VERSION = '1';
  */
 export function submitProposalOperation(ctx: SealContext): SealOperation {
   return (proposal, signal, observe: ObserveEffect, effectKey) => {
-    if (effectKey.length === 0)
+    if (effectKey.length === 0) {
       throw new RangeError('effectKey must not be empty');
+    }
     const invocation: Invocation = {
       effectKey,
       intentSha256: createHash('sha256')
@@ -23,10 +27,11 @@ export function submitProposalOperation(ctx: SealContext): SealOperation {
       toolName: 'submit_proposal',
       toolVersion: TOOL_VERSION,
       observe: (o) => {
-        if (o.kind === 'known-applied')
+        if (o.kind === 'known-applied') {
           observe({ kind: 'known-applied', receiptRef: effectKey });
-        else if (o.kind === 'known-no-effect')
+        } else if (o.kind === 'known-no-effect') {
           observe({ kind: 'known-no-effect' });
+        }
       },
     };
     return sealProposal(ctx, proposal, invocation, signal);

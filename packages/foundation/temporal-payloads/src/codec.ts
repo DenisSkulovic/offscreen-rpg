@@ -19,7 +19,13 @@ const PayloadMessage = proto.temporal.api.common.v1.Payload;
 /** Non-retryable decode failure. The message never carries payload content or key material. */
 export class PayloadDecodeError extends ApplicationFailure {
   constructor(reason: string, cause?: unknown) {
-    super(`Payload decode failed: ${reason}`, 'PayloadDecodeError', true, [], cause as Error | undefined);
+    super(
+      `Payload decode failed: ${reason}`,
+      'PayloadDecodeError',
+      true,
+      [],
+      cause as Error | undefined,
+    );
   }
 }
 
@@ -31,7 +37,10 @@ export function decodePayload(bytes: Uint8Array): Payload {
   return PayloadMessage.decode(bytes);
 }
 
-export function metadataString(payload: Payload, key: string): string | undefined {
+export function metadataString(
+  payload: Payload,
+  key: string,
+): string | undefined {
   const value = payload.metadata?.[key];
   return value ? Buffer.from(value).toString('utf8') : undefined;
 }
@@ -46,7 +55,10 @@ export class EncryptionCodec implements PayloadCodec {
       const iv = randomBytes(ivBytes);
       const cipher = createCipheriv('aes-256-gcm', key, iv);
       cipher.setAAD(Buffer.from(id, 'utf8'));
-      const sealed = Buffer.concat([cipher.update(encodePayload(payload)), cipher.final()]);
+      const sealed = Buffer.concat([
+        cipher.update(encodePayload(payload)),
+        cipher.final(),
+      ]);
       return {
         metadata: {
           [encodingKey]: text.encode(encryptedEncoding),
@@ -59,7 +71,9 @@ export class EncryptionCodec implements PayloadCodec {
 
   async decode(payloads: Payload[]): Promise<Payload[]> {
     return payloads.map((payload) => {
-      if (metadataString(payload, encodingKey) !== encryptedEncoding) {return payload;}
+      if (metadataString(payload, encodingKey) !== encryptedEncoding) {
+        return payload;
+      }
       const keyId = metadataString(payload, keyIdKey);
       const entry = keyId === undefined ? undefined : this.keyRing.find(keyId);
       const data = payload.data;
@@ -67,7 +81,11 @@ export class EncryptionCodec implements PayloadCodec {
         throw new PayloadDecodeError('unknown key or malformed payload');
       }
       try {
-        const decipher = createDecipheriv('aes-256-gcm', entry.key, data.subarray(0, ivBytes));
+        const decipher = createDecipheriv(
+          'aes-256-gcm',
+          entry.key,
+          data.subarray(0, ivBytes),
+        );
         decipher.setAAD(Buffer.from(entry.id, 'utf8'));
         decipher.setAuthTag(data.subarray(data.length - tagBytes));
         const plain = Buffer.concat([

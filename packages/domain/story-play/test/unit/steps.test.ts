@@ -113,7 +113,9 @@ test('captureBodies locks the scope first and inserts optional rows once, in dig
 test('an erased tombstone writes nothing for that digest and does not abort the rest', async () => {
   const erased = digestOf('gone');
   const answer = (text: string, params: unknown[]) => {
-    if (text.includes('executor_ref')) return [lockedRow()];
+    if (text.includes('executor_ref')) {
+      return [lockedRow()];
+    }
     return JSON.stringify(params).includes(erased) ? [tombstone(erased)] : [];
   };
   const fake = fencedFake(answer);
@@ -228,9 +230,10 @@ async function recover(
   marked = false,
 ) {
   const fake = fakeDb((text) => {
-    if (text.includes('executor_ref'))
+    if (text.includes('executor_ref')) {
       return [{ executor_ref: executor, erasure_pending: marked }];
-    if (text.includes('from story_play_step'))
+    }
+    if (text.includes('from story_play_step')) {
       return step === undefined
         ? []
         : [
@@ -242,6 +245,7 @@ async function recover(
               ...step,
             },
           ];
+    }
     return text.includes('with recursive') ? content : [];
   });
   const result = await recoverStep(fake.db, recovery);
@@ -255,8 +259,9 @@ test('recoverStep classifies absent, unsent, unknown and terminal rows without w
     kind: 'unsent',
     try: 2,
   });
-  for (const status of ['dispatched', 'unknown'])
+  for (const status of ['dispatched', 'unknown']) {
     assert.deepEqual(await recover({ status }), { kind: 'unknown', try: 2 });
+  }
   assert.deepEqual(await recover({ status: 'refused', reason: 'policy' }), {
     kind: 'terminal',
     try: 2,
@@ -333,12 +338,15 @@ function releaseFake(
   usage: { state?: string; runId?: string; executor?: string } = {},
 ) {
   const fake = fakeDb((text) => {
-    if (text.includes('executor_ref'))
+    if (text.includes('executor_ref')) {
       return [{ executor_ref: usage.executor ?? 'run-1' }];
-    if (text.includes('clock_timestamp'))
+    }
+    if (text.includes('clock_timestamp')) {
       return [{ now: '2026-01-01T00:00:00Z' }];
-    if (text.includes('select status, reason, usage_attempt_id'))
+    }
+    if (text.includes('select status, reason, usage_attempt_id')) {
       return [{ reason: null, usage_attempt_id: usageAttemptId, ...step }];
+    }
     return [];
   });
   const moves: unknown[] = [];
@@ -520,7 +528,7 @@ interface Money {
 function moneyFake(world: Money = {}) {
   const log: string[] = [];
   const fake = fakeDb((text) => {
-    if (text.includes('executor_ref'))
+    if (text.includes('executor_ref')) {
       return [
         {
           executor_ref: 'run-1',
@@ -530,18 +538,27 @@ function moneyFake(world: Money = {}) {
           erasure_pending: world.marked ?? false,
         },
       ];
-    if (text.includes('select logical_attempt_id, status, reason'))
+    }
+    if (text.includes('select logical_attempt_id, status, reason')) {
       return world.tries ?? [];
-    if (text.includes('from story_play_step') && text.includes('for update'))
+    }
+    if (text.includes('from story_play_step') && text.includes('for update')) {
       return world.step ? [world.step] : [];
-    if (text.includes('erased_at is not null'))
+    }
+    if (text.includes('erased_at is not null')) {
       return [{ erased: world.erased ?? false }];
-    if (text.includes('returning attempt_id'))
+    }
+    if (text.includes('returning attempt_id')) {
       return world.moved === false ? [] : [{ attempt_id: 'a' }];
-    if (text.includes('from story_play_content') && text.includes('for no key'))
+    }
+    if (
+      text.includes('from story_play_content') &&
+      text.includes('for no key')
+    ) {
       return [
         { ...tombstone('d'), erased_at: world.erased ? '2026-01-01' : null },
       ];
+    }
     return [];
   });
   const selects = (): unknown[] => {
@@ -936,13 +953,16 @@ test('early effect-id observation records Usage but leaves the step dispatched',
 });
 
 test('recoverStep treats settled-held and financial-unresolved rows as non-recoverable success', async () => {
-  assert.deepEqual(await recover({ status: 'failed', reason: 'settled-held' }), {
-    kind: 'terminal',
-    try: 2,
-    status: 'failed',
-    reason: 'settled-held',
-    usageSummary: null,
-  });
+  assert.deepEqual(
+    await recover({ status: 'failed', reason: 'settled-held' }),
+    {
+      kind: 'terminal',
+      try: 2,
+      status: 'failed',
+      reason: 'settled-held',
+      usageSummary: null,
+    },
+  );
   assert.deepEqual(
     await recover({
       status: 'unknown',

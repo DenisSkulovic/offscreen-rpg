@@ -130,13 +130,16 @@ export function editionChanges(input: {
   const ids: (string | null)[] = [];
   const text = (digest: string | null): string => {
     const body = digest === null ? undefined : input.texts.get(digest);
-    if (body === undefined) throw new PublicationRefusal('content-missing');
+    if (body === undefined) {
+      throw new PublicationRefusal('content-missing');
+    }
     return body;
   };
   for (const c of input.changes) {
     if (c.kind === 'removed') {
-      if (c.baseVersionId === null)
+      if (c.baseVersionId === null) {
         throw new PublicationRefusal('invalid-edition');
+      }
       out.push({
         kind: 'remove',
         documentId: c.documentId,
@@ -207,7 +210,9 @@ export function prepareEdition(input: {
       changes: input.built.changes,
     },
   );
-  if (result.kind !== 'ok') throw new PublicationRefusal('invalid-edition');
+  if (result.kind !== 'ok') {
+    throw new PublicationRefusal('invalid-edition');
+  }
   const prepared = result.prepared;
   return {
     ...prepared,
@@ -258,14 +263,17 @@ export async function preparePublication(
         join working_set w on w.attempt_id = a.id
         where a.id = ${input.attemptId}`);
       const row = rows[0];
-      if (row === undefined) throw new PublicationRefusal('foreign-admission');
+      if (row === undefined) {
+        throw new PublicationRefusal('foreign-admission');
+      }
       const sealed = row.sealed_proposal;
       if (
         row.status !== 'sealed' ||
         sealed === null ||
         row.sealed_digest === null
-      )
+      ) {
         throw new PublicationRefusal('not-sealed');
+      }
       const wanted: string[] = [
         ...sealed.changes.flatMap((c) =>
           c.bodySha256 === null ? [] : [c.bodySha256],
@@ -325,9 +333,12 @@ export async function preparePublication(
     });
   } catch (error) {
     const failure = contentFailureClass(error);
-    if (failure === 'content-erased')
+    if (failure === 'content-erased') {
       throw new PublicationRefusal('content-erased');
-    if (failure === 'corrupt') throw new PublicationRefusal('corrupt');
+    }
+    if (failure === 'corrupt') {
+      throw new PublicationRefusal('corrupt');
+    }
     throw error;
   }
 }
@@ -336,9 +347,13 @@ function parseIntentions(
   value: unknown,
   kind: string,
 ): OfferedIntention[] | null {
-  if (kind === 'foundation') return null;
+  if (kind === 'foundation') {
+    return null;
+  }
   const parsed = offeredIntentionsSchema.safeParse(value);
-  if (!parsed.success) throw new PublicationRefusal('invalid-release');
+  if (!parsed.success) {
+    throw new PublicationRefusal('invalid-release');
+  }
   return parsed.data;
 }
 
@@ -379,8 +394,9 @@ export function prepareAuthored(input: {
     r.key === '' ||
     r.version === '' ||
     !/^[0-9a-f]{64}$/.test(r.digest)
-  )
+  ) {
     throw new PublicationRefusal('invalid-release');
+  }
   const built: ReturnType<typeof editionChanges> = {
     changes: [r.passage, ...r.documents].map((d) => ({
       kind: 'create',

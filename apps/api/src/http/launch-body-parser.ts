@@ -4,7 +4,7 @@ import express, {
   type Request,
   type Response,
 } from 'express';
-import { parseCookies } from 'better-auth/cookies';
+import { parseCookies } from '@offscreen/authn';
 import { RefusalError } from './refusal-codes.js';
 
 /** Any configured cookie prefix, with or without `__Secure-`. */

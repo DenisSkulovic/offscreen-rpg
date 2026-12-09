@@ -36,10 +36,13 @@ export async function skillSourceFor(
           .select()
           .from(skillVersion)
           .where(inArray(skillVersion.id, wanted));
-  if (rows.length !== wanted.length) throw new Error('skill version missing');
+  if (rows.length !== wanted.length) {
+    throw new Error('skill version missing');
+  }
   const names = new Set(rows.map((row) => row.name));
-  if (names.size !== rows.length)
+  if (names.size !== rows.length) {
     throw new Error('two skill versions share one skill name');
+  }
 
   const entries = rows
     .sort((a, b) => (a.name < b.name ? -1 : 1))

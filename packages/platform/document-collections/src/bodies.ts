@@ -23,10 +23,15 @@ export type BodyCheck =
  */
 export function prepareBody(text: string): BodyCheck {
   const utf8Bytes = Buffer.byteLength(text, 'utf8');
-  if (utf8Bytes > MAX_BODY_BYTES)
+  if (utf8Bytes > MAX_BODY_BYTES) {
     return { kind: 'invalid', reason: 'too-large' };
-  if (!text.isWellFormed()) return { kind: 'invalid', reason: 'ill-formed' };
-  if (text.includes('\0')) return { kind: 'invalid', reason: 'nul' };
+  }
+  if (!text.isWellFormed()) {
+    return { kind: 'invalid', reason: 'ill-formed' };
+  }
+  if (text.includes('\0')) {
+    return { kind: 'invalid', reason: 'nul' };
+  }
   const sha256 = createHash('sha256').update(text, 'utf8').digest('hex');
   return { kind: 'ok', body: { sha256, utf8Bytes, text } };
 }
@@ -64,7 +69,9 @@ function isWhitespaceCodePoint(cp: number): boolean {
  */
 export function chunkBounds(text: string): ChunkBound[] {
   const codePoints: number[] = [];
-  for (const char of text) codePoints.push(char.codePointAt(0) ?? 0);
+  for (const char of text) {
+    codePoints.push(char.codePointAt(0) ?? 0);
+  }
   const total = codePoints.length;
 
   const bounds: ChunkBound[] = [];
@@ -89,8 +96,12 @@ function chunkEnd(
   for (let index = limit - 1; index >= start; index -= 1) {
     const cp = codePoints[index];
     if (cp === LF) {
-      if (index + 1 < limit && codePoints[index + 1] === LF) return index + 2;
-      if (lineEnd === 0) lineEnd = index + 1;
+      if (index + 1 < limit && codePoints[index + 1] === LF) {
+        return index + 2;
+      }
+      if (lineEnd === 0) {
+        lineEnd = index + 1;
+      }
     } else if (
       spaceEnd === 0 &&
       cp !== undefined &&

@@ -41,8 +41,9 @@ export function admitSponsoredFunding(input: {
   // A same-key rule that is not an unselected lifetime rule is not the allowance
   // and must not be mistaken for it.
   const matches = input.accountRules.filter(isSponsoredRule).length;
-  if (matches === 0)
+  if (matches === 0) {
     return { status: 'denied', reason: 'sponsored_rule_missing' };
+  }
   if (matches > 1) {
     return { status: 'denied', reason: 'sponsored_rule_ambiguous' };
   }

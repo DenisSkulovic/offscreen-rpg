@@ -1,0 +1,146 @@
+[
+  {
+    "file": "apps/api/src/bootstrap/story-runtime.ts",
+    "line": 85,
+    "column": 3,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "  void previewSubscriber?.connect().catch(report);"
+  },
+  {
+    "file": "apps/api/src/modules/dev-stories/dev-events.controller.ts",
+    "line": 52,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "    void (async () => {"
+  },
+  {
+    "file": "apps/api/src/modules/story-play/events.controller.ts",
+    "line": 58,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "    void (async () => {"
+  },
+  {
+    "file": "apps/worker/src/health.ts",
+    "line": 22,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "    void (async () => {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 348,
+    "column": 17,
+    "ruleId": "@typescript-eslint/only-throw-error",
+    "severity": "error",
+    "message": "Expected an error object to be thrown.",
+    "source": "          throw errors[0] ?? new Error('wire not captured');"
+  },
+  {
+    "file": "packages/ai/models/src/execution/stream-guard.ts",
+    "line": 158,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "    void cancelSource(error)?.catch(() => undefined);"
+  },
+  {
+    "file": "packages/ai/models/src/execution/transport.ts",
+    "line": 137,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "          void response.body?.cancel().catch(() => undefined);"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/intent.ts",
+    "line": 45,
+    "column": 11,
+    "ruleId": "@typescript-eslint/switch-exhaustiveness-check",
+    "severity": "error",
+    "message": "Switch is not exhaustive. Cases not matched: \"bigint\" | \"symbol\" | \"undefined\" | \"object\" | \"function\"",
+    "source": "  switch (typeof value) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 420,
+    "column": 31,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "    timer = setInterval(() => void heartbeat(), DEV_STREAM_LIMITS.heartbeatMs);"
+  },
+  {
+    "file": "packages/domain/story-play/src/progress/player-phase.ts",
+    "line": 59,
+    "column": 11,
+    "ruleId": "@typescript-eslint/switch-exhaustiveness-check",
+    "severity": "error",
+    "message": "Switch is not exhaustive. Cases not matched: null | \"published\"",
+    "source": "  switch (state.status) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/progress/player-stream.ts",
+    "line": 164,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "      void pump();"
+  },
+  {
+    "file": "packages/domain/story-play/src/progress/player-stream.ts",
+    "line": 176,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "    void pump();"
+  },
+  {
+    "file": "packages/domain/story-play/src/progress/player-stream.ts",
+    "line": 179,
+    "column": 3,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "  void pump();"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/file-errors.ts",
+    "line": 72,
+    "column": 11,
+    "ruleId": "@typescript-eslint/switch-exhaustiveness-check",
+    "severity": "error",
+    "message": "Switch is not exhaustive. Cases not matched: undefined",
+    "source": "  switch (contentFailureClass(error)) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 528,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-floating-promises",
+    "severity": "error",
+    "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+    "source": "      void preview?.drain();"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tool-effects/settle-read.ts",
+    "line": 130,
+    "column": 13,
+    "ruleId": "@typescript-eslint/only-throw-error",
+    "severity": "error",
+    "message": "Expected an error object to be thrown.",
+    "source": "      throw ABORTED;"
+  }
+]

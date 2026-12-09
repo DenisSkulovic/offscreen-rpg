@@ -21,12 +21,13 @@ export const inspectionConfigSchema = z
     if (
       cfg.DEV_INSPECTORS !== undefined &&
       cfg.OFFSCREEN_DEPLOYMENT !== 'development-poc'
-    )
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['DEV_INSPECTORS'],
         message: 'DEV_INSPECTORS requires OFFSCREEN_DEPLOYMENT=development-poc',
       });
+    }
   });
 
 export type InspectionConfig = z.output<typeof inspectionConfigSchema>;

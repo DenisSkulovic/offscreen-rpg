@@ -30,7 +30,11 @@ export const preparedRuleEntrySchema = z.strictObject({
   kind: z.enum(['orientation', 'rule-reference']),
   authority: z.literal('source'),
   visibility: z.literal('player-known'),
-  sourceBytes: z.number().int().nonnegative().max(512 * 1024),
+  sourceBytes: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(512 * 1024),
   topics: z.array(ruleTopicSchema).min(1).max(32),
   sections: z.array(ruleSectionSchema).max(256),
 });

@@ -27,7 +27,9 @@ export function SignOutButton() {
       }
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (!buttonRef.current?.contains(event.target as Node | null)) cancel();
+      if (!buttonRef.current?.contains(event.target as Node | null)) {
+        cancel();
+      }
     };
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('pointerdown', onPointerDown);
@@ -40,7 +42,9 @@ export function SignOutButton() {
   }, []);
 
   useEffect(() => {
-    if (!failed || pending || !restoreFocus.current) return;
+    if (!failed || pending || !restoreFocus.current) {
+      return;
+    }
     restoreFocus.current = false;
     const button = buttonRef.current;
     const active = document.activeElement;
@@ -59,7 +63,9 @@ export function SignOutButton() {
   }, [failed, pending]);
 
   async function signOut() {
-    if (inFlight.current) return;
+    if (inFlight.current) {
+      return;
+    }
     inFlight.current = true;
     restoreFocus.current = document.activeElement === buttonRef.current;
     setPending(true);

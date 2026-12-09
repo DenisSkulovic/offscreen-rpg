@@ -100,7 +100,9 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
     }
   };
   const countStart = (outcome: StartOutcome): void => {
-    if (outcome === 'started') report.started += 1;
+    if (outcome === 'started') {
+      report.started += 1;
+    }
   };
 
   await each<{ id: string }>(pendingStartsQuery(), async ({ id }) => {
@@ -116,10 +118,16 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
         }),
     );
     // Anything else wrote nothing, or may have: the next pass reads the rows again.
-    if (result.status !== 'committed') return;
+    if (result.status !== 'committed') {
+      return;
+    }
     const { value } = result;
-    if (value.status === 'blocked') await hint(value.storyId);
-    if (value.status !== 'admitted') return;
+    if (value.status === 'blocked') {
+      await hint(value.storyId);
+    }
+    if (value.status !== 'admitted') {
+      return;
+    }
     report.openingsAdmitted += 1;
     await hint(value.storyId);
     countStart(await startAttempt(deps, value.attemptId));
@@ -134,8 +142,12 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
         executorRef: row.executor_ref,
         outcome: { failureCode: HELD_RESOLVED_CODE },
       });
-      if (result.status !== 'committed' || result.value.kind !== 'failed_known')
+      if (
+        result.status !== 'committed' ||
+        result.value.kind !== 'failed_known'
+      ) {
         return;
+      }
       report.holdsResolved += 1;
       await hint(row.story_id);
     },
@@ -149,26 +161,34 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
     expired: boolean;
   }>(unclosedAttemptsQuery(), async (row) => {
     const state = await recordedExecutionState(deps.client, row.executor_ref);
-    if (state === 'open' || (state === 'absent' && !row.expired)) return;
+    if (state === 'open' || (state === 'absent' && !row.expired)) {
+      return;
+    }
     const owner = { attemptId: row.id, executorRef: row.executor_ref };
     // The stored status decides: a seal is published, anything else is classified.
     const closed = await (deps.closeAttempt ?? closeAttempt)(deps.db, {
       ...owner,
       outcome: { failureCode: EXECUTION_ENDED_CODE },
     });
-    if (closed.status !== 'committed') return;
+    if (closed.status !== 'committed') {
+      return;
+    }
     const { kind } = closed.value;
     if (kind === 'held' || kind === 'failed_known') {
       report.attemptsClosed += 1;
       await hint(row.story_id);
     }
-    if (kind !== 'sealed') return;
+    if (kind !== 'sealed') {
+      return;
+    }
     // Blocked or refused leaves the seal for a later pass. Nothing is generated.
     const published = await (deps.publishAttempt ?? publishAttempt)(
       deps.db,
       owner,
     );
-    if (published.kind !== 'published' || published.replayed) return;
+    if (published.kind !== 'published' || published.replayed) {
+      return;
+    }
     report.sealsPublished += 1;
     await hint(row.story_id);
   });
@@ -177,8 +197,12 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
     erasurePendingQuery(),
     async (row) => {
       const step = await advanceErasure(deps.client, deps.db, row, deps);
-      if (step === 'deleted') report.executionsDeleted += 1;
-      if (step !== 'attempt_closed') return;
+      if (step === 'deleted') {
+        report.executionsDeleted += 1;
+      }
+      if (step !== 'attempt_closed') {
+        return;
+      }
       report.attemptsClosed += 1;
       await hint(row.story_id);
     },

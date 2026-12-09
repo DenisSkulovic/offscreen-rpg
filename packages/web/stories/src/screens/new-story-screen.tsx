@@ -69,9 +69,15 @@ function selectionForLaunch(input: {
       ...optIn,
     };
   }
-  if (input.premise.trim().length === 0) return null;
-  if (input.premise.length > PREMISE_LIMIT) return null;
-  if (!input.profilePin) return null;
+  if (input.premise.trim().length === 0) {
+    return null;
+  }
+  if (input.premise.length > PREMISE_LIMIT) {
+    return null;
+  }
+  if (!input.profilePin) {
+    return null;
+  }
   return {
     kind: 'custom',
     premise: input.premise,

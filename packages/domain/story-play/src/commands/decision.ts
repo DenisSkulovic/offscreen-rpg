@@ -4,10 +4,7 @@ import type { Db } from '@offscreen/db';
 import { decisionRequestSchema } from '../schemas/commands.js';
 import { decisionEligibility } from './eligibility.js';
 import { continuationAfter } from './records.js';
-import {
-  isLiveAuthority,
-  rootLivePermissionBinding,
-} from './live-binding.js';
+import { isLiveAuthority, rootLivePermissionBinding } from './live-binding.js';
 import { commandSelectionDigest } from './quotes.js';
 import { eligibilityRefusalCode, refuse } from './refusals.js';
 import {
@@ -33,7 +30,9 @@ export async function admitDecision(
   request: unknown,
 ): Promise<CommandResult> {
   const parsed = decisionInputSchema.safeParse(request);
-  if (!parsed.success) return { status: 'refused', code: 'invalid_input' };
+  if (!parsed.success) {
+    return { status: 'refused', code: 'invalid_input' };
+  }
   const { storyId, operationId, quoteToken, ...tuple } = parsed.data;
   return acceptStoryCommand(db, deps, {
     purpose: 'decision',
@@ -51,8 +50,12 @@ export async function admitDecision(
           tuple.expectedPublicationId,
           tuple.optionOrdinal,
         );
-        if (refusal) return refuse(eligibilityRefusalCode(refusal.reason));
-        if (!head) throw new Error('head check passed without a head');
+        if (refusal) {
+          return refuse(eligibilityRefusalCode(refusal.reason));
+        }
+        if (!head) {
+          throw new Error('head check passed without a head');
+        }
         const livePermission = isLiveAuthority(deps)
           ? (() => {
               const permission =
@@ -65,7 +68,7 @@ export async function admitDecision(
                 return refuse('live_permission_mismatch');
               }
               return rootLivePermissionBinding(deps, {
-              missionKey: operationId,
+                missionKey: operationId,
                 selectionDigest: commandSelectionDigest(storyId, {
                   purpose: 'decision',
                   tuple,

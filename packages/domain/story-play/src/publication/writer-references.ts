@@ -44,22 +44,27 @@ export function convertAtHand(input: {
   const add = (scope: string, documentId: string, recency: number) => {
     const key = `${scope}\u0000${documentId}`;
     const held = best.get(key);
-    if (held === undefined || held.recency < recency)
+    if (held === undefined || held.recency < recency) {
       best.set(key, { scope, documentId, recency });
+    }
   };
   for (const o of input.observations) {
     if (o.scope === 'working:candidate') {
       if (
         input.editionMembers.has(o.documentId) &&
         !input.removed.has(o.documentId)
-      )
+      ) {
         add('managed', o.documentId, o.ordinal);
+      }
     } else if (o.scope.startsWith('adoption:')) {
-      if (input.adoptionScopes.has(o.scope))
+      if (input.adoptionScopes.has(o.scope)) {
         add(o.scope, o.documentId, o.ordinal);
+      }
     }
   }
-  for (const id of input.changedSupporting) add('managed', id, -1);
+  for (const id of input.changedSupporting) {
+    add('managed', id, -1);
+  }
   return [...best.values()].sort(
     (a, b) =>
       b.recency - a.recency ||
@@ -76,9 +81,12 @@ export function finalizeAtHand(
   const rows: AtHandRow[] = [];
   for (const c of ordered) {
     const versionId = versionOf(c.scope, c.documentId);
-    if (versionId !== undefined)
+    if (versionId !== undefined) {
       rows.push({ scope: c.scope, documentId: c.documentId, versionId });
-    if (rows.length === MAX_AT_HAND) break;
+    }
+    if (rows.length === MAX_AT_HAND) {
+      break;
+    }
   }
   return rows;
 }
@@ -100,7 +108,9 @@ export async function versionsAt(
   edition: number,
   documentIds: readonly string[],
 ): Promise<Map<string, string>> {
-  if (documentIds.length === 0) return new Map();
+  if (documentIds.length === 0) {
+    return new Map();
+  }
   const { rows } = await tx.execute<{
     document_id: string;
     version_id: string;
@@ -130,17 +140,21 @@ export async function loadObservations(
     order by ordinal`);
   const out: AtHandObservation[] = [];
   for (const r of rows) {
-    if (!Array.isArray(r.served_observations)) continue;
+    if (!Array.isArray(r.served_observations)) {
+      continue;
+    }
     for (const o of r.served_observations as {
       scope?: unknown;
       document_id?: unknown;
-    }[])
-      if (typeof o.scope === 'string' && typeof o.document_id === 'string')
+    }[]) {
+      if (typeof o.scope === 'string' && typeof o.document_id === 'string') {
         out.push({
           scope: o.scope,
           documentId: o.document_id,
           ordinal: Number(r.ordinal),
         });
+      }
+    }
   }
   return out;
 }
@@ -206,7 +220,9 @@ export async function computeAtHand(
     ordered.map((c) => c.scope).filter((s) => s !== 'managed'),
   )) {
     const parsed = parseAdoptionScope(scope);
-    if (parsed === undefined) continue;
+    if (parsed === undefined) {
+      continue;
+    }
     adopted.set(
       scope,
       await versionsAt(

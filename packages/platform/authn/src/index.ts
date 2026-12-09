@@ -17,3 +17,9 @@ export {
   readAdminAccounts,
 } from './admin-accounts.js';
 export type { AdminAccountRecord } from './admin-accounts.js';
+// The Better Auth pieces an HTTP host needs. Hosts take them from here, not from their own
+// `better-auth` dependency, so that one copy is loaded: the one whose errors
+// `resolveSession` recognizes.
+export { APIError } from 'better-auth/api';
+export { parseCookies } from 'better-auth/cookies';
+export { toNodeHandler } from 'better-auth/node';

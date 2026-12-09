@@ -23,7 +23,11 @@ function assertRelativeWithinRoot(
 }
 
 function parseLogicalPath(logicalPath: string): string[] {
-  if (!logicalPath || logicalPath.includes('\0') || logicalPath.includes('\\')) {
+  if (
+    !logicalPath ||
+    logicalPath.includes('\0') ||
+    logicalPath.includes('\\')
+  ) {
     rejectPath(logicalPath || '(empty)', 'path is invalid');
   }
   if (isAbsolute(logicalPath)) {
@@ -103,10 +107,7 @@ export async function readSourceFile(
     if (!opened.isFile()) {
       rejectPath(logicalPath, 'requires a regular file');
     }
-    if (
-      opened.dev !== finalMetadata.dev ||
-      opened.ino !== finalMetadata.ino
-    ) {
+    if (opened.dev !== finalMetadata.dev || opened.ino !== finalMetadata.ino) {
       rejectPath(logicalPath, 'file identity changed');
     }
     if (opened.size > maximumBytes) {

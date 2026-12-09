@@ -123,13 +123,18 @@ export async function openDevStream(
   let reset = lastEventId !== undefined && lastEventId !== '' && !cursor;
 
   const close = (): void => {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     closed = true;
     backlog.length = 0;
     previews = [];
-    if (timer !== undefined) clearInterval(timer);
-    for (const unsubscribe of unsubscribes)
+    if (timer !== undefined) {
+      clearInterval(timer);
+    }
+    for (const unsubscribe of unsubscribes) {
       unsubscribe().catch(() => undefined);
+    }
     release();
     wake?.();
   };
@@ -150,19 +155,25 @@ export async function openDevStream(
       restart = true;
       page = await deps.readEvents(tx, storyId, null);
     }
-    if (!page) throw new Error('replay unavailable');
+    if (!page) {
+      throw new Error('replay unavailable');
+    }
     const { attemptId } = page;
     const frames: DevEvent[] = [];
-    if (restart || attemptId !== shown)
+    if (restart || attemptId !== shown) {
       frames.push({ type: 'snapshot', attemptId });
+    }
     let next = from;
     let step = from?.step ?? 0;
     let effect = from?.effect ?? 0;
     const range = `${step}.${effect}`;
     if (attemptId !== null) {
       const add = (kind: 'step' | 'effect', data: DevRow): void => {
-        if (kind === 'step') step = data.ordinal;
-        else effect = data.ordinal;
+        if (kind === 'step') {
+          step = data.ordinal;
+        } else {
+          effect = data.ordinal;
+        }
         next = { attemptId, step, effect };
         frames.push({
           type: 'timeline',
@@ -171,8 +182,12 @@ export async function openDevStream(
           data,
         });
       };
-      for (const row of page.steps) add('step', row);
-      for (const row of page.effects) add('effect', row);
+      for (const row of page.steps) {
+        add('step', row);
+      }
+      for (const row of page.effects) {
+        add('effect', row);
+      }
     }
     await recordAccess(tx, {
       actorUserId: actor.userId,
@@ -189,23 +204,33 @@ export async function openDevStream(
 
   /** Only after the page's transaction has committed. */
   const queuePage = (page: PreparedPage): void => {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     backlog.push(...page.frames);
     cursor = page.cursor;
     shown = page.attemptId;
     reset = false;
-    if (page.more) dirty = true;
+    if (page.more) {
+      dirty = true;
+    }
   };
 
   const onHint = (message: string | null): void => {
-    if (message === null) interrupted = true;
+    if (message === null) {
+      interrupted = true;
+    }
     dirty = hinted = true;
     wake?.();
   };
 
   const onPreview = (message: string | null): void => {
-    if (closed) return;
-    if (message === null) return onHint(null);
+    if (closed) {
+      return;
+    }
+    if (message === null) {
+      return onHint(null);
+    }
     let value: unknown;
     try {
       value = JSON.parse(message);
@@ -213,10 +238,14 @@ export async function openDevStream(
       return;
     }
     const parsed = previewMessageSchema.safeParse(value);
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      return;
+    }
     const { attemptId, stepId, seq, text } = parsed.data;
     const bytes = Buffer.byteLength(text);
-    if (bytes > PREVIEW_BATCH_BYTES) return;
+    if (bytes > PREVIEW_BATCH_BYTES) {
+      return;
+    }
     const last = previews.at(-1);
     previewBytes += bytes;
     if (
@@ -229,7 +258,7 @@ export async function openDevStream(
       last.event.text += text;
       last.event.lastSeq = seq;
       last.bytes += bytes;
-    } else
+    } else {
       previews.push({
         event: {
           type: 'preview',
@@ -241,20 +270,25 @@ export async function openDevStream(
         },
         bytes,
       });
+    }
     // A consumer this far behind is ended; it reconnects to the durable rows.
     if (
       previews.length > DEV_STREAM_LIMITS.queuedBatches ||
       previewBytes > DEV_STREAM_LIMITS.queuedBytes
-    )
+    ) {
       return close();
+    }
     wake?.();
   };
 
   /** A fresh session and designation check. A refusal or failure closes the stream. */
   const stillAllowed = async (): Promise<boolean> => {
     try {
-      if (await deps.verifySession()) await deps.db.transaction(authorize);
-      else close();
+      if (await deps.verifySession()) {
+        await deps.db.transaction(authorize);
+      } else {
+        close();
+      }
     } catch {
       close();
     }
@@ -264,7 +298,9 @@ export async function openDevStream(
 
   /** The idle re-authorization, independent of whether the consumer is reading. */
   const heartbeat = async (): Promise<void> => {
-    if (checking) return;
+    if (checking) {
+      return;
+    }
     checking = true;
     if (await stillAllowed()) {
       beat = dirty = true;
@@ -298,8 +334,11 @@ export async function openDevStream(
       });
       return event;
     } catch (error) {
-      if (error instanceof AuditUnavailable) interrupted = true;
-      else close();
+      if (error instanceof AuditUnavailable) {
+        interrupted = true;
+      } else {
+        close();
+      }
       return undefined;
     }
   };
@@ -321,7 +360,9 @@ export async function openDevStream(
       if (queued) {
         const isPrivate =
           queued.type === 'snapshot' || queued.type === 'timeline';
-        if (isPrivate && !(await stillAllowed())) continue;
+        if (isPrivate && !(await stillAllowed())) {
+          continue;
+        }
         return queued;
       }
       if (beat) {
@@ -348,7 +389,9 @@ export async function openDevStream(
         } catch {
           close();
         }
-        if (wasHinted) backlog.push({ type: 'changed' });
+        if (wasHinted) {
+          backlog.push({ type: 'changed' });
+        }
         continue;
       }
       if (previews.length === 0) {
@@ -363,7 +406,9 @@ export async function openDevStream(
       }
       const event = await disclose();
       // `close` may have run while the audit was being written.
-      if (event && !closed) return event;
+      if (event && !closed) {
+        return event;
+      }
     }
     return undefined;
   };
@@ -376,7 +421,9 @@ export async function openDevStream(
     const preview = await deps.previewSubscriber
       ?.subscribe(devChannel(storyId), onPreview)
       .catch(() => undefined);
-    if (preview) unsubscribes.push(preview);
+    if (preview) {
+      unsubscribes.push(preview);
+    }
     backlog.push({
       type: 'ready',
       protocol: 1,
@@ -384,8 +431,12 @@ export async function openDevStream(
       owner: request.owner,
       storyId,
     });
-    if (!preview) backlog.push({ type: 'preview-unavailable' });
-    if (!(await deps.verifySession())) throw new AuthorityDenied();
+    if (!preview) {
+      backlog.push({ type: 'preview-unavailable' });
+    }
+    if (!(await deps.verifySession())) {
+      throw new AuthorityDenied();
+    }
     const firstPage = await deps.db.transaction(async (tx) => {
       const { purpose } = await authorize(tx);
       const page = await preparePage(tx, purpose);
@@ -403,7 +454,7 @@ export async function openDevStream(
   } catch (error) {
     close();
     // Recorded in its own transaction, which the refusal does not roll back.
-    if (error instanceof AuthorityDenied)
+    if (error instanceof AuthorityDenied) {
       await deps.db
         .transaction((tx) =>
           recordAccess(tx, {
@@ -416,10 +467,12 @@ export async function openDevStream(
           }),
         )
         .catch(() => undefined);
+    }
     throw error;
   }
-  if (!closed)
+  if (!closed) {
     timer = setInterval(() => void heartbeat(), DEV_STREAM_LIMITS.heartbeatMs);
+  }
 
   const done = { done: true, value: undefined } as const;
   const stream: DevStream = {

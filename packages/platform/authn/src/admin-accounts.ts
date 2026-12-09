@@ -43,7 +43,9 @@ export async function readAdminAccounts(
   db: AuthDatabase,
   userIds: readonly string[],
 ): Promise<AdminAccountRecord[]> {
-  if (userIds.length === 0) return [];
+  if (userIds.length === 0) {
+    return [];
+  }
   const rows = await drizzleOf(db)
     .select(accountColumns)
     .from(user)

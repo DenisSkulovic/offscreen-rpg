@@ -7,7 +7,10 @@ import {
   parseAdoptionScope,
 } from '../../src/publication/writer-references.js';
 import { MAX_AT_HAND } from '../../src/db/tables/index.js';
-import { ascendingDigests, draftBelongsTo } from '../../src/workspace/drafts/settle.js';
+import {
+  ascendingDigests,
+  draftBelongsTo,
+} from '../../src/workspace/drafts/settle.js';
 import {
   editionChanges,
   nextPassageOrdinal,
@@ -190,11 +193,12 @@ test('authored release: 1..4 intentions, otherwise refused before anything is wr
       ?.length,
     4,
   );
-  for (const n of [0, 5])
+  for (const n of [0, 5]) {
     assert.equal(
       code(() => prepareAuthored({ ...target, release: release(n) })),
       'invalid-release',
     );
+  }
   assert.throws(
     () =>
       prepareAuthored({ ...target, release: { ...release(1), digest: 'x' } }),
@@ -226,11 +230,20 @@ test('no export path and no clearance input', () => {
   // Only exported names are judged: a module path may say `publication`. `export *` would hide names.
   const others = index.replace(authorized, '');
   assert.doesNotMatch(others, /export \*/);
-  assert.doesNotMatch(others.replace(/from '[^']+'/g, ''), /publication|publish/i);
+  assert.doesNotMatch(
+    others.replace(/from '[^']+'/g, ''),
+    /publication|publish/i,
+  );
   const code = (path: string) =>
     readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
-  for (const f of ['commit', 'prepared-opening', 'prepare', 'submit-preflight'])
+  for (const f of [
+    'commit',
+    'prepared-opening',
+    'prepare',
+    'submit-preflight',
+  ]) {
     assert.doesNotMatch(code(`src/publication/${f}.ts`), /clearance/i);
+  }
   // `publishGenerated` shares a file with its financial caller but takes no clearance.
   const generated = /export async function publishGenerated\([\s\S]*?\n}/.exec(
     code('src/publication/publish-attempt.ts'),
@@ -254,9 +267,13 @@ test('a prepared publication of another attempt is refused before any statement'
 
 test('./commands exposes composers; no host entry exposes a publication body', async () => {
   const commands = Object.keys(await import('@offscreen/story-play/commands'));
-  for (const name of ['launchStory', 'admitRetry', 'readLaunchStatus'])
+  for (const name of ['launchStory', 'admitRetry', 'readLaunchStatus']) {
     assert.ok(commands.includes(name), name);
-  const execution = Object.keys(await import('@offscreen/story-play/execution'));
-  for (const name of [...commands, ...execution])
+  }
+  const execution = Object.keys(
+    await import('@offscreen/story-play/execution'),
+  );
+  for (const name of [...commands, ...execution]) {
     assert.doesNotMatch(name, /publish|commitPublication|InTransaction/i);
+  }
 });
