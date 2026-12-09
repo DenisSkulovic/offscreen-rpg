@@ -718,6 +718,8 @@ run_dev_apps() {
 run_worker() {
   local temporal_id
   observability_projection
+  # The Worker runs with preview off: none of these may come from the caller's shell.
+  unset DEV_INSPECTORS PREVIEW_REDIS_URL PREVIEW_SUBSCRIBER_REDIS_URL
   agent_tracing_projection
   load_role worker
   temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
@@ -845,6 +847,7 @@ case "$action" in
         dev_object_bucket="$(node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.mjs'; console.log(OBJECTS_BUCKET)")"
         ensure_object_storage_bucket "$objects_id" "$dev_object_bucket"
         (
+          unset DEV_INSPECTORS PREVIEW_SUBSCRIBER_REDIS_URL
           load_role api
           node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
         ) ;;
@@ -918,10 +921,13 @@ case "$action" in
     arity 0 "$@"
     check_db
     observability_projection
+    # Who may inspect comes only from .env.api, never from the caller's shell.
+    unset DEV_INSPECTORS PREVIEW_SUBSCRIBER_REDIS_URL
     load_role api
     # Local Admin is opt-in: only this child gets the Admin database password. -L also catches a
     # dangling link, which load_role then refuses. The cookie prefix is the checkout's project name.
-    entry=(dist/src/main.js)
+    # The local entry has the inspection routes; the release entry (main.js) is for the image only.
+    entry=(dist/src/dev-main.js)
     if [ -e "$ROOT/.env.admin" ] || [ -L "$ROOT/.env.admin" ]; then
       load_role admin
       export NODE_ENV=development
@@ -966,6 +972,8 @@ case "$action" in
     admit web
     node "$ROOT/infra/development/config.mjs" ready >/dev/null || refuse "the host API is not ready; start it first: pnpm --filter @offscreen/api dev"
     observability_projection
+    # The developer panels are turned on only by .env.web, never by the caller's shell.
+    unset OFFSCREEN_DEV_WORKBENCH
     load_role web
     cd "$ROOT/apps/web"
     observability_export

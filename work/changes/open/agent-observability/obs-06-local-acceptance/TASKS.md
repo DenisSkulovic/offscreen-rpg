@@ -1,0 +1,14 @@
+# OBS-06 | tasks
+
+[Contract](CHANGE.md). Planned, not commissioned. Prerequisite: OBS-03 source joined. All NOT RUN.
+
+| T-ID | Do                                                                                                                                                                                                                             | Done when                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| T01  | Create the disposable worktree and its own base services and Phoenix; record names, ports, image digests and the exact cleanup commands before starting anything                                                               | Isolation from the running stack shown by those names and ports                                  |
+| T02  | R1: service probes with a control container, auth, system key, synthetic ingest, secret-free `logs`                                                                                                                            | Each probe has a positive control and its result                                                 |
+| T03  | R2: provider-free script module (`MODELS_SCRIPT_MODULE`) giving one published and one held attempt, with a distinct sentinel in instructions, tool input and output and error text; compare Phoenix readback with the database | A short table of attempt, step, outcome, settlement: stored against shown; sentinel search empty |
+| T04  | R3 and R4 on the same instance, destructive cases last                                                                                                                                                                         | Numbers for memory, store and span loss; each fault leaves the story result unchanged            |
+| T05  | R5 browser steps                                                                                                                                                                                                               | Seen and recorded, or NOT RUN with the reason                                                    |
+| T06  | Clean up; write `PROOF.md`; update the runbook, Observability and infra READMEs and the group register in place                                                                                                                | Nothing owned left running; each row is PASS, FAIL or NOT RUN                                    |
+
+T02 needs only T01. T03 needs T01 and T02's key. Any throwaway probe or script stays out of the repository. A defect found goes back to its owning Change as a bounded correction.

@@ -1,0 +1,668 @@
+{
+  "change": "DEV-07E-01",
+  "baselineSha": "e7eeb3662713411f58df59ca27ba9621e43f2ea1",
+  "eslint": "10.10.0",
+  "typescriptEslint": "8.70.0",
+  "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-01",
+  "productionGlobs": [
+    "packages/ai/models/src/**/*.ts",
+    "packages/commerce/usage/src/**/*.ts",
+    "packages/domain/story-play/src/**/*.ts",
+    "apps/api/src/**/*.ts",
+    "apps/worker/src/**/*.ts"
+  ],
+  "mechanismProof": {
+    "pass": true,
+    "wallMs": 2800,
+    "peakRssKb": 373816
+  },
+  "standard": {
+    "exitCode": 1,
+    "wallMs": 3930,
+    "peakRssKb": 664028,
+    "errors": 12,
+    "warnings": 3,
+    "fatals": [],
+    "byRule": [
+      [
+        "@typescript-eslint/no-unused-vars",
+        6
+      ],
+      [
+        "@typescript-eslint/consistent-type-imports",
+        5
+      ],
+      [
+        "(parser)",
+        3
+      ],
+      [
+        "preserve-caught-error",
+        1
+      ]
+    ],
+    "byWorkspaceAndRule": [
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/consistent-type-imports",
+        "count": 5
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-unused-vars",
+        "count": 5
+      },
+      {
+        "workspace": "api",
+        "ruleId": "(parser)",
+        "count": 3
+      },
+      {
+        "workspace": "api",
+        "ruleId": "preserve-caught-error",
+        "count": 1
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-unused-vars",
+        "count": 1
+      }
+    ]
+  },
+  "typedSelected": {
+    "exitCode": 1,
+    "wallMs": 17670,
+    "peakRssKb": 1830812,
+    "errors": 23,
+    "warnings": 7,
+    "fatals": [],
+    "additionalByRule": [
+      [
+        "@typescript-eslint/no-floating-promises",
+        11
+      ],
+      [
+        "@typescript-eslint/switch-exhaustiveness-check",
+        3
+      ],
+      [
+        "@typescript-eslint/only-throw-error",
+        2
+      ]
+    ],
+    "additionalByWorkspaceAndRule": [
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "count": 5
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "count": 3
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/switch-exhaustiveness-check",
+        "count": 3
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "count": 2
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/only-throw-error",
+        "count": 1
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/only-throw-error",
+        "count": 1
+      },
+      {
+        "workspace": "worker",
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "count": 1
+      }
+    ]
+  },
+  "presetAudit": {
+    "exitCode": 1,
+    "wallMs": 17810,
+    "peakRssKb": 1892900,
+    "errors": 324,
+    "warnings": 4,
+    "fatals": [],
+    "byRule": [
+      [
+        "@typescript-eslint/no-non-null-assertion",
+        49
+      ],
+      [
+        "@typescript-eslint/no-unnecessary-condition",
+        32
+      ],
+      [
+        "@typescript-eslint/no-confusing-void-expression",
+        31
+      ],
+      [
+        "@typescript-eslint/prefer-optional-chain",
+        30
+      ],
+      [
+        "@typescript-eslint/consistent-type-definitions",
+        28
+      ],
+      [
+        "@typescript-eslint/restrict-template-expressions",
+        21
+      ],
+      [
+        "@typescript-eslint/require-await",
+        20
+      ],
+      [
+        "@typescript-eslint/no-unnecessary-type-assertion",
+        18
+      ],
+      [
+        "@typescript-eslint/dot-notation",
+        18
+      ],
+      [
+        "@typescript-eslint/no-unnecessary-type-conversion",
+        17
+      ],
+      [
+        "@typescript-eslint/no-extraneous-class",
+        10
+      ],
+      [
+        "@typescript-eslint/no-empty-function",
+        7
+      ],
+      [
+        "@typescript-eslint/no-meaningless-void-operator",
+        6
+      ],
+      [
+        "@typescript-eslint/no-unused-vars",
+        6
+      ],
+      [
+        "(parser)",
+        4
+      ],
+      [
+        "@typescript-eslint/no-unsafe-argument",
+        3
+      ],
+      [
+        "@typescript-eslint/no-unsafe-assignment",
+        3
+      ],
+      [
+        "@typescript-eslint/consistent-indexed-object-style",
+        3
+      ],
+      [
+        "@typescript-eslint/non-nullable-type-assertion-style",
+        3
+      ],
+      [
+        "@typescript-eslint/no-unnecessary-boolean-literal-compare",
+        2
+      ],
+      [
+        "@typescript-eslint/no-deprecated",
+        2
+      ],
+      [
+        "@typescript-eslint/only-throw-error",
+        2
+      ],
+      [
+        "@typescript-eslint/no-unnecessary-type-parameters",
+        2
+      ],
+      [
+        "preserve-caught-error",
+        1
+      ],
+      [
+        "@typescript-eslint/no-dynamic-delete",
+        1
+      ],
+      [
+        "@typescript-eslint/unbound-method",
+        1
+      ],
+      [
+        "@typescript-eslint/no-redundant-type-constituents",
+        1
+      ],
+      [
+        "@typescript-eslint/restrict-plus-operands",
+        1
+      ],
+      [
+        "@typescript-eslint/no-unsafe-member-access",
+        1
+      ],
+      [
+        "@typescript-eslint/no-invalid-void-type",
+        1
+      ],
+      [
+        "@typescript-eslint/no-duplicate-type-constituents",
+        1
+      ],
+      [
+        "@typescript-eslint/prefer-nullish-coalescing",
+        1
+      ],
+      [
+        "@typescript-eslint/no-unsafe-enum-comparison",
+        1
+      ],
+      [
+        "@typescript-eslint/no-misused-spread",
+        1
+      ]
+    ],
+    "byWorkspaceAndRule": [
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-non-null-assertion",
+        "count": 39
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/prefer-optional-chain",
+        "count": 22
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/consistent-type-definitions",
+        "count": 21
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/dot-notation",
+        "count": 18
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+        "count": 17
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-confusing-void-expression",
+        "count": 16
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/require-await",
+        "count": 16
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-unnecessary-condition",
+        "count": 16
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/restrict-template-expressions",
+        "count": 15
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-unnecessary-condition",
+        "count": 13
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+        "count": 11
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-extraneous-class",
+        "count": 10
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/prefer-optional-chain",
+        "count": 8
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/consistent-type-definitions",
+        "count": 6
+      },
+      {
+        "workspace": "worker",
+        "ruleId": "@typescript-eslint/no-confusing-void-expression",
+        "count": 6
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-unused-vars",
+        "count": 5
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-confusing-void-expression",
+        "count": 4
+      },
+      {
+        "workspace": "api",
+        "ruleId": "(parser)",
+        "count": 4
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-non-null-assertion",
+        "count": 4
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-confusing-void-expression",
+        "count": 4
+      },
+      {
+        "workspace": "worker",
+        "ruleId": "@typescript-eslint/no-non-null-assertion",
+        "count": 4
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-empty-function",
+        "count": 3
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+        "count": 3
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/require-await",
+        "count": 3
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/restrict-template-expressions",
+        "count": 3
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/consistent-indexed-object-style",
+        "count": 3
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+        "count": 3
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-empty-function",
+        "count": 3
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/non-nullable-type-assertion-style",
+        "count": 3
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/restrict-template-expressions",
+        "count": 3
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-unsafe-argument",
+        "count": 2
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-unsafe-assignment",
+        "count": 2
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-unnecessary-boolean-literal-compare",
+        "count": 2
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+        "count": 2
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-deprecated",
+        "count": 2
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+        "count": 2
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-unnecessary-condition",
+        "count": 1
+      },
+      {
+        "workspace": "api",
+        "ruleId": "preserve-caught-error",
+        "count": 1
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+        "count": 1
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-non-null-assertion",
+        "count": 1
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/no-dynamic-delete",
+        "count": 1
+      },
+      {
+        "workspace": "api",
+        "ruleId": "@typescript-eslint/unbound-method",
+        "count": 1
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-redundant-type-constituents",
+        "count": 1
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/restrict-plus-operands",
+        "count": 1
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-unsafe-member-access",
+        "count": 1
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-unsafe-argument",
+        "count": 1
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-invalid-void-type",
+        "count": 1
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/only-throw-error",
+        "count": 1
+      },
+      {
+        "workspace": "models",
+        "ruleId": "@typescript-eslint/no-unused-vars",
+        "count": 1
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-duplicate-type-constituents",
+        "count": 1
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/prefer-nullish-coalescing",
+        "count": 1
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-unsafe-enum-comparison",
+        "count": 1
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-unnecessary-type-parameters",
+        "count": 1
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/no-misused-spread",
+        "count": 1
+      },
+      {
+        "workspace": "story-play",
+        "ruleId": "@typescript-eslint/only-throw-error",
+        "count": 1
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/no-empty-function",
+        "count": 1
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/no-confusing-void-expression",
+        "count": 1
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/no-unnecessary-condition",
+        "count": 1
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/no-unnecessary-type-parameters",
+        "count": 1
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+        "count": 1
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/require-await",
+        "count": 1
+      },
+      {
+        "workspace": "usage",
+        "ruleId": "@typescript-eslint/no-non-null-assertion",
+        "count": 1
+      },
+      {
+        "workspace": "worker",
+        "ruleId": "@typescript-eslint/no-unnecessary-condition",
+        "count": 1
+      },
+      {
+        "workspace": "worker",
+        "ruleId": "@typescript-eslint/no-unsafe-assignment",
+        "count": 1
+      },
+      {
+        "workspace": "worker",
+        "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+        "count": 1
+      },
+      {
+        "workspace": "worker",
+        "ruleId": "@typescript-eslint/consistent-type-definitions",
+        "count": 1
+      }
+    ]
+  },
+  "testProjectServiceCoverage": [
+    {
+      "package": "@offscreen/models",
+      "mainTsconfig": "packages/ai/models/tsconfig.json",
+      "namedTestTsconfigs": [
+        "packages/ai/models/tsconfig.agent-durable-test.json",
+        "packages/ai/models/tsconfig.agent-turn-test.json",
+        "packages/ai/models/tsconfig.openrouter-test.json",
+        "packages/ai/models/tsconfig.proposal-test.json",
+        "packages/ai/models/tsconfig.step-invoker-test.json"
+      ],
+      "testFilesTotal": 18,
+      "uncoveredByProjectServiceTsconfigs": [
+        "packages/ai/models/test/fixtures/skill-workspace.ts",
+        "packages/ai/models/test/integration/agent-turn/fixtures.ts",
+        "packages/ai/models/test/integration/completion-sse.ts",
+        "packages/ai/models/test/integration/durable/activities.ts",
+        "packages/ai/models/test/integration/durable/agent-turn.workflow.ts",
+        "packages/ai/models/test/integration/durable/fixture-server.ts",
+        "packages/ai/models/test/integration/durable/node-import.workflow.ts",
+        "packages/ai/models/test/integration/durable/reordered.workflow.ts",
+        "packages/ai/models/test/integration/durable/worker.ts",
+        "packages/ai/models/test/integration/live-receipt.test.ts",
+        "packages/ai/models/test/integration/openrouter-generation.test.ts"
+      ]
+    },
+    {
+      "package": "@offscreen/usage",
+      "mainTsconfig": "packages/commerce/usage/tsconfig.json",
+      "namedTestTsconfigs": [
+        "packages/commerce/usage/tsconfig.test.json"
+      ],
+      "testFilesTotal": 26,
+      "uncoveredByProjectServiceTsconfigs": []
+    },
+    {
+      "package": "@offscreen/story-play",
+      "mainTsconfig": "packages/domain/story-play/tsconfig.json",
+      "namedTestTsconfigs": [
+        "packages/domain/story-play/tsconfig.test.json"
+      ],
+      "testFilesTotal": 80,
+      "uncoveredByProjectServiceTsconfigs": []
+    },
+    {
+      "package": "@offscreen/api",
+      "mainTsconfig": "apps/api/tsconfig.json",
+      "namedTestTsconfigs": [],
+      "testFilesTotal": 0,
+      "uncoveredByProjectServiceTsconfigs": []
+    },
+    {
+      "package": "@offscreen/worker",
+      "mainTsconfig": "apps/worker/tsconfig.json",
+      "namedTestTsconfigs": [],
+      "testFilesTotal": 0,
+      "uncoveredByProjectServiceTsconfigs": []
+    }
+  ]
+}

@@ -64,6 +64,12 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
   the schedule; the rows a pass takes are selected in `execution/recovery/queries.ts`.
 - Stored story text is written, read and erased in `content/`. No app calls `eraseContent`
   yet. An attempt marked for erasure gets no new writer work but can still settle and close.
+- Known defect, owner Story Play durable execution, found by reading the source and not yet
+  reproduced: when `authorizeStep` refuses, it releases the reservation itself, and
+  `generateStep` then asks `releaseUnsentStep` to release it again. The second request answers
+  `dispatched`, so the Activity fails as `StepUnacknowledged` and goes to recovery, although
+  the call is known to be unsent. Nothing is sent or charged. Correct it in its own change,
+  coordinated with `TEMPORAL-OPS-01`.
 
 ## Activity diagnostics
 

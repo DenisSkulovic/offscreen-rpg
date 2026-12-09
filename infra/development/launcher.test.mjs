@@ -94,8 +94,9 @@ before(async () => {
     join(tree, 'packages/foundation/db/dist/src/migrations/cli.js'),
     `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'MIGRATE ' + ${names} + '\\n');`,
   );
+  // No release `main.js` here: a launcher that started it would fail every API test.
   writeFileSync(
-    join(tree, 'apps/api/dist/src/main.js'),
+    join(tree, 'apps/api/dist/src/dev-main.js'),
     `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'API-MAIN cwd=' + require('node:path').basename(process.cwd()) + ' args=' + process.argv.length + ' ' + ${names} + '\\n');`,
   );
   writeFileSync(
@@ -299,7 +300,7 @@ const OPTIONAL = [
 ];
 
 /** Run the public launcher; a null scenario entry makes that Docker query fail. */
-function run(args, scenario = owned(), extraEnv = {}) {
+function run(args, scenario = owned(), extraEnv = {}, script = 'dev.sh') {
   writeFileSync(receipts, '');
   writeFileSync(composeEnv, '');
   for (const name of readdirSync(bin)) {
@@ -326,7 +327,7 @@ function run(args, scenario = owned(), extraEnv = {}) {
     }
   }
   return new Promise((resolve) => {
-    const child = spawn('bash', [join(tree, 'scripts/dev.sh'), ...args], {
+    const child = spawn('bash', [join(tree, 'scripts', script), ...args], {
       env: {
         PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
         HOME: tree,
@@ -3251,4 +3252,90 @@ test('captured agent tracing values survive ingest changes and ambient OTLP head
     },
     { includePhoenix: true },
   );
+});
+
+// Developer inspection opt-in. `dev.sh` already drops the caller's environment, so the internal
+// actions script is also run directly (fixture only) to show that each role drops these itself.
+const HOSTILE_INSPECTION = {
+  DEV_INSPECTORS: 'ambient',
+  PREVIEW_REDIS_URL: 'ambient',
+  PREVIEW_SUBSCRIBER_REDIS_URL: 'ambient',
+  OFFSCREEN_DEV_WORKBENCH: '1',
+};
+const SCRIPTS = ['dev.sh', 'dev-actions.sh'];
+
+/** Appends one line to a fixture role file for the duration of `body`. */
+async function withRoleLine(name, line, body) {
+  const path = join(tree, name);
+  const original = readFileSync(path, 'utf8');
+  writeFileSync(path, `${original}${line}\n`);
+  try {
+    await body();
+  } finally {
+    writeFileSync(path, original);
+  }
+}
+
+async function launch(action, script) {
+  writeFileSync(join(bin, 'custody.json'), '[null]');
+  const result = await run(
+    action.split(' '),
+    owned(),
+    HOSTILE_INSPECTION,
+    script,
+  );
+  assert.equal(result.status, 0, `${script} ${action}: ${result.stderr}`);
+  return result;
+}
+
+test('inherited inspection settings reach neither the API nor Web', async () => {
+  for (const script of SCRIPTS) {
+    const api = mainKeys((await launch('api-start', script)).log, 'API-MAIN');
+    assert.ok(!api.has('DEV_INSPECTORS'), script);
+    assert.ok(!api.has('PREVIEW_SUBSCRIBER_REDIS_URL'), script);
+    const web = keysOf((await launch('web', script)).log, 'pnpm exec next');
+    assert.ok(!web.has('OFFSCREEN_DEV_WORKBENCH'), script);
+  }
+});
+
+test('the role files turn inspection on for the API and Web, and never preview', async () => {
+  await withRoleLine('.env.web', 'OFFSCREEN_DEV_WORKBENCH=1', async () => {
+    const web = keysOf((await launch('web')).log, 'pnpm exec next');
+    assert.ok(web.has('OFFSCREEN_DEV_WORKBENCH'));
+  });
+  await withPlayWorker(() =>
+    withRoleLine('.env.api', 'DEV_INSPECTORS=fixture-user', async () => {
+      for (const script of SCRIPTS) {
+        const api = mainKeys(
+          (await launch('api-start', script)).log,
+          'API-MAIN',
+        );
+        assert.ok(api.has('DEV_INSPECTORS'), script);
+        assert.ok(api.has('OFFSCREEN_DEPLOYMENT'), script);
+        assert.ok(!api.has('PREVIEW_SUBSCRIBER_REDIS_URL'), script);
+
+        const worker = mainKeys(
+          (await launch('play worker', script)).log,
+          'WORKER-MAIN',
+        );
+        for (const key of WORKER_CREDENTIALS)
+          assert.ok(worker.has(key), `${script}: ${key}`);
+        for (const key of [
+          'DEV_INSPECTORS',
+          'PREVIEW_REDIS_URL',
+          'PREVIEW_SUBSCRIBER_REDIS_URL',
+        ])
+          assert.ok(!worker.has(key), `${script}: ${key}`);
+      }
+    }),
+  );
+});
+
+test('an inspector list without story play stops the API', async () => {
+  await withRoleLine('.env.api', 'DEV_INSPECTORS=fixture-user', async () => {
+    const result = await run(['api-start']);
+    assert.notEqual(result.status, 0);
+    assert.doesNotMatch(result.log, /API-MAIN/);
+    assert.doesNotMatch(result.stderr, /fixture-user/);
+  });
 });

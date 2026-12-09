@@ -5,8 +5,15 @@
  */
 import { startApi } from './start-api.js';
 
-await startApi(async (host) => {
-  // Loaded here so that telemetry has started before the database driver is imported.
-  const { openLocalAdmin } = await import('./bootstrap/local-admin.js');
-  return openLocalAdmin(process.argv.slice(2), host);
+await startApi({
+  openLocalAdmin: async (host) => {
+    // Loaded here so that telemetry has started before the database driver is imported.
+    const { openLocalAdmin } = await import('./bootstrap/local-admin.js');
+    return openLocalAdmin(process.argv.slice(2), host);
+  },
+  loadLocalInspection: async () => {
+    const { createLocalInspection } =
+      await import('./bootstrap/local-inspection.js');
+    return createLocalInspection();
+  },
 });

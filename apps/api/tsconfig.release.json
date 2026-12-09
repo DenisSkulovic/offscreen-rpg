@@ -1,0 +1,11 @@
+{
+  // The release API: only what these files import is compiled, so the local entries and
+  // the inspection routes are left out. Used by infra/images/Dockerfile.api.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-release",
+    "incremental": false
+  },
+  "files": ["src/main.ts", "src/app.ts", "src/config/env.schema.ts"],
+  "include": []
+}

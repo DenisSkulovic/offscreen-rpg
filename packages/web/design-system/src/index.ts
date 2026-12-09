@@ -137,6 +137,12 @@ export {
   ProgressValue,
 } from './components/progress';
 export { RadioGroup, RadioGroupItem } from './components/radio-group';
+export {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+  usePanelRef,
+} from './components/resizable';
 export { ScrollArea, ScrollBar } from './components/scroll-area';
 export {
   Select,
