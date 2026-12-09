@@ -113,6 +113,50 @@ test('operational observation defaults to the SIGKILL read runner', () => {
   });
 });
 
+test('collectInventory floors a fractional remaining budget to whole milliseconds', () => {
+  const timeouts = [];
+  assert.throws(
+    () =>
+      collectInventory(
+        fakeIdentity(),
+        { releases: [] },
+        {
+          run: (_command, _args, options) => {
+            timeouts.push(options.timeoutMs);
+            throw new Error('stop after first command');
+          },
+          now: () => 1000.25,
+          deadline: 1500.9,
+          readPending: () => ({ pending: false, valid: true }),
+        },
+      ),
+    /stop after first command/,
+  );
+  assert.deepEqual(timeouts, [500]);
+});
+
+test('collectInventory refuses before a command when under 1 ms remains', () => {
+  let calls = 0;
+  assert.throws(
+    () =>
+      collectInventory(
+        fakeIdentity(),
+        { releases: [] },
+        {
+          run: () => {
+            calls += 1;
+            return okJson({});
+          },
+          now: () => 1000.5,
+          deadline: 1001,
+          readPending: () => ({ pending: false, valid: true }),
+        },
+      ),
+    /unreadable: timeout/,
+  );
+  assert.equal(calls, 0);
+});
+
 test('defaultReadPending reports real absence when pending file missing', () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'obs-pending-read-'));
   try {

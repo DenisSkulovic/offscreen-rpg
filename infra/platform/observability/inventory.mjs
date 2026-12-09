@@ -86,7 +86,11 @@ function throwUnreadable(message) {
  * @param {() => number} now
  */
 function remainingMs(deadline, now) {
-  return Math.max(1, Math.min(READ_TIMEOUT_MS, deadline - now()));
+  const remaining = Math.floor(deadline - now());
+  if (remaining <= 0) {
+    throwUnreadable('timeout');
+  }
+  return Math.min(READ_TIMEOUT_MS, remaining);
 }
 
 /**
