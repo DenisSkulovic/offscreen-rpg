@@ -15,7 +15,7 @@ Streaming direction, the single-projection discipline and the preview cutoff are
 - **Reviewer:** an independent committee (Claude Code, Opus 5.5) that authored none of passes 01–04, the candidate or the packet.
 - **Date:** 2026-12-04, Europe/Vilnius.
 - **Prior verdicts:** passes 01–04 are preserved unchanged. Their evidence is reused and not rebound.
-- **Why this pass is a full necessity review.** Pass 04 was focused and explicitly performed "no general architecture reassessment". The §6 aggregate envelope entered after pass 03, so no reviewer had yet applied the 2026-12-03 [professional necessity](../../../../../.agents/rules/review-policy.md#review-professional-necessity-not-just-internal-correctness) test to it.
+- **Why this pass is a full necessity review.** Pass 04 was focused and explicitly performed "no general architecture reassessment". The §6 aggregate envelope entered after pass 03, so no reviewer had yet applied the 2026-12-03 [professional necessity](../../../../../.agents/rules/review-policy.md#what-every-review-checks) test to it.
 
 ## Professional baseline
 
@@ -47,13 +47,13 @@ The full evidence, arithmetic, required correction and closure are in [portfolio
 
 ## Defended claims (affirmative reasons)
 
-| Claim | Reason |
-| --- | --- |
-| Generality across ordinary workloads | Native prompt/messages and Output types; the consumer supplies the schema and validator; no Storyteller vocabulary. |
-| Logical ≠ physical ≠ POST counts | Distinct counters that never reset; Usage alone owns `usage_attempt`; the fixture counts POSTs. |
-| No retry after an uncertain effect or after a preview | Matches the canonical spending boundary and USG E1. Availability is traded for financial and UX coherence, and the trade is explicit. |
-| Provider neutrality | The real OpenRouter adapter and an independent typed V4 model run through the same policy. |
-| Future change | Tool steps, a new provider, modalities, durable Activities and evolving grants attach at existing seams (portfolio §2.3). The streaming envelope is the only costly lock-in found. |
+| Claim                                                 | Reason                                                                                                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generality across ordinary workloads                  | Native prompt/messages and Output types; the consumer supplies the schema and validator; no Storyteller vocabulary.                                                                |
+| Logical ≠ physical ≠ POST counts                      | Distinct counters that never reset; Usage alone owns `usage_attempt`; the fixture counts POSTs.                                                                                    |
+| No retry after an uncertain effect or after a preview | Matches the canonical spending boundary and USG E1. Availability is traded for financial and UX coherence, and the trade is explicit.                                              |
+| Provider neutrality                                   | The real OpenRouter adapter and an independent typed V4 model run through the same policy.                                                                                         |
+| Future change                                         | Tool steps, a new provider, modalities, durable Activities and evolving grants attach at existing seams (portfolio §2.3). The streaming envelope is the only costly lock-in found. |
 
 ## Dispositions carried
 

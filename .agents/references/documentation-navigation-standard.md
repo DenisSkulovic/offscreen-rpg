@@ -1,6 +1,6 @@
 # Documentation as a coding-agent knowledge interface
 
-**Owns:** selective retrieval, page structure, typed dependency edges and navigation checks. [Documentation rule](../rules/documentation.md) owns authority/semantic maintenance; [geography](../../REPOSITORY-STRUCTURE.md) owns folder lifecycle; [submission standard](planning-artifact-quality.md) owns planning artifact budgets. No automatic preload.
+**Owns:** selective retrieval, page structure, typed dependency edges and navigation checks. [Documentation rule](../rules/documentation.md) owns authority/semantic maintenance; [geography](../../REPOSITORY-STRUCTURE.md) owns folder lifecycle; [submission standard](planner-investigation-standard.md#packet-files-and-submission-scale) owns planning artifact budgets. No automatic preload.
 
 ## The ideal: specification before archaeology
 
@@ -38,13 +38,13 @@ Optional high-impact product promotion uses `## Claim impact | claim-impact.v1`:
 
 ## 2026-11-12: explicit layered retrieval contract for cheap coding agents
 
-| Layer | Answers | Read |
-| --- | --- | --- |
-| L0 | Safety, authority, where to start | Root AGENTS and applicable client rule |
-| L1 | Outcome, owner, one negative and expansion route | Selected Change front door/card or scoped task |
-| L2 | Current symbol, input/output/side effect | Nearest source README |
-| L3 | Selected contract, lifecycle, failure semantics | Exact technical/product heading |
-| L4 | Actual implementation and observed evidence | Named source/test/authorized command |
+| Layer | Answers                                          | Read                                           |
+| ----- | ------------------------------------------------ | ---------------------------------------------- |
+| L0    | Safety, authority, where to start                | Root AGENTS and applicable client rule         |
+| L1    | Outcome, owner, one negative and expansion route | Selected Change front door/card or scoped task |
+| L2    | Current symbol, input/output/side effect         | Nearest source README                          |
+| L3    | Selected contract, lifecycle, failure semantics  | Exact technical/product heading                |
+| L4    | Actual implementation and observed evidence      | Named source/test/authorized command           |
 
 Stop when question is answered; not every layer is mandatory. L1/L2 summarize and route, L3 owns guarantees, L4 establishes realization. A critical local warning may repeat; full contract may not.
 

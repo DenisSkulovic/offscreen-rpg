@@ -8,14 +8,14 @@
 
 When Cursor is the implementation client, its coordinator and workers perform the implementation agent's work: the selected design, specified deterministic proof tools, focused unit and contract tests, changed-file quality checks, proportionate cheap local integration checks, and a coherent implementation receipt. Heavy acceptance stays with the acceptance lead and the owner: broad builds and suites, infrastructure lifecycle and fault recovery, multi-service, browser and end-to-end exercises, release upgrades, and long or costly probes. The planner specifies the exact commands, target, prerequisites, expected outcomes, timeouts, stop and cleanup, and evidence. The owner runs that authorized batch and the planner interprets it. No heavy acceptance in Cursor unless the owner explicitly delegates that named proof. Elapsed time is not a reason to skip an essential focused negative test.
 
-The planner settles source, ownership, the edit and the negative test before dispatch. A Cursor worker does not invent that design or run a broad investigation. If novel reasoning is unavoidable, stop and return it to the planner before paying Cursor to explore. **No automatic upgrade.**
+The planner settles the mechanism card before dispatch: outcome, bounded mechanism, starting points and callers, contract constraints, concurrent-write boundaries, any consequential algorithm in full, expected tests and what disappears. A Cursor worker reads the whole mechanism and chooses the implementation inside it, keeps `pnpm check:structure` green, and does not invent consequential semantics or run a broad investigation. If novel reasoning is unavoidable, stop and return it to the planner before paying Cursor to explore. **No automatic upgrade.**
 
 ## Only permitted model variants
 
 | Route | Explicit configured model | Decision |
 | --- | --- | --- |
 | **A UTILITY** | auto | Bounded low-reasoning utility mission used chiefly to keep mechanical or repetitive context out of the coordinator: Git reconnaissance, status and diff collection, deterministic file and link sweeps, repetitive pre-specified documentation edits, exact command sequences and factual receipt gathering. No architecture or product decisions and no ambiguous diagnosis. |
-| **C DEFAULT** | composer-2.5[fast=false] | Implementation coordinator; substantive PATCH and INVESTIGATE; focused multi-file slices; source-grounded SQL, Temporal, auth and state edits **when a complete preapproved algorithm, constraint and test are supplied**. |
+| **C DEFAULT** | composer-2.5[fast=false] | Implementation coordinator; substantive PATCH and INVESTIGATE; one mechanism card; source-grounded SQL, Temporal, auth and state edits **when the card supplies the consequential algorithm, constraints and tests in full**. |
 | **L EXCEPTION** | grok-4.6[effort=low,fast=false] | Owner explicitly authorizes one named bounded task **after** C failed for a documented reason, or the planner identified an irreducible, justified implementation uncertainty. |
 | **M EXCEPTION** | grok-4.6[effort=medium,fast=false] | Owner explicitly authorizes a specified correctness-sensitive novel diagnosis or independent adversarial review after planner investigation, or C and L are demonstrably insufficient. Never the ordinary implementation default. |
 
@@ -27,7 +27,7 @@ Never use Grok 4.7, Grok High or XHigh, Fast, Inherit, unlisted models, silent s
 
 ## How this client dispatches
 
-Follow the shared [dispatcher contract](../.agents/references/bounded-parent-orchestration.md#0a-budget-first-implementation-dispatcher-contract-2026-11-21) and the portable [task card](../.agents/references/task-execution-standard.md#tasksmd-format). Cursor adds only the model choice:
+Follow the shared [dispatcher contract](../.agents/references/bounded-parent-orchestration.md#dispatcher-contract) and the portable [task card](../.agents/references/task-execution-standard.md#tasksmd-format). Cursor adds only the model choice:
 
 - The coordinator is Composer 2.5 Standard, Fast off.
 - The first substantive PATCH goes to the Composer implementer. A truly trivial, locally obvious edit may stay with the coordinator. Do not chain substantive direct implementations.
@@ -62,7 +62,7 @@ Record the actual selected model and speed, or say they are unverified. Record C
 ## Execution depth is not model price
 
 - **VERIFY:** execute the exact named safe command or fixture and report pass, fail or NOT-RUN and side effects. Composer 2.5 Standard for normal and high-risk verification. An approved database and a clean test environment make a command safe. The model name does not.
-- **PATCH:** follow a selected task with settled behavior and an explicit test. Composer 2.5 Standard for low-risk and complicated domains alike, when the task is actually bounded and precise.
+- **PATCH:** implement one mechanism card with settled behavior and expected tests. Composer 2.5 Standard for low-risk and complicated domains alike, when the task is actually bounded and precise.
 - **INVESTIGATE:** only when the live environment can answer a narrow question the planner cannot inspect. Composer 2.5 Standard. If the question needs architecture reasoning, return it to the planner.
 
 Model selection is not a proxy for safety. Precondition gates, resource authority, test-database scope and stop rules apply to every model.
