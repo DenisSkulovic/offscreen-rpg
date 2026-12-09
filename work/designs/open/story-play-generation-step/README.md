@@ -1,21 +1,21 @@
 # SPG-D01 | Story Play generation-step simplification
 
-**Standing:** compact design candidate, 2026-12-09, for focused H06 confirmation after [committee pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md).
+**Standing:** compact design candidate, 2026-12-09. Independent [committee pass 03](committee/pass-03.md) **DEFENDED** the reviewed candidate `8b7208fd99d44caf1ff12c040bba083968975122` (dossier blob `afbf017df02a1be2c46d21fa3bab2d957509684d`, integration baseline `d332844823a96e523e76d755a2adc92ea528e52a`, pass-03 blob bound at persistence). [Pass 01](committee/pass-01.md) (blob `55e28cfc591b1d329020c96583540387a8d82657`) and [pass 02](committee/pass-02.md) (blob `253672040d963f48ee96515dbaaf64ff84c7fe9d`) preserved unchanged. All seven findings closed at design level (see [Closure map](#committee-closure-map)); architectural direction not reopened.
 
-- Pass 01 returned REVISE AND RE-DEFEND on `43fb5d2a0`. ChatGPT accepted SPG-H01–H05 and L01.
-- Pass 02 returned REVISE AND RE-DEFEND on `5d67d77bc`. It found H02–H05 and L01 closed, and H01 substantively addressed but blocked by the new SPG-H06, which ChatGPT accepted.
-- All findings are closed in place below (see [Closure map](#committee-closure-map)). The architectural direction is not reopened.
-- Not ratified or commissioned, and no source change is authorized.
-- No owner direction has been supplied. Pending:
+- Not ratified or commissioned, and no source change is authorized by this defense.
+- No owner direction has been supplied. Outstanding authority:
   - owner ratification;
   - construction ownership of the TEMPORAL-OPS-01 overlap;
-  - consent from the Usage owner to the narrow read interface in H01.
-  - Recorded pass 02 drift notes: the read must not depend on current payer allowance, a new policy revision or the allowance login's projections (ADM-02). Construction evidence is refreshed against the landed Usage correction stream.
+  - consent from the Usage owner to the narrow `stepResultClearance` read in H01.
+- Pass 02 drift notes remain binding: the read must not depend on current payer allowance, a new policy revision or the allowance login's projections (ADM-02). Construction evidence is refreshed against the landed Usage correction stream.
 
-**Baseline:** verified `main` `d332844823a96e523e76d755a2adc92ea528e52a`. Drift since pass 01's baseline `c359f5b92`:
+**Baseline:** verified integration baseline `d332844823a96e523e76d755a2adc92ea528e52a` (pass 03 binding). Observed `main` at pass-03 persistence refresh: `d451115475a97449c3948ff8f68ba9356891cf6d`. Drift since pass 01's baseline `c359f5b92`:
 
 - USG-SIMP-01 (`d444af6db`) and ADM-02 (`85c436a01`) changed Usage `dispatch.ts`, `operations.ts`, `db/queries.ts` and `composition/clearance.ts`.
 - USG-SIMP-02 (`e1753344e`) moved Story Play's direct `usage_operation` and `usage_lane` queries behind Usage composition reads (`readOperationIdentity`, `findUsageLane`). The new read and recovery use composition reads only, and no retired direct persistence read is revived.
+- DC-REQ-01 (`11fcc4cc7`): Document Collections requirements consolidation only; no affected Story Play execution or financial source for this design.
+- ENT-SIMP-01 (`3d1acf53e`): legacy Entitlements source and exports retired; sponsored allowance check consolidated under Usage. Story Play's `@offscreen/entitlements` dependency removed on main; this design's Usage-only finance boundary is unchanged.
+- MONO-KNIP-01 (`446682d09`): structure gate Knip enforcement on non-inherited workspaces; planning and retirement proof must satisfy the gate without weakening required witnesses.
 
 Current anchors:
 

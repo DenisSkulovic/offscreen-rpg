@@ -11,3 +11,5 @@ Final planner corrections applied in place: complete I1–I4 and I7 decisions, M
 Committee pass 01 (REVISE AND RE-DEFEND on `43fb5d2a0`) was persisted by the owner at `52c15890b`. SPG-H01–H05 and L01 were closed in place on baseline `cb095cf35`, after reconciling USG-SIMP-01 Usage anchors. A narrow Usage read, `stepResultClearance`, is recorded as needing the Usage owner's consent. Ratification and the TEMPORAL-OPS-01 sequence remain pending.
 
 Committee pass 02 (REVISE AND RE-DEFEND on `5d67d77bc`, new SPG-H06) persisted unchanged. H06 is closed in place with two-transaction recovery: content retrieval outside finance, then metadata-only, finance-first validation as the delivery point. Baseline `d33284482`, with USG-SIMP-02 reconciled.
+
+Committee pass 03 (DEFENDED on `8b7208fd`) persisted unchanged; all seven findings closed at design level. See [pass 03 record](story-play--generation-step-pass-03-defended--a7c3e91f4b2d4c8e9f0a1b2c3d4e5f60.md).
