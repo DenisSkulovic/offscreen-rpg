@@ -1,8 +1,8 @@
 # CP-SIMP-01 | Simplify and complete the starter release
 
-**State:** built, awaiting ChatGPT's independent built-result review; not joined.
+**State:** Done (2026-12-09); closes the Content Packages renewal. ChatGPT independent built-result [review](REVIEW.md) ACCEPT of candidate `92a85e15c0ceb88b2f5052ff512c73074deba3e8` (baseline `c359f5b92`, inspected main `5cbf03f2a`; no Critical or High findings; local execution not independently reproduced). Closure corrections 1 and 2 applied; 3 kept as stated below. Squash-joined to `main` ([archive ledger](../../README.md)).
 **Kind:** implementation, compact direct route: one agent builds and tests; one independent review of the result before the join.
-**Authority:** the [Content Packages requirement set](../../../../packages/domain/content-packages/README.md#requirements). The ChatGPT planner released construction against proposal `b2761c3b6` (inspected main `3a7b49f53`) with the binding resolutions below. It follows CP-RET-01, landed at `d3175891b`. No new Design.
+**Authority:** the [Content Packages requirement set](../../../../../../packages/domain/content-packages/README.md#requirements). The ChatGPT planner released construction against proposal `b2761c3b6` (inspected main `3a7b49f53`) with the binding resolutions below. It follows CP-RET-01, landed at `d3175891b`. No new Design.
 **Integration:** `main`. Branch `change/cp-simp-01-starter-release-simplification`, refreshed from `main` `c359f5b92` by merge.
 
 ## Outcome
@@ -85,3 +85,30 @@ The content-packages build now waits for 5 upstream builds. Infrastructure was n
 - Knip, which does not block here, lists `scripts/verify-history.mjs` and `history.ts` as unused. The command is not a Knip entry, and naming it in `knip.json` would be a control change. Knip also lists the `dist`-consumed exports.
 - The `readStarterRelease` size finding is inherited and reduced, not cleared.
 - Content-bootstrap infrastructure and the 5 Story Play failures stay with their owners.
+
+## Integration receipt
+
+The branch was refreshed by merge to `main` `ec1e0be3f`. STORIES-02 had changed the import path of the equality test that this Change removes; that was the only conflict, and it was resolved by keeping the removal. STORIES-02's other changes and Stories' `./schemas` contract are intact, and the lockfile differs from `main` only by this Change's three lines.
+
+On the merged tree:
+
+- content-packages 29/29, uncached from an empty `dist`;
+- typecheck 20/20 (API, Story Play, content-packages);
+- Story Play `prepared.test` 4/4;
+- Story Play unit suite FAIL 407/412: the same 5 tests as at `c359f5b92`, with none added by target drift;
+- `verify:history origin/main` exit 0 at `ec1e0be3f`;
+- `content/` unchanged;
+- `lint:deps` 0 errors;
+- the target structure gate passes.
+
+**Closure corrections.** The runbook's starter verification uses `--force` and keeps the cached-result limitation. The README separates the frozen release-owned data from the fresh resolution wrappers.
+
+**Kept, separately owned:**
+
+- the inherited `readStarterRelease` size finding;
+- Knip's lack of an entry for `verify:history`;
+- retirement of the content-bootstrap infrastructure;
+- automated historical inventory enforcement, if commissioned;
+- the 5 Story Play failures.
+
+No further Content Packages simplification successor is planned.
