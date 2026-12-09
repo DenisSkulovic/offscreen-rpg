@@ -5,7 +5,7 @@ The **ai** family has two active workspace owners under `packages/ai/`. Family d
 | Workspace | Package | Role |
 | --- | --- | --- |
 | [agents](agents/README.md) | `@offscreen/agents` | Wave IV E1 agent foundation (`./turn`, `./composition`); the legacy mission engine was retired by AGF-00. Domain consumers compose native SDK primitives. |
-| [models](models/README.md) | `@offscreen/models` | Entry `./execution` only. Guarded step and proposal lane, stream guard and step invoker, proven offline through the native OpenRouter adapter (the pre-SDK route/wire/receipt utilities were retired by AGF-00); future trusted configuration and authorized dispatch gated. |
+| [models](models/README.md) | `@offscreen/models` | Entry `./execution` only. Guarded step, stream guard and step invoker, proven offline through the native OpenRouter adapter (the pre-SDK route/wire/receipt utilities were retired by AGF-00); future trusted configuration and authorized dispatch gated. |
 
 ## Adjacent owners
 

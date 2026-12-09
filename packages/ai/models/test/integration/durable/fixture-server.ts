@@ -18,9 +18,8 @@ import type {
   LaneBinding,
   LaneExecutor,
   LaneObservation,
-  OpenResult,
-  ProposalLanePorts,
   SettlementResult,
+  StepOperationPorts,
 } from '../../../dist/execution/execute-generation.js';
 
 // ---- (c) isolation guard and CLI digest ---------------------------------------------------------------------
@@ -918,17 +917,26 @@ export async function startFixtureServer(
 }
 
 // ---- the Usage client the Activities call (the lane's ports over HTTP) ---------------------------------------
-/** The lane ports served by the fixture server. The caller adds `clock`, `selectTools`, `outputSpec`, `invokeNative`. */
+/** What the fixture's Usage reports for an open; production Usage reports its own open result. */
+export type OpenResult =
+  | { readonly kind: 'opened'; readonly operationId?: string }
+  | { readonly kind: 'existing'; readonly operationId?: string }
+  | { readonly kind: 'open-conflict'; readonly operationId?: string }
+  | { readonly kind: 'open-unconfirmed' }
+  | { readonly kind: 'denied'; readonly noEffect: boolean };
+
+/**
+ * The fixture's Usage client: the owner's open, inspect and close, plus the step ports the lane calls.
+ * The caller adds `clock`, `selectTools`, `outputSpec`, `invokeNative`.
+ */
 export type UsagePorts = Pick<
-  ProposalLanePorts<unknown, unknown, unknown, unknown>,
-  | 'openTask'
-  | 'inspectTask'
-  | 'reserveAttempt'
-  | 'authorizeDispatch'
-  | 'closeTask'
-  | 'bindStep'
-  | 'settleAttempt'
->;
+  StepOperationPorts<unknown, unknown, unknown, unknown>,
+  'reserveAttempt' | 'authorizeDispatch' | 'bindStep' | 'settleAttempt'
+> & {
+  openTask(): Promise<OpenResult>;
+  inspectTask(): Promise<string | undefined>;
+  closeTask(reason: string): Promise<'closed' | 'conflict' | 'unknown'>;
+};
 
 /**
  * Ports for one task over `baseUrl`. Every call carries the executor the Activity derived from its own

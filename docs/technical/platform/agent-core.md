@@ -16,7 +16,7 @@ Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The ma
 
 **Turn.** One deterministic, host-neutral turn function (`@offscreen/agents/turn`, Workflow-safe, importing only `ai` types) runs over injected ports `generateStep`, `invokeTool`, `now` and `isCancelled`.
 
-- **Steps.** Each step is one logical generation through the Models/LLM proposal lane (native `generateText`, `isStepCount(1)`, `maxRetries: 0`, a schema-only `ToolSet`, no SDK tool execution). It returns a terminal answer, accepted proposals, or a refused/failed/unknown/cancelled observation.
+- **Steps.** Each step is one logical generation through the Models guarded step (`stepOperation`; native `generateText`, `isStepCount(1)`, `maxRetries: 0`, a schema-only `ToolSet`, no SDK tool execution). It returns a terminal answer, accepted proposals, or a refused/failed/unknown/cancelled observation.
 - **Batch admission.** The core preflights the whole proposal batch structurally and reserves its attempts before any effect.
 - **Tool execution.** TOOL validates, authorizes per effect and invokes the trusted binding.
 - **Tool input schemas (amendment, owner-ratified 2026-12-05, Wave V E2).** Offscreen-authored local tools use strict input objects without transforms, defaults or coercion. Pinned third-party tool bindings (Mastra Workspace file and skill tools at one exact version) may apply their native deterministic schema defaults. Such a binding refuses unknown keys, records both the raw provider input and the effective validated input, and derives effect identity from the code-owned effect key, the raw-input digest and the pinned tool version. A provider call ID never identifies an effect.

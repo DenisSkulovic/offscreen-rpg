@@ -33,7 +33,7 @@ import type {
 import type {
   GenerationClock,
   LaneExecutor,
-  ProposalLanePorts,
+  StepOperationPorts,
 } from '../../../dist/execution/execute-generation.js';
 import { stepOperation } from '../../../dist/execution/execute-generation.js';
 import {
@@ -524,7 +524,7 @@ export function createActivities(config: ActivityConfig) {
           routing: ROUTING,
           caps: STEP_CAPS,
         });
-        const ports: ProposalLanePorts<
+        const ports: StepOperationPorts<
           ModelMessage,
           ToolSet,
           OutputInterface,

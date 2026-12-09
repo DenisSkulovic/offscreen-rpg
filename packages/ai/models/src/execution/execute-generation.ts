@@ -1,6 +1,6 @@
-// Guarded generation lane: one physical send per authorized step (`stepOperation`) and the owner wrapper
-// around it (`openProposalLane`). Provider-neutral: no SDK import, no permit, no money arithmetic. Every
-// external fact (financial disposition, reservation, authorization, close) arrives through a port.
+// Guarded generation lane: one physical send per authorized step (`stepOperation`). Provider-neutral: no SDK
+// import, no permit, no money arithmetic. Every external fact (financial disposition, reservation,
+// authorization) arrives through a port. The owner opens and closes the operation, not this lane.
 
 export type HoldReason =
   'overrun' | 'missing-metering' | 'route-anomaly' | 'incompatible';
@@ -19,49 +19,6 @@ export type FinancialDisposition =
   | { readonly kind: 'settled-compatible'; readonly acknowledged: true }
   | { readonly kind: 'settled-held'; readonly reason: HoldReason }
   | { readonly kind: 'unresolved'; readonly reason: UnresolvedReason };
-
-export type TerminalReason =
-  | 'denied'
-  | 'rejected'
-  | 'failed'
-  | 'cancelled'
-  | 'deadline'
-  | 'limit'
-  | 'unresolved-effect'
-  | 'settlement-unconfirmed'
-  | 'settled-held'
-  | 'result-unavailable'
-  | 'cleanup-unconfirmed';
-
-export type ObservationReason =
-  'existing' | 'open-conflict' | 'open-unconfirmed' | 'observation-unavailable';
-
-export type TaskOutcome<T> =
-  | {
-      readonly kind: 'observation-only';
-      readonly taskId: string;
-      readonly operationId?: string;
-      readonly reason: ObservationReason;
-      readonly status?: string;
-    }
-  | {
-      readonly kind: 'accepted';
-      readonly taskId: string;
-      readonly operationId?: string;
-      readonly logicalAttemptId: string;
-      readonly candidate: T;
-      readonly previewAttempted: boolean;
-    }
-  | {
-      readonly kind: 'terminal';
-      readonly taskId: string;
-      readonly operationId?: string;
-      readonly reason: TerminalReason;
-      readonly code: string;
-      readonly financial: FinancialDisposition;
-      readonly logicalAttemptId?: string;
-      readonly previewAttempted: boolean;
-    };
 
 /** Time source. `sleep` resolves true when elapsed and false when aborted; it never rejects. */
 export interface GenerationClock {
@@ -89,20 +46,9 @@ export interface AttemptRef {
   readonly physicalOrdinal: number;
 }
 
-export type OpenResult =
-  | { readonly kind: 'opened'; readonly operationId?: string }
-  | { readonly kind: 'existing'; readonly operationId?: string }
-  | { readonly kind: 'open-conflict'; readonly operationId?: string }
-  | { readonly kind: 'open-unconfirmed' }
-  | { readonly kind: 'denied'; readonly noEffect: boolean };
-
 export type SettlementResult =
   FinancialDisposition | { readonly kind: 'ack-unknown' };
 
-const NOT_SENT: FinancialDisposition = Object.freeze({
-  kind: 'not-sent',
-  acknowledged: true,
-});
 /** Counted only when finite, nonnegative and a safe integer; anything else is unresolved, never zero. */
 function observedQuantity(q: unknown): q is number {
   return typeof q === 'number' && Number.isSafeInteger(q) && q >= 0;
@@ -139,7 +85,7 @@ async function settled<R>(work: () => Promise<R>, fallback: R): Promise<R> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Proposal lane (AGF-01 T01). One owner context, many logical steps; one physical send per step.
+// Step lane (AGF-01 T01). One owner context, many logical steps; one physical send per step.
 // Ordinals, caps, the deadline and sticky stops live in the port record behind `bindStep`, never in
 // memory here. The native call is injected (`invokeNative`), so this file keeps zero imports.
 // ---------------------------------------------------------------------------------------------
@@ -290,18 +236,15 @@ export interface LaneObservation {
   readonly stop?: string;
 }
 
-export interface ProposalLanePorts<Msg, Tools, Spec, Obj> {
+/** The ports one step uses. Opening and closing the operation belong to the owner, outside this lane. */
+export interface StepOperationPorts<Msg, Tools, Spec, Obj> {
   readonly clock: GenerationClock;
-  openTask(): Promise<OpenResult>;
-  /** Read-only projection for a nonowner. Never mutates, never acquires custody. */
-  inspectTask?(): Promise<string | undefined>;
   reserveAttempt(
     attempt: AttemptRef,
   ): Promise<'reserved' | 'denied' | 'unknown'>;
   authorizeDispatch(
     attempt: AttemptRef,
   ): Promise<'authorized' | 'denied' | 'unknown'>;
-  closeTask(reason: string): Promise<'closed' | 'conflict' | 'unknown'>;
   /** Frozen schema-only tool subset for the exposure names, or undefined when a name is unknown. */
   selectTools(exposure: readonly string[]): Tools | undefined;
   /** Native structured-output specification for `terminal: 'object'`. */
@@ -325,35 +268,6 @@ export interface ProposalLanePorts<Msg, Tools, Spec, Obj> {
     },
   ): Promise<LaneNativeResult<Msg, Obj>>;
 }
-
-/** The ports one step uses; opening and closing the task belong to the owner. */
-export type StepOperationPorts<Msg, Tools, Spec, Obj> = Pick<
-  ProposalLanePorts<Msg, Tools, Spec, Obj>,
-  | 'clock'
-  | 'selectTools'
-  | 'outputSpec'
-  | 'bindStep'
-  | 'reserveAttempt'
-  | 'authorizeDispatch'
-  | 'invokeNative'
-  | 'settleAttempt'
->;
-
-export type ProposalLaneOpen<Msg, Obj> =
-  | {
-      readonly kind: 'owner';
-      readonly operationId: string;
-      step(
-        request: Omit<LaneStepRequest<Msg>, 'logicalAttemptId'> & {
-          readonly logicalAttemptId?: string;
-        },
-      ): Promise<LaneStepObservation<Msg, Obj>>;
-      close(): Promise<'closed' | 'conflict' | 'unknown' | 'refused'>;
-    }
-  | Extract<
-      TaskOutcome<never>,
-      { readonly kind: 'observation-only' | 'terminal' }
-    >;
 
 function isCompleteExecutor(executor: LaneExecutor | undefined): boolean {
   const e = executor;
@@ -1141,136 +1055,4 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     return obs(verdict.outcome, verdict.code);
   }
   return verdict.observation;
-}
-
-/**
- * Opens the owner once. Only an acknowledged `opened` result yields the owner-bound `step`;
- * every other result is an observation-only or denied outcome.
- * An abort before open is `observation-only` (no owner context, no step, no send).
- */
-export async function openProposalLane<Msg, Tools, Spec, Obj>(
-  taskId: string,
-  policy: GenerationPolicy,
-  ports: ProposalLanePorts<Msg, Tools, Spec, Obj>,
-  executor: LaneExecutor,
-  signal: AbortSignal,
-): Promise<ProposalLaneOpen<Msg, Obj>> {
-  assertPolicy(policy);
-  const { clock } = ports;
-  if (!isCompleteExecutor(executor)) {
-    return {
-      kind: 'terminal',
-      taskId,
-      reason: 'denied',
-      code: 'executor-incomplete',
-      financial: NOT_SENT,
-      previewAttempted: false,
-    };
-  }
-  const monoDeadline = clock.monoNow() + (policy.deadlineAt - clock.wallNow());
-  const remaining = Math.min(
-    policy.deadlineAt - clock.wallNow(),
-    monoDeadline - clock.monoNow(),
-  );
-  if (signal.aborted || remaining <= 0) {
-    return {
-      kind: 'observation-only',
-      taskId,
-      reason: 'observation-unavailable',
-    };
-  }
-  const opened = await settled<OpenResult>(() => ports.openTask(), {
-    kind: 'open-unconfirmed',
-  });
-  if (opened.kind === 'denied') {
-    if (opened.noEffect) {
-      return {
-        kind: 'terminal',
-        taskId,
-        reason: 'denied',
-        code: 'open-denied',
-        financial: NOT_SENT,
-        previewAttempted: false,
-      };
-    }
-    return {
-      kind: 'observation-only',
-      taskId,
-      reason: 'observation-unavailable',
-    };
-  }
-  if (opened.kind !== 'opened') {
-    const status =
-      ports.inspectTask === undefined
-        ? undefined
-        : await settled(() => ports.inspectTask!(), undefined);
-    return {
-      kind: 'observation-only',
-      taskId,
-      reason: opened.kind,
-      ...('operationId' in opened && opened.operationId !== undefined
-        ? { operationId: opened.operationId }
-        : {}),
-      ...(status === undefined ? {} : { status }),
-    };
-  }
-  const operationId = opened.operationId;
-  if (operationId === undefined || operationId === '') {
-    await settled(() => ports.closeTask('failed'), 'unknown' as const);
-    return {
-      kind: 'terminal',
-      taskId,
-      reason: 'failed',
-      code: 'operation-id-missing',
-      financial: NOT_SENT,
-      previewAttempted: false,
-    };
-  }
-  let closing = false;
-  let counter = 0;
-  const inFlight = new Set<Promise<unknown>>();
-  return {
-    kind: 'owner',
-    operationId,
-    step: async (request) => {
-      if (closing) {
-        return { kind: 'refused', code: 'owner-closed' };
-      }
-      counter += 1;
-      const running = stepOperation(
-        operationId,
-        executor,
-        {
-          ...request,
-          logicalAttemptId:
-            request.logicalAttemptId ?? `${operationId}#${counter}`,
-        },
-        ports,
-        signal,
-      );
-      inFlight.add(running);
-      const forget = () => void inFlight.delete(running);
-      running.then(forget, forget);
-      return running;
-    },
-    close: async () => {
-      if (closing) {
-        return 'refused';
-      }
-      closing = true;
-      // Never close the task while an authorized send is still unsettled in this process.
-      await Promise.allSettled([...inFlight]);
-      let closed = await settled(
-        () => ports.closeTask('closed'),
-        'unknown' as const,
-      );
-      if (closed === 'unknown') {
-        closed = await settled(
-          () => ports.closeTask('closed'),
-          'unknown' as const,
-        );
-      }
-      return closed;
-    },
-  };
 }
