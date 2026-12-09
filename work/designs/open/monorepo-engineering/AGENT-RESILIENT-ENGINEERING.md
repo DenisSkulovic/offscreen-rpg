@@ -50,7 +50,7 @@ The DEV-01–19 labels below are the existing developer ecosystem working tracke
 | DEV-07E-02C2 | Story Play exhaustive state mappings; candidate ACCEPT `2de21b0d1`, joined `2c37a0ae0`; intent/reads-story/working unit **23** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c2-story-play-exhaustive-state-mappings/CHANGE.md) |
 | DEV-07E-02C3 | Story Play preview/read abort safety; candidate ACCEPT `a8fa5eec8`, joined `a4f421538`; witness files **74** pass; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-02c3-story-play-preview-read-safety/CHANGE.md) |
 | DEV-07E-03 | Permanent five-rule type-aware ESLint on backend production `src/`; ChatGPT ACCEPT `dc97429a5`; M01 recovery `93126bd6e`; joined `c0c2d892d54c83c38cef92468b286000374cf573`; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md) |
-| DEV-07E-04 | Scoped production standard-rule debt cleared on five backend `src/` globs; ChatGPT ACCEPT WITH MINOR CORRECTIONS of `fcc150fd9`; L01 acquire witness; joined  at ; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/CHANGE.md) |
+| DEV-07E-04 | Scoped production standard-rule debt cleared on five backend `src/` globs; ChatGPT ACCEPT WITH MINOR CORRECTIONS of `fcc150fd9`; L01 acquire witness; joined `main` at `fa4a4d489822a8872d72db43c7bd338c6fc84797`; [archive](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/CHANGE.md) |
 
 ### Native typed ESLint qualification and permanent activation
 
@@ -74,7 +74,7 @@ Five rules at error: `no-floating-promises` (`ignoreVoid: false`, `checkThenable
 
 **DEV-07E-04 fresh baseline on `ca14bf4f` (pre-correction):** **8** errors, **5** warnings, **245** files, **0** fatals. The extra error versus the DEV-07E-03 join receipt is `continue-opening.ts` unused type-only `LivePermissionBinding` import (obsolete after concurrent opening work). Raw JSON: [pre-lint-typed.json](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/evidence/pre-lint-typed.json).
 
-**DEV-07E-04 joined-tree scoped production lint:** `pnpm lint:typed` exit **0** with **0** errors, **0** warnings, **0** suppressed diagnostics on **245** files; five selected typed rules remain **0**; `pnpm lint:web` exit **0**. Post-correction JSON: [post-lint-typed.json](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/evidence/post-lint-typed.json). These remain five-scope agent measurements, not full-repository guarantees.
+**DEV-07E-04 joined-tree scoped production lint:** `pnpm lint:typed` exit **0** with **0** errors, **0** warnings on **245** files; **5** pre-existing `suppressedMessages` unchanged (no new suppressions); five selected typed rules remain **0**; `pnpm lint:web` exit **0**. Join JSON: [join-lint-typed.json](../../../changes/archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/evidence/join-lint-typed.json). These remain five-scope agent measurements, not full-repository guarantees.
 
 **Outstanding:** CI enforcement of `lint:typed`; frontend and test typed coverage; native `strictTypeChecked` / `stylisticTypeChecked` presets; broader standard-rule inventory outside the five production globs (DEV-07C5).
 

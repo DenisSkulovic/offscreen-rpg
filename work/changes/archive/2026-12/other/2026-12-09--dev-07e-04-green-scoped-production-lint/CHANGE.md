@@ -12,7 +12,7 @@
 | Published candidate | `fcc150fd952ebbbd0b8f7fdafae2ce97043236c7`                                   |
 | Integration head    | `f266002f7d8ea6aafa3c92580269fb7355a8fe99` (archive + L01 before squash)       |
 | Review baseline     | `ca14bf4f0cc6e29923ceb4b4e54b665127ad8bd9`                                   |
-| Joined `main`       | recorded below after squash publish                                            |
+| Joined `main`       | `fa4a4d489822a8872d72db43c7bd338c6fc84797` (squash)                            |
 
 ## Review
 
