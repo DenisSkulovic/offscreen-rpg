@@ -31,4 +31,4 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 | `typecheck` | `tsc --noEmit` |
 | `test` | tests compiled into `build/test/unit/*.test.js` |
 
-Existing public export paths: `@offscreen/entitlements/{policy,resolution,dispatch-authority}`. Usage exports are listed in its [README](usage/README.md). Legacy Usage root/schema/budgets exports are retired, not current entrypoints.
+Existing public export paths: `@offscreen/entitlements` (root: eligibility and the sponsored-allowance check) and the legacy `@offscreen/entitlements/{policy,resolution,dispatch-authority}`. Usage exports are listed in its [README](usage/README.md). Legacy Usage root/schema/budgets exports are retired, not current entrypoints.
