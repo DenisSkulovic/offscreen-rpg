@@ -1,7 +1,23 @@
 {
   "change": "DEV-07E-08",
   "plannerInspectedMain": "3a8d4fa4a42bf0c71127b7e2c969876881860fa0",
+  "joinRefreshMain": "cf5822108490a7d6f3b2ce5c8dae267ce176c673",
   "measurementHead": "3a8d4fa4a42bf0c71127b7e2c969876881860fa0",
+  "implementation": "dc2ab21da35b73f7c29fddd31fa312fe5876b814",
+  "acceptedPublishedCandidate": "4b93c289f78580409fb35ae90cc30b1f01072a62",
+  "review": {
+    "verdict": "ACCEPT_WITH_MINOR_CORRECTIONS",
+    "candidate": "4b93c289f78580409fb35ae90cc30b1f01072a62",
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 3
+  },
+  "remoteCi": {
+    "workflowRun": "48339607480",
+    "ciExerciseHead": "dc2ab21da35b73f7c29fddd31fa312fe5876b814",
+    "codeJob": "148430069446"
+  },
   "custody": {
     "worktree": "/home/dskul/projects/offscreen-rpg-dev-07e-08",
     "branch": "change/DEV-07E-08-backend-typed-enforcement",
