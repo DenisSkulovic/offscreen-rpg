@@ -7,7 +7,7 @@ import type {
   OpenRouterGenerationReceipt,
   StepInvoker,
 } from '@offscreen/models/execution';
-import { AuthorityDenied } from '@offscreen/stories';
+import { AuthorityDenied, readCaptureForAdmission } from '@offscreen/stories';
 import {
   financeTransaction,
   type FinanceResult,
@@ -17,6 +17,10 @@ import { admitOpeningInTransaction } from '../commands/continue-opening.js';
 import { requirePolicyForMode } from '../execution/story-authority.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
+import {
+  compositionMatches,
+  WRITER_RUNTIME,
+} from '../writing/composition-digest.js';
 import { createFence } from '../writing/attempts/fence.js';
 import {
   closeAttempt,
@@ -102,6 +106,9 @@ const OPERATIONS = {
   admitOpeningInTransaction,
   startAttempt,
   reconcile,
+  /** The admitted configuration revision of a story, for composition verification. */
+  readCapture: (db: Db, storyId: string, revision: number) =>
+    db.transaction((tx) => readCaptureForAdmission(tx, storyId, revision)),
 };
 
 /** `reconcile` hands its report to the diagnostic below; the Workflow still receives nothing. */
@@ -211,7 +218,7 @@ export function createActivities(
 
   type Working = ReturnType<typeof forNewWork>;
 
-  function getOrCreateWriter(attemptId: string, attempt: Working) {
+  function composedWriter(attemptId: string, attempt: Working) {
     const { set_id: setId, base_edition: baseEdition } = attempt;
     const collectionId = attempt.collection_id;
     if (setId === null || baseEdition === null || collectionId === null) {
@@ -253,13 +260,49 @@ export function createActivities(
     return composed;
   }
 
+  /**
+   * The attempt's writer, cached or rebuilt, only if what it runs is what its admission was
+   * granted. Otherwise `undefined`: the caller refuses before any model call or tool operation.
+   */
+  async function admittedWriter(attemptId: string, attempt: Working) {
+    const writer = await composedWriter(attemptId, attempt);
+    const capture = await ops.readCapture(
+      db,
+      attempt.storyId,
+      attempt.configuration_revision,
+    );
+    if (
+      !compositionMatches({
+        stored: attempt.composition_digest,
+        policy: requirePolicyForMode(deps.authority, attempt.transport),
+        purpose: attempt.purpose,
+        capture,
+        tools: writer.definition,
+        runtime: WRITER_RUNTIME,
+      })
+    ) {
+      return undefined;
+    }
+    return writer;
+  }
+
+  /** A known refusal before anything ran: the admission no longer holds. */
+  const COMPOSITION_DENIED = {
+    kind: 'denied',
+    code: 'composition-mismatch',
+    effect: 'none',
+  } as const;
+
   /** One tool call, starting from exactly what the Workflow says the writer has read. */
   async function callTool(
     attempt: Working,
     { attemptId, call, observations }: ToolActivityInput,
     signal: AbortSignal,
   ): Promise<ToolActivityResult> {
-    const writer = await getOrCreateWriter(attemptId, attempt);
+    const writer = await admittedWriter(attemptId, attempt);
+    if (writer === undefined) {
+      return { outcome: COMPOSITION_DENIED, observations };
+    }
     writer.tracker.restore(observations);
     const { outcome } = await writer.bindings.invoke(
       call.toolName,
@@ -287,7 +330,10 @@ export function createActivities(
       if (attempt.erasure_pending_at !== null) {
         return { kind: 'refused', reason: 'content-erased' };
       }
-      const writer = await getOrCreateWriter(attemptId, forNewWork(attempt));
+      const writer = await admittedWriter(attemptId, forNewWork(attempt));
+      if (writer === undefined) {
+        return { kind: 'refused', reason: 'manifest_mismatch' };
+      }
       return {
         kind: 'bound',
         storyId: bound.storyId,
@@ -328,7 +374,10 @@ export function createActivities(
         if (!invoker) {
           throw new AuthorityDenied();
         }
-        const writer = await getOrCreateWriter(attemptId, attempt);
+        const writer = await admittedWriter(attemptId, attempt);
+        if (writer === undefined) {
+          return { kind: 'refused', code: COMPOSITION_DENIED.code };
+        }
         return generateStep(
           {
             db,

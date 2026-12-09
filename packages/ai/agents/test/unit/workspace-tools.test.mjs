@@ -16,7 +16,7 @@ import {
   WorkspaceReadOnlyError,
 } from '@mastra/core/workspace';
 import { createHash } from 'node:crypto';
-import { assembleAgent } from '../../dist/composition/assemble.js';
+import { composeAgent } from '../../dist/composition/compose.js';
 import {
   createLocalToolInvoker,
   bindLocalTool,
@@ -699,31 +699,19 @@ test('skill and skill_read serve the pinned bytes; both are reads; skill_search 
   );
 });
 
-// T04: the real Mastra descriptors assemble into one manifest .
-test('six file tools and two skill tools assemble with their real descriptors; bytes are recorded', async (t) => {
+// T04: the real Mastra descriptors compose into one execution definition.
+test('six file tools and two skill tools compose with their real descriptors; bytes are recorded', async (t) => {
   const { bindings } = await harness();
   const skills = skillToolBindings(await skillWorkspace());
   const all = [...bindings, ...skills];
-  const base = { id: 'mastra-tools', version: '1.0.0' };
-  const result = assembleAgent({
-    definition: {
-      ref: { id: 'writer-fixture', version: '1.0.0' },
-      attachments: [base],
-      modelPolicy: { id: 'policy-fixture', version: '1' },
-      limits: { maxSteps: 8, maxToolCalls: 16 },
-      terminal: 'text',
-    },
-    admittedTask: { taskId: 'task-1' },
-    contributions: [
-      {
-        ref: base,
-        tools: all.map((binding) => ({ binding, version: '1.82.0' })),
-      },
-    ],
+  const result = composeAgent({
+    tools: all.map((binding) => ({ binding, version: '1.82.0' })),
+    terminal: 'text',
+    limits: { maxSteps: 8, maxToolCalls: 16 },
   });
   assert.ok(result.ok, JSON.stringify(result));
   const sizes = Object.fromEntries(
-    result.manifest.tools.map((entry) => [entry.name, entry.bytes]),
+    result.definition.tools.map((entry) => [entry.name, entry.bytes]),
   );
   const total = Object.values(sizes).reduce((a, b) => a + b, 0);
   t.diagnostic(`descriptor bytes ${JSON.stringify(sizes)} total ${total}`);
@@ -739,7 +727,7 @@ test('six file tools and two skill tools assemble with their real descriptors; b
   ]);
   assert.ok(Object.values(sizes).every((bytes) => bytes > 0));
   assert.deepEqual(
-    result.manifest.tools.map((entry) => entry.name),
+    result.definition.tools.map((entry) => entry.name),
     Object.keys(sizes),
   );
 });

@@ -22,8 +22,10 @@ export {
   checkCombinedAffordability,
   checkSponsoredAllowance,
   discoverMonetaryPolicy,
+  findUsageLane,
   lockActorAndPayer,
   type AffordabilityResult,
+  type LaneResult,
   type MonetaryPolicyResult,
   type PayerResult,
   type SponsoredAllowanceResult,
@@ -43,6 +45,11 @@ export {
   type OperationExpense,
   type TokenCoverage,
 } from './expense-read.js';
+export {
+  readOperationIdentity,
+  type LaneTransport,
+  type OperationIdentity,
+} from '../db/queries.js';
 export { bindRun, type BindRunResult, type RunRef } from './run.js';
 export { claimPermit, consumePermit } from '../dispatch.js';
 export type {

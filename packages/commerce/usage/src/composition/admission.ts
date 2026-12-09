@@ -1,6 +1,6 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { sampleNow, type LaneTransport, type Tx } from '../db/queries.js';
-import { usageAccount } from '../db/tables.js';
+import { usageAccount, usageLane } from '../db/tables.js';
 import {
   checkRules,
   readSnapshot,
@@ -17,6 +17,32 @@ import { assertActive, type FinanceLock } from './finance.js';
  * Launch-transaction helpers that sit between the stable roots and T0. They write
  * nothing; they run inside the caller's finance transaction.
  */
+
+export type LaneResult =
+  | { readonly status: 'found'; readonly laneId: string }
+  | { readonly status: 'denied'; readonly reason: 'lane_missing' };
+
+/**
+ * The lane of a configured route, by its unique issuer and billing namespace.
+ * Discovery only: admission re-checks that the lane is eligible.
+ */
+export async function findUsageLane(
+  tx: Tx,
+  route: { readonly issuer: string; readonly billingNamespace: string },
+): Promise<LaneResult> {
+  const [lane] = await tx
+    .select({ id: usageLane.id })
+    .from(usageLane)
+    .where(
+      and(
+        eq(usageLane.issuer, route.issuer),
+        eq(usageLane.billingNamespace, route.billingNamespace),
+      ),
+    );
+  return lane
+    ? { status: 'found', laneId: lane.id }
+    : { status: 'denied', reason: 'lane_missing' };
+}
 
 export type PayerResult =
   | {

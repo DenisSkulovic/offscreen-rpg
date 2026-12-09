@@ -1,6 +1,6 @@
 # ENT-SIMP-01 | Entitlements simplification
 
-**State:** candidate published for independent built-result review on `change/ent-simp-01-entitlements-simplification`. Not joined.
+**State:** Done (2026-12-09). The independent built-result review ACCEPTED `83a694de4` with no Critical or High findings ([review record](REVIEW.md)). Before closure, current main (USG-SIMP-02 and others) was merged in, and M01 corrected the G-ENT-01/02 and ENT-M02 row of the verification programmes to separate the source-only export retirement from historical state retirement and financial cutover. Squash-joined to `main` (landed SHA in the [archive ledger](../../README.md)).
 **Kind:** implementation (compact direct).
 **Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session. Source-only retirement of the legacy Entitlements modules was owner-authorized the same day, separately from any historical financial cutover ([ENT-REQ-01 review record](../../archive/2026-12/other/2026-12-09--ent-req-01-entitlements-requirements/REVIEW.md)).
 **Executor and base:** Claude Code (Sonnet). Base `main` `1484e630a` (ENT-REQ-01 landed at `7c4bd5e17`).
@@ -91,6 +91,7 @@ Entitlements falls from 1,170 to 467 production lines and from 1,036 to 685 test
 | `check:structure` (with `--prune`)                  | PASS against `1484e630a`                                                                                                                                                                                                                                                                                                                             |
 | `lint:deps`                                         | 0 errors; 40 warnings, none in a touched file                                                                                                                                                                                                                                                                                                        |
 | Docs                                                | prettier, `docs:links`, `docs:orphans`                                                                                                                                                                                                                                                                                                               |
+| Reconciled tree (after merging main `d33284482`)    | Entitlements, Usage, Story Play typecheck PASS; unit 86/86, 101/101, 417/417 (`usage-binding` 18/18); `check:structure` PASS; `lint:deps` 0 errors; docs prettier, `docs:orphans` PASS; `docs:links` adds only the pre-existing AUTHN-REQ-01 heading warning in `first-story-experience/E2-CANDIDATE.md`                                             |
 
 **Sponsorship witnesses added in Usage (`test/unit/budgets.test.ts`).**
 
@@ -102,17 +103,13 @@ Entitlements falls from 1,170 to 467 production lines and from 1,036 to 685 test
 
 **Limitations.**
 
-- The Story Play unit witness for `sponsored_rule_missing` sits inside the baseline-failing `usage-binding` test. The same refusal is covered by Usage's pure tests, and the native launch witnesses cover the end-to-end path.
+- On the reviewed candidate, the Story Play unit witness for `sponsored_rule_missing` sat inside the then baseline-failing `usage-binding` test. On the reconciled tree (after USG-SIMP-02's fixture correction) Story Play unit passes 417/417, `usage-binding` 18/18 including that witness.
+- Native results are those of the reviewed candidate. Reconciliation changed only import lines and docs, not the sponsorship execution path, so no native witness was repeated.
 - The whole Usage and Story Play native suites were not rerun, only the focused files above.
 
 ## Overlap
 
-**USG-SIMP-02** (`change/usg-simp-02-usage-persistence-reads`, active, not joined) touches:
-
-- Story Play's `writing/usage.ts`, at adjacent import lines;
-- Usage's `composition/index.ts` and `composition/admission.ts`, in other exports and functions.
-
-There is no semantic intersection: it changes reads of lanes and operation identity, not the sponsored allowance. Whichever joins second resolves a textual merge.
+**USG-SIMP-02** joined first (`e1753344e`). Reconciliation was textual: Story Play's `writing/usage.ts` keeps USG-SIMP-02's lane read through `findUsageLane` (its `drizzle-orm` import is gone) and this Change's `checkSponsoredAllowance` import in place of `admitSponsoredFunding`; the Usage README keeps both Changes' composition exports and source-map rows. USG-SIMP-02's corrected `usage-binding` fixtures now pass, so the Story Play `sponsored_rule_missing` witness runs green on the reconciled tree.
 
 ## Historical custody still held
 
@@ -129,11 +126,12 @@ Unknown state in databases deployed before DB-RESET-01 remains an explicit limit
 
 ## Reconciliation ledger
 
-| Affected selected claim/heading                                                        | Authority           | Target delta                                                                           | Source delta & inspected SHA             | Status/evidence tier | Negative proof                      | Map/link update |
-| -------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------- | ----------------------------------- | --------------- |
-| Usage `REQUIREMENTS.md` allowances                                                     | technical (package) | changed: exact sponsored rule shape, refusals, zero headroom                           | `budgets.ts`, `composition/admission.ts` | unit, native         | no fallback on missing or ambiguous | Usage README    |
-| Entitlements `CONTRACT.md`                                                             | technical (package) | changed: sponsored check points to Usage; legacy source retired with a provenance link | source deleted @ `1484e630a`             | cold export          | invariants unchanged                | README          |
-| Entitlements README                                                                    | source map          | changed: retained evaluator, retired source, consumers, footprint                      | —                                        | source-observed      | historical gates stated as held     | —               |
-| Spending contract                                                                      | technical           | changed: legacy-export sentence now records source retirement                          | —                                        | reviewed             | cutover gates unchanged             | —               |
-| Story Play `REQUIREMENTS.md` dependency table                                          | technical (package) | changed: Entitlements row removed                                                      | `package.json`                           | census               | —                                   | —               |
-| `packages/README.md`, `commerce/README.md`, `pricing/README.md`, ENT-D01 design README | indexes             | changed: exports and responsibilities                                                  | —                                        | reviewed             | —                                   | —               |
+| Affected selected claim/heading                                                        | Authority           | Target delta                                                                                                | Source delta & inspected SHA             | Status/evidence tier | Negative proof                                                                          | Map/link update |
+| -------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------- | --------------------------------------------------------------------------------------- | --------------- |
+| Usage `REQUIREMENTS.md` allowances                                                     | technical (package) | changed: exact sponsored rule shape, refusals, zero headroom                                                | `budgets.ts`, `composition/admission.ts` | unit, native         | no fallback on missing or ambiguous                                                     | Usage README    |
+| Entitlements `CONTRACT.md`                                                             | technical (package) | changed: sponsored check points to Usage; legacy source retired with a provenance link                      | source deleted @ `1484e630a`             | cold export          | invariants unchanged                                                                    | README          |
+| Entitlements README                                                                    | source map          | changed: retained evaluator, retired source, consumers, footprint                                           | —                                        | source-observed      | historical gates stated as held                                                         | —               |
+| Spending contract                                                                      | technical           | changed: legacy-export sentence now records source retirement                                               | —                                        | reviewed             | cutover gates unchanged                                                                 | —               |
+| Story Play `REQUIREMENTS.md` dependency table                                          | technical (package) | changed: Entitlements row removed                                                                           | `package.json`                           | census               | —                                                                                       | —               |
+| `packages/README.md`, `commerce/README.md`, `pricing/README.md`, ENT-D01 design README | indexes             | changed: exports and responsibilities                                                                       | —                                        | reviewed             | —                                                                                       | —               |
+| Verification programmes, G-ENT-01/02 and ENT-M02 row (M01)                             | technical           | changed: source-only export retirement distinguished from historical state retirement and financial cutover | —                                        | reviewed             | census, reservation equivalence, exclusive custody and activation obligations unchanged | —               |

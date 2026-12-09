@@ -5,10 +5,12 @@ import { test } from 'node:test';
 import type { SQL } from 'drizzle-orm';
 import { getTableName, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { financeTransaction } from '@offscreen/usage/composition';
+import {
+  financeTransaction,
+  findUsageLane,
+} from '@offscreen/usage/composition';
 import {
   buildAdmission,
-  findUsageLane,
   storyPlayTrustedContext,
 } from '../../src/writing/usage.js';
 import { canonicalIntentJson, sha256Hex } from '../../src/commands/intent.js';
@@ -171,21 +173,24 @@ function fakeDb(world: World) {
         throw new Error(`unexpected read of ${table}`);
     }
   };
+  const select = () => ({
+    from: (table: Table) => ({
+      where: (condition: SQL) => {
+        const rows = Promise.resolve(rowsOf(getTableName(table), condition));
+        const chain = Object.assign(rows, {
+          for: () => chain,
+          limit: () => chain,
+          orderBy: () => chain,
+        });
+        return chain;
+      },
+    }),
+  });
+  // `selectDistinctOn` reads retired story policies; the ordinary world has none.
   const tx = {
     execute: async () => ({ rows: [] }),
-    select: () => ({
-      from: (table: Table) => ({
-        where: (condition: SQL) => {
-          const rows = Promise.resolve(rowsOf(getTableName(table), condition));
-          const chain = Object.assign(rows, {
-            for: () => chain,
-            limit: () => chain,
-            orderBy: () => chain,
-          });
-          return chain;
-        },
-      }),
-    }),
+    select,
+    selectDistinctOn: select,
   };
   return {
     transaction: (body: (handle: unknown) => Promise<unknown>) => body(tx),

@@ -18,7 +18,6 @@ import {
   call,
   createAdmitted,
   createDefinition,
-  createManifest,
   createScriptedPorts,
   objectAnswer,
   ok,
@@ -30,18 +29,18 @@ const IDS = { taskId: 'task-1', runId: 'run-1', turnId: 'turn-1' };
 async function run({
   tools = RESEARCH_TOOLS,
   terminal,
-  manifestLimits,
+  definitionLimits,
   admitted,
   ...script
 } = {}) {
-  const manifest = createManifest({
+  const definition = createDefinition({
     tools,
     terminal,
-    ...(manifestLimits ? { limits: manifestLimits } : {}),
+    ...(definitionLimits ? { limits: definitionLimits } : {}),
   });
   const scripted = createScriptedPorts(script);
   const outcome = await runTurn(
-    createDefinition(manifest),
+    definition,
     createAdmitted(admitted),
     scripted.ports,
   );
@@ -97,7 +96,7 @@ test('invalid, non-finite or negative limits are refused before any port call', 
     );
 });
 
-test('missing identity, bad manifest or malformed definition are refused before any port call', async () => {
+test('missing identity or an invalid execution definition is refused before any port call', async () => {
   for (const admitted of [
     { taskId: '' },
     { turnId: undefined },
@@ -107,21 +106,30 @@ test('missing identity, bad manifest or malformed definition are refused before 
     assert.equal(r.outcome.code, 'invalid-admission');
     assert.deepEqual(counts(r), [0, 0]);
   }
-  const scripted = createScriptedPorts({ generate: [answer('x')] });
-  const manifest = {
-    ...createManifest({ tools: RESEARCH_TOOLS }),
-    format: 'nope',
-  };
-  const outcome = await runTurn(
-    createDefinition(manifest),
-    createAdmitted(),
-    scripted.ports,
-  );
-  assert.equal(outcome.code, 'invalid-admission');
-  assert.equal(scripted.log.generate.length, 0);
+  const valid = createDefinition({ tools: EDIT_TOOLS });
+  const invalid = [
+    { ...valid, tools: [...valid.tools, valid.tools[0]] },
+    { ...valid, tools: [{ ...valid.tools[0], digest: 'x' }] },
+    { ...valid, terminal: { tool: 'read_record_v1' } },
+    { ...valid, limits: { maxSteps: 4 } },
+    { ...valid, tools: undefined },
+  ];
+  for (const definition of invalid) {
+    const scripted = createScriptedPorts({ generate: [answer('x')] });
+    const outcome = await runTurn(
+      definition,
+      createAdmitted(),
+      scripted.ports,
+    );
+    assert.equal(outcome.code, 'invalid-admission');
+    assert.deepEqual(
+      [scripted.log.generate.length, scripted.log.invoke.length],
+      [0, 0],
+    );
+  }
 });
 
-test('valid limits are lowered to the manifest ceilings and never raised', () => {
+test('valid limits are lowered to the definition ceilings and never raised', () => {
   const result = resolveTurnLimits(fixtureTurnLimits(DEADLINE), {
     maxSteps: 2,
     maxToolCalls: 9,
@@ -512,9 +520,9 @@ test('hard exhaustion by deadline sends no further generateStep', async () => {
   assert.deepEqual(counts(r), [1, 1]);
 });
 
-test('manifest ceilings lower the step bound: maxSteps 2 makes step 2 final-only', async () => {
+test('definition ceilings lower the step bound: maxSteps 2 makes step 2 final-only', async () => {
   const r = await run({
-    manifestLimits: { maxSteps: 2, maxToolCalls: 4 },
+    definitionLimits: { maxSteps: 2, maxToolCalls: 4 },
     generate: [proposals(call('a', 'read_doc_v1')), answer('ok')],
     invoke: [ok()],
   });
@@ -956,7 +964,7 @@ test('tool terminal admission bounds', async () => {
     ).ok,
     true,
   );
-  // The manifest ceilings lower the bounds before the check.
+  // The definition ceilings lower the bounds before the check.
   assert.equal(
     resolveTurnLimits(
       limits({ submissionAttempts: 2 }),

@@ -196,6 +196,19 @@ test('retry branch: a cleared known failure admits attempt 2; a live, sealed or 
   );
 });
 
+test('a retry of an admission whose composition no longer holds is refused before a new operation opens', async () => {
+  const s = await clearedFailure();
+  await admin.query(
+    'update story_play_admission set composition_digest = $1 where id = $2',
+    ['0'.repeat(64), s.admissionId],
+  );
+  const retry = await retryOf(s);
+  assert.deepEqual(
+    await writesNothing(retry.send),
+    refused('retry_not_eligible'),
+  );
+});
+
 test('a retry with a different intent under the same key is operation-conflict', async () => {
   const s = await clearedFailure();
   const retry = await retryOf(s);
