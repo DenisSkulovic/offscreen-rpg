@@ -1,36 +1,17 @@
 // Creative settings (CONVERGENCE §5): explicit writer-facing overrides plus the story's invention
 // permissions. The application supplies no taste defaults.
-import {
-  writerFacingSettingsSchema,
-  type WriterFacingSettingsV1,
-} from '@offscreen/storyteller/schemas';
+import type { WriterFacingSettingsV1 } from '@offscreen/storyteller/schemas';
 import { z } from 'zod';
 import {
-  CREATIVE_SETTINGS_LIMITS,
-  expandPreset,
-  INVENTION_DOMAINS,
-  INVENTION_PRESETS,
-  inventionSchema,
-  rank,
-  type Invention,
-  type InventionDomain,
-} from '../schemas.js';
-
-export {
   CREATIVE_SETTINGS_LIMITS,
   creativeSettingsInputSchema,
   expandPreset,
   INVENTION_DOMAINS,
-  INVENTION_LEVELS,
-  INVENTION_PRESETS,
   inventionSchema,
-} from '../schemas.js';
-export type {
-  CreativeSettingsInput,
-  Invention,
-  InventionDomain,
-  InventionLevel,
-  InventionPreset,
+  rank,
+  type CreativeSettingsInput,
+  type Invention,
+  type InventionDomain,
 } from '../schemas.js';
 
 const LOCK = new RegExp(`^invention\\.(${INVENTION_DOMAINS.join('|')})$`);
@@ -42,10 +23,8 @@ const locksSchema = z
     message: 'a lock may appear once',
   });
 
-export const storedCreativeSettingsSchema = z.strictObject({
-  overrides: writerFacingSettingsSchema,
-  invention: inventionSchema,
-  inventionPreset: z.enum(INVENTION_PRESETS),
+/** What a revision stores: the client's settings with a required ceiling and the release locks. */
+export const storedCreativeSettingsSchema = creativeSettingsInputSchema.extend({
   inventionCeiling: inventionSchema,
   locks: locksSchema,
 });
@@ -92,6 +71,54 @@ export function validateSettings(
   return issues.length === 0
     ? { kind: 'ok' }
     : { kind: 'invalid-settings', issues };
+}
+
+type InvalidSettingsValidation = Exclude<SettingsValidation, { kind: 'ok' }>;
+
+/** The prepared-release facts that fix a new story's ceiling and locks. */
+interface PreparedRelease {
+  inventionCeiling: Invention;
+  releaseInvention: Invention;
+  locks: string[];
+}
+
+/**
+ * The settings revision 1 stores. A prepared release fixes the ceiling and the locks (compared
+ * with its own recommended values); otherwise the client states the ceiling and nothing is locked.
+ */
+export function initialSettings(
+  given: CreativeSettingsInput,
+  prepared: PreparedRelease | undefined,
+):
+  { kind: 'ok'; settings: StoredCreativeSettings } | InvalidSettingsValidation {
+  const { inventionCeiling: stated, ...settings } = given;
+  if (prepared && stated) {
+    return {
+      kind: 'invalid-settings',
+      issues: [{ code: 'ceiling-not-allowed' }],
+    };
+  }
+  const ceiling = prepared ? prepared.inventionCeiling : stated;
+  if (!ceiling) {
+    return {
+      kind: 'invalid-settings',
+      issues: [{ code: 'ceiling-required' }],
+    };
+  }
+  const locks = prepared?.locks ?? [];
+  const checked = validateSettings(
+    settings,
+    ceiling,
+    locks,
+    prepared?.releaseInvention,
+  );
+  if (checked.kind !== 'ok') {
+    return checked;
+  }
+  return {
+    kind: 'ok',
+    settings: { ...settings, inventionCeiling: ceiling, locks },
+  };
 }
 
 export type EffectiveSettings = {

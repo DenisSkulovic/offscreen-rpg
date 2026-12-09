@@ -22,7 +22,7 @@ from export import (  # noqa: E402
     sanitize_record_for_export,
     validate_export_output_dir,
 )
-from host import FAST_TICK_NS, build_meminfo_text, observe_fast_window  # noqa: E402
+from host import FAST_TICK_NS, build_meminfo_text, observe_fast_window, rollup_minute  # noqa: E402
 from records import (  # noqa: E402
     InjectableClock,
     SCHEMA_VERSION,
@@ -177,6 +177,36 @@ class ExportIntegrationTest(unittest.TestCase):
         self.assertFalse(manifest["netdataDashboard"]["includedInExport"])
         supplemental = (out / "supplemental.jsonl").read_text(encoding="utf-8")
         self.assertNotIn(SECRET_TOKEN, supplemental)
+
+    def test_metrics_csv_keeps_resolutions_and_discloses_overlap(self) -> None:
+        window = _host_window(self.wall, 2_000_000)
+        minute = rollup_minute(
+            [window],
+            bucket_start_mono_ns=int(self.wall) * 1_000_000_000,
+            clock=self.clock,
+            scope_id=window["scopeId"],
+            collector_session=window["collectorSession"],
+            sequence=2,
+        )
+        segment = self.root / f"fast-minute-{hour_utc_from_wall(self.wall)}.jsonl"
+        segment.write_bytes(encode_record(minute))
+        segment.chmod(PRIVATE_FILE_MODE)
+        out = self._out_dir("incident-resolutions")
+        run_export(
+            window=self.window,
+            state_root=self.root,
+            out_dir=out,
+            clock=self.clock,
+            repo_root=find_repo_root(MONITORING_ROOT),
+        )
+        header, *rows = (out / "metrics_summary.csv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            header,
+            "observedAt,kind,scopeId,MemAvailable_min,MemAvailable_max,MemAvailable_mean,MemAvailable_count",
+        )
+        self.assertEqual(sorted(row.split(",")[1] for row in rows), ["host_rollup", "host_window"])
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertIn("never sum or average rows", manifest["resolutionNote"])
 
     def test_unknown_source_reported_partial(self) -> None:
         unknown = {
