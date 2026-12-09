@@ -164,7 +164,6 @@ export function contentOf(
   };
 }
 
-/** Append one immutable revision and its skill rows in the caller's transaction. */
 /** Append `content` as the revision after `head` (or revision 1); returns its id. */
 export async function appendRevision(
   tx: Tx,
