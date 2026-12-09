@@ -97,10 +97,10 @@ describe(
     after(() => server?.kill());
 
     /** Builds, starts and closes one role; returns what it logged. */
-    async function run(startTracing, body = async () => {}) {
+    async function run(startTracing, body = async () => {}, overrides = {}) {
       const logged = [];
       const role = await createStoryPlayRole(
-        config,
+        { ...config, ...overrides },
         (message) => logged.push(message),
         () => {},
         startTracing,
@@ -181,6 +181,27 @@ describe(
         const logged = await run(tracer(shutdown));
         assert.deepEqual(logged, ['agent_tracing_shutdown_failed']);
         assert.ok(Date.now() - began < 10_000);
+      });
+    }
+
+    for (const [name, overrides, expected] of [
+      [
+        'absent',
+        {
+          AGENT_TRACING_ENDPOINT: undefined,
+          AGENT_TRACING_API_KEY: undefined,
+        },
+        [],
+      ],
+      [
+        'malformed',
+        { AGENT_TRACING_ENDPOINT: 'nonsense' },
+        ['agent_tracing_config_invalid'],
+      ],
+    ]) {
+      test(`the role starts with ${name} tracing settings`, async () => {
+        const logged = await run(undefined, undefined, overrides);
+        assert.deepEqual(logged, expected);
       });
     }
 
