@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -177,6 +178,79 @@ test('negative fixtures are refused during validation without connecting', async
     }
   } finally {
     rmSync(digestBase, { recursive: true, force: true });
+  }
+});
+
+/** Copy the committed tree and replace the novelist body, keeping the manifest honest. */
+function fixtureWithNovelistBody(bytes: Buffer): string {
+  const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-'));
+  cpSync(contentRoot, base, { recursive: true });
+  const dir = join(base, 'profiles/novelist');
+  writeFileSync(join(dir, 'PROFILE.md'), bytes);
+  const manifestPath = join(dir, 'profile.json');
+  const manifest = JSON.parse(
+    readFileSync(manifestPath, 'utf8'),
+  ) as BuiltinManifest;
+  manifest.profileByteLength = bytes.length;
+  manifest.profileBodySha256 = createHash('sha256').update(bytes).digest('hex');
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  return base;
+}
+
+test('a profile body keeps its BOM and exact reviewed bytes', async () => {
+  const original = readFileSync(
+    join(contentRoot, 'profiles/novelist/PROFILE.md'),
+  );
+  const bytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), original]);
+  const base = fixtureWithNovelistBody(bytes);
+  try {
+    const validated = await validateReleaseTree(base);
+    assert.equal(validated.ok, true);
+    if (!validated.ok) {
+      return;
+    }
+    const novelist = validated.profiles.find(
+      (profile) => profile.manifest.key === 'novelist',
+    );
+    assert.ok(novelist);
+    assert.equal(novelist.body.charCodeAt(0), 0xfeff);
+    const roundTrip = Buffer.from(novelist.body, 'utf8');
+    assert.equal(roundTrip.length, novelist.manifest.profileByteLength);
+    assert.equal(
+      createHash('sha256').update(roundTrip).digest('hex'),
+      novelist.manifest.profileBodySha256,
+    );
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('a blank profile body is refused before any database connection', async () => {
+  for (const bytes of [
+    Buffer.from('   \n\t', 'utf8'),
+    Buffer.from('\ufeff  \n', 'utf8'),
+  ]) {
+    const base = fixtureWithNovelistBody(bytes);
+    try {
+      const validated = await validateReleaseTree(base);
+      assert.equal(validated.ok, false);
+      if (!validated.ok) {
+        assert.equal(
+          (validated.error as ReleaseValidationError).code,
+          'invalid-profile-body',
+        );
+      }
+      const failed = runCliFails(
+        ['publish', base, '--operator', 'test-operator'],
+        {
+          DATABASE_URL: '',
+        },
+      );
+      assert.notEqual(failed.status, 0);
+      assert.match(failed.stderr, /invalid-profile-body/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   }
 });
 

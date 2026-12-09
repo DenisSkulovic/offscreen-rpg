@@ -1,14 +1,14 @@
-import type { Db, Tx } from '@offscreen/db';
-import { canonicalJson } from '../canonical.js';
+import type { Db } from '@offscreen/db';
 import { canEdit } from '../sharing.js';
-import { mutateExisting, parseScope, skillSetRefusal } from './mutation.js';
+import { mutateExisting, parseScope } from './mutation.js';
 import {
+  appendRevision,
   contentOf,
   exactRevision,
   headRevision,
-  insertRevision,
+  matchesHead,
   skillIdsOf,
-  type RevisionRow,
+  skillSetRefusal,
 } from './queries.js';
 import type { MutationResult } from './results.js';
 import {
@@ -53,13 +53,19 @@ export async function saveProfile(
       }
       const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
       if (skillRefusal) {
-        return skillRefusal;
+        return { status: skillRefusal };
       }
       // A fully identical save returns the head without a new revision.
-      if (await isIdentical(tx, head, content)) {
+      if (await matchesHead(tx, head, content)) {
         return { status: 'ok', revisionId: head.id };
       }
-      return appendRevision(tx, head, content, input.actorId);
+      const revisionId = await appendRevision(tx, {
+        profileId: base.profileId,
+        head,
+        content,
+        createdBy: input.actorId,
+      });
+      return { status: 'ok', revisionId };
     },
   );
 }
@@ -105,41 +111,16 @@ export async function restoreProfile(
       );
       const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
       if (skillRefusal) {
-        return skillRefusal;
+        return { status: skillRefusal };
       }
-      return appendRevision(tx, head, content, input.actorId);
+      // Restore appends even when the restored content equals the head.
+      const revisionId = await appendRevision(tx, {
+        profileId: base.profileId,
+        head,
+        content,
+        createdBy: input.actorId,
+      });
+      return { status: 'ok', revisionId };
     },
   );
-}
-
-async function appendRevision(
-  tx: Tx,
-  head: RevisionRow,
-  content: ProfileContent,
-  actorId: string,
-) {
-  // Root writers alone advance the number; refuse rather than wrap.
-  if (head.revision >= 2_147_483_647) {
-    throw new Error('profile revision counter exhausted');
-  }
-  const revisionId = crypto.randomUUID();
-  await insertRevision(tx, {
-    revisionId,
-    profileId: head.profileId,
-    revision: head.revision + 1,
-    content,
-    createdBy: actorId,
-  });
-  return { status: 'ok', revisionId } as const;
-}
-
-async function isIdentical(
-  tx: Tx,
-  head: RevisionRow,
-  content: ProfileContent,
-): Promise<boolean> {
-  const current = normalizeContent(
-    contentOf(head, await skillIdsOf(tx, head.id)),
-  );
-  return canonicalJson(current) === canonicalJson(content);
 }

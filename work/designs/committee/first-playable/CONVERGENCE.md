@@ -252,7 +252,7 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 **Why PostgreSQL for classes 1–2** ([STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md), owner-ratified 2026-12-06):
 - Paid-result custody must commit in the same transaction as Usage settlement; encoding happens before the transaction and the insert inside it, so capture never fails for physical reasons.
 - Bounded zstd delta chains store revision history at 4–73× below its logical size, where full bodies compressed only 1.05–1.55×.
-- Story-scoped erasure is a bounded single transaction; whole-story deletion is one statement.
+- Story-scoped erasure of Story Play content is a bounded single transaction. Whole-story deletion is not provided by the current implementation; its authority and mechanism remain unresolved behind the player-data-lifecycle gate.
 
 The ratified growth route, if cold history ever dominates cost, moves sealed chains to immutable object-storage segments behind the same reader with no logical change ([STOR-INV-1 §7.2](../../open/library/STORAGE-INVESTIGATION.md#72-operating-limits-saturation-and-growth-initial-engineering-policy)).
 

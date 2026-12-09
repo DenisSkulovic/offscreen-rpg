@@ -534,6 +534,29 @@ test('restore appends the old content as a new revision; history is never rewrit
   });
   assert.equal(captured.body, 'Version one.');
   assert.equal(captured.revision, 3);
+  // Restoring content equal to the head still appends; a save of it does not.
+  const fourth = revisionOf(
+    await restoreProfile(db, {
+      actorId: 'u-rst',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: third,
+      sourceRevisionId: third,
+    }),
+  );
+  assert.notEqual(fourth, third);
+  assert.equal(
+    revisionOf(
+      await saveProfile(db, {
+        actorId: 'u-rst',
+        profileId: p.profileId,
+        requestKey: key(),
+        expectedRevisionId: fourth,
+        content: content('Version one.'),
+      }),
+    ),
+    fourth,
+  );
 });
 
 test('revision-skill rows and revisions are immutable to the runtime role; skills pin exactly', async () => {
@@ -1068,6 +1091,45 @@ test('G02 integrity: the novelist key held by another root id refuses and writes
     refusal,
   );
   assert.deepEqual(await rowCounts(), counts);
+});
+
+test('G02 content: a refused invalid body or unknown skill writes no root and no revision', async () => {
+  await emptyStoryteller();
+  const novelist = await builtin('novelist');
+  assert.deepEqual(
+    await publishBuiltinProfile(db, operator, { ...novelist, body: '  \n' }),
+    { status: 'refused', code: 'invalid-content' },
+  );
+  assert.deepEqual(
+    await publishBuiltinProfile(db, operator, { ...novelist, body: 'a\0b' }),
+    { status: 'refused', code: 'invalid-content' },
+  );
+  let counts = await rowCounts();
+  assert.equal(counts.roots, 0);
+  assert.equal(counts.revisions, 0);
+  assert.equal(counts.releases, 0);
+
+  // A custom save naming an unknown skill version writes no revision either.
+  const mine = await newProfile('u-g02-content');
+  counts = await rowCounts();
+  const unknown = await saveProfile(db, {
+    actorId: 'u-g02-content',
+    profileId: mine.profileId,
+    requestKey: key(),
+    expectedRevisionId: mine.revisionId,
+    content: content('x', [crypto.randomUUID()]),
+  });
+  assert.equal(unknown.status, 'unknown-skill');
+  assert.deepEqual(await rowCounts(), counts);
+
+  // The valid release then publishes revision 1 normally.
+  const published = await publish(novelist);
+  assert.equal(published.status, 'published');
+  const head = await readProfileRevision(db, {
+    profileId: published.profileId,
+    revisionId: published.revisionId,
+  });
+  assert.equal(head.revision, 1);
 });
 
 test('G02 integrity: an altered blob under a reused skill refuses before any profile write and is not rewritten', async () => {

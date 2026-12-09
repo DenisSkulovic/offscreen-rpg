@@ -36,7 +36,7 @@ export type {
   SelectableProfilePage,
 } from './profiles/reads.js';
 export type { MutationResult, Refusal } from './profiles/results.js';
-export { PROFILE_LIMITS } from './profiles/schemas.js';
+export { PROFILE_LIMITS, profileBodySchema } from './profiles/schemas.js';
 export type { ProfileContent } from './profiles/schemas.js';
 export {
   profilePinSchema,

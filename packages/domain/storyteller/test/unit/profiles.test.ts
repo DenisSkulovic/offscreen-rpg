@@ -47,6 +47,12 @@ test('blank name or body and lone surrogates are refused; exact text is kept', (
   assert.ok(!parse({ name: '   ' }));
   assert.ok(!parse({ body: '\n ' }));
   assert.ok(!parse({ body: 'x\ud800' }));
+  // NUL is refused at input rather than by PostgreSQL.
+  assert.ok(!parse({ name: 'a\0b' }));
+  assert.ok(!parse({ description: 'a\0b' }));
+  assert.ok(!parse({ body: 'a\0b' }));
+  assert.ok(!parse({ presentation: { accent: 'a\0b' } }));
+  assert.ok(!parse({ presentation: { 'a\0b': 'accent' } }));
   const decomposed = 'é';
   const parsed = profileContentSchema.parse({ ...base, body: decomposed });
   assert.equal(parsed.body, decomposed);
