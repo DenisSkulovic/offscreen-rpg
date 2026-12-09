@@ -15,7 +15,6 @@ import {
 } from 'ai';
 import type {
   LanguageModelV4,
-  LanguageModelV4Middleware,
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider';
 import type { ModelMessage, OutputInterface, StepResult, ToolSet } from 'ai';
@@ -106,15 +105,12 @@ export function nativeFailure(error: unknown): StepResultMapped {
   };
 }
 
-/**
- * Reports the first non-empty `response-metadata` id without touching or delaying the stream. The wrapper forwards
- * `cancel` to the source reader, so the guard's cancel acknowledgement is the source's, not a pipe's.
- */
-function effectIdPeek(
+/** Reports the first non-empty `response-metadata` id without touching or delaying the stream. */
+function effectIdReporter(
   onEffectId: StepContext['onEffectId'],
-): LanguageModelV4Middleware {
+): (part: LanguageModelV4StreamPart) => void {
   let reported = false;
-  const report = (part: LanguageModelV4StreamPart): void => {
+  return (part) => {
     if (
       reported ||
       part.type !== 'response-metadata' ||
@@ -132,29 +128,6 @@ function effectIdPeek(
         // the effect-id port never reaches the consumer path
       }
     });
-  };
-  return {
-    specificationVersion: 'v4',
-    async wrapStream({ doStream }) {
-      const result = await doStream();
-      const source = result.stream.getReader();
-      const stream = new ReadableStream<LanguageModelV4StreamPart>(
-        {
-          async pull(controller) {
-            const next = await source.read();
-            if (next.done) {
-              controller.close();
-              return;
-            }
-            report(next.value);
-            controller.enqueue(next.value);
-          },
-          cancel: (reason) => source.cancel(reason),
-        },
-        { highWaterMark: 0 },
-      );
-      return { ...result, stream };
-    },
   };
 }
 
@@ -189,7 +162,7 @@ async function runStep(
 ): Promise<StepResultMapped> {
   const model = wrapLanguageModel({
     model: base,
-    middleware: [guard.middleware, effectIdPeek(ctx.onEffectId)],
+    middleware: [guard.middleware],
   });
   let step: StepResult<ToolSet, never> | undefined;
   const errors: unknown[] = [];
@@ -232,15 +205,21 @@ async function runStep(
   }
   request.abortSignal.removeEventListener('abort', stop);
 
-  const pending = [
-    cancelled,
-    guard.sourceCancellation()?.catch(() => undefined),
+  // A source cancel that rejects is not an acknowledgement; only a resolved one confirms.
+  const acknowledged = [
+    cancelled?.then(() => true),
+    guard.sourceCancellation()?.then(
+      () => true,
+      () => false,
+    ),
   ].filter((p) => p !== undefined);
   let cleanup: 'confirmed' | 'unconfirmed' = 'confirmed';
-  if (pending.length > 0) {
+  if (acknowledged.length > 0) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     cleanup = await Promise.race([
-      Promise.all(pending).then(() => 'confirmed' as const),
+      Promise.all(acknowledged).then((all) =>
+        all.every(Boolean) ? ('confirmed' as const) : ('unconfirmed' as const),
+      ),
       new Promise<'unconfirmed'>((resolve) => {
         timer = setTimeout(() => resolve('unconfirmed'), cleanupMs);
       }),
@@ -298,7 +277,7 @@ export function invokeStepOnModel(
 ): Promise<StepResultMapped> {
   return runStep(
     model,
-    createStreamGuard(caps),
+    createStreamGuard(caps, effectIdReporter(ctx.onEffectId)),
     request,
     ctx,
     cleanupMs,
@@ -395,7 +374,10 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
     },
 
     invokeNative(request, ctx) {
-      const guard = createStreamGuard(config.caps);
+      const guard = createStreamGuard(
+        config.caps,
+        effectIdReporter(ctx.onEffectId),
+      );
       const base = modelFor({
         consume: ctx.consume,
         onEffectId: ctx.onEffectId,

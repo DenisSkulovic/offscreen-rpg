@@ -123,7 +123,11 @@ function measure(value: unknown): number {
   }
 }
 
-export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
+export function createStreamGuard(
+  caps: StreamGuardCaps,
+  /** Called with each admitted part, before it reaches the SDK. It must not throw or block. */
+  onPart?: (part: LanguageModelV4StreamPart) => void,
+): StreamGuard {
   validateCaps(caps);
   const limits = { ...caps };
 
@@ -262,6 +266,7 @@ export function createStreamGuard(caps: StreamGuardCaps): StreamGuard {
               controller.error(error);
               return;
             }
+            onPart?.(next.value);
             controller.enqueue(next.value);
           },
           cancel() {

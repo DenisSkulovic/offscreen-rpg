@@ -133,6 +133,12 @@ export async function createTransport(
         }
         const signal = AbortSignal.any([ctx.signal, request.signal]);
         const response = await send(wire, request, signal);
+        if (signal.aborted) {
+          if (response.body !== null) {
+            void response.body.cancel().catch(() => undefined);
+          }
+          throw signal.reason ?? new DOMException('aborted', 'AbortError');
+        }
         if (response.status >= 300 && response.status < 400) {
           const body = response.body;
           if (body !== null) {

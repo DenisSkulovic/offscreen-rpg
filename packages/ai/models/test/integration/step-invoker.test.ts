@@ -743,7 +743,7 @@ test('preview text is offered; a throwing, stalled or absent publisher gives the
 // The scripted transport serves real OpenRouter SSE bytes; one POST, one reader and the guard are production code.
 // Caps, 500 ms cleanup and the 100 ms stall bounds below are fixture values, not production policy.
 type Frame = string | (() => Promise<string | undefined>);
-type Body = { cancelled: boolean };
+type Body = { cancelled: boolean; pulls: number };
 const sseFrame = (delta: Json, finish: string | null = null): string =>
   `data: ${JSON.stringify({
     id: 'fixture-gen-1',
@@ -771,6 +771,7 @@ function sseBody(frames: Frame[], body: Body, ack?: Promise<void>): Response {
     new ReadableStream<Uint8Array>(
       {
         async pull(controller) {
+          body.pulls += 1;
           const frame = frames[index++];
           const text = typeof frame === 'function' ? await frame() : frame;
           if (text === undefined) {
@@ -799,7 +800,7 @@ async function runOnce(
   signal?: AbortSignal,
   ack?: Promise<void>,
 ) {
-  const body: Body = { cancelled: false };
+  const body: Body = { cancelled: false, pulls: 0 };
   const { invoker, wires } = await makeInvoker(
     () => sseBody(frames, body, ack) as Response,
     over,
@@ -871,8 +872,8 @@ test('abort while a read is pending reaches the underlying HTTP body, with no re
   assert.equal(run.wires.length, 1, 'no resend');
 });
 
-test('a delayed source cancel acknowledgement is waited for and confirms; a missing one is unconfirmed at the cleanup bound', async () => {
-  const held = (ack: Promise<void>): LanguageModelV4 => ({
+test('a delayed source cancel acknowledgement confirms; a rejected one is unconfirmed at once and a missing one at the cleanup bound', async () => {
+  const held = (ack: () => Promise<void>): LanguageModelV4 => ({
     specificationVersion: 'v4',
     provider: 'fixture',
     modelId: 'fixture-held',
@@ -888,20 +889,22 @@ test('a delayed source cancel acknowledgement is waited for and confirms; a miss
             controller.enqueue({ type: 'text-start', id: 't' });
             controller.enqueue({ type: 'text-delta', id: 't', delta: 'Hel' });
           },
-          cancel: () => ack,
+          cancel: () => ack(),
         }),
       };
     },
   });
-  for (const ack of ['delayed', 'never'] as const) {
+  for (const ack of ['delayed', 'rejected', 'never'] as const) {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 40);
     const started = performance.now();
     const result = await invokeStepOnModel(
-      held(
+      held(() =>
         ack === 'delayed'
           ? new Promise<void>((resolve) => setTimeout(resolve, 150))
-          : new Promise<void>(() => undefined),
+          : ack === 'rejected'
+            ? Promise.reject(new Error('cancel failed'))
+            : new Promise<void>(() => undefined),
       ),
       CAPS,
       request({ abortSignal: controller.signal }),
@@ -913,18 +916,21 @@ test('a delayed source cancel acknowledgement is waited for and confirms; a miss
     assert.equal(
       result.cleanup,
       ack === 'delayed' ? 'confirmed' : 'unconfirmed',
+      ack,
     );
     assert.ok(
       ack === 'delayed'
         ? elapsed >= 150 && elapsed < 500
-        : elapsed >= 500 && elapsed < 1500,
+        : ack === 'rejected'
+          ? elapsed < 400
+          : elapsed >= 500 && elapsed < 1500,
       `${ack}: ${elapsed} ms`,
     );
   }
 });
 
 test('abort while the send is still pending: the late body is cancelled before any read and no second send happens', async () => {
-  const body: Body = { cancelled: false };
+  const body: Body = { cancelled: false, pulls: 0 };
   let release: (() => void) | undefined;
   const late = new Promise<void>((resolve) => (release = resolve));
   const { invoker, wires } = await makeInvoker(async () => {
@@ -940,7 +946,11 @@ test('abort while the send is still pending: the late body is cancelled before a
   controller.abort();
   assert.equal((await run).kind, 'error');
   release?.();
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  for (let waited = 0; !body.cancelled && waited < 1000; waited += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.equal(body.cancelled, true, 'the late body was cancelled');
+  assert.equal(body.pulls, 0, 'the late body was never read');
   assert.equal(wires.length, 1, 'no second send');
 });
 

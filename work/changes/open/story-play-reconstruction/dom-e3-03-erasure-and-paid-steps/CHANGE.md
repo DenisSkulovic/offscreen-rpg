@@ -20,3 +20,4 @@
 
 **Proposed correction (owner of this Change decides):** one authoritative execution-acceptance decision made before the result is persisted, from the same observation Models used. Persist only accepted output, keep settling the measured cost independently, and let recovery read that stored decision. No new recovery framework. Witness: a settled step with `stop` set, then a lost Activity response, must recover as not accepted.
 
+**Status (RH08-05 built-result review, 2026-12-09):** rated material, because unconfirmed cleanup is now reachable on the production step path. Not implemented; this record is still `DRAFT` and no task is commissioned for it. The RH08-05 branch does not touch `settleAttempt` or recovery.
