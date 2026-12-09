@@ -26,14 +26,14 @@ Five rules hold on every authenticated player route. Each has one heading below,
 - The verified session user id is the only actor passed to an operation. A missing session answers 401 and the operation is not called. A session storage failure answers 503, also before the operation (`resolveSession` in `packages/platform/authn/src/session.ts`).
 - `AuthGuard` only authenticates. The owning operation authorizes the resource, action and purpose in its own transaction.
 - A resource the caller may not read gets the same concealed 404 as a missing one, and its body is never another user's row.
-- `GET /api/me` returns the session user's own `id`, `name` and `email`. It is not a directory of players.
+- `GET /api/me` returns the session user's own `id`, `name`, `email` and `ownerTag` (`currentUserSchema`). It is not a directory of players.
 
-### Session incarnation (selected, not implemented)
+### Session incarnation
 
-The browser must not apply a response, or send a command, under a session incarnation other than the one that rendered the page. The Wave VI selection ([First Story Experience §6](../../../work/designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8)) is:
-- `GET /api/me` adds the opaque `ownerTag` ([derivation](identities-and-access.md#session-incarnation-tag-selected-not-implemented)).
+The browser must not apply a response, or send a command, under a session incarnation other than the one that rendered the page ([First Story Experience §6](../../../work/designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8); implemented by the API's `OwnerTagGuard` and `OwnerQueryTagGuard` and the browser's `OwnerScope` in `@offscreen/authn-web`):
+- `GET /api/me` returns the opaque `ownerTag` ([derivation](identities-and-access.md#session-incarnation-tag)).
 - Every story route requires exactly one `X-Offscreen-Owner` header. A missing header answers 428 `web_owner_required`; a malformed or duplicate one 400; a tag unequal to the verified session's tag 409 `web_owner_changed`. The check runs after authentication and before any effect, and reuses the verified actor.
-- SSE carries the tag as the `?owner=` query field, which is not a credential and is redacted from logs.
+- SSE carries the tag as the `?owner=` query field, because `EventSource` cannot send headers. The tag is not a credential. The API's request logs and spans never record the URL, so it does not reach API telemetry.
 - A 409 `web_owner_changed` is not a domain conflict. The client fences the whole session scope: it cancels in-flight reads, clears the private cache, hides private content and asks the player to reload. A page rendered for a different incarnation than the persistent scope reloads by itself. It never replays the click under the replacement tag, and a refused command keeps its recovery pointer.
 - The Origin check and resource authorization stay independent of the tag.
 
@@ -110,5 +110,5 @@ A direct HTTP call from one service to another is a command to that owner. It is
 | This claim | Relation | Governing claim | Why a change triggers review |
 | --- | --- | --- | --- |
 | [Authenticated actor scope](#authenticated-actor-scope) | constrained-by | [Authentication and sessions](identities-and-access.md#authentication-and-sessions) | A session change has to keep 401-before-work and the concealed 404. This page cannot invent an access right. |
-| [Session incarnation](#session-incarnation-selected-not-implemented) | constrained-by | [Session incarnation tag](identities-and-access.md#session-incarnation-tag-selected-not-implemented) | The tag's derivation and stability are owned there. |
+| [Session incarnation](#session-incarnation) | constrained-by | [Session incarnation tag](identities-and-access.md#session-incarnation-tag) | The tag's derivation and stability are owned there. |
 | [Private DTO projection](#private-dto-projection) | constrained-by | [Selected resource authorization](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1) | What a caller may read stays the authorization rule. |

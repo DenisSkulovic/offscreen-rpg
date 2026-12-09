@@ -77,7 +77,7 @@ Use actual consumer schemas, approved resources and existing test conventions; n
 
 The nine-Design foundation batch (DB, OBS, AUTHN, API, WEB, DEV, INFRA, WRK, TMP) is source-integrated at `c2ba99442c0bff7461635fa89c694f10bfb2f6a3` and owner-accepted as the pre-POC baseline. It is **not** operationally qualified. Outstanding, owned here:
 
-- **AuthN source correction:** `packages/platform/authn/src/auth.ts` does not configure the selected Better Auth `transaction: true`. Fix before any external activation.
+- **AuthN source corrections:** `packages/platform/authn/src/auth.ts` does not configure the selected Better Auth `transaction: true`; native sign-out reports success when revocation fails; caller-supplied OAuth `scopes` and `additionalParams` are not refused ([Authn known gaps](../../../packages/platform/authn/README.md#known-gaps)). Fix before any external activation.
 - **AuthN outstanding:** Better Auth stays at 1.7.5 (upgrade to 1.7.29, provider deadline and `onAPIError.throw` open); native transaction, authoritative revocation, provider settlement and real OAuth proof NOT RUN. External activation must not be certified until these hold.
 - **Native proof NOT RUN for the final integrated baseline:** Docker image build, Compose, PostgreSQL, Kind/CNPG, migration Job, Helm install, browser, DB-backed tests and repeatable N→N+1 release.
 - **Later retirement (coordinate with MONO-D01):** legacy `web-e1-artifact-{fixture,qualification}` files, legacy stack paths, `infra/images/distribution` and release-acceptance remnants.

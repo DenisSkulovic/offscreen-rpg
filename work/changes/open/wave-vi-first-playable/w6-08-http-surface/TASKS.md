@@ -18,8 +18,8 @@
   - `apps/api/test/owner-tag.test.mjs`.
 - **Read:**
   - [FSX §6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8);
-  - [identities](../../../../../docs/technical/platform/identities-and-access.md#session-incarnation-tag-selected-not-implemented);
-  - [HTTP canon](../../../../../docs/technical/platform/http-api-and-client-contracts.md#session-incarnation-selected-not-implemented);
+  - [identities](../../../../../docs/technical/platform/identities-and-access.md#session-incarnation-tag);
+  - [HTTP canon](../../../../../docs/technical/platform/http-api-and-client-contracts.md#session-incarnation);
   - `session.ts:21–45`, `config.ts:22–37`, `auth.guard.ts:20–40`, `identity.controller.ts`.
 - **Algorithm:**
   - `deriveOwnerTagKey(secret)` = HKDF-SHA-256(`BETTER_AUTH_SECRET`, salt empty, info `offscreen.owner-tag.v1`, 32 bytes), computed once per auth instance in `createAuth` and held as `auth.ownerTagKey`, never in `AuthConfig`, so a logged or serialized config cannot leak it.
