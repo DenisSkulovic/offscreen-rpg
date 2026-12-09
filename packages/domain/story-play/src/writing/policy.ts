@@ -101,9 +101,6 @@ export function admitWriterContext(
     userInput: input.direction,
     overview: [],
     hostProcedures: [],
-    historyOmitted: false,
-    scopeRef: 'writer',
-    completedTurns: [],
     caps: WRITER_POLICY.caps,
   });
   return result.ok

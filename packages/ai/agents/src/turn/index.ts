@@ -15,7 +15,6 @@ export {
   CONTEXT_CAPS,
 } from '../context/message-window.js';
 export type {
-  CompletedTurn,
   ContextCaps,
   ContextRefusalCode,
   ContextResult,

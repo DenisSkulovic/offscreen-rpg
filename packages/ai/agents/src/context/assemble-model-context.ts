@@ -3,14 +3,12 @@
 // never mutated; over-cap or malformed input is refused, never truncated or sanitized.
 import type { ModelMessage } from 'ai';
 import {
+  activeWindow,
   guarded,
   normalizeActive,
-  normalizeTurn,
   refuse,
   resolveCaps,
-  selectWindow,
   utf8Bytes,
-  type CompletedTurn,
   type ContextCaps,
   type ContextResult,
 } from './message-window.js';
@@ -24,13 +22,7 @@ export type ModelContextInput = Readonly<{
   overview: readonly string[];
   /** Host-pinned approved procedure bodies (labeled data in the user message). */
   hostProcedures: readonly string[];
-  /** Caller's truthful statement that older history was already dropped. */
-  historyOmitted: boolean;
-  /** Current disclosure scope; every completed turn must carry exactly this scopeRef. */
-  scopeRef: string;
-  /** Complete native turns, oldest first. `[]` is the default disposable context. */
-  completedTurns: readonly CompletedTurn[];
-  /** Accepted assistant/tool messages of the active turn so far (after the user message). */
+  /** Accepted assistant/tool messages of the active task so far (after the user message). */
   activeMessages?: readonly ModelMessage[];
   /** Lower-only cap overrides (the fixture defaults are the ceiling). */
   caps?: Partial<ContextCaps>;
@@ -39,7 +31,6 @@ export type ModelContextInput = Readonly<{
 export type ModelContext = Readonly<{
   instructions: string;
   messages: ModelMessage[];
-  retainedTurnCount: number;
 }>;
 
 export function assembleModelContext(
@@ -57,10 +48,7 @@ export function assembleModelContext(
       instructions.length === 0 ||
       typeof mission !== 'string' ||
       mission.length === 0 ||
-      typeof userInput !== 'string' ||
-      typeof input.scopeRef !== 'string' ||
-      input.scopeRef.length === 0 ||
-      typeof input.historyOmitted !== 'boolean'
+      typeof userInput !== 'string'
     ) {
       return refuse('invalid-input');
     }
@@ -68,8 +56,7 @@ export function assembleModelContext(
       !Array.isArray(overview) ||
       overview.length > caps.overviewItems ||
       !Array.isArray(hostProcedures) ||
-      hostProcedures.length > caps.procedureItems ||
-      !Array.isArray(input.completedTurns)
+      hostProcedures.length > caps.procedureItems
     ) {
       return refuse('invalid-input');
     }
@@ -96,46 +83,22 @@ export function assembleModelContext(
       return refuse('text-too-large');
     }
 
-    if (input.completedTurns.length > caps.historyTurns) {
-      return refuse('too-many-turns');
-    }
-    const seen = new Set<string>();
-    const turns = input.completedTurns.map((t) =>
-      normalizeTurn(t, input.scopeRef, seen, caps),
-    );
-    if (turns.reduce((a, t) => a + t.bytes, 0) > caps.suppliedHistoryBytes) {
-      return refuse('history-too-large');
-    }
-
     const active =
       input.activeMessages === undefined
         ? []
         : normalizeActive(input.activeMessages, caps);
-    const overviewCopy = [...overview];
-    const proceduresCopy = [...hostProcedures];
-    const wrapper = (omitted: boolean): ModelMessage => ({
+    const wrapper: ModelMessage = {
       role: 'user',
       content: JSON.stringify({
         mission,
         input: userInput,
-        environment: overviewCopy,
-        approvedProcedures: proceduresCopy,
-        previousTurnsOmitted: omitted,
+        environment: overview,
+        approvedProcedures: hostProcedures,
       }),
-    });
-    const window = selectWindow({
-      instructions,
-      turns,
-      active,
-      wrapper,
-      historyOmitted: input.historyOmitted,
-      seen,
-      caps,
-    });
+    };
     return {
       instructions,
-      messages: window.messages,
-      retainedTurnCount: window.retainedTurnCount,
+      messages: activeWindow(instructions, wrapper, active, caps),
     };
   });
 }
