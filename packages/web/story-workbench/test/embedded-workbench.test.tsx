@@ -149,6 +149,11 @@ const changesPage = (after: string | null) =>
         nextCursor: null,
       };
 let requests: string[];
+/** Held answers: a test releases them to deliver a response late. */
+let holds: {
+  manifest: Map<string, Promise<void>>;
+  changes: Promise<void> | null;
+};
 
 const refuse = () =>
   HttpResponse.json(
@@ -158,6 +163,7 @@ const refuse = () =>
 
 beforeEach(() => {
   api = { status: 200, stepId: 'step-one', changesStatus: 200 };
+  holds = { manifest: new Map(), changes: null };
   requests = [];
   FakeEventSource.opened = [];
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -165,18 +171,23 @@ beforeEach(() => {
     requests.push(`${request.method} ${new URL(request.url).pathname}`);
   });
   server.use(
-    http.get('*/api/dev/stories/:story/workbench', ({ params, request }) => {
-      if (api.status !== 200) {
-        return refuse();
-      }
-      const attempt = new URL(request.url).searchParams.get('attempt');
-      return HttpResponse.json(
-        manifest(String(params.story), attempt ?? LATEST),
-      );
-    }),
+    http.get(
+      '*/api/dev/stories/:story/workbench',
+      async ({ params, request }) => {
+        const attempt = new URL(request.url).searchParams.get('attempt');
+        await holds.manifest.get(attempt ?? LATEST);
+        if (api.status !== 200) {
+          return refuse();
+        }
+        return HttpResponse.json(
+          manifest(String(params.story), attempt ?? LATEST),
+        );
+      },
+    ),
     http.get(
       '*/api/dev/stories/:story/publications/:publication/changes',
-      ({ params, request }) => {
+      async ({ params, request }) => {
+        await holds.changes;
         if (api.changesStatus !== 200 || params.publication !== PUBLICATION) {
           return HttpResponse.json(
             { status: api.changesStatus, code: 'nope' },
@@ -309,6 +320,69 @@ describe('EmbeddedWorkbench', () => {
     api.changesStatus = 200;
     await click('Retry');
     expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+  });
+
+  it('says the manifest is loading, never "not applicable", until it has been read', async () => {
+    let release!: () => void;
+    holds.manifest.set(
+      LATEST,
+      new Promise<void>((resolve) => (release = resolve)),
+    );
+    open(STORY);
+    await click('Documents');
+    expect(
+      await screen.findByText('Loading the inspection manifest.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/not applicable/)).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+    expect(
+      screen.queryByText('Loading the inspection manifest.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers a retry when the manifest cannot be read, and shows no publication verdict', async () => {
+    api.status = 500;
+    open(STORY);
+    await click('Documents');
+    expect(
+      await screen.findByText('The inspection manifest could not be read.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/not applicable/)).not.toBeInTheDocument();
+    api.status = 200;
+    await click('Retry');
+    expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+    expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
+  });
+
+  it('ignores a late answer for a publication after the selection changed', async () => {
+    let releaseChanges!: () => void;
+    holds.changes = new Promise<void>((resolve) => (releaseChanges = resolve));
+    let releaseManifest!: () => void;
+    open(STORY);
+    await click('Documents');
+    await click('Agent execution');
+    await row();
+    // The changes of the latest attempt are still in flight.
+    expect(screen.getByText('Loading committed changes.')).toBeVisible();
+    holds.manifest.set(
+      OLDER,
+      new Promise<void>((resolve) => (releaseManifest = resolve)),
+    );
+    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    // The next manifest is also late: the panel says so instead of showing the old list.
+    expect(
+      await screen.findByText('Loading the inspection manifest.'),
+    ).toBeVisible();
+    releaseChanges();
+    releaseManifest();
+    expect(
+      await screen.findByText(/no publication: not applicable/),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/story\/<b>one<\/b>\.md/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Loading committed changes.')).toBeNull();
   });
 
   it('removes the panels when the changes read is concealed', async () => {
