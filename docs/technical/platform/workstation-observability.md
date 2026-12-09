@@ -89,3 +89,7 @@ References (verified planner sources, version capability checks remain required)
 - https://kubernetes.io/docs/reference/kubelet-api/stats.v1alpha1/
 - https://docs.docker.com/reference/cli/docker/container/stats/
 - https://learn.microsoft.com/en-us/windows/wsl/systemd/
+
+## Known gaps
+
+- **Collector bucket alignment (inherited, open for the next simplification cycle):** `collector.py::_accumulate_rollups` hands windows to the minute and hour rollups by flush count, while `host.py::rollup_host_windows` keeps only windows whose start lies in the nominal bucket. After a gap or delay, a window that falls outside its nominal bucket is omitted from that rollup and shows only as lower rollup coverage. Its raw window remains while raw retention lasts. Historical reports disclose the resulting partial buckets; they do not recover the omitted windows.

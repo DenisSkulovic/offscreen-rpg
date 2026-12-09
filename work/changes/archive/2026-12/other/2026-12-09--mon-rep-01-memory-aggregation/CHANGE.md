@@ -1,11 +1,11 @@
 # Change: correct historical workstation memory aggregation (MON-REP-01)
 
-**State:** Corrected candidate, awaiting focused confirmation; not joined. Independent built-result review of `d8fdcd730` (observed main `c359f5b92`): **REVISE**. Aggregation algorithm, weighted statistics, identity separation, minimum correction, export compatibility and structure accepted for continuation; H01 (coverage semantics) and H02 (interval contract) resolved below.
+**State:** Done (2026-12-09). Independent built-result review of `d8fdcd730` (observed main `c359f5b92`): **REVISE**; aggregation algorithm, weighted statistics, identity separation, minimum correction, export compatibility and structure accepted for continuation; H01 (coverage semantics) and H02 (interval contract) corrected at `88652f993`. Independent focused confirmation **ACCEPTED** at `88652f9937900d5e465d7ac755be931f32a57d0e` (observed main `c359f5b92`): H01 and H02 closed, earlier accepted findings and proof boundaries intact, no Critical or High. Squash-joined to `main` ([archive ledger](../../README.md)). No live monitoring qualification is claimed.
 **Kind:** `implementation` (defect correction).
 **Approval and owner:** commissioned by the ChatGPT coordinator, 2026-12-09, from the OBS-REQ-01 simplification assessment; compact direct route.
 **Planner admission:** compact direct work; this file alone carries impact and reconciliation.
 
-> **Primary governing heading:** [clock, schema and measurement semantics (v1)](../../../../docs/technical/platform/workstation-observability.md#clock-schema-and-measurement-semantics-v1).
+> **Primary governing heading:** [clock, schema and measurement semantics (v1)](../../../../../../docs/technical/platform/workstation-observability.md#clock-schema-and-measurement-semantics-v1).
 > **Known trap / contrary case:** treating raw windows and minute/hour rollups as independent observations (they are resolutions of the same samples), or "fixing" it by fractionally allocating a coarse bucket, inventing its missing samples or silently dropping it.
 > **Scope/permission:** `infra/monitoring/report.py`, the export manifest note, their tests and the canonical documentation; no collector, schema, storage, CLI, dependency or release-source change.
 
@@ -49,12 +49,12 @@
 
 ## Handoff and next action
 
-Focused confirmation of H01/H02, then join. **Inherited gap, outside this correction:** `collector.py` feeds a raw window to a bucket only by flush count, so a window that falls outside its nominal bucket is omitted from that rollup and reported only as lower coverage (collector speculative generality was a separate assessment lead).
+Done; no further MON-REP-01 construction or review. **Inherited gap, outside this correction** (now a known gap in [workstation observability](../../../../../../docs/technical/platform/workstation-observability.md#known-gaps) for the next simplification cycle): `collector.py` feeds a raw window to a bucket only by flush count, so a window that falls outside its nominal bucket is omitted from that rollup and reported only as lower coverage (collector speculative generality was a separate assessment lead).
 
 ## Reconciliation ledger (required before Done)
 
-| Affected selected claim/heading                                        | Authority | Target delta                                                                  | Source delta & inspected SHA                           | Status/evidence tier     | Negative proof                                        | Map/link update |
-| ---------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------ | ----------------------------------------------------- | --------------- |
-| workstation-observability.md#clock-schema-and-measurement-semantics-v1 | technical | changed: non-overlapping selection, aggregate minimum, observed-extreme spike | `report.py`; `49f07e317`                               | candidate; focused tests | old `report.py` fails the counterexamples             | none            |
-| workstation-observability.md#historical-interfaces-and-acceptance      | technical | changed: report resolution limit; CSV rows non-additive                       | `report.py`, `export.py`; `49f07e317`                  | candidate; focused tests | CSV header unchanged                                  | none            |
-| observability-native-infrastructure.md#whole-observation-deadline      | technical | changed: unresolved gap recorded; contract and source unchanged               | `identity.mjs:38-42`, `common/commands.mjs:30-34` read | source-observed          | no executable or release-environment path in the diff | none            |
+| Affected selected claim/heading                                        | Authority | Target delta                                                                  | Source delta & inspected SHA                           | Status/evidence tier    | Negative proof                                        | Map/link update |
+| ---------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------- | ----------------------------------------------------- | --------------- |
+| workstation-observability.md#clock-schema-and-measurement-semantics-v1 | technical | changed: non-overlapping selection, aggregate minimum, observed-extreme spike | `report.py`; `49f07e317`                               | accepted; focused tests | old `report.py` fails the counterexamples             | none            |
+| workstation-observability.md#historical-interfaces-and-acceptance      | technical | changed: report resolution limit; CSV rows non-additive                       | `report.py`, `export.py`; `49f07e317`                  | accepted; focused tests | CSV header unchanged                                  | none            |
+| observability-native-infrastructure.md#whole-observation-deadline      | technical | changed: unresolved gap recorded; contract and source unchanged               | `identity.mjs:38-42`, `common/commands.mjs:30-34` read | source-observed         | no executable or release-environment path in the diff | none            |
