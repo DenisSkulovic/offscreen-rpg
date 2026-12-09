@@ -1,6 +1,6 @@
 # DEV-07F backend quality batch 3: explicit control flow and void semantics
 
-**Status:** built on `change/dev-07f-batch-3-explicit-flow`; source commit is the one named in the registers, rebased onto main `b4c2bc417` (RH08-05 had retired the direct `executeGeneration` loop mid-batch; my edits to the surviving `stepOperation` observation phase were re-applied on the new file, and `generate-step.ts` now carries main's `seen.stop ?? seen.code` reason). Awaiting one focused independent built-result review. Compact direct Change; nineteen backend scopes (409 files), `lint:typed`, scope globs and CI unchanged.
+**Status:** built on `change/dev-07f-batch-3-explicit-flow`; source commit `c8e06c8b1`, rebased onto main `b4c2bc417` (RH08-05 had retired the direct `executeGeneration` loop mid-batch; my edits to the surviving `stepOperation` observation phase were re-applied on the new file, and `generate-step.ts` now carries main's `seen.stop ?? seen.code` reason). Awaiting one focused independent built-result review. Compact direct Change; nineteen backend scopes (409 files), `lint:typed`, scope globs and CI unchanged.
 
 ## What changed
 
