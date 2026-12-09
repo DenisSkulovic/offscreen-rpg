@@ -119,7 +119,7 @@
 
 **Stop:** current public owner tables or selection semantics materially differ, private content would be necessary, or current ACL fails the read. Report exact evidence; do not broaden runtime grants or invent a profile reader. Release T03b shared-file work after T03a DTO/manifest changes are integrated by parent; other owners may proceed independently.
 
-### T03b | Committed publication change metadata | BUILT `a4fd025a0`; native-qualified `618fec59e`; browser proof with W6-11
+### T03b | Committed publication change metadata | BUILT `a4fd025a0`; native-qualified `618fec59e`; nonfinal checkpoint on main; M01/M02 and browser proof remain
 
 **Depth:** PATCH with native SQL proof. Independently author pure delta/read and tests before the shared DTO/manifest handoff if useful; do not edit the same files concurrently. One bounded Cursor child; parent integrates API and UI with this card. No dependency on working/served revision identity or body withdrawal. This is a new bounded metadata list under the existing development-only module, not a player route, a new shell, a proposal/diff reader, or a revision-body release.
 

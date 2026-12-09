@@ -25,8 +25,9 @@ export function ContextView({
               : `${context.chosenOptionOrdinal} (zero-based)`}
           </p>
           <p>
-            Profile: {context.profile.name} · revision{' '}
-            {context.profile.revision} · {context.profile.revisionId}
+            Profile: {context.profile.name} · profile id{' '}
+            {context.profile.profileId} · revision {context.profile.revision} ·
+            revision id {context.profile.revisionId}
           </p>
           <div>
             <p>Configured skills</p>
@@ -52,7 +53,7 @@ export function ContextView({
             ) : (
               <ul>
                 {context.references.map((reference) => (
-                  <li key={reference.collectionId}>
+                  <li key={reference.alias}>
                     {reference.alias} · edition {reference.edition} ·{' '}
                     {reference.collectionId}
                   </li>

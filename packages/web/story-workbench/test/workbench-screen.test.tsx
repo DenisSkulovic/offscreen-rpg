@@ -156,6 +156,9 @@ describe('WorkbenchScreen', () => {
     expect(
       screen.getByText(/Chosen option 0 \(zero-based\)/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(manifest.context.profile.profileId)),
+    ).toBeInTheDocument();
     expect(screen.getByText(/tone-guide v2/)).toBeInTheDocument();
     expect(screen.getByText(/world · edition 0/)).toBeInTheDocument();
     expect(screen.getByText(/Only the first 1 skills/)).toBeInTheDocument();
