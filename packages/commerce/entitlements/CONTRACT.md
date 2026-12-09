@@ -19,10 +19,7 @@ The superseded composite-allocation contract records the rationale for retired U
 
 Entitlements answers whether a beneficiary's account is permitted to use a capability, and interprets restrictive policy into a narrowed, attributable permission. That policy comes from the platform, the account, the account's grant and, when applicable, the story being acted on.
 
-Consumers:
-
-- Story Play's launch admission, through the sponsored-allowance check, as one part of the current server-authorized sponsored gameplay;
-- the future trusted composer of independently persisted account-grant eligibility, if production entitlement integration is selected. No composer evaluates it today.
+Consumer: the future trusted composer of independently persisted account-grant eligibility, if production entitlement integration is selected. No composer evaluates it today.
 
 ## Required behavior
 
@@ -96,12 +93,7 @@ The evaluation behaves as follows:
 
 This path does not evaluate the account-grant eligibility described above.
 
-The Entitlements part of it is the **sponsored-allowance check**: the account's current Usage policy must hold exactly one account rule that is the unselected lifetime `sponsored-lifetime` allowance.
-
-- No such rule refuses with `sponsored_rule_missing`; more than one refuses with `sponsored_rule_ambiguous`.
-- A funding mode other than `sponsored` refuses with `funding_mode_not_sponsored`.
-- The check confirms only that a Usage-held allowance with the expected shape exists. It is not an independently persisted capability entitlement.
-- The allowance's amount, headroom and consumption belong to Usage.
+The sponsored-allowance shape check is Usage's, and so are its exact rule shape and refusals ([Usage requirements](../usage/REQUIREMENTS.md#required-behavior)). It confirms that a Usage-held allowance exists; it is not an independently persisted capability entitlement.
 
 None of this authorizes production use. The production integration gates in [verification programmes](../../../docs/technical/platform/verification-programmes.md#authorization-and-eligibility-integration-obligations) still apply in full.
 
@@ -134,14 +126,14 @@ No persistence, issuance or operator route is commissioned.
 - No current admission path carries such a limit.
 - An admission that would depend on an inherited quantitative restriction with no proven enforcement refuses, and funded integration that needs it stays disabled. The restriction is never dropped or reinterpreted.
 
-**Legacy V1 interpretation (historical compatibility).** The `./policy`, `./resolution` and `./dispatch-authority` subpaths keep their existing meaning while any persisted record or deployed writer may depend on them:
+**Legacy V1 interpretation (historical compatibility; source retired).** ENT-SIMP-01 retired the `./policy`, `./resolution` and `./dispatch-authority` source under the [legacy retirement invariant](#invariants). No tracked executable, recovery or compatibility consumer remained. Their exact source and semantics stay as provenance at [`1484e630a`](https://github.com/DenisSkulovic/offscreen-rpg/tree/1484e630a10efed178a22ef61695b36976fb4e8d/packages/commerce/entitlements/src):
 
 - strict V1 entitlement, restriction and effective-policy shapes;
 - intersection into an effective policy, with provenance;
 - the Storyteller dispatch-route registry;
 - current-row parsing.
 
-Host-time availability and optional legacy restrictions in these modules are not current transactional authority. Their source may be retired under the [legacy retirement invariant](#invariants); their historical semantics stay bound through provenance.
+Their host-time availability and optional legacy restrictions were never current transactional authority.
 
 ## Invariants
 
@@ -194,7 +186,7 @@ Selected validation and interface limits (**policy**, changeable through this pa
 | Revisions                                                   | decimal, 1–18 digits, no leading zero              |
 | Times                                                       | ISO-8601 UTC with milliseconds                     |
 
-The legacy V1 shapes keep their own limits as their schemas define them. No performance objective is selected. Evaluation is in-memory over bounded input, and no consequential unknown is recorded.
+The retired legacy V1 shapes' limits are preserved in their provenance source. No performance objective is selected. Evaluation is in-memory over bounded input, and no consequential unknown is recorded.
 
 ## Not required
 

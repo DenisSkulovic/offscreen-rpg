@@ -20,6 +20,7 @@ export {
 } from './operations.js';
 export {
   checkCombinedAffordability,
+  checkSponsoredAllowance,
   discoverMonetaryPolicy,
   findUsageLane,
   lockActorAndPayer,
@@ -27,6 +28,7 @@ export {
   type LaneResult,
   type MonetaryPolicyResult,
   type PayerResult,
+  type SponsoredAllowanceResult,
 } from './admission.js';
 export type { RuleProposal, ScopeFacts } from '../operations.js';
 export {

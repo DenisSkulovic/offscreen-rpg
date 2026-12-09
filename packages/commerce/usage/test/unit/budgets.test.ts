@@ -11,9 +11,11 @@ import {
   ruleRemaining,
   scopeId,
   selectorMatches,
+  SPONSORED_RULE_KEY,
   type RuleProjectionFacts,
   type ScopeRules,
 } from '../../src/budgets.js';
+import { checkSponsoredAllowance } from '../../src/composition/admission.js';
 import { decideLane, type LaneFacts } from '../../src/db/queries.js';
 import { parseDecimal } from '../../src/money.js';
 import { dispositionOf, operationDisposition } from '../../src/operations.js';
@@ -267,6 +269,73 @@ test('a new revision keeps stable keys and semantics; only the cap may change', 
     ),
     undefined,
   );
+});
+
+const sponsored = (
+  limit = '5',
+  window: MoneyRule['window'] = { kind: 'lifetime' },
+  selector?: MoneyRule['selector'],
+): MoneyRule => rule(SPONSORED_RULE_KEY, limit, window, selector);
+const ADMITTED = { status: 'admitted' } as const;
+const MISSING = { status: 'denied', reason: 'sponsored_rule_missing' } as const;
+
+test('sponsored allowance: exactly one plain lifetime rule with the key admits', () => {
+  assert.equal(SPONSORED_RULE_KEY, 'sponsored-lifetime');
+  assert.deepEqual(
+    checkSponsoredAllowance([
+      rule('other', '9', { kind: 'rolling', durationSeconds: 60 }),
+      sponsored(),
+    ]),
+    ADMITTED,
+  );
+});
+
+test('sponsored allowance: another unfiltered lifetime rule is not the allowance', () => {
+  assert.deepEqual(checkSponsoredAllowance([]), MISSING);
+  assert.deepEqual(
+    checkSponsoredAllowance([rule('account-life', '9')]),
+    MISSING,
+  );
+  // That rule still satisfies the generic mandatory lifetime cap: the two predicates differ.
+  assert.equal(
+    mandatoryRuleGap('account', [rule('account-life', '9')]),
+    undefined,
+  );
+});
+
+test('sponsored allowance: the named rule with another window or any selector refuses', () => {
+  for (const accountRules of [
+    [sponsored('5', { kind: 'rolling', durationSeconds: 60 })],
+    [sponsored('5', { kind: 'local_day', zone: 'Europe/Vilnius' })],
+    [sponsored('5', { kind: 'lifetime' }, {})],
+    [sponsored('5', { kind: 'lifetime' }, { purpose: 'opening' })],
+  ]) {
+    assert.deepEqual(checkSponsoredAllowance(accountRules), MISSING);
+  }
+  // An empty selector is unfiltered for the mandatory cap, but not a plain allowance.
+  assert.equal(
+    mandatoryRuleGap('account', [sponsored('5', { kind: 'lifetime' }, {})]),
+    undefined,
+  );
+});
+
+test('sponsored allowance: duplicated matching rules are ambiguous at the pure boundary', () => {
+  assert.deepEqual(checkSponsoredAllowance([sponsored(), sponsored('7')]), {
+    status: 'denied',
+    reason: 'sponsored_rule_ambiguous',
+  });
+});
+
+test('a zero sponsored allowance has a valid shape but no headroom', () => {
+  assert.deepEqual(checkSponsoredAllowance([sponsored('0')]), ADMITTED);
+  const facts: RuleProjectionFacts = {
+    scope: { kind: 'account', key: ACCOUNT },
+    key: SPONSORED_RULE_KEY,
+    limitMicrousd: 0n,
+    settledInWindow: 0n,
+    held: 0n,
+  };
+  assert.equal(firstFailingRule([facts], 1n)?.key, SPONSORED_RULE_KEY);
 });
 
 const lane = (overrides: Partial<LaneFacts> = {}): LaneFacts => ({
