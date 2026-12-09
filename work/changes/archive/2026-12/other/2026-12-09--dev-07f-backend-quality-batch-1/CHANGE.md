@@ -1,6 +1,6 @@
 # DEV-07F / DEV-07E backend quality batch 1
 
-**Status:** Done at source scope. Built on `change/eng-quality-continuation` (`5c498bf87`, based on main `aa8ce1c12`); independent diff review ACCEPT at `5c498bf87` with closure obligations only (complete lint JSON, size record, locked join). Squash join SHA recorded in the registers. **Scope:** the existing nineteen backend production scopes (409 files). `lint:typed` command, scope globs and CI workflow are unchanged.
+**Status:** Done at source scope. Built on `change/eng-quality-continuation` (`5c498bf87`, based on main `aa8ce1c12`); independent diff review ACCEPT at `5c498bf87` with closure obligations only (complete lint JSON, size record, locked join). Squash-joined to main as `597dea8d3`. **Scope:** the existing nineteen backend production scopes (409 files). `lint:typed` command, scope globs and CI workflow are unchanged.
 
 ## What changed
 
