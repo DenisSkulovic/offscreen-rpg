@@ -1,6 +1,6 @@
 # DEV-07C-4 batch 6 | ESLint mandatory braces (Story Play test)
 
-Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `b740b282e84567526b8f1f1e9485b899db397776` independently accepted by ChatGPT on 2026-12-09. Change-branch receipt `9f64d9e70538e94eaddb6c5e354b29755cc1128b`. Joined `main` at `JOIN_SHA_PLACEHOLDER`. Base `main` after batch 5 join (`6c4c2b3d9`). Build joined at `b1b13240ffcfc06e41f52093861c192a309ebf4e`. Cherry-pick join onto current `main` (preserved concurrent source such as agent-observability); scoped `story-play/test` tree matches candidate.
+Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `b740b282e84567526b8f1f1e9485b899db397776` independently accepted by ChatGPT on 2026-12-09. Change-branch receipt `9f64d9e70538e94eaddb6c5e354b29755cc1128b`. Joined `main` at `2c651c1f66647386f82355c507ec051d2505e200`. Base `main` after batch 5 join (`6c4c2b3d9`). Build joined at `b1b13240ffcfc06e41f52093861c192a309ebf4e`. Cherry-pick join onto current `main` (preserved concurrent source such as agent-observability); scoped `story-play/test` tree matches candidate.
 
 ## Outcome
 
