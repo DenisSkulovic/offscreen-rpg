@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // W6-11 T01. No `webServer` block: the global setup owns the whole stack so fault cases can restart it.
 // `baseURL` is only known after the setup picked a free port, so `e2e/fixtures/test.ts` supplies it.
+const workbench = process.env['OFFSCREEN_E2E_PROFILE'] === 'workbench';
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
@@ -9,7 +11,10 @@ export default defineConfig({
   globalTeardown: './e2e/global-teardown.ts',
   fullyParallel: true,
   // Each worker holds one `game_runtime` connection for fixtures; the bootstrap role is limited to 8.
-  workers: 4,
+  // The workbench cases share two inspectors and compare model-call counts, so they run one at a time.
+  workers: workbench ? 1 : 4,
+  // `next dev` compiles each route on its first request.
+  ...(workbench && { timeout: 120_000, expect: { timeout: 20_000 } }),
   retries: 0,
   forbidOnly: true,
   reporter: [['list']],
