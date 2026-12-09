@@ -6,7 +6,7 @@ import {
 } from '@offscreen/document-collections/db';
 import { story } from '@offscreen/stories/db';
 import { z } from 'zod';
-import type { Db, Tx } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
 import {
   storyPublication,
   storyPublicationDocument,

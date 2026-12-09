@@ -30,6 +30,8 @@ import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   addMember,
   bounded,
+  newProfile,
+  newSource,
   seedStory,
   waitForBlocked,
   withMigrator,
@@ -401,6 +403,143 @@ test('the manifest pins the admission configuration, not a later one, and leaks 
   );
   // A foreign or undesignated developer still gets no context.
   assert.deepEqual(await read(devB, target.storyId), { kind: 'not-found' });
+});
+
+test('the manifest lists the pinned skills in id order and the pinned reference editions on real rows', async () => {
+  const owner = devA;
+  const pin = await newProfile(fx.runtime, owner.userId);
+  const sources = [
+    await newSource(fx.runtime, owner.userId),
+    await newSource(fx.runtime, owner.userId),
+  ];
+  const suffix = randomUUID().slice(0, 8);
+  await withMigrator(fx, async (c) => {
+    await c.query(
+      `insert into skill_version (id, name, version, digest, tree)
+       select gen_random_uuid(), 'skill-' || n || '-' || $1, 1,
+              encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '{}'::jsonb
+         from generate_series(1, 3) n`,
+      [suffix],
+    );
+    await c.query(
+      `insert into storyteller_profile_revision_skill (profile_revision_id, skill_version_id)
+       select $1, id from skill_version where name like '%-' || $2`,
+      [pin.revisionId, suffix],
+    );
+  });
+  const seeded = await seedStory(fx, {
+    owner,
+    pin,
+    references: sources,
+  });
+  await designate(seeded.storyId, owner);
+  // A later revision that pins nothing must not replace the admitted one.
+  await withMigrator(fx, (c) =>
+    c.query(
+      `insert into story_configuration
+         (story_id, revision, profile_id, profile_revision_id, direction,
+          creative_settings, settings_schema_version)
+       select story_id, 2, profile_id, profile_revision_id, '"later"',
+              creative_settings, settings_schema_version
+         from story_configuration where story_id = $1 and revision = 1`,
+      [seeded.storyId],
+    ),
+  );
+  const manifest = await read(owner, seeded.storyId);
+  assert.equal(manifest.kind, 'ok');
+  if (manifest.kind !== 'ok') {
+    return;
+  }
+  const { context } = manifest.workbench;
+  assert.equal(context.state, 'available');
+  if (context.state !== 'available') {
+    return;
+  }
+  const skillTruth = await observer.query(
+    `select s.id, s.name, s.version from storyteller_profile_revision_skill l
+       join skill_version s on s.id = l.skill_version_id
+      where l.profile_revision_id = $1 order by s.id`,
+    [pin.revisionId],
+  );
+  assert.equal(skillTruth.rows.length, 3);
+  assert.deepEqual(
+    context.skills,
+    skillTruth.rows.map((r) => ({
+      skillVersionId: r.id,
+      name: r.name,
+      version: r.version,
+    })),
+  );
+  assert.equal(context.skillsTruncated, false);
+  const refTruth = await observer.query(
+    `select alias, collection_id, edition from story_configuration_reference
+      where story_id = $1 and configuration_revision = 1 order by alias`,
+    [seeded.storyId],
+  );
+  assert.equal(refTruth.rows.length, 2);
+  assert.deepEqual(
+    context.references,
+    refTruth.rows.map((r) => ({
+      alias: r.alias,
+      collectionId: r.collection_id,
+      edition: r.edition,
+    })),
+  );
+  assert.equal(context.configurationRevision, 1);
+});
+
+test('more than 100 pinned skills show the first 100 and say so', async () => {
+  const pin = await newProfile(fx.runtime, devA.userId);
+  const suffix = randomUUID().slice(0, 8);
+  await withMigrator(fx, async (c) => {
+    await c.query(
+      `insert into skill_version (id, name, version, digest, tree)
+       select gen_random_uuid(), 'many-' || n || '-' || $1, 1,
+              encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '{}'::jsonb
+         from generate_series(1, 101) n`,
+      [suffix],
+    );
+    await c.query(
+      `insert into storyteller_profile_revision_skill (profile_revision_id, skill_version_id)
+       select $1, id from skill_version where name like '%-' || $2`,
+      [pin.revisionId, suffix],
+    );
+  });
+  const seeded = await seedStory(fx, { owner: devA, pin });
+  await designate(seeded.storyId);
+  const manifest = await read(devA, seeded.storyId);
+  assert.equal(manifest.kind, 'ok');
+  if (
+    manifest.kind === 'ok' &&
+    manifest.workbench.context.state === 'available'
+  ) {
+    assert.equal(manifest.workbench.context.skills.length, 100);
+    assert.equal(manifest.workbench.context.skillsTruncated, true);
+  } else {
+    assert.fail('context unavailable');
+  }
+});
+
+test('a pinned profile revision that is missing is corrupt coverage, not an empty context', async () => {
+  const target = await story();
+  // Fixture-only corruption as a superuser, with foreign keys switched off for this session.
+  await withSuperuser(fx, async (admin) => {
+    await admin.query("set session_replication_role = 'replica'");
+    const gone = await admin.query(
+      `delete from storyteller_profile_revision
+        where id = (select profile_revision_id from story_configuration where story_id = $1)`,
+      [target.storyId],
+    );
+    assert.equal(gone.rowCount, 1);
+  });
+  const manifest = await read(devA, target.storyId);
+  assert.equal(manifest.kind, 'ok');
+  if (manifest.kind === 'ok') {
+    assert.deepEqual(manifest.workbench.context, {
+      state: 'unavailable',
+      coverage: 'corrupt',
+    });
+  }
 });
 
 /** Runs `body` while the runtime role cannot insert audit rows. */
