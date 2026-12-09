@@ -1,6 +1,6 @@
 # DEV-07F backend quality batch 2: optional guards and array types
 
-**Status:** Done at source scope. Built on `change/dev-07f-batch-2-control-flow` (source `c5a3c7b73`, from main `c26197511`); independent review ACCEPT at `0c2b9e619` with no corrections; squash-joined to main as the SHA in the registers. The main tree's executable source is identical to the accepted source, so the accepted fresh-tree build, lint JSON and tests were reused. Compact direct Change; scope is the nineteen backend production scopes (409 files), `lint:typed`, scope globs and CI unchanged.
+**Status:** Done at source scope. Built on `change/dev-07f-batch-2-control-flow` (source `c5a3c7b73`, from main `c26197511`); independent review ACCEPT at `0c2b9e619` with no corrections; squash-joined to main as `bb505e4be`. The main tree's executable source is identical to the accepted source, so the accepted fresh-tree build, lint JSON and tests were reused. Compact direct Change; scope is the nineteen backend production scopes (409 files), `lint:typed`, scope globs and CI unchanged.
 
 ## What changed
 
