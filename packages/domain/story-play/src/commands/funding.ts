@@ -25,7 +25,9 @@ async function attemptDeadline(tx: Tx): Promise<string> {
     sql`select floor(extract(epoch from now() + make_interval(hours => ${ATTEMPT_DEADLINE_HOURS}::int)) * 1000)::bigint::text as "deadlineMs"`,
   );
   const [row] = rows;
-  if (!row) throw new Error('the database clock returned no row');
+  if (!row) {
+    throw new Error('the database clock returned no row');
+  }
   return new Date(Number(row.deadlineMs)).toISOString();
 }
 
@@ -50,14 +52,17 @@ export async function openAttemptOperation(
 ): Promise<string> {
   const { accountId, storyId } = input;
   const lane = await findUsageLane(tx, deps.policy[input.purpose]);
-  if (lane.status === 'denied') return refuse(lane.reason);
+  if (lane.status === 'denied') {
+    return refuse(lane.reason);
+  }
   const sponsoredLane = deps.liveAuthority?.authorization.sponsorship.laneId;
   if (sponsoredLane !== undefined && lane.laneId !== sponsoredLane) {
     return refuse('live_sponsorship_mismatch');
   }
   const money = await discoverMonetaryPolicy(tx, fin, { accountId, storyId });
-  if (money.status === 'denied')
+  if (money.status === 'denied') {
     return refuse(fundingRefusalCode(money.reason));
+  }
   const { scopeRevisions } = money;
   const proposals: RuleProposal[] = input.affordable.map((purpose) => {
     const { routeId, providerId, modelId, capMicrousd } = deps.policy[purpose];
@@ -76,8 +81,9 @@ export async function openAttemptOperation(
     { accountId, storyId, scopeRevisions },
     proposals,
   );
-  if (affordability.status === 'denied')
+  if (affordability.status === 'denied') {
     return refuse(fundingRefusalCode(affordability.reason));
+  }
   const opened = await openOperation(
     tx,
     fin,
@@ -96,10 +102,12 @@ export async function openAttemptOperation(
       liveAuthority: deps.liveAuthority,
     }),
   );
-  if (opened.status === 'denied')
+  if (opened.status === 'denied') {
     return refuse(fundingRefusalCode(opened.reason));
+  }
   // The attempt id is new, so no operation can already exist for it.
-  if (opened.status !== 'opened')
+  if (opened.status !== 'opened') {
     throw new Error(`unexpected operation outcome: ${opened.status}`);
+  }
   return opened.operationId;
 }

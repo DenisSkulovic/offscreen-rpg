@@ -162,21 +162,32 @@ export function storyPlayTrustedContext(
 ): TrustedContext {
   return {
     async checkCurrentAdmission(tx, admission) {
-      if (!deps.funding) return refused('authority_unavailable');
+      if (!deps.funding) {
+        return refused('authority_unavailable');
+      }
       const purpose = WRITER_PURPOSES.find((p) => p === admission.purpose);
-      if (!purpose) return refused('purpose_unknown');
+      if (!purpose) {
+        return refused('purpose_unknown');
+      }
       const { actorId, storyId } = admission;
-      if (storyId === null) return refused('participant_revoked');
+      if (storyId === null) {
+        return refused('participant_revoked');
+      }
 
       // Lock order: actor and payer anchor first, then the story's authority.
       const payer = await lockActorAndPayer(tx, fin, actorId);
-      if (payer.status === 'denied') return refused(payer.reason);
+      if (payer.status === 'denied') {
+        return refused(payer.reason);
+      }
       const { accountId } = payer;
-      if (admission.accountId !== accountId) return refused('payer_changed');
+      if (admission.accountId !== accountId) {
+        return refused('payer_changed');
+      }
 
       // The beneficiary of a Story Play expense is the actor.
-      if (admission.beneficiaryUserId !== actorId)
+      if (admission.beneficiaryUserId !== actorId) {
         return refused('beneficiary_mismatch');
+      }
 
       let memberId: string;
       try {
@@ -186,23 +197,30 @@ export function storyPlayTrustedContext(
           capability: CAPABILITY,
         }));
       } catch (error) {
-        if (error instanceof AuthorityDenied)
+        if (error instanceof AuthorityDenied) {
           return refused('participant_revoked');
+        }
         throw error;
       }
       const money = await discoverMonetaryPolicy(tx, fin, {
         accountId,
         storyId,
       });
-      if (money.status === 'denied') return refused(money.reason);
+      if (money.status === 'denied') {
+        return refused(money.reason);
+      }
 
       const funding = await deps.funding(tx, { accountId, actorId, storyId });
-      if (!funding) return refused('authority_unavailable');
+      if (!funding) {
+        return refused('authority_unavailable');
+      }
       const sponsored = admitSponsoredFunding({
         effective: { fundingMode: funding.fundingMode },
         accountRules: money.accountRules,
       });
-      if (sponsored.status === 'denied') return refused(sponsored.reason);
+      if (sponsored.status === 'denied') {
+        return refused(sponsored.reason);
+      }
 
       const { routeId, routeVersion, providerId, modelId, priceDigest } =
         deps.policy[purpose];
@@ -212,17 +230,20 @@ export function storyPlayTrustedContext(
         admission.routeVersion !== routeVersion ||
         admission.providerId !== providerId ||
         admission.modelId !== modelId
-      )
+      ) {
         return refused('route_changed');
-      if (admission.priceDigest !== priceDigest)
+      }
+      if (admission.priceDigest !== priceDigest) {
         return refused('price_changed');
+      }
 
       const scopeRevisions = money.scopeRevisions.map((r) => ({ ...r }));
       if (
         canonicalIntentJson(admission.scopeRevisions) !==
         canonicalIntentJson(scopeRevisions)
-      )
+      ) {
         return refused('scope_revision_stale');
+      }
 
       const transport = deps.liveAuthority === undefined ? 'scripted' : 'live';
       const sponsorship = deps.liveAuthority?.authorization.sponsorship;

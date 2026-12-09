@@ -58,7 +58,9 @@ export function workingFilesystem(
 
   const recordRefusal = async (error: Refusal): Promise<void> => {
     invocation.observe({ kind: 'known-no-effect', reason: error.name });
-    if (error instanceof EffectHeldError) return;
+    if (error instanceof EffectHeldError) {
+      return;
+    }
     await recordRefusedMutation(
       { db, storyId, fence },
       invocation,

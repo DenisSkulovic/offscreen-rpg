@@ -78,12 +78,22 @@ export async function bindAttempt(
         where a.id = ${input.attemptId}
         for no key update of a`);
       const attempt = rows[0];
-      if (attempt === undefined) return refused('attempt_missing');
-      if (attempt.executor_ref !== null && attempt.executor_ref !== executorRef)
+      if (attempt === undefined) {
+        return refused('attempt_missing');
+      }
+      if (
+        attempt.executor_ref !== null &&
+        attempt.executor_ref !== executorRef
+      ) {
         return refused('run_conflict');
-      if (attempt.status !== 'running') return refused('attempt_not_running');
+      }
+      if (attempt.status !== 'running') {
+        return refused('attempt_not_running');
+      }
       // No mission is handed out after an erasure; the caller abandons the attempt.
-      if (attempt.erasure_pending) return refused('content-erased');
+      if (attempt.erasure_pending) {
+        return refused('content-erased');
+      }
 
       const purpose = WRITER_PURPOSES.find((p) => p === attempt.purpose);
       if (
@@ -99,11 +109,14 @@ export async function bindAttempt(
               attempt.configuration_revision,
             ),
           )
-      )
+      ) {
         return refused('manifest_mismatch');
+      }
 
       const operationId = attempt.usage_operation_id;
-      if (operationId === null) return refused('operation_missing');
+      if (operationId === null) {
+        return refused('operation_missing');
+      }
       const [operation] = await tx
         .select({
           actorId: usageOperation.actorId,
@@ -111,10 +124,14 @@ export async function bindAttempt(
         })
         .from(usageOperation)
         .where(eq(usageOperation.id, operationId));
-      if (!operation) return refused('operation_missing');
+      if (!operation) {
+        return refused('operation_missing');
+      }
 
       const bound = await bind(tx, fin, operationId, input.run);
-      if (bound.status === 'denied') return refused(bound.reason);
+      if (bound.status === 'denied') {
+        return refused(bound.reason);
+      }
       const deadline = new Date(operation.expiresAt).toISOString();
       await tx.execute(sql`
         update story_play_attempt

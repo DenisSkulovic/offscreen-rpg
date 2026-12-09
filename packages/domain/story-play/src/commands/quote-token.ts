@@ -93,8 +93,9 @@ function keysOf(ring: QuoteKeyRing): readonly QuoteKey[] {
       (k) => !kid.safeParse(k.kid).success || k.key.length < MIN_KEY_BYTES,
     ) ||
     new Set(keys.map((k) => k.kid)).size !== keys.length
-  )
+  ) {
     throw new Error('invalid quote key ring');
+  }
   return keys;
 }
 
@@ -115,7 +116,9 @@ export function signQuote(ring: QuoteKeyRing, payload: QuotePayload): string {
   ).toString('base64url');
   const signed = `${body}.${ring.current.kid}`;
   const token = `${signed}.${macOf(ring.current.key, signed).toString('base64url')}`;
-  if (token.length > MAX_TOKEN_CHARS) throw new Error('quote token too large');
+  if (token.length > MAX_TOKEN_CHARS) {
+    throw new Error('quote token too large');
+  }
   return token;
 }
 
@@ -125,17 +128,24 @@ export function verifyQuote(
   expected: Pick<QuotePayload, 'actorId' | 'commandKey' | 'purpose'>,
 ): QuoteVerification {
   const keys = keysOf(ring);
-  if (token.length > MAX_TOKEN_CHARS) return REFUSED;
+  if (token.length > MAX_TOKEN_CHARS) {
+    return REFUSED;
+  }
   const parts = token.split('.');
-  if (parts.length !== 3) return REFUSED;
+  if (parts.length !== 3) {
+    return REFUSED;
+  }
   const [body, keyId, mac] = parts as [string, string, string];
   const entry = keys.find((k) => k.kid === keyId);
   const given = decodeBase64url(mac);
   const bytes = decodeBase64url(body);
-  if (!entry || !given || !bytes) return REFUSED;
-  const computed = macOf(entry.key, `${body}.${keyId}`);
-  if (given.length !== computed.length || !timingSafeEqual(given, computed))
+  if (!entry || !given || !bytes) {
     return REFUSED;
+  }
+  const computed = macOf(entry.key, `${body}.${keyId}`);
+  if (given.length !== computed.length || !timingSafeEqual(given, computed)) {
+    return REFUSED;
+  }
 
   const text = bytes.toString('latin1');
   let value: unknown;
@@ -145,8 +155,9 @@ export function verifyQuote(
     return REFUSED;
   }
   const parsed = quotePayloadSchema.safeParse(value);
-  if (!parsed.success || canonicalIntentJson(parsed.data) !== text)
+  if (!parsed.success || canonicalIntentJson(parsed.data) !== text) {
     return REFUSED;
+  }
   const payload = parsed.data;
   return payload.actorId === expected.actorId &&
     payload.commandKey === expected.commandKey &&

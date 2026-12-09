@@ -53,6 +53,6 @@ No new standard-rule error counts (per `ruleId`) within the scoped paths; fatals
 | `@offscreen/storyteller` unit tests | **33/33** PASS |
 | `pnpm lint:web` | PASS |
 
-NOT RUN: full root `pnpm lint` clean baseline; Story Play batch.
+NOT RUN: full root `pnpm lint` clean baseline; Story Play `test/` batch.
 
 **Joined-tree proof (main at `62764a46e`):** root `eslint . -f json` **84** errors, **5** warnings, **0** fatal; `pnpm lint:web` PASS.

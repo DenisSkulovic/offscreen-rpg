@@ -67,8 +67,12 @@ export async function eraseContent(
     }>(sql`
       select base_digest, erased_at is not null as erased from story_play_content
       where story_id = ${storyId} and digest = ${digest}`);
-    if (edge[0] === undefined) return { kind: 'absent' } as const;
-    if (edge[0].erased) return { kind: 'already-erased' } as const;
+    if (edge[0] === undefined) {
+      return { kind: 'absent' } as const;
+    }
+    if (edge[0].erased) {
+      return { kind: 'already-erased' } as const;
+    }
     // Ancestor first: the base, then the target, then the dependents.
     const parentRow =
       edge[0].base_digest === null
@@ -79,8 +83,12 @@ export async function eraseContent(
     const targetRow = (await lockRows(tx, storyId, [digest], 'update')).get(
       digest,
     );
-    if (targetRow === undefined) return { kind: 'absent' } as const;
-    if (targetRow.erased) return { kind: 'already-erased' } as const;
+    if (targetRow === undefined) {
+      return { kind: 'absent' } as const;
+    }
+    if (targetRow.erased) {
+      return { kind: 'already-erased' } as const;
+    }
     const dependents = await lockRows(
       tx,
       storyId,
@@ -104,7 +112,9 @@ export async function eraseContent(
     for (const dep of [...dependents.values()].sort((a, b) =>
       byDigest(a.digest, b.digest),
     )) {
-      if (dep.erased) continue;
+      if (dep.erased) {
+        continue;
+      }
       const text = dependentTexts.get(dep.digest)!;
       const textBytes = Buffer.byteLength(text, 'utf8');
       let frame: Frame | undefined;
@@ -155,10 +165,11 @@ export async function eraseContent(
       update story_play_content
       set payload = null, base_digest = null, erased_at = now()
       where story_id = ${storyId} and digest = ${digest}`);
-    if (lockedAttempts.length > 0)
+    if (lockedAttempts.length > 0) {
       await tx.execute(sql`
         update story_play_attempt set erasure_pending_at = now()
         where id = any(${sql.param(lockedAttempts.map((r) => r.id))}::uuid[])`);
+    }
     return { kind: 'erased', reencoded } as const;
   });
 }

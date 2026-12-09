@@ -35,11 +35,12 @@ export async function grepAcrossMounts(
       mount === undefined
         ? undefined
         : grepRoot(trimmed.slice(mount.prefix.length));
-    if (mount === undefined || relative === undefined)
+    if (mount === undefined || relative === undefined) {
       return refuseRead(
         host,
         new LocalToolRefusal('recoverable', 'unknown-mount'),
       );
+    }
     selected = [mount];
     rest = relative;
   }
@@ -67,7 +68,11 @@ export function editionGrepMount(options: {
     async scan(scan) {
       await scan.budget();
       await scan.track(() => options.authorize(scan.tx));
-      for (const r of await editionCandidates(scan, options.edition, new Set()))
+      for (const r of await editionCandidates(
+        scan,
+        options.edition,
+        new Set(),
+      )) {
         scan.add({
           path: r.documentPath,
           source: {
@@ -77,6 +82,7 @@ export function editionGrepMount(options: {
           },
           matches: r.matches as LineMatch[],
         });
+      }
     },
   };
 }

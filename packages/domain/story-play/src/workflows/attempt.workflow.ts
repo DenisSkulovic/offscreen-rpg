@@ -74,7 +74,9 @@ export async function attemptWorkflow({
     request: Parameters<TurnPorts['generateStep']>[0],
   ): Promise<StepObservation> => {
     for (let attempt = 1; attempt <= WRITER_EXECUTION.maxStepTries; attempt++) {
-      if (cancelled) return { kind: 'cancelled', code: 'workflow-cancelled' };
+      if (cancelled) {
+        return { kind: 'cancelled', code: 'workflow-cancelled' };
+      }
       try {
         return await generation.generateStep({
           ...ids,
@@ -89,16 +91,21 @@ export async function attemptWorkflow({
           const released = await settle(() =>
             control.releaseStep({ ...step, try: found.try }),
           );
-          if (released.kind === 'released') continue;
+          if (released.kind === 'released') {
+            continue;
+          }
           return { kind: 'unknown', code: 'generation-unresolved' };
         }
-        if (found.kind === 'unknown')
+        if (found.kind === 'unknown') {
           return { kind: 'unknown', code: 'generation-unresolved' };
-        if (found.kind === 'content-erased')
+        }
+        if (found.kind === 'content-erased') {
           return { kind: 'failed', code: 'content-erased' };
+        }
         if (found.kind === 'terminal') {
-          if (found.result !== undefined)
+          if (found.result !== undefined) {
             return JSON.parse(found.result) as StepObservation;
+          }
           const kind =
             found.status === 'refused' || found.status === 'cancelled'
               ? found.status
@@ -133,8 +140,11 @@ export async function attemptWorkflow({
         return { kind: 'refused', code: 'context-limit' };
       }
       const observed = await generate(request);
-      if (observed.kind === 'proposals') proposed.push(...observed.calls);
-      else if (observed.kind !== 'answer') failureCode = observed.code;
+      if (observed.kind === 'proposals') {
+        proposed.push(...observed.calls);
+      } else if (observed.kind !== 'answer') {
+        failureCode = observed.code;
+      }
       return observed;
     },
     async invokeTool(call) {
@@ -191,7 +201,9 @@ export async function attemptWorkflow({
     });
   });
   // The stored status decides, so a seal whose acknowledgement was lost still publishes.
-  if (closed.kind !== 'sealed') return;
+  if (closed.kind !== 'sealed') {
+    return;
+  }
   const published = await settle(() => control.publish({ attemptId }));
   if (
     published.kind === 'published' &&

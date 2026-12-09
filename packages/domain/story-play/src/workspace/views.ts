@@ -26,12 +26,19 @@ const LONE_SURROGATE =
  */
 export function toWorkingPath(path: string): string | undefined {
   const trimmed = path.replace(/^\/+/, '').replace(/\/+$/, '');
-  if (trimmed === '' || trimmed === '.') return '';
-  if (Buffer.byteLength(trimmed, 'utf8') > 1024) return undefined;
-  if (LONE_SURROGATE.test(trimmed) || trimmed !== trimmed.normalize('NFC'))
+  if (trimmed === '' || trimmed === '.') {
+    return '';
+  }
+  if (Buffer.byteLength(trimmed, 'utf8') > 1024) {
     return undefined;
+  }
+  if (LONE_SURROGATE.test(trimmed) || trimmed !== trimmed.normalize('NFC')) {
+    return undefined;
+  }
   // eslint-disable-next-line no-control-regex
-  if (/[\\\u0000-\u001f\u007f]/.test(trimmed)) return undefined;
+  if (/[\\\u0000-\u001f\u007f]/.test(trimmed)) {
+    return undefined;
+  }
   const segments = trimmed.split('/');
   return segments.some((s) => s === '' || s === '.' || s === '..')
     ? undefined
@@ -154,13 +161,18 @@ export function listDirectory(
   const prefix = directory === '' ? '' : `${directory}/`;
   const entries = new Map<string, Listing>();
   for (const doc of documents) {
-    if (!doc.path.startsWith(prefix)) continue;
+    if (!doc.path.startsWith(prefix)) {
+      continue;
+    }
     const [first, ...rest] = doc.path.slice(prefix.length).split('/');
-    if (first === undefined) continue;
-    if (rest.length === 0)
+    if (first === undefined) {
+      continue;
+    }
+    if (rest.length === 0) {
       entries.set(first, { name: first, type: 'file', size: doc.byteLength });
-    else if (!entries.has(first))
+    } else if (!entries.has(first)) {
       entries.set(first, { name: first, type: 'directory' });
+    }
   }
   return [...entries.values()];
 }

@@ -22,7 +22,9 @@ export async function recordNotInvoked(
     readonly effects: readonly NotInvokedEffect[];
   },
 ): Promise<void> {
-  if (input.effects.length === 0) return;
+  if (input.effects.length === 0) {
+    return;
+  }
   await db.transaction(async (tx) => {
     const { rows } = await tx.execute<{
       status: string;
@@ -35,9 +37,10 @@ export async function recordNotInvoked(
       attempt === undefined ||
       attempt.executor_ref !== input.executorRef ||
       (attempt.status !== 'running' && attempt.status !== 'sealed')
-    )
+    ) {
       throw new AuthorityDenied();
-    for (const effect of input.effects)
+    }
+    for (const effect of input.effects) {
       await tx.execute(sql`
         insert into story_play_tool_effect
           (attempt_id, effect_key, ordinal, tool_name, tool_version, input_digest,
@@ -47,5 +50,6 @@ export async function recordNotInvoked(
                ${effect.effectiveInputDigest}, 'not_invoked'
         from story_play_tool_effect where attempt_id = ${input.attemptId}
         on conflict (attempt_id, effect_key) do nothing`);
+    }
   });
 }

@@ -107,7 +107,9 @@ async function retryPlan(
       ),
     );
   const phase = WRITER_PURPOSES.find((p) => p === target?.purpose);
-  if (!target || !phase) return refuse('retry_not_eligible');
+  if (!target || !phase) {
+    return refuse('retry_not_eligible');
+  }
   const { admissionId, usageOperationId } = target;
   return {
     phase,
@@ -117,11 +119,13 @@ async function retryPlan(
         predecessor?.id !== expectedAttemptId ||
         !isRetryablePredecessor(predecessor.status) ||
         usageOperationId === null
-      )
+      ) {
         return refuse('retry_not_eligible');
+      }
       const scope = { actorId: actor.userId, accountId, purpose: phase };
-      if (!(await retryCleared(tx, fin, usageOperationId, scope)))
+      if (!(await retryCleared(tx, fin, usageOperationId, scope))) {
         return refuse('retry_not_eligible');
+      }
 
       const attemptId = randomUUID();
       const opened = await openAttemptOperation(tx, fin, deps, {
@@ -151,7 +155,9 @@ export async function admitRetry(
   request: unknown,
 ): Promise<CommandResult> {
   const parsed = retryInputSchema.safeParse(request);
-  if (!parsed.success) return { status: 'refused', code: 'invalid_input' };
+  if (!parsed.success) {
+    return { status: 'refused', code: 'invalid_input' };
+  }
   if (isLiveAuthority(deps)) {
     return { status: 'refused', code: 'retry_not_eligible' };
   }
