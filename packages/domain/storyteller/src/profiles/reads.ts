@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import type { Db, Executor, Tx } from '@offscreen/db';
 import {
   storytellerProfile,
@@ -126,29 +127,82 @@ export function getProfile(
   });
 }
 
-/** Full history for named collaborators only; a public reader gets no history. */
-export function listProfileHistory(
+export interface RevisionHistoryPage {
+  status: 'ok';
+  /** Newest first. */
+  items: RevisionView[];
+  /** Opaque; continues below the last returned revision. Undefined on the last page. */
+  nextCursor?: string;
+}
+
+const historyLimitSchema = z.number().int().min(1).max(PROFILE_LIMITS.listMax);
+
+const encodeHistoryCursor = (revision: number) =>
+  Buffer.from(String(revision), 'utf8').toString('base64url');
+
+function decodeHistoryCursor(cursor: string): number | undefined {
+  const text = Buffer.from(cursor, 'base64url').toString('utf8');
+  const revision = Number(text);
+  return /^[1-9][0-9]{0,9}$/.test(text) && revision <= 2_147_483_647
+    ? revision
+    : undefined;
+}
+
+/**
+ * Complete history for named collaborators, newest first, in pages keyed by
+ * the immutable revision number. Each page authorizes again; a public reader
+ * gets no history. A revision appended between pages is not in later pages.
+ */
+export async function listProfileHistory(
   db: Db,
   actorId: string,
   profileId: string,
-  limit: number = PROFILE_LIMITS.listMax,
-): Promise<ReadResult<RevisionView[]>> {
-  return db.transaction(async (tx): Promise<ReadResult<RevisionView[]>> => {
-    const found = await authorize(tx, actorId, profileId);
-    if (!found || !canReadHistory(found.access)) {
-      return notAvailable;
-    }
-    const rows = await tx
-      .select()
-      .from(storytellerProfileRevision)
-      .where(eq(storytellerProfileRevision.profileId, profileId))
-      .orderBy(sql`${storytellerProfileRevision.revision} desc`)
-      .limit(Math.min(Math.max(limit, 1), PROFILE_LIMITS.listMax));
-    return {
-      status: 'ok',
-      value: await Promise.all(rows.map((row) => viewOf(tx, row))),
-    };
-  });
+  options: { limit?: number; cursor?: string } = {},
+): Promise<
+  | RevisionHistoryPage
+  | { status: 'not-available' }
+  | { status: 'invalid-cursor' }
+> {
+  const limit = historyLimitSchema.parse(
+    options.limit ?? PROFILE_LIMITS.listMax,
+  );
+  const below =
+    options.cursor === undefined
+      ? undefined
+      : decodeHistoryCursor(options.cursor);
+  if (options.cursor !== undefined && below === undefined) {
+    return { status: 'invalid-cursor' };
+  }
+  return db.transaction(
+    async (tx): Promise<RevisionHistoryPage | { status: 'not-available' }> => {
+      const found = await authorize(tx, actorId, profileId);
+      if (!found || !canReadHistory(found.access)) {
+        return notAvailable;
+      }
+      const rows = await tx
+        .select()
+        .from(storytellerProfileRevision)
+        .where(
+          and(
+            eq(storytellerProfileRevision.profileId, profileId),
+            below === undefined
+              ? undefined
+              : lt(storytellerProfileRevision.revision, below),
+          ),
+        )
+        .orderBy(desc(storytellerProfileRevision.revision))
+        .limit(limit + 1);
+      const page = rows.slice(0, limit);
+      const last = page.at(-1);
+      return {
+        status: 'ok',
+        items: await Promise.all(page.map((row) => viewOf(tx, row))),
+        ...(rows.length > limit && last
+          ? { nextCursor: encodeHistoryCursor(last.revision) }
+          : {}),
+      };
+    },
+  );
 }
 
 /** Exact `(profile, revision)`; a public reader may read only the current head. */

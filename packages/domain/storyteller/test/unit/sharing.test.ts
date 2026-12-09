@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  canChangeVisibility,
   canEdit,
   canManage,
   canReadHistory,
@@ -49,4 +50,19 @@ test('edit and manage rules', () => {
   assert.ok(!canManage(custom({ role: 'EDITOR' })));
   assert.ok(!canReadHistory(custom({ isPublic: true })));
   assert.ok(canReadHistory(custom({ role: 'READER' })));
+});
+
+test('visibility: only an owner of an active custom profile', () => {
+  assert.equal(canChangeVisibility(custom({ role: 'OWNER' })), true);
+  assert.equal(canChangeVisibility(custom({ role: 'EDITOR' })), false);
+  assert.equal(canChangeVisibility(custom({ role: 'READER' })), false);
+  assert.equal(canChangeVisibility(custom({ isPublic: true })), false);
+  assert.equal(
+    canChangeVisibility(custom({ role: 'OWNER', isArchived: true })),
+    false,
+  );
+  assert.equal(
+    canChangeVisibility({ ...custom({ role: 'OWNER' }), kind: 'builtin' }),
+    false,
+  );
 });
