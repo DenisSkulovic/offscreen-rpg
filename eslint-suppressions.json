@@ -440,7 +440,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/domain/stories/src/configuration/write-configuration.ts": {
@@ -1056,14 +1056,6 @@
   "packages/domain/storyteller/src/profiles/mutation.ts": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/domain/storyteller/src/profiles/reads.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "packages/domain/storyteller/src/skills/publish.ts": {

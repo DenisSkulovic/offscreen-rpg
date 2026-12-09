@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import {
+  applyBatch,
   createCollection,
   revokeGrant,
   setGrantRole,
@@ -358,6 +359,143 @@ test('4 adoption racing a source retire and revoke resolves cleanly without dead
     );
     assert.equal(refs.length, saved.kind === 'saved' ? 1 : 0);
   }
+});
+
+/** Polls until `n` lock requests in this database wait ungranted. */
+async function waitForWaiters(n: number): Promise<void> {
+  for (let k = 0; k < 200; k++) {
+    const waiting = await rows(
+      `select 1 from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`,
+    );
+    if (waiting.length >= n) {
+      return;
+    }
+    await sleep(25);
+  }
+  throw new Error(`expected ${n} waiting lock requests`);
+}
+
+/** Revision, pointer and reference count of one story. */
+const storyState = async (storyId: string) =>
+  (
+    await rows(
+      `select s.current_configuration_revision as pointer,
+              (select max(revision) from story_configuration where story_id = s.id) as revision,
+              (select count(*)::int from story_configuration_reference where story_id = s.id) as refs
+       from story s where s.id = $1`,
+      [storyId],
+    )
+  )[0];
+
+test('4 concurrent saves of one actor and key on two stories: one saved, one operation-conflict, the loser unchanged', async () => {
+  const pin = await newProfile('alice');
+  const one = await made(alice, input(pin));
+  const two = await made(alice, input(pin));
+  const src = await newSource(alice, 'Shared gate');
+  const sharedKey = key();
+  // Both saves adopt the same new source. Holding its root lock parks each one after its
+  // receipt lookup and before its receipt insert, so the two receipt inserts truly overlap.
+  const gate = new Client({ connectionString: fx.migratorUrl });
+  await gate.connect();
+  try {
+    await gate.query('begin');
+    await gate.query(
+      'select 1 from document_collection where id = $1 for update',
+      [src.collectionId],
+    );
+    const saves = Promise.all([
+      save(alice, one.storyId, 1, {
+        key: sharedKey,
+        direction: 'One',
+        references: [src],
+      }),
+      save(alice, two.storyId, 1, {
+        key: sharedKey,
+        direction: 'Two',
+        references: [src],
+      }),
+    ]);
+    await waitForWaiters(2);
+    await gate.query('commit');
+    const results = await bounded(saves);
+    assert.deepEqual(results.map((r) => r.kind).sort(), [
+      'operation-conflict',
+      'saved',
+    ]);
+    const loser = results[0].kind === 'saved' ? two : one;
+    assert.deepEqual(await storyState(loser.storyId), {
+      pointer: 1,
+      revision: 1,
+      refs: 0,
+    });
+    assert.equal(
+      (
+        await rows('select 1 from story_receipt where story_id = $1', [
+          loser.storyId,
+        ])
+      ).length,
+      1, // its creation receipt only
+    );
+  } finally {
+    await gate.end();
+  }
+});
+
+test("4 a save whose second source is unavailable rolls back the first source's pin and index writes", async () => {
+  const pin = await newProfile('alice');
+  const s = await made(alice, input(pin));
+  const [first, second] = [
+    await newSource(alice, 'Pinned first'),
+    await newSource(alice, 'Retired second'),
+  ].sort((a, b) => (a.collectionId < b.collectionId ? -1 : 1));
+  // Adoption admits references in collection-id order: `first` is pinned and indexed before
+  // `second` is refused.
+  const edit = await applyBatch(db, alice, {
+    collectionId: first!.collectionId,
+    operationId: randomUUID(),
+    changes: [
+      {
+        kind: 'create',
+        path: 'lore.md',
+        title: 'Lore',
+        mediaType: 'text/markdown',
+        body: 'The river remembers every name.',
+      },
+    ],
+  });
+  assert.equal(edit.kind, 'committed', JSON.stringify(edit));
+  const edition = edit.kind === 'committed' ? edit.edition : -1;
+  await retire(second!.collectionId);
+  // The edit indexed its text; drop it so the edition is not yet indexed and adoption would
+  // pin it `eager` and index it, as for an edition whose index was pruned.
+  await admin.query(
+    'delete from collection_search_text where collection_id = $1',
+    [first!.collectionId],
+  );
+  const indexWrites = async () =>
+    (
+      await rows(
+        `select (select count(*)::int from collection_indexed_edition where collection_id = $1) as pins,
+                (select count(*)::int from collection_search_text where collection_id = $1) as texts,
+                (select count(*)::int from collection_search_chunk where collection_id = $1) as chunks`,
+        [first!.collectionId],
+      )
+    )[0];
+  assert.deepEqual(await indexWrites(), { pins: 0, texts: 0, chunks: 0 });
+  const before = await counts();
+
+  const refused = await save(alice, s.storyId, 1, {
+    references: [{ collectionId: first!.collectionId, edition }, second!],
+  });
+
+  assert.deepEqual(refused, { kind: 'not-available' });
+  assert.deepEqual(await counts(), before);
+  assert.deepEqual(await storyState(s.storyId), {
+    pointer: 1,
+    revision: 1,
+    refs: 0,
+  });
+  assert.deepEqual(await indexWrites(), { pins: 0, texts: 0, chunks: 0 });
 });
 
 test('5 a carried-forward reference survives a source retire and keeps its alias; aliases suffix; at most four; revisions are immutable', async () => {
