@@ -215,6 +215,37 @@ test('a telemetry setting is refused before the host loads', () => {
   }
 });
 
+test('health request-task failure does not surface as an unhandled rejection', async () => {
+  const rejections = [];
+  const onRejection = (reason) => {
+    rejections.push(reason);
+  };
+  process.on('unhandledRejection', onRejection);
+  try {
+    const server = await listenHealth(
+      {
+        live: () => true,
+        started: () => true,
+        ready: async () => {
+          throw new Error('probe failed');
+        },
+      },
+      '127.0.0.1',
+      0,
+    );
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      assert.equal((await fetch(`${base}/readyz`)).status, 503);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(rejections.length, 0);
+    } finally {
+      server.close();
+    }
+  } finally {
+    process.off('unhandledRejection', onRejection);
+  }
+});
+
 test('health endpoints follow the probes', async () => {
   const server = await listenHealth(
     {

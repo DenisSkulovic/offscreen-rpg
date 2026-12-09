@@ -138,6 +138,25 @@ test('a refused stream open is concealed and its denial audited', async () => {
   );
 });
 
+test('a failing dev event iterator ends the stream without exposing the error', async () => {
+  const devOperations = {
+    openDevStream: async () => ({
+      close() {},
+      async *[Symbol.asyncIterator]() {
+        yield { type: 'changed' };
+        throw new Error('secret iterator failure');
+      },
+    }),
+  };
+  await withApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
+    const response = await raw(streamPath(owner));
+    assert.equal(response.status, 200);
+    const text = await response.text();
+    assert.match(text, /changed/);
+    assert.doesNotMatch(text, /secret iterator failure/);
+  });
+});
+
 test('only a timeline row moves the event id', async () => {
   const events = [
     { type: 'changed' },

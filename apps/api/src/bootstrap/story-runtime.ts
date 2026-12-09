@@ -82,7 +82,9 @@ export async function createStoryRuntime(
   // `createSubscriber` duplicates it; the original is never connected.
   const previewSubscriber =
     previewRedis && createSubscriber(previewRedis, report);
-  void previewSubscriber?.connect().catch(report);
+  if (previewSubscriber !== undefined) {
+    void previewSubscriber.connect().catch(report);
+  }
   const publisher = createHintPublisher(redis);
   let closed: Promise<void> | undefined;
   return {

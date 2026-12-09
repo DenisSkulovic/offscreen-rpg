@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const changeDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(changeDir, '../../../../../');
+const repoRoot = path.resolve(changeDir, '../../../../../../');
 const selectedConfig = path.join(changeDir, 'eslint.qualify-selected.config.mjs');
 const presetsConfig = path.join(changeDir, 'eslint.qualify-presets.config.mjs');
 const standardConfig = path.join(repoRoot, 'eslint.config.mjs');

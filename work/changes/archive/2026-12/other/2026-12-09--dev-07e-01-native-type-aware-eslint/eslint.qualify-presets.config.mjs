@@ -1,5 +1,5 @@
 import ts from 'typescript-eslint';
-import base from '../../../../../eslint.config.mjs';
+import base from '../../../../../../eslint.config.mjs';
 import { tsconfigRootDir } from './eslint.qualify-selected.config.mjs';
 
 /** Preset audit: same projectService mechanism, strict + stylistic type-checked presets. */

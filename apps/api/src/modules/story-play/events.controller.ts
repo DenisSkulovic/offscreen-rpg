@@ -65,7 +65,13 @@ function messages(
         }
       }
       subscriber.complete();
-    })();
+    })().catch(() => {
+      gone.abort();
+      stream.close();
+      if (!subscriber.closed) {
+        subscriber.complete();
+      }
+    });
     return () => {
       gone.abort();
       stream.close();
