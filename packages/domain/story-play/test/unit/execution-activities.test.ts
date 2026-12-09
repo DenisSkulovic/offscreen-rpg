@@ -276,6 +276,56 @@ test('a step offers its deltas to the installed preview under its own identity',
   ]);
 });
 
+test(
+  'a pending preview publisher does not block generation or settlement',
+  { timeout: 5000 },
+  async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let releasePublish!: (value: boolean) => void;
+    const publishGate = new Promise<boolean>((resolve) => {
+      releasePublish = resolve;
+    });
+    let publisherInvoked = false;
+    const preview: PreviewPublisher = {
+      forStep: () => async () => {
+        publisherInvoked = true;
+        return publishGate;
+      },
+    };
+    try {
+      const { outcome, settled } = await runStep({}, KNOWN, undefined, preview);
+      assert.equal((await outcome).kind, 'proposals');
+      assert.equal(publisherInvoked, true);
+      assert.deepEqual(settled[0]!.evidence, {
+        providerEffectId: 'gen-1',
+        amountLexeme: '0.01',
+        measurements: [],
+      });
+    } finally {
+      releasePublish(true);
+      t.mock.timers.reset();
+    }
+  },
+);
+
+test('a rejecting preview publisher does not change generation or settlement', async () => {
+  let publisherInvoked = false;
+  const preview: PreviewPublisher = {
+    forStep: () => async () => {
+      publisherInvoked = true;
+      throw new Error('preview broker failed');
+    },
+  };
+  const { outcome, settled } = await runStep({}, KNOWN, undefined, preview);
+  assert.equal((await outcome).kind, 'proposals');
+  assert.equal(publisherInvoked, true);
+  assert.deepEqual(settled[0]!.evidence, {
+    providerEffectId: 'gen-1',
+    amountLexeme: '0.01',
+    measurements: [],
+  });
+});
+
 test('the quoted output cap is on the checked wire and on the send', async () => {
   const { outcome, sent } = await runStep();
   await outcome;

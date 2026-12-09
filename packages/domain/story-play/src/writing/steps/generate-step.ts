@@ -553,8 +553,8 @@ export async function generateStep(
       if (native?.kind === 'ok') {
         markDispatchSent(facts);
       }
-      // Bounded and never awaited: a slow broker cannot delay a paid step.
-      void preview?.drain();
+      // Bounded and never awaited: a slow broker cannot delay a paid step; drain rejections are contained.
+      preview?.drain().catch(() => undefined);
       return native;
     },
     settleAttempt: (_attempt, seen) =>

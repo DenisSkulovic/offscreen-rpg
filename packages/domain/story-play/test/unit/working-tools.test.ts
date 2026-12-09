@@ -391,11 +391,73 @@ test('an aborted read serves nothing', async () => {
   assert.deepEqual(output, { text: 'aborted' });
   assert.equal(double.contentRows(), 0);
   assert.equal(double.rows().length, 1);
+  assert.ok(double.rows()[0]!.includes('recoverable'));
   assert.equal(double.rows()[0]!.includes('doc-1'), false);
+});
+
+test('a late-aborted read records recoverable unserved evidence after content insertion', async () => {
+  const controller = new AbortController();
+  const double = settlementDouble({
+    rows: (query) => {
+      if (query.includes('base_class')) {
+        controller.abort();
+      }
+      return [];
+    },
+  });
+  const output = await settleRead(
+    { ...double.effect, signal: controller.signal },
+    projection,
+    readOf({ text: 'x' }),
+    { text: 'aborted' },
+  );
+  assert.deepEqual(output, { text: 'aborted' });
+  assert.equal(double.contentRows(), 1);
+  assert.equal(double.transactions(), 2);
+  assert.equal(double.rows().length, 1);
+  assert.ok(double.rows()[0]!.includes('recoverable'));
+  assert.equal(double.rows()[0]!.includes('doc-1'), false);
+  const digest = createHash('sha256').update('{"text":"x"}').digest('hex');
+  assert.equal(double.rows()[0]!.includes(digest), false);
+});
+
+test('late abort with lost authority at recovery records nothing', async () => {
+  const controller = new AbortController();
+  let fenceCalls = 0;
+  const double = settlementDouble({
+    denied: () => ++fenceCalls >= 2,
+    rows: (query) => {
+      if (query.includes('base_class')) {
+        controller.abort();
+      }
+      return [];
+    },
+  });
+  await assert.rejects(
+    settleRead(
+      { ...double.effect, signal: controller.signal },
+      projection,
+      readOf({ text: 'x' }),
+      { text: 'aborted' },
+    ),
+    AuthorityDenied,
+  );
+  assert.equal(double.contentRows(), 1);
+  assert.deepEqual(double.rows(), []);
 });
 
 test('an uncertain commit is not retried or overwritten', async () => {
   const lost = new Error('connection lost at commit');
+  const double = settlementDouble({ commit: lost });
+  await assert.rejects(
+    settleRead(double.effect, projection, readOf({ text: 'x' }), { text: '' }),
+    (error) => error === lost,
+  );
+  assert.equal(double.transactions(), 1);
+});
+
+test('an uncertain commit with the abort message is not treated as an aborted read', async () => {
+  const lost = new Error('read aborted before settlement');
   const double = settlementDouble({ commit: lost });
   await assert.rejects(
     settleRead(double.effect, projection, readOf({ text: 'x' }), { text: '' }),
