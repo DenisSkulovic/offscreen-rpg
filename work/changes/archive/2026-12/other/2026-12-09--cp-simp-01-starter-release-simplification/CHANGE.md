@@ -88,7 +88,7 @@ The content-packages build now waits for 5 upstream builds. Infrastructure was n
 
 ## Integration receipt
 
-The branch was refreshed by merge to `main` `ec1e0be3f`. STORIES-02 had changed the import path of the equality test that this Change removes; that was the only conflict, and it was resolved by keeping the removal. STORIES-02's other changes and Stories' `./schemas` contract are intact, and the lockfile differs from `main` only by this Change's three lines.
+The branch was refreshed by merge to `main` `9746cfb4b`, through STORIES-02 and STO-PUB-01. STO-PUB-01 changed Storyteller internals, not its `./schemas` entry. STORIES-02 had changed the import path of the equality test that this Change removes; that was the only conflict, and it was resolved by keeping the removal. STORIES-02's other changes and Stories' `./schemas` contract are intact, and the lockfile differs from `main` only by this Change's three lines.
 
 On the merged tree:
 
@@ -96,7 +96,7 @@ On the merged tree:
 - typecheck 20/20 (API, Story Play, content-packages);
 - Story Play `prepared.test` 4/4;
 - Story Play unit suite FAIL 407/412: the same 5 tests as at `c359f5b92`, with none added by target drift;
-- `verify:history origin/main` exit 0 at `ec1e0be3f`;
+- `verify:history origin/main` exit 0 at `9746cfb4b`;
 - `content/` unchanged;
 - `lint:deps` 0 errors;
 - the target structure gate passes.
