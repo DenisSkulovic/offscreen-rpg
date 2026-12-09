@@ -1,6 +1,6 @@
 # STORIES-REQ-01 | Stories requirements consolidation
 
-**State:** Proposed. A focused correction after review REVISE was published for confirmation; not joined.
+**State:** Done (2026-12-09). Review 01 REVISE at `863316323`; focused correction at `4768086ea`; Review 02 ACCEPT WITH MINOR CORRECTIONS, with L01 applied; squash-joined to `main` ([archive ledger](../../README.md)).
 **Kind:** documentation.
 **Approval and owner:** owner-authorized requirements-first pass (AEH-D02/D03, 2026-12-09). The dedicated ChatGPT planner holds requirements, design, planning and independent review authority. This Change promotes accepted intent and records unresolved matters; it ratifies no new guarantee, policy, retention, deletion right or mechanism.
 **Integration:** `main`, from `19de59dea`. Branch `change/stories-requirements-consolidation`.
@@ -22,9 +22,9 @@ Meaning that must stay intact:
 
 ## Authority
 
-- **Product:** [entry and onboarding](../../../../docs/product/experience/entry-and-onboarding.md#launch-and-first-arrival), [profiles and settings](../../../../docs/product/storyteller/profiles-and-settings.md#changes-during-play), [navigation and stories](../../../../docs/product/experience/navigation-and-stories.md).
-- **Technical:** [selected resource authorization](../../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1) and [what this page does not grant](../../../../docs/technical/platform/security-and-trust-boundaries.md#what-this-page-does-not-grant) (player-data-lifecycle gate).
-- **Design:** WVW-04 and W6-01 (archived Changes), [CONVERGENCE](../../../designs/committee/first-playable/CONVERGENCE.md) §2, §4 and §5, and the CAM-D01 [Stories direction](../../../designs/open/campaign/STORIES-DIRECTION.md).
+- **Product:** [entry and onboarding](../../../../../docs/product/experience/entry-and-onboarding.md#launch-and-first-arrival), [profiles and settings](../../../../../docs/product/storyteller/profiles-and-settings.md#changes-during-play), [navigation and stories](../../../../../docs/product/experience/navigation-and-stories.md).
+- **Technical:** [selected resource authorization](../../../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1) and [what this page does not grant](../../../../../docs/technical/platform/security-and-trust-boundaries.md#what-this-page-does-not-grant) (player-data-lifecycle gate).
+- **Design:** WVW-04 and W6-01 (archived Changes), [CONVERGENCE](../../../../designs/committee/first-playable/CONVERGENCE.md) §2, §4 and §5, and the CAM-D01 [Stories direction](../../../../designs/open/campaign/STORIES-DIRECTION.md).
 - **Source:** `packages/domain/stories` and its consumers at `19de59dea`, inspected for realization and gaps only.
 
 ## Planned impact | planned-impact.v1
@@ -59,7 +59,7 @@ Meaning that must stay intact:
 
 ## Handoff
 
-- Focused ChatGPT confirmation of the corrected revision. No join before it.
+- Accepted and joined; see the [review record](REVIEW.md).
 - **Transferred to STO-REQ-01** (`change/sto-req-01-storyteller-requirements`, owner of the current `profiles-and-settings.md` edits). In `#current-implementation-boundary`, replace the bullet "The editor does not yet expose **narrative initiative**, a campaign **narrative-direction** revision, or **canon-invention** permissions per domain." with the following text (its link is relative to the product page):
 
   ```markdown
