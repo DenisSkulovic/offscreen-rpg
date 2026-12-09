@@ -1,6 +1,6 @@
 # GRAF-D01 D2: native PostgreSQL instrumentation specimen
 
-GAME-OBS-09B compatibility test, run 2026-12-09 against `main` `8675705dc1c87254f64f0b307656b0ce3474ae17`. The test itself changed no application source, dependency, Collector rule or dashboard; findings describe that revision and `@opentelemetry/instrumentation-pg` 0.76.0. [GAME-OBS-09B](../../../../../changes/open/grafana-observability/game-obs-09b-pg-duration/CHANGE.md) then activated query durations only, and records the check of the built applications.
+GAME-OBS-09B compatibility test, run 2026-12-09 against `main` `8675705dc1c87254f64f0b307656b0ce3474ae17`. The test itself changed no application source, dependency, Collector rule or dashboard; findings describe that revision and `@opentelemetry/instrumentation-pg` 0.76.0. [GAME-OBS-09B](../../../../../changes/archive/2026-12/other/2026-12-09--game-obs-09b-pg-duration/CHANGE.md) then activated query durations only, and records the check of the built applications.
 
 | Folder | Contents |
 | --- | --- |

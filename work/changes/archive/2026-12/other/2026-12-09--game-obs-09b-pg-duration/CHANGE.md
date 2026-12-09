@@ -1,14 +1,14 @@
 # GAME-OBS-09B | PostgreSQL query duration metrics
 
-**State: IN REVIEW (2026-12-09).** Compact direct Change; candidate for focused review, not on `main`.
+**State: DONE at source scope (2026-12-09).** Compact direct Change. Accepted candidate `eb79b04d0`; squash-joined to `main`.
 
 ## Authority
 
-Owner approval 2026-12-09: query durations only, built on the [compatibility specimen](../../../../designs/open/grafana-observability/specimens/d2-pg/README.md) `26f46782e`; "Defer comprehensive failure metrics; do not abandon the requirement." Baseline `f49b9945307e40bd90b37f65beae39d9acbba660`. Branch `change/game-obs-09b-pg-duration`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-09b-impl`. No OpenTelemetry upgrade, query wrapper, driver patch, paid call or change to the primary checkout or running stack.
+Owner approval 2026-12-09: query durations only, built on the [compatibility specimen](../../../../../designs/open/grafana-observability/specimens/d2-pg/README.md) `26f46782e`; "Defer comprehensive failure metrics; do not abandon the requirement." Baseline `f49b9945307e40bd90b37f65beae39d9acbba660`. Branch `change/game-obs-09b-pg-duration`; `main` through `396ed9dc4` merged in before the join. No OpenTelemetry upgrade, query wrapper, driver patch, paid call or change to the primary checkout or running stack.
 
 ## Outcome
 
-The API and Worker record how long their database queries take in `development`. The [platform contract](../../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and what it leaves out; the [runbook](../../../../../docs/runbooks/development-observability.md#postgresql-query-panels) the three Runtime panels.
+The API and Worker record how long their database queries take in `development`. The [platform contract](../../../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns the signal and what it leaves out; the [runbook](../../../../../../docs/runbooks/development-observability.md#postgresql-query-panels) the three Runtime panels.
 
 - `packages/foundation/observability/src/postgres-metrics.ts` configures the maintained instrumentation; `startTelemetry({ postgres: true })` adds it to the one NodeSDK. The global tracer provider and the Phoenix tracer are untouched.
 - Collector: three rules for meter `@opentelemetry/instrumentation-pg`.
@@ -16,17 +16,19 @@ The API and Worker record how long their database queries take in `development`.
 
 ## Rollout
 
-Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files), and run `pnpm install` after pulling.
+Follow the [steps for mounted files](../../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files), and run `pnpm install` after pulling.
 
 ## Limits
 
-- No failure signal; recorded as [still required](../README.md).
+- No failure signal; recorded as [still required](../../../../open/grafana-observability/README.md).
 - Below 1 ms p50 and p95 are estimates inside the first bucket.
 - A series appears at a process's first query, so `rate()` misses what that first export held.
 - Overhead and load were not measured.
 - Not verified: Grafana rendering, the running development stack, the local Admin process.
 
 ## Proof
+
+On the candidate, then repeated on the joined tree with `main` `396ed9dc4`: build, typecheck, API 123/123, Worker 25/25, observability package 31/31 and 2/2 on PostgreSQL, infrastructure 280/280, ESLint and Prettier on changed files, all PASS. The probe below ran on the candidate only.
 
 | Check                                                                                                                    | Result         |
 | ------------------------------------------------------------------------------------------------------------------------ | -------------- |
