@@ -139,10 +139,10 @@ export async function loadReconcileTargetByProviderEffect(
      where a.provider_effect_id = ${providerEffectId}
      order by a.created_at desc
      limit 2`);
-  if (rows.length !== 1) {
+  const [row] = rows;
+  if (rows.length !== 1 || row === undefined) {
     return undefined;
   }
-  const row = rows[0]!;
   return {
     attemptId: row.attempt_id,
     laneId: row.lane_id,

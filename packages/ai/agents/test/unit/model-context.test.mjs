@@ -139,6 +139,11 @@ test('only ok and recoverable outcomes become results; others refuse', () => {
       'outcome-not-continuable',
     );
   assert.equal(code(buildToolResultMessage(calls, [])), 'invalid-input');
+  // a hole in the outcomes array is invalid input, not an outcome
+  assert.equal(
+    code(buildToolResultMessage(calls, new Array(1))),
+    'invalid-input',
+  );
   assert.equal(
     code(
       buildToolResultMessage(
@@ -287,6 +292,16 @@ test('unsupported parts, provider state and ill-formed data are refused', () => 
       'invalid-json',
     ],
   ];
+  // a key that is listed but has no own descriptor is refused, not thrown
+  const vanishing = () => new Proxy({}, { ownKeys: () => ['x'] });
+  bad.push([
+    { role: 'assistant', content: [call('c1', 'n', vanishing())] },
+    'invalid-json',
+  ]);
+  assert.equal(
+    assembleModelContext(input({ activeMessages: [vanishing()] })).code,
+    'message-shape',
+  );
   for (const [message, expected] of bad) {
     const r = assembleModelContext(input({ activeMessages: [message] }));
     assert.equal(r.ok, false);
