@@ -1,3 +1,3 @@
 Command exited with non-zero status 1
-peak_rss_kb=1681324
-wall_sec=9.41
+peak_rss_kb=1873524
+wall_sec=10.99

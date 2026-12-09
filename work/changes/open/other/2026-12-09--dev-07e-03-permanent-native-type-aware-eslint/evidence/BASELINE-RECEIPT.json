@@ -9,47 +9,49 @@
   ],
   "preActivation": {
     "standard": {
-      "files": 145,
-      "errors": 8,
-      "warnings": 0,
+      "files": 244,
+      "errors": 7,
+      "warnings": 5,
       "fatals": 0,
       "selectedCount": 0,
       "selected": [],
       "byRule": {
-        "@typescript-eslint/no-unused-vars": 4,
-        "@typescript-eslint/consistent-type-imports": 3,
+        "@typescript-eslint/no-unused-vars": 6,
+        "unused-eslint-disable": 5,
         "preserve-caught-error": 1
       },
-      "timing": "Command exited with non-zero status 1\npeak_rss_kb=481068\nwall_sec=2.46"
+      "timing": "Command exited with non-zero status 1\npeak_rss_kb=1855748\nwall_sec=10.96"
     },
     "qualifySelected": {
-      "files": 145,
-      "errors": 5,
-      "warnings": 0,
+      "files": 244,
+      "errors": 7,
+      "warnings": 5,
       "fatals": 0,
       "selectedCount": 0,
       "selected": [],
       "byRule": {
-        "@typescript-eslint/no-unused-vars": 4,
+        "@typescript-eslint/no-unused-vars": 6,
+        "unused-eslint-disable": 5,
         "preserve-caught-error": 1
       },
-      "timing": "Command exited with non-zero status 1\npeak_rss_kb=1681324\nwall_sec=9.41"
+      "timing": "Command exited with non-zero status 1\npeak_rss_kb=1873524\nwall_sec=10.99"
     },
     "lintWebExit": 0
   },
   "postActivation": {
     "maintainedOnScopes": {
-      "files": 145,
-      "errors": 5,
-      "warnings": 0,
+      "files": 244,
+      "errors": 7,
+      "warnings": 5,
       "fatals": 0,
       "selectedCount": 0,
       "selected": [],
       "byRule": {
-        "@typescript-eslint/no-unused-vars": 4,
+        "@typescript-eslint/no-unused-vars": 6,
+        "unused-eslint-disable": 5,
         "preserve-caught-error": 1
       },
-      "timing": "Command exited with non-zero status 1\npeak_rss_kb=1690344\nwall_sec=10.11"
+      "timing": "Command exited with non-zero status 1\npeak_rss_kb=1848352\nwall_sec=11.05"
     },
     "lintTypedCliExit": 1,
     "lintWebExit": 0
