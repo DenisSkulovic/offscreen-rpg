@@ -1,22 +1,14 @@
 import type { Db, Tx } from '@offscreen/db';
-import { inArray } from 'drizzle-orm';
-import { skillVersion } from '../db/tables.js';
 import type { ProfileAccess } from '../sharing.js';
 import {
   accessOf,
-  allSkillVersionsExist,
   findReceipt,
   insertReceipt,
   lockRoot,
   roleOf,
   type ProfileRoot,
 } from './queries.js';
-import {
-  inTransaction,
-  Rollback,
-  type MutationResult,
-  type Refusal,
-} from './results.js';
+import { inTransaction, Rollback, type MutationResult } from './results.js';
 import { requestKeySchema, uuidSchema } from './schemas.js';
 
 /**
@@ -103,29 +95,6 @@ export async function mutateExisting(
       };
     }),
   );
-}
-
-/**
- * A captured skill set must exist and mount: the same name rule `skillSourceFor`
- * enforces, checked before any revision is written.
- */
-export async function skillSetRefusal(
-  tx: Tx,
-  ids: readonly string[],
-): Promise<Refusal | undefined> {
-  if (!(await allSkillVersionsExist(tx, ids))) {
-    return { status: 'unknown-skill' };
-  }
-  if (ids.length < 2) {
-    return undefined;
-  }
-  const rows = await tx
-    .select({ name: skillVersion.name })
-    .from(skillVersion)
-    .where(inArray(skillVersion.id, [...ids]));
-  return new Set(rows.map((row) => row.name)).size === rows.length
-    ? undefined
-    : { status: 'ambiguous-skill' };
 }
 
 /** The identifiers every mutation of an existing profile validates first. */

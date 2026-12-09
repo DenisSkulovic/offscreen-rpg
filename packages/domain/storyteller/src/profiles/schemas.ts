@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { canonicalDigest } from '../canonical.js';
 import {
   canonicalCreativeDefaults,
+  wellFormed,
   writerFacingSettingsSchema,
 } from '../settings/writer-facing.js';
 
@@ -16,60 +17,61 @@ export const PROFILE_LIMITS = Object.freeze({
   listMax: 50,
 });
 
-const LONE_SURROGATE = /\p{Cs}/u;
-const wellFormed = (value: string) => !LONE_SURROGATE.test(value);
-
 export const uuidSchema = z.uuid();
 export const requestKeySchema = z
   .string()
   .min(1)
   .max(PROFILE_LIMITS.requestKeyChars);
 
-/** String `.length` is UTF-16 units (zod's own `.max` counts code points). Exact scalar Unicode: no normalization, no truncation, nonblank name and body. */
+// String `.length` is UTF-16 units (zod's own `.max` counts code points).
+// Exact scalar Unicode: no normalization, no truncation.
+export const profileNameSchema = z
+  .string()
+  .refine(
+    (v) =>
+      v.length <= PROFILE_LIMITS.nameUnits &&
+      v.trim().length > 0 &&
+      wellFormed(v),
+  );
+
+export const profileDescriptionSchema = z
+  .string()
+  .refine((v) => v.length <= PROFILE_LIMITS.descriptionUnits && wellFormed(v));
+
+/** Nonblank, well-formed, at most 8192 UTF-8 bytes. */
+export const profileBodySchema = z
+  .string()
+  .refine(
+    (v) =>
+      v.trim().length > 0 &&
+      wellFormed(v) &&
+      Buffer.byteLength(v, 'utf8') <= PROFILE_LIMITS.bodyBytes,
+  );
+
+/** Absent or null is no direction, and so is an empty object. */
+export const creativeDefaultsSchema = z.preprocess(
+  (value) =>
+    typeof value === 'object' &&
+    value !== null &&
+    Object.keys(value).length === 0
+      ? null
+      : value,
+  writerFacingSettingsSchema.nullable().default(null),
+);
+
 export const profileContentSchema = z.strictObject({
-  name: z
-    .string()
-    .refine(
-      (v) =>
-        v.length <= PROFILE_LIMITS.nameUnits &&
-        v.trim().length > 0 &&
-        wellFormed(v),
-    ),
-  description: z
-    .string()
-    .refine(
-      (v) => v.length <= PROFILE_LIMITS.descriptionUnits && wellFormed(v),
-    ),
-  body: z
-    .string()
-    .refine(
-      (v) =>
-        v.trim().length > 0 &&
-        wellFormed(v) &&
-        Buffer.byteLength(v, 'utf8') <= PROFILE_LIMITS.bodyBytes,
-    ),
-  presentation: z.record(z.string(), z.string()).default({}),
+  name: profileNameSchema,
+  description: profileDescriptionSchema,
+  body: profileBodySchema,
+  presentation: z
+    .record(z.string().refine(wellFormed), z.string().refine(wellFormed))
+    .default({}),
   skillVersionIds: z
     .array(uuidSchema)
     .max(PROFILE_LIMITS.skillsPerRevision)
     .refine((ids) => new Set(ids).size === ids.length)
     .default([]),
-  creativeDefaults: z.preprocess((value) => {
-    if (value === undefined) {
-      return undefined;
-    }
-    if (value === null) {
-      return null;
-    }
-    if (
-      typeof value === 'object' &&
-      value !== null &&
-      Object.keys(value).length === 0
-    ) {
-      return null;
-    }
-    return value;
-  }, writerFacingSettingsSchema.nullable().default(null)),
+  creativeDefaults: creativeDefaultsSchema,
 });
 
 type ParsedProfileContent = z.infer<typeof profileContentSchema>;
