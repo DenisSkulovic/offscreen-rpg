@@ -89,6 +89,15 @@ test('abort terminates the worker and later bodies are refused with the same rea
     setTimeout(() => controller.abort(), 20);
     await assert.rejects(pending, { reason: 'aborted' });
     await assert.rejects(matcher.matchBody('x'), { reason: 'aborted' });
+    await new Promise((r) => setTimeout(r, 50));
+    const replacement = await boundedMatch({
+      source: 'z',
+      flags: 'g',
+      deadlineAt: soon(500),
+    });
+    await replacement.close();
+    await matcher.close();
+    await matcher.close();
   } finally {
     await matcher.close();
   }

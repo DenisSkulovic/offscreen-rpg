@@ -1,0 +1,1 @@
+lint_typed_exit=0

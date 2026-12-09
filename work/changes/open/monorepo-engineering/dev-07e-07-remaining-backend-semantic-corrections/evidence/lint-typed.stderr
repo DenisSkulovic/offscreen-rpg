@@ -1,0 +1,1 @@
+$ eslint "packages/ai/models/src/**/*.ts" "packages/commerce/usage/src/**/*.ts" "packages/domain/story-play/src/**/*.ts" "apps/api/src/**/*.ts" "apps/worker/src/**/*.ts" --max-warnings 0
