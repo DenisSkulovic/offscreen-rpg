@@ -9,7 +9,6 @@ import {
   grepSnapshot,
   matchContent,
   type GrepHost,
-  type GrepMatch,
   type GrepMount,
   type GrepOutput,
 } from './grep.js';
@@ -53,8 +52,6 @@ export async function grepAcrossMounts(
   });
 }
 
-type LineMatch = Omit<GrepMatch, 'path'>;
-
 /** One adopted edition. */
 export function editionGrepMount(options: {
   readonly prefix: string;
@@ -80,7 +77,7 @@ export function editionGrepMount(options: {
             document_id: r.documentId,
             revision: edition,
           },
-          matches: r.matches as LineMatch[],
+          matches: r.matches,
         });
       }
     },

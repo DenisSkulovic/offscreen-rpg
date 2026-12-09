@@ -1,0 +1,7 @@
+# OBS-06 residual H03 planning correction
+
+2026-12-09, Vilnius. Published main `212a0632b22124ff47d2defa8e77bf87eaafc472` inspected; [focused review](../../../changes/open/agent-observability/obs-06-local-acceptance/READINESS-CONFIRMATION.md) at `cf5822108490a7d6f3b2ce5c8dae267ce176c673` persisted, H01/H04/H05 and overlap closed, H02 preserved. Remaining High H03: bind actual Worker restart to a reproducible durable boundary.
+
+- Selected native PostgreSQL SHARE lock on owned story_publication before an ordinary funded continuation; after closeFinance, actual INSERT waits. Require native pending publish and exact PG blocker, sealed/closed and no unresolved financial effects. Kill only owned Worker while blocked; old transaction must disappear before lock rollback, then restart same Worker against retained native history. Expected one native control retry after existing 5min timeout, same Run and new Worker identity, completed prior history retained. Verify exact unchanged generation/financial/effect records and one publication/edition. No production hook, DML, weakened authority or new provider call.
+- `buildWorkspace("ordinary")` explicitly prepares compiled Usage fixture tests before first build:false startStack. Updated existing footprint estimate (spec 205, total +738/-65/net +673; zero product growth); no new files beyond prior plan, no new framework/dependency.
+- Local runtime/capacity not observed; all R1-R5 NOT RUN, not commissioned; residual H03 only for independent confirmation, no new full review or native experiment replay.

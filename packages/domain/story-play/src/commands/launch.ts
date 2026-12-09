@@ -39,7 +39,6 @@ import { openAttemptOperation } from './funding.js';
 import {
   prepareIntent,
   storeIntentContent,
-  type JsonValue,
   type PreparedIntent,
 } from './intent.js';
 import type { QuoteKeyRing } from './quote-token.js';
@@ -529,7 +528,7 @@ export async function launchStory(
         selection: envelope,
         openingPolicy: input.openingPolicy,
         quoteTokenDigest: terms.quoteTokenDigest,
-        consent: terms.consent as JsonValue,
+        consent: terms.consent,
       },
       texts,
     });

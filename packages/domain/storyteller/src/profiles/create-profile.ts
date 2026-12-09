@@ -138,7 +138,7 @@ export async function createRoot(
       }
       return { status: 'applied', profileId, revisionId, replayed: false };
     }),
-  ) as Promise<MutationResult>;
+  );
 }
 
 async function replayCreate(

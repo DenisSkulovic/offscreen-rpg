@@ -184,7 +184,7 @@ export async function composeWriter(
       description:
         'Seal the proposal: the selected changes, the passage (not for initialization) and what to retain. Call it once, alone.',
       kind: 'write',
-      inputSchema: proposalSchemaFor(parts.purpose) as z.ZodType<Proposal>,
+      inputSchema: proposalSchemaFor(parts.purpose),
       outputSchema: z.object({ sealed: z.string() }),
       maxInputBytes: WRITER_POLICY.toolInputBytes.submit_proposal,
     },

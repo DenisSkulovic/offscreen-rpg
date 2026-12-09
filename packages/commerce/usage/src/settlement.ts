@@ -586,7 +586,7 @@ async function finish(
     status: 'applied',
     attemptId,
     observationId,
-    state: row.state as AttemptState,
+    state: row.state,
     held: await hasObservation(tx, attemptId, { hold: true }),
     replay,
   };
