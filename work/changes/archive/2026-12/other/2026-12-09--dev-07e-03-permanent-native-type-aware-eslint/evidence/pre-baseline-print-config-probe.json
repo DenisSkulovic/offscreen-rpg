@@ -1,0 +1,12 @@
+{
+  "file": "apps/api/src/main.ts",
+  "projectService": false,
+  "tsconfigRootDir": null,
+  "selectedRules": {
+    "@typescript-eslint/no-floating-promises": null,
+    "@typescript-eslint/no-misused-promises": null,
+    "@typescript-eslint/await-thenable": null,
+    "@typescript-eslint/switch-exhaustiveness-check": null,
+    "@typescript-eslint/only-throw-error": null
+  }
+}

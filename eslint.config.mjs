@@ -225,6 +225,32 @@ export default ts.config(
     },
   },
   {
+    name: 'offscreen/backend-type-aware',
+    files: [
+      'packages/ai/models/src/**/*.ts',
+      'packages/commerce/usage/src/**/*.ts',
+      'packages/domain/story-play/src/**/*.ts',
+      'apps/api/src/**/*.ts',
+      'apps/worker/src/**/*.ts',
+    ],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { ignoreVoid: false, checkThenables: true },
+      ],
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/only-throw-error': 'error',
+    },
+  },
+  {
     files: ['**/*.ts', '**/*.tsx'],
     ignores: [
       'packages/domain/story-play/**',

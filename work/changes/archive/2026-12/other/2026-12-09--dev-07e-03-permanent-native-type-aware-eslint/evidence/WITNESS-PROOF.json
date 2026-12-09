@@ -1,0 +1,144 @@
+{
+  "allPass": true,
+  "timing": "Command exited with non-zero status 1\npeak_rss_kb=445012\nwall_sec=1.67",
+  "cases": [
+    {
+      "file": "neg-01-floating-promise.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/no-floating-promises",
+      "ok": true,
+      "matched": [
+        {
+          "ruleId": "@typescript-eslint/no-floating-promises",
+          "line": 6,
+          "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler."
+        }
+      ],
+      "fatals": []
+    },
+    {
+      "file": "neg-02-void-promise.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/no-floating-promises",
+      "ok": true,
+      "matched": [
+        {
+          "ruleId": "@typescript-eslint/no-floating-promises",
+          "line": 6,
+          "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler."
+        }
+      ],
+      "fatals": []
+    },
+    {
+      "file": "neg-03-floating-thenable.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/no-floating-promises",
+      "ok": true,
+      "matched": [
+        {
+          "ruleId": "@typescript-eslint/no-floating-promises",
+          "line": 4,
+          "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler."
+        },
+        {
+          "ruleId": "@typescript-eslint/no-floating-promises",
+          "line": 10,
+          "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler."
+        }
+      ],
+      "fatals": []
+    },
+    {
+      "file": "neg-04-misused-async-callback.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/no-misused-promises",
+      "ok": true,
+      "matched": [
+        {
+          "ruleId": "@typescript-eslint/no-misused-promises",
+          "line": 2,
+          "message": "Promise returned in function argument where a void return was expected."
+        }
+      ],
+      "fatals": []
+    },
+    {
+      "file": "neg-05-await-non-thenable.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/await-thenable",
+      "ok": true,
+      "matched": [
+        {
+          "ruleId": "@typescript-eslint/await-thenable",
+          "line": 2,
+          "message": "Unexpected `await` of a non-Promise (non-\"Thenable\") value."
+        }
+      ],
+      "fatals": []
+    },
+    {
+      "file": "neg-06-switch-default-missing-case.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/switch-exhaustiveness-check",
+      "ok": true,
+      "matched": [
+        {
+          "ruleId": "@typescript-eslint/switch-exhaustiveness-check",
+          "line": 4,
+          "message": "Switch is not exhaustive. Cases not matched: \"square\""
+        }
+      ],
+      "fatals": []
+    },
+    {
+      "file": "neg-07-throw-string.ts",
+      "expectFail": true,
+      "rule": "@typescript-eslint/only-throw-error",
+      "ok": true,
+      "matched": [
+        {
+          "ruleId": "@typescript-eslint/only-throw-error",
+          "line": 2,
+          "message": "Expected an error object to be thrown."
+        }
+      ],
+      "fatals": []
+    },
+    {
+      "file": "pos-01-awaited-promise.ts",
+      "expectFail": false,
+      "ok": true,
+      "matched": [],
+      "fatals": []
+    },
+    {
+      "file": "pos-02-sync-callback-handled.ts",
+      "expectFail": false,
+      "ok": true,
+      "matched": [],
+      "fatals": []
+    },
+    {
+      "file": "pos-03-await-genuine-promise.ts",
+      "expectFail": false,
+      "ok": true,
+      "matched": [],
+      "fatals": []
+    },
+    {
+      "file": "pos-04-exhaustive-switch.ts",
+      "expectFail": false,
+      "ok": true,
+      "matched": [],
+      "fatals": []
+    },
+    {
+      "file": "pos-05-throw-error.ts",
+      "expectFail": false,
+      "ok": true,
+      "matched": [],
+      "fatals": []
+    }
+  ]
+}

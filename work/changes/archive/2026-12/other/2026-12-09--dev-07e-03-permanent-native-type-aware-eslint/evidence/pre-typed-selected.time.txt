@@ -1,0 +1,4 @@
+Command exited with non-zero status 1
+Command exited with non-zero status 1
+peak_rss_kb=1913292
+wall_sec=11.45
