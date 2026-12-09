@@ -56,7 +56,9 @@ before(async () => {
   await observer.connect();
 });
 afterEach(() => {
-  for (const stream of opened.splice(0)) stream.close();
+  for (const stream of opened.splice(0)) {
+    stream.close();
+  }
   mock.timers.reset();
 });
 after(async () => {
@@ -111,7 +113,9 @@ async function story(owner = devA, designated = true) {
   const seeded = await seedStory(fx, { owner });
   const made = { storyId: seeded.storyId, attemptId: seeded.attemptId! };
   await addRows(made, [1, 2], [1, 1]);
-  if (designated) await designate(made.storyId, owner);
+  if (designated) {
+    await designate(made.storyId, owner);
+  }
   return made;
 }
 
@@ -233,7 +237,9 @@ async function stillPending(promise: Promise<unknown>): Promise<void> {
 
 async function eventually(check: () => Promise<boolean> | boolean) {
   for (let i = 0; i < 400; i += 1) {
-    if (await check()) return;
+    if (await check()) {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   assert.fail('the condition never held');
@@ -507,7 +513,7 @@ for (const [what, end] of [
       w.session.current = false;
     },
   ],
-] as const)
+] as const) {
   test(`${what} between queued frames closes the stream with nothing further`, async () => {
     const target = await story();
     const w = wiring();
@@ -518,6 +524,7 @@ for (const [what, end] of [
     await ended(stream);
     assert.equal(w.channels.size, 0);
   });
+}
 
 test('Last-Event-ID replays only the rows after it, without a snapshot', async () => {
   const target = await story();
@@ -590,7 +597,9 @@ test('the heartbeat closes a client that stopped reading once its authority is g
   const w = wiring();
   const stream = await open(w.deps, target.storyId);
   // Unread hints cause no reads, so nothing piles up for a client that does not read.
-  for (let i = 0; i < 500; i += 1) w.hint(target.storyId);
+  for (let i = 0; i < 500; i += 1) {
+    w.hint(target.storyId);
+  }
   assert.deepEqual(await pageRanges(target.storyId), ['0.0-2.1']);
   await revoke(target.storyId);
   mock.timers.tick(DEV_STREAM_LIMITS.heartbeatMs);
@@ -607,7 +616,7 @@ test('a client too slow for its queue is closed, and nothing queued is delivered
   );
   const preview = w.channels.get(devChannel(target.storyId))!;
   // Non-consecutive sequence numbers do not coalesce.
-  for (let i = 0; i <= DEV_STREAM_LIMITS.queuedBatches; i += 1)
+  for (let i = 0; i <= DEV_STREAM_LIMITS.queuedBatches; i += 1) {
     preview(
       JSON.stringify({
         attemptId: target.attemptId,
@@ -616,6 +625,7 @@ test('a client too slow for its queue is closed, and nothing queued is delivered
         text: 'x',
       }),
     );
+  }
   assert.equal(w.channels.size, 0);
   await ended(stream);
   assert.deepEqual(

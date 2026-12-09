@@ -45,8 +45,9 @@ const stepsRegion = (page: Page) => page.getByRole('region', { name: 'Steps' });
 async function openPanel(page: Page, name: PanelName): Promise<void> {
   // A click before hydration is lost, so it is repeated until the panel shows.
   await expect(async () => {
-    if ((await toggle(page, name).getAttribute('aria-pressed')) !== 'true')
+    if ((await toggle(page, name).getAttribute('aria-pressed')) !== 'true') {
       await toggle(page, name).click();
+    }
     await expect(panel(page, name)).toBeVisible({ timeout: 2_000 });
   }).toPass();
 }
@@ -55,7 +56,9 @@ async function openPanel(page: Page, name: PanelName): Promise<void> {
 async function expectNoInspection(page: Page): Promise<void> {
   await expect(async () => {
     const button = toggle(page, 'Agent execution');
-    if (await button.isVisible()) await button.click({ timeout: 1_000 });
+    if (await button.isVisible()) {
+      await button.click({ timeout: 1_000 });
+    }
     await expect(panelGroup(page)).toHaveCount(0, { timeout: 3_000 });
   }).toPass();
   await expect(stepsRegion(page)).toHaveCount(0);
@@ -102,10 +105,11 @@ async function startInspected(
     options.premise ?? 'A lighthouse keeper hears a second bell.',
   );
   await page.getByRole('checkbox', { name: 'Inspect (developer)' }).check();
-  if (options.hold)
+  if (options.hold) {
     await page
       .getByRole('checkbox', { name: 'Hold after initialization (developer)' })
       .check();
+  }
   await showCost(page);
   await beginButton(page).click();
   await page.waitForURL(/\/stories\/launches\//);
@@ -151,8 +155,9 @@ async function expectAgentShows(page: Page, manifest: Manifest) {
 function writes(page: Page): string[] {
   const sent: string[] = [];
   page.on('request', (request) => {
-    if (request.method() !== 'GET' && request.url().includes('/api/'))
+    if (request.method() !== 'GET' && request.url().includes('/api/')) {
       sent.push(`${request.method()} ${request.url()}`);
+    }
   });
   return sent;
 }
@@ -216,7 +221,9 @@ test('the stream sends typed heartbeats that keep the panel live', async ({
         }, 45_000);
         source.addEventListener('heartbeat', (event) => {
           received.push((event as MessageEvent<string>).data);
-          if (received.length < 2) return;
+          if (received.length < 2) {
+            return;
+          }
           clearTimeout(timer);
           source.close();
           done(received);
@@ -224,8 +231,9 @@ test('the stream sends typed heartbeats that keep the panel live', async ({
       }),
     `/api/dev/stories/${storyId}/events?owner=${encodeURIComponent(ownerTag)}`,
   );
-  for (const frame of frames)
+  for (const frame of frames) {
     expect(JSON.parse(frame)).toEqual({ type: 'heartbeat' });
+  }
   await expect(agent).toContainText('Live: live');
 });
 

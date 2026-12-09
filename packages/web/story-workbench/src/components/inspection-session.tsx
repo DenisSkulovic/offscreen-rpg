@@ -116,14 +116,20 @@ export function InspectionSession({
   const { refetch } = events;
   const { dataUpdatedAt } = manifest;
   useEffect(() => {
-    if (polling && attemptId) void refetch({ cancelRefetch: false });
+    if (polling && attemptId) {
+      void refetch({ cancelRefetch: false });
+    }
   }, [polling, attemptId, dataUpdatedAt, refetch]);
 
   const concealed = isConcealed(manifest.error) || isConcealed(events.error);
   useLayoutEffect(() => {
-    if (concealed) onConcealed();
+    if (concealed) {
+      onConcealed();
+    }
   }, [concealed, onConcealed]);
-  if (concealed) return null;
+  if (concealed) {
+    return null;
+  }
 
   return (
     <>

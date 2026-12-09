@@ -117,7 +117,9 @@ beforeEach(() => {
   });
   server.use(
     http.get('*/api/dev/stories/:story/workbench', ({ params, request }) => {
-      if (api.status !== 200) return refuse();
+      if (api.status !== 200) {
+        return refuse();
+      }
       const attempt = new URL(request.url).searchParams.get('attempt');
       return HttpResponse.json(
         manifest(String(params.story), attempt ?? LATEST),
@@ -126,7 +128,9 @@ beforeEach(() => {
     http.get(
       '*/api/dev/stories/:story/attempts/:attempt/events',
       ({ params }) => {
-        if (api.status !== 200) return refuse();
+        if (api.status !== 200) {
+          return refuse();
+        }
         const suffix = params.attempt === OLDER ? '-older' : '';
         const story = params.story === OTHER_STORY ? 'other-' : '';
         return HttpResponse.json(page(`${story}${api.stepId}${suffix}`));

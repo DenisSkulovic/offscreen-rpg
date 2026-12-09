@@ -122,7 +122,9 @@ async function retried(
     try {
       return await step();
     } catch (error) {
-      if (Date.now() > deadline) throw error;
+      if (Date.now() > deadline) {
+        throw error;
+      }
       await new Promise((done) => setTimeout(done, 1_000));
     }
   }
@@ -196,7 +198,9 @@ export async function startStack(
     checkWorkbenchOverrides(options.overrides);
     checkNoWebEnvFiles(join(REPO_ROOT, 'apps/web'));
   }
-  if (options.build !== false) await buildWorkspace(profile);
+  if (options.build !== false) {
+    await buildWorkspace(profile);
+  }
 
   const workDir = mkdtempSync(join(tmpdir(), 'offscreen-e2e-'));
   const modelLog = join(workDir, 'model.log');
@@ -243,7 +247,9 @@ export async function startStack(
 
   const get = (name: ServiceName): ManagedProcess => {
     const found = processes.get(name);
-    if (!found) throw new Error(`unknown stack process ${name}`);
+    if (!found) {
+      throw new Error(`unknown stack process ${name}`);
+    }
     return found;
   };
   const add = async (
@@ -383,7 +389,9 @@ export async function startStack(
       ready: () => httpOk(`http://127.0.0.1:${webPort}/healthz/ready`),
     });
     // `next dev` rewrites `/api` itself and needs its own origin for reloading.
-    if (!workbench) gateway = await startGateway(originPort, apiPort, webPort);
+    if (!workbench) {
+      gateway = await startGateway(originPort, apiPort, webPort);
+    }
 
     started = true;
     return {

@@ -33,7 +33,9 @@ const FRAMES = [
 ] as const;
 
 function parseEvent(data: unknown): DevEvent | undefined {
-  if (typeof data !== 'string') return undefined;
+  if (typeof data !== 'string') {
+    return undefined;
+  }
   try {
     return devEventSchema.safeParse(JSON.parse(data)).data;
   } catch {
@@ -104,7 +106,9 @@ export function useDevEvents({
      */
     const lose = () => {
       setPreview(undefined);
-      if (lost) return;
+      if (lost) {
+        return;
+      }
       lost = true;
       setConnection('unavailable');
       void client.resetQueries({ queryKey });
@@ -143,7 +147,9 @@ export function useDevEvents({
       }
       awaitNextFrame();
       // The same connection speaks again after a silence.
-      if (lost) recover();
+      if (lost) {
+        recover();
+      }
       if (event.type === 'preview') {
         setPreview((current) => nextPreview(current, event));
       } else if (event.type === 'preview-interrupted') {
@@ -152,12 +158,16 @@ export function useDevEvents({
         setPreviewUnavailable(true);
       } else {
         // A heartbeat reads too: a hint can be lost, and a row can change in place.
-        if (event.type === 'snapshot') setPreview(undefined);
+        if (event.type === 'snapshot') {
+          setPreview(undefined);
+        }
         reread();
       }
     };
 
-    for (const name of FRAMES) source.addEventListener(name, receive);
+    for (const name of FRAMES) {
+      source.addEventListener(name, receive);
+    }
     source.addEventListener('error', disconnect);
     awaitNextFrame();
     return () => {

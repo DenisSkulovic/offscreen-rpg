@@ -25,7 +25,9 @@ before(async () => {
         where grantee = 'game_runtime' and table_schema = 'public'
           and table_name in ('story_diagnostic_designation', 'story_diagnostic_access')`,
     );
-    for (const row of rows) await admin.query(row.statement);
+    for (const row of rows) {
+      await admin.query(row.statement);
+    }
   } finally {
     await admin.end();
   }
@@ -115,12 +117,13 @@ test('a held opening is refused for a non-inspector and allowed for an inspector
   const quoted = await h.quote(player);
   const before = await everything();
   const hold = { openingPolicy: 'hold' };
-  for (const cfg of [inspectionConfigSchema.parse({}), inspectorOnly(other)])
+  for (const cfg of [inspectionConfigSchema.parse({}), inspectorOnly(other)]) {
     assert.deepEqual(
       await h.launch(player, quoted, inspectionLaunchDeps(cfg), hold),
       { status: 'refused', code: 'hold_not_permitted' },
       h.errors.join(),
     );
+  }
   assert.deepEqual(await everything(), before);
 
   const allowed = await h.launch(

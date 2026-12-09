@@ -5,8 +5,12 @@ import { readdirSync } from 'node:fs';
 export type StackProfile = 'ordinary' | 'workbench';
 
 export function readStackProfile(value: string | undefined): StackProfile {
-  if (value === undefined || value === 'ordinary') return 'ordinary';
-  if (value === 'workbench') return value;
+  if (value === undefined || value === 'ordinary') {
+    return 'ordinary';
+  }
+  if (value === 'workbench') {
+    return value;
+  }
   throw new Error(
     'NOT RUN: OFFSCREEN_E2E_PROFILE must be unset, ordinary or workbench',
   );
@@ -22,8 +26,9 @@ export function checkWorkbenchOverrides(
   const refused = Object.keys(overrides).filter((name) =>
     FIXED_IN_WORKBENCH.test(name),
   );
-  if (refused.length > 0)
+  if (refused.length > 0) {
     throw new Error(`workbench profile refuses ${refused.join(', ')}`);
+  }
 }
 
 /** `next dev` would load these on top of the explicit environment. */
@@ -31,8 +36,9 @@ export function checkNoWebEnvFiles(webDir: string): void {
   const found = readdirSync(webDir).filter(
     (name) => name.startsWith('.env') && !name.endsWith('.example'),
   );
-  if (found.length > 0)
+  if (found.length > 0) {
     throw new Error(`NOT RUN: apps/web holds ${found.join(', ')}`);
+  }
 }
 
 export interface ServiceEnvs {
