@@ -18,14 +18,20 @@
     "./startup": {
       "types": "./dist/startup.d.ts",
       "default": "./dist/startup.js"
+    },
+    "./pool-metrics": {
+      "types": "./dist/pool-metrics.d.ts",
+      "default": "./dist/pool-metrics.js"
     }
   },
   "scripts": {
     "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/unit/*.test.mjs"
+    "test": "node --test test/unit/*.test.mjs",
+    "test:integration": "node --test test/integration/*.integration.mjs"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.9.1",
     "@opentelemetry/exporter-logs-otlp-grpc": "0.223.1",
     "@opentelemetry/exporter-metrics-otlp-grpc": "0.223.1",
     "@opentelemetry/exporter-trace-otlp-grpc": "0.223.1",
@@ -43,6 +49,7 @@
   "devDependencies": {
     "@offscreen/config": "workspace:*",
     "@types/node": "catalog:",
+    "pg": "8.23.0",
     "typescript": "catalog:"
   }
 }

@@ -91,7 +91,7 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | Where                       | What to check                                                                                                   |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `Offscreen \| Overview`     | Last runtime sample age, backend scrape success (1 succeeded, 0 failed), and the [HTTP and gameplay panels](#http-and-gameplay-panels). |
-| `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU) and observed fresh heap (not RSS). Filter by `job` and `instance`. |
+| `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU), observed fresh heap (not RSS) and [database connection pools](#database-pool-panels). Filter by `job` and `instance`. |
 | `Offscreen \| Telemetry`    | Metric points and log records per second at each pipeline stage. No exact loss figure.                          |
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
 | Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
@@ -128,6 +128,16 @@ A child's `returned` means the call came back, not that it succeeded: a refusal 
 Taking the change that added traces needs the [steps for mounted files](#pulling-changes-to-mounted-files). An older Collector drops **every** log record of a traced request and has nowhere to put the spans, and an older Grafana has no **Open trace** link. To check: call the API, then find its `request completed` record in Loki with the link beside `trace_id`. The change that added child spans needs the same steps; an older Collector drops every child span. To check it, call `GET /api/me` signed in and see `auth.verify_session` in the trace.
 
 **Seen** (2026-12-09): traces read back from a throwaway pinned Tempo by ID, and their records from Loki, fed by the built API code; the link's configuration loaded by a throwaway pinned Grafana. Child spans were read back the same way from a throwaway pinned Tempo. **Not verified:** the link clicked in Grafana, either query above in a running Grafana, and traces from the running applications.
+
+### Database pool panels
+
+Each line is one pool of one process: `job` (API or Worker), `instance` and pool (`runtime`, or `admin` for local Admin).
+
+- **Used is "not idle"**, including connections still opening. It does not mean a query is running.
+- An unused pool shows 0 entries: connections open on demand and close after 30 seconds idle.
+- **Waiting above 0** with utilization at 100% means callers are queueing for that pool. Readings are 15 seconds apart, so short waits are missed; no waiting in the panel is not proof of none.
+- These are the application's pools, not PostgreSQL's connection limit or other clients of the server.
+- A stopped process disappears after 60 seconds. Nothing is shown as zero in its place.
 
 ### HTTP and gameplay panels
 

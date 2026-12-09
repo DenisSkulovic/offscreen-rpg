@@ -524,7 +524,23 @@ test('provisioning, UIDs, panel inventory, datasource references and links are s
     new Set(overview.panels.map((p) => p.id)).size,
     overview.panels.length,
   );
-  assert.equal(runtime.panels.length + telemetry.panels.length, 6);
+  assert.deepEqual(
+    runtime.panels.map((p) => [p.type, p.title]),
+    [
+      ['timeseries', 'Event loop utilization'],
+      ['timeseries', 'Observed fresh heap used'],
+      ['timeseries', 'Heap used by space'],
+      [
+        'row',
+        "Database connection pools | each process's own pool, not the server",
+      ],
+      ['timeseries', 'Pool entries idle and not idle'],
+      ['timeseries', 'Pool connection limit'],
+      ['timeseries', 'Non-idle pool utilization'],
+      ['timeseries', 'Requests waiting for a pool connection'],
+    ],
+  );
+  assert.equal(telemetry.panels.length, 3);
   const datasource = { type: 'prometheus', uid: 'offscreen-metrics' };
   const logs = { type: 'loki', uid: 'offscreen-logs' };
   const targets = new Set([...uids.map((uid) => `/d/${uid}`), '/explore']);
@@ -561,6 +577,9 @@ test('metric queries select only actual families and jobs, without trace or RED 
     ),
   );
   assert.deepEqual([...families].sort(), [
+    'db_client_connection_count',
+    'db_client_connection_limit',
+    'db_client_connection_pending_requests',
     'nodejs_eventloop_utilization_ratio',
     'otelcol_exporter_sent_log_records',
     'otelcol_exporter_sent_metric_points',
@@ -687,6 +706,39 @@ test('request queries keep abandoned requests apart and invent no values', () =>
   ]);
 });
 
+test('pool queries read current values per process and pool, and invent none', () => {
+  const [, runtime] = dashboards();
+  const panels = runtime.panels.filter((p) =>
+    p.targets?.some((t) => t.expr.includes('db_client_connection')),
+  );
+  assert.equal(panels.length, 4);
+  for (const panel of panels) {
+    const [{ expr, legendFormat }] = panel.targets;
+    assert.doesNotMatch(expr, /rate\(|increase\(|sum\b|avg\b|vector\(/);
+    assert.ok(legendFormat.includes('{{db_client_connection_pool_name}}'));
+    // Every series read is limited to the selection and to the last 60 seconds. A selector
+    // holds Grafana's own `${...}` variables.
+    const selectors = [
+      ...expr.matchAll(
+        /(timestamp\()?db_client\w+\{(?:\$\{[^}]*\}|[^}$])*\}(\) < 60)?/g,
+      ),
+    ];
+    assert.ok(selectors.length >= 2);
+    assert.equal(
+      selectors.filter(([, timestamp, bound]) => timestamp && bound).length,
+      selectors.length / 2,
+    );
+    for (const [selector] of selectors) {
+      assert.ok(selector.includes('job=~"${job:regex}"'));
+      assert.ok(selector.includes('instance=~"${instance:regex}"'));
+    }
+  }
+  assert.match(
+    panels[2].targets[0].expr,
+    /^100 \* \(.+state="used".+\) \/ ignoring \(db_client_connection_state\) \(db_client_connection_limit/,
+  );
+});
+
 test('the PromQL fixture keeps nine assertions over the actual runtime queries', () => {
   const fixtureTests = JSON.parse(
     read(`${OBS}/tests/fixtures/d1/promql-tests.json`),
@@ -695,7 +747,9 @@ test('the PromQL fixture keeps nine assertions over the actual runtime queries',
   assert.equal(assertions.length, 9);
   const shape = (expr) => expr.replace(/\b(job|instance)=~"[^"]*"/g, '$1=~"_"');
   const runtime = new Set(
-    dashboards()[1].panels.flatMap((p) => p.targets.map((t) => shape(t.expr))),
+    dashboards()[1].panels.flatMap((p) =>
+      (p.targets ?? []).map((t) => shape(t.expr)),
+    ),
   );
   for (const { expr } of assertions) {
     assert.ok(runtime.has(shape(expr)), 'fixture query matches a panel');
