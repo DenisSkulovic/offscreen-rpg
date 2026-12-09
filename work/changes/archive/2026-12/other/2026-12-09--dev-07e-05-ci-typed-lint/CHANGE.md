@@ -16,7 +16,7 @@ Owner commission 2026-12-09 (Cursor). DEV-07E-03 and DEV-07E-04 are accepted and
 | Branch                       | `change/DEV-07E-05-ci-typed-lint`                                                                                                                                        |
 | Worktree                     | `/home/dskul/projects/offscreen-rpg-dev-07e-05`                                                                                                                          |
 | Integration target           | `main` (squash join)                                                                                                                                                     |
-| Joined `main`                |                                                                                                                                                                          |
+| Joined `main`                | `32966babfff77415872a905f61e476297de86e84` (squash)                                                                                                                      |
 | Primary checkout             | `/home/dskul/projects/offscreen-rpg` on `change/story-play-dual-execution-mode`; not switched                                                                            |
 
 ## Scope
