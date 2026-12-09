@@ -124,7 +124,7 @@ The sensors reuse existing tools: ESLint 10.10 native bulk suppressions, Knip 6.
 1. **Controls first.** Without authorization the controls must match the merge base; with it, they must match the named reviewed revision exactly. It fails here, before `--prune` writes anything.
 2. The structural ESLint config: the type-unaware parser, the seven rules and `noInlineConfig`, over production source with tests excluded. It checks the result against the bulk-suppression baseline.
 3. `knip --production --include-entry-exports -W <enforced list>`. The list starts with the three workspaces that are clean today: `foundation/config`, `web/admin` and `web/authn`. `commerce/billing` and `commerce/pricing` are README-only placeholders, not workspaces.
-4. Reports for judgment: the magnitude report, and Knip findings in touched files of non-enforced packages.
+4. Reports for judgment: the magnitude report (approximate: paired by rule and message, not function identity), and Knip findings in touched files of non-enforced packages.
 
 Agents run it while building and before handoff.
 
@@ -135,7 +135,7 @@ Agents run it while building and before handoff.
 - the `check:structure` script;
 - the root lockfile entries and lockfile settings that resolve ESLint, Knip and typescript-eslint. Other dependency edits are not controls.
 
-**Target authority.** At the locked join the custodian runs the target's copy of the gate (`git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>`), so a candidate that replaces the gate or its command is still judged by the target's gate. A commissioned tooling Change passes `--allow-control-change <reviewed revision>`, a revision the custodian takes from the commission and review record. Later commits cannot reuse that authority.
+**Target authority.** At the locked join the custodian runs the target's copy of the gate (`git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>`), so a candidate that replaces the gate or its command is still judged by the target's gate. A commissioned tooling Change passes `--allow-control-change <reviewed revision>`, a revision the custodian takes from the commission and review record. The binding is by content, not ancestry: the joined tree's controls must equal the reviewed revision's, so a squash join and its publishing push pass, and any further control edit fails.
 
 **CI** (`structure.yml`) runs the base revision's copy of the gate. `BASE` is the pull request base, or `github.event.before` on push; when that is empty or all zeros it falls back to `origin/main`. A `Quality-controls: declared` trailer only passes the declaring commit on as a diagnostic, and the log says it is not verified authorization. The pre-push hook runs `origin/main`'s copy.
 
@@ -144,7 +144,7 @@ Agents run it while building and before handoff.
 - **Enforcing:** only the locked join.
 - **Early, bypassable:** the pre-push hook (`--no-verify` skips it) and CI. The workflow file comes from the candidate, and main has no branch protection, so CI reports after the push.
 
-Absolute bypass prevention needs remote branch protection, which is not proposed here and would be an owner decision. Not covered: a hand-edited version of a package *under* a tool in the lockfile (the importer entry is unchanged); reviewers see that in the lockfile diff.
+Absolute bypass prevention needs remote branch protection, which is not proposed here and would be an owner decision. Tool integrity is bounded, not a supply-chain guarantee. Not covered: a hand-edited version of a package *under* a tool in the lockfile (the importer entry is unchanged); reviewers see that in the lockfile diff.
 
 **Rejected, with evidence:**
 
@@ -233,7 +233,7 @@ All checks ran on 2026-12-09, provider-free. Evidence is kept in `offscreen-rpg-
 | Fast enough for the build loop | **PASS:** about 5 s in total on main. |
 | Semantic complexity is detected mechanically | **No.** Tier 3 is review only. |
 | The candidate routes correctly | **PASS, static check:** route diff and link check. |
-| Real clients load it | **Claude Code: PASS** (combined tree, `claude -p`, no tools): the new `AGENTS.md` loads through `CLAUDE.md`, no old "Compatibility route" or "nine-Design" text is present, and the join sentence is the corrected one. **Delegated Claude implementer: PASS:** it has its agent definition, the root `AGENTS.md` and the `check:structure` instruction. **Cursor: NOT RUN:** the local `cursor-agent` is not logged in. **Codex: NOT RUN:** not installed. |
+| Real clients load it | **Claude Code: PASS** (combined tree, `claude -p`, no tools): the new `AGENTS.md` loads through `CLAUDE.md`, no old "Compatibility route" or "nine-Design" text is present, and the join sentence is the corrected one. **Delegated Claude implementer: PASS:** it has its agent definition, the root `AGENTS.md` and the `check:structure` instruction. **Cursor: NOT RUN:** the local `cursor-agent` is not logged in. **Codex: NOT RUN:** not installed. Proposed disposition, subject to owner approval: activation does not wait for unavailable clients; Cursor gets its smoke check before substantial construction under the new harness; Codex stays NOT RUN until it is available. |
 | An agent consolidates instead of working around | **PARTIAL, then PASS** (one Sonnet run each; one sample is not a rate). Fixture: a refund bug inside an unnecessary float adapter beside the single formatter. Run 1 routed refunds to the formatter but left the now-unused adapter "since you only asked for the fix". `AGENTS.md` now says code your change leaves unused goes in the same Change. Run 2, with the same prompt, deleted the adapter and added a regression test: +7 / −27 lines, tests 3/3. Whether the harness yields simpler code on real tasks is **unproven** (see below). |
 
 **Built gate: requirements and what each part costs** (revision `87e54a31e`, 249 formatted lines; qualification receipt `d02-01-qualification-87e54a31e-RECEIPT.md`, 30 cases):
