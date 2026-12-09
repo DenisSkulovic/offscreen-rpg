@@ -17,6 +17,9 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
 from records import (
+    FAST_WINDOW_NS,
+    ROLLUP_HOUR_NS,
+    ROLLUP_MINUTE_NS,
     InjectableClock,
     MetricStats,
     SCHEMA_VERSION,
@@ -198,11 +201,13 @@ def metric_stats_from_block(block: Mapping[str, Any]) -> Optional[MetricStats]:
 
 
 _HOST_TIER_LABELS = ("raw", "minute", "hour")
+_ROLLUP_WIDTH_NS = {"minute": ROLLUP_MINUTE_NS, "hour": ROLLUP_HOUR_NS}
 _INCOMPLETE_BUCKET_DETAIL_LIMIT = 20
 _HOST_SELECTION_NOTE = (
     "raw windows, minute and hour rollups are resolutions of the same samples; each sample "
     "counts once, finer evidence preferred. Records are chosen by emission observedAt, so a "
-    "rollup emitted inside the window may include samples from before its start."
+    "rollup emitted inside the window may include samples from before its start. complete "
+    "describes this evidence selection, not continuous sampling across the requested interval."
 )
 
 
@@ -218,9 +223,10 @@ class _HostEvidence:
 
 
 def _decimal_ns(value: Any) -> Optional[int]:
+    """Non-negative monotonic nanoseconds (int or decimal string), else None."""
     if type(value) is int:
-        return value
-    if isinstance(value, str) and value.isdigit():
+        return value if value >= 0 else None
+    if isinstance(value, str) and value.isascii() and value.isdigit():
         return int(value)
     return None
 
@@ -237,9 +243,15 @@ def _host_evidence(record: Mapping[str, Any]) -> Optional[_HostEvidence]:
     if not isinstance(rollup, Mapping) or rollup.get("label") not in _HOST_TIER_LABELS[1:]:
         return None
     start = _decimal_ns(rollup.get("startMonotonicNs"))
-    width = _decimal_ns(rollup.get("widthNs"))
+    width = _ROLLUP_WIDTH_NS[rollup["label"]]
     windows = rollup.get("observedWindows")
-    if start is None or not width or type(windows) is not int or windows < 0:
+    if (
+        start is None
+        or _decimal_ns(rollup.get("widthNs")) != width
+        or start % width
+        or type(windows) is not int
+        or not 0 <= windows <= width // FAST_WINDOW_NS
+    ):
         return None
     tier = _HOST_TIER_LABELS.index(rollup["label"])
     return _HostEvidence(record=record, tier=tier, start_ns=start, end_ns=start + width, windows=windows)
@@ -294,7 +306,8 @@ def select_host_evidence(
         for tier, candidates in enumerate(tiers):
             kept: list[_HostEvidence] = []
             for item in sorted(candidates, key=lambda entry: entry.start_ns):
-                if kept and item.start_ns < kept[-1].end_ns:
+                occupied_end = kept[-1].start_ns + FAST_WINDOW_NS if tier == 0 and kept else 0
+                if kept and item.start_ns < max(kept[-1].end_ns, occupied_end):
                     ambiguous += 1
                     continue
                 overlaps = [index.overlap(item.start_ns, item.end_ns) for index in finer]
@@ -303,7 +316,9 @@ def select_host_evidence(
                     continue
                 excluded += 1
                 covered = sum(inside for _, inside, _ in overlaps)
-                if any(straddle for _, _, straddle in overlaps) or covered < item.windows:
+                capacity = (item.end_ns - item.start_ns) // FAST_WINDOW_NS
+                # Matching counts do not prove the same windows: only a fully covered nominal bucket does.
+                if any(straddle for _, _, straddle in overlaps) or covered < capacity:
                     incomplete.append(
                         {
                             "scopeId": scope,
@@ -312,6 +327,7 @@ def select_host_evidence(
                             "startMonotonicNs": str(item.start_ns),
                             "widthNs": str(item.end_ns - item.start_ns),
                             "observedWindows": item.windows,
+                            "nominalWindows": capacity,
                             "windowsFromFinerEvidence": covered,
                         }
                     )
@@ -326,27 +342,35 @@ def select_host_evidence(
         "ambiguousRecords": ambiguous,
         "incompleteBucketCount": len(incomplete),
         "incompleteBuckets": incomplete[:_INCOMPLETE_BUCKET_DETAIL_LIMIT],
-        "complete": not (unusable or ambiguous or incomplete),
+        "complete": bool(selected) and not (unusable or ambiguous or incomplete),
         "selectionNote": _HOST_SELECTION_NOTE,
     }
     return selected, coverage
 
 
 def merge_host_metric_stats(records: Sequence[Mapping[str, Any]], metric: str) -> dict[str, Any]:
-    """Weighted sum/count merge over non-overlapping host evidence; absent metric stays null."""
+    """Weighted sum/count merge over non-overlapping host evidence; absent metric stays null.
+
+    Selected records without samples of this metric keep coverage incomplete.
+    """
     selected, coverage = select_host_evidence(records)
     merged = MetricStats(min=None, max=None, sum=0, count=0)
+    without_metric = 0
     for record in selected:
         metrics = record.get("metrics")
         block = metrics.get(metric) if isinstance(metrics, Mapping) else None
         stats = metric_stats_from_block(block) if isinstance(block, Mapping) else None
-        if stats is not None:
+        if stats is None:
+            without_metric += 1
+        else:
             merged = MetricStats.merge(merged, stats)
     result = merged.as_dict()
     result["coverage"] = {
         "sampleCount": merged.count,
         "absentIsNull": True,
         **coverage,
+        "recordsWithoutMetric": without_metric,
+        "complete": coverage["complete"] and without_metric == 0 and merged.count > 0,
     }
     return result
 

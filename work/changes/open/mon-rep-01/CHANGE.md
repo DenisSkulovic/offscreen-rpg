@@ -1,6 +1,6 @@
 # Change: correct historical workstation memory aggregation (MON-REP-01)
 
-**State:** Candidate, awaiting independent built-result review; not joined.
+**State:** Corrected candidate, awaiting focused confirmation; not joined. Independent built-result review of `d8fdcd730` (observed main `c359f5b92`): **REVISE**. Aggregation algorithm, weighted statistics, identity separation, minimum correction, export compatibility and structure accepted for continuation; H01 (coverage semantics) and H02 (interval contract) resolved below.
 **Kind:** `implementation` (defect correction).
 **Approval and owner:** commissioned by the ChatGPT coordinator, 2026-12-09, from the OBS-REQ-01 simplification assessment; compact direct route.
 **Planner admission:** compact direct work; this file alone carries impact and reconciliation.
@@ -22,7 +22,9 @@
 ## Design (as built)
 
 - `select_host_evidence`, local to `report.py`: per `(scopeId, collectorSession)` (scope carries the boot), place each record on the monotonic window-start axis using `host.rollup_host_windows` membership (a window belongs to the bucket that holds its start). Select raw windows first, then minute, then hour rollups; admit a coarser bucket only where no selected finer evidence overlaps it. The overlap check is a bisect over each finer tier's sorted intervals, with prefix window counts: O(n log n), no pairwise comparison.
-- An excluded bucket is disclosed in `coverage.incompleteBuckets` when the finer evidence inside it covers fewer than its `observedWindows`, or when a finer interval straddles its edge. Records with a missing or ambiguous interval or identity, and same-tier overlaps, are counted in `unusableRecords` or `ambiguousRecords`; none of these is counted. `coverage.complete` and the report's `partialRange` reflect all three.
+- An excluded bucket counts as replaced only when the finer evidence inside it covers the whole nominal bucket (`width / 1 s` windows) with no straddling interval; matching `observedWindows` counts are not proof (H01). Otherwise it is disclosed in `coverage.incompleteBuckets`. Raw windows less than 1 s apart in one session are ambiguous.
+- Interval contract (H02): monotonic starts must be non-negative ASCII decimals; a rollup's width must equal the `records.py` minute or hour constant for its label, its start must be aligned to that width (as the collector sets it), and `observedWindows` must be an integer from 0 to the bucket's capacity. Anything else is in `unusableRecords`, as are records with a missing identity; same-tier overlaps are in `ambiguousRecords`. None of these is counted.
+- `coverage.complete` describes the evidence selection, not continuous sampling across the requested interval. It is false when nothing usable was selected, when any selected record lacks samples of the metric (`recordsWithoutMetric`), or when anything was disclosed; the report's `partialRange` follows it.
 - `merge_host_metric_stats` merges the selected blocks with the existing `MetricStats.merge`. Blocks with no usable observation stay unknown.
 - `hostMemAvailableMinBytes` is the minimum of the selected aggregate, passed into `nested_runtime_attribution`; its second calculation is removed.
 - `spikeMaxRetained` is unchanged: the highest observed raw sample, documented as an observed extreme, not a kernel peak.
@@ -40,13 +42,14 @@
 
 ## Acceptance and assigned proof
 
-- **Counterexamples (in `test_report.py` / `test_export.py`):** the same samples in raw, minute and hour tiers count once; an older minute rollup plus sparse recent raw windows keeps the weighted mean; an older hour bucket survives raw expiry; a partially overlapping bucket neither duplicates nor claims completeness; an hour bucket covered by minute rollups counts once; distinct session and boot identities are not deduplicated; empty and missing metric evidence stays unknown; a record without an interval is disclosed, not counted; 3,600 windows against 60 minute rollups select ordered; the host minimum lies in an earlier record and the retained raw spike stays correct; the export keeps raw and rollup rows and discloses non-additivity.
+- **Counterexamples (in `test_report.py` / `test_export.py`):** the same samples in raw, minute and hour tiers count once; an older minute rollup plus sparse recent raw windows keeps the weighted mean; an older hour bucket survives raw expiry; a partially overlapping bucket neither duplicates nor claims completeness; a partial minute rollup of 30 windows against 30 different retained raw windows in the same bucket and identity is not counted twice and stays incomplete; a fully covered hour bucket (60 minute rollups) counts once and is complete, while a partially covered one is incomplete; no host memory evidence, including a health-only stored report, is not complete; missing and zero-sample MemAvailable is not complete; negative width, wrong width for the tier, misaligned or negative start, non-ASCII digits and impossible observed-window counts are unusable; distinct session and boot identities are not deduplicated; empty and missing metric evidence stays unknown; a record without an interval is disclosed, not counted; 3,600 windows against 60 minute rollups select ordered; the host minimum lies in an earlier record and the retained raw spike stays correct; the export keeps raw and rollup rows and discloses non-additivity.
 - **Negative control:** the new report tests run against `main`'s `report.py` (plus a selection stub needed for the import): 6 FAIL and 4 ERROR, which shows the tests detect the defect.
-- **Verification:** all 11 monitoring Python suites PASS; `pnpm check:structure` PASS against `49f07e317`; remark clean on changed Markdown. Live installation, a running collector and real historical state are NOT RUN.
+- **Verification (correction):** `test_report` 35 and `test_export` 16 PASS; `pnpm check:structure` result in the receipt below.
+- **Verification (first candidate):** all 11 monitoring Python suites PASS; `pnpm check:structure` PASS against `49f07e317`; remark clean on changed Markdown. Live installation, a running collector and real historical state are NOT RUN.
 
 ## Handoff and next action
 
-Independent built-result review, then join. Not addressed here (other owners): `collector.py` feeds a raw window to a bucket only by flush count, so a window that falls outside its nominal bucket is omitted from that rollup and reported only as lower coverage (collector speculative generality was a separate assessment lead).
+Focused confirmation of H01/H02, then join. **Inherited gap, outside this correction:** `collector.py` feeds a raw window to a bucket only by flush count, so a window that falls outside its nominal bucket is omitted from that rollup and reported only as lower coverage (collector speculative generality was a separate assessment lead).
 
 ## Reconciliation ledger (required before Done)
 
