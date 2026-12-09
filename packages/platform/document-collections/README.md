@@ -24,9 +24,7 @@ Collaborative document collections on ordinary PostgreSQL. Private workspace.
 - Search, grep and filesystem reads of an edition each see one consistent snapshot.
 - A search or grep that cannot cover the whole edition within its bounds returns an explicit `incomplete`, never a silent miss.
 
-**Bounds.** One on-demand search of an unindexed edition decodes at most 64 MiB and 500 bodies, within the grep scan bound and the deadlines. Adoption indexes an edition eagerly only within the same limits.
-
-> **Wiki: Needs clarification.** Is the 64 MiB / 500-body limit a requirement or a tunable policy? The eager-adoption note below lets the planner add a decode-cost estimate to it. Owner question, recorded by AEH-D03.
+**Bounds.** Search, grep and adoption have bounded resource use. Selected policy (OD-W10-1): one on-demand search of an unindexed edition decodes at most 64 MiB and 500 bodies, within the grep scan bound and the deadlines, and adoption indexes an edition eagerly only within the same values. The values stay until workload evidence and their owner change them.
 
 **Not required here.** Text encoding, delta chains and codec admission belong to [`@offscreen/text-versioning`](../../foundation/text-versioning/CONTRACT.md). Database types and transactions (`Db`, `Tx`, `Executor`) belong to [`@offscreen/db`](../../foundation/db/README.md).
 
@@ -47,7 +45,7 @@ Collaborative document collections on ordinary PostgreSQL. Private workspace.
 
 ## Storage and search
 
-**Edits.** Every write locks the collection root `FOR UPDATE`, checks a fresh grant and writes an operation receipt.
+**Edits.** Locking the collection root `FOR UPDATE` serializes writers; the grant check and the receipt happen inside that transaction.
 
 **Bodies.** Bodies live in `collection_content`. Each row is write-once, collection-scoped and keyed by the SHA-256 of the text. A row holds a `raw`, `zstd` or `zstd-delta` frame produced by `@offscreen/text-versioning`. An edited body is stored as a delta against the version it replaced whenever the chain policy accepts it; otherwise it is a full frame. Reads decode the chain and verify every digest.
 
