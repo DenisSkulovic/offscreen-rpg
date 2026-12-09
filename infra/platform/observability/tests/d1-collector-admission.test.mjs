@@ -96,6 +96,7 @@ const WORKER_ERROR = [
 const API_MESSAGES = [
   'request completed',
   'request failed',
+  'request aborted',
   'request exception',
   'api listening',
   'database connection error outside a request',
@@ -132,7 +133,11 @@ const admitsExactly = (pattern, accepted, rejected = []) => {
   }
   for (const value of rejected) assert.doesNotMatch(value, pattern);
   // Nothing is listed in the pattern beyond what is expected.
-  const listed = pattern.source.replace(/^\^\(|\)\$$/g, '').split('|');
+  // `source` writes `/` as `\/`.
+  const listed = pattern.source
+    .replaceAll('\\/', '/')
+    .replace(/^\^\(|\)\$$/g, '')
+    .split('|');
   assert.deepEqual(listed.sort(), [...accepted].sort());
 };
 
@@ -162,6 +167,10 @@ test('the producer source was read', () => {
     /'request exception'/,
   );
   assert.match(
+    read('apps/api/src/bootstrap/request-logging.ts'),
+    /'request aborted'/,
+  );
+  assert.match(
     read('apps/api/src/bootstrap/story-runtime.ts'),
     /logger\.warn\('redis connection error'\)/,
   );
@@ -187,11 +196,121 @@ test('logs and metrics admit the three services; web logs stay dropped', () => {
       'resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"',
     ),
   );
+  const byService = admission.metric_conditions.filter((line) =>
+    line.includes('service.name'),
+  );
+  // Besides the shared list: only the request duration and the pools differ between services.
+  assert.deepEqual(byService.slice(1), [
+    'scope.name == "offscreen.http" and (resource.attributes["service.name"] != "game-api" or metric.name != "http.server.request.duration")',
+    'scope.name == "offscreen.db.pool" and resource.attributes["service.name"] != "game-api" and resource.attributes["service.name"] != "game-worker"',
+    'scope.name == "offscreen.db.pool" and datapoint.attributes["db.client.connection.pool.name"] == "admin" and resource.attributes["service.name"] != "game-api"',
+  ]);
+});
+
+test('pool metrics are bounded to what the pool module records', () => {
+  const source = read('packages/foundation/observability/src/pool-metrics.ts');
+  const conditions = admission.metric_conditions.filter((line) =>
+    line.startsWith('scope.name == "offscreen.db.pool" and '),
+  );
+  assert.equal(conditions.length, 10);
   assert.equal(
-    admission.metric_conditions.filter((line) => line.includes('service.name'))
-      .length,
-    1,
-    'metric rules do not differ between services',
+    only(source, /getMeter\('([^']+)'\)/),
+    'offscreen.db.pool',
+    'the meter the rules name',
+  );
+  const names = quoted(source).filter((word) =>
+    /^db\.client\.connection\.(count|limit|pending_requests)$/.test(word),
+  );
+  assert.equal(names.length, 3);
+  const listed = (text) => {
+    const found = conditions.filter((line) => line.includes(text));
+    assert.equal(found.length, 1, text);
+    return patterns(found[0])[0];
+  };
+  // `[.]` is a literal dot, as in the operation names.
+  assert.deepEqual(
+    listed('not IsMatch(metric.name')
+      .source.slice(2, -2)
+      .replaceAll('[.]', '.')
+      .split('|'),
+    names,
+  );
+  admitsExactly(
+    listed(
+      'not IsString(datapoint.attributes["db.client.connection.pool.name"',
+    ),
+    quoted(only(source, /type PoolName =([^;]*);/)),
+    ['primary', 'game', ''],
+  );
+  admitsExactly(
+    listed('datapoint.attributes["db.client.connection.state"]'),
+    [...source.matchAll(/'db\.client\.connection\.state': '(\w+)'/g)].map(
+      (match) => match[1],
+    ),
+    ['active', 'waiting', ''],
+  );
+});
+
+test('request duration values are bounded to what the API records', () => {
+  const source = read('apps/api/src/bootstrap/request-outcome.ts');
+  const methods = quoted(
+    only(source, /const METHODS = new Set\(\[([\s\S]*?)\]\)/),
+  );
+  const pattern = (key) =>
+    patterns(
+      entry(
+        admission.metric_conditions,
+        `scope.name == "offscreen.http" and (not IsString(datapoint.attributes["${key}"])`,
+      ),
+    )[0];
+  admitsExactly(
+    pattern('http.request.method'),
+    [...methods, '_OTHER'],
+    ['OTHER', 'PROPFIND', 'get'],
+  );
+  admitsExactly(
+    pattern('offscreen.http.outcome'),
+    ['completed', 'aborted'],
+    ['failed', ''],
+  );
+});
+
+test('a route is admitted only as a pair the API reports', () => {
+  const source = read('apps/api/src/bootstrap/request-outcome.ts');
+  const table = only(source, /const ROUTES[^=]*= \{([\s\S]*?)\n\};/);
+  const pairs = [
+    ...table.matchAll(/(\w+): new Set\(\[([\s\S]*?)\]\)/g),
+  ].flatMap(([, method, list]) =>
+    quoted(list).map((route) => `${method} ${route}`),
+  );
+  assert.equal(pairs.length, 39);
+
+  const metric = entry(
+    admission.metric_conditions,
+    'scope.name == "offscreen.http" and datapoint.attributes["http.route"] != nil and (',
+  );
+  const log = entry(statements, 'delete_key(log.attributes, "route") where ');
+  const span = entry(
+    admission.trace_conditions,
+    'scope.name == "offscreen.http" and (span.attributes["http.route"] != nil and (',
+  );
+  for (const line of [metric, log, span]) {
+    assert.match(line, /IsMatch\(Concat\(\[.+\], " "\), "/);
+    const pattern = new RegExp(line.match(/" "\), "([^"]*)"\)/)[1]);
+    admitsExactly(pattern, pairs, [
+      'GET /api/stories/11111111-1111-4111-8111-111111111111',
+      'GET /api/{*path}',
+      'HEAD /healthz/live',
+      'POST /api/me',
+      'OTHER /api/me',
+    ]);
+  }
+  // The method it is paired with is normalized first.
+  assert.ok(
+    statements.indexOf(log) >
+      statements.findIndex((s) =>
+        s.startsWith('set(log.attributes["method"], "OTHER")'),
+      ),
   );
 });
 
@@ -205,7 +324,9 @@ test('environment, instance id, scope, trace and severity limits remain', () => 
     'resource.attributes["deployment.environment.name"] != "development"',
     'scope.name != "@opentelemetry/instrumentation-pino" or scope.version != "0.69.0"',
     'not IsString(log.body)',
-    'not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)',
+    // Only game-api records may carry a trace, and then both IDs.
+    'resource.attributes["service.name"] != "game-api" and (not IsEmpty(log.trace_id) or not IsEmpty(log.span_id))',
+    '(IsEmpty(log.trace_id) and not IsEmpty(log.span_id)) or (not IsEmpty(log.trace_id) and IsEmpty(log.span_id))',
     'log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR',
   ]) {
     assert.ok(logConditions.includes(condition), condition);
@@ -239,6 +360,14 @@ test('the API warnings are admitted at WARN only', () => {
   const warn = entry(logConditions, `${API} and IsMatch(`);
   assert.ok(warn.endsWith('and log.severity_number != SEVERITY_NUMBER_WARN'));
   admitsExactly(patterns(warn)[0], API_WARN, API_MESSAGES);
+});
+
+test('an aborted request is admitted at INFO only', () => {
+  assert.ok(
+    logConditions.includes(
+      'log.body == "request aborted" and log.severity_number != SEVERITY_NUMBER_INFO',
+    ),
+  );
 });
 
 test('request exception and every worker message are bound to their severity', () => {
@@ -293,9 +422,10 @@ test('only the listed attributes survive each message', () => {
   const kept = statements.filter((line) =>
     line.startsWith('keep_keys(log.attributes'),
   );
-  const completion = '["requestId", "responseTime", "method", "status"]';
+  const completion =
+    '["requestId", "responseTime", "method", "status", "route"]';
   assert.deepEqual(kept.slice(0, -1), [
-    `keep_keys(log.attributes, ${completion}) where (log.body == "request completed" or log.body == "request failed")`,
+    `keep_keys(log.attributes, ${completion}) where (log.body == "request completed" or log.body == "request failed" or log.body == "request aborted")`,
     'keep_keys(log.attributes, ["port"]) where log.body == "api listening"',
     'keep_keys(log.attributes, ["requestId", "status", "code"]) where log.body == "request exception"',
     'keep_keys(log.attributes, ["activity"]) where log.body == "activity started"',
@@ -310,6 +440,7 @@ test('only the listed attributes survive each message', () => {
     [
       'request completed',
       'request failed',
+      'request aborted',
       'request exception',
       'api listening',
       'activity started',
@@ -425,6 +556,44 @@ test('request exception keeps only a 5xx status and a 5xx refusal code', () => {
   );
 });
 
+test('two game-api spans are admitted: the request span and its operations', () => {
+  const conditions = admission.trace_conditions;
+  for (const condition of [
+    'resource.attributes["service.name"] != "game-api"',
+    'resource.attributes["deployment.environment.name"] != "development"',
+    'scope.name != "offscreen.http" and scope.name != "offscreen.api.operations"',
+    'scope.version != ""',
+    'span.trace_state != ""',
+    'Len(span.events) != 0 or Len(span.links) != 0',
+    'span.status.message != "" or span.status.code == STATUS_CODE_OK',
+    'scope.name == "offscreen.http" and (span.kind != SPAN_KIND_SERVER or not IsEmpty(span.parent_span_id))',
+    'scope.name == "offscreen.api.operations" and (span.kind != SPAN_KIND_INTERNAL or IsEmpty(span.parent_span_id))',
+    'scope.name == "offscreen.api.operations" and Len(span.attributes) != 1',
+  ]) {
+    assert.ok(conditions.includes(condition), condition);
+  }
+  // A rule about HTTP attributes or about having no parent must not reach an operation span.
+  for (const condition of conditions) {
+    if (/http\.|SPAN_KIND_SERVER|offscreen\.operation/.test(condition)) {
+      assert.match(
+        condition,
+        /^scope\.name == "offscreen\.(http|api\.operations)" and /,
+        condition,
+      );
+    }
+  }
+  // The same resource identity as for logs and metrics.
+  const identity = 'not IsString(resource.attributes["service.instance';
+  assert.equal(entry(conditions, identity), entry(logConditions, identity));
+  assert.deepEqual(sanitize.trace_statements, [
+    'keep_keys(resource.attributes, ["service.name", "deployment.environment.name", "service.instance.id"])',
+    'set(resource.schema_url, "")',
+    'keep_keys(scope.attributes, [])',
+    'set(scope.version, "")',
+    'set(scope.schema_url, "")',
+  ]);
+});
+
 test('receivers, limits, pipelines, exporters and queues are unchanged', () => {
   assert.equal(admission.error_mode, 'propagate');
   assert.equal(sanitize.error_mode, 'propagate');
@@ -467,6 +636,10 @@ test('receivers, limits, pipelines, exporters and queues are unchanged', () => {
     },
   });
   assert.deepEqual(collector.exporters, {
+    'otlp_grpc/tempo': {
+      ...exporter('tempo:4317'),
+      tls: { insecure: true },
+    },
     'otlp_http/loki': exporter('http://loki:3100/otlp'),
     'otlp_http/prometheus': exporter('http://prometheus:9090/api/v1/otlp'),
   });
@@ -487,5 +660,38 @@ test('receivers, limits, pipelines, exporters and queues are unchanged', () => {
       processors,
       exporters: ['otlp_http/prometheus'],
     },
+    traces: {
+      receivers: ['otlp'],
+      processors,
+      exporters: ['otlp_grpc/tempo'],
+    },
   });
+});
+
+test('the operation names are the ones the API can emit', () => {
+  const source = read('apps/api/src/bootstrap/operation-tracing.ts');
+  const list = source.slice(
+    source.indexOf('OPERATION_NAMES = ['),
+    source.indexOf('] as const'),
+  );
+  const names = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  assert.equal(names.length, 15);
+  const line = entry(
+    admission.trace_conditions,
+    'scope.name == "offscreen.api.operations" and not IsMatch(span.name',
+  );
+  const [pattern] = patterns(line);
+  // `[.]` is a literal dot; written this way the list needs no escaping in YAML.
+  assert.deepEqual(
+    pattern.source.slice(2, -2).replaceAll('[.]', '.').split('|'),
+    names,
+  );
+  for (const name of [
+    'story.delete',
+    'auth.verify_sessions',
+    'storyXread_view',
+    'GET /api/me',
+  ]) {
+    assert.doesNotMatch(name, pattern);
+  }
 });

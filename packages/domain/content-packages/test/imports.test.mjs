@@ -191,7 +191,10 @@ test('start package directory preparation preserves authored activation boundari
   assert.ok(obligation && 'data' in obligation);
   assert.equal(obligation.data.version, 1);
   assert.equal(obligation.data.obligation.due.gameSecond, 12);
-  assert.equal(obligation.data.obligation.consequence.condition.id, 'high-tide');
+  assert.equal(
+    obligation.data.obligation.consequence.condition.id,
+    'high-tide',
+  );
 });
 
 test('world preparation rejects symlink, traversal, duplicate paths, missing orientation and oversize files', async () => {

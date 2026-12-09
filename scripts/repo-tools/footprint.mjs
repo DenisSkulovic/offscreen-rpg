@@ -61,5 +61,4 @@ const rows = [...totals].map(([kind, { added, removed }]) => ({
   removed,
   net: added - removed,
 }));
-/* global console */
 console.table(rows.sort((a, b) => a.kind.localeCompare(b.kind)));

@@ -137,9 +137,12 @@ test('the live source authenticates only registered exchange-bound digests', asy
   })
     .withIdentity('gen-1')
     .build();
-  assert.deepEqual(await liveEvidenceSource(receipt).authenticate(tx(binding), request), {
-    ok: false,
-  });
+  assert.deepEqual(
+    await liveEvidenceSource(receipt).authenticate(tx(binding), request),
+    {
+      ok: false,
+    },
+  );
   const registered = createLiveExchangeReceipt({
     operationId: binding.operationId,
     physicalDispatchKey: binding.physicalDispatchKey,
@@ -156,7 +159,11 @@ test('the live source authenticates only registered exchange-bound digests', asy
   const observation = registerObservationOnReceipt(registered, {
     kind: 'uncertain',
     binding,
-    evidence: { providerEffectId: 'gen-1', amountLexeme: null, measurements: [] },
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: null,
+      measurements: [],
+    },
     actorId: 'user',
     source: 'runtime',
     observedAt: '2028-01-01T00:00:00.000Z',
@@ -170,17 +177,18 @@ test('the live source authenticates only registered exchange-bound digests', asy
   );
 });
 
-const QUALIFIED_METADATA: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }> = {
-  kind: 'ok',
-  generationId: 'gen-1',
-  model: 'model-a',
-  providerName: 'provider-a',
-  totalCostLexeme: '0.01',
-  cancelled: false,
-  finishReason: 'tool_calls',
-  tokens: { prompt: 4, completion: 2 },
-  operationalFinality: 'qualified',
-};
+const QUALIFIED_METADATA: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }> =
+  {
+    kind: 'ok',
+    generationId: 'gen-1',
+    model: 'model-a',
+    providerName: 'provider-a',
+    totalCostLexeme: '0.01',
+    cancelled: false,
+    finishReason: 'tool_calls',
+    tokens: { prompt: 4, completion: 2 },
+    operationalFinality: 'qualified',
+  };
 
 test('live source rejects a qualified charge digest that does not match committed evidence', async () => {
   const tx = (stored: unknown) =>
@@ -269,7 +277,11 @@ test('live source rejects a final-charge digest after only uncertain registratio
   registerObservationOnReceipt(builder, {
     kind: 'uncertain',
     binding,
-    evidence: { providerEffectId: 'gen-1', amountLexeme: null, measurements: [] },
+    evidence: {
+      providerEffectId: 'gen-1',
+      amountLexeme: null,
+      measurements: [],
+    },
     actorId: 'user',
     source: 'runtime',
     observedAt: '2028-01-01T00:00:00.000Z',
@@ -422,7 +434,11 @@ test('the live source rejects a mismatched wire or route revision', async () => 
     {
       kind: 'uncertain',
       binding,
-      evidence: { providerEffectId: 'gen-1', amountLexeme: null, measurements: [] },
+      evidence: {
+        providerEffectId: 'gen-1',
+        amountLexeme: null,
+        measurements: [],
+      },
       actorId: 'user',
       source: 'runtime',
       observedAt: '2028-01-01T00:00:00.000Z',
@@ -474,8 +490,9 @@ test('the scripted source authenticates only the stored binding of a runtime obs
     [{ ...binding, physicalDispatchKey: 'other' }, request],
     [null, request],
     [binding, { ...request, source: 'operator' as const }],
-  ] as const)
+  ] as const) {
     assert.deepEqual(await source.authenticate(tx(stored), asked), {
       ok: false,
     });
+  }
 });

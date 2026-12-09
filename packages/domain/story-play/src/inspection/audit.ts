@@ -88,7 +88,9 @@ export async function inspectedRead<T extends { readonly kind: string }>(
       { isolationLevel: 'repeatable read' },
     );
   } catch (error) {
-    if (!(error instanceof AuthorityDenied)) throw error;
+    if (!(error instanceof AuthorityDenied)) {
+      throw error;
+    }
     await db
       .transaction((tx) =>
         recordAccess(tx, {

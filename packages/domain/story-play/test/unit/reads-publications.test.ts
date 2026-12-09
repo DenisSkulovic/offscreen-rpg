@@ -79,7 +79,7 @@ test('the cursor pages older sequences of its own story only', async () => {
     cursor: encodePublicationCursor(id(1), 7),
   });
   assert.deepEqual(params(older.wheres[2]!), [id(1), 'passage', 7]);
-  for (const cursor of [encodePublicationCursor(id(2), 7), 'junk'])
+  for (const cursor of [encodePublicationCursor(id(2), 7), 'junk']) {
     assert.deepEqual(
       await listPublications(fakeDb([[member], [root]]).db, actor, {
         storyId: id(1),
@@ -87,6 +87,7 @@ test('the cursor pages older sequences of its own story only', async () => {
       }),
       { kind: 'invalid-cursor' },
     );
+  }
 });
 
 test('an erased or corrupt body is content_unavailable and a busy codec content_busy', async () => {

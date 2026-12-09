@@ -1,6 +1,5 @@
 // Offline proof of the P0 identity and admission predicates: temporary directories and stubbed
 // Git/engine/role/structure observations only. No daemon, app or native claim.
-/* global structuredClone */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
@@ -1195,6 +1194,28 @@ const attributes = (map) =>
     key,
     value: { stringValue: value },
   }));
+/** The API's request duration for one GET, with or without a route. */
+const requestDuration = (route) => ({
+  name: 'http.server.request.duration',
+  unit: 's',
+  histogram: {
+    aggregationTemporality: 2,
+    dataPoints: [
+      {
+        count: '1',
+        attributes: [
+          ...attributes({
+            'http.request.method': 'GET',
+            'offscreen.http.outcome': 'completed',
+            ...(route && { 'http.route': route }),
+          }),
+          { key: 'http.response.status_code', value: { intValue: '200' } },
+        ],
+      },
+    ],
+  },
+});
+
 const resource = (extra = {}) => ({
   attributes: attributes({
     'service.name': 'game-api',
@@ -2529,11 +2550,17 @@ test('the observation window opens after readiness and ends responsive', async (
 test('the capture contract rejects any record outside the source schema', () => {
   const WEB = '33333333-3333-4333-8333-333333333333';
   const web = { 'service.name': 'game-web', 'service.instance.id': WEB };
-  const check = ({ log = {}, api = {}, other = { extra: web } } = {}) =>
+  const check = ({ log = {}, api = {}, other = { extra: web }, http } = {}) =>
     checkCaptureContract(
       parseWireExport(logLine(log), 'logs', [WIRE_CANARY]),
       parseWireExport(
-        Buffer.concat([metricLine(api), metricLine(other)]),
+        Buffer.concat([
+          metricLine(api),
+          metricLine(other),
+          ...(http
+            ? [metricLine({ scope: { name: 'offscreen.http' }, metrics: http })]
+            : []),
+        ]),
         'metrics',
         [WIRE_CANARY],
       ),
@@ -2564,8 +2591,13 @@ test('the capture contract rejects any record outside the source schema', () => 
     [record({ body: { stringValue: 'raw GET /x' } }), 'capture-log-body'],
     [record({ severityText: 'warn' }), 'capture-log-severity'],
     [record({ traceId: 'ab' }), 'capture-log-record'],
+    [record({ traceId: 'a'.repeat(32) }), 'capture-log-record'],
+    [record({ spanId: 'b'.repeat(16) }), 'capture-log-record'],
+    [record({ flags: 1 }), 'capture-log-record'],
     [field('context', { stringValue: 'x' }), 'capture-log-field'],
     [field('err.name', { stringValue: 'x' }), 'capture-log-field'],
+    [field('route', { stringValue: '/api/me' }), 'capture-log-field'],
+    [{ http: [requestDuration('/healthz/x')] }, 'capture-metric-attributes'],
     [
       record({
         attributes: logRecord().attributes.map((a) =>
@@ -2623,6 +2655,12 @@ test('the capture contract rejects any record outside the source schema', () => 
     [{ other: { extra: { 'service.name': 'game-web' } } }, 'capture-instance'],
   ]) {
     assert.throws(() => check(input), { code }, code);
+  }
+
+  check(field('route', { stringValue: '/healthz/live' }));
+  check(record({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), flags: 1 }));
+  for (const route of [undefined, '/healthz/ready']) {
+    check({ http: [requestDuration(route)] });
   }
 
   for (const point of [{ asDouble: 0 }, { asInt: 0 }, { asInt: '-1' }]) {

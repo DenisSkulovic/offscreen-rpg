@@ -52,9 +52,13 @@ const admission = new Admission();
 
 /** The UTF-8 length of a valid text, measured without allocating its bytes. */
 function utf8Length(text: string): number {
-  if (!text.isWellFormed()) throw new RangeError('text is not well-formed Unicode');
+  if (!text.isWellFormed()) {
+    throw new RangeError('text is not well-formed Unicode');
+  }
   const length = Buffer.byteLength(text, 'utf8');
-  if (length > MAX_TEXT_BYTES) throw new RangeError(`text exceeds ${MAX_TEXT_BYTES} bytes`);
+  if (length > MAX_TEXT_BYTES) {
+    throw new RangeError(`text exceeds ${MAX_TEXT_BYTES} bytes`);
+  }
   return length;
 }
 
@@ -76,7 +80,9 @@ export function digestOf(text: string): string {
 export async function encodeFull(text: string): Promise<Frame> {
   return admission.run(utf8Length(text), async (): Promise<Frame> => {
     const bytes = Buffer.from(text, 'utf8');
-    const packed = await compress(bytes, { params: { [Z.ZSTD_c_compressionLevel]: FULL_LEVEL } });
+    const packed = await compress(bytes, {
+      params: { [Z.ZSTD_c_compressionLevel]: FULL_LEVEL },
+    });
     return packed.length < bytes.length
       ? { encoding: 'zstd', payload: packed }
       : { encoding: 'raw', payload: bytes };
@@ -92,10 +98,16 @@ export async function encodeFull(text: string): Promise<Frame> {
 /** Hash and chain table size cap for deltas (2^22 entries each, about 25 MB of encoder state). */
 const MAX_MATCH_TABLE_LOG = 22;
 
-export async function encodeDelta(text: string, baseText: string): Promise<Frame> {
+export async function encodeDelta(
+  text: string,
+  baseText: string,
+): Promise<Frame> {
   const textBytes = utf8Length(text);
   const baseBytes = utf8Length(baseText);
-  const windowLog = Math.max(MIN_WINDOW_LOG, Math.ceil(Math.log2(baseBytes + textBytes + 1)));
+  const windowLog = Math.max(
+    MIN_WINDOW_LOG,
+    Math.ceil(Math.log2(baseBytes + textBytes + 1)),
+  );
   const payload = await admission.run(Math.max(textBytes, baseBytes), () =>
     compress(Buffer.from(text, 'utf8'), {
       dictionary: Buffer.from(baseText, 'utf8'),
@@ -140,20 +152,33 @@ export function acceptDelta(
   fullBytes?: number,
   policy: ChainPolicy = CHAIN_POLICY,
 ): boolean {
-  if (base.chainBytes + deltaBytes > policy.maxChainFactor * textBytes) return false;
-  if (deltaBytes * 4 < textBytes) return true;
+  if (base.chainBytes + deltaBytes > policy.maxChainFactor * textBytes) {
+    return false;
+  }
+  if (deltaBytes * 4 < textBytes) {
+    return true;
+  }
   return fullBytes !== undefined && deltaBytes < fullBytes;
 }
 
-async function decodeFrame(frame: Frame, previous: Buffer | undefined): Promise<Buffer> {
+async function decodeFrame(
+  frame: Frame,
+  previous: Buffer | undefined,
+): Promise<Buffer> {
   const { encoding, payload } = frame;
-  if (!Buffer.isBuffer(payload)) throw new CorruptContentError('payload is not a Buffer');
+  if (!Buffer.isBuffer(payload)) {
+    throw new CorruptContentError('payload is not a Buffer');
+  }
   // A raw frame may be empty (the empty text); a compressed frame never is.
-  if (encoding === 'raw') return payload;
+  if (encoding === 'raw') {
+    return payload;
+  }
   if (encoding !== 'zstd' && encoding !== 'zstd-delta') {
     throw new CorruptContentError('unknown encoding');
   }
-  if (payload.length === 0) throw new CorruptContentError('empty frame payload');
+  if (payload.length === 0) {
+    throw new CorruptContentError('empty frame payload');
+  }
   if (encoding === 'zstd-delta' && previous === undefined) {
     throw new CorruptContentError('delta frame has no base');
   }
@@ -175,10 +200,18 @@ async function replay(
   expectedDigest: string,
 ): Promise<string> {
   let current = start;
-  for (const frame of frames) current = await decodeFrame(frame, current);
-  if (current === undefined) throw new CorruptContentError('no frames');
-  if (current.length > MAX_TEXT_BYTES) throw new CorruptContentError('decoded text over cap');
-  if (sha256Hex(current) !== expectedDigest) throw new CorruptContentError('digest mismatch');
+  for (const frame of frames) {
+    current = await decodeFrame(frame, current);
+  }
+  if (current === undefined) {
+    throw new CorruptContentError('no frames');
+  }
+  if (current.length > MAX_TEXT_BYTES) {
+    throw new CorruptContentError('decoded text over cap');
+  }
+  if (sha256Hex(current) !== expectedDigest) {
+    throw new CorruptContentError('digest mismatch');
+  }
   return current.toString('utf8');
 }
 
@@ -194,7 +227,10 @@ function admitReconstruction(
   const large = (bytes: number) => bytes > DEFAULT_ADMISSION.thresholdBytes;
   const metered =
     large(baseBytes) ||
-    frames.some(({ encoding, payload }) => encoding !== 'raw' || large(payload?.length ?? 0));
+    frames.some(
+      ({ encoding, payload }) =>
+        encoding !== 'raw' || large(payload?.length ?? 0),
+    );
   return metered ? admission.runWithPermit(job) : job();
 }
 

@@ -1,0 +1,753 @@
+{
+  "variant": "proposed",
+  "cases": [
+    {
+      "name": "200-param",
+      "method": "GET",
+      "status": "200",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+      "spans": [
+        {
+          "name": "GET /api/stories/:storyId",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "network.protocol.version": "1.1",
+            "http.response.status_code": 200,
+            "http.route": "/api/stories/:storyId"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "http.route": "/api/stories/:storyId",
+                "http.response.status_code": 200
+              },
+              "count": 1,
+              "sum": 0.001626622,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 1,
+            "method": "GET",
+            "status": 200
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "spanId": "cc8d92e06ac041ff",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:05:00.032Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "span_id": "cc8d92e06ac041ff",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 1,
+          "method": "GET",
+          "status": 200,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "404-under-api",
+      "method": "GET",
+      "status": "404",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+      "spans": [
+        {
+          "name": "GET /api*path",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "network.protocol.version": "1.1",
+            "http.response.status_code": 404,
+            "http.route": "/api*path"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "http.route": "/api*path",
+                "http.response.status_code": 404
+              },
+              "count": 1,
+              "sum": 0.002438534,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 1,
+            "method": "GET",
+            "status": 404
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "spanId": "54912779ba33175f",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:05:00.286Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "span_id": "54912779ba33175f",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 1,
+          "method": "GET",
+          "status": 404,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "500-nest-throw",
+      "method": "GET",
+      "status": "500",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+      "spans": [
+        {
+          "name": "GET /api/stories/:storyId/boom",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "network.protocol.version": "1.1",
+            "http.response.status_code": 500,
+            "http.route": "/api/stories/:storyId/boom"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 2
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "http.route": "/api/stories/:storyId/boom",
+                "http.response.status_code": 500,
+                "error.type": "500"
+              },
+              "count": 1,
+              "sum": 0.001494168,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request exception",
+          "severity": 17,
+          "attributes": {
+            "service": "game-api",
+            "code": "internal_error",
+            "status": 500
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "spanId": "c1a037a550b57abc",
+          "traceFlags": 1
+        },
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request failed",
+          "severity": 17,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 1,
+            "method": "GET",
+            "status": 500
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "spanId": "c1a037a550b57abc",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "error",
+          "time": "2026-12-08T22:05:00.787Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "span_id": "c1a037a550b57abc",
+          "trace_flags": "01",
+          "code": "internal_error",
+          "status": 500,
+          "msg": "request exception"
+        },
+        {
+          "level": "error",
+          "time": "2026-12-08T22:05:00.787Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "span_id": "c1a037a550b57abc",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 1,
+          "method": "GET",
+          "status": 500,
+          "msg": "request failed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "500-express-next",
+      "method": "POST",
+      "status": "500",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+      "spans": [
+        {
+          "name": "POST /api/auth/sign-in/social",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "POST",
+            "url.scheme": "http",
+            "network.protocol.version": "1.1",
+            "http.response.status_code": 500,
+            "http.route": "/api/auth/sign-in/social"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 2
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "POST",
+                "http.route": "/api/auth/sign-in/social",
+                "http.response.status_code": 500,
+                "error.type": "500"
+              },
+              "count": 1,
+              "sum": 0.006878392,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request exception",
+          "severity": 17,
+          "attributes": {
+            "service": "game-api",
+            "code": "internal_error",
+            "status": 500
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "spanId": "13198d04943e61af",
+          "traceFlags": 1
+        },
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request failed",
+          "severity": 17,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 6,
+            "method": "POST",
+            "status": 500
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "spanId": "13198d04943e61af",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "error",
+          "time": "2026-12-08T22:04:58.579Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "span_id": "13198d04943e61af",
+          "trace_flags": "01",
+          "code": "internal_error",
+          "status": 500,
+          "msg": "request exception"
+        },
+        {
+          "level": "error",
+          "time": "2026-12-08T22:04:58.579Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "span_id": "13198d04943e61af",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 6,
+          "method": "POST",
+          "status": 500,
+          "msg": "request failed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "403-origin",
+      "method": "PUT",
+      "status": "403",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "spans": [
+        {
+          "name": "PUT /api",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "PUT",
+            "url.scheme": "http",
+            "network.protocol.version": "1.1",
+            "http.response.status_code": 403,
+            "http.route": "/api"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "PUT",
+                "http.route": "/api",
+                "http.response.status_code": 403
+              },
+              "count": 1,
+              "sum": 0.001503584,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 1,
+            "method": "PUT",
+            "status": 403
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "spanId": "0cc29b171c631709",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:04:58.707Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "span_id": "0cc29b171c631709",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 1,
+          "method": "PUT",
+          "status": 403,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "abort-before-headers",
+      "method": "GET",
+      "status": "no-response",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+      "spans": [
+        {
+          "name": "GET /api/stories/:storyId/slow",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "network.protocol.version": "1.1",
+            "http.response.status_code": 200,
+            "http.route": "/api/stories/:storyId/slow"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "http.route": "/api/stories/:storyId/slow",
+                "http.response.status_code": 200
+              },
+              "count": 1,
+              "sum": 0.156050536,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 156,
+            "method": "GET",
+            "status": 200
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "spanId": "c516ef5874b826af",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:04:59.621Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "span_id": "c516ef5874b826af",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 156,
+          "method": "GET",
+          "status": 200,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "outbound",
+      "method": "GET",
+      "status": "200",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+      "spans": [
+        {
+          "name": "GET",
+          "kind": "CLIENT",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "0451cf197ac479ec",
+          "attributes": {
+            "http.request.method": "GET",
+            "server.address": "127.0.0.1",
+            "server.port": "<port>",
+            "url.full": "http://127.0.0.1:<port>/downstream/SENTINEL-OUTPATH?X-Amz-Signature=REDACTED",
+            "http.response.status_code": 200,
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "GET /api/stories/:storyId/outbound",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "network.protocol.version": "1.1",
+            "http.response.status_code": 200,
+            "http.route": "/api/stories/:storyId/outbound"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "http.route": "/api/stories/:storyId/outbound",
+                "http.response.status_code": 200
+              },
+              "count": 1,
+              "sum": 0.013693994999999999,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 13,
+            "method": "GET",
+            "status": 200
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "spanId": "0451cf197ac479ec",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:05:00.035Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "span_id": "0451cf197ac479ec",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 13,
+          "method": "GET",
+          "status": 200,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": [
+        [
+          "GET /downstream/SENTINEL-OUTPATH?X-Amz-Signature=SENTINEL-AMZ HTTP/1.1",
+          "traceparent: 00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12-4d74ea67fed5af92-01",
+          "tracestate: vendor=SENTINEL-TRACESTATE"
+        ],
+        ["GET /via-fetch HTTP/1.1"]
+      ]
+    }
+  ]
+}

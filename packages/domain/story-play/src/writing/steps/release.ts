@@ -45,8 +45,9 @@ export function releaseUnsentStep(
       join story_play_admission m on m.id = a.admission_id
       where a.id = ${input.attemptId} and m.story_id = ${input.storyId}
       for no key update of a`);
-    if (attempt.rows[0]?.executor_ref !== input.executorRef)
+    if (attempt.rows[0]?.executor_ref !== input.executorRef) {
       throw new AuthorityDenied();
+    }
 
     const logicalAttemptId = String(input.try);
     const { rows } = await tx.execute<{
@@ -59,10 +60,15 @@ export function releaseUnsentStep(
         and logical_attempt_id = ${logicalAttemptId}
       for update`);
     const step = rows[0];
-    if (step === undefined) throw new Error('story play step is missing');
-    if (step.status === 'failed' && step.reason === 'released_unsent')
+    if (step === undefined) {
+      throw new Error('story play step is missing');
+    }
+    if (step.status === 'failed' && step.reason === 'released_unsent') {
       return { kind: 'released' };
-    if (step.status !== 'reserved') return { kind: 'dispatched' };
+    }
+    if (step.status !== 'reserved') {
+      return { kind: 'dispatched' };
+    }
 
     // A `reserved` row always has a Usage attempt (story_play_step_unreserved_check).
     const release = await releaseReserved(
@@ -72,7 +78,9 @@ export function releaseUnsentStep(
       step.usage_attempt_id!,
       'released_unsent',
     );
-    if (release.status !== 'released') return { kind: 'dispatched' };
+    if (release.status !== 'released') {
+      return { kind: 'dispatched' };
+    }
     await tx.execute(sql`
       update story_play_step
       set status = 'failed', reason = 'released_unsent', terminal_at = now()

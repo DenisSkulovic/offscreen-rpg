@@ -49,7 +49,9 @@ async function textAt(
     versionId,
     authorize: async () => undefined,
   });
-  if (read.kind !== 'ok') throw new Error('base document is not readable');
+  if (read.kind !== 'ok') {
+    throw new Error('base document is not readable');
+  }
   return read.text;
 }
 
@@ -70,7 +72,9 @@ export const baseReader =
         and (to_edition is null or to_edition > ${base.edition})
       limit 1`);
     const row = rows[0];
-    if (row === undefined) throw new Error('base document is not readable');
+    if (row === undefined) {
+      throw new Error('base document is not readable');
+    }
     return textAt(tx, base, row.document_id, row.version_id);
   };
 
@@ -110,7 +114,9 @@ export const loadWriterContext: WriterDeps['loadContext'] = (db, identity) =>
         on p.story_id = m.story_id and p.sequence = m.base_sequence
       where a.id = ${identity.attemptId}`);
     const base = rows[0];
-    if (base === undefined) throw new Error('attempt has no writer context');
+    if (base === undefined) {
+      throw new Error('attempt has no writer context');
+    }
 
     const parts = [
       `<creative-settings>\n${JSON.stringify(capture.effectiveSettings)}\n</creative-settings>`,
@@ -133,8 +139,9 @@ export const loadWriterContext: WriterDeps['loadContext'] = (db, identity) =>
         base.collection_edition === null ||
         base.passage_document_id === null ||
         base.passage_version_id === null
-      )
+      ) {
         throw new Error('continuation has no passage or chosen intention');
+      }
       const passage = await textAt(
         tx,
         {
@@ -170,12 +177,13 @@ export const loadWriterContext: WriterDeps['loadContext'] = (db, identity) =>
           where collection_id = ${adopted?.collectionId ?? identity.collectionId}
             and document_id = ${item.document_id} and version_id = ${item.version_id}
           limit 1`);
-        if (found[0] !== undefined)
+        if (found[0] !== undefined) {
           atHand.push({
             path: found[0].path,
             title: found[0].title,
             versionId: item.version_id,
           });
+        }
       }
     }
 
@@ -193,7 +201,9 @@ export const loadWriterContext: WriterDeps['loadContext'] = (db, identity) =>
             select 1 from story_configuration_reference
             where story_id = ${identity.storyId}
               and configuration_revision = ${revision} and alias = ${r.alias}`);
-          if (adopted.length === 0) throw new Error('reference not adopted');
+          if (adopted.length === 0) {
+            throw new Error('reference not adopted');
+          }
         },
       })),
       ...(capture.profile.skillVersionIds.length === 0

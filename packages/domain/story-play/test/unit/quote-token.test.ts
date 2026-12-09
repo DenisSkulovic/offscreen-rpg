@@ -70,8 +70,9 @@ test('a prepared launch is a signed zero-cost quote without price or route', () 
     },
     // A priced quote has no free phase.
     { ...payload, phaseCaps: { initialization: '0', opening: '0' } },
-  ])
+  ]) {
     assert.throws(() => signQuote(OLD, bad));
+  }
 });
 
 test('a previous key verifies until it is removed; new quotes use the current key', () => {
@@ -102,12 +103,13 @@ test('every altered, malformed or foreign token is refused without a reason', ()
     forge(encode({ ...payload, extra: 1 })),
     forge(encode({ ...payload, phaseCaps: { initialization: 1, opening: 2 } })),
   ];
-  for (const candidate of refused)
+  for (const candidate of refused) {
     assert.deepEqual(
       verifyQuote(OLD, candidate, expected),
       { ok: false },
       candidate.slice(0, 60),
     );
+  }
 });
 
 test('the actor, command key and purpose must be the expected ones', () => {
@@ -116,8 +118,9 @@ test('the actor, command key and purpose must be the expected ones', () => {
     { ...expected, actorId: 'someone-else' },
     { ...expected, commandKey: 'another-key' },
     { ...expected, purpose: 'retry' as const },
-  ])
+  ]) {
     assert.deepEqual(verifyQuote(OLD, token, other), { ok: false });
+  }
 });
 
 test('signing refuses a payload outside the contract and an unusable ring', () => {
@@ -129,8 +132,9 @@ test('signing refuses a payload outside the contract and an unusable ring', () =
       phaseCaps: { initialization: '9223372036854775808', opening: '1' },
     },
     { ...payload, purpose: 'decision' as const },
-  ])
+  ]) {
     assert.throws(() => signQuote(OLD, bad));
+  }
   for (const ring of [
     { current: { kid: 'k1', key: Buffer.alloc(31) }, previous: [] },
     { current: { kid: 'k.1', key: key(1) }, previous: [] },
@@ -138,6 +142,7 @@ test('signing refuses a payload outside the contract and an unusable ring', () =
       current: OLD.current,
       previous: [{ ...OLD.current, retiredAt: '2026-12-07T00:00:00Z' }],
     },
-  ])
+  ]) {
     assert.throws(() => signQuote(ring, payload), /quote key ring/);
+  }
 });

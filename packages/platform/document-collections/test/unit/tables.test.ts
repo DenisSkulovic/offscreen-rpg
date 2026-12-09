@@ -99,7 +99,9 @@ test('every foreign key is RESTRICT, except the base (NO ACTION) and the chunk c
     collection_search_chunk_text_fkey: 'cascade',
   };
   for (const table of Object.values(tables)) {
-    if (typeof table !== 'object' || Array.isArray(table)) continue;
+    if (typeof table !== 'object' || Array.isArray(table)) {
+      continue;
+    }
     const config = configOf(table);
     for (const foreignKey of config.foreignKeys) {
       assert.equal(

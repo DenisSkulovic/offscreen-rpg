@@ -7,7 +7,10 @@ import {
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { CONTEXT_CAPS, type TurnPorts } from '@offscreen/agents/turn';
-import type { Disclosure, Invocation } from '../../src/writing/tool-effects/records.js';
+import type {
+  Disclosure,
+  Invocation,
+} from '../../src/writing/tool-effects/records.js';
 import { draftsFilesystem } from '../../src/workspace/drafts/filesystem.js';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { settlementDouble } from '../fixtures/settlement.js';
@@ -67,8 +70,10 @@ function memoryArea(
     },
     async readFile(path: string) {
       const text = store.get(key(path));
-      if (text === undefined) throw new FileNotFoundError(path);
-      if (world.discloses !== false)
+      if (text === undefined) {
+        throw new FileNotFoundError(path);
+      }
+      if (world.discloses !== false) {
         disclose?.({
           observation: {
             scope: 'working:candidate',
@@ -76,6 +81,7 @@ function memoryArea(
             revision: world.revision,
           },
         });
+      }
       await world.afterRead?.();
       return world.text ?? text;
     },
@@ -87,7 +93,9 @@ function memoryArea(
     },
     async stat(path: string) {
       const text = store.get(key(path));
-      if (text === undefined) throw new FileNotFoundError(path);
+      if (text === undefined) {
+        throw new FileNotFoundError(path);
+      }
       return {
         name: key(path),
         path,
@@ -199,7 +207,9 @@ function scripted(
   const ports: TurnPorts = {
     async generateStep() {
       const entry = generate[step++];
-      if (entry === undefined) throw new Error('unscripted generateStep');
+      if (entry === undefined) {
+        throw new Error('unscripted generateStep');
+      }
       return entry as never;
     },
     async invokeTool(invocation) {
@@ -295,8 +305,9 @@ test('the real manifest has the writer tools and none of the retired or unsafe o
       'select_tool_group',
       'select_tool_group_v1',
       'mastra_workspace_grep',
-    ])
+    ]) {
       assert.equal(names.includes(absent), false, absent);
+    }
     assert.deepEqual(manifest.terminal, { tool: 'submit_proposal' });
     // One grep, and it is the Story Play tool (its schema has `contextLines`).
     assert.equal(names.filter((n) => n === 'grep').length, 1);
@@ -613,7 +624,13 @@ test('a mutation call records a receiptless row only when it is known to have ap
     throw new Error('connection lost at commit');
   };
   const cases: [string, Partial<World>, typeof EDIT, string, number][] = [
-    ['an unmatched edit', {}, { ...EDIT, old_string: 'absent' }, 'recoverable', 1],
+    [
+      'an unmatched edit',
+      {},
+      { ...EDIT, old_string: 'absent' },
+      'recoverable',
+      1,
+    ],
     ['a stale write', { onWrite: stale }, EDIT, 'recoverable', 1],
     ['an applied edit', {}, EDIT, 'ok', 0],
     ['an unresolved write', { onWrite: lost }, EDIT, 'unknown', 0],
@@ -633,7 +650,9 @@ test('a mutation call records a receiptless row only when it is known to have ap
     }
     const added = double.rows().slice(before);
     assert.equal(added.length, rows, name);
-    for (const row of added) assert.match(row, /recoverable/, name);
+    for (const row of added) {
+      assert.match(row, /recoverable/, name);
+    }
   }
 });
 

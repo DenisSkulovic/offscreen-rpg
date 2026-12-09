@@ -53,8 +53,9 @@ export async function recoverStep(
       from story_play_attempt a
       join story_play_admission m on m.id = a.admission_id
       where a.id = ${input.attemptId} and m.story_id = ${input.storyId}`);
-    if (attempt.rows[0]?.executor_ref !== input.executorRef)
+    if (attempt.rows[0]?.executor_ref !== input.executorRef) {
       throw new AuthorityDenied();
+    }
 
     const { rows } = await tx.execute<{
       logical_attempt_id: string;
@@ -68,13 +69,19 @@ export async function recoverStep(
       where attempt_id = ${input.attemptId} and step_id = ${input.stepId}
       order by ordinal desc limit 1`);
     const step = rows[0];
-    if (step === undefined) return { kind: 'absent' };
+    if (step === undefined) {
+      return { kind: 'absent' };
+    }
     const tryNumber = Number(step.logical_attempt_id);
-    if (step.status === 'reserved') return { kind: 'unsent', try: tryNumber };
-    if (step.status === 'dispatched' || step.status === 'unknown')
+    if (step.status === 'reserved') {
+      return { kind: 'unsent', try: tryNumber };
+    }
+    if (step.status === 'dispatched' || step.status === 'unknown') {
       return { kind: 'unknown', try: tryNumber };
-    if (step.reason === 'content-erased')
+    }
+    if (step.reason === 'content-erased') {
       return { kind: 'content-erased', try: tryNumber };
+    }
 
     const terminal = {
       kind: 'terminal',
@@ -83,17 +90,22 @@ export async function recoverStep(
       reason: step.reason,
       usageSummary: step.usage_summary,
     } as const;
-    if (step.result_digest === null) return terminal;
+    if (step.result_digest === null) {
+      return terminal;
+    }
     // No stored body goes back to the writer once an erasure is pending.
-    if (attempt.rows[0].erasure_pending)
+    if (attempt.rows[0].erasure_pending) {
       return { kind: 'content-erased', try: tryNumber };
+    }
     try {
       const texts = await readContentTexts(tx, input.storyId, [
         step.result_digest,
       ]);
       return { ...terminal, result: texts.get(step.result_digest)! };
     } catch (error) {
-      if (!(error instanceof ContentErasedError)) throw error;
+      if (!(error instanceof ContentErasedError)) {
+        throw error;
+      }
       return { kind: 'content-erased', try: tryNumber };
     }
   });

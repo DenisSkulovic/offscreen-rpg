@@ -72,7 +72,9 @@ export const storyLiveAuthorizationSchema = z.strictObject({
   sponsorship: sponsorshipSchema,
   spendingPermission: spendingPermissionSchema.optional(),
 });
-export type StoryLiveAuthorization = z.infer<typeof storyLiveAuthorizationSchema>;
+export type StoryLiveAuthorization = z.infer<
+  typeof storyLiveAuthorizationSchema
+>;
 export type LiveMissionKind = z.infer<typeof missionKind>;
 export type LiveSpendingPermission = NonNullable<
   StoryLiveAuthorization['spendingPermission']
@@ -164,7 +166,11 @@ function buildAuthority(
   ) {
     throw new Error('Invalid live authorization: sponsorship route');
   }
-  for (const purpose of ['initialization', 'opening', 'continuation'] as const) {
+  for (const purpose of [
+    'initialization',
+    'opening',
+    'continuation',
+  ] as const) {
     const phase = policy[purpose];
     if (
       phase.routeId !== sponsorship.routeId ||
@@ -190,7 +196,9 @@ function buildAuthority(
     permissionDigest,
     association(missionKey) {
       if (spendingPermission === undefined || permissionDigest === undefined) {
-        throw new Error('Invalid live authorization: spending permission unset');
+        throw new Error(
+          'Invalid live authorization: spending permission unset',
+        );
       }
       return {
         livePermissionId: spendingPermission.permissionId,
@@ -202,7 +210,9 @@ function buildAuthority(
       return spendingPermission?.selectionDigest === value;
     },
     purposeAllowed(purpose) {
-      if (spendingPermission === undefined) return false;
+      if (spendingPermission === undefined) {
+        return false;
+      }
       switch (spendingPermission.missionKind) {
         case 'begin':
           return purpose === 'initialization' || purpose === 'opening';
@@ -214,7 +224,9 @@ function buildAuthority(
       }
     },
     phaseMaximum(purpose) {
-      if (spendingPermission === undefined) return undefined;
+      if (spendingPermission === undefined) {
+        return undefined;
+      }
       const maxima = spendingPermission.phaseMaxima as Partial<
         Record<WriterPurpose, z.infer<typeof phaseMaximumSchema>>
       >;
@@ -243,18 +255,21 @@ function sponsorshipFunding(
 export function readLocalLiveAuthority(
   env: Record<string, string | undefined>,
   policy: WriterAdmissionPolicy,
-): { funding: FundingPolicyProvider; authority: LocalLiveAuthority } | undefined {
+):
+  | { funding: FundingPolicyProvider; authority: LocalLiveAuthority }
+  | undefined {
   const parsed = envSchema.safeParse({
     ...env,
-    WRITER_ROUTE:
-      env.WRITER_ROUTE === undefined ? undefined : env.WRITER_ROUTE,
+    WRITER_ROUTE: env.WRITER_ROUTE === undefined ? undefined : env.WRITER_ROUTE,
   });
   if (!parsed.success) {
     const names = new Set(parsed.error.issues.map((issue) => issue.path[0]));
     throw new Error(`Invalid live authorization: ${[...names].join(', ')}`);
   }
   const { STORY_LIVE_AUTHORIZATION, WRITER_ROUTE } = parsed.data;
-  if (STORY_LIVE_AUTHORIZATION === undefined) return undefined;
+  if (STORY_LIVE_AUTHORIZATION === undefined) {
+    return undefined;
+  }
   const raw = json.safeParse(STORY_LIVE_AUTHORIZATION);
   if (!raw.success) {
     throw new Error('Invalid live authorization: STORY_LIVE_AUTHORIZATION');
@@ -266,11 +281,7 @@ export function readLocalLiveAuthority(
   if (WRITER_ROUTE === undefined || WRITER_ROUTE.transport !== 'live') {
     throw new Error('Invalid live authorization: WRITER_ROUTE');
   }
-  const authority = buildAuthority(
-    authorization.data,
-    WRITER_ROUTE,
-    policy,
-  );
+  const authority = buildAuthority(authorization.data, WRITER_ROUTE, policy);
   return {
     funding: sponsorshipFunding(authorization.data.sponsorship),
     authority,

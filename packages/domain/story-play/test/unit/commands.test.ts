@@ -89,13 +89,17 @@ function fake(world: World = {}) {
       case 'story_publication':
         return world.head ? [{ offeredIntentions: ['a'], ...world.head }] : [];
       case 'story_play_admission':
-        if (fields.includes('policy'))
+        if (fields.includes('policy')) {
           return [world.hold ?? { policy: 'continue', block: null }];
-        if (fields.includes('attemptId'))
+        }
+        if (fields.includes('attemptId')) {
           return [{ admissionId: ID, attemptId: OTHER }];
+        }
         return world.slotTaken ? [{ id: ID }] : [];
       case 'story_play_attempt':
-        if (!world.attempt) return [];
+        if (!world.attempt) {
+          return [];
+        }
         return fields.includes('purpose')
           ? [{ admissionId: ID, purpose: 'continuation', ...world.attempt }]
           : [{ id: ID, ordinal: 1, ...world.attempt }];
@@ -133,10 +137,12 @@ function fake(world: World = {}) {
     }),
     execute: async (statement: SQL) => {
       const { sql } = new PgDialect().sqlToQuery(statement);
-      if (sql.includes('current_setting'))
+      if (sql.includes('current_setting')) {
         return { rows: [{ level: 'read committed' }] };
-      if (sql.includes('clock_timestamp'))
+      }
+      if (sql.includes('clock_timestamp')) {
         return { rows: [{ live: world.live ?? true }] };
+      }
       return { rows: [] };
     },
   };
@@ -312,8 +318,9 @@ test('only a closed, settled operation with nothing pending clears a retry', () 
     { attempts: [{ disposition: 'pending' }] },
     { attempts: [{ disposition: 'uncertain' }] },
     { attempts: [{ disposition: 'conflict' }] },
-  ] as const)
+  ] as const) {
     assert.ok(!isClearedForRetry({ ...cleared, ...over }));
+  }
 });
 
 const consentIntent = (policy = POLICY) =>

@@ -70,7 +70,9 @@ test('funded launch runs to a published opening on Temporal', async () => {
       thresholdBytes: 2_048,
       storage: {
         async putIfAbsent(key: string, bytes: Uint8Array) {
-          if (blobs.has(key)) return 'already-exists';
+          if (blobs.has(key)) {
+            return 'already-exists';
+          }
           blobs.set(key, bytes.slice());
           return 'created';
         },
@@ -201,7 +203,9 @@ test('funded launch runs to a published opening on Temporal', async () => {
       const result = (id: string) =>
         client.workflow.getHandle(attemptWorkflowId(id)).result();
       await result(launched.attemptId);
-      for (const attempt of await attempts()) await result(attempt.id);
+      for (const attempt of await attempts()) {
+        await result(attempt.id);
+      }
     });
 
     // No retried or failed task or Activity, and both histories replay.
@@ -232,8 +236,9 @@ test('funded launch runs to a published opening on Temporal', async () => {
         workflowId,
       );
     }
-    for (const blob of blobs.values())
+    for (const blob of blobs.values()) {
       assert.ok(!Buffer.from(blob).includes(PASSAGE), 'plaintext in storage');
+    }
 
     assert.deepEqual(
       (await attempts()).map((a) => [a.purpose, a.status]),

@@ -6,6 +6,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -377,4 +378,190 @@ test('temporal refuses a missing port; the base and redis models stay unchanged'
   );
   assert.deepEqual(Object.keys(redis.services), ['redis']);
   assert.equal(redis.volumes, undefined);
+});
+
+const PHOENIX_IMAGE =
+  'docker.io/arizephoenix/phoenix@sha256:c72f6ca6d61b19d1f037c4e0830d030ef219d6ef31076a7d2b8b0adc191dcccd';
+const HAPROXY_IMAGE =
+  'docker.io/library/haproxy@sha256:12f5bd5226e570b7f600a3569406c1a53b000e2359d163d5960b357b92918e82';
+const PHOENIX_DUMMY_SECRET = 'abcdefghijklmnopqrstuvwxyz123456';
+const PHOENIX_DUMMY_PASSWORD = 'fixture-admin-pass-b2c3d4e5';
+
+function phoenixFixture(name, port) {
+  const target = join(dir, name);
+  mkdirSync(join(target, 'infra/development'), { recursive: true });
+  copyFileSync(
+    join(root, 'compose.phoenix.yaml'),
+    join(target, 'compose.phoenix.yaml'),
+  );
+  copyFileSync(
+    join(root, 'infra/development/phoenix-haproxy.cfg'),
+    join(target, 'infra/development/phoenix-haproxy.cfg'),
+  );
+  writeFileSync(
+    join(target, '.env.phoenix.ports'),
+    port
+      ? `COMPOSE_PROJECT_NAME=offscreen-fixture-${name}\nPHOENIX_PORT=${port}\n`
+      : '# no port\n',
+  );
+  writeFileSync(
+    join(target, '.env.phoenix'),
+    `PHOENIX_SECRET=${PHOENIX_DUMMY_SECRET}\nPHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD=${PHOENIX_DUMMY_PASSWORD}\n`,
+  );
+  return target;
+}
+
+function composePhoenix(target, project, args) {
+  return spawnSync(
+    'docker',
+    [
+      'compose',
+      '--project-name',
+      project,
+      '--project-directory',
+      target,
+      '--env-file',
+      join(target, '.env.phoenix.ports'),
+      '-f',
+      join(target, 'compose.phoenix.yaml'),
+      ...args,
+    ],
+    { env: cleanEnv(), encoding: 'utf8' },
+  );
+}
+
+test('phoenix haproxy config relays one TCP listener with no extras', () => {
+  const cfg = readFileSync(
+    join(root, 'infra/development/phoenix-haproxy.cfg'),
+    'utf8',
+  );
+  // HAProxy refuses to start on a file whose last line has no newline.
+  assert.ok(cfg.endsWith('\n'), 'missing newline at end of file');
+  const binds = [...cfg.matchAll(/\bbind\b/g)];
+  const servers = [...cfg.matchAll(/^\s*server\s+/gm)];
+  assert.equal(binds.length, 1);
+  assert.equal(servers.length, 1);
+  for (const word of ['log', 'stats', 'lua', 'resolvers']) {
+    assert.equal(cfg.includes(word), false, `must not contain ${word}`);
+  }
+});
+
+test('the phoenix file alone renders the pinned pair with isolated backend and one loopback port', () => {
+  const target = phoenixFixture('x1', 59206);
+  const project = 'offscreen-fixture-x1';
+  const result = composePhoenix(target, project, [
+    'config',
+    '--format',
+    'json',
+  ]);
+  assert.equal(
+    result.status,
+    0,
+    'compose config must succeed (Docker Compose is required)',
+  );
+  const config = JSON.parse(result.stdout);
+  assert.deepEqual(Object.keys(config.services).sort(), ['haproxy', 'phoenix']);
+  assert.equal(config.volumes, undefined);
+
+  const phoenix = config.services.phoenix;
+  assert.equal(phoenix.image, PHOENIX_IMAGE);
+  assert.equal(phoenix.platform, 'linux/amd64');
+  assert.equal(phoenix.read_only, true);
+  assert.deepEqual(phoenix.cap_drop, ['ALL']);
+  assert.deepEqual(phoenix.security_opt, ['no-new-privileges:true']);
+  assert.deepEqual(phoenix.sysctls, { 'net.ipv4.ip_forward': '0' });
+  assert.equal(phoenix.restart, undefined);
+  assert.equal(phoenix.ports, undefined);
+  assert.deepEqual(Object.keys(phoenix.networks), ['phoenix-backend']);
+  assert.deepEqual(phoenix.tmpfs, [
+    '/data:uid=65532,gid=65532,mode=0700,size=192m',
+    '/tmp:size=32m',
+  ]);
+  assert.equal(
+    phoenix.deploy.resources.limits.memory,
+    String(768 * 1024 * 1024),
+  );
+  assert.deepEqual(phoenix.logging.options, {
+    'max-size': '10m',
+    'max-file': '2',
+  });
+  assert.deepEqual(phoenix.environment, {
+    PHOENIX_ALLOWED_PROVIDERS: 'NONE',
+    PHOENIX_ALLOWED_SANDBOX_PROVIDERS: 'NONE',
+    PHOENIX_ALLOW_EXTERNAL_RESOURCES: 'false',
+    PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: PHOENIX_DUMMY_PASSWORD,
+    PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: '7',
+    PHOENIX_DISABLE_AGENT_ASSISTANT: 'true',
+    PHOENIX_ENABLE_AUTH: 'true',
+    PHOENIX_ENABLE_MCP_SERVER: 'false',
+    PHOENIX_HOST: '0.0.0.0',
+    PHOENIX_SECRET: PHOENIX_DUMMY_SECRET,
+    PHOENIX_TELEMETRY_ENABLED: 'false',
+    PHOENIX_WORKING_DIR: '/data',
+  });
+
+  const haproxy = config.services.haproxy;
+  assert.equal(haproxy.image, HAPROXY_IMAGE);
+  assert.equal(haproxy.platform, 'linux/amd64');
+  assert.equal(haproxy.read_only, true);
+  assert.deepEqual(haproxy.cap_drop, ['ALL']);
+  assert.deepEqual(haproxy.security_opt, ['no-new-privileges:true']);
+  assert.deepEqual(haproxy.sysctls, { 'net.ipv4.ip_forward': '0' });
+  assert.equal(haproxy.restart, undefined);
+  assert.deepEqual(Object.keys(haproxy.networks).sort(), [
+    'phoenix-backend',
+    'phoenix-ingress',
+  ]);
+  assert.equal(haproxy.depends_on.phoenix.condition, 'service_started');
+  assert.deepEqual(
+    haproxy.ports.map((p) => [p.host_ip, p.published, p.target]),
+    [['127.0.0.1', '59206', 6006]],
+  );
+  assert.equal(haproxy.volumes.length, 1);
+  assert.equal(haproxy.volumes[0].type, 'bind');
+  assert.equal(haproxy.volumes[0].read_only, true);
+  assert.equal(haproxy.volumes[0].target, '/usr/local/etc/haproxy/haproxy.cfg');
+  const tail = (v) => v.source.replaceAll('\\', '/').replace(/^.*\/x1\//, '');
+  assert.equal(
+    tail(haproxy.volumes[0]),
+    'infra/development/phoenix-haproxy.cfg',
+  );
+  assert.equal(
+    haproxy.deploy.resources.limits.memory,
+    String(128 * 1024 * 1024),
+  );
+
+  assert.deepEqual(Object.keys(config.networks).sort(), [
+    'phoenix-backend',
+    'phoenix-ingress',
+  ]);
+  const backend = config.networks['phoenix-backend'];
+  assert.equal(backend.internal, true);
+  assert.equal(backend.external, undefined);
+  assert.equal(backend.name, `${project}_phoenix-backend`);
+  assert.deepEqual(backend.driver_opts, {
+    'com.docker.network.bridge.gateway_mode_ipv4': 'isolated',
+  });
+  const ingress = config.networks['phoenix-ingress'];
+  assert.equal(ingress.internal, undefined);
+  assert.equal(ingress.name, `${project}_phoenix-ingress`);
+});
+
+test('phoenix refuses a missing port; the base and redis models stay unchanged', () => {
+  const missing = composePhoenix(
+    phoenixFixture('x0', undefined),
+    'offscreen-fixture-x0',
+    ['config', '--quiet'],
+  );
+  assert.notEqual(missing.status, 0);
+  const base = render(fixture('a4', 54325), 'offscreen-fixture-a4');
+  assert.deepEqual(Object.keys(base.services), ['postgres']);
+  const redis = JSON.parse(
+    composeRedis(redisFixture('r3', 56381), 'offscreen-fixture-r3', [
+      'config',
+      '--format',
+      'json',
+    ]).stdout,
+  );
+  assert.deepEqual(Object.keys(redis.services), ['redis']);
 });

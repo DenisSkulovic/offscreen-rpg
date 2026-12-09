@@ -43,8 +43,14 @@ export type SelectionDecision = 'selectable' | 'copy-first' | 'not-available';
  * cannot read at all is indistinguishable from a missing profile.
  */
 export function decideSelection(a: ProfileAccess): SelectionDecision {
-  if (a.isArchived) return 'not-available';
-  if (a.kind === 'builtin') return 'selectable';
-  if (a.role === 'OWNER') return 'selectable';
+  if (a.isArchived) {
+    return 'not-available';
+  }
+  if (a.kind === 'builtin') {
+    return 'selectable';
+  }
+  if (a.role === 'OWNER') {
+    return 'selectable';
+  }
   return canCopy(a) ? 'copy-first' : 'not-available';
 }

@@ -21,15 +21,18 @@ export function decodePathCursor(
   view: readonly (string | number)[],
   cursor: string,
 ): string | undefined {
-  if (cursor.length > MAX_CURSOR_LENGTH || !/^[A-Za-z0-9_-]+$/.test(cursor))
+  if (cursor.length > MAX_CURSOR_LENGTH || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
     return undefined;
+  }
   let value: unknown;
   try {
     value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
   } catch {
     return undefined;
   }
-  if (typeof value !== 'object' || value === null) return undefined;
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
   const { h, p } = value as { h?: unknown; p?: unknown };
   return h === bindingOf(view) && typeof p === 'string' && !p.includes('\0')
     ? p

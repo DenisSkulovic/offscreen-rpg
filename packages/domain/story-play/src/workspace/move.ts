@@ -21,7 +21,9 @@ export interface MountPath {
 /** `/story/a.md` → candidate `a.md`; `undefined` for any other mount or a relative path. */
 export function splitMountPath(path: string): MountPath | undefined {
   const match = /^\/(story|scratch)(?:\/(.*))?$/.exec(path);
-  if (match === null) return undefined;
+  if (match === null) {
+    return undefined;
+  }
   return {
     area: MOUNT_AREAS[match[1] as keyof typeof MOUNT_AREAS],
     rest: match[2] ?? '',
@@ -47,9 +49,15 @@ export async function moveFile(
 ): Promise<{ readonly from: string; readonly to: string }> {
   const source = splitMountPath(from);
   const target = splitMountPath(to);
-  if (source === undefined) throw new MoveRefusal('unknown-mount', from);
-  if (target === undefined) throw new MoveRefusal('unknown-mount', to);
-  if (source.area !== target.area) throw new MoveRefusal('cross-area-move', to);
+  if (source === undefined) {
+    throw new MoveRefusal('unknown-mount', from);
+  }
+  if (target === undefined) {
+    throw new MoveRefusal('unknown-mount', to);
+  }
+  if (source.area !== target.area) {
+    throw new MoveRefusal('cross-area-move', to);
+  }
   await filesystemFor(source.area).moveFile(source.rest, target.rest);
   return { from, to };
 }
@@ -63,7 +71,9 @@ export async function publishedPassageIds(
   storyId: string,
   documentIds: readonly string[],
 ): Promise<Set<string>> {
-  if (documentIds.length === 0) return new Set();
+  if (documentIds.length === 0) {
+    return new Set();
+  }
   const { rows } = await tx.execute<{ document_id: string }>(sql`
     select distinct d.document_id
     from story_publication_document d
@@ -80,6 +90,7 @@ export async function refuseIfPublishedPassage(
   documentId: string,
   path: string,
 ): Promise<void> {
-  if ((await publishedPassageIds(tx, storyId, [documentId])).size > 0)
+  if ((await publishedPassageIds(tx, storyId, [documentId])).size > 0) {
     throw new MoveRefusal('published-passage', path);
+  }
 }

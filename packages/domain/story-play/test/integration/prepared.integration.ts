@@ -119,8 +119,9 @@ async function documentsOf(storyId: string) {
     return found.text;
   };
   const bodies = new Map<string, string>();
-  for (const d of listed.items)
+  for (const d of listed.items) {
     bodies.set(d.documentId, await textOf(d.documentId, d.versionId));
+  }
   return {
     publicationId: publication.id as string,
     edition: listed.edition,
@@ -255,7 +256,9 @@ test('two launches have independent publications, editions and documents', async
   const b = await documentsOf(two.storyId);
   assert.notEqual(a.publicationId, b.publicationId);
   assert.equal(a.bodies.size, 4);
-  for (const id of a.bodies.keys()) assert.equal(b.bodies.has(id), false);
+  for (const id of a.bodies.keys()) {
+    assert.equal(b.bodies.has(id), false);
+  }
 
   // An edit in one story's corpus changes nothing in the other.
   const corpus = (collectionId: string) =>
@@ -309,20 +312,22 @@ test('stale pins publish nothing', async () => {
     { pin: { ...pin, version: 2 } },
     { release: gone },
   ];
-  for (const over of stale)
+  for (const over of stale) {
     await assert.rejects(publish(target, over), refusal('selection-stale'));
+  }
   assert.deepEqual(await counts(), before);
 });
 
 test('tampered held text publishes nothing', async () => {
   const target = await preparedLaunch();
   const before = await counts();
-  for (const [what, alter] of TAMPERED_TEXT)
+  for (const [what, alter] of TAMPERED_TEXT) {
     await assert.rejects(
       publish(target, { release: altered(release, pin, alter) }),
       refusal('corrupt'),
       what,
     );
+  }
   assert.deepEqual(await counts(), before);
 });
 

@@ -192,26 +192,35 @@ export async function createLaunchStory(
     { ...input.story, operationId: commandKey },
     input.origin,
   );
-  if (created.kind === 'invalid-input')
+  if (created.kind === 'invalid-input') {
     return { kind: 'invalid-input', issues: created.issues };
-  if (created.kind === 'invalid-settings')
+  }
+  if (created.kind === 'invalid-settings') {
     return {
       kind: 'invalid-input',
       issues: created.issues.map(
         (issue) => `story.creativeSettings: ${issue.code}`,
       ),
     };
-  if (created.kind === 'not-available') return NOT_AVAILABLE;
-  if (created.kind === 'operation-conflict') return OPERATION_CONFLICT;
+  }
+  if (created.kind === 'not-available') {
+    return NOT_AVAILABLE;
+  }
+  if (created.kind === 'operation-conflict') {
+    return OPERATION_CONFLICT;
+  }
   if (created.kind !== 'created')
-    // copy-first is thrown from the Stories savepoint, never returned here.
+  // copy-first is thrown from the Stories savepoint, never returned here.
+  {
     throw new Error(`unexpected story creation outcome: ${created.kind}`);
+  }
   if (created.replayed) {
     // The winner committed (Stories serialized on its unique key without our
     // command-key lock): replay its receipt, or conflict when it is absent or differs.
     const winner = await findCommand(tx, userId, commandKey);
-    if (!winner || !sameCommandIntent(winner, prepared))
+    if (!winner || !sameCommandIntent(winner, prepared)) {
       return OPERATION_CONFLICT;
+    }
     return replayed(winner);
   }
   return { kind: 'new', storyId: created.storyId };
@@ -232,14 +241,17 @@ async function createSelected(
     prepared: intent,
     origin,
   });
-  if (created.kind !== 'new')
+  if (created.kind !== 'new') {
     return { replay: settled(input.launchId, created) };
+  }
   const { storyId } = created;
   if (input.selection.inspect) {
     const designation =
       (await deps.designate?.(tx, actor, storyId)) ??
       'inspection_not_permitted';
-    if (designation !== 'designated') refuse(designation);
+    if (designation !== 'designated') {
+      refuse(designation);
+    }
   }
   return { storyId };
 }
@@ -253,7 +265,9 @@ async function captureNewStory(
   await lockContentScopeShared(tx, storyId);
   await storeIntentContent(tx, storyId, intent.contents);
   const participant = await currentPlayer(tx, storyId, actor.userId);
-  if (!participant) return refuse('not_available');
+  if (!participant) {
+    return refuse('not_available');
+  }
   return {
     memberId: participant.memberId,
     capture: await readCaptureForAdmission(tx, storyId),
@@ -273,14 +287,18 @@ async function generatedLaunch(
   // A refused payer is acted on only after the replay: a committed launch stays readable.
   const payer = await lockActorAndPayer(tx, fin, actor.userId);
   const replay = await lockAndReplay(tx, launch);
-  if (replay) return replay;
+  if (replay) {
+    return replay;
+  }
   await requireLiveQuote(
     tx,
     deps.keys,
     input.quoteToken,
     quoteOf(launch, currentTerms(deps.policy, ['initialization', 'opening'])),
   );
-  if (payer.status === 'denied') return refuse(payer.reason);
+  if (payer.status === 'denied') {
+    return refuse(payer.reason);
+  }
   let livePermission: ReturnType<typeof rootLivePermissionBinding> | undefined;
   if (isLiveAuthority(deps)) {
     if (input.openingPolicy !== 'continue') {
@@ -298,11 +316,16 @@ async function generatedLaunch(
   if (
     input.openingPolicy === 'hold' &&
     !(await deps.holdPermitted?.(tx, actor))
-  )
+  ) {
     return refuse('hold_not_permitted');
+  }
   const { templatePin } = selection;
-  if (templatePin && deps.release.resolveTemplate(templatePin).status !== 'ok')
+  if (
+    templatePin &&
+    deps.release.resolveTemplate(templatePin).status !== 'ok'
+  ) {
     return refuse('selection_stale');
+  }
 
   const created = await createSelected(
     tx,
@@ -317,7 +340,9 @@ async function generatedLaunch(
     },
     templatePin && { kind: 'template', pin: templatePin },
   );
-  if ('replay' in created) return created.replay;
+  if ('replay' in created) {
+    return created.replay;
+  }
   const { storyId } = created;
   const { memberId, capture } = await captureNewStory(tx, launch, storyId);
   const usageOperationId = await openAttemptOperation(tx, fin, deps, {
@@ -373,7 +398,9 @@ async function preparedLaunch(
   const { actor, input, intent } = launch;
   await requireReadCommitted(tx);
   const replay = await lockAndReplay(tx, launch);
-  if (replay) return replay;
+  if (replay) {
+    return replay;
+  }
   await requireLiveQuote(
     tx,
     deps.keys,
@@ -383,8 +410,9 @@ async function preparedLaunch(
   const pin = selection.experiencePin;
   const verified = verifyPreparedRelease(deps.release, pin);
   const found = deps.release.resolveExperience(pin);
-  if (verified.status !== 'verified' || found.status !== 'ok')
+  if (verified.status !== 'verified' || found.status !== 'ok') {
     return refuse('selection_stale');
+  }
   const experience = found.value;
   const { profilePin, references, creativeSettings } =
     selection.supportedCustomization;
@@ -408,11 +436,15 @@ async function preparedLaunch(
       locks: [...experience.locks].sort(),
     },
   );
-  if ('replay' in created) return created.replay;
+  if ('replay' in created) {
+    return created.replay;
+  }
   const { storyId } = created;
   // Root before the content scope lock, as every root holder does.
   const root = await lockStoryRoot(tx, storyId);
-  if (!root) throw new Error('the created story has no root');
+  if (!root) {
+    throw new Error('the created story has no root');
+  }
   const { memberId, capture } = await captureNewStory(tx, launch, storyId);
   const admissionId = await persistAdmission(tx, {
     storyId,
@@ -458,10 +490,14 @@ export async function launchStory(
   request: unknown,
 ): Promise<LaunchResult> {
   const parsed = launchInputSchema.safeParse(request);
-  if (!parsed.success) return refused('invalid_selection');
+  if (!parsed.success) {
+    return refused('invalid_selection');
+  }
   const input = parsed.data;
   const terms = readUnverifiedQuoteTerms(input.quoteToken);
-  if (!terms) return refused('quote_invalid');
+  if (!terms) {
+    return refused('quote_invalid');
+  }
 
   const { envelope, texts } = selectionContent(input.selection);
   let intent: PreparedIntent;
@@ -479,7 +515,9 @@ export async function launchStory(
       texts,
     });
   } catch (error) {
-    if (error instanceof RangeError) return refused('invalid_selection');
+    if (error instanceof RangeError) {
+      return refused('invalid_selection');
+    }
     throw error;
   }
 

@@ -43,13 +43,14 @@ export async function prepareContent(input: {
 }): Promise<PreparedContent> {
   const digest = digestOf(input.text);
   const byteLength = Buffer.byteLength(input.text, 'utf8');
-  if (input.base === undefined || input.base.digest === digest)
+  if (input.base === undefined || input.base.digest === digest) {
     return {
       digest,
       text: input.text,
       byteLength,
       full: await encodeFull(input.text),
     };
+  }
   const delta = await encodeDelta(input.text, input.base.text);
   return {
     digest,
@@ -78,7 +79,9 @@ export async function lockRows(
   digests: readonly string[],
   mode: 'no key update' | 'update',
 ): Promise<Map<string, Locked>> {
-  if (digests.length === 0) return new Map();
+  if (digests.length === 0) {
+    return new Map();
+  }
   const { rows } = await tx.execute<{
     digest: string;
     encoding: ContentEncoding;
@@ -160,7 +163,9 @@ export async function putContent(
     'no key update',
   );
   const target = locked.get(prepared.digest);
-  if (target?.erased) throw new ContentErasedError(prepared.digest);
+  if (target?.erased) {
+    throw new ContentErasedError(prepared.digest);
+  }
 
   let frame: Frame | undefined;
   let baseDigest: string | null = null;
@@ -211,8 +216,9 @@ export async function putContent(
       // Upgrade-only; payload and erased_at of an existing row are never written here.
       setWhere: sql`excluded.class = 'authoritative' and ${storyPlayContent.class} = 'optional'`,
     });
-  if (rowClass === 'authoritative')
+  if (rowClass === 'authoritative') {
     await reencodeIfOptionalBase(tx, storyId, prepared.digest, prepared.text);
+  }
   return { digest: prepared.digest };
 }
 
@@ -232,7 +238,9 @@ async function reencodeIfOptionalBase(
     from story_play_content t
     join story_play_content b on b.story_id = t.story_id and b.digest = t.base_digest
     where t.story_id = ${storyId} and t.digest = ${digest} and t.class = 'authoritative'`);
-  if (rows[0]?.base_class !== 'optional') return;
+  if (rows[0]?.base_class !== 'optional') {
+    return;
+  }
   const body =
     text ?? (await readContentTexts(tx, storyId, [digest])).get(digest)!;
   const full = await encodeFull(body);
@@ -255,9 +263,12 @@ export async function referenceContent(
   const [row] = [
     ...(await lockRows(tx, storyId, [digest], 'no key update')).values(),
   ];
-  if (row === undefined)
+  if (row === undefined) {
     throw new CorruptContentError('content row is missing');
-  if (row.erased) throw new ContentErasedError(digest);
+  }
+  if (row.erased) {
+    throw new ContentErasedError(digest);
+  }
   await tx.execute(sql`
     update story_play_content set class = 'authoritative'
     where story_id = ${storyId} and digest = ${digest} and class = 'optional'`);

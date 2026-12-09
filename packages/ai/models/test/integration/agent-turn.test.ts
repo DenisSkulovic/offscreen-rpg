@@ -4,7 +4,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { directorySkillDigest, publishSkill, SKILL_NAMES } from '../fixtures/skill-workspace.ts';
+import {
+  directorySkillDigest,
+  publishSkill,
+  SKILL_NAMES,
+} from '../fixtures/skill-workspace.ts';
 import { openProposalLane } from '../../dist/execution/execute-generation.js';
 import {
   EXECUTOR,
@@ -24,7 +28,6 @@ import {
   toolResults,
   v4CallWithMetadata,
   v4Calls,
-
   v4Model,
   v4Text,
   type Json,
@@ -71,8 +74,12 @@ describe('1 research with skill', () => {
     assert.ok(researchCalls.length === 3);
   });
   it('skill digest from the directory bytes equals the digest of the Mastra-published tree', async () => {
-    const fromDirectory = SKILL_NAMES.map((name) => `${name}:${directorySkillDigest(name)}`).sort();
-    const fromPublished = (await Promise.all(SKILL_NAMES.map((name) => publishSkill(name))))
+    const fromDirectory = SKILL_NAMES.map(
+      (name) => `${name}:${directorySkillDigest(name)}`,
+    ).sort();
+    const fromPublished = (
+      await Promise.all(SKILL_NAMES.map((name) => publishSkill(name)))
+    )
       .map((skill) => `${skill.id}:${skill.digest}`)
       .sort();
     assert.deepEqual(fromDirectory, fromPublished);
@@ -86,7 +93,11 @@ describe('2 editing with skill', () => {
     const wire = openRouter([
       calls(['c1', 'skill', '{"name":"scoped-revision"}']),
       calls(['c2', 'read_editable_v1', '{"recordId":"doc-1"}']),
-      calls(['c3', 'replace_label_v1', '{"recordId":"doc-1","expectedRevision":3,"label":"New label"}']),
+      calls([
+        'c3',
+        'replace_label_v1',
+        '{"recordId":"doc-1","expectedRevision":3,"label":"New label"}',
+      ]),
       text('Label replaced.'),
     ]);
     const run = await runOne({ agent, wire });
@@ -106,10 +117,17 @@ describe('2 editing with skill', () => {
     assert.equal(networkAttempts(), 0);
   });
   it('stale revision: error-json is replayed, re-read, then one commit', async () => {
-    const agent = await buildAgent({ kind: 'editing', limits: { maxSteps: 6, maxToolCalls: 6 } });
+    const agent = await buildAgent({
+      kind: 'editing',
+      limits: { maxSteps: 6, maxToolCalls: 6 },
+    });
     const wire = openRouter([
       calls(['c1', 'skill', '{"name":"scoped-revision"}']),
-      calls(['c2', 'replace_label_v1', '{"recordId":"doc-1","expectedRevision":2,"label":"New label"}']),
+      calls([
+        'c2',
+        'replace_label_v1',
+        '{"recordId":"doc-1","expectedRevision":2,"label":"New label"}',
+      ]),
       inspect(
         (body) => {
           const last = toolResults(body).at(-1) as Json;
@@ -117,7 +135,11 @@ describe('2 editing with skill', () => {
         },
         calls(['c3', 'read_editable_v1', '{"recordId":"doc-1"}']),
       ),
-      calls(['c4', 'replace_label_v1', '{"recordId":"doc-1","expectedRevision":3,"label":"New label"}']),
+      calls([
+        'c4',
+        'replace_label_v1',
+        '{"recordId":"doc-1","expectedRevision":3,"label":"New label"}',
+      ]),
       text('Done.'),
     ]);
     const run = await runOne({
@@ -134,10 +156,16 @@ describe('2 editing with skill', () => {
 });
 
 describe('structured object terminal', () => {
-  const read = (id: string, rec: string) => calls([id, 'read_record_v1', JSON.stringify({ id: rec })]);
+  const read = (id: string, rec: string) =>
+    calls([id, 'read_record_v1', JSON.stringify({ id: rec })]);
   it('valid object completes at the final-only step', async () => {
     const agent = await buildAgent({ kind: 'research', terminal: 'object' });
-    const wire = openRouter([read('c1', 'rec-a'), read('c2', 'rec-b'), read('c3', 'rec-a'), object({ label: 'Alpha' })]);
+    const wire = openRouter([
+      read('c1', 'rec-a'),
+      read('c2', 'rec-b'),
+      read('c3', 'rec-a'),
+      object({ label: 'Alpha' }),
+    ]);
     const run = await runOne({ agent, wire });
     assert.equal(run.outcome?.code, 'ok', JSON.stringify(run.outcome));
     assert.deepEqual(run.outcome?.object, { label: 'Alpha' });
@@ -149,15 +177,28 @@ describe('structured object terminal', () => {
     const agent = await buildAgent({ kind: 'research', terminal: 'object' });
     const wire = openRouter([object({ label: 'Alpha' })]);
     const run = await runOne({ agent, wire });
-    assert.equal(run.outcome?.code, 'invalid-answer', JSON.stringify(run.outcome));
+    assert.equal(
+      run.outcome?.code,
+      'invalid-answer',
+      JSON.stringify(run.outcome),
+    );
     assert.equal(run.outcome?.object, undefined);
     assert.equal(run.record.state.closed, true);
   });
   it('a schema-invalid object at the final-only step is refused by the lane (generation-failed)', async () => {
     const agent = await buildAgent({ kind: 'research', terminal: 'object' });
-    const wire = openRouter([read('c1', 'rec-a'), read('c2', 'rec-b'), read('c3', 'rec-a'), object({ label: '' })]);
+    const wire = openRouter([
+      read('c1', 'rec-a'),
+      read('c2', 'rec-b'),
+      read('c3', 'rec-a'),
+      object({ label: '' }),
+    ]);
     const run = await runOne({ agent, wire });
-    assert.equal(run.outcome?.code, 'generation-failed', JSON.stringify(run.outcome));
+    assert.equal(
+      run.outcome?.code,
+      'generation-failed',
+      JSON.stringify(run.outcome),
+    );
     assert.equal(run.outcome?.object, undefined);
     assert.equal(run.observations.at(-1)?.kind, 'failed');
   });
@@ -213,8 +254,15 @@ describe('4 early completion and hard final-only step', () => {
 });
 
 describe('5 failure and admission matrix', () => {
-  const rec = (id: string, r = 'rec-a'): [string, string, string] => [id, 'read_record_v1', JSON.stringify({ id: r })];
-  const zeroEffects = (run: Awaited<ReturnType<typeof runOne>>, agent: Awaited<ReturnType<typeof buildAgent>>): void => {
+  const rec = (id: string, r = 'rec-a'): [string, string, string] => [
+    id,
+    'read_record_v1',
+    JSON.stringify({ id: r }),
+  ];
+  const zeroEffects = (
+    run: Awaited<ReturnType<typeof runOne>>,
+    agent: Awaited<ReturnType<typeof buildAgent>>,
+  ): void => {
     assert.equal(run.attempts.length, 0);
     assert.equal(agent.research?.counters.reads, 0);
     assert.deepEqual(run.effects, { known: [], unresolved: [] });
@@ -224,7 +272,10 @@ describe('5 failure and admission matrix', () => {
   };
   it('unknown tool: zero effects, one POST', async () => {
     const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter([calls(['c1', 'delete_everything_v1', '{}']), text('never')]);
+    const wire = openRouter([
+      calls(['c1', 'delete_everything_v1', '{}']),
+      text('never'),
+    ]);
     const run = await runOne({ agent, wire });
     assert.equal(run.outcome?.code, 'generation-failed');
     assert.equal(wire.posts(), 1);
@@ -232,7 +283,10 @@ describe('5 failure and admission matrix', () => {
   });
   it('malformed arguments: zero effects', async () => {
     const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter([calls(['c1', 'read_record_v1', '{"id":']), text('never')]);
+    const wire = openRouter([
+      calls(['c1', 'read_record_v1', '{"id":']),
+      text('never'),
+    ]);
     const run = await runOne({ agent, wire });
     assert.notEqual(run.outcome?.code, 'ok');
     assert.equal(wire.posts(), 1);
@@ -240,7 +294,10 @@ describe('5 failure and admission matrix', () => {
   });
   it('schema-invalid arguments: zero effects of the tool body', async () => {
     const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter([calls(['c1', 'read_record_v1', '{"id":"rec-a","extra":1}']), text('recovered')]);
+    const wire = openRouter([
+      calls(['c1', 'read_record_v1', '{"id":"rec-a","extra":1}']),
+      text('recovered'),
+    ]);
     const run = await runOne({ agent, wire });
     assert.equal(agent.research?.counters.reads, 0);
     assert.deepEqual(run.effects, { known: [], unresolved: [] });
@@ -248,26 +305,45 @@ describe('5 failure and admission matrix', () => {
   });
   it('duplicate call ids in one batch: the OpenRouter adapter renames the second id (core never sees a duplicate)', async () => {
     const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter([calls(rec('dup'), rec('dup', 'rec-b')), text('done')]);
+    const wire = openRouter([
+      calls(rec('dup'), rec('dup', 'rec-b')),
+      text('done'),
+    ]);
     const run = await runOne({ agent, wire });
     assert.equal(run.outcome?.code, 'ok');
-    const ids = (run.observations[0] as unknown as { calls: { toolCallId: string }[] }).calls.map((c) => c.toolCallId);
+    const ids = (
+      run.observations[0] as unknown as { calls: { toolCallId: string }[] }
+    ).calls.map((c) => c.toolCallId);
     assert.equal(ids[0], 'dup');
     assert.notEqual(ids[1], 'dup');
     assert.equal(agent.research?.counters.reads, 2);
   });
   it('duplicate call ids in one batch from a typed V4 model: lane refuses (generation-failed), zero effects', async () => {
     const agent = await buildAgent({ kind: 'research' });
-    const v4 = v4Model([v4Calls(['dup', 'read_record_v1', { id: 'rec-a' }], ['dup', 'read_record_v1', { id: 'rec-b' }]), v4Text('never')]);
+    const v4 = v4Model([
+      v4Calls(
+        ['dup', 'read_record_v1', { id: 'rec-a' }],
+        ['dup', 'read_record_v1', { id: 'rec-b' }],
+      ),
+      v4Text('never'),
+    ]);
     const run = await runOne({ agent, model: v4.model });
-    assert.equal(run.outcome?.code, 'generation-failed', JSON.stringify(run.outcome));
+    assert.equal(
+      run.outcome?.code,
+      'generation-failed',
+      JSON.stringify(run.outcome),
+    );
     assert.equal(run.observations[0]?.kind, 'failed');
     assert.equal(v4.counts.doStream, 1);
     zeroEffects(run, agent);
   });
   it('a call id reused in a later step: duplicate-conflict, one read only', async () => {
     const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter([calls(rec('same')), calls(rec('same', 'rec-b')), text('never')]);
+    const wire = openRouter([
+      calls(rec('same')),
+      calls(rec('same', 'rec-b')),
+      text('never'),
+    ]);
     const run = await runOne({ agent, wire });
     assert.equal(run.outcome?.code, 'duplicate-conflict');
     assert.equal(wire.posts(), 2);
@@ -276,7 +352,10 @@ describe('5 failure and admission matrix', () => {
   });
   it('excess batch (3 calls over the per-step limit): zero effects', async () => {
     const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter([calls(rec('a'), rec('b', 'rec-b'), rec('c')), text('never')]);
+    const wire = openRouter([
+      calls(rec('a'), rec('b', 'rec-b'), rec('c')),
+      text('never'),
+    ]);
     const run = await runOne({ agent, wire });
     assert.equal(run.outcome?.code, 'invalid-proposal');
     assert.equal(wire.posts(), 1);
@@ -288,7 +367,9 @@ describe('5 failure and admission matrix', () => {
     const run = await runOne({
       agent,
       wire,
-      hooks: { beforeInvoke: () => void (agent.research!.scope.active = false) },
+      hooks: {
+        beforeInvoke: () => void (agent.research!.scope.active = false),
+      },
     });
     assert.equal(run.outcome?.code, 'effect-denied');
     assert.equal(run.outcome?.status, 'denied');
@@ -299,7 +380,10 @@ describe('5 failure and admission matrix', () => {
   });
   it('rights revoked between the two reads of a batch: second read denied', async () => {
     const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter([calls(rec('a'), rec('b', 'rec-b')), text('never')]);
+    const wire = openRouter([
+      calls(rec('a'), rec('b', 'rec-b')),
+      text('never'),
+    ]);
     const run = await runOne({
       agent,
       wire,
@@ -325,14 +409,18 @@ describe('5 failure and admission matrix', () => {
     assert.equal(wire.posts(), 2);
     assert.equal(run.attempts[0]?.outcome.kind, 'recoverable');
   });
-  const replace = '{"recordId":"doc-1","expectedRevision":3,"label":"New label"}';
+  const replace =
+    '{"recordId":"doc-1","expectedRevision":3,"label":"New label"}';
   const editFrames = (final = text('never')) => [
     calls(['c1', 'read_editable_v1', '{"recordId":"doc-1"}']),
     calls(['c2', 'replace_label_v1', replace]),
     final,
   ];
   it('committed write with lost acknowledgement: unknown-effect hold, no re-execution', async () => {
-    const agent = await buildAgent({ kind: 'editing', editing: { loseAck: true } });
+    const agent = await buildAgent({
+      kind: 'editing',
+      editing: { loseAck: true },
+    });
     const wire = openRouter(editFrames());
     const run = await runOne({ agent, wire });
     assert.equal(run.outcome?.code, 'unknown-effect');
@@ -346,7 +434,10 @@ describe('5 failure and admission matrix', () => {
     assert.equal(run.record.state.closed, true);
   });
   it('failure after a known commit preserves the receipt', async () => {
-    const agent = await buildAgent({ kind: 'editing', editing: { corruptProjection: true } });
+    const agent = await buildAgent({
+      kind: 'editing',
+      editing: { corruptProjection: true },
+    });
     const wire = openRouter(editFrames());
     const run = await runOne({ agent, wire });
     assert.equal(run.outcome?.code, 'effect-failed');
@@ -357,7 +448,10 @@ describe('5 failure and admission matrix', () => {
   });
   it('cancellation after the commit keeps the applied effect and stops', async () => {
     const controller = new AbortController();
-    const agent = await buildAgent({ kind: 'editing', editing: { afterCommit: () => controller.abort() } });
+    const agent = await buildAgent({
+      kind: 'editing',
+      editing: { afterCommit: () => controller.abort() },
+    });
     const wire = openRouter(editFrames());
     const run = await runOne({ agent, wire, controller });
     assert.equal(run.outcome?.code, 'cancelled');
@@ -366,17 +460,27 @@ describe('5 failure and admission matrix', () => {
     assert.equal(wire.posts(), 2);
     assert.equal(run.record.state.closed, true);
   });
-  const boundary = (name: 'beforeGenerate' | 'afterGenerate' | 'beforeInvoke' | 'afterInvoke', at: number) =>
+  const boundary = (
+    name: 'beforeGenerate' | 'afterGenerate' | 'beforeInvoke' | 'afterInvoke',
+    at: number,
+  ) =>
     it(`cancellation at ${name} (${at}) leaves a closed owner and settled attempts`, async () => {
       const controller = new AbortController();
       const agent = await buildAgent({ kind: 'research' });
       const wire = openRouter(researchFrames());
       const hooks = {
         [name]: (...args: unknown[]) => {
-          const ordinal = typeof args[1] === 'number' ? args[1] : (args[0] as { ordinal?: number } | undefined)?.ordinal;
+          const ordinal =
+            typeof args[1] === 'number'
+              ? args[1]
+              : (args[0] as { ordinal?: number } | undefined)?.ordinal;
           if (name === 'afterInvoke' || name === 'beforeInvoke') {
-            if (agentInvokes++ === at) controller.abort();
-          } else if (ordinal === at) controller.abort();
+            if (agentInvokes++ === at) {
+              controller.abort();
+            }
+          } else if (ordinal === at) {
+            controller.abort();
+          }
         },
       };
       let agentInvokes = 0;
@@ -413,7 +517,10 @@ describe('6 lane and port', () => {
   for (const status of [400, 429, 500]) {
     it(`HTTP ${status}: exactly one POST for the logical step, no resend`, async () => {
       const agent = await buildAgent({ kind: 'research' });
-      const wire = openRouter([httpError(status), text('must not be requested')]);
+      const wire = openRouter([
+        httpError(status),
+        text('must not be requested'),
+      ]);
       const run = await runOne({ agent, wire });
       assert.equal(wire.posts(), 1);
       assert.equal(wire.remaining(), 1);
@@ -460,7 +567,11 @@ describe('6 lane and port', () => {
     const template = first.requests[0];
     assert.ok(template);
     // Rebind a fresh logical id against the same, now closed, record: bindStep denies it.
-    const bound = await first.record.ports.bindStep('op-1', EXECUTOR, 'turn-1:s9:a1');
+    const bound = await first.record.ports.bindStep(
+      'op-1',
+      EXECUTOR,
+      'turn-1:s9:a1',
+    );
     assert.deepEqual(bound, { kind: 'denied', reason: 'closed' });
     assert.equal(wire.posts(), 1);
     assert.equal(wire.remaining(), 1);
@@ -468,16 +579,30 @@ describe('6 lane and port', () => {
   it('a closed owner: the owner handle itself refuses a step', async () => {
     const agent = await buildAgent({ kind: 'research' });
     const wire = openRouter([text('first'), text('second')]);
-    const record = createPortRecord(wire.model, { selectTools: () => undefined });
+    const record = createPortRecord(wire.model, {
+      selectTools: () => undefined,
+    });
     const controller = new AbortController();
-    const opened = await openProposalLane(TASK_ID, record.recorded, record.ports, EXECUTOR, controller.signal);
+    const opened = await openProposalLane(
+      TASK_ID,
+      record.recorded,
+      record.ports,
+      EXECUTOR,
+      controller.signal,
+    );
     assert.equal(opened.kind, 'owner');
-    if (opened.kind !== 'owner') return;
+    if (opened.kind !== 'owner') {
+      return;
+    }
     const probe = await runOne({ agent, wire: openRouter([text('template')]) });
     const template = probe.requests[0];
     assert.ok(template);
     assert.equal(await opened.close(), 'closed');
-    const refused = await opened.step({ ...template, stepId: 'x:s1', logicalAttemptId: 'x:s1:a1' });
+    const refused = await opened.step({
+      ...template,
+      stepId: 'x:s1',
+      logicalAttemptId: 'x:s1:a1',
+    });
     assert.notEqual(refused.kind, 'answer');
     assert.notEqual(refused.kind, 'proposals');
     assert.equal(wire.posts(), 0);
@@ -487,8 +612,15 @@ describe('6 lane and port', () => {
     const agent = await buildAgent({ kind: 'research' });
     const v4 = v4Model([
       v4Calls(['c1', 'skill', { name: 'evidence-review' }]),
-      v4Calls(['c2', 'skill_read', { skillName: 'evidence-review', path: 'references/rubric.md' }]),
-      v4Calls(['c3', 'read_record_v1', { id: 'rec-a' }], ['c4', 'read_record_v1', { id: 'rec-b' }]),
+      v4Calls([
+        'c2',
+        'skill_read',
+        { skillName: 'evidence-review', path: 'references/rubric.md' },
+      ]),
+      v4Calls(
+        ['c3', 'read_record_v1', { id: 'rec-a' }],
+        ['c4', 'read_record_v1', { id: 'rec-b' }],
+      ),
       v4Text('Alpha holds; beta is inconclusive.'),
     ]);
     const run = await runOne({ agent, model: v4.model });
@@ -512,7 +644,9 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
     assert.equal(run.outcome?.code, 'ok', JSON.stringify(run.outcome));
     assert.equal(run.outcome?.steps, 4);
     assert.equal(wire.posts(), 4);
-    const assistants = ((wire.bodies[1] as Json)['messages'] as Json[]).filter((m) => m['role'] === 'assistant');
+    const assistants = ((wire.bodies[1] as Json)['messages'] as Json[]).filter(
+      (m) => m['role'] === 'assistant',
+    );
     assert.equal(assistants.length, 1);
     const sent = assistants[0] as Json;
     // The OpenRouter provider serializes `reasoning_details` only when nonempty, so the empty marker is
@@ -520,7 +654,9 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
     assert.equal('reasoning_details' in sent, false, JSON.stringify(sent));
     assert.equal(sent['tool_calls'].length, 1);
     // The first request carries no assistant message, so no marker can be present there.
-    const first = ((wire.bodies[0] as Json)['messages'] as Json[]).filter((m) => m['role'] === 'assistant');
+    const first = ((wire.bodies[0] as Json)['messages'] as Json[]).filter(
+      (m) => m['role'] === 'assistant',
+    );
     assert.equal(first.length, 0);
   });
   it('the marker reaches the core byte-identical (no copy-stripping)', async () => {
@@ -529,21 +665,44 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
     assert.equal(run.outcome?.code, 'ok');
     const first = run.observations[0];
     assert.equal(first?.kind, 'proposals');
-    if (first?.kind !== 'proposals') return;
+    if (first?.kind !== 'proposals') {
+      return;
+    }
     const parts = first.responseMessages.flatMap((m) =>
-      Array.isArray(m.content) ? (m.content as unknown as Record<string, unknown>[]) : [],
+      Array.isArray(m.content)
+        ? (m.content as unknown as Record<string, unknown>[])
+        : [],
     );
     const toolCall = parts.find((p) => p['type'] === 'tool-call');
     assert.ok(toolCall);
-    assert.deepEqual(toolCall['providerOptions'], { openrouter: { reasoning_details: [] } });
+    assert.deepEqual(toolCall['providerOptions'], {
+      openrouter: { reasoning_details: [] },
+    });
   });
   describe('other continuation state is refused after settlement', () => {
     const readArgs = { id: 'rec-a' };
-    const scenarios: [string, Parameters<typeof v4CallWithMetadata>[0], V4Content?][] = [
+    const scenarios: [
+      string,
+      Parameters<typeof v4CallWithMetadata>[0],
+      V4Content?,
+    ][] = [
       ['unknown provider key', { acme: { reasoning_details: [] } }],
-      ['unauthorized provider configuration', { openrouter: { reasoning_details: [], provider: { order: ['x'] } } }],
-      ['nonempty reasoning_details', { openrouter: { reasoning_details: [{ type: 'reasoning.text', text: 'secret' }] } }],
-      ['unknown metadata key', { openrouter: { reasoning_details: [], cache: true } }],
+      [
+        'unauthorized provider configuration',
+        { openrouter: { reasoning_details: [], provider: { order: ['x'] } } },
+      ],
+      [
+        'nonempty reasoning_details',
+        {
+          openrouter: {
+            reasoning_details: [{ type: 'reasoning.text', text: 'secret' }],
+          },
+        },
+      ],
+      [
+        'unknown metadata key',
+        { openrouter: { reasoning_details: [], cache: true } },
+      ],
       [
         'reasoning part in the response',
         { openrouter: { reasoning_details: [] } },
@@ -553,17 +712,30 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
     for (const [name, metadata, extra] of scenarios) {
       it(name, async () => {
         const agent = await buildAgent({ kind: 'research' });
-        const v4 = v4Model([v4CallWithMetadata(metadata, 'c1', 'read_record_v1', readArgs, extra), v4Text('never')]);
+        const v4 = v4Model([
+          v4CallWithMetadata(metadata, 'c1', 'read_record_v1', readArgs, extra),
+          v4Text('never'),
+        ]);
         const run = await runOne({ agent, model: v4.model });
-        assert.equal(run.outcome?.code, 'generation-failed', JSON.stringify(run.outcome));
-        assert.deepEqual(run.observations[0], { kind: 'failed', code: 'unsupported-continuation-state' });
+        assert.equal(
+          run.outcome?.code,
+          'generation-failed',
+          JSON.stringify(run.outcome),
+        );
+        assert.deepEqual(run.observations[0], {
+          kind: 'failed',
+          code: 'unsupported-continuation-state',
+        });
         assert.equal(run.attempts.length, 0);
         assert.equal(agent.research?.counters.reads, 0);
         assert.equal(run.outcome?.toolAttempts, 0);
         assert.equal(v4.counts.doStream, 1);
         assert.equal(run.record.log.invokes, 1);
         assert.equal(run.record.log.settles.length, 1);
-        assert.equal(run.record.log.settles[0]?.observation.quantity.state, 'known');
+        assert.equal(
+          run.record.log.settles[0]?.observation.quantity.state,
+          'known',
+        );
         assert.equal(run.record.state.quantity, 14);
         assert.equal(run.record.state.inFlight, false);
         assert.equal(run.record.state.closed, true);
@@ -580,7 +752,11 @@ describe('8 import hygiene and offline guard', () => {
       readFileSync(new URL(`./${f}`, import.meta.url), 'utf8'),
     );
     const specifiers = files.flatMap((source) =>
-      [...source.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map((m) => m[1] as string),
+      [
+        ...source.matchAll(
+          /(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g,
+        ),
+      ].map((m) => m[1] as string),
     );
     const agents = specifiers.filter((s) => s.startsWith('@offscreen/agents'));
     assert.ok(agents.length > 0);
@@ -588,9 +764,14 @@ describe('8 import hygiene and offline guard', () => {
       assert.notEqual(s, '@offscreen/agents');
       assert.ok(!s.includes('/workflow'), s);
       assert.ok(!/\/(src|dist)(\/|$)/.test(s), s);
-      assert.ok(['@offscreen/agents/turn', '@offscreen/agents/composition'].includes(s), s);
+      assert.ok(
+        ['@offscreen/agents/turn', '@offscreen/agents/composition'].includes(s),
+        s,
+      );
     }
-    for (const s of specifiers) assert.ok(!/agents\/(src|dist)\b/.test(s), s);
+    for (const s of specifiers) {
+      assert.ok(!/agents\/(src|dist)\b/.test(s), s);
+    }
   });
   it('no unexpected network attempt happened', () => {
     assert.equal(networkAttempts(), 0);

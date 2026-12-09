@@ -113,7 +113,9 @@ export async function readCaptureForAdmission(
     .select({ revision: story.currentConfigurationRevision })
     .from(story)
     .where(eq(story.id, storyId));
-  if (!root) throw new Error('story not found');
+  if (!root) {
+    throw new Error('story not found');
+  }
   const captured = revision ?? root.revision;
   const [config] = await tx
     .select({
@@ -129,7 +131,9 @@ export async function readCaptureForAdmission(
         eq(storyConfiguration.revision, captured),
       ),
     );
-  if (!config) throw new Error('story configuration missing');
+  if (!config) {
+    throw new Error('story configuration missing');
+  }
   const [first] = await tx
     .select({
       templateKey: storyConfiguration.templateKey,
@@ -146,7 +150,9 @@ export async function readCaptureForAdmission(
         eq(storyConfiguration.revision, 1),
       ),
     );
-  if (!first) throw new Error('story has no first configuration');
+  if (!first) {
+    throw new Error('story has no first configuration');
+  }
   const profile = await readProfileRevision(tx, {
     profileId: config.profileId,
     revisionId: config.profileRevisionId,

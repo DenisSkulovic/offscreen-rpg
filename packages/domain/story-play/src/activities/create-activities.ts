@@ -114,9 +114,12 @@ const COMPLETED_DETAIL: {
   bind: (bound) => ({ outcome: bound.kind }),
   closeFinance: (closed) => {
     // A refused close is thrown by the Activity and so never gets here.
-    if (closed.kind === 'close_refused') return {};
-    if (closed.kind === 'held')
+    if (closed.kind === 'close_refused') {
+      return {};
+    }
+    if (closed.kind === 'held') {
       return { outcome: closed.kind, reason: closed.reason };
+    }
     return { outcome: closed.kind };
   },
   publish: (published) =>
@@ -143,7 +146,9 @@ const sha256 = (text: string): string =>
 
 /** A transaction that was not acknowledged: the idempotent Activity runs again. */
 const committed = <T>(result: FinanceResult<T>): T => {
-  if (result.status !== 'committed') throw new Error('not committed');
+  if (result.status !== 'committed') {
+    throw new Error('not committed');
+  }
   return result.value;
 };
 
@@ -176,9 +181,13 @@ export function createActivities(
    * and publication use `requireOwnedAttempt`, so an erasure never blocks them.
    */
   function forNewWork(attempt: Owned) {
-    if (attempt.erasure_pending_at !== null) throw new AuthorityDenied();
+    if (attempt.erasure_pending_at !== null) {
+      throw new AuthorityDenied();
+    }
     const deadline = new Date(attempt.deadline ?? Number.NaN);
-    if (Number.isNaN(deadline.getTime())) throw new AuthorityDenied();
+    if (Number.isNaN(deadline.getTime())) {
+      throw new AuthorityDenied();
+    }
     return { ...attempt, deadline };
   }
 
@@ -187,8 +196,9 @@ export function createActivities(
   function getOrCreateWriter(attemptId: string, attempt: Working) {
     const { set_id: setId, base_edition: baseEdition } = attempt;
     const collectionId = attempt.collection_id;
-    if (setId === null || baseEdition === null || collectionId === null)
+    if (setId === null || baseEdition === null || collectionId === null) {
       throw new Error('attempt has no working set');
+    }
     const key = `${attempt.executorRef}|${attemptId}`;
     let composed = missions.get(key);
     if (composed === undefined) {
@@ -218,8 +228,9 @@ export function createActivities(
       );
       missions.set(key, composed);
       composed.catch(() => missions.delete(key));
-      if (missions.size > MAX_MISSIONS)
+      if (missions.size > MAX_MISSIONS) {
         missions.delete(missions.keys().next().value!);
+      }
     }
     return composed;
   }
@@ -246,14 +257,18 @@ export function createActivities(
       const bound = committed(
         await ops.bindAttempt(db, deps, { attemptId, run }),
       );
-      if (bound.kind === 'refused') return bound;
+      if (bound.kind === 'refused') {
+        return bound;
+      }
       const attempt = await requireOwned(attemptId);
       // Without a working set there is no mission, and retrying cannot make one.
-      if (attempt.set_id === null)
+      if (attempt.set_id === null) {
         return { kind: 'refused', reason: 'working_set_missing' };
+      }
       // Erasure may have been marked since the attempt was bound.
-      if (attempt.erasure_pending_at !== null)
+      if (attempt.erasure_pending_at !== null) {
         return { kind: 'refused', reason: 'content-erased' };
+      }
       const writer = await getOrCreateWriter(attemptId, forNewWork(attempt));
       return {
         kind: 'bound',
@@ -272,7 +287,9 @@ export function createActivities(
     async abandon({ attemptId, failureCode }) {
       const found = await loadAttempt(attemptId);
       // Another Run's attempt is not this one's to end.
-      if (found.bound !== null && found.bound !== found.executorRef) return;
+      if (found.bound !== null && found.bound !== found.executorRef) {
+        return;
+      }
       const input = { attemptId, outcome: { failureCode } };
       committed(
         found.bound === null
@@ -335,7 +352,9 @@ export function createActivities(
         );
         return { storyId: attempt.storyId, result };
       });
-      if (result.outcome.kind === 'ok') await hint(storyId);
+      if (result.outcome.kind === 'ok') {
+        await hint(storyId);
+      }
       return result;
     },
 
@@ -388,7 +407,9 @@ export function createActivities(
         }),
       );
       // A refused close wrote nothing: retry rather than leave the operation open.
-      if (closed.kind === 'close_refused') throw new Error('close refused');
+      if (closed.kind === 'close_refused') {
+        throw new Error('close refused');
+      }
       missions.delete(`${attempt.executorRef}|${attemptId}`);
       await hint(attempt.storyId);
       return closed;
@@ -403,9 +424,12 @@ export function createActivities(
       if (
         published.kind === 'commit_unknown' ||
         published.kind === 'not_committed'
-      )
+      ) {
         throw new Error('publication not committed');
-      if (published.kind === 'published') await hint(attempt.storyId);
+      }
+      if (published.kind === 'published') {
+        await hint(attempt.storyId);
+      }
       return published;
     },
 
@@ -417,8 +441,9 @@ export function createActivities(
           }),
         ),
       );
-      if (result.status === 'admitted' || result.status === 'blocked')
+      if (result.status === 'admitted' || result.status === 'blocked') {
         await hint(result.storyId);
+      }
       if (result.status === 'admitted' || result.status === 'exists') {
         try {
           await ops.startAttempt(deps, result.attemptId);

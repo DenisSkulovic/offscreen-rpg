@@ -7,7 +7,10 @@ import {
 } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
 import { checkDraftCapacity } from '../../src/workspace/drafts/capacity.js';
-import { proposalSchemaFor, type Proposal } from '../../src/publication/proposal.js';
+import {
+  proposalSchemaFor,
+  type Proposal,
+} from '../../src/publication/proposal.js';
 import {
   proposalSelections,
   refusePublishedPassages,
@@ -111,7 +114,7 @@ test('a duplicate document_id is refused: the same path twice, or the passage fi
 });
 
 test('a passage outside the candidate area is refused', () => {
-  for (const path of ['/scratch/p.md', '/reference/x/p.md', 'p.md'])
+  for (const path of ['/scratch/p.md', '/reference/x/p.md', 'p.md']) {
     assert.equal(
       code(() =>
         proposalSelections({
@@ -122,6 +125,7 @@ test('a passage outside the candidate area is refused', () => {
       ),
       'passage-outside-candidate',
     );
+  }
 });
 
 test('{removed} naming a document that is not removed is refused', () => {
@@ -348,16 +352,20 @@ function sealDb(
     execute: async (query: unknown) => {
       const text = JSON.stringify(query);
       statements.push(text);
-      if (options.failOn && text.includes(options.failOn.statement))
+      if (options.failOn && text.includes(options.failOn.statement)) {
         throw options.failOn.error;
-      if (text.includes('for update of ws'))
+      }
+      if (text.includes('for update of ws')) {
         return {
           rows: [{ attempt_id: 'a', status: 'open', purpose: 'opening' }],
         };
-      if (text.includes('from working_receipt'))
+      }
+      if (text.includes('from working_receipt')) {
         return { rows: options.receipt ? [options.receipt] : [] };
-      if (text.includes('clock_timestamp'))
+      }
+      if (text.includes('clock_timestamp')) {
         return { rows: [{ late: options.late ?? false }] };
+      }
       return { rows: [] };
     },
   };
@@ -403,7 +411,9 @@ test('a saturated seal is recoverable busy and known-no-effect; corruption stays
     const db = {
       transaction: (run: (t: unknown) => Promise<unknown>) => {
         transactions += 1;
-        if (transactions === 1) return Promise.resolve({ kind: 'not-needed' });
+        if (transactions === 1) {
+          return Promise.resolve({ kind: 'not-needed' });
+        }
         return transactions === 2 ? Promise.reject(failure) : run(tx);
       },
     } as unknown as Db;
@@ -559,6 +569,7 @@ test('the selection fingerprint changes with any captured revision or pinned bas
     { ...selection, publicationSequence: 3 },
     { ...selection, captured: [{ ...captured!, revision: 2 }] },
     { ...selection, captured: [] },
-  ])
+  ]) {
     assert.notEqual(selectionFingerprint(other), fingerprint);
+  }
 });

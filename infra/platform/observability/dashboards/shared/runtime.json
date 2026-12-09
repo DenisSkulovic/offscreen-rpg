@@ -187,6 +187,175 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "Database connection pools | each process's own pool, not the server",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Pool entries idle and not idle",
+      "description": "Used means not idle, which includes connections still opening; it does not mean SQL is running. Missing or older than 60 seconds is absent.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "db_client_connection_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(db_client_connection_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}) < 60)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{job}} / {{instance}} / {{db_client_connection_pool_name}} / {{db_client_connection_state}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Pool connection limit",
+      "description": "Configured maximum of each pool. Missing or older than 60 seconds is absent.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "db_client_connection_limit{job=~\"${job:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(db_client_connection_limit{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}) < 60)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{job}} / {{instance}} / {{db_client_connection_pool_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Non-idle pool utilization",
+      "description": "Not idle entries as a share of the same pool's limit. Missing or older than 60 seconds is absent.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (db_client_connection_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_client_connection_state=\"used\"} and (time() - timestamp(db_client_connection_count{job=~\"${job:regex}\",instance=~\"${instance:regex}\",db_client_connection_state=\"used\"}) < 60)) / ignoring (db_client_connection_state) (db_client_connection_limit{job=~\"${job:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(db_client_connection_limit{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}) < 60))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{job}} / {{instance}} / {{db_client_connection_pool_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Requests waiting for a pool connection",
+      "description": "Callers waiting at the moment of the reading; a wait between two readings is not seen. Missing or older than 60 seconds is absent.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "db_client_connection_pending_requests{job=~\"${job:regex}\",instance=~\"${instance:regex}\"} and (time() - timestamp(db_client_connection_pending_requests{job=~\"${job:regex}\",instance=~\"${instance:regex}\"}) < 60)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{job}} / {{instance}} / {{db_client_connection_pool_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

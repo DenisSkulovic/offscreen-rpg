@@ -86,7 +86,11 @@ test('live bootstrap commands leave lane disabled with one enabled payer and zer
       scopeKey: 'platform',
       expectedRevision: '0',
       rules: [
-        { key: 'p-life', limitMicrousd: '1000000', window: { kind: 'lifetime' } },
+        {
+          key: 'p-life',
+          limitMicrousd: '1000000',
+          window: { kind: 'lifetime' },
+        },
         {
           key: 'p-day',
           limitMicrousd: '1000000',
@@ -117,7 +121,11 @@ test('live bootstrap commands leave lane disabled with one enabled payer and zer
       scopeKey: accountId,
       expectedRevision: '0',
       rules: [
-        { key: 'sponsored-lifetime', limitMicrousd: '0', window: { kind: 'lifetime' } },
+        {
+          key: 'sponsored-lifetime',
+          limitMicrousd: '0',
+          window: { kind: 'lifetime' },
+        },
       ],
     }),
   ];
@@ -130,11 +138,7 @@ test('live bootstrap commands leave lane disabled with one enabled payer and zer
   };
   for (const command of commands) {
     const result = await executeAdminCommand(op, authority, command);
-    assert.equal(
-      result.status,
-      'applied',
-      JSON.stringify(result),
-    );
+    assert.equal(result.status, 'applied', JSON.stringify(result));
   }
   const replay = await executeAdminCommand(op, authority, commands[0]!);
   assert.equal(replay.status, 'sameCommand');
@@ -165,21 +169,18 @@ test('live bootstrap commands leave lane disabled with one enabled payer and zer
       assert.equal(again.status, 'sameCommand');
     }
     assert.equal(
-      (
-        await client.query(`SELECT count(*)::int AS n FROM usage_lane`)
-      ).rows[0]?.n,
+      (await client.query(`SELECT count(*)::int AS n FROM usage_lane`)).rows[0]
+        ?.n,
       1,
     );
     assert.equal(
-      (
-        await client.query(`SELECT count(*)::int AS n FROM usage_account`)
-      ).rows[0]?.n,
+      (await client.query(`SELECT count(*)::int AS n FROM usage_account`))
+        .rows[0]?.n,
       1,
     );
     assert.equal(
-      (
-        await client.query(`SELECT count(*)::int AS n FROM usage_admin_action`)
-      ).rows[0]?.n,
+      (await client.query(`SELECT count(*)::int AS n FROM usage_admin_action`))
+        .rows[0]?.n,
       6,
     );
     const conflictingLaneId = randomUUID();
@@ -214,7 +215,7 @@ test('manifest authority refuses commands outside the approved digest set', asyn
     transport: 'live',
   });
   const authority = {
-    authorize: async () => ({ ok: false } as const),
+    authorize: async () => ({ ok: false }) as const,
   };
   const result = await executeAdminCommand(op, authority, command);
   assert.equal(result.status, 'denied');

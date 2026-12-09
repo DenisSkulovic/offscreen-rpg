@@ -36,14 +36,19 @@ export function quantityFromUsage(
     | undefined,
 ): LaneQuantity {
   const total = usage?.totalTokens;
-  if (total === undefined) return { state: 'absent' };
-  if (!Number.isSafeInteger(total) || total < 0) return { state: 'unresolved' };
+  if (total === undefined) {
+    return { state: 'absent' };
+  }
+  if (!Number.isSafeInteger(total) || total < 0) {
+    return { state: 'unresolved' };
+  }
   if (
     total === 0 &&
     usage?.raw === undefined &&
     usage?.inputTokenDetails?.noCacheTokens === undefined
-  )
+  ) {
     return { state: 'absent' };
+  }
   return { state: 'known', value: total };
 }
 
@@ -78,12 +83,16 @@ export function costFromMetadata(
   metadata: ProviderMetadata | undefined,
 ): LaneCost {
   const usage = metadata?.['openrouter']?.['usage'];
-  if (typeof usage !== 'object' || usage === null || Array.isArray(usage))
+  if (typeof usage !== 'object' || usage === null || Array.isArray(usage)) {
     return { state: 'absent' };
+  }
   const cost = Object.entries(usage).find(([key]) => key === 'cost')?.[1];
-  if (cost === undefined || cost === null) return { state: 'absent' };
-  if (typeof cost === 'number' && Number.isFinite(cost) && cost >= 0)
+  if (cost === undefined || cost === null) {
+    return { state: 'absent' };
+  }
+  if (typeof cost === 'number' && Number.isFinite(cost) && cost >= 0) {
     return { state: 'known', value: String(cost) };
+  }
   return { state: 'unresolved' };
 }
 
@@ -117,7 +126,9 @@ export function laneContent(
     ...(part.type === 'tool-call'
       ? {
           toolCallId: part.toolCallId,
-          ...(part.providerMetadata === undefined ? {} : { providerMetadata: part.providerMetadata }),
+          ...(part.providerMetadata === undefined
+            ? {}
+            : { providerMetadata: part.providerMetadata }),
         }
       : {}),
   }));

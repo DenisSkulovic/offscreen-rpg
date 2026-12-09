@@ -98,7 +98,8 @@ const liveWriterRouteSchema = routeBase
       context.addIssue({
         code: 'custom',
         path: ['endpoint'],
-        message: 'live route endpoint must be the OpenRouter chat completions URL',
+        message:
+          'live route endpoint must be the OpenRouter chat completions URL',
       });
     }
     if (route.providerId.length === 0) {
@@ -106,17 +107,19 @@ const liveWriterRouteSchema = routeBase
     }
   });
 
-export const writerRouteConfigurationSchema = z.discriminatedUnion('transport', [
-  scriptedWriterRouteSchema,
-  liveWriterRouteSchema,
-]);
+export const writerRouteConfigurationSchema = z.discriminatedUnion(
+  'transport',
+  [scriptedWriterRouteSchema, liveWriterRouteSchema],
+);
 export type WriterRouteConfiguration = z.infer<
   typeof writerRouteConfigurationSchema
 >;
 export type ScriptedWriterRouteConfiguration = z.infer<
   typeof scriptedWriterRouteSchema
 >;
-export type LiveWriterRouteConfiguration = z.infer<typeof liveWriterRouteSchema>;
+export type LiveWriterRouteConfiguration = z.infer<
+  typeof liveWriterRouteSchema
+>;
 
 type WriterPurposePolicyCommon = {
   readonly writerPolicyVersion: string;
@@ -141,15 +144,13 @@ export type LiveWriterPurposePolicy = Omit<
   WriterPurposePolicyCommon;
 
 export type WriterPurposePolicy =
-  | ScriptedWriterPurposePolicy
-  | LiveWriterPurposePolicy;
+  ScriptedWriterPurposePolicy | LiveWriterPurposePolicy;
 
 export type WriterAdmissionPolicy = Readonly<
   Record<WriterPurpose, WriterPurposePolicy>
 >;
 
-const JSON_USD_PER_MILLION =
-  /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
+const JSON_USD_PER_MILLION = /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
 
 function microusdFromJsonUsdDecimal(jsonDecimal: string): bigint {
   const [whole = '0', frac = ''] = jsonDecimal.split('.');
@@ -158,13 +159,19 @@ function microusdFromJsonUsdDecimal(jsonDecimal: string): bigint {
 }
 
 /** Converts integer microusd-per-million-tokens to USD-per-million-tokens for OpenRouter `max_price`. */
-export function microusdPerMillionTokensToUsd(microusdPerMillion: string): number {
+export function microusdPerMillionTokensToUsd(
+  microusdPerMillion: string,
+): number {
   if (!/^(0|[1-9][0-9]{0,18})$/.test(microusdPerMillion)) {
-    throw new RangeError('microusd per million tokens must be a non-negative integer string');
+    throw new RangeError(
+      'microusd per million tokens must be a non-negative integer string',
+    );
   }
   const microusd = BigInt(microusdPerMillion);
   if (microusd > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new RangeError('microusd per million tokens exceeds safe JSON integer range');
+    throw new RangeError(
+      'microusd per million tokens exceeds safe JSON integer range',
+    );
   }
   if (microusd === 0n) {
     return 0;
@@ -203,9 +210,7 @@ export function openRouterProviderRouting(
   });
 }
 
-function scriptedPriceDigest(
-  route: ScriptedWriterRouteConfiguration,
-): string {
+function scriptedPriceDigest(route: ScriptedWriterRouteConfiguration): string {
   const { capMicrousd: _caps, transport: _transport, ...selected } = route;
   return sha256Hex(
     canonicalIntentJson({

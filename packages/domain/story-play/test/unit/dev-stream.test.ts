@@ -57,10 +57,13 @@ function harness() {
       {},
       {
         get: (_target, name) => {
-          if (name === 'then')
+          if (name === 'then') {
             return (resolve: (value: unknown[]) => void) => resolve(rows(from));
+          }
           return (arg: unknown) => {
-            if (name === 'from') from = arg;
+            if (name === 'from') {
+              from = arg;
+            }
             return builder;
           };
         },
@@ -70,7 +73,9 @@ function harness() {
   };
   const insert = () => ({
     values: async (row: { action: string }) => {
-      if (state.auditDown) throw new Error('audit down');
+      if (state.auditDown) {
+        throw new Error('audit down');
+      }
       state.audits.push(row);
     },
   });
@@ -94,7 +99,9 @@ function harness() {
     },
     async readEvents(_tx: unknown, _story: string, after: DevCursor | null) {
       state.reads.push(after);
-      if (after && after.step > (state.steps.at(-1) ?? 0)) return null;
+      if (after && after.step > (state.steps.at(-1) ?? 0)) {
+        return null;
+      }
       const from = after?.attemptId === state.attempt ? after : null;
       const rows = (all: number[], past: number) =>
         all.filter((ordinal) => ordinal > past).map((ordinal) => ({ ordinal }));
@@ -112,7 +119,9 @@ function harness() {
         channel: string,
         listener: (message: string | null) => void,
       ) {
-        if (state.previewRefused) throw new Error('NOPERM');
+        if (state.previewRefused) {
+          throw new Error('NOPERM');
+        }
         state.channels.set(channel, listener);
         return async () => {
           state.channels.delete(channel);
@@ -133,7 +142,9 @@ function harness() {
 const opened: DevStream[] = [];
 // An open stream holds a heartbeat timer.
 afterEach(() => {
-  for (const stream of opened.splice(0)) stream.close();
+  for (const stream of opened.splice(0)) {
+    stream.close();
+  }
 });
 async function open(h: ReturnType<typeof harness>, lastEventId?: string) {
   const stream = await openDevStream(h.deps, actor, STORY, lastEventId, {
@@ -294,11 +305,14 @@ test('the idle heartbeat re-authorizes and ends a revoked stream', async (t) => 
 test('a refused or unauditable open rejects and frees its slot', async () => {
   const h = harness();
   h.state.designated = false;
-  for (let i = 0; i < 3; i += 1) await assert.rejects(open(h), AuthorityDenied);
+  for (let i = 0; i < 3; i += 1) {
+    await assert.rejects(open(h), AuthorityDenied);
+  }
   h.state.designated = true;
   h.state.auditDown = true;
-  for (let i = 0; i < 3; i += 1)
+  for (let i = 0; i < 3; i += 1) {
     await assert.rejects(open(h), AuditUnavailable);
+  }
   assert.equal(h.state.channels.size, 0);
 });
 
@@ -323,8 +337,9 @@ test('an audit failure withholds the batch while the step publishes on', async (
 test('a consumer that stops reading previews is ended', async () => {
   const h = harness();
   const stream = await open(h);
-  for (let i = 0; i <= DEV_STREAM_LIMITS.queuedBatches; i += 1)
+  for (let i = 0; i <= DEV_STREAM_LIMITS.queuedBatches; i += 1) {
     h.preview(i, 'x'.repeat(PREVIEW_BATCH_BYTES));
+  }
   assert.equal((await stream.next()).done, true);
   assert.equal(h.state.channels.size, 0);
 });
@@ -347,11 +362,12 @@ test('no publish call in production configuration or without a working check', a
     async () => {
       throw new Error('down');
     },
-  ])
+  ]) {
     assert.equal(
       await createPreviewPublisher(redis, check).forStep(target)('text'),
       false,
     );
+  }
   assert.equal(calls, 0);
 });
 

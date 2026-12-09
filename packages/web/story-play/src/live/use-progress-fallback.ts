@@ -29,9 +29,15 @@ function pollDelay(query: {
   state: QueryState<StorySnapshot>;
 }): number | false {
   const { data, error, status, errorUpdateCount } = query.state;
-  if (status !== 'error') errorsBeforeSuccess.set(query, errorUpdateCount);
-  if (data?.kind !== 'story' || !IN_PROGRESS.has(data.view.phase)) return false;
-  if (isOwnerRefusal(error)) return false;
+  if (status !== 'error') {
+    errorsBeforeSuccess.set(query, errorUpdateCount);
+  }
+  if (data?.kind !== 'story' || !IN_PROGRESS.has(data.view.phase)) {
+    return false;
+  }
+  if (isOwnerRefusal(error)) {
+    return false;
+  }
   const failures =
     errorUpdateCount - (errorsBeforeSuccess.get(query) ?? errorUpdateCount);
   return DELAYS_MS[Math.min(failures, DELAYS_MS.length - 1)]!;

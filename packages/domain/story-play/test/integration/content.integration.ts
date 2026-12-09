@@ -163,12 +163,15 @@ test('chain policy under the base lock: at most K live dependents and depth 32, 
   const base = prose(200);
   const baseDigest = await put(storyId, base, 'authoritative');
   const children: string[] = [];
-  for (let i = 0; i < CHAIN_POLICY.maxDependents + 1; i += 1)
+  for (let i = 0; i < CHAIN_POLICY.maxDependents + 1; i += 1) {
     children.push(
       await put(storyId, `${base}\nedit ${i}`, 'authoritative', base),
     );
+  }
   const kinds = [];
-  for (const d of children) kinds.push(await row(storyId, d));
+  for (const d of children) {
+    kinds.push(await row(storyId, d));
+  }
   assert.equal(
     kinds.filter((r) => r.base_digest === baseDigest).length,
     CHAIN_POLICY.maxDependents,
@@ -373,20 +376,24 @@ test('CodecBusyError maps to busy and leaves the row alone', async () => {
   let stop = false;
   const flood = (async () => {
     while (!stop) {
-      for (let i = 0; i < 80; i += 1)
+      for (let i = 0; i < 80; i += 1) {
         decodeChain([frame], digest).catch(() => undefined);
+      }
       await new Promise((r) => setImmediate(r));
     }
   })();
   let busy: unknown;
   try {
-    for (let attempt = 0; attempt < 30 && busy === undefined; attempt += 1)
+    for (let attempt = 0; attempt < 30 && busy === undefined; attempt += 1) {
       try {
         await read(storyId, digest);
       } catch (e) {
-        if (!(e instanceof CodecBusyError)) throw e;
+        if (!(e instanceof CodecBusyError)) {
+          throw e;
+        }
         busy = e;
       }
+    }
   } finally {
     stop = true;
     await flood;
@@ -398,13 +405,16 @@ test('CodecBusyError maps to busy and leaves the row alone', async () => {
   assert.equal(contentFailureClass(busy), 'busy');
   // Once the queue drains the same read succeeds, and the row never changed.
   let text: string | undefined;
-  for (let i = 0; i < 100 && text === undefined; i += 1)
+  for (let i = 0; i < 100 && text === undefined; i += 1) {
     try {
       text = await read(storyId, digest);
     } catch (e) {
-      if (!(e instanceof CodecBusyError)) throw e;
+      if (!(e instanceof CodecBusyError)) {
+        throw e;
+      }
       await new Promise((r) => setTimeout(r, 50));
     }
+  }
   assert.equal(text, big);
   assert.deepEqual(await row(storyId, digest), stored);
 });
@@ -435,7 +445,9 @@ test('an 8 MiB document with small edits stays inside the chain policy and reads
     digests.push(digestOf(text));
   }
   const stored = [];
-  for (const d of digests) stored.push(await row(h.storyId, d));
+  for (const d of digests) {
+    stored.push(await row(h.storyId, d));
+  }
   assert.notEqual(stored[0]!.encoding, 'zstd-delta');
   for (let i = 1; i < stored.length; i += 1) {
     assert.equal(stored[i]!.encoding, 'zstd-delta', `edit ${i}`);

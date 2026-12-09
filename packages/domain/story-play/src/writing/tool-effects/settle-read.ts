@@ -61,7 +61,9 @@ export const recordUnserved = (
   status: EffectStatus,
 ): Promise<void> =>
   fenced(effect, async (tx, attemptId) => {
-    if (!(await readMaySettle(tx, attemptId, effect.invocation))) return;
+    if (!(await readMaySettle(tx, attemptId, effect.invocation))) {
+      return;
+    }
     await recordEffect(tx, {
       attemptId,
       invocation: effect.invocation,
@@ -79,7 +81,9 @@ export async function refuseRead(
   error: unknown,
 ): Promise<never> {
   const status = refusalStatus(error);
-  if (status !== undefined) await recordUnserved(effect, status);
+  if (status !== undefined) {
+    await recordUnserved(effect, status);
+  }
   throw error;
 }
 
@@ -92,15 +96,20 @@ async function requireLive(
   digests: readonly string[],
 ): Promise<void> {
   const wanted = [...new Set(digests)];
-  if (wanted.length === 0) return;
+  if (wanted.length === 0) {
+    return;
+  }
   const { rows } = await tx.execute<{ digest: string; erased: boolean }>(sql`
     select digest, erased_at is not null as erased from story_play_content
     where story_id = ${storyId} and digest = any(${sql.param(wanted)}::text[])`);
   const erased = new Map(rows.map((r) => [r.digest, r.erased]));
   for (const digest of wanted) {
-    if (erased.get(digest) === true) throw new ContentErasedError(digest);
-    if (!erased.has(digest))
+    if (erased.get(digest) === true) {
+      throw new ContentErasedError(digest);
+    }
+    if (!erased.has(digest)) {
       throw new CorruptContentError('source content row is missing');
+    }
   }
 }
 
@@ -117,7 +126,9 @@ export async function settleRead<Output>(
   aborted: Output,
 ): Promise<Output> {
   const live = (): void => {
-    if (effect.signal.aborted) throw ABORTED;
+    if (effect.signal.aborted) {
+      throw ABORTED;
+    }
   };
   try {
     live();
@@ -127,8 +138,9 @@ export async function settleRead<Output>(
       !parsed.success ||
       text === undefined ||
       Buffer.byteLength(text) > projection.maxBytes
-    )
+    ) {
       throw new LocalToolRefusal('failed', 'projection-failed');
+    }
     const content = await prepareContent({ text });
     await fenced(effect, async (tx, attemptId) => {
       // A settled or foreign key keeps its result; recovering it belongs to the durable owner.
@@ -158,7 +170,9 @@ export async function settleRead<Output>(
       await recordUnserved(effect, 'recoverable');
       return aborted;
     }
-    if (error instanceof AuthorityDenied) throw error;
+    if (error instanceof AuthorityDenied) {
+      throw error;
+    }
     return refuseRead(effect, error);
   }
 }

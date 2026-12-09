@@ -382,13 +382,14 @@ test('replay identity: origin and settings are part of the create intent', async
       },
       template,
     ],
-  ] as const)
+  ] as const) {
     assert.deepEqual(
       await create(other, origin as CreationOrigin | undefined),
       {
         kind: 'operation-conflict',
       },
     );
+  }
   assert.deepEqual(await counts(), before);
 });
 

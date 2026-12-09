@@ -47,15 +47,16 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
     // `net.connect` passes one pre-normalized `[options, callback]` array.
     const first = Array.isArray(args[0]) ? (args[0] as unknown[])[0] : args[0];
     let options: ConnectOptions;
-    if (typeof first === 'object' && first !== null)
+    if (typeof first === 'object' && first !== null) {
       options = first as ConnectOptions;
-    else if (typeof first === 'string' && !/^\d+$/.test(first))
+    } else if (typeof first === 'string' && !/^\d+$/.test(first)) {
       options = { path: first };
-    else
+    } else {
       options = {
         port: first as number,
         ...(typeof args[1] === 'string' ? { host: args[1] } : {}),
       };
+    }
 
     if (!options.path) {
       const host = options.host ?? 'localhost';
@@ -86,17 +87,19 @@ export function answerNextVersionCheck(installed: string): void {
     const request = input instanceof Request ? input : undefined;
     const url = request ? request.url : String(input);
     const method = init?.method ?? request?.method ?? 'GET';
-    if (method === 'GET' && url === NEXT_VERSION_CHECK)
+    if (method === 'GET' && url === NEXT_VERSION_CHECK) {
       return Promise.resolve(
         Response.json({ latest: installed, canary: installed }),
       );
+    }
     return send(input, init);
   };
 }
 
 const log = process.env['OFFSCREEN_E2E_EGRESS_LOG'];
-if (log)
+if (log) {
   installEgressGuard(log, parseAlias(process.env['OFFSCREEN_E2E_HOST_ALIAS']));
+}
 // Set only for the `next dev` Web process of the workbench profile.
 if (process.env['OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK'] === '1') {
   const next = createRequire(import.meta.url)('next/package.json') as {

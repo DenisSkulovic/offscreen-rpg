@@ -88,8 +88,9 @@ export function expandPreset(
       return perDomain(() => 'reference-only');
     case 'grounded-expansion':
       return perDomain((domain) => {
-        if (domain === 'groups' || domain === 'history')
+        if (domain === 'groups' || domain === 'history') {
           return 'reference-only';
+        }
         return rank(ceiling[domain]) < rank('compatible-additions')
           ? ceiling[domain]
           : 'compatible-additions';

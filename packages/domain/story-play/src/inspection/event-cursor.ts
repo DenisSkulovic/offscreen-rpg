@@ -31,7 +31,9 @@ export function decodeEventCursor(
     return undefined;
   }
   const parsed = cursorSchema.safeParse(value);
-  if (!parsed.success) return undefined;
+  if (!parsed.success) {
+    return undefined;
+  }
   const [story, attempt, step, effect] = parsed.data;
   return story === storyId && attempt === attemptId
     ? { step, effect }

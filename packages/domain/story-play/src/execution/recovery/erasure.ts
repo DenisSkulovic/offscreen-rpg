@@ -41,15 +41,18 @@ export async function recordedExecutionState(
   executorRef: string,
 ): Promise<'open' | 'closed' | 'absent'> {
   const [namespace, workflowId, runId] = JSON.parse(executorRef) as string[];
-  if (namespace !== client.options.namespace || !workflowId || !runId)
+  if (namespace !== client.options.namespace || !workflowId || !runId) {
     throw new Error('story play executor is not of this namespace');
+  }
   try {
     const { status } = await client.workflow
       .getHandle(workflowId, runId)
       .describe();
     return CLOSED_STATUSES.has(status.name) ? 'closed' : 'open';
   } catch (error) {
-    if (error instanceof WorkflowNotFoundError) return 'absent';
+    if (error instanceof WorkflowNotFoundError) {
+      return 'absent';
+    }
     throw error;
   }
 }
@@ -70,7 +73,9 @@ async function executionState(
     const { status } = await client.workflow.getHandle(workflowId).describe();
     return CLOSED_STATUSES.has(status.name) ? 'closed' : 'open';
   } catch (error) {
-    if (error instanceof WorkflowNotFoundError) return 'absent';
+    if (error instanceof WorkflowNotFoundError) {
+      return 'absent';
+    }
     throw error;
   }
 }
@@ -85,8 +90,9 @@ async function deleteExecution(
       workflowExecution: { workflowId },
     });
   } catch (error) {
-    if (!isGrpcServiceError(error) || error.code !== GRPC_NOT_FOUND)
+    if (!isGrpcServiceError(error) || error.code !== GRPC_NOT_FOUND) {
       throw error;
+    }
   }
 }
 
@@ -107,18 +113,24 @@ export async function advanceErasure(
   const state = await executionState(client, workflowId);
   if (state === 'open') {
     // A sealed or terminal attempt is finishing; cancelling could lose its publication.
-    if (attempt.status !== 'running') return 'waiting';
+    if (attempt.status !== 'running') {
+      return 'waiting';
+    }
     try {
       await client.workflow.getHandle(workflowId).cancel();
     } catch (error) {
-      if (!(error instanceof WorkflowNotFoundError)) throw error;
+      if (!(error instanceof WorkflowNotFoundError)) {
+        throw error;
+      }
     }
     return 'cancel_requested';
   }
   if (attempt.status === 'running') {
     // A bound attempt is closed by the reconciler's ended-Run class, which needs the
     // history. A missing unbound one is still started, and its bind is refused.
-    if (!attempt.unbound || state !== 'closed') return 'waiting';
+    if (!attempt.unbound || state !== 'closed') {
+      return 'waiting';
+    }
     const result = await (deps.closeUnboundAttempt ?? closeUnboundAttempt)(db, {
       attemptId: attempt.id,
       outcome: { failureCode: 'content-erased' },
@@ -128,7 +140,9 @@ export async function advanceErasure(
       ? 'attempt_closed'
       : 'waiting';
   }
-  if (state === 'closed') await deleteExecution(client, workflowId);
+  if (state === 'closed') {
+    await deleteExecution(client, workflowId);
+  }
   await db.execute(sql`
     update story_play_attempt set erasure_pending_at = null
     where id = ${attempt.id} and erasure_pending_at = ${attempt.marked}::timestamptz
@@ -156,7 +170,9 @@ async function markStoryAttempts(db: Db, storyId: string): Promise<void> {
       join story_play_admission m on m.id = a.admission_id
       where m.story_id = ${storyId} and a.usage_operation_id is not null
       order by a.id for no key update of a`);
-    if (rows.length === 0) return;
+    if (rows.length === 0) {
+      return;
+    }
     await tx.execute(sql`
       update story_play_attempt set erasure_pending_at = now()
       where id = any(${sql.param(rows.map((row) => row.id))}::uuid[])`);
@@ -188,8 +204,9 @@ export async function deleteStoryExecutions(
   let deleted = 0;
   for (const attempt of rows) {
     try {
-      if ((await advanceErasure(client, db, attempt)) === 'deleted')
+      if ((await advanceErasure(client, db, attempt)) === 'deleted') {
         deleted += 1;
+      }
     } catch {
       // The marker stays.
     }

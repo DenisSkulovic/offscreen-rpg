@@ -57,10 +57,12 @@ export async function provision(): Promise<StoryPlayFixture> {
   let runtimeDb: Database | undefined;
   const cleanup = async () => {
     await runtimeDb?.close().catch(() => undefined);
-    if (mine.db)
+    if (mine.db) {
       await admin.query(`DROP DATABASE IF EXISTS ${mine.db} WITH (FORCE)`);
-    for (const role of mine.roles.reverse())
+    }
+    for (const role of mine.roles.reverse()) {
       await admin.query(`DROP ROLE IF EXISTS ${role}`);
+    }
     await admin.end();
   };
 

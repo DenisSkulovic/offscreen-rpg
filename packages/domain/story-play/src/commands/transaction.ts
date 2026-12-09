@@ -34,16 +34,22 @@ export async function requireReadCommitted(tx: Tx): Promise<void> {
     sql`select current_setting('transaction_isolation') as level`,
   );
   const level = rows[0]?.level ?? 'unknown';
-  if (level !== 'read committed') throw new IsolationLevelRefused(level);
+  if (level !== 'read committed') {
+    throw new IsolationLevelRefused(level);
+  }
 }
 
 /** The thrown refusals of an admission body; anything else is a defect and propagates. */
 function thrownRefusal(error: unknown): Refused {
-  if (error instanceof AdmissionRefused) return refused(error.refusal);
-  if (error instanceof StoryCreationRefused)
+  if (error instanceof AdmissionRefused) {
+    return refused(error.refusal);
+  }
+  if (error instanceof StoryCreationRefused) {
     return refused(storyCreationRefusalCode(error.outcome.kind));
-  if (error instanceof PublicationRefusal && error.code === 'selection-stale')
+  }
+  if (error instanceof PublicationRefusal && error.code === 'selection-stale') {
     return refused('selection_stale');
+  }
   throw error;
 }
 
@@ -87,7 +93,9 @@ export async function runPreparedLaunchTransaction<T>(
       { isolationLevel: 'read committed' },
     );
   } catch (error) {
-    if (completed) return { status: 'commitUnknown' };
+    if (completed) {
+      return { status: 'commitUnknown' };
+    }
     return thrownRefusal(error);
   }
 }

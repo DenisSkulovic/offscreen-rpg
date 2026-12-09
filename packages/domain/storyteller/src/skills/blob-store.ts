@@ -26,20 +26,29 @@ export async function verifySkillTreeBlobs(
   storedTree: SkillVersionTree,
   expectedDigest: string,
 ): Promise<boolean> {
-  if (canonicalDigest(storedTree) !== expectedDigest) return false;
+  if (canonicalDigest(storedTree) !== expectedDigest) {
+    return false;
+  }
   const hashes = [
-    ...new Set(Object.values(storedTree.entries).map((entry) => entry.blobHash)),
+    ...new Set(
+      Object.values(storedTree.entries).map((entry) => entry.blobHash),
+    ),
   ];
-  if (hashes.length === 0) return true;
+  if (hashes.length === 0) {
+    return true;
+  }
   const blobs = await store.getMany(hashes);
   for (const entry of Object.values(storedTree.entries)) {
     const blob = blobs.get(entry.blobHash);
-    if (!blob || blob.hash !== entry.blobHash || blob.size !== entry.size)
+    if (!blob || blob.hash !== entry.blobHash || blob.size !== entry.size) {
       return false;
+    }
     const actual = createHash('sha256')
       .update(blob.content, 'utf8')
       .digest('hex');
-    if (actual !== entry.blobHash) return false;
+    if (actual !== entry.blobHash) {
+      return false;
+    }
   }
   return true;
 }
@@ -71,7 +80,9 @@ export class PostgresBlobStore extends BlobStore {
   }
 
   async putMany(entries: StorageBlobEntry[]): Promise<void> {
-    if (entries.length === 0) return;
+    if (entries.length === 0) {
+      return;
+    }
     await this.db
       .insert(skillBlob)
       .values(entries.map(toRow))
@@ -91,7 +102,9 @@ export class PostgresBlobStore extends BlobStore {
   }
 
   async getMany(hashes: string[]): Promise<Map<string, StorageBlobEntry>> {
-    if (hashes.length === 0) return new Map();
+    if (hashes.length === 0) {
+      return new Map();
+    }
     const rows = await this.db
       .select()
       .from(skillBlob)

@@ -47,13 +47,7 @@ function TextBody({ body }: { body: string }) {
   );
 }
 
-function TextLine({
-  lineNumber,
-  text,
-}: {
-  lineNumber: number;
-  text: string;
-}) {
+function TextLine({ lineNumber, text }: { lineNumber: number; text: string }) {
   return (
     <span className="document-viewer-line">
       <span aria-hidden className="document-viewer-line-number">

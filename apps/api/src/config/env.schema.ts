@@ -1,8 +1,6 @@
 import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
-import {
-  writerRouteConfigurationSchema,
-} from '@offscreen/story-play/execution';
+import { writerRouteConfigurationSchema } from '@offscreen/story-play/execution';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
 import { z } from 'zod';
 
@@ -83,35 +81,35 @@ const payloadKeyRingSchema = z
 
 const storySchema = z
   .object({
-  STORY_QUOTE_TTL: z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .pipe(z.number().int().min(1).max(600))
-    .prefault('600'),
-  STORY_QUOTE_KEYS: json.pipe(quoteKeyRingSchema),
-  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
-  STARTER_CONTENT_DIR: z.string().min(1),
-  TEMPORAL_ADDRESS: z.string().min(1),
-  TEMPORAL_NAMESPACE: z.string().min(1),
-  TEMPORAL_TASK_QUEUE: z.string().min(1),
-  PAYLOAD_CODEC_KEYS: json.pipe(payloadKeyRingSchema),
-  WRITER_ROUTE: json.pipe(
-    writerRouteConfigurationSchema.refine(({ endpoint }) =>
-      endpoint.endsWith('/chat/completions'),
+    STORY_QUOTE_TTL: z
+      .string()
+      .regex(/^\d+$/)
+      .transform(Number)
+      .pipe(z.number().int().min(1).max(600))
+      .prefault('600'),
+    STORY_QUOTE_KEYS: json.pipe(quoteKeyRingSchema),
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    STARTER_CONTENT_DIR: z.string().min(1),
+    TEMPORAL_ADDRESS: z.string().min(1),
+    TEMPORAL_NAMESPACE: z.string().min(1),
+    TEMPORAL_TASK_QUEUE: z.string().min(1),
+    PAYLOAD_CODEC_KEYS: json.pipe(payloadKeyRingSchema),
+    WRITER_ROUTE: json.pipe(
+      writerRouteConfigurationSchema.refine(({ endpoint }) =>
+        endpoint.endsWith('/chat/completions'),
+      ),
     ),
-  ),
-  OBJECT_STORAGE_BUCKET: z.string().min(1),
-  OBJECT_STORAGE_REGION: z.string().min(1),
-  OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
-  OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
-  OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
-  MODELS_TRANSPORT: z.enum(['live', 'scripted']),
-  OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
-  STORY_LIVE_AUTHORIZATION: z.string().min(2).optional(),
-  STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
-  STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
-})
+    OBJECT_STORAGE_BUCKET: z.string().min(1),
+    OBJECT_STORAGE_REGION: z.string().min(1),
+    OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+    OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
+    OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+    MODELS_TRANSPORT: z.enum(['live', 'scripted']),
+    OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
+    STORY_LIVE_AUTHORIZATION: z.string().min(2).optional(),
+    STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
+    STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
+  })
   .superRefine((env, context) => {
     if (env.WRITER_ROUTE.transport !== env.MODELS_TRANSPORT) {
       context.addIssue({ code: 'custom', path: ['MODELS_TRANSPORT'] });
@@ -218,11 +216,15 @@ export function readPreviewSubscriberUrl(
   env: Record<string, string | undefined>,
 ): string | undefined {
   const raw = env.PREVIEW_SUBSCRIBER_REDIS_URL;
-  if (raw === undefined) return undefined;
+  if (raw === undefined) {
+    return undefined;
+  }
   const refuse = (): never => {
     throw new Error('Invalid API configuration: PREVIEW_SUBSCRIBER_REDIS_URL');
   };
-  if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') return refuse();
+  if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
+    return refuse();
+  }
   let url: string;
   try {
     url = readRedisConfig({ REDIS_URL: raw })!.url;

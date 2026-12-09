@@ -157,24 +157,29 @@ function fakeDb(world: World = {}) {
     }),
     execute: async (statement: SQL) => {
       const { sql, params } = new PgDialect().sqlToQuery(statement);
-      if (sql.includes('current_setting'))
+      if (sql.includes('current_setting')) {
         return { rows: [{ level: 'read committed' }] };
+      }
       if (sql.includes('clock_timestamp')) {
         log.push('expiry');
         return { rows: [{ live: world.live ?? true }] };
       }
-      if (sql.includes('hashtextextended')) log.push('actor lock');
-      else if (sql.includes('hashtext(')) log.push('command lock');
-      else if (sql.includes('advisory') || params.includes(714092631))
+      if (sql.includes('hashtextextended')) {
+        log.push('actor lock');
+      } else if (sql.includes('hashtext(')) {
+        log.push('command lock');
+      } else if (sql.includes('advisory') || params.includes(714092631)) {
         log.push('finance lock');
+      }
       return { rows: [] };
     },
   };
   const db = {
     transaction: async (run: (handle: unknown) => Promise<unknown>) => {
       const value = await run(tx);
-      if (world.commitFails)
+      if (world.commitFails) {
         throw Object.assign(new Error('connection lost'), { code: '08006' });
+      }
       return value;
     },
   } as unknown as Parameters<typeof launchStory>[0];
@@ -234,8 +239,9 @@ test('the finance result maps to the launch result, and only an admission hints'
 
 test('only exhausted headroom is an insufficient allowance', () => {
   assert.equal(fundingRefusalCode('rule_headroom'), 'insufficient_allowance');
-  for (const reason of ['lane_missing', 'story_policy_cutover'] as const)
+  for (const reason of ['lane_missing', 'story_policy_cutover'] as const) {
     assert.equal(usageRefusalCode(reason), reason);
+  }
 });
 
 test('a replay precedes expiry and payer state, in the shared lock order', async () => {

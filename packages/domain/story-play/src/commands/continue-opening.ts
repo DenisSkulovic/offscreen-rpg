@@ -25,7 +25,11 @@ import {
 } from './live-binding.js';
 import { openAttemptOperation } from './funding.js';
 import { createFundedAdmission } from './run-command.js';
-import { insertFundedAttempt, openingAfter, persistAdmission } from './records.js';
+import {
+  insertFundedAttempt,
+  openingAfter,
+  persistAdmission,
+} from './records.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import { randomUUID } from 'node:crypto';
 import { requireReadCommitted } from './transaction.js';
@@ -100,7 +104,9 @@ async function slotAttempt(
     )
     .orderBy(desc(storyPlayAttempt.ordinal))
     .limit(1);
-  if (!row) throw new Error('the opening admission has no attempt');
+  if (!row) {
+    throw new Error('the opening admission has no attempt');
+  }
   return row;
 }
 
@@ -152,46 +158,57 @@ export async function admitOpeningInTransaction(
         eq(storyPlayCommand.kind, 'launch'),
       ),
     );
-  if (!launch?.attemptId) return { status: 'refused', code: 'not_available' };
+  if (!launch?.attemptId) {
+    return { status: 'refused', code: 'not_available' };
+  }
   const { actorUserId: actorId, storyId, attemptId: beginAttemptId } = launch;
 
   const payer = await lockActorAndPayer(tx, fin, actorId);
-  if (!(await lockStoryRoot(tx, storyId)))
+  if (!(await lockStoryRoot(tx, storyId))) {
     return { status: 'refused', code: 'not_available' };
+  }
   const participant = await currentPlayer(tx, storyId, actorId);
   await lockContentScopeShared(tx, storyId);
 
   const head = await readHead(tx, storyId);
-  if (head?.kind !== 'foundation')
+  if (head?.kind !== 'foundation') {
     return { status: 'not_due', reason: 'wrong_head' };
-  if (await slotTaken(tx, storyId, head.sequence))
+  }
+  if (await slotTaken(tx, storyId, head.sequence)) {
     return {
       status: 'exists',
       storyId,
       ...(await slotAttempt(tx, storyId, head.sequence)),
     };
+  }
   const { policy, block } = await readOpeningHold(tx, storyId);
   // Only the explicit opening-start command admits a blocked or held foundation.
-  if (block !== null)
+  if (block !== null) {
     return { status: 'blocked', storyId, block: block as OpeningBlock };
-  if (policy === 'hold') return { status: 'not_due', reason: 'held' };
+  }
+  if (policy === 'hold') {
+    return { status: 'not_due', reason: 'held' };
+  }
 
   const consent = readConsent(launch.intent);
   if (
     !participant ||
     !consentCoversOpening(consent, currentTerms(deps.policy, ['opening'])) ||
     !(await withinConsentTime(tx, beginAttemptId))
-  )
+  ) {
     return blockOpening(
       tx,
       storyId,
       initializationAdmissionId,
       'consent_expired',
     );
+  }
 
   const unfunded = () =>
     blockOpening(tx, storyId, initializationAdmissionId, 'funding_unavailable');
-  if (payer.status === 'denied') return unfunded();
+  if (payer.status === 'denied') {
+    return unfunded();
+  }
   const intent = canonicalIntentJson({
     v: 1,
     kind: 'opening-advance',
@@ -264,7 +281,9 @@ export async function admitOpeningInTransaction(
     return { status: 'admitted', storyId, ...admitted };
   } catch (error) {
     // A funding refusal is raised before the first Usage or Story Play write.
-    if (error instanceof AdmissionRefused) return unfunded();
+    if (error instanceof AdmissionRefused) {
+      return unfunded();
+    }
     throw error;
   }
 }

@@ -34,7 +34,9 @@ export async function inTransaction<T extends { status: string }>(
   try {
     return await run();
   } catch (error) {
-    if (error instanceof Rollback) return error.outcome;
+    if (error instanceof Rollback) {
+      return error.outcome;
+    }
     throw error;
   }
 }

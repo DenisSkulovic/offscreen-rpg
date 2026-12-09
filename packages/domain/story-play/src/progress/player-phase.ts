@@ -44,9 +44,13 @@ export interface StoryState {
  * `preparing`.
  */
 export function playerPhaseOf(state: StoryState | undefined): PlayerPhase {
-  if (!state) return 'preparing';
+  if (!state) {
+    return 'preparing';
+  }
   if (state.publicationId !== null) {
-    if (state.purpose !== 'initialization') return 'completed';
+    if (state.purpose !== 'initialization') {
+      return 'completed';
+    }
     // The foundation alone: the opening follows unless it is held or blocked.
     return state.openingPolicy === 'hold' || state.openingBlock !== null
       ? 'held'
@@ -80,7 +84,9 @@ export async function readStoryStates(
   tx: Tx,
   storyIds: readonly string[],
 ): Promise<Map<string, StoryState>> {
-  if (storyIds.length === 0) return new Map();
+  if (storyIds.length === 0) {
+    return new Map();
+  }
   const rows = await tx
     .selectDistinctOn([storyPlayAdmission.storyId], {
       storyId: storyPlayAdmission.storyId,

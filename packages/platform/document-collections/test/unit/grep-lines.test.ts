@@ -34,7 +34,9 @@ async function mastraGrep(
   const dir = await mkdtemp(path.join(tmpdir(), 'grep-lines-'));
   try {
     await writeFile(path.join(dir, 'a.txt'), body);
-    const workspace = new Workspace({ filesystem: new LocalFilesystem({ basePath: dir }) });
+    const workspace = new Workspace({
+      filesystem: new LocalFilesystem({ basePath: dir }),
+    });
     const tools = await createWorkspaceTools(workspace);
     const grep = tools[WORKSPACE_TOOLS.FILESYSTEM.GREP];
     assert(grep?.execute);
@@ -46,8 +48,14 @@ async function mastraGrep(
     for (const row of out.split('\n').slice(2)) {
       const m = /^\.\/a\.txt:(\d+):(\d+): (.*)$/s.exec(row);
       const c = /^\.\/a\.txt:(\d+)- (.*)$/s.exec(row);
-      if (m) seen.matches.set(Number(m[1]), { column: Number(m[2]) - 1, text: m[3] as string });
-      else if (c) seen.context.set(Number(c[1]), c[2] as string);
+      if (m) {
+        seen.matches.set(Number(m[1]), {
+          column: Number(m[2]) - 1,
+          text: m[3] as string,
+        });
+      } else if (c) {
+        seen.context.set(Number(c[1]), c[2] as string);
+      }
     }
     return seen;
   } finally {
@@ -62,7 +70,12 @@ for (const [b, body] of CORPUS.entries()) {
       [false, 2],
     ] as const) {
       test(`matches Mastra grep: body ${b}, /${pattern}/, ci=${!caseSensitive}, ctx=${contextLines}`, async () => {
-        const expected = await mastraGrep(body, pattern, caseSensitive, contextLines);
+        const expected = await mastraGrep(
+          body,
+          pattern,
+          caseSensitive,
+          contextLines,
+        );
         const { matches, truncatedBy } = extractLines(
           body,
           new RegExp(pattern, caseSensitive ? 'g' : 'gi'),
@@ -70,7 +83,9 @@ for (const [b, body] of CORPUS.entries()) {
         );
         assert.equal(truncatedBy, undefined);
         assert.deepEqual(
-          new Map(matches.map((m) => [m.line, { column: m.column, text: m.text }])),
+          new Map(
+            matches.map((m) => [m.line, { column: m.column, text: m.text }]),
+          ),
           expected.matches,
         );
         // Context rows Mastra prints are the neighbours that are not matches themselves.
@@ -80,7 +95,9 @@ for (const [b, body] of CORPUS.entries()) {
           (m.before ?? []).forEach((t, i) => context.set(first + i, t));
           (m.after ?? []).forEach((t, i) => context.set(m.line + 1 + i, t));
         }
-        for (const line of matches.map((m) => m.line)) context.delete(line);
+        for (const line of matches.map((m) => m.line)) {
+          context.delete(line);
+        }
         assert.deepEqual(context, expected.context);
       });
     }
@@ -101,8 +118,20 @@ test('one match per line, even with several occurrences', () => {
 
 test('bounds report the bound that cut a further matching line', () => {
   const body = 'a\na\na';
-  assert.deepEqual(extractLines(body, /a/g, { maxCountPerFile: 2 }).truncatedBy, 'maxCountPerFile');
-  assert.deepEqual(extractLines(body, /a/g, { maxTotalMatches: 1 }).truncatedBy, 'maxTotalMatches');
-  assert.deepEqual(extractLines(body, /a/g, { maxCountPerFile: 3 }).truncatedBy, undefined);
-  assert.equal(extractLines(body, /a/g, { maxTotalMatches: 0 }).matches.length, 0);
+  assert.deepEqual(
+    extractLines(body, /a/g, { maxCountPerFile: 2 }).truncatedBy,
+    'maxCountPerFile',
+  );
+  assert.deepEqual(
+    extractLines(body, /a/g, { maxTotalMatches: 1 }).truncatedBy,
+    'maxTotalMatches',
+  );
+  assert.deepEqual(
+    extractLines(body, /a/g, { maxCountPerFile: 3 }).truncatedBy,
+    undefined,
+  );
+  assert.equal(
+    extractLines(body, /a/g, { maxTotalMatches: 0 }).matches.length,
+    0,
+  );
 });

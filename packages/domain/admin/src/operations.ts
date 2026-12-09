@@ -56,10 +56,18 @@ const ALLOWANCE_UNAVAILABLE_REASONS = new Set([
 ]);
 
 function refusalForReason(reason: string): AdminRefusalCode {
-  if (ALLOWANCE_UNAVAILABLE_REASONS.has(reason)) return 'allowance_unavailable';
-  if (reason === 'revision_mismatch') return 'allowance_revision_mismatch';
-  if (reason === 'invalid_input') return 'invalid_request';
-  if (reason === 'not_authorized') return 'not_available';
+  if (ALLOWANCE_UNAVAILABLE_REASONS.has(reason)) {
+    return 'allowance_unavailable';
+  }
+  if (reason === 'revision_mismatch') {
+    return 'allowance_revision_mismatch';
+  }
+  if (reason === 'invalid_input') {
+    return 'invalid_request';
+  }
+  if (reason === 'not_authorized') {
+    return 'not_available';
+  }
   // Both are rolled back by Usage before anything is saved.
   if (reason === 'policy_integrity' || reason === 'transaction_failed') {
     return 'unavailable';
@@ -96,7 +104,9 @@ async function setAllowance(
   const { db, accountAdministration, environment, access } = dependencies;
   const action = 'account.allowance.set';
   const allowed = await checkTarget(dependencies, caller, action, targetUserId);
-  if (!allowed.ok) return allowed;
+  if (!allowed.ok) {
+    return allowed;
+  }
   const body = setAllowanceSchema.safeParse(change);
   if (!body.success || !lowercaseUuidSchema.safeParse(commandId).success) {
     return refused('invalid_request');
@@ -121,7 +131,9 @@ async function setAllowance(
   ]);
   const permissions = [ENTER_CONTROL, allowed.permission];
   const refusalBefore = await access.whyNoLongerAllowed(caller, permissions);
-  if (refusalBefore) return refused(refusalBefore);
+  if (refusalBefore) {
+    return refused(refusalBefore);
+  }
 
   // From here on the change may be saved, so nothing may say that it was not.
   let result: SetAccountAllowanceResult;
@@ -153,7 +165,9 @@ async function setAllowance(
   ) {
     return refused(refusalAfter);
   }
-  if (refusalAfter) return refused('outcome_unknown');
+  if (refusalAfter) {
+    return refused('outcome_unknown');
+  }
   return toAllowanceResult(result);
 }
 
@@ -216,7 +230,9 @@ export function createAdminOperations({
         const refusal = await access.whyNoLongerAllowed(caller, [
           ENTER_CONTROL,
         ]);
-        if (refusal) return refused(refusal);
+        if (refusal) {
+          return refused(refusal);
+        }
         const actions = access
           .unexpiredGrantsOf(caller.actorId)
           .map((grant) => grant.action);

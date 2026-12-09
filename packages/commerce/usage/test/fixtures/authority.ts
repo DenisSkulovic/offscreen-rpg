@@ -100,11 +100,12 @@ export async function seedAuthority(
       `INSERT INTO ${AUTH}.payer_root VALUES ($1, $2, true, 1, 0)`,
       [facts.accountId, facts.beneficiaryUserId],
     );
-    if (facts.storyId !== null)
+    if (facts.storyId !== null) {
       await c.query(
         `INSERT INTO ${AUTH}.resource_root VALUES ($1, $2, true, 1, 0)`,
         [facts.storyId, facts.beneficiaryUserId],
       );
+    }
     await c.query(
       `INSERT INTO ${AUTH}.ent_root VALUES ($1, true, 1, now() + make_interval(mins => $2), 0)`,
       [facts.accountId, facts.validForMinutes],
@@ -140,11 +141,12 @@ export class OwnerWriter {
     await client.connect();
     const writer = new OwnerWriter(client);
     await client.query('BEGIN');
-    for (const key of keys)
+    for (const key of keys) {
       await client.query(
         'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
         [key],
       );
+    }
     return writer;
   }
   query(text: string, values: unknown[] = []): Promise<unknown> {
@@ -218,12 +220,18 @@ export function createAuthority(): Authority {
           ? { active: true, owner: admission.beneficiaryUserId }
           : await one('resource_root', 'story_id', admission.storyId);
       const ent = await one('ent_root', 'account_id', admission.accountId);
-      if (!actor?.active) return { ok: false, reason: 'actor' };
-      if (!payer?.active || payer.owner !== admission.beneficiaryUserId)
+      if (!actor?.active) {
+        return { ok: false, reason: 'actor' };
+      }
+      if (!payer?.active || payer.owner !== admission.beneficiaryUserId) {
         return { ok: false, reason: 'payer' };
-      if (!resource?.active || resource.owner !== admission.beneficiaryUserId)
+      }
+      if (!resource?.active || resource.owner !== admission.beneficiaryUserId) {
         return { ok: false, reason: 'resource' };
-      if (!ent?.active) return { ok: false, reason: 'ent' };
+      }
+      if (!ent?.active) {
+        return { ok: false, reason: 'ent' };
+      }
       const route = await tx.execute<{
         capability: string;
         price_digest: string;
@@ -236,7 +244,9 @@ export function createAuthority(): Authority {
           and r.route_version = ${admission.routeVersion} and r.provider_id = ${admission.providerId}
           and r.model_id = ${admission.modelId}`);
       const granted = route.rows[0];
-      if (granted === undefined) return { ok: false, reason: 'route' };
+      if (granted === undefined) {
+        return { ok: false, reason: 'route' };
+      }
       const scopes: Array<[string, string]> = [
         ['platform', 'platform'],
         ['account', admission.accountId],
@@ -247,17 +257,20 @@ export function createAuthority(): Authority {
           select revision::text, digest from usage_policy_revision
           where scope_kind = ${scopeKind} and scope_key = ${scopeKey} order by revision desc limit 1`);
         const latest = p.rows[0];
-        if (latest !== undefined)
+        if (latest !== undefined) {
           vector.push({
             scopeKind: scopeKind as ScopeRevision['scopeKind'],
             scopeKey,
             revision: latest.revision,
             digest: latest.digest,
           });
+        }
       }
       const hook = authority.afterLock;
       authority.afterLock = undefined;
-      if (hook !== undefined) await hook(tx);
+      if (hook !== undefined) {
+        await hook(tx);
+      }
       return {
         ok: true,
         current: {
@@ -349,10 +362,11 @@ export async function setupWorld(
       evidenceDigest: evidenceDigest(),
       ...command,
     });
-    if (result.status !== 'applied')
+    if (result.status !== 'applied') {
       throw new Error(
         `fixture command ${String(command.kind)} -> ${result.status} ${JSON.stringify(result)}`,
       );
+    }
     return result.resultRevision;
   };
   if (existing === undefined) {
@@ -434,13 +448,14 @@ export async function setupWorld(
     revision: '1',
     digest: policyDigest('account', accountId, 1n, accountRules),
   });
-  if (existing === undefined)
+  if (existing === undefined) {
     await run({
       kind: 'resume_lane',
       commandId: randomUUID(),
       laneId,
       expectedRevision: '2',
     });
+  }
   const world: World = {
     laneId,
     accountId,
@@ -645,7 +660,9 @@ export class FakeSender {
     wire: Uint8Array,
   ): ConsumeResult {
     const result = consumePermit(permit, binding, signal, wire);
-    if (result.status === 'consumed') this.count += 1;
+    if (result.status === 'consumed') {
+      this.count += 1;
+    }
     return result;
   }
 }

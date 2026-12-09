@@ -58,7 +58,9 @@ export async function hostWorker(
     return true;
   } catch (error) {
     // stderr is not exported; a configuration refusal names variables only.
-    if (error instanceof ConfigurationError) console.error(error.message);
+    if (error instanceof ConfigurationError) {
+      console.error(error.message);
+    }
     logger.error('worker failed');
     return false;
   }

@@ -47,9 +47,7 @@ const cmd = (body: Record<string, unknown>) => ({
   ...body,
 });
 
-async function devEnv(t: {
-  after(fn: () => unknown): void;
-}): Promise<{
+async function devEnv(t: { after(fn: () => unknown): void }): Promise<{
   p: Profile;
   op: Database['db'];
   ro: Database['db'];
@@ -139,42 +137,58 @@ test('protected operator commands: transport immutability and live approvals', a
   const { op } = await devEnv(t);
   const laneId = randomUUID();
   const liveDigest = 'd'.repeat(64);
-  const create = await executeAdminCommand(op, operatorAuthority, cmd({
-    kind: 'create_lane',
-    commandId: laneId,
-    issuer: 'live-issuer',
-    billingNamespace: 'live-ns',
-    transport: 'live',
-  }));
+  const create = await executeAdminCommand(
+    op,
+    operatorAuthority,
+    cmd({
+      kind: 'create_lane',
+      commandId: laneId,
+      issuer: 'live-issuer',
+      billingNamespace: 'live-ns',
+      transport: 'live',
+    }),
+  );
   assert.equal(create.status, 'applied');
-  const configure = await executeAdminCommand(op, operatorAuthority, cmd({
-    kind: 'configure_lane',
-    laneId,
-    expectedRevision: '1',
-    routeApprovals: [{ ...ROUTE, priceDigest: liveDigest }],
-    disable: false,
-  }));
+  const configure = await executeAdminCommand(
+    op,
+    operatorAuthority,
+    cmd({
+      kind: 'configure_lane',
+      laneId,
+      expectedRevision: '1',
+      routeApprovals: [{ ...ROUTE, priceDigest: liveDigest }],
+      disable: false,
+    }),
+  );
   assert.equal(configure.status, 'applied');
   assert.equal(
     (
-      await executeAdminCommand(op, operatorAuthority, cmd({
-        kind: 'resume_lane',
-        laneId,
-        expectedRevision: '2',
-        transport: 'scripted',
-      }))
+      await executeAdminCommand(
+        op,
+        operatorAuthority,
+        cmd({
+          kind: 'resume_lane',
+          laneId,
+          expectedRevision: '2',
+          transport: 'scripted',
+        }),
+      )
     ).status,
     'denied',
   );
   assert.equal(
     (
-      await executeAdminCommand(op, operatorAuthority, cmd({
-        kind: 'configure_lane',
-        laneId,
-        expectedRevision: '2',
-        routeApprovals: [{ ...ROUTE }],
-        disable: false,
-      }))
+      await executeAdminCommand(
+        op,
+        operatorAuthority,
+        cmd({
+          kind: 'configure_lane',
+          laneId,
+          expectedRevision: '2',
+          routeApprovals: [{ ...ROUTE }],
+          disable: false,
+        }),
+      )
     ).status,
     'denied',
     'scripted approval shape on live lane',
@@ -212,33 +226,45 @@ test('live configure route change disables an enabled live lane', async (t) => {
   const laneId = randomUUID();
   const digestA = 'e'.repeat(64);
   const digestB = 'f'.repeat(64);
-  await executeAdminCommand(op, operatorAuthority, cmd({
-    kind: 'create_lane',
-    commandId: laneId,
-    issuer: 'live-issuer-2',
-    billingNamespace: 'live-ns-2',
-    transport: 'live',
-  }));
-  await executeAdminCommand(op, operatorAuthority, cmd({
-    kind: 'configure_lane',
-    laneId,
-    expectedRevision: '1',
-    routeApprovals: [{ ...ROUTE, priceDigest: digestA }],
-    disable: false,
-  }));
+  await executeAdminCommand(
+    op,
+    operatorAuthority,
+    cmd({
+      kind: 'create_lane',
+      commandId: laneId,
+      issuer: 'live-issuer-2',
+      billingNamespace: 'live-ns-2',
+      transport: 'live',
+    }),
+  );
+  await executeAdminCommand(
+    op,
+    operatorAuthority,
+    cmd({
+      kind: 'configure_lane',
+      laneId,
+      expectedRevision: '1',
+      routeApprovals: [{ ...ROUTE, priceDigest: digestA }],
+      disable: false,
+    }),
+  );
   await withClient(p.urlOf(FX_OPERATOR), async (c) => {
     await c.query(
       `UPDATE usage_lane SET mode = 'live_enabled', revision = 3, last_resume_revision = 3 WHERE id = $1`,
       [laneId],
     );
   });
-  await executeAdminCommand(op, operatorAuthority, cmd({
-    kind: 'configure_lane',
-    laneId,
-    expectedRevision: '3',
-    routeApprovals: [{ ...ROUTE, priceDigest: digestB }],
-    disable: false,
-  }));
+  await executeAdminCommand(
+    op,
+    operatorAuthority,
+    cmd({
+      kind: 'configure_lane',
+      laneId,
+      expectedRevision: '3',
+      routeApprovals: [{ ...ROUTE, priceDigest: digestB }],
+      disable: false,
+    }),
+  );
   const mode = await withClient(p.urlOf(FX_OPERATOR), async (c) => {
     const r = await c.query(`SELECT mode::text FROM usage_lane WHERE id = $1`, [
       laneId,
@@ -255,9 +281,10 @@ test('scripted fixture lane backfills to scripted transport', async (t) => {
     accountLifetime: '500000',
   });
   const transport = await withClient(p.urlOf(FX_OPERATOR), async (c) => {
-    const r = await c.query(`SELECT transport::text FROM usage_lane WHERE id = $1`, [
-      w.laneId,
-    ]);
+    const r = await c.query(
+      `SELECT transport::text FROM usage_lane WHERE id = $1`,
+      [w.laneId],
+    );
     return r.rows[0]?.transport;
   });
   assert.equal(transport, 'scripted');
@@ -273,27 +300,39 @@ test('live lane: only one competing insert wins under the finance lock', async (
   const laneId = randomUUID();
   const accountId = randomUUID();
   const liveDigest = '2'.repeat(64);
-  await executeAdminCommand(op, operatorAuthority, cmd({
-    kind: 'create_lane',
-    commandId: laneId,
-    issuer: 'live-concurrency',
-    billingNamespace: 'live-concurrency',
-    transport: 'live',
-  }));
-  await executeAdminCommand(op, operatorAuthority, cmd({
-    kind: 'configure_lane',
-    laneId,
-    expectedRevision: '1',
-    routeApprovals: [{ ...ROUTE, priceDigest: liveDigest }],
-    disable: false,
-  }));
-  await executeAdminCommand(op, operatorAuthority, cmd({
-    kind: 'create_account',
-    commandId: accountId,
-    accountKey: `acct-${accountId}`,
-    ownerUserId: 'user-concurrency',
-    laneId,
-  }));
+  await executeAdminCommand(
+    op,
+    operatorAuthority,
+    cmd({
+      kind: 'create_lane',
+      commandId: laneId,
+      issuer: 'live-concurrency',
+      billingNamespace: 'live-concurrency',
+      transport: 'live',
+    }),
+  );
+  await executeAdminCommand(
+    op,
+    operatorAuthority,
+    cmd({
+      kind: 'configure_lane',
+      laneId,
+      expectedRevision: '1',
+      routeApprovals: [{ ...ROUTE, priceDigest: liveDigest }],
+      disable: false,
+    }),
+  );
+  await executeAdminCommand(
+    op,
+    operatorAuthority,
+    cmd({
+      kind: 'create_account',
+      commandId: accountId,
+      accountKey: `acct-${accountId}`,
+      ownerUserId: 'user-concurrency',
+      laneId,
+    }),
+  );
   const rt = p.open(FX_RUNTIME, 'fx-rt-live-conc', 4).db;
   const actorId = `actor-${accountId}`;
   const insertOpenOperation = (operationId: string) =>

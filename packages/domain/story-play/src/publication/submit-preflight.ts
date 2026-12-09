@@ -50,7 +50,7 @@ export function sealedPassageOf(
   direct: PreparedContent | undefined,
   selected: CapturedChange | undefined,
 ): SealedPassage | null {
-  if (direct !== undefined)
+  if (direct !== undefined) {
     return {
       kind: 'direct',
       digest: direct.digest,
@@ -59,7 +59,10 @@ export function sealedPassageOf(
       path: null,
       revision: null,
     };
-  if (selected === undefined) return null;
+  }
+  if (selected === undefined) {
+    return null;
+  }
   return {
     kind: 'selected-file',
     digest: selected.bodySha256 ?? '',
@@ -122,7 +125,9 @@ export async function preflightSelection(
   // Written so that an invalid deadline (NaN) counts as expired.
   const timeLeft = (): number => {
     const left = stopAt - performance.now();
-    if (input.signal.aborted || !(left > 0)) throw new OutOfTime();
+    if (input.signal.aborted || !(left > 0)) {
+      throw new OutOfTime();
+    }
     return left;
   };
   try {
@@ -157,15 +162,18 @@ export async function preflightSelection(
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );
   } catch (error) {
-    if (error instanceof OutOfTime || isQueryCanceled(error))
+    if (error instanceof OutOfTime || isQueryCanceled(error)) {
       return { kind: 'out-of-time' };
-    if (error instanceof PublicationRefusal)
+    }
+    if (error instanceof PublicationRefusal) {
       return { kind: 'refused', code: 'invalid-edition' };
+    }
     if (
       error instanceof CaptureRefusal ||
       contentFailureClass(error) !== undefined
-    )
+    ) {
       return { kind: 'failed', error };
+    }
     throw error;
   }
 }
@@ -194,15 +202,18 @@ async function checkSelection(
           where r.working_set_id = w.id and r.effect_key = ${input.effectKey})`),
   );
   const set = rows[0];
-  if (set === undefined) return { kind: 'not-needed' };
+  if (set === undefined) {
+    return { kind: 'not-needed' };
+  }
 
   const captured = await read(() =>
     captureSelected(tx, setId, input.selections),
   );
   // Collections' batch limits, checked on stored lengths before any body is decoded.
   const changeCount = captured.length + (directText === undefined ? 0 : 1);
-  if (changeCount > MAX_BATCH_CHANGES)
+  if (changeCount > MAX_BATCH_CHANGES) {
     return { kind: 'refused', code: 'batch-too-large' };
+  }
   const digests = captured.flatMap((c) =>
     c.bodySha256 === null ? [] : [c.bodySha256],
   );
@@ -216,16 +227,18 @@ async function checkSelection(
     (total, digest) => total + (sizeOf.get(digest) ?? 0),
     Buffer.byteLength(directText ?? '', 'utf8'),
   );
-  if (totalBytes > MAX_BATCH_BYTES)
+  if (totalBytes > MAX_BATCH_BYTES) {
     return { kind: 'refused', code: 'batch-too-large' };
+  }
 
   let direct: PreparedContent | undefined;
   if (directText !== undefined) {
     try {
       direct = await prepareContent({ text: directText });
     } catch (error) {
-      if (error instanceof RangeError)
+      if (error instanceof RangeError) {
         return { kind: 'refused', code: 'invalid-passage' };
+      }
       throw error;
     }
   }
@@ -235,10 +248,13 @@ async function checkSelection(
     const batch = digests.slice(i, i + BODIES_PER_READ);
     for (const [digest, text] of await read(() =>
       readContentTexts(tx, storyId, batch),
-    ))
+    )) {
       texts.set(digest, text);
+    }
   }
-  if (direct !== undefined) texts.set(direct.digest, direct.text);
+  if (direct !== undefined) {
+    texts.set(direct.digest, direct.text);
+  }
 
   // The same preparation publication runs, so paths, titles and bodies get the same checks.
   const baseEdition = Number(set.base_edition);
@@ -264,12 +280,15 @@ async function checkSelection(
   // The paths the published edition would hold: the base, with only the selection applied.
   const paths = await basePaths(tx, read, set.collection_id, baseEdition);
   for (const change of edition.batch.changes) {
-    if (change.kind === 'remove') paths.delete(change.documentId);
-    else if (change.path !== undefined)
+    if (change.kind === 'remove') {
+      paths.delete(change.documentId);
+    } else if (change.path !== undefined) {
       paths.set(change.documentId, change.path);
+    }
   }
-  if (pathSetCollision([...paths.values()]) !== undefined)
+  if (pathSetCollision([...paths.values()]) !== undefined) {
     return { kind: 'refused', code: 'path-collision' };
+  }
 
   return {
     kind: 'publishable',
@@ -301,9 +320,12 @@ async function basePaths(
         authorize: async () => {},
       }),
     );
-    if (page.kind !== 'ok') throw new Error('the base edition is missing');
-    for (const document of page.documents)
+    if (page.kind !== 'ok') {
+      throw new Error('the base edition is missing');
+    }
+    for (const document of page.documents) {
       paths.set(document.documentId, document.path);
+    }
     afterPath = page.nextAfterPath;
   } while (afterPath !== undefined);
   return paths;
@@ -314,7 +336,10 @@ function isQueryCanceled(error: unknown): boolean {
     let e = error as { code?: unknown; cause?: unknown } | undefined;
     e;
     e = e.cause as typeof e
-  )
-    if (e.code === QUERY_CANCELED) return true;
+  ) {
+    if (e.code === QUERY_CANCELED) {
+      return true;
+    }
+  }
   return false;
 }

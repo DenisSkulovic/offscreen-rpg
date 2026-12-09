@@ -35,8 +35,9 @@ export async function setProfileMember(
         current === 'OWNER' &&
         input.role !== 'OWNER' &&
         !(await hasOtherOwner(tx, base.profileId, input.targetUserId))
-      )
+      ) {
         return { status: 'last-owner' };
+      }
       await tx
         .insert(storytellerProfileMember)
         .values({
@@ -81,8 +82,9 @@ export async function removeProfileMember(
       if (
         current === 'OWNER' &&
         !(await hasOtherOwner(tx, base.profileId, input.targetUserId))
-      )
+      ) {
         return { status: 'last-owner' };
+      }
       await tx
         .delete(storytellerProfileMember)
         .where(

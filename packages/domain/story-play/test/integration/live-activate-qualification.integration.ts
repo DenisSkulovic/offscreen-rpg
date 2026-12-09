@@ -102,12 +102,9 @@ test('wrong selection digest refuses before consumption', async () => {
     },
   });
   const before = await h.counts();
-  const result = await h.launch(
-    who,
-    q,
-    h.liveDeps(who, q, {}, wrong),
-    { openingPolicy: 'continue' },
-  );
+  const result = await h.launch(who, q, h.liveDeps(who, q, {}, wrong), {
+    openingPolicy: 'continue',
+  });
   assert.deepEqual(result, refused('live_permission_mismatch'));
   assert.deepEqual(await h.counts(), before);
 });
@@ -125,12 +122,9 @@ test('short-lived permission refuses generated begin before operation deadline',
     },
   });
   const before = await h.counts();
-  const result = await h.launch(
-    who,
-    q,
-    h.liveDeps(who, q, {}, expired),
-    { openingPolicy: 'continue' },
-  );
+  const result = await h.launch(who, q, h.liveDeps(who, q, {}, expired), {
+    openingPolicy: 'continue',
+  });
   assert.deepEqual(result, refused('authority_refused'));
   assert.deepEqual(await h.counts(), before);
 });
@@ -177,10 +171,14 @@ test('T0 admission binds live permission on usage_operation without usage_attemp
   const who = await h.player('1000000');
   const q = await h.quote(who);
   const deps = h.liveDeps(who, q);
-  const permissionId = deps.liveAuthority!.authorization.spendingPermission!.permissionId;
+  const permissionId =
+    deps.liveAuthority!.authorization.spendingPermission!.permissionId;
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(admitted.status, 'admitted');
-  const [op] = await h.rows<{ livePermissionId: string | null; purpose: string }>(
+  const [op] = await h.rows<{
+    livePermissionId: string | null;
+    purpose: string;
+  }>(
     `select live_permission_id as "livePermissionId", purpose::text as purpose
        from usage_operation where live_permission_id = $1`,
     [permissionId],
@@ -201,12 +199,15 @@ test('exact launch replay returns the same story without a second root operation
   const who = await h.player('1000000');
   const q = await h.quote(who);
   const deps = h.liveDeps(who, q);
-  const permissionId = deps.liveAuthority!.authorization.spendingPermission!.permissionId;
+  const permissionId =
+    deps.liveAuthority!.authorization.spendingPermission!.permissionId;
   const first = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(first.status, 'admitted');
   const second = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(second.status, 'replayed');
-  if (first.status !== 'admitted') return;
+  if (first.status !== 'admitted') {
+    return;
+  }
   assert.equal(second.storyId, first.storyId);
   const ops = await h.rows<{ n: number }>(
     `select count(*)::int as n from usage_operation where live_permission_id = $1`,
@@ -222,7 +223,8 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
   const who = await h.player('1000000');
   const q = await h.quote(who);
   const deps = h.liveDeps(who, q);
-  const permissionId = deps.liveAuthority!.authorization.spendingPermission!.permissionId;
+  const permissionId =
+    deps.liveAuthority!.authorization.spendingPermission!.permissionId;
   const permissionDigest = deps.liveAuthority!.permissionDigest!;
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(admitted.status, 'admitted');
@@ -298,29 +300,36 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
   );
   assert.deepEqual(tooLarge, { status: 'denied', reason: 'cap_exceeded' });
 
-  const usageAttemptId = await financeCommitted(deps, async (tx, fin, context) => {
-    const reserved = await reserveAttempt(
-      tx,
-      fin,
-      context,
-      run,
-      op.id,
-      binding,
-      quote,
-    );
-    assert.ok(reserved.status === 'reserved', JSON.stringify(reserved));
-    const authorized = await authorizeDispatch(
-      tx,
-      fin,
-      context,
-      run,
-      reserved.attemptId,
-      binding,
-      binding.deadline,
-    );
-    assert.equal(authorized.status, 'dispatchCommitted', JSON.stringify(authorized));
-    return reserved.attemptId;
-  });
+  const usageAttemptId = await financeCommitted(
+    deps,
+    async (tx, fin, context) => {
+      const reserved = await reserveAttempt(
+        tx,
+        fin,
+        context,
+        run,
+        op.id,
+        binding,
+        quote,
+      );
+      assert.ok(reserved.status === 'reserved', JSON.stringify(reserved));
+      const authorized = await authorizeDispatch(
+        tx,
+        fin,
+        context,
+        run,
+        reserved.attemptId,
+        binding,
+        binding.deadline,
+      );
+      assert.equal(
+        authorized.status,
+        'dispatchCommitted',
+        JSON.stringify(authorized),
+      );
+      return reserved.attemptId;
+    },
+  );
 
   const duplicate = await financeTransaction(h.db, async (tx, fin) =>
     authorizeDispatch(
@@ -334,7 +343,10 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
     ),
   );
   assert.equal(duplicate.status, 'committed');
-  assert.deepEqual(duplicate.value, { status: 'denied', reason: 'not_reserved' });
+  assert.deepEqual(duplicate.value, {
+    status: 'denied',
+    reason: 'not_reserved',
+  });
 
   const [attempt] = await h.rows<{
     state: string;

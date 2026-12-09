@@ -29,7 +29,9 @@ export async function bell(): Promise<{
 }> {
   const release = await readStarterRelease(STARTER_DIR);
   const [summary] = release.listExperiences();
-  if (!summary) throw new Error('no listed experience');
+  if (!summary) {
+    throw new Error('no listed experience');
+  }
   const { key, version, digest } = summary;
   return { release, pin: { key, version, digest } };
 }
@@ -43,8 +45,11 @@ export async function delistedRelease(): Promise<StarterRelease> {
     const inventory = JSON.parse(readFileSync(file, 'utf8')) as {
       entries: { kind: string; listed: boolean }[];
     };
-    for (const entry of inventory.entries)
-      if (entry.kind === 'experience') entry.listed = false;
+    for (const entry of inventory.entries) {
+      if (entry.kind === 'experience') {
+        entry.listed = false;
+      }
+    }
     writeFileSync(file, JSON.stringify(inventory));
     return await readStarterRelease(dir);
   } finally {
@@ -59,7 +64,9 @@ export function altered(
   alter: (held: PreparedNarrativeStart) => void,
 ): StarterRelease {
   const found = release.resolveExperience(pin);
-  if (found.status !== 'ok') throw new Error('stale pin');
+  if (found.status !== 'ok') {
+    throw new Error('stale pin');
+  }
   const value = structuredClone(found.value);
   alter(value);
   return {

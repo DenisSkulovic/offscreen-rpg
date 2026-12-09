@@ -1,4 +1,4 @@
-// W6-11 T04 case 1: the embedded workbench and its deep link on the real story path. NOT RUN.
+// W6-11 T04 case 1: the embedded workbench and its deep link on the real story path.
 // Run: OFFSCREEN_E2E_PROFILE=workbench pnpm test:e2e workbench/access.spec.ts --workers=1
 // Native designation revocation is W6-10 G02; the route faults below only show the page clearing itself.
 import type { Page } from '@playwright/test';
@@ -13,6 +13,10 @@ import {
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
 import type { StackState } from '../support/state';
+import {
+  FAILING_PREMISE,
+  SLOW_PREMISE,
+} from '../support/workbench-scripted-model.mjs';
 
 test.skip(
   ({ stack }) => stack.profile !== 'workbench',
@@ -41,8 +45,9 @@ const stepsRegion = (page: Page) => page.getByRole('region', { name: 'Steps' });
 async function openPanel(page: Page, name: PanelName): Promise<void> {
   // A click before hydration is lost, so it is repeated until the panel shows.
   await expect(async () => {
-    if ((await toggle(page, name).getAttribute('aria-pressed')) !== 'true')
+    if ((await toggle(page, name).getAttribute('aria-pressed')) !== 'true') {
       await toggle(page, name).click();
+    }
     await expect(panel(page, name)).toBeVisible({ timeout: 2_000 });
   }).toPass();
 }
@@ -51,7 +56,9 @@ async function openPanel(page: Page, name: PanelName): Promise<void> {
 async function expectNoInspection(page: Page): Promise<void> {
   await expect(async () => {
     const button = toggle(page, 'Agent execution');
-    if (await button.isVisible()) await button.click({ timeout: 1_000 });
+    if (await button.isVisible()) {
+      await button.click({ timeout: 1_000 });
+    }
     await expect(panelGroup(page)).toHaveCount(0, { timeout: 3_000 });
   }).toPass();
   await expect(stepsRegion(page)).toHaveCount(0);
@@ -89,32 +96,44 @@ async function signInInspector(
 }
 
 /** Launches a custom story with inspection through the ordinary quote and Begin. */
-async function beginInspected(
+async function startInspected(
   page: Page,
-  options: { hold: boolean },
+  options: { hold: boolean; premise?: string },
 ): Promise<string> {
   await page.goto('/stories/new');
-  await premiseBox(page).fill('A lighthouse keeper hears a second bell.');
+  await premiseBox(page).fill(
+    options.premise ?? 'A lighthouse keeper hears a second bell.',
+  );
   await page.getByRole('checkbox', { name: 'Inspect (developer)' }).check();
-  if (options.hold)
+  if (options.hold) {
     await page
       .getByRole('checkbox', { name: 'Hold after initialization (developer)' })
       .check();
+  }
   await showCost(page);
   await beginButton(page).click();
   await page.waitForURL(/\/stories\/launches\//);
   const launchId = new URL(page.url()).pathname.split('/').at(-1) as string;
+  const { ownerTag } = await me(page);
+  const launch = await page.request.get(`/api/stories/launches/${launchId}`, {
+    headers: { 'x-offscreen-owner': ownerTag },
+  });
+  return ((await launch.json()) as { storyId: string }).storyId;
+}
+
+/** The same launch, waiting until it has stopped where a working writer stops. */
+async function beginInspected(
+  page: Page,
+  options: { hold: boolean },
+): Promise<string> {
+  const storyId = await startInspected(page, options);
   // A held launch stops at ready foundations and offers the opening for review.
   await expect(
     page.getByRole('link', {
       name: options.hold ? 'Review opening cost' : 'Open first scene',
     }),
   ).toBeVisible();
-  const { ownerTag } = await me(page);
-  const launch = await page.request.get(`/api/stories/launches/${launchId}`, {
-    headers: { 'x-offscreen-owner': ownerTag },
-  });
-  return ((await launch.json()) as { storyId: string }).storyId;
+  return storyId;
 }
 
 /** The agent panel shows exactly what the authorized manifest reports. */
@@ -136,8 +155,9 @@ async function expectAgentShows(page: Page, manifest: Manifest) {
 function writes(page: Page): string[] {
   const sent: string[] = [];
   page.on('request', (request) => {
-    if (request.method() !== 'GET' && request.url().includes('/api/'))
+    if (request.method() !== 'GET' && request.url().includes('/api/')) {
       sent.push(`${request.method()} ${request.url()}`);
+    }
   });
   return sent;
 }
@@ -201,7 +221,9 @@ test('the stream sends typed heartbeats that keep the panel live', async ({
         }, 45_000);
         source.addEventListener('heartbeat', (event) => {
           received.push((event as MessageEvent<string>).data);
-          if (received.length < 2) return;
+          if (received.length < 2) {
+            return;
+          }
           clearTimeout(timer);
           source.close();
           done(received);
@@ -209,8 +231,9 @@ test('the stream sends typed heartbeats that keep the panel live', async ({
       }),
     `/api/dev/stories/${storyId}/events?owner=${encodeURIComponent(ownerTag)}`,
   );
-  for (const frame of frames)
+  for (const frame of frames) {
     expect(JSON.parse(frame)).toEqual({ type: 'heartbeat' });
+  }
   await expect(agent).toContainText('Live: live');
 });
 
@@ -285,6 +308,87 @@ test('an older attempt stays selected, and the panels never remount the player s
   await expect(picker).toHaveValue(older?.attemptId as string);
   await page.getByRole('button', { name: 'Follow latest' }).click();
   await expect(picker).not.toHaveValue(older?.attemptId as string);
+});
+
+test('a running attempt is shown as running, then as published', async ({
+  page,
+  sessions,
+  stack,
+}) => {
+  await signInInspector(page, sessions, stack, 0);
+  await startInspected(page, { hold: false, premise: SLOW_PREMISE });
+  await openPanel(page, 'Agent execution');
+  const agent = panel(page, 'Agent execution');
+  await expect(agent).toContainText('Status: running');
+  await expect(
+    page.getByRole('link', { name: 'Open first scene' }),
+  ).toBeVisible({ timeout: 60_000 });
+  await expect(agent).toContainText('Status: published');
+});
+
+test('a failed attempt is shown as failed, with its failure code', async ({
+  page,
+  sessions,
+  stack,
+}) => {
+  await signInInspector(page, sessions, stack, 0);
+  const storyId = await startInspected(page, {
+    hold: false,
+    premise: FAILING_PREMISE,
+  });
+  await openPanel(page, 'Agent execution');
+  const agent = panel(page, 'Agent execution');
+  await expect(agent).toContainText('Status: failed_known');
+  await expect(agent).toContainText('Failure: ');
+  await expectAgentShows(page, await readManifest(page, storyId));
+});
+
+test('@narrow at 320 px each panel is usable and the page still scrolls', async ({
+  page,
+  sessions,
+  stack,
+}) => {
+  await signInInspector(page, sessions, stack, 0);
+  await beginInspected(page, { hold: false });
+  await page.getByRole('link', { name: 'Open first scene' }).click();
+  const choices = page
+    .getByRole('list', { name: 'What you can do' })
+    .getByRole('button');
+  await expect(choices).toHaveCount(3);
+  const overflow = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+
+  // Short enough that even the nearly empty documents panel leaves something to scroll.
+  await page.setViewportSize({ width: 320, height: 400 });
+  for (const name of ['Agent execution', 'Documents'] as const) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await openPanel(page, name);
+    await expect(toggle(page, 'Documents')).toBeInViewport({ ratio: 1 });
+    await expect(toggle(page, 'Agent execution')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('complementary')).toHaveCount(1);
+    await expect(page.getByRole('separator')).toHaveCount(0);
+    expect(await overflow(), name).toBeLessThanOrEqual(0);
+
+    // A wheel over the panel scrolls the page, and the last choice can be reached.
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollHeight -
+          document.documentElement.clientHeight,
+      ),
+    ).toBeGreaterThan(0);
+    await panel(page, name).hover({ position: { x: 20, y: 20 } });
+    await page.mouse.wheel(0, 400);
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+    await choices.last().scrollIntoViewIfNeeded();
+    await expect(choices.last()).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('an ordinary owner gets no capability and no inspection data', async ({
@@ -420,8 +524,9 @@ test('a launch that asks for inspection without permission creates no story', as
   const refusals: number[] = [];
   page.on('response', (response) => {
     const method = response.request().method();
-    if (method !== 'GET' && response.status() === 403)
+    if (method !== 'GET' && response.status() === 403) {
       refusals.push(response.status());
+    }
   });
   await page.goto('/stories/new');
   await page.getByRole('radio', { name: /The Bell Beneath the Tide/ }).check();
@@ -430,7 +535,9 @@ test('a launch that asks for inspection without permission creates no story', as
   await expect(
     cost.or(page.getByRole('main').getByRole('alert')),
   ).toBeVisible();
-  if (await cost.isVisible()) await beginButton(page).click();
+  if (await cost.isVisible()) {
+    await beginButton(page).click();
+  }
   await expect.poll(() => refusals.length).toBeGreaterThan(0);
   await page.goto('/stories');
   await expect(page.getByText('No stories yet')).toBeVisible();

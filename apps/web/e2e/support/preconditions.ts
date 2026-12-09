@@ -48,7 +48,9 @@ export class NotRunError extends Error {
 }
 
 export function isLoopbackUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false;
+  if (!URL.canParse(value)) {
+    return false;
+  }
   return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(value).hostname);
 }
 
@@ -58,13 +60,16 @@ export function checkPreconditions(
   repoRoot: string,
 ): Preconditions {
   const missing = REQUIRED_ENV.filter((name) => !env[name]);
-  if (missing.length > 0) throw new NotRunError(`unset ${missing.join(', ')}`);
+  if (missing.length > 0) {
+    throw new NotRunError(`unset ${missing.join(', ')}`);
+  }
 
   const keys = Object.keys(env).filter(
     (name) => PROVIDER_KEY.test(name) && env[name],
   );
-  if (keys.length > 0)
+  if (keys.length > 0) {
     throw new NotRunError(`provider credentials present: ${keys.join(', ')}`);
+  }
 
   const [adminUrl, redisUrl, temporalCli, endpoint, bucket, id, secret] =
     REQUIRED_ENV.map((name) => env[name] as string) as [
@@ -81,8 +86,9 @@ export function checkPreconditions(
     ['CACHE_TEST_REDIS_URL', redisUrl],
     ['E2E_S3_ENDPOINT', endpoint],
   ] as const) {
-    if (!isLoopbackUrl(value))
+    if (!isLoopbackUrl(value)) {
       throw new NotRunError(`${name} is not a loopback URL`);
+    }
   }
   if (!temporalCli.startsWith('/') || !existsSync(temporalCli)) {
     throw new NotRunError('TEMPORAL_CLI is not an existing absolute path');
@@ -96,8 +102,9 @@ export function checkPreconditions(
   const absent = PRODUCER_FILES.filter(
     (file) => !existsSync(join(repoRoot, file)),
   );
-  if (absent.length > 0)
+  if (absent.length > 0) {
     throw new NotRunError(`predecessor source missing: ${absent.join(', ')}`);
+  }
 
   return {
     adminUrl,

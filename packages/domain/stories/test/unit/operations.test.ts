@@ -305,11 +305,12 @@ test('save settings strictly exclude the ceiling, locks and origin', () => {
   for (const creativeSettings of [
     base.creativeSettings,
     { ...savedSettings, locks: [] },
-  ])
+  ]) {
     assert.equal(
       saveConfigurationSchema.safeParse({ ...save, creativeSettings }).success,
       false,
     );
+  }
   for (const extra of [{ origin: prepared }, { template_key: 'bell' }]) {
     assert.equal(
       saveConfigurationSchema.safeParse({ ...save, ...extra }).success,

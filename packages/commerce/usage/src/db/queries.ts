@@ -47,7 +47,9 @@ export async function sampleNow(tx: Tx): Promise<string> {
     sql`select clock_timestamp()::text as now`,
   );
   const row = result.rows[0];
-  if (row === undefined) throw new Error('Database returned no clock reading');
+  if (row === undefined) {
+    throw new Error('Database returned no clock reading');
+  }
   return row.now;
 }
 
@@ -277,7 +279,9 @@ export async function toUtcIso(tx: Tx, instant: string): Promise<string> {
     sql`select to_char(${instant}::timestamptz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso`,
   );
   const row = result.rows[0];
-  if (row === undefined) throw new Error('Database returned no UTC instant');
+  if (row === undefined) {
+    throw new Error('Database returned no UTC instant');
+  }
   return row.iso;
 }
 
@@ -318,7 +322,9 @@ export async function readTotals(
       group by o.id
     ) t`);
   const row = result.rows[0];
-  if (row === undefined) return undefined;
+  if (row === undefined) {
+    return undefined;
+  }
   const pending = integerText(row.p);
   const unreserved = integerText(row.u);
   return {
@@ -428,7 +434,9 @@ export async function projectRule(
            group by o.id
          ) t) as held`);
   const row = result.rows[0];
-  if (row === undefined) throw new Error('Rule projection returned no row');
+  if (row === undefined) {
+    throw new Error('Rule projection returned no row');
+  }
   return {
     settledInWindow: integerText(row.settled),
     held: integerText(row.held),
@@ -479,14 +487,20 @@ export function decideLane(
   facts: LaneFacts,
   context: LaneAdmissionContext,
 ): LaneRefusal | undefined {
-  if (context.transport !== facts.transport) return 'lane_transport_mismatch';
+  if (context.transport !== facts.transport) {
+    return 'lane_transport_mismatch';
+  }
   if (facts.transport === 'scripted') {
-    if (facts.mode !== 'synthetic_only') return 'lane_not_synthetic';
+    if (facts.mode !== 'synthetic_only') {
+      return 'lane_not_synthetic';
+    }
   } else if (facts.mode !== 'live_enabled') {
     return 'lane_not_live_enabled';
   }
   const approvals = routeApprovalsSchema.safeParse(facts.routeApprovals);
-  if (!approvals.success) return 'route_not_approved';
+  if (!approvals.success) {
+    return 'route_not_approved';
+  }
   const approved = approvals.data.find(
     (entry) =>
       entry.routeId === context.routeId &&
@@ -494,7 +508,9 @@ export function decideLane(
       entry.providerId === context.providerId &&
       entry.modelId === context.modelId,
   );
-  if (approved === undefined) return 'route_not_approved';
+  if (approved === undefined) {
+    return 'route_not_approved';
+  }
   if (facts.transport === 'live') {
     if (
       approved.priceDigest === undefined ||
@@ -505,8 +521,12 @@ export function decideLane(
   } else if (approved.priceDigest !== undefined) {
     return 'route_not_approved';
   }
-  if (facts.unresolvedEffect) return 'unresolved_effect';
-  if (facts.unacknowledgedHold) return 'unacknowledged_hold';
+  if (facts.unresolvedEffect) {
+    return 'unresolved_effect';
+  }
+  if (facts.unacknowledgedHold) {
+    return 'unacknowledged_hold';
+  }
   if (isResumeRequired(facts.lastResumeRevision, facts.maxHoldRevision)) {
     return 'resume_required';
   }
@@ -560,7 +580,9 @@ export async function readLaneHoldFacts(
         join usage_attempt a on a.id = b.attempt_id
         where a.lane_id = ${laneId}::uuid and b.requires_hold) as max_hold`);
   const row = result.rows[0];
-  if (row === undefined) throw new Error('Lane facts returned no row');
+  if (row === undefined) {
+    throw new Error('Lane facts returned no row');
+  }
   return {
     unresolvedEffect: row.unresolved,
     unacknowledgedHold: row.unacked,
@@ -574,7 +596,9 @@ export async function laneEligible(
   context: LaneAdmissionContext,
 ): Promise<LaneRefusal | undefined> {
   const lane = await findLane(tx, laneId);
-  if (lane === undefined) return 'lane_missing';
+  if (lane === undefined) {
+    return 'lane_missing';
+  }
   return decideLane(
     {
       transport: lane.transport as LaneTransport,

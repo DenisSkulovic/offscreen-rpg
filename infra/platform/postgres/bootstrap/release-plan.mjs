@@ -15,7 +15,6 @@ import {
   RELEASE_CNPG_CLUSTER_NAME,
   RELEASE_LAB_LABEL_VALUE,
   RELEASE_CNPG_MIN_MEMORY_MIB,
-  RELEASE_OPERATOR_FIELD_MANAGER,
 } from '../config.mjs';
 import {
   assertPositiveCnpgInstances,
@@ -109,15 +108,28 @@ function classifyCluster(resource, expected) {
 export function assessReleaseCnpg(probe, expectedCluster) {
   if (probe.fullAssessment) {
     const state = probe.fullAssessment;
-    const project = value => value === 'absent' ? 'absent' :
-      ['compatible', 'ready', 'pending'].includes(value) ? 'compatible' :
-      value === 'incompatible' ? 'foreign' : 'unknown';
+    const project = (value) =>
+      value === 'absent'
+        ? 'absent'
+        : ['compatible', 'ready', 'pending'].includes(value)
+          ? 'compatible'
+          : value === 'incompatible'
+            ? 'foreign'
+            : 'unknown';
     return {
-      refusals: Array.isArray(state.refusals) ? state.refusals : [{ id: 'invalid-observation', detail: 'Missing refusal classification' }],
+      refusals: Array.isArray(state.refusals)
+        ? state.refusals
+        : [
+            {
+              id: 'invalid-observation',
+              detail: 'Missing refusal classification',
+            },
+          ],
       pin: probe.pin,
       namespace: project(state.namespace),
       cluster: project(state.cluster),
-      operatorPresent: state.operator !== 'absent' && state.operator !== 'unknown',
+      operatorPresent:
+        state.operator !== 'absent' && state.operator !== 'unknown',
       operatorMatches: ['ready', 'pending'].includes(state.operator),
       crdState: probe.crdState,
     };
@@ -236,12 +248,14 @@ export function assessReleaseCnpg(probe, expectedCluster) {
 export function planReleaseCnpg(probe, deps = {}) {
   const manifests = renderReleaseManifests(deps);
   const assessment = assessReleaseCnpg(probe, manifests.expectedCluster);
-  const expectedInstances = probe.fullAssessment?.observedInstances ?? resolveExpectedCnpgInstances(
-    assessment.cluster,
-    manifests.expectedCluster,
-    probe,
-    RELEASE_CNPG_CLUSTER,
-  );
+  const expectedInstances =
+    probe.fullAssessment?.observedInstances ??
+    resolveExpectedCnpgInstances(
+      assessment.cluster,
+      manifests.expectedCluster,
+      probe,
+      RELEASE_CNPG_CLUSTER,
+    );
   return {
     mode: 'plan',
     readOnly: true,

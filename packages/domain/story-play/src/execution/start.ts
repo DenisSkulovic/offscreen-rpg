@@ -45,7 +45,9 @@ export async function startAttempt(
     select 1 from story_play_attempt
     where id = ${attemptId} and status = 'running' and start_state = 'pending'
       and usage_operation_id is not null`);
-  if (rows.length === 0) return 'not_pending';
+  if (rows.length === 0) {
+    return 'not_pending';
+  }
 
   const workflowId = attemptWorkflowId(attemptId);
   try {
@@ -58,15 +60,18 @@ export async function startAttempt(
     });
     return 'started';
   } catch (error) {
-    if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+    if (!(error instanceof WorkflowExecutionAlreadyStartedError)) {
+      throw error;
+    }
     const existing = await deps.client.workflow
       .getHandle(workflowId)
       .describe();
     if (
       existing.type !== ATTEMPT_WORKFLOW_TYPE ||
       existing.workflowId !== workflowId
-    )
+    ) {
       throw error;
+    }
     return 'already_started';
   }
 }
@@ -85,11 +90,15 @@ export async function startAdmitted(
   receipt: LaunchResult | CommandResult,
   deps: StartAdmittedDeps,
 ): Promise<void> {
-  if (receipt.status !== 'admitted' && receipt.status !== 'replayed') return;
+  if (receipt.status !== 'admitted' && receipt.status !== 'replayed') {
+    return;
+  }
   try {
     // Null for a prepared opening, which has nothing to run.
     const { attemptId } = receipt;
-    if (attemptId === null) return;
+    if (attemptId === null) {
+      return;
+    }
     await deps.client.withDeadline(Date.now() + REQUEST_START_DEADLINE_MS, () =>
       startAttempt(deps, attemptId),
     );

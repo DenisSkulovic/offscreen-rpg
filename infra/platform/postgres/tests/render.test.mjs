@@ -10,17 +10,13 @@ import {
   renderPlatformDocuments,
 } from '../../common/render.mjs';
 import { runPlatformCommand } from '../../common/commands.mjs';
-import {
-  RELEASE_CNPG_CLUSTER,
-} from '../config.mjs';
+import { RELEASE_CNPG_CLUSTER } from '../config.mjs';
 import {
   baselineCnpgClusterName,
   renderExpectedBaselineCluster,
   renderOwnedPostgresCluster,
 } from '../topology.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
-import { parseAllDocuments } from 'yaml';
-
 const postgresRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pinText = readFileSync(join(postgresRoot, 'operator.pin'), 'utf8');
 const pins = parsePins(pinText, POSTGRES_OPERATOR_PIN_KEYS);
@@ -74,8 +70,12 @@ const expectedReleaseCluster = {
         owner: 'lab',
         localeCType: 'C',
         localeCollate: 'C',
-        postInitSQL: ['REVOKE CONNECT, TEMPORARY ON DATABASE "postgres" FROM PUBLIC;'],
-        postInitApplicationSQL: ['REVOKE CONNECT, TEMPORARY ON DATABASE "lab" FROM PUBLIC;'],
+        postInitSQL: [
+          'REVOKE CONNECT, TEMPORARY ON DATABASE "postgres" FROM PUBLIC;',
+        ],
+        postInitApplicationSQL: [
+          'REVOKE CONNECT, TEMPORARY ON DATABASE "lab" FROM PUBLIC;',
+        ],
       },
     },
   },
@@ -202,10 +202,7 @@ for (const instances of [2, 4, 10]) {
     assert.equal(cluster.spec.instances, instances);
 
     const ownerLabelKey = `${platform.ownerLabel}/owner`;
-    assert.equal(
-      namespace.metadata.labels[ownerLabelKey],
-      platform.ownerValue,
-    );
+    assert.equal(namespace.metadata.labels[ownerLabelKey], platform.ownerValue);
     assert.equal(cluster.metadata.labels[ownerLabelKey], platform.ownerValue);
     assert.equal(
       namespace.metadata.labels['offscreen.rpg/pg-experiment'],

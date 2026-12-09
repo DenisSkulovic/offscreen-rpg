@@ -49,11 +49,15 @@ class TextMemo {
   }
 
   set(digest: string, text: string): void {
-    if (this.entries.has(digest)) return;
+    if (this.entries.has(digest)) {
+      return;
+    }
     this.entries.set(digest, text);
     this.bytes += Buffer.byteLength(text);
     for (const [oldest, oldestText] of this.entries) {
-      if (this.bytes <= MEMO_BYTES || this.entries.size === 1) break;
+      if (this.bytes <= MEMO_BYTES || this.entries.size === 1) {
+        break;
+      }
       this.entries.delete(oldest);
       this.bytes -= Buffer.byteLength(oldestText);
     }
@@ -119,16 +123,20 @@ function groupChains(
   const chains = new Map<string, ChainRow[]>();
   for (const row of rows) {
     const chain = chains.get(row.target);
-    if (chain) chain.push(row);
-    else chains.set(row.target, [row]);
+    if (chain) {
+      chain.push(row);
+    } else {
+      chains.set(row.target, [row]);
+    }
   }
   for (const target of targets) {
     const chain = chains.get(target);
     if (!chain || chain[chain.length - 1]?.digest !== target) {
       throw new CorruptContentError('content row is missing');
     }
-    if (chain.length > MAX_CHAIN_ROWS)
+    if (chain.length > MAX_CHAIN_ROWS) {
       throw new CorruptContentError('chain is too long');
+    }
     if (chain[0]?.baseDigest !== null) {
       throw new CorruptContentError('chain does not end in a full frame');
     }
@@ -145,7 +153,9 @@ async function decodeTarget(
   memo: TextMemo,
 ): Promise<string> {
   let from = chain.length - 1;
-  while (from >= 0 && memo.get(chain[from]!.digest) === undefined) from -= 1;
+  while (from >= 0 && memo.get(chain[from]!.digest) === undefined) {
+    from -= 1;
+  }
   let text: string;
   let next: number;
   if (from < 0) {
@@ -175,10 +185,14 @@ export async function readTexts(
   digests: readonly string[],
 ): Promise<Map<string, string>> {
   const wanted = [...new Set(digests)];
-  if (wanted.length === 0) return new Map();
+  if (wanted.length === 0) {
+    return new Map();
+  }
   const texts = await indexedTexts(tx, collectionId, wanted);
   const misses = wanted.filter((digest) => !texts.has(digest));
-  if (misses.length === 0) return texts;
+  if (misses.length === 0) {
+    return texts;
+  }
 
   const chains = groupChains(await chainRows(tx, collectionId, misses), misses);
   // Short chains first: a longer chain then finds its ancestors already in the memo.
@@ -221,7 +235,9 @@ async function readBases(
   collectionId: string,
   digests: readonly string[],
 ): Promise<Map<string, DeltaBase>> {
-  if (digests.length === 0) return new Map();
+  if (digests.length === 0) {
+    return new Map();
+  }
   const { rows } = await tx.execute<{
     digest: string;
     depth: number;
@@ -320,7 +336,9 @@ export async function writeContents(
   const distinct = [
     ...new Map(items.map((item) => [item.digest, item])).values(),
   ];
-  if (distinct.length === 0) return;
+  if (distinct.length === 0) {
+    return;
+  }
   const present = await presentDigests(
     tx,
     collectionId,
@@ -329,7 +347,9 @@ export async function writeContents(
   const fresh = distinct
     .filter((item) => !present.has(item.digest))
     .sort((a, b) => (a.digest < b.digest ? -1 : a.digest > b.digest ? 1 : 0));
-  if (fresh.length === 0) return;
+  if (fresh.length === 0) {
+    return;
+  }
 
   const baseDigests = [
     ...new Set(fresh.flatMap((i) => (i.baseDigest ? [i.baseDigest] : []))),

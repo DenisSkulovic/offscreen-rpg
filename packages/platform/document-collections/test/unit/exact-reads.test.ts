@@ -87,7 +87,9 @@ test('a list result maps rows and pages by the last path', async () => {
     authorize: allow,
   });
   assert.equal(page.kind, 'ok');
-  if (page.kind !== 'ok') return;
+  if (page.kind !== 'ok') {
+    return;
+  }
   assert.deepEqual(
     page.documents.map((d) => d.path),
     ['a', 'b'],

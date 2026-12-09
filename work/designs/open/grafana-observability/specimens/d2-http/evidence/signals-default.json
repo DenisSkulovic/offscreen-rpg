@@ -1,0 +1,1709 @@
+{
+  "variant": "default",
+  "cases": [
+    {
+      "name": "200-param",
+      "method": "GET",
+      "status": "200",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+      "spans": [
+        {
+          "name": "middleware - result",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2ff112f49bb53134",
+          "attributes": {
+            "express.name": "result",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2ff112f49bb53134",
+          "attributes": {
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - helmetMiddleware",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2ff112f49bb53134",
+          "attributes": {
+            "express.name": "helmetMiddleware",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2ff112f49bb53134",
+          "attributes": {
+            "http.route": "/api",
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - jsonParser",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2ff112f49bb53134",
+          "attributes": {
+            "express.name": "jsonParser",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "GET /api/stories/:storyId",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "server.address": "sentinel-host.test",
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1",
+            "user_agent.original": "SENTINEL-UA",
+            "url.path": "/api/stories/SENTINEL-PATH-1",
+            "url.query": "token=SENTINEL-QUERY&sig=REDACTED",
+            "client.address": "203.0.113.77",
+            "server.port": 8443,
+            "http.response.status_code": 200,
+            "http.route": "/api/stories/:storyId"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "request handler",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2ff112f49bb53134",
+          "attributes": {
+            "http.route": "/api/stories/:storyId",
+            "express.name": "/api/stories/:storyId",
+            "express.type": "request_handler"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "url.scheme": "http",
+                "network.protocol.version": "1.1",
+                "http.route": "/api/stories/:storyId",
+                "http.response.status_code": 200
+              },
+              "count": 1,
+              "sum": 0.002127178,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 1,
+            "method": "GET",
+            "status": 200
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "spanId": "2ff112f49bb53134",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:04:56.612Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2",
+          "span_id": "2ff112f49bb53134",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 1,
+          "method": "GET",
+          "status": 200,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "404-under-api",
+      "method": "GET",
+      "status": "404",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+      "spans": [
+        {
+          "name": "middleware - result",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "252ff26217abd32b",
+          "attributes": {
+            "express.name": "result",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "252ff26217abd32b",
+          "attributes": {
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - helmetMiddleware",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "252ff26217abd32b",
+          "attributes": {
+            "express.name": "helmetMiddleware",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "252ff26217abd32b",
+          "attributes": {
+            "http.route": "/api",
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - jsonParser",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "252ff26217abd32b",
+          "attributes": {
+            "express.name": "jsonParser",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "router - *path",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "252ff26217abd32b",
+          "attributes": {
+            "http.route": "/api",
+            "express.name": "*path",
+            "express.type": "router"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "GET /api*path",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "server.address": "sentinel-host.test",
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1",
+            "user_agent.original": "SENTINEL-UA",
+            "url.path": "/api/nope/SENTINEL-PATH-404",
+            "url.query": "token=SENTINEL-QUERY&sig=REDACTED",
+            "client.address": "203.0.113.77",
+            "server.port": 8443,
+            "http.response.status_code": 404,
+            "http.route": "/api*path"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "request handler",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "252ff26217abd32b",
+          "attributes": {
+            "http.route": "/api*path",
+            "express.name": "/api*path",
+            "express.type": "request_handler"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "url.scheme": "http",
+                "network.protocol.version": "1.1",
+                "http.route": "/api*path",
+                "http.response.status_code": 404
+              },
+              "count": 1,
+              "sum": 0.001930416,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 1,
+            "method": "GET",
+            "status": 404
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "spanId": "252ff26217abd32b",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:04:56.862Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4",
+          "span_id": "252ff26217abd32b",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 1,
+          "method": "GET",
+          "status": 404,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "500-nest-throw",
+      "method": "GET",
+      "status": "500",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+      "spans": [
+        {
+          "name": "middleware - result",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2973b34ab3ffb1c0",
+          "attributes": {
+            "express.name": "result",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2973b34ab3ffb1c0",
+          "attributes": {
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - helmetMiddleware",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2973b34ab3ffb1c0",
+          "attributes": {
+            "express.name": "helmetMiddleware",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2973b34ab3ffb1c0",
+          "attributes": {
+            "http.route": "/api",
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - jsonParser",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2973b34ab3ffb1c0",
+          "attributes": {
+            "express.name": "jsonParser",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "GET /api/stories/:storyId/boom",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "server.address": "sentinel-host.test",
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1",
+            "user_agent.original": "SENTINEL-UA",
+            "url.path": "/api/stories/SENTINEL-PATH-3/boom",
+            "client.address": "203.0.113.77",
+            "server.port": 8443,
+            "http.response.status_code": 500,
+            "http.route": "/api/stories/:storyId/boom"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 2
+          }
+        },
+        {
+          "name": "request handler",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "2973b34ab3ffb1c0",
+          "attributes": {
+            "http.route": "/api/stories/:storyId/boom",
+            "express.name": "/api/stories/:storyId/boom",
+            "express.type": "request_handler"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "url.scheme": "http",
+                "network.protocol.version": "1.1",
+                "http.route": "/api/stories/:storyId/boom",
+                "http.response.status_code": 500,
+                "error.type": "500"
+              },
+              "count": 1,
+              "sum": 0.002266484,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request exception",
+          "severity": 17,
+          "attributes": {
+            "service": "game-api",
+            "code": "internal_error",
+            "status": 500
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "spanId": "7b44e826aeb88fb2",
+          "traceFlags": 1
+        },
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request failed",
+          "severity": 17,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 2,
+            "method": "GET",
+            "status": 500
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "spanId": "2973b34ab3ffb1c0",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "error",
+          "time": "2026-12-08T22:04:57.360Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "span_id": "7b44e826aeb88fb2",
+          "trace_flags": "01",
+          "code": "internal_error",
+          "status": 500,
+          "msg": "request exception"
+        },
+        {
+          "level": "error",
+          "time": "2026-12-08T22:04:57.361Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa8",
+          "span_id": "2973b34ab3ffb1c0",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 2,
+          "method": "GET",
+          "status": 500,
+          "msg": "request failed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "500-express-next",
+      "method": "POST",
+      "status": "500",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+      "spans": [
+        {
+          "name": "middleware - result",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "cbc75e3ccc202f52",
+          "attributes": {
+            "express.name": "result",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "cbc75e3ccc202f52",
+          "attributes": {
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - helmetMiddleware",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "cbc75e3ccc202f52",
+          "attributes": {
+            "express.name": "helmetMiddleware",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "cbc75e3ccc202f52",
+          "attributes": {
+            "http.route": "/api",
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "request handler",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "cbc75e3ccc202f52",
+          "attributes": {
+            "http.route": "/api/auth/sign-in/social",
+            "express.name": "/api/auth/sign-in/social",
+            "express.type": "request_handler"
+          },
+          "events": [
+            {
+              "name": "exception",
+              "attributes": {
+                "exception.type": "Error",
+                "exception.message": "SENTINEL-EXCEPTION-express",
+                "exception.stacktrace": "<stacktrace removed; contains the same exception message>"
+              }
+            }
+          ],
+          "links": [],
+          "status": {
+            "code": 2,
+            "message": "SENTINEL-EXCEPTION-express"
+          }
+        },
+        {
+          "name": "POST /api/auth/sign-in/social",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "POST",
+            "url.scheme": "http",
+            "server.address": "sentinel-host.test",
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1",
+            "user_agent.original": "SENTINEL-UA",
+            "url.path": "/api/auth/sign-in/social",
+            "client.address": "203.0.113.77",
+            "server.port": 8443,
+            "http.response.status_code": 500,
+            "http.route": "/api/auth/sign-in/social"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 2
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "POST",
+                "url.scheme": "http",
+                "network.protocol.version": "1.1",
+                "http.route": "/api/auth/sign-in/social",
+                "http.response.status_code": 500,
+                "error.type": "500"
+              },
+              "count": 1,
+              "sum": 0.007063167,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request exception",
+          "severity": 17,
+          "attributes": {
+            "service": "game-api",
+            "code": "internal_error",
+            "status": 500
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "spanId": "cbc75e3ccc202f52",
+          "traceFlags": 1
+        },
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request failed",
+          "severity": 17,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 7,
+            "method": "POST",
+            "status": 500
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "spanId": "cbc75e3ccc202f52",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "error",
+          "time": "2026-12-08T22:04:57.491Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "span_id": "cbc75e3ccc202f52",
+          "trace_flags": "01",
+          "code": "internal_error",
+          "status": 500,
+          "msg": "request exception"
+        },
+        {
+          "level": "error",
+          "time": "2026-12-08T22:04:57.492Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9",
+          "span_id": "cbc75e3ccc202f52",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 7,
+          "method": "POST",
+          "status": 500,
+          "msg": "request failed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "403-origin",
+      "method": "PUT",
+      "status": "403",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "spans": [
+        {
+          "name": "middleware - result",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "334ad9c935eb33bd",
+          "attributes": {
+            "express.name": "result",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "334ad9c935eb33bd",
+          "attributes": {
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - helmetMiddleware",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "334ad9c935eb33bd",
+          "attributes": {
+            "express.name": "helmetMiddleware",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "PUT /api",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "PUT",
+            "url.scheme": "http",
+            "server.address": "sentinel-host.test",
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1",
+            "user_agent.original": "SENTINEL-UA",
+            "url.path": "/api/stories/SENTINEL-PATH-4/decisions/op",
+            "client.address": "203.0.113.77",
+            "server.port": 8443,
+            "http.response.status_code": 403,
+            "http.route": "/api"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "334ad9c935eb33bd",
+          "attributes": {
+            "http.route": "/api",
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "PUT",
+                "url.scheme": "http",
+                "network.protocol.version": "1.1",
+                "http.route": "/api",
+                "http.response.status_code": 403
+              },
+              "count": 1,
+              "sum": 0.000983971,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 0,
+            "method": "PUT",
+            "status": 403
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "spanId": "334ad9c935eb33bd",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:04:57.617Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "span_id": "334ad9c935eb33bd",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 0,
+          "method": "PUT",
+          "status": 403,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "abort-before-headers",
+      "method": "GET",
+      "status": "no-response",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+      "spans": [
+        {
+          "name": "middleware - result",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "3c91ef160dca98ad",
+          "attributes": {
+            "express.name": "result",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "3c91ef160dca98ad",
+          "attributes": {
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - helmetMiddleware",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "3c91ef160dca98ad",
+          "attributes": {
+            "express.name": "helmetMiddleware",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "3c91ef160dca98ad",
+          "attributes": {
+            "http.route": "/api",
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - jsonParser",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "3c91ef160dca98ad",
+          "attributes": {
+            "express.name": "jsonParser",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "GET /api/stories/:storyId/slow",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "server.address": "sentinel-host.test",
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1",
+            "user_agent.original": "SENTINEL-UA",
+            "url.path": "/api/stories/SENTINEL-PATH-6/slow",
+            "client.address": "203.0.113.77",
+            "server.port": 8443,
+            "http.response.status_code": 200,
+            "http.route": "/api/stories/:storyId/slow"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "request handler",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "3c91ef160dca98ad",
+          "attributes": {
+            "http.route": "/api/stories/:storyId/slow",
+            "express.name": "/api/stories/:storyId/slow",
+            "express.type": "request_handler"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "url.scheme": "http",
+                "network.protocol.version": "1.1",
+                "http.route": "/api/stories/:storyId/slow",
+                "http.response.status_code": 200
+              },
+              "count": 1,
+              "sum": 0.15185527,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 152,
+            "method": "GET",
+            "status": 200
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "spanId": "3c91ef160dca98ad",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:04:58.515Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa10",
+          "span_id": "3c91ef160dca98ad",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 152,
+          "method": "GET",
+          "status": 200,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": []
+    },
+    {
+      "name": "outbound",
+      "method": "GET",
+      "status": "200",
+      "sentTraceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+      "spans": [
+        {
+          "name": "middleware - result",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "4ee4b50f51c2d4a1",
+          "attributes": {
+            "express.name": "result",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "4ee4b50f51c2d4a1",
+          "attributes": {
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - helmetMiddleware",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "4ee4b50f51c2d4a1",
+          "attributes": {
+            "express.name": "helmetMiddleware",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - <anonymous>",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "4ee4b50f51c2d4a1",
+          "attributes": {
+            "http.route": "/api",
+            "express.name": "<anonymous>",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "middleware - jsonParser",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "4ee4b50f51c2d4a1",
+          "attributes": {
+            "express.name": "jsonParser",
+            "express.type": "middleware"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "GET",
+          "kind": "CLIENT",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "01076448bf64a10c",
+          "attributes": {
+            "http.request.method": "GET",
+            "server.address": "127.0.0.1",
+            "server.port": "<port>",
+            "url.full": "http://127.0.0.1:<port>/downstream/SENTINEL-OUTPATH?X-Amz-Signature=REDACTED",
+            "http.response.status_code": 200,
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "GET /api/stories/:storyId/outbound",
+          "kind": "SERVER",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "b7ad6b7169203331",
+          "attributes": {
+            "http.request.method": "GET",
+            "url.scheme": "http",
+            "server.address": "sentinel-host.test",
+            "network.peer.address": "127.0.0.1",
+            "network.peer.port": "<port>",
+            "network.protocol.version": "1.1",
+            "user_agent.original": "SENTINEL-UA",
+            "url.path": "/api/stories/SENTINEL-PATH-8/outbound",
+            "client.address": "203.0.113.77",
+            "server.port": 8443,
+            "http.response.status_code": 200,
+            "http.route": "/api/stories/:storyId/outbound"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        },
+        {
+          "name": "request handler",
+          "kind": "INTERNAL",
+          "scope": {
+            "name": "@opentelemetry/instrumentation-express",
+            "version": "0.71.0"
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "traceFlags": 1,
+          "traceState": "vendor=SENTINEL-TRACESTATE",
+          "parent": "4ee4b50f51c2d4a1",
+          "attributes": {
+            "http.route": "/api/stories/:storyId/outbound",
+            "express.name": "/api/stories/:storyId/outbound",
+            "express.type": "request_handler"
+          },
+          "events": [],
+          "links": [],
+          "status": {
+            "code": 0
+          }
+        }
+      ],
+      "metrics": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.server.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "url.scheme": "http",
+                "network.protocol.version": "1.1",
+                "http.route": "/api/stories/:storyId/outbound",
+                "http.response.status_code": 200
+              },
+              "count": 1,
+              "sum": 0.014647001,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-http",
+            "version": "0.223.1"
+          },
+          "name": "http.client.request.duration",
+          "unit": "s",
+          "type": 0,
+          "points": [
+            {
+              "attributes": {
+                "http.request.method": "GET",
+                "server.address": "127.0.0.1",
+                "server.port": "<port>",
+                "network.protocol.version": "1.1",
+                "http.response.status_code": 200
+              },
+              "count": 1,
+              "sum": 0.0025748950000000002,
+              "boundaries": [
+                0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5,
+                5, 7.5, 10
+              ]
+            }
+          ]
+        }
+      ],
+      "logs": [
+        {
+          "scope": {
+            "name": "@opentelemetry/instrumentation-pino",
+            "version": "0.69.0"
+          },
+          "body": "request completed",
+          "severity": 9,
+          "attributes": {
+            "service": "game-api",
+            "requestId": "<uuid>",
+            "responseTime": 14,
+            "method": "GET",
+            "status": 200
+          },
+          "traceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "spanId": "4ee4b50f51c2d4a1",
+          "traceFlags": 1
+        }
+      ],
+      "stdout": [
+        {
+          "level": "info",
+          "time": "2026-12-08T22:04:58.924Z",
+          "service": "game-api",
+          "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12",
+          "span_id": "4ee4b50f51c2d4a1",
+          "trace_flags": "01",
+          "requestId": "<uuid>",
+          "responseTime": 14,
+          "method": "GET",
+          "status": 200,
+          "msg": "request completed"
+        }
+      ],
+      "outgoing": [
+        [
+          "GET /downstream/SENTINEL-OUTPATH?X-Amz-Signature=SENTINEL-AMZ HTTP/1.1",
+          "traceparent: 00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12-c78a30f3171bb2df-01",
+          "tracestate: vendor=SENTINEL-TRACESTATE",
+          "baggage: user=SENTINEL-BAGGAGE"
+        ],
+        ["GET /via-fetch HTTP/1.1"]
+      ]
+    }
+  ]
+}

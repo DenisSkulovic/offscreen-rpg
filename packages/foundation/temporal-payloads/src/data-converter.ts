@@ -5,7 +5,9 @@ import { EncryptionCodec } from './codec.js';
 import type { KeyRing } from './key-ring.js';
 
 /** Resolved file path of the failure converter module; pass it as `failureConverterPath`. */
-export const failureConverterPath = fileURLToPath(new URL('./failure-converter.js', import.meta.url));
+export const failureConverterPath = fileURLToPath(
+  new URL('./failure-converter.js', import.meta.url),
+);
 
 /**
  * One converter for every Client and Worker. Codec order is encrypt first, claim check second,
@@ -16,6 +18,8 @@ export function createDataConverter(options: {
   claimCheck?: ClaimCheckOptions;
 }): DataConverter {
   const payloadCodecs: PayloadCodec[] = [new EncryptionCodec(options.keyRing)];
-  if (options.claimCheck) {payloadCodecs.push(new ClaimCheckCodec(options.claimCheck));}
+  if (options.claimCheck) {
+    payloadCodecs.push(new ClaimCheckCodec(options.claimCheck));
+  }
   return { payloadCodecs, failureConverterPath };
 }

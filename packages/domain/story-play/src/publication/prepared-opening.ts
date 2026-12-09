@@ -29,7 +29,9 @@ export async function commitPreparedOpening(
   try {
     prepared = prepareAuthored(input);
   } catch (error) {
-    if (error instanceof PublicationRefusal) throw error;
+    if (error instanceof PublicationRefusal) {
+      throw error;
+    }
     throw new PublicationRefusal('invalid-release');
   }
   return commitPublication(tx, {
@@ -57,8 +59,9 @@ export async function publishPreparedOpening(
   },
 ): Promise<PublicationResult> {
   const verified = verifyPreparedRelease(input.release, input.pin);
-  if (verified.status === 'selection-stale')
+  if (verified.status === 'selection-stale') {
     throw new PublicationRefusal('selection-stale');
+  }
   return commitPreparedOpening(tx, {
     storyId: input.storyId,
     userId: input.userId,

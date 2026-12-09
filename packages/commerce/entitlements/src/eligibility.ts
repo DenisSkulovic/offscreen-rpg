@@ -251,21 +251,35 @@ export function resolveEligibility(
   decisionTime: unknown,
 ): EligibilityResult {
   const requestResult = request.safeParse(requestInput);
-  if (!requestResult.success) return denied('invalid-request');
+  if (!requestResult.success) {
+    return denied('invalid-request');
+  }
   const req = requestResult.data;
 
-  if (!(decisionTime instanceof Date)) return denied('invalid-time');
+  if (!(decisionTime instanceof Date)) {
+    return denied('invalid-time');
+  }
   const decisionMs = decisionTime.getTime();
-  if (!Number.isFinite(decisionMs)) return denied('invalid-time');
+  if (!Number.isFinite(decisionMs)) {
+    return denied('invalid-time');
+  }
   const timeResult = timestamp.safeParse(new Date(decisionMs).toISOString());
-  if (!timeResult.success) return denied('invalid-time');
+  if (!timeResult.success) {
+    return denied('invalid-time');
+  }
   const decisionTimestamp = timeResult.data;
 
   const authorityResult = currentAuthority.safeParse(currentAuthorityInput);
-  if (!authorityResult.success) return denied('invalid-authority');
+  if (!authorityResult.success) {
+    return denied('invalid-authority');
+  }
   const authority = authorityResult.data;
-  if (authority.kind === 'unavailable') return { kind: 'unavailable' };
-  if (authority.kind === 'stale') return denied('stale-authority');
+  if (authority.kind === 'unavailable') {
+    return { kind: 'unavailable' };
+  }
+  if (authority.kind === 'stale') {
+    return denied('stale-authority');
+  }
 
   const {
     platform: plat,
@@ -274,7 +288,9 @@ export function resolveEligibility(
     accountGrant: grant,
   } = authority;
 
-  if (acct.scopeKey !== req.accountId) return denied('scope-mismatch');
+  if (acct.scopeKey !== req.accountId) {
+    return denied('scope-mismatch');
+  }
   if (req.resource.kind === 'story') {
     if (scopeStory === null || scopeStory.scopeKey !== req.resource.storyId) {
       return denied('scope-mismatch');
@@ -369,11 +385,15 @@ export function resolveEligibility(
     for (const rule of ordered) {
       switch (rule.kind) {
         case 'enabled':
-          if (!rule.value) return denied('restriction-denied');
+          if (!rule.value) {
+            return denied('restriction-denied');
+          }
           applied.push({ source, rule });
           break;
         case 'purpose':
-          if (rule.value !== req.purpose) return denied('restriction-denied');
+          if (rule.value !== req.purpose) {
+            return denied('restriction-denied');
+          }
           applied.push({ source, rule });
           break;
         case 'resource':
