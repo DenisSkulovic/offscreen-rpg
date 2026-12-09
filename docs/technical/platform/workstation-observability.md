@@ -1,8 +1,45 @@
 # Workstation observability | local infrastructure flight recorder
 
-**Purpose.** The owner requests persistent workstation evidence independent of any development attempt: sub-second memory observations, peaks, attribution, historical queries and explicit blind spots. This is workstation infrastructure, not the application's disposable release OTLP debug collector. Canonical implementation location: `infra/monitoring/`. No dependency on game, Kind, Node/pnpm builds, remote metrics store or Kubernetes monitoring deployment.
+Owns the requirements and selected design of workstation evidence. Operation is in the [runbook](../../runbooks/workstation-observability.md); application and platform telemetry is a [separate owner](observability-native-infrastructure.md#requirements).
 
-**Selected architecture (direction 2026-11-24).** A native Netdata Agent plus a small Python companion record workstation evidence; the authorities, v1 clock/schema semantics, persistence limits and interfaces are in the sections below. "No extra Grafana/Prometheus/OTel stack" (see Architecture and authorities) means the workstation collector adds no such stack of its own. It does not prohibit separate native cluster observability, which another owner governs.
+## Requirements
+
+### Purpose
+
+Persistent workstation evidence, independent of any development attempt (owner request): sub-second memory observations, peaks, attribution, historical queries and explicit blind spots, for the operator diagnosing the local machine. It is workstation infrastructure, not application telemetry.
+
+### Required behavior
+
+- **Continuous recording** from native host collectors, plus only the supplemental evidence native metrics cannot provide: sub-second host memory windows, safe process identity, nested Docker and Kind snapshots, operation correlation and coverage. Recording survives collector and distribution service restarts.
+- **Attribution with exact scope.** Process, container and pod observations carry their identity and parent scope, and are never joined on a reused PID or name alone.
+- **Historical query and export** over stable installed state, not worktree-specific history: `pnpm infra:monitor:status|report|export` and the local native dashboard.
+- **Explicit coverage.** WSL shutdown or suspend, clock changes, Docker daemon loss, inaccessible `/proc`, kubeconfig denial, collector crash and storage pressure appear as unknown coverage or gaps.
+- **Guarded installation.** Plan is read-only; apply needs explicit confirmation; host installation and service activation are separately authorized.
+
+### Invariants
+
+- **Independent.** No dependency on the game, Kind, Node or pnpm builds, a remote metrics store or Kubernetes monitoring. The collector adds no Grafana, Prometheus or OpenTelemetry stack of its own; separate native cluster observability is not prohibited.
+- **Honest.** Missing, unreadable, timed-out, unsupported, stale and absent are distinguished: no missing-to-zero, forward fill across gaps, fabricated precision or fabricated history. An observed maximum is not a kernel peak, a report correlation is temporal and not causal, and Linux `MemTotal` is not Windows physical RAM.
+- **Private.** Never persist full command lines, argv, environment, working directories, raw inspect bodies, request logs, credentials or player and story data. Raw atop logging only after explicit acknowledgement, never exported.
+- **Least privilege, local only.** Runs as the operator; no added root or Docker socket permission, container privilege or cluster installation. Netdata is loopback-only, with no cloud claim, streaming or anonymous vendor telemetry. Docker and the exact local Kind context are read-only, never the ambient context or production or staging endpoints. No WSL or Docker restart and no `.wslconfig` change.
+- **Safe under pressure.** Storage pressure suspends optional samplers and keeps health and coverage; cleanup removes only owned closed segments, never vendor databases or unrelated data.
+- **Stable record format.** Supplemental records and exports follow the versioned v1 contract below.
+
+### Bounds
+
+Storage and overhead targets, measurement cadences and export cap are in [persistence and limits](#persistence-and-limits) and the v1 contract, labelled there as targets or limits.
+
+### Best effort
+
+Sampling at the selected cadences: a missed deadline is skipped, never caught up, and an event shorter than the sampling interval can be missed and is disclosed. Vendor retention limits are soft.
+
+### Not required
+
+Windows host metrics (a separate future boundary), custom eBPF or kernel modules, a replacement time-series database or custom dashboard, causal ranking, and a live rerun as a prerequisite for source acceptance.
+
+## Selected design
+
+A native Netdata Agent plus a small Python companion (direction 2026-11-24), canonical location `infra/monitoring/`; the authorities, v1 clock and schema semantics, persistence limits and interfaces are below.
 
 **Realization and proof, 2026-11-25 (source and fixture tier; composition INF49, historical CLI INF47).**
 - The Python companion for sub-second memory windows, safe process snapshots, bounded JSONL storage, the guarded install plan, and nested Docker/Kind attribution (explicit context, kubelet summary, pod identity/events, read-only cgroup peaks) are implemented and fixture-tested end-to-end via staged install + `collector.py --config` (explicit `--fixture` in tests only).
