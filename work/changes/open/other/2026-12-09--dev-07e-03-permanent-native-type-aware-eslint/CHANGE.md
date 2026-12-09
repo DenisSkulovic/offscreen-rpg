@@ -1,6 +1,6 @@
 # DEV-07E-03 | Permanent native type-aware ESLint enforcement
 
-**State: Candidate — acceptance pending.** Compact direct Change. Configuration-only activation of the five [DEV-07E-01](../../archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/CHANGE.md) selected rules on bounded backend production `src/` scopes. No source fixes, no CI, no preset adoption (`strictTypeChecked` / `stylisticTypeChecked` remain out of scope).
+**State: Candidate — acceptance pending.** Accepted candidate `f37829bed` (evidence glob correction) on branch `change/DEV-07E-03-permanent-native-type-aware-eslint`. Compact direct Change. Configuration-only activation of the five [DEV-07E-01](../../archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/CHANGE.md) selected rules on bounded backend production `src/` scopes. No source fixes, no CI, no preset adoption (`strictTypeChecked` / `stylisticTypeChecked` remain out of scope).
 
 ## Custody
 
@@ -25,7 +25,7 @@ No dependency or lockfile edits. No second ESLint config file.
 
 ## Permanent coverage
 
-Production `src/` only (145 linted files at qualification):
+Production `src/` only (244 linted files at qualification):
 
 - `packages/ai/models/src/**/*.ts`
 - `packages/commerce/usage/src/**/*.ts`
@@ -43,8 +43,8 @@ Run on baseline `5fd486a4` before config edits. Build: `pnpm turbo run build --f
 
 | Mode | Config | Exit | Files | Errors | Warnings | Fatals | Five-rule findings | Peak RSS | Wall |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Standard | `eslint.config.mjs` | 1 | 145 | 8 | 0 | 0 | **0** | ~470 MiB | ~2.5 s |
-| Typed selected | archived `eslint.qualify-selected.config.mjs` | 1 | 145 | 5 | 0 | 0 | **0** | ~1.6 GiB | ~9.4 s |
+| Standard | `eslint.config.mjs` | 1 | 244 | 7 | 5 | 0 | **0** | ~1.8 GiB | ~11.0 s |
+| Typed selected | archived `eslint.qualify-selected.config.mjs` | 1 | 244 | 7 | 5 | 0 | **0** | ~1.8 GiB | ~11.0 s |
 
 **Stop condition:** PASS — no new five-rule violations and no project-service failures.
 
