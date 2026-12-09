@@ -48,8 +48,9 @@ export function createPreviewHandoff<C>(
     maxBytes <= 0 ||
     !Number.isFinite(drainMs) ||
     drainMs <= 0
-  )
+  ) {
     throw new RangeError('invalid preview handoff options');
+  }
   const sleep = options.sleep ?? timerSleep;
   let queue: { chunk: C; bytes: number }[] = [];
   let queuedBytes = 0;
@@ -66,10 +67,14 @@ export function createPreviewHandoff<C>(
     try {
       while (!off) {
         const next = queue.shift();
-        if (next === undefined) return;
+        if (next === undefined) {
+          return;
+        }
         queuedBytes -= next.bytes;
         try {
-          if ((await publish(next.chunk)) === false) turnOff();
+          if ((await publish(next.chunk)) === false) {
+            turnOff();
+          }
         } catch {
           turnOff();
         }
@@ -82,7 +87,9 @@ export function createPreviewHandoff<C>(
 
   return {
     offer(chunk, bytes) {
-      if (off) return;
+      if (off) {
+        return;
+      }
       if (queue.length + 1 > maxChunks || queuedBytes + bytes > maxBytes) {
         turnOff();
         return;

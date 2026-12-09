@@ -260,7 +260,9 @@ test('consume false gives zero fixture requests and an error result', async () =
   );
   assert.equal(wires.length, 0);
   assert.equal(result.kind, 'error');
-  if (result.kind === 'error') assert.equal(result.transient, false);
+  if (result.kind === 'error') {
+    assert.equal(result.transient, false);
+  }
 });
 
 test('an oversize request, a 302 and an oversize response are refused', async () => {
@@ -352,7 +354,9 @@ test('the former generateText fixtures give equal mapped results through the str
     const streamed = await invoker.invokeNative(req, ctx());
     const generated = await specimen(reply, req);
     assert.equal(streamed.kind, generated.kind, name);
-    if (streamed.kind !== 'ok' || generated.kind !== 'ok') continue;
+    if (streamed.kind !== 'ok' || generated.kind !== 'ok') {
+      continue;
+    }
     assert.equal(streamed.finishReason, generated.finishReason, name);
     assert.deepEqual(streamed.toolCalls, generated.toolCalls, name);
     assert.deepEqual(streamed.content, generated.content, name);
@@ -376,8 +380,9 @@ test('error classification matches: NoObjectGeneratedError keeps usage; APICallE
   const generated = await specimen(badObject, invalid);
   assert.deepEqual(streamed, generated);
   assert.equal(streamed.kind, 'error');
-  if (streamed.kind === 'error')
+  if (streamed.kind === 'error') {
     assert.deepEqual(streamed.quantity, { state: 'known', value: 7 });
+  }
 
   for (const [status, transient] of [
     [500, true],
@@ -558,7 +563,9 @@ function v4(parts: LanguageModelV4StreamPart[]) {
       return {
         stream: new ReadableStream<LanguageModelV4StreamPart>({
           start(controller) {
-            for (const part of parts) controller.enqueue(part);
+            for (const part of parts) {
+              controller.enqueue(part);
+            }
             controller.close();
           },
         }),
@@ -620,11 +627,12 @@ test('a tool-call step passes the guard; a part outside the allowed set is refus
     ctx(),
   );
   assert.equal(passed.kind, 'ok');
-  if (passed.kind === 'ok')
+  if (passed.kind === 'ok') {
     assert.deepEqual(
       passed.toolCalls.map((call) => call.toolName),
       ['read_record'],
     );
+  }
 
   const unsupported = v4([
     { type: 'stream-start', warnings: [] },

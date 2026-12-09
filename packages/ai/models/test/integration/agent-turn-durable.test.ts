@@ -73,19 +73,27 @@ const uid = (prefix: string): string =>
 
 /** Last-resort synchronous kill so a crashed or timed-out run leaves no Worker behind. */
 process.on('exit', () => {
-  for (const child of children) child.kill('SIGKILL');
+  for (const child of children) {
+    child.kill('SIGKILL');
+  }
 });
 
 export const server = (): EphemeralTemporal => {
-  if (temporal === undefined) throw new Error('HARNESS_NOT_STARTED');
+  if (temporal === undefined) {
+    throw new Error('HARNESS_NOT_STARTED');
+  }
   return temporal;
 };
 export const temporalClient = (): Client => {
-  if (client === undefined) throw new Error('HARNESS_NOT_STARTED');
+  if (client === undefined) {
+    throw new Error('HARNESS_NOT_STARTED');
+  }
   return client;
 };
 export const scratchDir = (): string => {
-  if (scratch === undefined) throw new Error('HARNESS_NOT_STARTED');
+  if (scratch === undefined) {
+    throw new Error('HARNESS_NOT_STARTED');
+  }
   return scratch;
 };
 
@@ -117,8 +125,9 @@ export async function bundlePath(
     scratchDir(),
     `${path.basename(workflowsPath, '.ts')}.bundle.js`,
   );
-  if (!existsSync(file))
+  if (!existsSync(file)) {
     writeFileSync(file, (await bundleOf(workflowsPath)).code);
+  }
   return file;
 }
 
@@ -183,13 +192,17 @@ export async function forkWorker(options: WorkerOptions): Promise<WorkerChild> {
   let exitSignal: NodeJS.Signals | null = null;
   child.on('message', (message) => {
     messages.push(message as Record<string, unknown>);
-    for (const listener of [...listeners]) listener();
+    for (const listener of [...listeners]) {
+      listener();
+    }
   });
   child.on('exit', (code, signal) => {
     exitCode = code;
     exitSignal = signal;
     children.delete(child);
-    for (const listener of [...listeners]) listener();
+    for (const listener of [...listeners]) {
+      listener();
+    }
   });
   const wait = <T>(
     probe: () => T | undefined,
@@ -199,7 +212,9 @@ export async function forkWorker(options: WorkerOptions): Promise<WorkerChild> {
     new Promise<T>((resolve, reject) => {
       const check = (): boolean => {
         const found = probe();
-        if (found === undefined) return false;
+        if (found === undefined) {
+          return false;
+        }
         cleanup();
         resolve(found);
         return true;
@@ -211,9 +226,13 @@ export async function forkWorker(options: WorkerOptions): Promise<WorkerChild> {
       const cleanup = (): void => {
         clearTimeout(timer);
         const at = listeners.indexOf(check as () => void);
-        if (at >= 0) listeners.splice(at, 1);
+        if (at >= 0) {
+          listeners.splice(at, 1);
+        }
       };
-      if (!check()) listeners.push(check as () => void);
+      if (!check()) {
+        listeners.push(check as () => void);
+      }
     });
   const worker: WorkerChild = {
     identity: options.identity,
@@ -223,9 +242,12 @@ export async function forkWorker(options: WorkerOptions): Promise<WorkerChild> {
       wait(
         () => {
           const found = messages.find((m) => m['type'] === type);
-          if (found !== undefined) return found;
-          if (exitCode !== undefined || exitSignal !== null)
+          if (found !== undefined) {
+            return found;
+          }
+          if (exitCode !== undefined || exitSignal !== null) {
             throw new Error(`WORKER_${options.identity}_EXITED_BEFORE_${type}`);
+          }
           return undefined;
         },
         type,
@@ -250,7 +272,9 @@ export async function forkWorker(options: WorkerOptions): Promise<WorkerChild> {
       await worker.exited(timeoutMs);
     },
     async kill() {
-      if (exitCode === undefined && exitSignal === null) child.kill('SIGKILL');
+      if (exitCode === undefined && exitSignal === null) {
+        child.kill('SIGKILL');
+      }
       await worker.exited(30_000);
     },
   };
@@ -467,13 +491,14 @@ export function activityResults(history: History, activity: string): unknown[] {
   for (const event of history.events ?? []) {
     const name = eventName(event);
     const a = attributesOf(event);
-    if (name === 'ActivityTaskScheduled')
+    if (name === 'ActivityTaskScheduled') {
       names.set(Number(event.eventId), String(a['activityType']?.name));
-    else if (
+    } else if (
       name === 'ActivityTaskCompleted' &&
       names.get(Number(a['scheduledEventId'])) === activity
-    )
+    ) {
       results.push(decodePayloads(a['result'])[0]);
+    }
   }
   return results;
 }
@@ -512,15 +537,17 @@ export async function runInProcess(
     async generateStep(request) {
       requests.push(request);
       const next = generate[requests.length - 1];
-      if (next === undefined)
+      if (next === undefined) {
         throw new Error(`unscripted generateStep #${requests.length}`);
+      }
       return next;
     },
     async invokeTool(call) {
       calls.push(call);
       const next = invoke[calls.length - 1];
-      if (next === undefined)
+      if (next === undefined) {
         throw new Error(`unscripted invokeTool #${calls.length}`);
+      }
       return next;
     },
     now: () => 0,
@@ -565,12 +592,17 @@ before(async () => {
 
 after(async () => {
   const errors: unknown[] = [];
-  for (const child of [...children]) child.kill('SIGKILL');
-  for (const fixture of fixtures)
+  for (const child of [...children]) {
+    child.kill('SIGKILL');
+  }
+  for (const fixture of fixtures) {
     await fixture.stop().catch((e: unknown) => errors.push(e));
+  }
   fixtures.clear();
   await temporal?.teardown().catch((e: unknown) => errors.push(e));
-  if (scratch !== undefined) rmSync(scratch, { recursive: true, force: true });
+  if (scratch !== undefined) {
+    rmSync(scratch, { recursive: true, force: true });
+  }
   assert.equal(
     scratch !== undefined && existsSync(scratch),
     false,
@@ -1204,7 +1236,9 @@ const waitUntil = async (
 ): Promise<void> => {
   const end = Date.now() + timeoutMs;
   while (!probe()) {
-    if (Date.now() > end) throw new Error(`WAIT_TIMEOUT_${what}`);
+    if (Date.now() > end) {
+      throw new Error(`WAIT_TIMEOUT_${what}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 };
@@ -1697,15 +1731,20 @@ describe('D8 census', () => {
    * UTF-8 text, so a text scan sees the real content.
    */
   const decodedView = (value: unknown): unknown => {
-    if (ArrayBuffer.isView(value))
+    if (ArrayBuffer.isView(value)) {
       return Buffer.from(
         value.buffer,
         value.byteOffset,
         value.byteLength,
       ).toString('utf8');
-    if (Array.isArray(value)) return value.map(decodedView);
+    }
+    if (Array.isArray(value)) {
+      return value.map(decodedView);
+    }
     if (typeof value === 'object' && value !== null) {
-      if ('low' in value && 'high' in value) return value; // Long ids stay as they are
+      if ('low' in value && 'high' in value) {
+        return value;
+      } // Long ids stay as they are
       return Object.fromEntries(
         Object.entries(value).map(([k, v]) => [k, decodedView(v)]),
       );

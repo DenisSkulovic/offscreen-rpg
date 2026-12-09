@@ -146,13 +146,19 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
       toolAttempts += count;
     },
     notInvoked(key) {
-      if (!skipped.includes(key)) skipped.push(key);
+      if (!skipped.includes(key)) {
+        skipped.push(key);
+      }
     },
     knownEffect(id) {
-      if (!known.includes(id)) known.push(id);
+      if (!known.includes(id)) {
+        known.push(id);
+      }
     },
     unresolvedEffect(ref) {
-      if (!unresolved.includes(ref)) unresolved.push(ref);
+      if (!unresolved.includes(ref)) {
+        unresolved.push(ref);
+      }
     },
     quarantine() {
       quarantined = true;
@@ -161,10 +167,18 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
       stopCode ??= code;
     },
     finish(accepted) {
-      if (stopCode !== undefined) return build(stopCode);
-      if (accepted === undefined) return build('step-limit');
-      if (unresolved.length > 0) return build('unknown-effect');
-      if (quarantined) return build('cleanup-unconfirmed');
+      if (stopCode !== undefined) {
+        return build(stopCode);
+      }
+      if (accepted === undefined) {
+        return build('step-limit');
+      }
+      if (unresolved.length > 0) {
+        return build('unknown-effect');
+      }
+      if (quarantined) {
+        return build('cleanup-unconfirmed');
+      }
       return build('ok', accepted);
     },
   };

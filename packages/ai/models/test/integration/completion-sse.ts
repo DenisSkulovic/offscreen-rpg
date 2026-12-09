@@ -18,10 +18,13 @@ export async function streamedCompletion(
   response: Response,
 ): Promise<Response> {
   const type = response.headers.get('content-type') ?? '';
-  if (!response.ok || !type.includes('application/json')) return response;
+  if (!response.ok || !type.includes('application/json')) {
+    return response;
+  }
   const completion = (await response.json()) as Json;
-  if (completion['object'] !== 'chat.completion')
+  if (completion['object'] !== 'chat.completion') {
     return new Response(JSON.stringify(completion), response);
+  }
   const choice = (completion['choices'] as Json[])[0] ?? {};
   const message = (choice['message'] ?? {}) as Json;
   const frames: string[] = [
@@ -30,7 +33,7 @@ export async function streamedCompletion(
   if (
     Array.isArray(message['reasoning_details']) &&
     message['reasoning_details'].length > 0
-  )
+  ) {
     frames.push(
       frame(
         completion,
@@ -38,8 +41,10 @@ export async function streamedCompletion(
         null,
       ),
     );
-  if (typeof message['content'] === 'string' && message['content'] !== '')
+  }
+  if (typeof message['content'] === 'string' && message['content'] !== '') {
     frames.push(frame(completion, { content: message['content'] }, null));
+  }
   const calls = (message['tool_calls'] ?? []) as Json[];
   calls.forEach((call, index) =>
     frames.push(
@@ -62,7 +67,7 @@ export async function streamedCompletion(
   frames.push(
     frame(completion, {}, (choice['finish_reason'] as string | null) ?? 'stop'),
   );
-  if (completion['usage'] !== undefined)
+  if (completion['usage'] !== undefined) {
     frames.push(
       `data: ${JSON.stringify({
         id: completion['id'],
@@ -74,6 +79,7 @@ export async function streamedCompletion(
         usage: completion['usage'],
       })}\n\n`,
     );
+  }
   frames.push('data: [DONE]\n\n');
   const headers = new Headers(response.headers);
   headers.set('content-type', 'text/event-stream');
