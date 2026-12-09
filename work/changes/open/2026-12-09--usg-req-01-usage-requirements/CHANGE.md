@@ -1,6 +1,6 @@
 # USG-REQ-01 | Usage requirement set
 
-**State:** Verifying, held for the coordinator's final focused review before join.
+**State:** Verifying. Review 01 of `dc706c8a9` returned findings F01–F06 ([review record](REVIEW.md)); the corrected candidate is held for final delta confirmation before join.
 **Kind:** documentation.
 **Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session as a requirements-first consolidation under AEH-D02/D03. On 2026-12-09 the owner ratified the target concurrency, failure-isolation and qualification requirements ([record](../../../designs/open/usage/OWNER-ACCEPTANCE.md#target-requirements-2026-12-09)). Executor: Claude Code (Sonnet), branch `change/usage-requirements-consolidation`, base `main` `19de59dea`.
 **Planner admission:** compact direct work; this file alone. Pre-join review: coordinator's final focused review.
@@ -26,8 +26,8 @@ Existing meaning that must stay intact: exact accounting, unknown is never zero,
 - **Product:** [play and decisions](../../../../docs/product/experience/play-and-decisions.md#denied-waiting-error-lost-connection-and-a-stale-offer); [commercial and trust](../../../../docs/product/admin/commercial-and-trust.md). Owner decision 2026-12-07: the allowance is shared by the account.
 - **Technical:** spending contract; USG-D01 E1 (ratified 2026-12-04); owner target requirements (2026-12-09).
 - **Evidence / source:** `packages/commerce/usage` at `19de59dea`; no source behavior changed.
-- **Integration:** main, after review.
-- **Not ratified here:** the E2 mechanism; renewal periods; the concrete protected correction operation for `amount_conflict` and `reported_conflict`.
+- **Integration:** main, after review. The branch merged `main` `444f66b69` (no conflicts, no rebase); the Stories requirements stream's edit of `play-and-decisions.md` (Narrative-only campaign E1 recovery) is preserved and consistent with Usage's new-task rule.
+- **Not ratified here:** the E2 mechanism; renewal periods, subscription terms and concrete allowance policies; the concrete recovery operations for `amount_conflict` and incompatible-custody holds, which belong to the successor design. Requirements state only that protected recovery exists where conclusive evidence permits it.
 
 ## Planned specification and implementation delta | planned-impact.v1
 
@@ -53,7 +53,7 @@ Growth is the new requirement set; Usage-local text moved out of the spending co
 ## Acceptance and assigned proof
 
 - **Normal:** a fresh reader answers from REQUIREMENTS and the README alone: what Usage must do, what is not built, which restrictions bind now, and the qualification objectives.
-- **Negative:** the revision must not let a reader infer that (a) E2's mechanism is selected, (b) the envelope permits 100 concurrent live provider operations, (c) a sponsored allowance resets, (d) story budgets or mission permissions are capabilities to keep, (e) an unresolved hold may be released without conclusive evidence.
+- **Negative:** the revision must not let a reader infer that (a) E2's mechanism is selected, (b) the envelope permits 100 concurrent live provider operations, (c) a sponsored allowance resets, (d) story budgets or mission permissions are capabilities to keep, (e) an unresolved hold may be released without conclusive evidence, (f) metering completeness implies financial settlement or the reverse, (g) the PostgreSQL architecture or advisory lock is a target requirement, or (h) settlement alone makes retired persisted fields removable.
 - **Verification:** prettier, `docs:links`, `docs:orphans`, `check:structure`; coordinator review.
 - **Human decision gate:** none open; the concrete correction operation and renewal periods belong to later designs.
 

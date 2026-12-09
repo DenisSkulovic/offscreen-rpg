@@ -28,7 +28,7 @@ All money, allowance and settlement belong to Usage. ENT interprets inherited ru
 
 ## Selected provider-expense custody
 
-`@offscreen/usage` is a Node-only native PostgreSQL/Drizzle component, not a financial service or customer ledger: seven relations own lanes, payer accounts, immutable policy revisions, financial operations, physical attempts, immutable observations and protected administrative actions. No mutable balance or counter, separate claim service, Redis authority, generic transaction engine or legacy domain dependency. USD only. Its [requirement set](../../../packages/commerce/usage/REQUIREMENTS.md) owns the envelope, dispatch, settlement, hold, recovery, clearance and administration behavior.
+**Selected implementation architecture (E1), not a target requirement.** `@offscreen/usage` is a Node-only native PostgreSQL/Drizzle component, not a financial service or customer ledger: seven relations own lanes, payer accounts, immutable policy revisions, financial operations, physical attempts, immutable observations and protected administrative actions. No mutable balance or counter, separate claim service, Redis authority, generic transaction engine or legacy domain dependency. USD only. Its [requirement set](../../../packages/commerce/usage/REQUIREMENTS.md) owns the envelope, dispatch, settlement, hold, recovery, clearance and administration behavior. This architecture, the finance advisory lock, the finance-first authority ordering and the transaction rules on this page bind current composers until an approved successor replaces them. A successor design may justify a different sufficient mechanism against the requirement set; it changes these rules only through its own approval, never silently.
 
 Obligations on everyone else:
 

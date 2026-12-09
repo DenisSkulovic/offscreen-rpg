@@ -28,15 +28,16 @@ Usage is the sole authority over provider expense. It decides whether a task may
 **Reservation and dispatch.**
 
 - Each physical send reserves a conservative bound inside the operation's envelope. The bound comes from the composer's quote (trusted final wire, approved immutable price and the route's native unit and fee maxima; see the [quote obligation](../../../docs/technical/platform/spending-and-entitlements.md#window-accounting-and-admission)). A reservation above the unreserved amount, beyond the dispatch maximum, after the deadline, after closure or under drifted authority or policy is refused.
-- Only a fresh, acknowledged transition of a reserved attempt to dispatch-committed produces a dispatch permit. The permit is private, expiring, cannot be serialized, and is bound to the exact operation, attempt, execution, route, price, wire and deadline. The transport consumes it synchronously with the exact wire bytes immediately before the send.
+- Only a fresh, acknowledged transition of a reserved attempt to dispatch-committed produces a dispatch permit. The permit is private, expiring, cannot be serialized, and is bound to the exact operation, attempt, execution, route, price, wire, credential and billing namespace, and deadline. The transport consumes it synchronously with the exact wire bytes immediately before the send.
 - A duplicate request, readback, restart or lost acknowledgement never produces a second permit for the same attempt. Revocation committed before authorization refuses it; an authorization committed first allows only its one already-authorized send.
-- A reserved attempt that was never sent can be released, returning its bound to the envelope.
+- A reserved attempt can be released only by a conditional transition from `reserved` (or by closure), returning its bound to the envelope. Once an attempt is dispatch-committed it is never released this way.
 
 **Settlement.**
 
 - An observation of an attempt is stored immutably with its source (transport guard, runtime or operator) and its evidence. Only authenticated evidence from a trusted source settles an attempt or changes its custody. A final known charge books the exact supplier amount once, matched by durable supplier correlation (issuer, billing namespace, provider effect ID). A late compatible observation settles even after closure, revocation or restart. While the operation is open, the unused part of a settled bound returns to the envelope.
-- An attempt settles at zero only on affirmative evidence: a known non-charge or a verified pre-send abort with the original sender fenced.
-- Missing, partial or unavailable finality, metering or effect identity leaves the attempt uncertain and keeps its full bound held. Missing metering can coexist with a settled charge and a blocking incident. A charge above the bound (overrun) is booked in full and raises a hold.
+- An attempt settles at zero only on affirmative evidence. Ordinarily this is a known non-charge carrying the supplier effect ID. After dispatch commitment, a zero settlement without that ID requires qualified affirmative non-execution evidence and fencing of the original sender. A timeout, missing record, expired receipt or not-found response is never sufficient.
+- Unknown effect identity, monetary amount or finality leaves the attempt uncertain and retains its original conservative exposure. A charge above the bound (overrun) is booked in full and raises a hold.
+- Missing native-unit measurement (metering) coverage may coexist with a conclusively settled exact monetary charge and an unresolved metering incident. Financial settlement, measurement completeness, incident acknowledgement and publication clearance are distinct facts; none implies another.
 - Evidence that conflicts with recorded facts keeps the original charge and claims and adds a hold. Correcting a supplier invoice needs a separately approved adjustment; Usage has no refund.
 
 **Closure.**
@@ -48,8 +49,9 @@ Usage is the sole authority over provider expense. It decides whether a task may
 - Every hold names its reason: `not_final`, `missing_effect_id`, `malformed_evidence`, `missing_metering`, `overrun`, `route_anomaly`, `effect_conflict`, `amount_conflict`, `state_mismatch` or `reported_conflict`.
 - A protected operator command can reconcile a held attempt with qualified supplier evidence, acknowledge one resolved incident, or resume a lane. Each command carries a stable command ID, a canonical digest, the expected revision and exact resolution evidence. Replaying the same command returns its historical result; a different command under the same ID is a conflict.
 - Acknowledgement is incident-specific: other unresolved incidents do not block acknowledging a resolved one. A `state_mismatch` on a released attempt that carries no charge and no effect ID can be acknowledged on its stored custody evidence.
-- Protected recovery exists wherever conclusive evidence permits a resolution, including conflicting-charge and reported-conflict incidents. Uncertainty that is not conclusively resolved stays held. `(not built)` for `amount_conflict` and `reported_conflict`: no correction operation exists, so those holds cannot be acknowledged today.
-- A lane with any unresolved exposure or unacknowledged incident stays held. After the last acknowledgement it stays held until an explicit, separately authorized resume that publishes a lane revision greater than every hold revision. A later hold fences the lane again.
+- Recovery inspection is bounded and fails closed: when the evidence it can read is incomplete (for example, more sibling observations than the scan limit), it refuses rather than inferring safety.
+- Protected recovery exists wherever conclusive evidence permits a resolution. Uncertainty that is not conclusively resolved stays held. Today each hold is acknowledged only on evidence for its own reason: finality holds once settled, `missing_metering` once settled with verified metering, `overrun` once booked, `effect_conflict`, `route_anomaly` and `reported_conflict` once settled with compatible custody, and `state_mismatch` once settled or released without effect, with compatible custody. `(not built)`: `amount_conflict` always refuses acknowledgement pending invoice correction, and incompatible-custody cases have no recovery through the current commands.
+- A lane with any unresolved exposure or unacknowledged incident stays held. After the last acknowledgement it stays held until an explicit, separately authorized resume with reconciled allowance and caps, which publishes a lane revision greater than every hold revision. A later hold fences the lane again. Replaying a historical command returns its historical result and grants no fresh authority.
 
 **Publication clearance.**
 
@@ -70,7 +72,9 @@ Usage is the sole authority over provider expense. It decides whether a task may
 
 - **Sponsored allowance (current):** the account's `sponsored-lifetime` rule, a nonrenewing amount the operator sets. Exhausting it never resets with time.
 - **Platform safety ceilings:** the platform's lifetime and local-day rules protecting the supplier lane, independent of any account allowance.
-- **Renewable customer usage (future):** a customer-facing allowance that renews, not selected. No renewal period is selected; it will be defined with the commercial offering and the [deferred continuation design](../../../work/designs/backlog/usage-exhaustion-continuation/README.md).
+- **Renewable customer usage (future):** a customer-facing allowance that renews. Its renewal periods, subscription terms and concrete allowance policies are not selected.
+
+Pausing on exhausted usage and continuing automatically when allowance becomes available is owner-accepted future product behavior ([continuation design](../../../work/designs/backlog/usage-exhaustion-continuation/README.md), deferred for construction). Usage supplies the admission answers it needs; the pause and resumption belong to their execution owners.
 
 **Lanes, policy and operator administration.**
 
@@ -84,8 +88,8 @@ Usage is the sole authority over provider expense. It decides whether a task may
 **Money.**
 
 - All amounts are exact. Supplier USD is kept as its exact decimal; budget projections use integer micro-USD, rounding each attempt's charge up individually, never the aggregate. No floating-point money and no overflow clipping.
-- Per operation, with A the booked actual charges, P the bounds of reserved, committed and uncertain attempts, and U the unreserved remainder (zero once closed): while open, A + U + P equals the cap unless an overrun exceeded it, and the overrun is booked in full.
-- Each rule counts every matching settled charge in the window of its original authorization time, plus every matching held amount regardless of period, exactly once. A window rollover never releases uncertain exposure. Fixed windows are half-open: local days follow the Europe/Vilnius calendar with its daylight-saving changes, anchored durations their anchor. Rolling windows cover (now − duration, now].
+- Per operation: A is the sum of each settled attempt's actual charge rounded up individually to micro-USD; P is the sum of the bounds of reserved, committed and uncertain attempts; U = max(0, cap − A − P) while the operation is open, otherwise zero; H = U + P. While open, A + H equals the cap unless an overrun exceeded it, and the overrun is booked in full.
+- Each applicable rule counts its matching settled charges in the window of their original authorization time, plus every matching H regardless of period. Opening adds the cap once; reservation and authorization consume hold already counted and never count the operation's hold twice. A window rollover never releases uncertain exposure. Fixed windows are half-open: local days follow the Europe/Vilnius calendar with its daylight-saving changes, anchored durations their anchor. Rolling windows cover (now − duration, now].
 - Unknown expense, effect or finality is never treated as zero. Absent, not-found or expired is not zero.
 - A lowered limit or drifted policy refuses new admission and reservation, never settlement or closure.
 
@@ -93,20 +97,21 @@ Usage is the sole authority over provider expense. It decides whether a task may
 
 - Concurrent admissions, reservations and publications cannot together allocate more than any rule allows, however they interleave.
 - No retry, replay, recovery, restart or Temporal re-execution creates a new task envelope, replenishes an allowance, mints another permit or books a charge twice. A fresh attempt the player explicitly consents to after a conclusively resolved failure is a new task with its own consent, quote and envelope.
-- A transaction whose commit is not acknowledged is classified commit-unknown and resolved by reading the durable record. It is never replayed blindly and never mints; only a confirmed abort permits replaying the transaction.
+- A transaction whose commit is not acknowledged is classified commit-unknown and resolved by an exact durable readback on the authoritative primary. It is never replayed blindly, never resends and never mints; only a confirmed abort permits replaying the transaction.
 - One supplier effect ID is claimed by at most one attempt. Logical attempt identity is not physical dispatch identity.
-- No provider or network call runs while finance locks are held.
+- No provider or network call runs inside a financial transaction.
 
 **Custody and history.**
 
 - Exact charges, holds and liabilities survive cancellation, failure, logout, revocation, expiry, story erasure and policy changes. Settlement may proceed after the actor loses access, without granting resource reads, task ownership, retry or publication.
+- Financial evidence holds only attributable financial facts: correlation identities, the amount, finality and named measurements. It never holds raw prompts, provider payloads or credentials, and it is bounded in size.
 - Policy revisions, observations and operator actions are append-only; neither the runtime nor an operator can rewrite or delete them.
 - Acknowledgement and resume never enable an account, resend, deliver a result, debit money or reset a limit.
 
 **Scope and separation.**
 
 - Usage belongs to the account and is shared across all its stories and other eligible activities. A story identifies and authorizes the resource and attributes expense; it is never a budget.
-- **Historical compatibility, eligible for retirement.** Story-scope policy and live mission-permission spending are retired, not capabilities. While stored records depend on them: a story policy that still holds rules refuses new funding for its story; an operation admitted with a story scope or a mission permission gains no new reservation or dispatch; inspection, settlement, closure and unsent release stay available. Their schema and code may be retired once no stored operation needs them and every dependent liability is conclusively settled, without deleting or rewriting history.
+- **Historical compatibility, eligible for retirement.** Story-scope policy and live mission-permission spending are retired, not capabilities. While stored records depend on them: a story policy that still holds rules refuses new funding for its story; an operation admitted with a story scope or a mission permission gains no new reservation or dispatch; inspection, settlement, closure and unsent release stay available. They may be retired only by a change that preserves admission digests, replay semantics, attribution and custody of any outstanding liability; settlement alone does not show that their persisted fields are removable. History is never deleted or rewritten.
 - Platform protection is independent of account allowance; both apply to every admission.
 - Scripted (synthetic) and live lanes never read, consume or replace each other's policy or allowance, and a lane without policy refuses new expenditure instead of falling back to another lane's. No administrative read mixes them.
 - Ordinary application roles have no access to Usage tables; the creating migration revokes it. Narrow per-column grants exist only for local development (the composed gameplay runtime and the administration login). No production role is provisioned.
@@ -122,6 +127,10 @@ Usage is the sole authority over provider expense. It decides whether a task may
 | Wait for the finance lock                                         | Limit | 1 s, then refuse         | Policy                                                                                                                                                          |
 | Administration transaction                                        | Limit | 5 s, then `unavailable`  | Policy                                                                                                                                                          |
 | Identity text                                                     | Limit | 1–256 UTF-8 bytes        | Persisted contract                                                                                                                                              |
+| Integer money amounts and revisions                               | Limit | 0 to 2⁶³ − 1             | Persisted contract (signed PostgreSQL bigint); exact supplier USD is stored as unconstrained numeric and never clipped                                          |
+| Financial evidence                                                | Limit | 16 KiB canonical UTF-8   | Policy (fundamental safeguard: evidence must be bounded)                                                                                                        |
+| Evidence measurements / amount lexeme                             | Limit | 20 / 64 UTF-8 bytes      | Policy                                                                                                                                                          |
+| Recovery sibling-observation scan                                 | Limit | 1,000, then refuse       | Policy (fundamental safeguard: bounded, fail-closed inspection)                                                                                                 |
 | Currency                                                          | Limit | USD only                 | Selected (E1)                                                                                                                                                   |
 
 The first two rows are the current E1 restrictions: one unresolved attempt stops every payer on its lane until it is settled. They stay binding until a successor meeting [concurrent funded execution](#required-behavior) is implemented, independently qualified and authorized.
