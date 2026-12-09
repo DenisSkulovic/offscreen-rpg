@@ -13,7 +13,7 @@
 5. **Compare it with the existing implementation:** what already meets the target, what is missing, what contradicts it and what no longer needs to exist.
 6. **Plan the transition:** retain, remove, modify and add. Preserve data, external contracts, permissions, financial integrity and any compatibility the move itself requires.
 7. **Build, verify and review** completeness and necessity independently.
-8. **Keep the requirement owners current,** and record realization and evidence separately.
+8. **Write accepted requirements into their canonical owners before implementation readiness,** and record realization and evidence separately. A missed promotion blocks construction. It is not deferred to the next touch.
 
 The design answers how the target requirements are best met; the plan answers how to get there from what exists. Keep them distinct. Discovery may read source, consumers and operational evidence, and must distinguish required intent from implemented behavior and from demonstrated qualification. What is forbidden is deriving the target from inherited mechanisms. Do not promote existing behavior into a requirement because it exists, and do not drop a real requirement, or an unused but intended capability, so that its implementation can go. Clean-slate thinking is not permission to delete source or data.
 

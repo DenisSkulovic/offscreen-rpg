@@ -9,7 +9,7 @@
 | Responsibility | Alias | When |
 | --- | --- | --- |
 | Implementation coordinator | `sonnet` | One commissioned Change: sequencing, diff review, receipts, closure. |
-| Substantive implementation worker | `sonnet` | One mechanism card: reads the whole mechanism, chooses the implementation inside it, keeps `pnpm check:structure` green. Consequential algorithms arrive settled on the card. |
+| Substantive implementation worker | `sonnet` | One mechanism card: reads its requirements, then the whole mechanism, chooses the implementation inside it, keeps `pnpm check:structure` green. Consequential algorithms arrive settled on the card. |
 | Mechanical utility worker | `haiku` | Deterministic chores: status, link sweeps, pre-specified edits, exact command sequences. Stop on ambiguity. |
 | Focused evidence runner | `haiku` | Run an exact authorized command and report the factual result. If judging the result needs interpretation beyond the card, the Sonnet coordinator does that judgment. |
 | Narrow failure localization | `sonnet` | One failing command or assertion. Read-only. No patch. |
