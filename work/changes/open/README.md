@@ -18,8 +18,6 @@
 
 **USG-REQ-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--usg-req-01-usage-requirements/CHANGE.md), 2026-12-09; canonical Usage [requirement set](../../../packages/commerce/usage/REQUIREMENTS.md) with the owner-ratified concurrency, failure-isolation and qualification targets; review 01 F01–F06 fixed, review 02 ACCEPTED `f1bff1cb3`; squash join `a52862dd8`. No construction commissioned.
 
-**USG-SIMP-02:** [compact Change](2026-12-09--usg-simp-02-usage-persistence-reads/CHANGE.md), commissioned 2026-12-09 from `main` `f9758239e`. Story Play reads operation identity and lane lookup through `@offscreen/usage/composition`, with no production Usage-table queries; the five `usage-binding` unit failures repaired. Built; awaiting independent built-result review, not joined.
-
 **ENT-D01:** [ENT-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md), Done at source scope (`implementation/entitlements`); no native/consumer proof assigned. AUTHZ source-free; operation-grants and funded integration held.
 
 **UI-D01:** [construction group](ui-foundation/README.md), E1 source on main, bounded G04/G05 recorded. E2 owner-ratified; UI-D01-02–05 and 06 source including M03/T12 on main as a nonfinal checkpoint, 06 and the Design open, P1–P4 acceptance incomplete; P5 separate. No direct-main Change exception; G06 held.

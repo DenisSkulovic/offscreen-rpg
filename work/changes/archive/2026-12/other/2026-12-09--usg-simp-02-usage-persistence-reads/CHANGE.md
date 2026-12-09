@@ -1,9 +1,9 @@
 # USG-SIMP-02 | Story Play reads Usage facts through Usage
 
-**State:** Built; candidate awaits independent built-result review. Not joined.
+**State:** Done at source scope (2026-12-09). Candidate `47ee8e3de`; independent built-result review ACCEPTED, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` ([archive ledger](../../README.md)).
 **Kind:** implementation (removal of cross-package persistence reads, plus a test-fixture repair), compact direct route.
-**Approval and owner:** ChatGPT commission of 2026-12-09 ("USG-SIMP-02 | Encapsulate Usage persistence reads", T01–T03), after USG-SIMP-01. Requirements: the owner-accepted [Usage requirement set](../../../../packages/commerce/usage/REQUIREMENTS.md) and Story Play requirements, unchanged.
-**Integration:** `main`, standalone squash, from `f9758239e`, merged with `main` `cb095cf35` (ADM-02 and MONO-CTL-01 drift; one README conflict kept both texts). Branch `change/usg-simp-02-usage-persistence-reads`, worktree `../offscreen-rpg-usg-simp-02`.
+**Approval and owner:** ChatGPT commission of 2026-12-09 ("USG-SIMP-02 | Encapsulate Usage persistence reads", T01–T03), after USG-SIMP-01. Requirements: the owner-accepted [Usage requirement set](../../../../../../packages/commerce/usage/REQUIREMENTS.md) and Story Play requirements, unchanged.
+**Integration:** `main`, standalone squash, from `f9758239e`, merged with `main` `cb095cf35` (ADM-02 and MONO-CTL-01 drift; one README conflict kept both texts). Branch `change/usg-simp-02-usage-persistence-reads`; worktree retired after the join.
 
 ## Outcome
 
@@ -13,7 +13,7 @@ Story Play no longer queries Usage tables in production. It reads the two facts 
 
 - `readOperationIdentity(db | tx, operationId)` in `src/db/queries.ts`. One explicit-column read of the operation and its lane on the caller's executor: transport, route id and version, price digest, actor, account, purpose, expiry, the invocation id and whether the operation was admitted under a retired mission permission. Undefined for a missing operation. The invocation id is undefined when the stored binding does not parse, so callers that need it refuse; route and actor reads do not depend on it. No row, raw binding JSON, policy snapshot or other financial state leaves Usage. It is metadata, not clearance, authorization or permission to dispatch.
 - `findUsageLane(tx, route)` moved unchanged from Story Play into `src/composition/admission.ts`: the same issuer and billing-namespace lookup and found or `lane_missing` result. Discovery only; admission re-checks eligibility.
-- `operationBindingSchema` in `src/schemas.ts` is the one persisted operation-binding contract (`{ executionInvocationId: uuid }`). It replaces the identical inline copies in `admissionOf` and settlement's `invocationOf`, and validates the new read.
+- `operationBindingSchema` in `src/schemas.ts` states the persisted operation-binding contract (`{ executionInvocationId: uuid }`). It replaces the identical inline copies in `admissionOf` and settlement's `invocationOf`, and validates the new read. Two inline copies remain in `operations.ts`, in `releaseReservedAttempt` and `closeIn` (review L01).
 - Exported only from `@offscreen/usage/composition`, with the `OperationIdentity`, `LaneResult` and `LaneTransport` types (the last is needed for Story Play's declaration emit). Importer restrictions unchanged.
 
 **Story Play (T02): the six read sites**
@@ -31,7 +31,7 @@ No Story Play production file imports `@offscreen/usage/db`. The remaining impor
 
 **Fixtures (T03):** the `usage-binding` fake answers `selectDistinctOn` with its `select` chain; the ordinary world has no story-policy rows. The real `discoverMonetaryPolicy` and authority checks still run. The test imports `findUsageLane` from Usage. No other fake needed changes: they answer by table name.
 
-**Removed:** Story Play's `readOperationIdentity`, `findUsageLane` and `LaneResult`; six `@offscreen/usage/db` imports; three `executionBinding as { executionInvocationId: string }` / `as ExecutionMode` assertions; two inline binding schemas in Usage.
+**Removed:** Story Play's `readOperationIdentity`, `findUsageLane` and `LaneResult`; six `@offscreen/usage/db` imports; three `executionBinding as { executionInvocationId: string }` / `as ExecutionMode` assertions; two of the four inline binding schemas in Usage.
 
 **Footprint** (TypeScript lines; against `f9758239e`): production Usage `src` 8,238 → 8,331 (+101 / −8), Story Play `src` 24,377 → 24,309 (+32 / −100), net +25. Tests Usage 14,684 → 14,743, Story Play 36,792 → 36,816 (+98 / −15 in total). The growth is the typed Usage read and its documentation, which replaces Story Play's knowledge of Usage's columns and binding JSON.
 
@@ -39,7 +39,7 @@ No Story Play production file imports `@offscreen/usage/db`. The remaining impor
 
 ## Proof
 
-All rows below were run on the merged tree. Native runs used an owned, loopback PostgreSQL 18.7 container started for this Change, with synthetic fixtures only.
+All rows below were run on the tree merged with `cb095cf35`; the later `main` drift (ENT-REQ-01: Entitlements requirement docs and change indexes) touches no code, so they were not rerun. These are focused runs, not complete Story Play or application qualification. Native runs used an owned, loopback PostgreSQL 18.7 container started for this Change, with synthetic fixtures only.
 
 | Check                                                | Result                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -61,5 +61,8 @@ All rows below were run on the merged tree. Native runs used an owned, loopback 
 
 ## Held
 
-- Story Play unit fakes still answer other Usage SQL by its text (USG-SIMP-01 review M02); only the fixtures this Change needed were touched.
+- **L01** (review): two inline copies of the operation-binding schema remain in `operations.ts` (`releaseReservedAttempt`, `closeIn`); minor duplication, no work in this Change.
+- **L02** (review): the transport assertion is confined to Usage's query owner and backed by the lane `transport` CHECK; no correction.
+- **M01** (review), and USG-SIMP-01 M02: Story Play unit fakes still answer other Usage SQL by its text; only the fixtures this Change needed were touched.
 - The 1,000-row `listAttempts` bound (USG-SIMP-01 M01) is unchanged.
+- **Collision obligation.** The lint branches above and the Story Play generation-step design (SPG-D01) must use `readOperationIdentity` and `findUsageLane` from `@offscreen/usage/composition`, and must not restore direct Usage-table access in Story Play.
