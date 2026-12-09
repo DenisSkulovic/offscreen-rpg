@@ -2,7 +2,7 @@
 
 **Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Accepted architecture and cross-package policy: [Agents technical contract](../../../docs/technical/platform/agent-core.md). This README is the source map, realization and known gaps; it is not a second requirement owner.
 
-`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export. Inspected at `main` `19de59dea` (2026-12-09).
+`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export. Inspected at `main` `19de59dea` (2026-12-09); the code-line counts and the A02 entries below reflect the A02 change on base `444f66b69`.
 
 | Subpath | Safe in | Public surface |
 | --- | --- | --- |
@@ -15,18 +15,18 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 
 | Mechanism | Start at | Code lines* |
 | --- | --- | --- |
-| Turn loop: admission, phases, batch preflight, serial tool execution, terminal acceptance | `src/turn/run-turn.ts` `runTurn` | 495 |
+| Turn loop: admission, phases, batch preflight, serial tool execution, terminal acceptance | `src/turn/run-turn.ts` `runTurn` | 484 |
 | Outcome codes, sticky stop, effect lists | `src/turn/outcome.ts` `createOutcomeRecorder`, `TURN_CODE_STATE` | 170 |
 | Admitted limits | `src/turn/limits.ts` `resolveTurnLimits` | 117 |
 | Port and seam types | `src/turn/ports.ts` | 54 |
-| Model context: validation, complete call/result groups, continuation marker, prior-turn window | `src/context/message-window.ts`, `assemble-model-context.ts` | 723 |
+| Model context: one trusted user wrapper, complete active-task call/result groups, aggregate bounds, continuation marker | `src/context/message-window.ts`, `assemble-model-context.ts` | 594 |
 | Manifest and its validation | `src/composition/manifest.ts` `validateManifest` | 266 |
 | Assembly, narrowing, binding reconstruction | `src/composition/assemble.ts` `assembleAgent`, `bindings.ts` `resolveBindings` | 254 |
 | Local tool binding and effect classification | `src/tools/local-tool.ts` `bindLocalTool`, `settleInvocation` | 428 |
 | Mastra Workspace file and skill bindings | `src/tools/workspace-tools.ts` `workspaceToolBindings`, `skillToolBindings` | 522 |
-| Export lists | `src/turn/index.ts`, `src/composition/index.ts` | 92 |
+| Export lists | `src/turn/index.ts`, `src/composition/index.ts` | 91 |
 
-\* Lines holding at least one TypeScript token, counted with the TypeScript scanner (comments and blank lines excluded): 3,121 code lines, 3,361 physical lines, at `19de59dea`.
+\* Lines holding at least one TypeScript token, counted with the TypeScript scanner (comments and blank lines excluded): 2,980 code lines, 3,213 physical lines, after the A02 change on `444f66b69` (3,121 and 3,361 before it).
 
 **Effect keys.** `runTurn` names the effect of call `n` as `<turnId>:e<n>` and step `n` as `<turnId>:s<n>`. Story Play persists both and parses the ordinal back from the key, so the format is a contract ([requirements](REQUIREMENTS.md#required-behavior)).
 
@@ -52,7 +52,7 @@ No API, Web or Worker source imports Agents directly; the Worker reaches it thro
   - **Raw input identity:** not persisted as a digest. The raw input itself is in the stored step result (`writing/steps/generate-step.ts`, `storeResult` of the accepted proposals), so the digest is derivable while that body is not erased.
   - **Effective validated input:** missing. `effective_input_digest` receives the intent digest because no caller supplies `effectiveInputSha256`; the effective input is not stored and cannot be derived from immutable records without re-running the pinned schema.
 - **Outcome classification.** The `denied` status groups `invalid-admission`, `invalid-proposal` and `duplicate-conflict` with `effect-denied`; only `effect-denied` is an authority refusal. A context refusal after tools ran, including refused provider continuation state, maps to `invalid-proposal` unless it is a size refusal, so context incompatibility is not distinguished from a bad proposal. `cleanup-unconfirmed` is unreachable: `quarantine()` is only called together with `unresolvedEffect()`, which `finish` checks first; the settled-lifecycle rule for completion is carried by the unresolved-effect check.
-- **A01 and A02 are not implemented.** The owner ratified both on 2026-12-09; the source still holds the superseded machinery. A01 retires `src/composition/manifest.ts` and the attachment, contribution and reconstruction parts of `assemble.ts` and `bindings.ts` (`resolveBindings`) in favour of the smallest execution definition. A02 retires the previous-turn window in `src/context/message-window.ts` (`normalizeTurn`, `selectWindow` history selection, history caps) and the `completedTurns`, `historyOmitted` admission fields. Before A01 removes anything, consumer verification must be shown to give integrity at least equal to M06. That is not yet established for Story Play: its admission digest (`writing/composition-digest.ts`) binds `toolBindingVersion`, a version label, rather than descriptor identities, and is checked once at bind (`writing/attempts/bind.ts`), not before each tool Activity composes its bindings.
+- **A02 is realized; A01 is not implemented.** The owner ratified both on 2026-12-09. A02: the model context is the authorized initial context in one trusted user wrapper (`mission`, `input`, `environment`, `approvedProcedures`) followed by every accepted message of the active task; generic previous-task history (`CompletedTurn`, the `completedTurns`, `historyOmitted` and `scopeRef` admission fields, the history caps and refusal codes, and the wrapper's `previousTurnsOmitted` flag) is removed, and an oversized active context is refused with `context-limit`, never truncated. A01 still holds its superseded machinery: it retires `src/composition/manifest.ts` and the attachment, contribution and reconstruction parts of `assemble.ts` and `bindings.ts` (`resolveBindings`) in favour of the smallest execution definition. Before A01 removes anything, consumer verification must be shown to give integrity at least equal to M06. That is not yet established for Story Play: its admission digest (`writing/composition-digest.ts`) binds `toolBindingVersion`, a version label, rather than descriptor identities, and is checked once at bind (`writing/attempts/bind.ts`), not before each tool Activity composes its bindings.
 - **Unused exports.** Nothing outside the package imports `createLocalToolInvoker`, `validateManifest`, `resolveTurnLimits`, `createOutcomeRecorder`, `TURN_CODE_STATE`, `WRAP_UP_INSTRUCTION`, `MANIFEST_CAPS`, `MANIFEST_FORMAT`, `TOOL_NAME_PATTERN`, `buildToolResultMessage` or `AUTHORITY_DENIED_MARKER`; only tests call `LocalToolBinding.invokeText`.
 - **History compatibility.** Serialized turn data and port order are recorded in Story Play's Workflow history; Story Play pins its Worker deployment and records drain obligations in its README.
 

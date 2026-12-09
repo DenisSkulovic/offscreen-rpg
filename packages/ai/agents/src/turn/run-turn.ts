@@ -10,7 +10,6 @@ import {
   CONTEXT_CAPS,
 } from '../context/message-window.js';
 import type {
-  CompletedTurn,
   ContextCaps,
   ContextRefusalCode,
 } from '../context/message-window.js';
@@ -41,9 +40,6 @@ export type AdmittedTurn = Readonly<{
   mission: string;
   userInput: string;
   overview?: readonly string[];
-  scopeRef: string;
-  historyOmitted?: boolean;
-  completedTurns?: readonly CompletedTurn[];
   limits: unknown;
 }>;
 
@@ -54,10 +50,7 @@ const submitInstruction = (name: string): string =>
 
 const SIZE_REFUSALS: ReadonlySet<ContextRefusalCode> = new Set([
   'text-too-large',
-  'history-too-large',
-  'turn-too-large',
   'projection-too-large',
-  'too-many-turns',
 ]);
 const OBSERVATION_LIMIT_CODES: ReadonlySet<string> = new Set([
   'generation-limit',
@@ -135,9 +128,6 @@ export async function runTurn(
       userInput: admitted.userInput,
       overview: admitted.overview ?? [],
       hostProcedures: definition.hostProcedures ?? [],
-      historyOmitted: admitted.historyOmitted ?? false,
-      scopeRef: admitted.scopeRef,
-      completedTurns: admitted.completedTurns ?? [],
       activeMessages: active,
       ...(caps === undefined ? {} : { caps }),
     });
@@ -473,7 +463,6 @@ function admit(
     'taskId',
     'runId',
     'turnId',
-    'scopeRef',
     'mission',
   ] as const) {
     if (typeof admitted[key] !== 'string' || admitted[key].length === 0) {

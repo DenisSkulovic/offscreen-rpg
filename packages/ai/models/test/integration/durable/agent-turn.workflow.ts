@@ -36,7 +36,6 @@ export interface AgentTurnInput {
   readonly turnId: string;
   readonly mission: string;
   readonly userInput: string;
-  readonly scopeRef: string;
   /** Turn deadline relative to Workflow time. */
   readonly deadlineMs: number;
   readonly limits?: Readonly<Record<string, number>>;
@@ -242,7 +241,6 @@ export async function executeAgentTurn(
       turnId: input.turnId,
       mission: input.mission,
       userInput: input.userInput,
-      scopeRef: input.scopeRef,
       limits: { ...fixtureTurnLimits(deadlineAt), ...input.limits },
     },
     ports,

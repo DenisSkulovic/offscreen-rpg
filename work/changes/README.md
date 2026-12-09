@@ -4,6 +4,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
+[AGT-A02-01](open/agents-a02-disposable-task-context/CHANGE.md): Agents A02 disposable task context; candidate built, independent built-result review pending; not joined.
+
 [Agent Observability E1 Boundary A](open/agent-observability/README.md): owner-ratified in chat, independently DEFENDED; proposed construction planning, readiness and commission pending. Boundary B separately planner-blocked.
 
 [DWB-E3-01](archive/2026-12/story-workbench/2026-12-09--dwb-e3-01-embedded-workbench/CHANGE.md): done and joined to `main` on 2026-12-09. The complete Workbench stays open under [W6-10](open/wave-vi-first-playable/w6-10-workbench/CHANGE.md).
