@@ -1,25 +1,35 @@
 # SPG-D01 | Story Play generation-step simplification
 
-**Standing:** compact design candidate, 2026-12-09, for focused re-defense after [committee pass 01](committee/pass-01.md).
+**Standing:** compact design candidate, 2026-12-09, for focused H06 confirmation after [committee pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md).
 
-- Pass 01 returned REVISE AND RE-DEFEND on `43fb5d2a0`. ChatGPT accepted SPG-H01–H05 and L01, and they are closed in place below (see [Closure map](#pass-01-closure-map)). The architectural direction was supported and is not reopened.
+- Pass 01 returned REVISE AND RE-DEFEND on `43fb5d2a0`. ChatGPT accepted SPG-H01–H05 and L01.
+- Pass 02 returned REVISE AND RE-DEFEND on `5d67d77bc`. It found H02–H05 and L01 closed, and H01 substantively addressed but blocked by the new SPG-H06, which ChatGPT accepted.
+- All findings are closed in place below (see [Closure map](#committee-closure-map)). The architectural direction is not reopened.
 - Not ratified or commissioned, and no source change is authorized.
 - No owner direction has been supplied. Pending:
   - owner ratification;
   - construction ownership of the TEMPORAL-OPS-01 overlap;
   - consent from the Usage owner to the narrow read interface in H01.
+  - Recorded pass 02 drift notes: the read must not depend on current payer allowance, a new policy revision or the allowance login's projections (ADM-02). Construction evidence is refreshed against the landed Usage correction stream.
 
-**Baseline:** verified `main` `cb095cf359141744449c1108365df05ad4f7f2e2`. Since the committee baseline `c359f5b92`:
+**Baseline:** verified `main` `d332844823a96e523e76d755a2adc92ea528e52a`. Drift since pass 01's baseline `c359f5b92`:
 
-- USG-SIMP-01 (`d444af6db`) and ADM-02 (`85c436a01`) changed Usage `dispatch.ts`, `operations.ts`, `db/queries.ts` and `composition/clearance.ts`. The new anchors are below:
-  - `consumePermit` `dispatch.ts:218`, `claimPermit` L328, `authorizeDispatchIn` L665;
-  - `reserveAttempt` `operations.ts:738`, `dispositionOf` L1174, `inspectIn` L1247;
-  - `readAttemptHolds` `db/queries.ts:707`, now an exact incident read, not capped;
-  - `publicationClearance` and `clearanceOf` `composition/clearance.ts:58,41`;
-  - `requireRun` `composition/run.ts:108`.
+- USG-SIMP-01 (`d444af6db`) and ADM-02 (`85c436a01`) changed Usage `dispatch.ts`, `operations.ts`, `db/queries.ts` and `composition/clearance.ts`.
+- USG-SIMP-02 (`e1753344e`) moved Story Play's direct `usage_operation` and `usage_lane` queries behind Usage composition reads (`readOperationIdentity`, `findUsageLane`). The new read and recovery use composition reads only, and no retired direct persistence read is revived.
 
-  These are the mechanisms the new read reuses. The state machine and the dispatch semantics are unchanged.
-- Story Play `src` changed only in `commands/quotes.ts`.
+Current anchors:
+
+- `consumePermit` `dispatch.ts:218`, `claimPermit` L328, `authorizeDispatchIn` L665;
+- `reserveAttempt` `operations.ts:737`, `dispositionOf` L1173, `inspectIn` L1246;
+- `findAttemptByKey` `db/queries.ts:148`, `readOperationIdentity` L206, and `readAttemptHolds` L763 (the exact incident read);
+- `publicationClearance` and `clearanceOf` `composition/clearance.ts:58,41`;
+- `requireRun` `composition/run.ts:108`;
+- `financeTransaction` `composition/finance.ts:115`, with the finance advisory lock and its 1 s `lock_timeout` (`db/queries.ts:33-42`).
+
+What did not move:
+
+- The state machine, the dispatch semantics and `settlement.ts`'s historical `Applied.held` are unchanged. The read uses current exact incident facts, not that flag.
+- In Story Play, only `writing/steps/reserve.ts` changed among the step files (its Usage read, through composition). `recover.ts`, `settle.ts`, `content/read.ts` and `content/write.ts` are unchanged.
 - Models did not change.
 
 **Contracts:**
@@ -246,20 +256,61 @@ Otherwise, the existing result is resolved through recovery and never replaced b
 - A durably recorded conflict blocks readback.
 - For pre-T1 wire instability and an ended T1 result, a newly recorded failure is distinguished from a row that already existed. A newly proposed wire failure is never reported as replacing an earlier durable result.
 
-**`recoverStep` (`recover.ts:42`) for accepted terminal rows**, staying read-only (no send, release, settlement or financial mutation):
+**`recoverStep` (`recover.ts:42-111`): two transactions (H06).** Recovery stays read-only: no send, release, settlement or financial mutation. Expensive body retrieval and codec work never run under the global finance lock.
 
-1. Take the Usage finance transaction lock before the shared content scope and Story Play row locks, in canonical lock order.
-2. Verify the exact Story Play executor, and the matching Usage operation, physical attempt and stored binding.
-3. Require that exact Usage attempt to be settled, with no unresolved incident or conflict, before returning its body. Missing, mismatched, uncertain, held or unavailable financial facts never authorize output.
-4. Check content liveness and erasure under the same custody boundary.
+*Transaction 1, candidate content retrieval.* This is the existing content-only transaction under the shared content scope; it takes no finance lock.
 
-The actual native Run is passed from the existing recovery Activity composition. The Workflow-facing recovery argument and result shapes stay.
+- Verify the executor and read the newest try.
+- The existing absent, unsent, unknown, erased and non-accepting terminal branches stay as they are; they need no financial delivery check.
+- For an accepted terminal candidate, capture:
+  - the exact story, attempt and executor;
+  - the step and physical try;
+  - the Usage operation and attempt;
+  - the stored binding;
+  - the accepted status and result digest.
+- Retrieve and digest-verify the body with the existing `readContentTexts` (`content/read.ts:71`), under the existing content custody.
+- The outcome is a private in-memory delivery candidate, not an authorized response.
+- The transaction ends and releases every lock before transaction 2 starts. Finance is never acquired while a content lock is held.
+
+*Transaction 2, authoritative delivery validation.* It runs only for an accepted candidate whose content was retrieved.
+
+- It is the existing Usage `financeTransaction`, locking finance first, then the shared content scope, then the applicable Story Play rows.
+- The shared content scope is taken without waiting (the native non-blocking form of the existing shared advisory lock, `content/locks.ts`). An exclusive erasure in progress therefore makes the read fail closed instead of holding the global finance lock while it waits. Existing bounded lock behavior is otherwise unchanged.
+- It re-reads metadata only:
+  1. the same story, attempt, executor and actual native Run;
+  2. the newest physical try is still the captured one;
+  3. its Usage operation, attempt, immutable binding, accepted status and result digest still match;
+  4. the attempt is not marked for erasure, and the exact content row still exists, is authoritative and is not erased;
+  5. `stepResultClearance` passes for that exact physical attempt under the active finance transaction.
+- The existing digest identity and no-resurrection semantics apply. The bytes were digest-verified in transaction 1, and physically re-encoding unchanged logical bytes needs no second decode.
+- This transaction is SQL metadata only. It does no payload selection, recursive chain retrieval, decompression, encoding, body digest calculation, codec admission or network work.
+
+*Delivery linearization.* Only an acknowledged, successful transaction 2 authorizes returning the candidate body. Any of these discards the candidate and returns the applicable existing non-accepting recovery outcome:
+
+- missing or changed facts;
+- a denied or unknown transaction outcome;
+- unresolved finance;
+- a lock refusal;
+- unavailable authority.
+
+The whole read is not retried indefinitely, and such a failure is never treated as proven unsent. Cancellation is checked again before delivery, and the Workflow cannot continue a cancelled turn. There is no persisted delivery receipt, lease, version counter, cache, generic transaction framework or alternate financial state machine.
+
+The actual native Run is passed from the existing recovery Activity composition. The Workflow-facing recovery argument and result union stay.
+
+**Direct settlement path.** The direct-B digest and liveness requirements above stay; digest equality alone does not show that an already-terminal body is live.
+
+Inherited edge: `referenceContent` (`content/write.ts:263`) can call `reencodeIfOptionalBase` (L235, L280). That decodes and encodes when promoting a delta whose base is optional content, and on the generation-result path it would run inside B.
+
+Proof obligation for the SQL-only finance boundary: construction reuses result preparation outside finance (`storeResult`, `settle.ts:39-54`). Any physical normalization the promotion needs happens before financial settlement. This is not a general content-store redesign, and no logical bytes change.
 
 **Usage read (coordinated interface change).** A narrow, transaction-scoped composition read, provisionally `stepResultClearance`, implements this exact-attempt predicate. It reuses Usage's existing mechanisms:
 
 - Run validation (`requireRun`);
 - attempt correlation (`findAttemptByKey`, `db/queries.ts:147`);
-- state, and the exact unresolved-incident read (`readAttemptHolds`), as `inspectIn` and `dispositionOf` already do.
+- state, and the exact unresolved-incident read (`readAttemptHolds`), as `inspectIn` and `dispositionOf` already do;
+- Usage composition reads only, not Story Play queries of Usage tables (USG-SIMP-02).
+
+It is SQL-only and bounded. It must not depend on current payer allowance or policy revisions.
 
 No financial policy is copied into Story Play. `publicationClearance` is not this predicate, because it requires the whole operation to be closed. It is not changed, and neither is the state machine. No persisted delivery receipt and no second financial state machine.
 
@@ -299,7 +350,8 @@ A small `StepFacts` snapshot is kept for diagnostics only. It is filled from ack
 | --- | --- |
 | Story Play `writing/steps/generate-step.ts` | The procedural orchestrator. It owns the deadline anchor, cutoff and margin, the stop decision, preflight of the admitted context, the I7 branches, H05 precedence and H01 delivery. It also translates registrations into Usage observations. |
 | Story Play `reserve.ts`, `settle.ts` | Unchanged transactions. `StoredStep` and `SettledStep` also return the persisted digest, status and reason (H01). |
-| Story Play `recover.ts` | Read-only recovery strengthened per H01: finance lock first, exact executor, Run and attempt, `stepResultClearance`, liveness. |
+| Story Play `recover.ts` | Read-only recovery in two transactions (H06). Transaction 1 retrieves and digest-verifies the candidate under the content scope only. Transaction 2 is a metadata-only, finance-first validation with a non-waiting shared content scope and `stepResultClearance`; it is the delivery point. |
+| Story Play `content/write.ts` | Unchanged API. On the generation-result path, any `reencodeIfOptionalBase` normalization happens before B, not under finance (H06 obligation). |
 | Story Play `authorize.ts`, `release.ts`, `capture.ts` | Unchanged. `authorize.ts`'s refusal stays the only release on the refused-T2 path. |
 | Story Play `binding.ts` | Keeps the binding built at T1, the stored-binding check, the evidence sources, receipt registration and `runtimeObservationAuthentic`. Supplier qualification moves out. |
 | Story Play `step-facts.ts`, `activities/trace.ts` | Diagnostic snapshot only. |
@@ -353,6 +405,17 @@ Existing witnesses are reused where they cover a property. Lane-only port assert
   - B refused;
   - erasure before promotion and before recovery;
   - a pre-T1 failure that meets an existing row.
+- **H06**, with deterministic barriers, not sleeps:
+  - a paused result decode while an unrelated financial transaction completes;
+  - a successful decode that validates against the same committed digest;
+  - a financial incident committed between transactions 1 and 2: no body;
+  - an erasure, or the attempt marked for erasure, between them: no body;
+  - a changed or mismatched try, digest, Run or binding: no body;
+  - the exclusive content scope held at transaction 2: fail closed, never waiting on the codec under finance;
+  - a finance transaction refused or with an unknown acknowledgement: no output and no retry authority;
+  - cancellation before delivery: no continuation.
+
+  The H01 and H05 witnesses for direct B, lost acknowledgement, incompatible settlement and erasure are kept.
 - **H02:** delayed serialization crossing the cutoff while the timer callback is delayed; cancellation at the send boundary. In both, no physical POST and no re-minted permit, with the one-send and durable disposition checks kept.
 - **H03:**
   - header and metadata agree;
@@ -384,6 +447,7 @@ Existing witnesses are reused where they cover a property. Lane-only port assert
    - Models: package build and typecheck, unit, `typecheck:agent-turn`, `test:agent-turn`, `typecheck:agent-durable`, `test:agent-durable` (Temporal CLI), and the native proposal and adapter proof;
    - Story Play: unit, real-Usage custody, `live-finality`, and durable recovery (Temporal CLI);
    - Usage: unit and native, for the new read;
+   - the H06 source-level transaction trace: no codec, payload or encoding work inside any finance transaction on the generation path;
    - the target's structure gate;
    - persisted formats, digests, workflow identity and public APIs shown unchanged.
 
@@ -402,7 +466,7 @@ Existing witnesses are reused where they cover a property. Lane-only port assert
   - the agent-foundation specimens;
   - the database owner, for the CONVERGENCE §2.2 operating preconditions.
 
-## Pass 01 closure map
+## Committee closure map
 
 | Finding | Closed in |
 | --- | --- |
@@ -411,4 +475,5 @@ Existing witnesses are reused where they cover a property. Lane-only port assert
 | SPG-H03 Identity lifecycle | [I3–I4 / H03](#i3i4--h03-identity-lifecycle): synchronous accumulator, bounded deduplication, sealing, late-identity rules; H03 witnesses |
 | SPG-H04 Registration and qualification | [I3 / H04](#i3--h04-registration-and-qualification): six-step order, separate snapshots, acceptance separate from settlement; H04 witnesses |
 | SPG-H05 Verdict, preflight, precedence | [I1 / H05](#i1--h05-typed-verdict-preflight-and-output-precedence): refined `LaneVerdict`, preflight split, precedence A–H; I7 table |
+| SPG-H06 Finance lock separated from content decoding (pass 02) | [H01](#h01-authoritative-result-delivery-and-recovery) recovery in two transactions: content retrieval outside finance; metadata-only, finance-first validation as the delivery point; non-waiting content scope; the `reencodeIfOptionalBase` obligation. Also the file map, the H06 witnesses and the transaction trace |
 | SPG-L01 `LaneVerdict` and stale references | I1 now reuses `execute-generation.ts:385-396`; realization references listed under the file map |
