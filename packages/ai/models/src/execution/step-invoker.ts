@@ -345,7 +345,14 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
           errors.push(error);
         }
         if (capture.bytes === undefined) {
-          throw errors[0] ?? new Error('wire not captured');
+          const originalError = errors[0];
+          if (originalError instanceof Error) {
+            throw originalError;
+          }
+          if (originalError === null || originalError === undefined) {
+            throw new Error('wire not captured');
+          }
+          throw new Error('wire not captured', { cause: originalError });
         }
         const bytes = capture.bytes;
         return {
