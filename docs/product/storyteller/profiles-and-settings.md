@@ -8,7 +8,7 @@ Shared application behavior is creatively neutral. Radically different profiles 
 
 Profiles express fictional tone and initiative. They are separate from **model route, effort, entitlement, and spend** ([Storyteller constitution](../storyteller/behavior-and-quality.md)). Landed SA packets are archived Changes (end-state companion note, 2026-11-14), not a second contract. Gameplay quality remains unproved in [STATUS](../../../STATUS.md).
 
-**Owns:** creative controls a player may set, their meanings, and the consent semantics of changing or locking them.
+**Owns:** creative controls a player may set, their meanings, and the consent semantics of changing or locking them; the player-facing lifecycle of [reusable profiles](#reusable-profiles): creating, editing, history, sharing, copying, availability and selection.
 
 **Companions:** [behavior and quality](behavior-and-quality.md), [Library and workbench](library-and-workbench.md), [usage policy](../../technical/platform/spending-and-entitlements.md).
 
@@ -17,6 +17,35 @@ The sections through [Free and locked campaigns](#free-and-locked-campaigns) are
 **Illustrative positive.** A quieter profile is saved while accepted travel continues under captured commitments.
 
 **Negative (refusal).** New tone rerolls old checks, widens the invention ceiling, or removes accessibility controls.
+
+## Reusable profiles
+
+A profile is a reusable creative resource that exists independently of any story; it needs no story, running agent or document collection. A profile has a name, a description, Markdown creative instructions, optional presentation metadata, selected writing skills, optional typed [creative profile defaults](#settings-with-distinct-meanings) and an optional portrait (intended, not yet built). **Built-in** profiles are published by the platform and are read-only to players. **Custom** profiles belong to their owners.
+
+| Journey | Expected result |
+| --- | --- |
+| Browse | Built-ins, my profiles, profiles shared with me and public profiles. Private profiles, and counts of them, are never revealed to someone who cannot read them. |
+| Create | A new private profile. Its creator is the first owner and the content is its first revision. |
+| Edit | A save is made against the revision the editor is looking at. If someone else saved in between, the save is refused and the editor reloads and retries; there is no last-writer-wins. Every accepted save is a new revision; saving unchanged content creates none. |
+| History and restore | Named collaborators can read every retained revision. Restoring an old revision appends it as a new revision; history is never rewritten. |
+| Collaborate | Owners name other accounts as owner, editor or reader, change their roles or remove them. There may be several equal owners, but the last owner cannot leave or be demoted. Role changes are not revisions. |
+| Make public | An owner turns on live read-only public access while looking at the current revision. If an unseen newer revision was saved meanwhile, the change is refused, so a concurrent edit is never published by accident. Public readers see only the current revision, never history, and can never edit. Later saves become visible immediately. Turning public access off stops new public reads and copies and changes no revision. |
+| Copy | Anyone who can read an active profile can copy a revision they can see (a public-only reader: the current revision) into a new private profile they own. The copy has no link to its original: later edits, unsharing, archive or removal of the original never affect it. Retrying the same copy request returns the same copy, even if the original became unavailable meanwhile. |
+| Select for a story | A player directly selects an active built-in, or an active custom profile they own or co-own. To use anyone else's profile, they copy it first. The story pins the exact revision. |
+| Archive | An owner (a maintainer, for a built-in) archives a profile reversibly. An archived profile leaves lists, public reads, copying, editing and new selection. Owners can still find and restore it, with its revisions, collaborators and public setting intact. |
+| Built-in update | Maintainers publish a reviewed release. It becomes a new revision of the same built-in, not a copy per story. |
+
+**Sharing discloses history.** Naming any collaborator gives that account every retained revision; naming an owner also gives full administration. The interface says so before sharing. To share only the current content, copy the profile and share the copy. Removing a collaborator ends their current access; it does not recall copies they made or a story's pinned revision.
+
+**Stories keep what they selected.** A selection pins one exact revision. Later edits, archive, visibility or collaborator changes never alter it, and the story keeps playing on it: it may make new decisions and retry the same choice, not merely finish work already running. Adopting a newer revision or another profile is an explicit new selection, checked against current eligibility. There is no silent substitution or automatic update. Access to the story itself is governed by the story, not by the profile.
+
+**Default.** A new story without an explicit choice uses the current revision of the built-in `novelist`. If that is unavailable, the default is unavailable; no other profile is substituted.
+
+**No authority.** Profile text, presentation, creative defaults and writing skills shape creative direction only. They never grant game authority, permissions, model access, tools or spending. Writing skills are versioned craft guidance with no executable content. [Precedence](#tags-and-custom-content) keeps application invariants and campaign permissions above profile defaults.
+
+**Not part of this product:** ratings or a marketplace, notifications, realtime co-editing and remote image links.
+
+> **Needs clarification.** Account closure, abuse reports and takedown, legal erasure and retention of profiles, copies, collaborators and portraits have no selected owner yet. Profiles are kept until that is decided; do not assume deletion or erasure behavior.
 
 ## Settings with distinct meanings
 
@@ -126,5 +155,6 @@ Product-facing gaps as of this writing:
 - The editor does not yet expose **narrative initiative**, a campaign **narrative-direction** revision, or **canon-invention** permissions per domain.
 - Existing emphasis, encounter-frequency, and guidance fields are **not** silently reinterpreted as those authorities.
 - The **resource-policy** editor is not implemented.
+- **Reusable profiles** (2026-12-09): built-in publication, the selectable list, the default and exact story pins are built. Custom profile creation, editing, history, collaborators, copying and archive exist only as server operations: no player route or screen reaches them. Making a profile public, finding an archived profile, paging through long history and portraits are not built. See the [Storyteller package](../../../packages/domain/storyteller/README.md#known-gaps).
 
 Current tasks therefore receive canonical material without a captured per-domain answer for how freely gaps may be filled. That missing capture is a known blocker before meaningful long-run evaluation in a private or sparsely documented world.
