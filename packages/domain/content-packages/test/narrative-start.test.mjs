@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TextEncoder } from 'node:util';
-import { validateNarrativeStart } from '../dist/index.js';
+import { experienceDescriptorSchema } from '../dist/narrative-start/schema.js';
+import { validateNarrativeStart as validate } from '../dist/narrative-start/validate.js';
+
+const validateNarrativeStart = (input, bodies) =>
+  validate(experienceDescriptorSchema.parse(input), bodies);
 
 const enc = (text) => new TextEncoder().encode(text);
 
@@ -146,5 +150,70 @@ test('narrative-start refuses unsupported or unsafe packages', () => {
       documents: [{ path: 'documents/../START.md', title: 'Escape' }],
     }),
     files({ 'documents/../START.md': enc('# Escape\n') }),
+  );
+});
+
+test('narrative-start applies the Stories invention, lock and direction rules', () => {
+  const accepted = (d, f = files()) =>
+    assert.doesNotThrow(() => validateNarrativeStart(d, f));
+  const refused = (d, f = files()) =>
+    assert.throws(() => validateNarrativeStart(d, f));
+  const levels = (level) => ({
+    characters: level,
+    places: level,
+    groups: level,
+    worldElements: level,
+    history: level,
+  });
+
+  refused(descriptor({ inventionPreset: 'freeform' }));
+  accepted(
+    descriptor({
+      inventionPreset: 'canon-bound',
+      recommendedInvention: levels('reference-only'),
+    }),
+  );
+  refused(descriptor({ inventionPreset: 'canon-bound' }));
+  accepted(
+    descriptor({
+      inventionPreset: 'open-world',
+      recommendedInvention: descriptor().inventionMaximum,
+    }),
+  );
+  refused(
+    descriptor({
+      inventionPreset: 'open-world',
+      recommendedInvention: levels('reference-only'),
+    }),
+  );
+
+  accepted(descriptor({ locks: ['invention.places', 'invention.history'] }));
+  refused(descriptor({ locks: ['invention.places', 'invention.places'] }));
+  refused(descriptor({ locks: ['invention.weather'] }));
+
+  accepted(descriptor(), files({ 'START.md': enc('a'.repeat(24000)) }));
+  refused(descriptor(), files({ 'START.md': enc('a'.repeat(24001)) }));
+});
+
+test('narrative-start metadata refuses NUL, lone surrogates and bad versions', () => {
+  const refused = (d) =>
+    assert.throws(() => validateNarrativeStart(d, files()));
+  const intention = (fields) => ({
+    opening: {
+      file: 'opening.md',
+      offeredIntentions: [{ label: 'Look', text: 'Look around.', ...fields }],
+    },
+  });
+  refused(descriptor({ title: 'a\u0000b' }));
+  refused(descriptor({ summary: 'a\uDC00b' }));
+  refused(
+    descriptor({ documents: [{ path: 'documents/a.md', title: 'a\u0000' }] }),
+  );
+  refused(descriptor(intention({ label: '\uD800' })));
+  refused(descriptor(intention({ text: 'x\u0000' })));
+  refused(descriptor({ version: 0 }));
+  refused(descriptor({ version: 2_147_483_648 }));
+  assert.doesNotThrow(() =>
+    validateNarrativeStart(descriptor({ version: 2_147_483_647 }), files()),
   );
 });

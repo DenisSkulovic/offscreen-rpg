@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -14,7 +14,7 @@ async function withTempDir(run) {
   }
 }
 
-test('readSourceFile reads nested regular files with exact bytes', async (t) => {
+test('readSourceFile reads nested regular files with exact bytes', async () => {
   await withTempDir(async (root) => {
     const source = join(root, 'source');
     await mkdir(join(source, 'notes'), { recursive: true });
@@ -72,6 +72,44 @@ test('readSourceFile rejects traversal, symlinks, directories and byte limits', 
     await assert.rejects(
       readSourceFile(source, 'exact.bin', 31),
       /exceeds byte limit/,
+    );
+  });
+});
+
+test('readSourceFile allocates for the file, not for the limit', async () => {
+  await withTempDir(async (root) => {
+    await writeFile(join(root, 'small.md'), 'ten bytes!');
+    const bytes = await readSourceFile(root, 'small.md', 256 * 1024);
+    assert.equal(bytes.toString('utf8'), 'ten bytes!');
+    assert.equal(bytes.buffer.byteLength, 11);
+  });
+});
+
+test('readSourceFile refuses a file whose size differs from its opened size', async (t) => {
+  await withTempDir(async (root) => {
+    const path = join(root, 'body.md');
+    await writeFile(path, 'stable body');
+    const handle = await open(path);
+    const fileHandle = Object.getPrototypeOf(handle);
+    await handle.close();
+    const realStat = fileHandle.stat;
+    // The opened size the reader sees is one byte off from what it then reads:
+    // a smaller one is a file that grew after opening, a larger one a file that shrank.
+    for (const offset of [-1, 1]) {
+      const mocked = t.mock.method(fileHandle, 'stat', async function () {
+        const stats = await realStat.call(this);
+        stats.size += offset;
+        return stats;
+      });
+      await assert.rejects(
+        readSourceFile(root, 'body.md', 1024),
+        /changed size while reading/,
+      );
+      mocked.mock.restore();
+    }
+    assert.equal(
+      (await readSourceFile(root, 'body.md', 1024)).toString('utf8'),
+      'stable body',
     );
   });
 });
