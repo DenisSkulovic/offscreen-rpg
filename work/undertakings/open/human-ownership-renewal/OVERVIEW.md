@@ -14,13 +14,13 @@ The owner wants to read, understand and maintain the platform personally. Dense 
 
 Updated judgment of engineering effort and integration risk, not measured code coverage or a schedule. Uncertainty remains approximately ±20 percentage points before full inventory and final pipeline proof. Prototype reduces tooling uncertainty; none of the new migration or module sweep is demonstrated.
 
-| Track | Complete | Remaining | Why / progress |
-| --- | ---: | ---: | --- |
-| Standards and automated tooling | ~40% | ~60% | `■■■■■■■■□□□□□□□□□□□□` Three source specimens and negative padding prototype reported PASS; proposed D01 candidate, final plugin and full pipeline unproved |
-| Legacy source retirement | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Initial candidate evidence only; full inventory and safe cutover unproved |
-| Mechanical migration | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Prototype only; final eligible inventory and branch convergence not verified |
-| Module renewal and human navigation | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Existing craft policy is useful but no new sweep or module acceptance |
-| **Overall** | **~10%** | **~90%** | `■■□□□□□□□□□□□□□□□□□□` Expanded scope, weights 35/20/15/30 (retirement/tooling/migration/renewal); weighted 8%, rounded to 10% |
+| Track                               | Complete | Remaining | Why / progress                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------- | -------: | --------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Standards and automated tooling     |     ~40% |      ~60% | `■■■■■■■■□□□□□□□□□□□□` Three source specimens and negative padding prototype reported PASS; proposed D01 candidate, final plugin and full pipeline unproved. Harness and structural-gate renewal: [AEH-D02](../../../designs/open/agent-engineering-harness/README.md), owner-ratified 2026-12-09, construction commissioned |
+| Legacy source retirement            |       0% |      100% | `□□□□□□□□□□□□□□□□□□□□` Initial candidate evidence only; full inventory and safe cutover unproved                                                                                                                                                                                                                             |
+| Mechanical migration                |       0% |      100% | `□□□□□□□□□□□□□□□□□□□□` Prototype only; final eligible inventory and branch convergence not verified                                                                                                                                                                                                                          |
+| Module renewal and human navigation |       0% |      100% | `□□□□□□□□□□□□□□□□□□□□` Existing craft policy is useful but no new sweep or module acceptance                                                                                                                                                                                                                                 |
+| **Overall**                         | **~10%** |  **~90%** | `■■□□□□□□□□□□□□□□□□□□` Expanded scope, weights 35/20/15/30 (retirement/tooling/migration/renewal); weighted 8%, rounded to 10%                                                                                                                                                                                               |
 
 ## API discoverability
 
@@ -28,14 +28,14 @@ Added to the programme by the owner: a source-grounded route inventory during D0
 
 ## At a glance
 
-| Outcome | Standing |
-| --- | --- |
-| Existing quality baseline | Source-inspected; formatting and structural reporting already exist |
-| Human-readable standard | D01 E1 proposed decision recorded; exact settings not ratified |
-| Automatic reformat | Held until ratification, final pipeline proof and overlapping branches settle |
-| Cursor module batches | Held until formatting migration lands on main |
-| API surface inventory and explorer | Planned; inventory during D02, tooling held until retirement and commission |
-| Human ownership | Not demonstrated |
+| Outcome                            | Standing                                                                      |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| Existing quality baseline          | Source-inspected; formatting and structural reporting already exist           |
+| Human-readable standard            | D01 E1 proposed decision recorded; exact settings not ratified                |
+| Automatic reformat                 | Held until ratification, final pipeline proof and overlapping branches settle |
+| Cursor module batches              | Held until formatting migration lands on main                                 |
+| API surface inventory and explorer | Planned; inventory during D02, tooling held until retirement and commission   |
+| Human ownership                    | Not demonstrated                                                              |
 
 ```mermaid
 flowchart LR
