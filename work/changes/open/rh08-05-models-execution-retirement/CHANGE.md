@@ -92,3 +92,21 @@ Models source has no other writer. Overlap to refresh before the join: `change/s
 2. **Owner decision:** production stall bounds for `firstChunkMs` and `chunkMs`, or none.
 3. **Owner decision:** keep or retire the untested lane checks `physical-cap`, `quantity-cap`, `policy-invalid` (redundant with custody).
 4. **Acceptance boundary:** focused independent review of this branch, owner join direction, then archive this packet at the join. Native Temporal, SQL and paid proofs stay NOT RUN and HELD.
+
+## Built-result evidence for independent review
+
+**Candidate source:** `56a6cf6011b49e8d3ff93be724d4d322377c4ccd`. The commit that follows it changes only this section. No construction followed the candidate.
+
+**Cleanup cancellation correction: what is and is not proven.**
+
+| Claim                                                                                                                                            | Proof                                                                                                                                                                                        | Limit                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Step cleanup waits for the model source's cancel acknowledgement (`confirmed` after a 150 ms acknowledgement, `unconfirmed` at the 500 ms bound) | `step-invoker.test.ts` "a delayed source cancel acknowledgement…", on a hand-written V4 model stream whose `cancel()` returns a timed promise; fails without the `effectIdPeek` change       | Source-level cancellation only                                                                                                                                                                 |
+| Abort with a pending read reaches the body returned by the scripted transport                                                                    | "abort while a read is pending reaches the underlying HTTP body…", polling up to 1 s for the body's `cancel()`                                                                               | The body is a `ReadableStream` served by the scripted transport. No real socket, no `fetch`/undici body and no live transport were exercised. Delivery is asynchronous, after the step returns |
+| Cleanup waits for the HTTP body's own acknowledgement                                                                                            | **Not proven and not true:** `transport.ts` still pipes the response body through a `TransformStream`, so cancelling the bounded stream does not wait for the underlying body to acknowledge | An unconfirmed HTTP-body cancel is not reported as `unconfirmed`. Not changed, because this slice was told not to expand                                                                       |
+
+The financial effect of an unconfirmed cancel on the final charge was not verified.
+
+**Pre-existing failures:** `typecheck:agent-turn` (`fixtures.ts`, `LaneNativeRequest` to `StepRequest`, missing `maxOutputTokens`) and `typecheck:agent-durable` (`agent-turn.workflow.ts` and the same family). The unmodified Models tree of the primary checkout fails `typecheck:agent-turn` the same way; `typecheck:agent-durable` was not rerun there. The tests themselves run and pass.
+
+**NOT RUN:** `test:agent-durable` (Temporal CLI), Story Play SQL and Temporal integration (`step-custody`, `recovery`, live-finality, execution-activities), `lint:deps`, `knip`, repository code-quality gate, full-repository qualification, any paid or live provider call.
