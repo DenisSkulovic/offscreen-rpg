@@ -1,7 +1,10 @@
 # @offscreen/stories
 
-Stories domain package (WVW-04): story root, members, immutable configuration
-revisions with frozen collection references, and idempotency receipts.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** This README is the source
+map, realization and known gaps; it is not a second requirement owner.
+
+Stories domain package: story root, members, immutable configuration revisions
+with frozen collection references, and idempotency receipts.
 
 - `./db` exports the Drizzle tables (`src/db/tables.ts`). Cross-package foreign
   keys use only the public `./db` exports of `@offscreen/document-collections`
@@ -27,3 +30,20 @@ revisions with frozen collection references, and idempotency receipts.
 | Configuration capture for Play admission | [`configuration/capture.ts`](src/configuration/capture.ts) |
 | List a member's stories | [`stories/list.ts`](src/stories/list.ts) |
 | Tables and public exports | [`db/tables.ts`](src/db/tables.ts), [`index.ts`](src/index.ts), [`schemas.ts`](src/schemas.ts) |
+
+## Known gaps
+
+- **Unexposed operations.** `saveConfiguration`, `setCapabilities` and
+  `removeMember` have no production caller or route; only tests (here and in
+  Story Play) call them.
+- **Erasure does not reach Stories.** `story_configuration.direction` and
+  `story_receipt.intent` keep the premise, title and creative guidance verbatim,
+  and the runtime role has no UPDATE or DELETE on either table
+  ([requirements](REQUIREMENTS.md#invariants)).
+- **Lifecycle.** Every story is `active`; nothing sets `archived` or `finished`.
+- **Participation read outside Stories.** Story Play's home read
+  (`reads/home.ts`) joins `story_member` and filters `can_read` itself instead of
+  calling a Stories check.
+- **List index.** `story_member_user_id_story_id_idx` does not match the list order
+  `(created_at, story_id)` within a user, so each page sorts all of the actor's
+  memberships. No workload bound exists yet.
