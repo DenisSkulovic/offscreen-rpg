@@ -3,7 +3,7 @@
 **State:** Done at source scope (2026-12-09). [Built-result review 01](review-pass-01.md) of `edf5c72b8`: ACCEPT, no Critical or High; M01 and L01 carried to the catalogue renewal, L02 noted.
 **Kind:** implementation, compact direct route.
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-SIMP-01 and complete local profile lifecycle", part B). Requirements: [Storyteller package README](../../../../../../packages/domain/storyteller/README.md#requirements) (Public visibility, History, Idempotent mutations, Copy replay).
-**Integration:** `main`, standalone squash, from `d873ce268`, refreshed with `373a7b5cf` before join. **Landed SHA:** recorded in a follow-up commit. Branch `change/sto-life-01-profile-lifecycle`, worktree `../offscreen-rpg-sto-life-01`.
+**Integration:** `main`, standalone squash, from `d873ce268`, refreshed with `373a7b5cf` before join. **Landed SHA:** `45ce5672a2e6068f85d1028c95e3fba59e731ba3`. Branch `change/sto-life-01-profile-lifecycle`, worktree `../offscreen-rpg-sto-life-01`.
 
 ## Outcome
 
