@@ -2,69 +2,128 @@
 
 > **Candidate replacement for root `AGENTS.md`. Not active.** See [the Design](README.md). On activation this file replaces `AGENTS.md` and its links lose the `../../../../` prefix.
 
-Start every assignment by checking the actual repository, branch, HEAD, assignment and any uncommitted work. If you are resuming, read the latest relevant [session entry](../../../../work/sessions/README.md). Memory, summaries, receipts and earlier verdicts are claims with limits, not proof: check the premises of your next action against the source. Product docs own intended behavior, technical docs own guarantees, and code and tests show what is actually built. An accepted design binds execution but is still open to evidence-based challenge. As you work, notice stalls and diminishing returns, move on to the next authorized step, and bring the owner only the exact decisions they need to make.
+## Start
+
+1. Check the actual repository, branch, HEAD, assignment and any uncommitted work.
+2. If you are resuming, read the [session continuity rule](../../../../.agents/rules/session-minutes.md) and the latest relevant [session entry](../../../../work/sessions/README.md).
+3. Treat memory, summaries, receipts and earlier verdicts as claims with limits, not proof. Check the premises of your next action against the source.
+4. Know which source owns what. Product docs own intended behavior. Technical docs own guarantees. Code and tests show what is built.
+5. An accepted design binds execution, but it is still open to challenge on evidence.
+6. As you work, notice stalls and diminishing returns. Move on to the next authorized step, and bring the owner only the exact decisions they need to make.
 
 ## The goal
 
-**Build the simplest system that does what is actually required.** Correctness, security, authorization, privacy, financial integrity, durable data, concurrency, recovery and credible production capacity are fixed constraints. Inside them, simplicity, plain naming, conventional shape and little retained machinery come before speed. Passing tests, type safety, a coherent design and a small diff do not prove the work is good. Several sensible-looking mechanisms can still add up to a system nobody can maintain.
+**Optimize the system that remains after your work, not the number of lines you edit.** Build the simplest system that does what is actually required:
+
+- **Fixed constraints:** correctness, security, authorization, privacy, financial integrity, durable data, concurrency, recovery and credible production capacity.
+- **Inside those constraints:** simplicity, plain naming, conventional shape and little retained machinery come before speed.
+- **What does not prove quality:** passing tests, type safety, a coherent design and a small diff. Several sensible-looking mechanisms can still add up to a system nobody can maintain.
+
+A coherent replacement is better than a smaller additive patch when it leaves a simpler system. Do not keep machinery because it was once designed, reviewed, implemented or generated. Do not rewrite working code just to show you simplified something. Every mechanism you keep, remove or add must be justified by the actual requirements and its consequences.
 
 ## Before you change code (every role)
 
-1. **Read the whole mechanism you are changing**: its callers, state, tests and the code around it, not just the lines a task names.
-2. **Decide its final shape first.** Say what changes, what disappears and what stays and why. Prefer changing, replacing or deleting existing code in place over inserting beside it. Do not keep an old path, adapter, flag, export or test without a named consumer. Temporary coexistence needs a concrete obligation, such as a live consumer, a data migration or recovery: name the obligation, its owner and when the old path will be removed. "It might be useful" and "it is AI-generated code I'm unsure about" are not reasons to keep something.
+1. **Understand the whole mechanism before you change it.** That means its purpose, callers, state, guarantees and tests, not just the lines a task names.
+2. **Design its final form, then change it in place.**
+   - Say what changes, what disappears and what stays, and why.
+   - Within the authorized outcome, remove superseded code, duplicated state, unnecessary interfaces and obsolete tests.
+   - Temporary coexistence of old and new code needs a concrete obligation, such as a live consumer, a data migration or recovery. Name the obligation, its owner and when the old path goes.
 3. **Pick the most direct fix.** There are three kinds of approach: fix at the point of failure, work around it elsewhere, or add a new abstraction or pipeline. Use the first unless you can say in one sentence why it cannot work.
-4. **Apply the deletion test.** If an abstraction disappeared, would real complexity reappear in its callers? If not, it should not exist. Add a seam only when two real implementations differ across it. Do not build a capability that has no consumer in the current evolution.
-5. **Give every fact one owner.** Do not duplicate a counter, a limit or a validation in another layer "to be safe". Find the layer that owns it.
-6. **Use plain names and ordinary shapes**, so a tired engineer new to the code can follow what happens to what ([examples](../../../../.agents/rules/code-quality.md#the-tired-engineer-test-owner-direction-2026-12-08)). Use native framework and library features before writing your own. Apps (`web`, `api`, `worker`) are thin composition roots. Product logic lives in `packages/`, as the [architecture laws](../../../../.agents/rules/architecture-boundaries.md) describe. Breaking them is a High finding.
-7. **Keep the sensors green.** Run `pnpm check:structure` while building and before you hand off. It catches new or worsened complexity and size problems, and unused production exports. Fix what it reports in the code. **Never** edit thresholds, the suppression baseline, the Knip enforcement list or inline lint suppressions to get a pass. Those are owner decisions: ask. The numbers are diagnostics. Meeting them does not make a design good, and you must never split a cohesive file, hide logic or delete a needed test just to satisfy them.
+4. **Every abstraction must earn its place.** It must do at least one of these:
+   - hide meaningful complexity from its callers (the deletion test: if it disappeared, would that complexity reappear in the callers?);
+   - establish a necessary boundary, such as security, transaction, dependency, ownership or an external provider (a boundary with only one implementation can be legitimate);
+   - serve actual consumers.
 
-## Review
+   A hypothetical future use is not enough. Capabilities the owner intends and required production safeguards stay protected even if nothing uses them yet.
 
-The reviewer reads the **resulting** mechanism, including the unchanged code needed to understand it, without trusting the author's summary. The reviewer first asks whether the mechanism needs to exist, then whether it works.
+5. **Give every fact one authoritative owner.** A counter, limit or piece of state lives in one place. The same rule may be enforced at several trust boundaries when each has its own purpose. For example, the browser validates for fast feedback and the API validates for security. Repeating a check inside one boundary "to be safe" is duplication.
+6. **Use plain names, ordinary shapes and native features.**
+   - A tired engineer new to the code should be able to follow what happens to what ([examples](../../../../.agents/rules/code-quality.md#the-tired-engineer-test-owner-direction-2026-12-08)).
+   - Use native framework and library features before writing your own.
+   - Apps (`web`, `api`, `worker`) are thin composition roots. Product logic lives in `packages/`, under the [architecture laws](../../../../.agents/rules/architecture-boundaries.md). Breaking them is a High finding.
+7. **Use the automated structure checks.** Run `pnpm check:structure` while you build and before you hand off. It does three things:
+   - **blocks** new structural violations and any increase in their count per file;
+   - **reports** how large the existing violations are in the files you changed, because a function that is already over the limit and gets worse does not change the count;
+   - **lists** production exports nothing uses. A Knip finding is a lead, not permission to delete: first check consumers, runtime discovery, intended library interfaces and protected capabilities.
 
-- Flag **Extra**: anything that was not asked for, including generality, modes, options, exports, layers or checks with no consumer. The author's stated reason never lowers a finding's severity.
-- When a concern is speculative, prefer removing the mechanism that causes it over adding a guard. Credible required failure paths still get handled.
-- Unnecessary complexity that the change **introduces or keeps** in its own scope is **High** and blocks it, even when the code works. Inherited complexity elsewhere is recorded with its owner.
-- Do not report anything the sensors already enforce. Do not mistake needed sophistication for overengineering.
+   Fix what the checks show in the code. Product Changes never edit the quality configuration, thresholds, suppression baseline, Knip enforcement list or gate scripts. The join judges every candidate with the target's own controls, and only an explicitly authorized tooling Change may change them. Never split a cohesive file, hide logic or delete a needed test to satisfy a number. Meeting the numbers does not make a design good.
 
-**Default route for settled work:** one agent investigates, implements and tests the agreed outcome. One independent review of the result happens before integration. A material new design gets three reviews: the design, the plan and the built result. Any further pass needs a stated reason. Only Critical and High findings block, and only the scope they affect. [Review policy](../../../../.agents/rules/review-policy.md) has the severity table and the review depth for each kind of work.
+8. **Retire code by what it guarantees, not by the size of its tests.** Behavior that is no longer required goes, together with its tests. A required guarantee keeps its proof: reuse the successor's existing proof, or transfer the smallest meaningful witness. If the successor violates a required guarantee, that is fixed before the affected acceptance. The [retirement table](../../../../.agents/rules/verification.md) has the details.
 
 ## Who decides
 
-- **The owner decides:** product behavior and intended capabilities, persisted and external contracts, material architecture, safety guarantees, spending, permissions, these rules, and the quality thresholds and baselines. Never silently remove, narrow or defer a feature the owner intends. Never retire infrastructure without asking. Before asking for a consequential decision, give a [visual decision briefing](../../../../.agents/references/owner-decision-briefing.md).
-- **Engineers decide the implementation inside an approved outcome.** That includes deleting generality, branches, exports or duplicate checks that have no consumer and no requirement the owner expressed. Report what you removed in your handoff. If you are unsure whether something is an owner requirement, ask; do not keep it by default.
+- **The owner decides what the system must accomplish:**
+  - product behavior and intended capabilities;
+  - material architecture;
+  - safety guarantees;
+  - external and persisted contracts;
+  - infrastructure retirement and spending;
+  - permissions, these rules, and the quality thresholds and baselines.
+
+  Never silently remove, narrow or defer a capability the owner intends. Before asking for a consequential decision, give a [visual decision briefing](../../../../.agents/references/owner-decision-briefing.md).
+
+- **The planner decides the simplest sufficient mechanism.** That covers source-grounded design, boundaries, contracts, real alternatives, proof and what gets replaced.
+- **The implementer owns the quality of the resulting implementation.** That covers coherent rewriting, removal of unnecessary machinery inside the approved outcome, local engineering decisions and focused verification. No additional owner approval is needed to simplify an implementation when behavior, intended capabilities, contracts, architectural boundaries and guarantees are kept. List what you removed in your handoff. If you are unsure whether something is an owner requirement, ask.
+- **The independent reviewer challenges whether the result deserves to exist in that form** (below).
 - Commission, readiness and live permission are separate things. A favorable review grants no authority. Roles are responsibilities, not clients or models.
 - Research current industry practice before choosing a material mechanism, and recommend a solution. Do not ask the owner to settle facts you can find out yourself.
 
+## Review
+
+The reviewer reads the **resulting** mechanism, including the unchanged code needed to understand it, without trusting the author's summary. The reviewer first asks whether each mechanism is necessary, then whether it works.
+
+- **Flag machinery the authorized outcome does not need.** That includes generality, modes, options, exports, layers, duplicated state and repeated checks within one boundary. The author's stated reason never lowers a finding's severity.
+- **Prefer removal over another guard.** When a concern is speculative, prefer removing the mechanism that causes it. Credible required failure paths still get handled.
+- **Severity follows consequence.** Material avoidable complexity that a change **introduces or keeps** in its own scope is **High**, and so is an unmet replacement obligation. Both block, even when the code works. Minor redundancy and inherited complexity elsewhere are recorded with their owner.
+- **Do not just repeat the lint output.** Judge the structural problem behind each diagnostic. Do not mistake necessary sophistication for overengineering.
+
+**Default route for settled work:**
+
+- One agent investigates, implements and tests the agreed outcome, and one independent review of the result happens before integration.
+- A material new design gets three reviews: the design, the plan and the built result. Any further pass needs a stated reason.
+- Only Critical and High findings block, and only the scope they affect. The severity table is in the [review policy](../../../../.agents/rules/review-policy.md).
+
 ## Never without explicit authorization
 
-- No paid provider calls, secrets, deployment, protected or destructive operations. Automated tests and CI are provider-free.
-- Git:
+- **No risky operations.** That means no paid provider calls, secrets, deployment, protected operations or destructive operations. Automated tests and CI are provider-free.
+- **Git:**
   - Never force-push or switch the primary checkout.
   - Never overwrite, stash away or discard work you did not create.
   - Each Change gets its own linked worktree.
   - Joins follow the [Git lifecycle](../../../../.agents/rules/git-lifecycle.md), including its join lock.
   - Read the [commit policy](../../../../.agents/rules/git-commits.md) before committing.
-- Verify the exact target before changing anything. Safe, bounded, provider-free local experiments are already allowed ([work authority](../../../../.agents/rules/work-authority.md)).
-- Report evidence exactly: PASS, FAIL and NOT RUN are different claims, and so are source integration and owner acceptance.
+- **Verify the exact target before changing anything.** Safe, bounded, provider-free local experiments are already allowed ([work authority](../../../../.agents/rules/work-authority.md#resource-authority-and-live-operations)).
+- **Report evidence exactly.** PASS, FAIL and NOT RUN are different claims, and so are source integration, qualification and owner acceptance.
 
 ## Documents describe the current state
 
-Edit the sentence, table or test that owns a fact, in place, and delete what it replaces. Git is the history. Never add override appendices, supersession banners or correction files. Keep evidence receipts only as evidence ([documentation](../../../../.agents/rules/documentation.md)).
+Edit the sentence, table or test that owns a fact, in place, and delete what it replaces. Git is the history. Never add override appendices, supersession banners or correction files. Keep evidence receipts only as evidence ([documentation](../../../../.agents/rules/documentation.md); placement and retirement in [repository structure](../../../../REPOSITORY-STRUCTURE.md)).
 
 ## What to load for your task
 
-Load only what the task needs. This file is the only one always loaded.
+This file is the only one always loaded. Load only what the task needs.
 
-| Task                                                  | Read                                                                                                                                                                                                                                                               |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Any code placement, new folder, package or dependency | [Architecture laws](../../../../.agents/rules/architecture-boundaries.md), then the one matching stack file: [web](../../../../.agents/rules/stack-web.md), [data](../../../../.agents/rules/stack-data.md) or [server](../../../../.agents/rules/stack-server.md) |
-| Writing code or tests                                 | [Code quality](../../../../.agents/rules/code-quality.md), [verification](../../../../.agents/rules/verification.md)                                                                                                                                               |
-| Design of a material capability                       | [Design method](../../../../.agents/rules/target-driven-renewal.md); [professional knowledge](../../../../.agents/knowledge/README.md) for the decision at hand                                                                                                    |
-| Planning or coordinating delegated construction       | [Planning](../../../../.agents/references/planner-investigation-standard.md), [Git lifecycle](../../../../.agents/rules/git-lifecycle.md)                                                                                                                          |
-| Review                                                | [Review policy](../../../../.agents/rules/review-policy.md)                                                                                                                                                                                                        |
-| Selecting work or unclear authority                   | [Work authority](../../../../.agents/rules/work-authority.md), [QUEUE](../../../../work/QUEUE.md)                                                                                                                                                                  |
-| Operations, bootstrap, infrastructure                 | [Fresh-clone runbook](../../../../docs/runbooks/fresh-clone-bootstrap.md), [development runbook](../../../../docs/runbooks/development.md), [work authority](../../../../.agents/rules/work-authority.md#resource-authority-and-live-operations)                   |
-| Coding-agent harness                                  | [Harness](../../../../.agents/HARNESS.md)                                                                                                                                                                                                                          |
+| Task                                            | Read                                                                                                                                                                                                                                                           |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Placing code: new folder, package or dependency | [Architecture laws](../../../../.agents/rules/architecture-boundaries.md), then the matching stack file: [web](../../../../.agents/rules/stack-web.md), [data](../../../../.agents/rules/stack-data.md) or [server](../../../../.agents/rules/stack-server.md) |
+| Writing code or tests                           | [Code quality](../../../../.agents/rules/code-quality.md), [verification](../../../../.agents/rules/verification.md)                                                                                                                                           |
+| Designing a material capability                 | [Design method](../../../../.agents/rules/target-driven-renewal.md); the [professional knowledge](../../../../.agents/knowledge/README.md) relevant to the decision                                                                                            |
+| Planning delegated construction                 | [Planner standard](../../../../.agents/references/planner-investigation-standard.md), [task card](../../../../.agents/references/task-execution-standard.md)                                                                                                   |
+| Coordinating construction or joins              | [Coordination](../../../../.agents/references/bounded-parent-orchestration.md), [Git lifecycle](../../../../.agents/rules/git-lifecycle.md)                                                                                                                    |
+| Worker on one assigned card                     | The card, its named anchors, and [task card](../../../../.agents/references/task-execution-standard.md)                                                                                                                                                        |
+| Formal review of a packet before construction   | [Readiness review](../../../../.agents/references/packet-readiness-review.md)                                                                                                                                                                                  |
+| Review of a design or built result              | [Review policy](../../../../.agents/rules/review-policy.md)                                                                                                                                                                                                    |
+| Qualification or acceptance proof               | [Verification](../../../../.agents/rules/verification.md#construction-integration-and-qualification), the target runbook                                                                                                                                       |
+| Selecting work, or unclear authority            | [Work authority](../../../../.agents/rules/work-authority.md), [taxonomy](../../../../work/WORK-TAXONOMY.md), [QUEUE](../../../../work/QUEUE.md), [roadmap](../../../../work/IMPLEMENTATION-ROADMAP.md), [STATUS](../../../../STATUS.md)                       |
+| Standalone operational Task                     | [Task procedure](../../../../.agents/skills/task-workflow/SKILL.md)                                                                                                                                                                                            |
+| Undertaking supervisor                          | The undertaking's `OVERVIEW.md` and `UNDERTAKING.md`; [catalog](../../../../work/undertakings/README.md)                                                                                                                                                       |
+| Repository health and cleanliness               | [Repository maintenance](../../../../.agents/references/repository-maintenance.md#recurring-repository-cleanliness-assessment)                                                                                                                                 |
+| Bootstrap, infrastructure and operations        | [Fresh-clone runbook](../../../../docs/runbooks/fresh-clone-bootstrap.md), [development runbook](../../../../docs/runbooks/development.md), [resource authority](../../../../.agents/rules/work-authority.md#resource-authority-and-live-operations)           |
+| Coding-agent harness                            | [Harness](../../../../.agents/HARNESS.md), [file index](../../../../.agents/README.md)                                                                                                                                                                         |
 
-Client specifics: [Claude](../../../../CLAUDE.md), [ChatGPT](../../../../CHATGPT.md), [Cursor](../../../../.cursor/MODEL-POLICY.md). Orientation for people: [workflow](../../../../WORKFLOW.md), [engineering tour](../../../../ENGINEERING.md).
+Client specifics:
+
+- [Claude](../../../../CLAUDE.md) and [ChatGPT](../../../../CHATGPT.md).
+- [Cursor](../../../../.cursor/MODEL-POLICY.md). For commissioned Cursor construction also load the [execution adapter](../../../../.cursor/rules/execution-depth.mdc), and before local infrastructure operations the [infrastructure adapter](../../../../.cursor/rules/local-infra-unblock.mdc).
+
+Orientation for people: [workflow](../../../../WORKFLOW.md), [engineering tour](../../../../ENGINEERING.md), [architecture atlas](../../../../docs/architecture/README.md).
