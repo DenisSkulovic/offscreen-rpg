@@ -16,9 +16,8 @@ import {
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import type { WriterPurpose } from '../writing/policy.js';
 import {
-  resolveCommandAuthority,
+  requireAuthorityForMode,
   type StoryPlayAuthorityByTransport,
-  type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
 import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
@@ -52,10 +51,9 @@ import { requireReadCommitted, runFundedAdmission } from './transaction.js';
  * content scope lock, grant and policy, Story Play rows.
  */
 
-export interface CommandDeps extends StoryPlayAuthorityDeps {
+export interface CommandDeps {
+  readonly authority: StoryPlayAuthorityByTransport;
   readonly keys: QuoteKeyRing;
-  readonly authority?: StoryPlayAuthorityByTransport | undefined;
-  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
   /** Best effort, after a committed admission only. */
   readonly hints?:
     { storyChanged(storyId: string): void | Promise<void> } | undefined;
@@ -170,7 +168,7 @@ export async function acceptStoryCommand(
       if (!storyMode.ok) {
         return refuse('not_available');
       }
-      const authority = resolveCommandAuthority(deps, storyMode.mode);
+      const authority = requireAuthorityForMode(deps.authority, storyMode.mode);
       const plan = await command.plan(tx, authority);
       await requireLiveQuote(tx, deps.keys, quoteToken, {
         actorId: userId,

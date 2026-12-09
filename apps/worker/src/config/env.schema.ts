@@ -6,7 +6,6 @@ import {
   writerRoutesConfigurationSchema,
   WRITER_EXECUTION,
   type StoryPlayAuthorityByTransport,
-  type StoryPlayAuthorityDeps,
   type WriterAdmissionPolicy,
   type WriterRoutesConfiguration,
 } from '@offscreen/story-play/execution';
@@ -193,9 +192,6 @@ export function readWorkerConfig(
       `Invalid Worker configuration: ${(error as Error).message}`,
     );
   }
-  const defaultDeps =
-    (policies.live && authority.live) ??
-    (policies.scripted && authority.scripted)!;
   const providerBaseUrl = data.WRITER_ROUTES.live
     ? data.WRITER_ROUTES.live.endpoint.slice(0, -SEND_PATH.length)
     : undefined;
@@ -204,9 +200,6 @@ export function readWorkerConfig(
     writerRoutes: data.WRITER_ROUTES,
     policies,
     authority,
-    funding: defaultDeps.funding,
-    liveAuthority: defaultDeps.liveAuthority,
-    policy: defaultDeps.policy,
     providerBaseUrl,
   };
 }
@@ -215,9 +208,6 @@ export interface WorkerConfig extends z.output<typeof schema> {
   readonly writerRoutes: WriterRoutesConfiguration;
   readonly policies: Partial<Record<ExecutionMode, WriterAdmissionPolicy>>;
   readonly authority: StoryPlayAuthorityByTransport;
-  readonly funding: StoryPlayAuthorityDeps['funding'];
-  readonly liveAuthority: StoryPlayAuthorityDeps['liveAuthority'];
-  readonly policy: WriterAdmissionPolicy;
   readonly providerBaseUrl: string | undefined;
 }
 

@@ -618,8 +618,16 @@ function writerRig(world: World = {}) {
         }),
       }),
     },
-    policy: ACTIVITY_POLICY,
-    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    authority: {
+      scripted: {
+        policy: ACTIVITY_POLICY,
+        funding: undefined,
+        liveAuthority: undefined,
+      },
+    },
+    invokers: {
+      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    },
     runtime: () => ({
       run: RUN,
       signal: new AbortController().signal,
@@ -1026,8 +1034,16 @@ async function completing(
   const activities = createActivities({
     // No working set ends `bind` before it composes a writer.
     db: ownedDb({ set_id: null }),
-    policy: ACTIVITY_POLICY,
-    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    authority: {
+      scripted: {
+        policy: ACTIVITY_POLICY,
+        funding: undefined,
+        liveAuthority: undefined,
+      },
+    },
+    invokers: {
+      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    },
     log: () => assert.fail('nothing to log'),
     runtime: () => ({ run: RUN }),
     reportActivity:
@@ -1107,8 +1123,16 @@ test('a bound mission reports only that it was bound', async () => {
   const reports: ActivityReport[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
-    policy: ACTIVITY_POLICY,
-    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    authority: {
+      scripted: {
+        policy: ACTIVITY_POLICY,
+        funding: undefined,
+        liveAuthority: undefined,
+      },
+    },
+    invokers: {
+      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    },
     runtime: () => ({ run: RUN }),
     reportActivity: (report: ActivityReport) => reports.push(report),
     operations: {
@@ -1642,8 +1666,16 @@ test('a throwing trace callback does not change Activity results or reports', as
   const reports: ActivityReport[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
-    policy: ACTIVITY_POLICY,
-    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    authority: {
+      scripted: {
+        policy: ACTIVITY_POLICY,
+        funding: undefined,
+        liveAuthority: undefined,
+      },
+    },
+    invokers: {
+      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    },
     runtime: () => ({ run: RUN }),
     reportActivity: (report: ActivityReport) => reports.push(report),
     traceActivity: () => {
@@ -1680,8 +1712,16 @@ test('wrapped Activities emit traces without input, result or error text', async
   const traces: ActivityTrace[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: null }),
-    policy: ACTIVITY_POLICY,
-    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    authority: {
+      scripted: {
+        policy: ACTIVITY_POLICY,
+        funding: undefined,
+        liveAuthority: undefined,
+      },
+    },
+    invokers: {
+      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+    },
     runtime: () => ({ run: RUN }),
     traceActivity: (trace: ActivityTrace) => traces.push(trace),
     operations: {

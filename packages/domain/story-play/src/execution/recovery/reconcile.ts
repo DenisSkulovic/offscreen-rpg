@@ -14,7 +14,7 @@ import {
   type StartAdmittedDeps,
   type StartOutcome,
 } from '../start.js';
-import type { StoryPlayAuthorityDeps } from '../../writing/usage.js';
+import type { StoryPlayAuthorityByTransport } from '../story-authority.js';
 import {
   advanceErasure,
   recordedExecutionState,
@@ -41,8 +41,8 @@ export const HELD_RESOLVED_CODE = 'held_resolved';
 /** The Workflow ended without closing its attempt. */
 export const EXECUTION_ENDED_CODE = 'execution_ended';
 
-export interface ReconcileDeps
-  extends StartAdmittedDeps, StoryPlayAuthorityDeps {
+export interface ReconcileDeps extends StartAdmittedDeps {
+  readonly authority: StoryPlayAuthorityByTransport;
   /** Best effort, after a committed change. */
   readonly hints?:
     { storyChanged(storyId: string): void | Promise<void> } | undefined;

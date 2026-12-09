@@ -39,6 +39,12 @@ import {
 } from '../../src/commands/quotes.js';
 import type { QuoteKeyRing } from '../../src/commands/quote-token.js';
 import {
+  requireAuthorityForMode,
+  storyPlayRuntime,
+} from '../../src/execution/story-authority.js';
+import type { ExecutionMode } from '../../src/schemas/selection.js';
+import type { StoryPlayAuthorityDeps } from '../../src/writing/usage.js';
+import {
   writerAdmissionPolicy,
   type WriterRouteConfiguration,
 } from '../../src/writing/route-policy.js';
@@ -117,6 +123,39 @@ export const ROUTE: WriterRouteConfiguration = {
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 };
 export const POLICY = writerAdmissionPolicy(ROUTE);
+
+const sponsoredFunding = async () => ({
+  fundingMode: 'sponsored' as const,
+  // Usage requires authority to outlive the operation: the 24 h attempt deadline.
+  validUntil: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
+});
+
+export const SCRIPTED_DEV_AUTHORITY = {
+  scripted: {
+    policy: POLICY,
+    funding: sponsoredFunding,
+    liveAuthority: undefined,
+  },
+} satisfies LaunchDeps['authority'];
+
+export const SCRIPTED_DEV_RUNTIME = storyPlayRuntime({
+  deployment: 'development-poc',
+  scriptedRuntimeConfigured: true,
+});
+
+/** One transport entry from launch deps for step and funding helpers in tests. */
+export function writerAuthorityForMode(
+  deps: LaunchDeps,
+  mode: ExecutionMode,
+): StoryPlayAuthorityDeps {
+  return requireAuthorityForMode(deps.authority, mode);
+}
+
+export const scriptedWriterAuthority = (deps: LaunchDeps) =>
+  writerAuthorityForMode(deps, 'scripted');
+
+export const liveWriterAuthority = (deps: LaunchDeps) =>
+  writerAuthorityForMode(deps, 'live');
 
 export const KEY_1 = { kid: 'k1', key: Buffer.alloc(32, 1) };
 export const KEY_2 = { kid: 'k2', key: Buffer.alloc(32, 2) };
@@ -406,14 +445,10 @@ export async function createHarness(): Promise<Harness> {
       });
 
     const deps: Harness['deps'] = (over = {}) => ({
-      policy: POLICY,
+      authority: SCRIPTED_DEV_AUTHORITY,
+      storyRuntime: SCRIPTED_DEV_RUNTIME,
       keys: KEYS,
       release,
-      funding: async () => ({
-        fundingMode: 'sponsored',
-        // Usage requires authority to outlive the operation: the 24 h attempt deadline.
-        validUntil: new Date(Date.now() + 48 * 60 * 60_000).toISOString(),
-      }),
       financeTransaction: diagnosed,
       ...over,
     });
@@ -426,7 +461,8 @@ export async function createHarness(): Promise<Harness> {
       const result = await quoteLaunch(
         db,
         {
-          policy: POLICY,
+          authority: SCRIPTED_DEV_AUTHORITY,
+          storyRuntime: SCRIPTED_DEV_RUNTIME,
           keys: over.keys ?? KEYS,
           release,
           ttlSeconds: over.ttlSeconds,
@@ -608,7 +644,12 @@ export async function quotedCommand(
   const operationId = randomUUID();
   const quote = await quoteCommand(
     h.db,
-    { policy: POLICY, keys: KEYS, ttlSeconds },
+    {
+      authority: SCRIPTED_DEV_AUTHORITY,
+      storyRuntime: SCRIPTED_DEV_RUNTIME,
+      keys: KEYS,
+      ttlSeconds,
+    },
     who.actor,
     storyId,
     { purpose, commandKey: operationId, tuple },

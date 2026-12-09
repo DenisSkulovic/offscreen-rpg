@@ -31,6 +31,7 @@ import {
 import { recordExecutor } from '../fixtures/rows.js';
 import {
   createHarness,
+  scriptedWriterAuthority,
   type Harness,
   type Player,
 } from './launch-admission.harness.js';
@@ -144,7 +145,7 @@ async function ready(deadlineMs = 10 * 60_000): Promise<Ready> {
 type Reserved = Extract<ReservedStep, { kind: 'reserved' }>;
 
 async function reserve(r: Ready, tryNumber = 1): Promise<Reserved> {
-  const result = await reserveStep(h.db, h.deps(), {
+  const result = await reserveStep(h.db, scriptedWriterAuthority(h.deps()), {
     ...r.input,
     try: tryNumber,
   });
@@ -156,7 +157,7 @@ async function reserve(r: Ready, tryNumber = 1): Promise<Reserved> {
 }
 
 const authorize = (r: Ready, reserved: Reserved, tryNumber = 1) =>
-  authorizeStep(h.db, h.deps(), {
+  authorizeStep(h.db, scriptedWriterAuthority(h.deps()), {
     ...r.input,
     try: tryNumber,
     binding: reserved.binding,
@@ -315,7 +316,7 @@ test('reserve, authorize and settle a known cost; each replay is idempotent', as
   assert.equal((await money(r))[0]!.state, 'dispatch_committed');
   assert.deepEqual(await recover(r), { kind: 'unknown', try: 1 });
   // A reserve rerun after dispatch reads the stored try.
-  const late = await reserveStep(h.db, h.deps(), r.input);
+  const late = await reserveStep(h.db, scriptedWriterAuthority(h.deps()), r.input);
   assert.deepEqual(late, {
     status: 'committed',
     value: { kind: 'ended', status: 'dispatched', reason: null },
@@ -375,7 +376,7 @@ test('release of an unsent try returns the money and allows try + 1', async () =
   const r = await ready();
   const first = await reserve(r);
   // Try 2 is not allowed while try 1 holds money.
-  assert.deepEqual(await reserveStep(h.db, h.deps(), { ...r.input, try: 2 }), {
+  assert.deepEqual(await reserveStep(h.db, scriptedWriterAuthority(h.deps()), { ...r.input, try: 2 }), {
     status: 'committed',
     value: { kind: 'refused', reason: 'try_not_allowed' },
   });
@@ -395,7 +396,7 @@ test('release of an unsent try returns the money and allows try + 1', async () =
     reason: 'released_unsent',
     usageSummary: null,
   });
-  assert.deepEqual(await reserveStep(h.db, h.deps(), r.input), {
+  assert.deepEqual(await reserveStep(h.db, scriptedWriterAuthority(h.deps()), r.input), {
     status: 'committed',
     value: { kind: 'ended', status: 'failed', reason: 'released_unsent' },
   });
@@ -626,12 +627,12 @@ test('a wire-unstable try satisfies the table constraints and replays', async ()
     reason: 'wire-unstable',
     usageSummary: null,
   });
-  assert.deepEqual(await reserveStep(h.db, h.deps(), r.input), {
+  assert.deepEqual(await reserveStep(h.db, scriptedWriterAuthority(h.deps()), r.input), {
     status: 'committed',
     value: { kind: 'ended', status: 'failed', reason: 'wire-unstable' },
   });
   // The next ordinal is the next integer: the replay consumed none.
-  await reserveStep(h.db, h.deps(), { ...r.input, stepId: 'step-2' });
+  await reserveStep(h.db, scriptedWriterAuthority(h.deps()), { ...r.input, stepId: 'step-2' });
   const after = await steps(r);
   assert.equal(BigInt(after[1]!.ordinal), BigInt(after[0]!.ordinal) + 1n);
 });
@@ -683,7 +684,7 @@ test('erased inputs: nothing is reserved, or the reservation is released at T2',
   await eraseContent(h.fx.runtime, early.storyId, early.input.inputDigests[0]!);
   // The erasure marked the attempt: T1 is denied and writes nothing.
   await assert.rejects(
-    reserveStep(h.db, h.deps(), early.input),
+    reserveStep(h.db, scriptedWriterAuthority(h.deps()), early.input),
     AuthorityDenied,
   );
   assert.deepEqual(await money(early), []);
@@ -693,7 +694,7 @@ test('erased inputs: nothing is reserved, or the reservation is released at T2',
     'update story_play_attempt set erasure_pending_at = null where id = $1',
     [early.attemptId],
   );
-  const refused = await reserveStep(h.db, h.deps(), early.input);
+  const refused = await reserveStep(h.db, scriptedWriterAuthority(h.deps()), early.input);
   assert.deepEqual(
     refused,
     {
@@ -748,7 +749,7 @@ test('a marked attempt starts nothing new: no capture, no T1, an unsent try is r
     AuthorityDenied,
   );
   await assert.rejects(
-    reserveStep(h.db, h.deps(), { ...r.input, stepId: 'step-2' }),
+    reserveStep(h.db, scriptedWriterAuthority(h.deps()), { ...r.input, stepId: 'step-2' }),
     AuthorityDenied,
   );
   // Every input is still live: the marker alone refuses the dispatch.
@@ -855,7 +856,7 @@ test('one committed attempt on the lane: a second reserved step is refused and r
   });
   assert.equal((await money(b))[0]!.state, 'released');
   // The refusal ends the step: no further try follows it.
-  assert.deepEqual(await reserveStep(h.db, h.deps(), { ...b.input, try: 2 }), {
+  assert.deepEqual(await reserveStep(h.db, scriptedWriterAuthority(h.deps()), { ...b.input, try: 2 }), {
     status: 'committed',
     value: { kind: 'refused', reason: 'try_not_allowed' },
   });

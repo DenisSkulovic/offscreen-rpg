@@ -65,7 +65,11 @@ const newRun = (attemptId: string): RunRef => ({
 async function bind(attemptId: string, run = newRun(attemptId)) {
   const result = await bindAttempt(
     h.db,
-    { policy: POLICY },
+    {
+      authority: {
+        scripted: { policy: POLICY, funding: undefined, liveAuthority: undefined },
+      },
+    },
     { attemptId, run },
   );
   assert.ok(result.status === 'committed', JSON.stringify(result));

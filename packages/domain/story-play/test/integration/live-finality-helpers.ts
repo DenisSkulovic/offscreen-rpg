@@ -20,6 +20,7 @@ import type { StepFacts } from '../../src/writing/steps/step-facts.js';
 import { recordExecutor } from '../fixtures/rows.js';
 import {
   closeAttemptOperation,
+  liveWriterAuthority,
   type Harness,
 } from './launch-admission.harness.js';
 import {
@@ -154,9 +155,7 @@ export const stepContext = (
   invoker: GenerateStepContext['invoker'],
 ): GenerateStepContext => ({
   db: h.db,
-  policy: lane.deps.policy,
-  funding: lane.deps.funding,
-  liveAuthority: lane.deps.liveAuthority,
+  ...liveWriterAuthority(lane.deps),
   generationLookup: lookup,
   invoker,
 });
@@ -288,11 +287,12 @@ export function assertLiveLaneAuthority(
   lane: Awaited<ReturnType<typeof launched>>,
 ) {
   assert.equal(LIVE_ROUTE.transport, 'live');
-  assert.equal(lane.deps.policy.initialization.transport, 'live');
-  assert.ok(lane.deps.liveAuthority);
-  assert.ok(lane.deps.funding);
+  const writer = liveWriterAuthority(lane.deps);
+  assert.equal(writer.policy.initialization.transport, 'live');
+  assert.ok(writer.liveAuthority);
+  assert.ok(writer.funding);
   assert.equal(
-    lane.deps.policy.initialization.capMicrousd,
+    writer.policy.initialization.capMicrousd,
     LIVE_POLICY.initialization.capMicrousd,
   );
 }

@@ -53,7 +53,12 @@ const ROUTE = {
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 };
 const POLICY = writerAdmissionPolicy(ROUTE);
-const DEPS: CommandDeps = { policy: POLICY, keys: KEYS };
+const DEPS: CommandDeps = {
+  authority: {
+    scripted: { policy: POLICY, funding: undefined, liveAuthority: undefined },
+  },
+  keys: KEYS,
+};
 
 interface World {
   receipt?: Record<string, unknown>;
@@ -357,7 +362,11 @@ async function advance(
       admitOpeningInTransaction(
         tx,
         fin,
-        { policy },
+        {
+          authority: {
+            scripted: { policy, funding: undefined, liveAuthority: undefined },
+          },
+        },
         { initializationAdmissionId: ID },
       ),
   );

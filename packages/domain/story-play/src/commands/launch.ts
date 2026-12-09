@@ -21,8 +21,8 @@ import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import { launchRequestSchema } from '../schemas/commands.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import {
-  isDualStoryPlayRuntime,
-  resolveCommandAuthority,
+  defaultLaunchExecutionMode,
+  requireAuthorityForMode,
   type StoryPlayAuthorityByTransport,
   type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
@@ -101,10 +101,10 @@ export type LaunchInput = z.input<typeof launchInputSchema>;
 
 type ParsedLaunch = z.output<typeof launchInputSchema>;
 
-export interface LaunchDeps extends StoryPlayAuthorityDeps {
+export interface LaunchDeps {
+  readonly authority: StoryPlayAuthorityByTransport;
+  readonly storyRuntime: StoryPlayRuntimeContext;
   readonly keys: QuoteKeyRing;
-  readonly authority?: StoryPlayAuthorityByTransport | undefined;
-  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
   /** The server's `readStarterRelease` result. */
   readonly release: StarterRelease;
   /** Absent: `hold` is refused. */
@@ -290,15 +290,12 @@ function launchAuthority(
   deps: LaunchDeps,
   selection: EffectiveSelection,
 ): StoryPlayAuthorityDeps {
-  const dual =
-    deps.storyRuntime && isDualStoryPlayRuntime(deps.storyRuntime.authority);
-  if (!selection.executionMode) {
-    if (dual) {
-      refuse('quote_invalid');
-    }
-    return deps;
+  const mode =
+    selection.executionMode ?? defaultLaunchExecutionMode(deps.authority);
+  if (mode === undefined) {
+    return refuse('quote_invalid');
   }
-  return resolveCommandAuthority(deps, selection.executionMode);
+  return requireAuthorityForMode(deps.authority, mode);
 }
 
 async function generatedLaunch(

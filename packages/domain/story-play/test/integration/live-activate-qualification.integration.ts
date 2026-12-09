@@ -20,6 +20,7 @@ import {
   canonicalDigest,
   closeAttemptOperation,
   operationOf,
+  liveWriterAuthority,
   type Harness,
 } from './launch-admission.harness.js';
 import {
@@ -66,7 +67,7 @@ async function financeCommitted<T>(
   ) => Promise<T>,
 ): Promise<T> {
   const result = await financeTransaction(h.db, async (tx, fin) => {
-    const context = storyPlayTrustedContext(deps, fin);
+    const context = storyPlayTrustedContext(liveWriterAuthority(deps), fin);
     return body(tx, fin, context);
   });
   assert.equal(
@@ -95,9 +96,9 @@ test('wrong selection digest refuses before consumption', async () => {
   const q = await h.quote(who);
   const base = h.missionLiveDeps(who, q);
   const wrong = storyLiveAuthorizationSchema.parse({
-    ...base.liveAuthority!.authorization,
+    ...liveWriterAuthority(base).liveAuthority!.authorization,
     spendingPermission: {
-      ...base.liveAuthority!.authorization.spendingPermission!,
+      ...liveWriterAuthority(base).liveAuthority!.authorization.spendingPermission!,
       selectionDigest: 'f'.repeat(64),
     },
   });
@@ -114,9 +115,9 @@ test('short-lived permission refuses generated begin before operation deadline',
   const q = await h.quote(who);
   const base = h.missionLiveDeps(who, q);
   const expired = storyLiveAuthorizationSchema.parse({
-    ...base.liveAuthority!.authorization,
+    ...liveWriterAuthority(base).liveAuthority!.authorization,
     spendingPermission: {
-      ...base.liveAuthority!.authorization.spendingPermission!,
+      ...liveWriterAuthority(base).liveAuthority!.authorization.spendingPermission!,
       // Ends before the 24 h operation deadline on the admitted attempt.
       expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
     },
@@ -140,9 +141,9 @@ test('concurrent root missions cannot both consume one permission', async () => 
   );
   const shared = h.missionLiveDeps(who, q1);
   const authorization = storyLiveAuthorizationSchema.parse({
-    ...shared.liveAuthority!.authorization,
+    ...liveWriterAuthority(shared).liveAuthority!.authorization,
     spendingPermission: {
-      ...shared.liveAuthority!.authorization.spendingPermission!,
+      ...liveWriterAuthority(shared).liveAuthority!.authorization.spendingPermission!,
       permissionId,
       selectionDigest: digest1,
     },
@@ -172,7 +173,7 @@ test('T0 admission binds live permission on usage_operation without usage_attemp
   const q = await h.quote(who);
   const deps = h.missionLiveDeps(who, q);
   const permissionId =
-    deps.liveAuthority!.authorization.spendingPermission!.permissionId;
+    liveWriterAuthority(deps).liveAuthority!.authorization.spendingPermission!.permissionId;
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(admitted.status, 'admitted');
   const [op] = await h.rows<{
@@ -200,7 +201,7 @@ test('exact launch replay returns the same story without a second root operation
   const q = await h.quote(who);
   const deps = h.missionLiveDeps(who, q);
   const permissionId =
-    deps.liveAuthority!.authorization.spendingPermission!.permissionId;
+    liveWriterAuthority(deps).liveAuthority!.authorization.spendingPermission!.permissionId;
   const first = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(first.status, 'admitted');
   const second = await h.launch(who, q, deps, { openingPolicy: 'continue' });
@@ -224,8 +225,8 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
   const q = await h.quote(who);
   const deps = h.missionLiveDeps(who, q);
   const permissionId =
-    deps.liveAuthority!.authorization.spendingPermission!.permissionId;
-  const permissionDigest = deps.liveAuthority!.permissionDigest!;
+    liveWriterAuthority(deps).liveAuthority!.authorization.spendingPermission!.permissionId;
+  const permissionDigest = liveWriterAuthority(deps).liveAuthority!.permissionDigest!;
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(admitted.status, 'admitted');
   assert.ok(admitted.attemptId);
@@ -335,7 +336,7 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
     authorizeDispatch(
       tx,
       fin,
-      storyPlayTrustedContext(deps, fin),
+      storyPlayTrustedContext(liveWriterAuthority(deps), fin),
       run,
       usageAttemptId,
       binding,

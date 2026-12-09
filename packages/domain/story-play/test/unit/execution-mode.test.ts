@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  isDualStoryPlayRuntime,
-  runtimeFromAuthority,
   scriptedSelectionAllowed,
+  storyPlayRuntime,
 } from '../../src/execution/story-authority.js';
 import { selectionDigest } from '../../src/commands/quotes.js';
 import type { EffectiveSelection } from '../../src/schemas/selection.js';
@@ -41,13 +40,10 @@ const LIVE_ROUTE = {
 const SCRIPTED_POLICY = writerAdmissionPolicy(SCRIPTED_ROUTE);
 const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
 
-const dualRuntime = runtimeFromAuthority(
-  {
-    live: { policy: LIVE_POLICY },
-    scripted: { policy: SCRIPTED_POLICY },
-  },
-  { deployment: 'development-poc', scriptedRuntimeConfigured: true },
-);
+const dualRuntime = storyPlayRuntime({
+  deployment: 'development-poc',
+  scriptedRuntimeConfigured: true,
+});
 
 const profilePin = {
   profileId: '22222222-2222-4222-8222-222222222222',
@@ -81,15 +77,14 @@ function effective(
   };
 }
 
-test('dual runtime is detected and scripted selection is dev-only', () => {
-  assert.equal(isDualStoryPlayRuntime(dualRuntime.authority), true);
+test('scripted selection is dev-only when a scripted invoker is configured', () => {
   assert.equal(scriptedSelectionAllowed(dualRuntime), true);
   assert.equal(
     scriptedSelectionAllowed(
-      runtimeFromAuthority(
-        { live: { policy: LIVE_POLICY }, scripted: { policy: SCRIPTED_POLICY } },
-        { deployment: 'production', scriptedRuntimeConfigured: true },
-      ),
+      storyPlayRuntime({
+        deployment: 'production',
+        scriptedRuntimeConfigured: true,
+      }),
     ),
     false,
   );

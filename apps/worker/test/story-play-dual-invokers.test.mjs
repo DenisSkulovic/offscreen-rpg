@@ -88,12 +88,10 @@ test('the Worker composes Story Play activities with distinct live and scripted 
   const liveInvoker = { invokeNative: async () => ({ kind: 'ok' }) };
   const activities = createActivities({
     db: dbForTransport('scripted'),
-    policy: scriptedPolicy,
     authority: {
       live: { policy: livePolicy, funding, liveAuthority: undefined },
       scripted: { policy: scriptedPolicy, funding, liveAuthority: undefined },
     },
-    invoker: scriptedInvoker,
     invokers: {
       scripted: scriptedInvoker,
       live: liveInvoker,

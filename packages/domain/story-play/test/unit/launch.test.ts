@@ -186,8 +186,16 @@ function fakeDb(world: World = {}) {
   return { db, log };
 }
 
+const launchAuthority = (policy = POLICY) => ({
+  scripted: { policy, funding: undefined, liveAuthority: undefined },
+});
+
 const deps = async (over: Partial<LaunchDeps> = {}): Promise<LaunchDeps> => ({
-  policy: POLICY,
+  authority: launchAuthority(),
+  storyRuntime: {
+    deployment: 'development-poc',
+    scriptedRuntimeConfigured: true,
+  },
   keys: KEYS,
   release: (await bell()).release,
   ...over,
@@ -271,7 +279,9 @@ test('a replay precedes expiry and payer state, in the shared lock order', async
 test('a replay needs neither the current price nor the signing key', async () => {
   const { db } = fakeDb({ receipt: await receipt() });
   const rotated = await deps({
-    policy: writerAdmissionPolicy({ ...ROUTE, priceVersion: 'p2' }),
+    authority: launchAuthority(
+      writerAdmissionPolicy({ ...ROUTE, priceVersion: 'p2' }),
+    ),
     keys: { current: { kid: 'k2', key: Buffer.alloc(32, 9) }, previous: [] },
   });
   const result = await launchStory(db, rotated, ACTOR, request());
@@ -307,10 +317,12 @@ test('refusals before creation keep their code and write nothing', async () => {
       [
         {},
         {
-          policy: writerAdmissionPolicy({
-            ...ROUTE,
-            capMicrousd: { ...ROUTE.capMicrousd, opening: '21' },
-          }),
+          authority: launchAuthority(
+            writerAdmissionPolicy({
+              ...ROUTE,
+              capMicrousd: { ...ROUTE.capMicrousd, opening: '21' },
+            }),
+          ),
         },
         {},
         'quote_invalid',

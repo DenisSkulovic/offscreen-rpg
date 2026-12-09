@@ -5,7 +5,7 @@ import { S3ObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import {
   composeStoryPlayAuthorities,
-  runtimeFromAuthority,
+  storyPlayRuntime,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
 import type { ExecutionMode } from '@offscreen/story-play/schemas';
@@ -56,7 +56,7 @@ export async function createStoryRuntime(
   } catch (error) {
     throw new Error((error as Error).message);
   }
-  const runtime = runtimeFromAuthority(authority, {
+  const storyRuntime = storyPlayRuntime({
     deployment: env.OFFSCREEN_DEPLOYMENT as
       | 'development-poc'
       | 'staging'
@@ -64,13 +64,6 @@ export async function createStoryRuntime(
       | undefined,
     scriptedRuntimeConfigured: authority.scripted !== undefined,
   });
-  const defaultPolicy =
-    policies.live ?? policies.scripted ?? writerAdmissionPolicy(
-      config.writerRoutes.scripted ?? config.writerRoutes.live!,
-    );
-  const defaultDeps =
-    (policies.live && authority.live) ??
-    (policies.scripted && authority.scripted)!;
   // Missing funding composition blocks funded admission, not API startup (LIVE-BOOT-01).
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
@@ -119,11 +112,8 @@ export async function createStoryRuntime(
     previewSubscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
     writer: {
-      policy: defaultPolicy,
-      funding: defaultDeps.funding,
-      liveAuthority: defaultDeps.liveAuthority,
       authority,
-      storyRuntime: runtime,
+      storyRuntime,
     },
     inspection,
     execution: { client, taskQueue },

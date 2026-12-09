@@ -340,8 +340,8 @@ test('live routes parse without STORY_LIVE_AUTHORIZATION', () => {
   };
   delete live.MODELS_SCRIPT_MODULE;
   const config = readWorkerConfig(live);
-  assert.equal(config.liveAuthority, undefined);
-  assert.equal(typeof config.funding, 'function');
+  assert.equal(config.authority.live?.liveAuthority, undefined);
+  assert.equal(typeof config.authority.live?.funding, 'function');
 });
 
 test('invalid STORY_LIVE_AUTHORIZATION is refused without provider calls', () => {
@@ -363,7 +363,10 @@ test('synthetic funding remains test-only and parses with scripted routes', () =
     STORY_SYNTHETIC_FUNDING: 'enabled',
     STORY_SYNTHETIC_FUNDING_ACCOUNTS: '22222222-2222-4222-8222-222222222222',
   };
-  assert.equal(typeof readWorkerConfig(funded).funding, 'function');
+  assert.equal(
+    typeof readWorkerConfig(funded).authority.scripted?.funding,
+    'function',
+  );
   assert.match(
     refusal({ ...funded, OFFSCREEN_DEPLOYMENT: 'staging' }),
     /Invalid Worker configuration/,

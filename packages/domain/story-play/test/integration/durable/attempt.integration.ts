@@ -23,6 +23,8 @@ import {
   createHarness,
   KEYS,
   ROUTE,
+  SCRIPTED_DEV_AUTHORITY,
+  SCRIPTED_DEV_RUNTIME,
   type Harness,
 } from '../launch-admission.harness.js';
 import {
@@ -120,9 +122,8 @@ test('funded launch runs to a published opening on Temporal', async () => {
     client,
     taskQueue: TASK_QUEUE,
     log,
-    policy: POLICY,
-    funding: h.deps().funding,
-    invoker,
+    authority: h.deps().authority,
+    invokers: { scripted: invoker },
   };
   const activities: Record<string, (input: unknown) => Promise<unknown>> =
     createActivities(deps) as never;
@@ -155,7 +156,12 @@ test('funded launch runs to a published opening on Temporal', async () => {
   const player = await h.player();
   const quoted = await quoteLaunch(
     h.db,
-    { policy: POLICY, keys: KEYS, release: h.release },
+    {
+      authority: SCRIPTED_DEV_AUTHORITY,
+      storyRuntime: SCRIPTED_DEV_RUNTIME,
+      keys: KEYS,
+      release: h.release,
+    },
     player.actor,
     {
       kind: 'custom',
@@ -166,7 +172,7 @@ test('funded launch runs to a published opening on Temporal', async () => {
   assert.ok(quoted.status === 'quoted', JSON.stringify(quoted));
   const launched = await launchStory(
     h.db,
-    h.deps({ policy: POLICY }),
+    h.deps(),
     player.actor,
     {
       launchId: quoted.launchId,

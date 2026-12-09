@@ -16,9 +16,7 @@ import type { Db } from '@offscreen/db';
 import { admitOpeningInTransaction } from '../commands/continue-opening.js';
 import {
   requireAuthorityForMode,
-  resolveCommandAuthority,
   type StoryPlayAuthorityByTransport,
-  type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
@@ -76,10 +74,7 @@ import {
 } from './runtime.js';
 
 export interface StoryPlayActivityDeps extends ReconcileDeps {
-  readonly invoker: StepInvoker;
-  readonly invokers?: Partial<Record<ExecutionMode, StepInvoker>> | undefined;
-  readonly authority?: StoryPlayAuthorityByTransport | undefined;
-  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
+  readonly invokers: Partial<Record<ExecutionMode, StepInvoker>>;
   readonly generationLookup?: (
     input: OpenRouterGenerationLookupInput,
   ) => Promise<OpenRouterGenerationReceipt>;
@@ -331,14 +326,11 @@ export function createActivities(
     generateStep: ({ attemptId, request, try: tryNumber }, stepFacts) =>
       alive(runtime, async (signal) => {
         const attempt = forNewWork(await requireOwned(attemptId));
-        const authority = deps.authority
-          ? requireAuthorityForMode(deps.authority, attempt.transport)
-          : resolveCommandAuthority(deps, attempt.transport);
-        const invoker =
-          deps.invokers?.[attempt.transport] ??
-          (deps.policy.initialization.transport === attempt.transport
-            ? deps.invoker
-            : undefined);
+        const authority = requireAuthorityForMode(
+          deps.authority,
+          attempt.transport,
+        );
+        const invoker = deps.invokers[attempt.transport];
         if (!invoker) {
           throw new AuthorityDenied();
         }

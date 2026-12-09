@@ -13,9 +13,8 @@ import {
   type OPENING_BLOCKS,
 } from '../db/tables/index.js';
 import {
-  resolveCommandAuthority,
+  requireAuthorityForMode,
   type StoryPlayAuthorityByTransport,
-  type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
 import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
@@ -144,9 +143,8 @@ async function blockOpening(
  * Begin (shared contracts section 1.3). The caller owns the finance transaction and commits
  * every returned result, including `blocked`. Repeating the call is safe.
  */
-type OpeningAdvanceDeps = StoryPlayAuthorityDeps & {
-  readonly authority?: StoryPlayAuthorityByTransport | undefined;
-  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
+type OpeningAdvanceDeps = {
+  readonly authority: StoryPlayAuthorityByTransport;
 };
 
 export async function admitOpeningInTransaction(
@@ -179,7 +177,7 @@ export async function admitOpeningInTransaction(
   if (!storyMode.ok) {
     return { status: 'refused', code: 'not_available' };
   }
-  const authority = resolveCommandAuthority(deps, storyMode.mode);
+  const authority = requireAuthorityForMode(deps.authority, storyMode.mode);
 
   const payer = await lockActorAndPayer(tx, fin, actorId);
   if (!(await lockStoryRoot(tx, storyId))) {

@@ -39,6 +39,8 @@ import {
   holding,
   KEYS,
   POLICY,
+  SCRIPTED_DEV_AUTHORITY,
+  SCRIPTED_DEV_RUNTIME,
   launchedRef,
   overlap,
   quotedCommand,
@@ -133,7 +135,11 @@ test('prepared-opening admission creates no attempt and no retry', async () => {
   const quote = await writesNothing(() =>
     quoteCommand(
       h.db,
-      { policy: POLICY, keys: KEYS },
+      {
+        authority: SCRIPTED_DEV_AUTHORITY,
+        storyRuntime: SCRIPTED_DEV_RUNTIME,
+        keys: KEYS,
+      },
       p.actor,
       result.storyId,
       {

@@ -202,9 +202,10 @@ before(async () => {
       client,
       taskQueue: TASK_QUEUE,
       log: () => {},
-      policy: POLICY,
-      funding,
-      invoker,
+      authority: {
+        scripted: { policy: POLICY, funding, liveAuthority: undefined },
+      },
+      invokers: { scripted: invoker },
     }),
   });
   running = worker.run();

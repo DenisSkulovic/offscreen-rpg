@@ -22,6 +22,7 @@ import {
 import {
   composeStoryPlayAuthority,
   storyLiveAuthorizationSchema,
+  storyPlayRuntime,
   type StoryLiveAuthorization,
 } from '../../src/execution/index.js';
 import {
@@ -93,6 +94,11 @@ export const LIVE_ROUTE: WriterRouteConfiguration = {
   },
 };
 export const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
+
+const LIVE_DEV_RUNTIME = storyPlayRuntime({
+  deployment: 'development-poc',
+  scriptedRuntimeConfigured: false,
+});
 
 const { executeAdminCommand } = createRequire(__filename)(
   join(REPO_ROOT, 'packages/commerce/usage/dist/src/admin.js'),
@@ -368,7 +374,19 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
     ): Promise<Quoted> => {
       const result = await quoteLaunch(
         db,
-        { policy: LIVE_POLICY, keys: KEYS, release, ttlSeconds: 600 },
+        {
+          authority: {
+            live: {
+              policy: LIVE_POLICY,
+              funding: undefined,
+              liveAuthority: undefined,
+            },
+          },
+          storyRuntime: LIVE_DEV_RUNTIME,
+          keys: KEYS,
+          release,
+          ttlSeconds: 600,
+        },
         who.actor,
         {
           kind: 'custom',
@@ -430,12 +448,17 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
         LIVE_POLICY,
       );
       return {
-        policy: LIVE_POLICY,
+        authority: {
+          live: {
+            policy: LIVE_POLICY,
+            funding: composed.funding,
+            liveAuthority: composed.liveAuthority,
+          },
+        },
+        storyRuntime: LIVE_DEV_RUNTIME,
         keys: KEYS,
         release,
         financeTransaction: diagnosed,
-        funding: composed.funding,
-        liveAuthority: composed.liveAuthority,
         ...over,
       };
     };

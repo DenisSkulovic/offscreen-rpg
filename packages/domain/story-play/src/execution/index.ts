@@ -83,12 +83,11 @@ export type { QuoteKeyRing } from '../commands/quote-token.js';
 export {
   authorityForMode,
   composeStoryPlayAuthorities,
-  isDualStoryPlayRuntime,
+  defaultLaunchExecutionMode,
   requireAuthorityForMode,
-  resolveCommandAuthority,
-  runtimeFromAuthority,
   scriptedSelectionAllowed,
   singleConfiguredMode,
+  storyPlayRuntime,
 } from './story-authority.js';
 export type {
   StoryPlayAuthorityByTransport,

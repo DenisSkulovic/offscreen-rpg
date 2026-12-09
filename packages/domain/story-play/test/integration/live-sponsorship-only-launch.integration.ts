@@ -144,7 +144,7 @@ test('database-backed live admits launch, opening advance, and continuation with
   const decisionOperationId = randomUUID();
   const quoted = await quoteCommand(
     h.db,
-    { policy: LIVE_POLICY, keys: KEYS },
+    { authority: deps.authority, storyRuntime: deps.storyRuntime, keys: KEYS },
     who.actor,
     ref.storyId,
     {
@@ -247,6 +247,6 @@ test('sponsorship-only env file does not designate spending authority', async ()
     },
   });
   const deps = liveDeps(who, q, {}, sponsorshipOnly);
-  assert.equal(deps.liveAuthority, undefined);
-  assert.notEqual(deps.funding, undefined);
+  assert.equal(deps.authority.live?.liveAuthority, undefined);
+  assert.notEqual(deps.authority.live?.funding, undefined);
 });

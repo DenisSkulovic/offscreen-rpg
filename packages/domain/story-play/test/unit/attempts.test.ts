@@ -137,7 +137,9 @@ async function bindWith(
   const result = await bindAttempt(
     fake.db,
     {
-      policy,
+      authority: {
+        scripted: { policy, funding: undefined, liveAuthority: undefined },
+      },
       readCapture: async () => capture,
       bindRun: async () => {
         binds += 1;
@@ -213,7 +215,9 @@ test('bindAttempt refuses when the durable operation lane transport disagrees wi
   const result = await bindAttempt(
     fake.db,
     {
-      policy,
+      authority: {
+        scripted: { policy, funding: undefined, liveAuthority: undefined },
+      },
       readCapture: async () => capture,
       bindRun: async () => ({ status: 'bound' }),
     },

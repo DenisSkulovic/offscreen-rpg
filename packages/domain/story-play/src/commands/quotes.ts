@@ -22,7 +22,6 @@ import {
   type QuoteKeyRing,
   type QuotePayload,
 } from './quote-token.js';
-import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import {
   commandQuoteSchema,
@@ -31,16 +30,17 @@ import {
 import {
   type customSettings,
   effectiveSelectionSchema,
-  executionModeSchema,
   launchSelectionSchema,
   preparedSettings,
   type EffectiveSelection,
   type ExecutionMode,
 } from '../schemas/selection.js';
 import {
-  isDualStoryPlayRuntime,
+  defaultLaunchExecutionMode,
+  requireAuthorityForMode,
   scriptedSelectionAllowed,
   singleConfiguredMode,
+  type StoryPlayAuthorityByTransport,
   type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
@@ -124,11 +124,11 @@ export function selectionDigest(selection: EffectiveSelection): string {
 }
 
 export interface QuoteDeps {
-  readonly policy: WriterAdmissionPolicy;
+  readonly authority: StoryPlayAuthorityByTransport;
+  readonly storyRuntime: StoryPlayRuntimeContext;
   readonly keys: QuoteKeyRing;
   /** Parsed with `quoteTtlSecondsSchema`; a value above the maximum throws. */
   readonly ttlSeconds?: number | undefined;
-  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
 }
 
 export interface LaunchQuoteDeps extends QuoteDeps {
@@ -194,15 +194,15 @@ function openWorld(): z.infer<typeof customSettings> {
 
 function resolveExecutionMode(
   selection: z.infer<typeof launchSelectionSchema>,
-  runtime: StoryPlayRuntimeContext | undefined,
-  fallback: ExecutionMode,
+  authority: StoryPlayAuthorityByTransport,
+  runtime: StoryPlayRuntimeContext,
 ): ExecutionMode | 'execution_mode_unavailable' {
   const requested = selection.executionMode;
-  const authority = runtime?.authority ?? {};
-  const dual = runtime ? isDualStoryPlayRuntime(authority) : false;
-  const only = runtime ? singleConfiguredMode(authority) : undefined;
   if (requested === 'scripted') {
-    if (!runtime || !scriptedSelectionAllowed(runtime)) {
+    if (
+      !scriptedSelectionAllowed(runtime) ||
+      authority.scripted === undefined
+    ) {
       return 'execution_mode_unavailable';
     }
     return 'scripted';
@@ -213,13 +213,12 @@ function resolveExecutionMode(
     }
     return 'live';
   }
-  if (dual) {
-    return authority.live !== undefined ? 'live' : 'execution_mode_unavailable';
+  const defaulted = defaultLaunchExecutionMode(authority);
+  if (defaulted !== undefined) {
+    return defaulted;
   }
-  if (only) {
-    return only;
-  }
-  return executionModeSchema.parse(fallback);
+  const only = singleConfiguredMode(authority);
+  return only ?? 'execution_mode_unavailable';
 }
 
 async function resolveSelection(
@@ -227,10 +226,10 @@ async function resolveSelection(
   release: StarterRelease,
   actor: Actor,
   selection: z.infer<typeof launchSelectionSchema>,
-  runtime: StoryPlayRuntimeContext | undefined,
-  fallback: ExecutionMode,
+  authority: StoryPlayAuthorityByTransport,
+  runtime: StoryPlayRuntimeContext,
 ): Promise<Resolution> {
-  const chosenMode = resolveExecutionMode(selection, runtime, fallback);
+  const chosenMode = resolveExecutionMode(selection, authority, runtime);
   if (chosenMode === 'execution_mode_unavailable') {
     return { ok: false, code: chosenMode };
   }
@@ -355,18 +354,17 @@ export async function quoteLaunch(
     deps.release,
     actor,
     parsed.data,
+    deps.authority,
     deps.storyRuntime,
-    deps.policy.initialization.transport,
   );
   if (!resolved.ok) {
     return { status: 'refused', code: resolved.code };
   }
   const effectiveSelection = resolved.selection;
-  const launchPolicy =
-    deps.storyRuntime && effectiveSelection.executionMode
-      ? deps.storyRuntime.authority[effectiveSelection.executionMode]?.policy ??
-        deps.policy
-      : deps.policy;
+  const launchPolicy = requireAuthorityForMode(
+    deps.authority,
+    effectiveSelection.executionMode!,
+  ).policy;
   const terms =
     effectiveSelection.kind === 'prepared'
       ? FREE_LAUNCH_TERMS
@@ -472,20 +470,16 @@ export async function quoteCommand(
     if (!phase) {
       return { status: 'refused', code: 'retry_not_eligible' };
     }
-    let commandPolicy = deps.policy;
-    if (
-      deps.storyRuntime &&
-      isDualStoryPlayRuntime(deps.storyRuntime.authority)
-    ) {
-      const storyMode = await readStoryExecutionMode(tx, storyId);
-      if (!storyMode.ok) {
-        return { status: 'refused', code: 'not_available' };
-      }
-      commandPolicy =
-        deps.storyRuntime.authority[storyMode.mode]?.policy ?? deps.policy;
-      if (commandPolicy.initialization.transport !== storyMode.mode) {
-        return { status: 'refused', code: 'not_available' };
-      }
+    const storyMode = await readStoryExecutionMode(tx, storyId);
+    if (!storyMode.ok) {
+      return { status: 'refused', code: 'not_available' };
+    }
+    const commandPolicy = requireAuthorityForMode(
+      deps.authority,
+      storyMode.mode,
+    ).policy;
+    if (commandPolicy.initialization.transport !== storyMode.mode) {
+      return { status: 'refused', code: 'not_available' };
     }
     return {
       ...signed(deps.keys, {

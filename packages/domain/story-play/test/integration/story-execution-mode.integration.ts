@@ -12,7 +12,7 @@ import { launchStory } from '../../src/commands/launch.js';
 import { readStoryExecutionMode } from '../../src/commands/story-execution-mode.js';
 import { databaseSponsoredFunding } from '../../src/execution/database-sponsored-funding.js';
 import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
-import { runtimeFromAuthority } from '../../src/execution/story-authority.js';
+import { storyPlayRuntime } from '../../src/execution/story-authority.js';
 import {
   KEYS,
   POLICY,
@@ -23,28 +23,30 @@ import { LIVE_POLICY } from './live-activate.harness.js';
 
 let scriptedHarness: Harness;
 
-function dualRuntime(fundedAccountId: string) {
+function dualAuthority(fundedAccountId: string) {
   const syntheticFunding = readSyntheticFunding({
     OFFSCREEN_DEPLOYMENT: 'development-poc',
     STORY_SYNTHETIC_FUNDING: 'enabled',
     STORY_SYNTHETIC_FUNDING_ACCOUNTS: fundedAccountId,
   })!;
-  return runtimeFromAuthority(
-    {
-      live: {
-        policy: LIVE_POLICY,
-        funding: databaseSponsoredFunding(),
-        liveAuthority: undefined,
-      },
-      scripted: {
-        policy: POLICY,
-        funding: syntheticFunding,
-        liveAuthority: undefined,
-      },
+  return {
+    live: {
+      policy: LIVE_POLICY,
+      funding: databaseSponsoredFunding(),
+      liveAuthority: undefined,
     },
-    { deployment: 'development-poc', scriptedRuntimeConfigured: true },
-  );
+    scripted: {
+      policy: POLICY,
+      funding: syntheticFunding,
+      liveAuthority: undefined,
+    },
+  };
 }
+
+const dualRuntime = storyPlayRuntime({
+  deployment: 'development-poc',
+  scriptedRuntimeConfigured: true,
+});
 
 before(async () => {
   scriptedHarness = await createHarness();
@@ -67,12 +69,12 @@ function customSelection(
 
 test('dual runtime quotes default to live and honor an explicit scripted request', async () => {
   const who = await scriptedHarness.player();
-  const runtime = dualRuntime(who.accountId);
+  const authority = dualAuthority(who.accountId);
   const base = {
-    policy: POLICY,
+    authority,
+    storyRuntime: dualRuntime,
     keys: KEYS,
     release: scriptedHarness.release,
-    storyRuntime: runtime,
   };
   const live = await quoteLaunch(
     scriptedHarness.db,
@@ -102,14 +104,15 @@ test('dual runtime quotes default to live and honor an explicit scripted request
 
 test('a scripted launch pins execution mode for later reads', async () => {
   const who = await scriptedHarness.player();
-  const runtime = dualRuntime(who.accountId);
+  const authority = dualAuthority(who.accountId);
+  const launchDeps = scriptedHarness.deps({ authority, storyRuntime: dualRuntime });
   const q = await quoteLaunch(
     scriptedHarness.db,
     {
-      policy: POLICY,
+      authority,
+      storyRuntime: dualRuntime,
       keys: KEYS,
       release: scriptedHarness.release,
-      storyRuntime: runtime,
     },
     who.actor,
     customSelection(who, 'scripted'),
@@ -117,7 +120,7 @@ test('a scripted launch pins execution mode for later reads', async () => {
   assert.equal(q.status, 'quoted');
   const launch = await launchStory(
     scriptedHarness.db,
-    { ...scriptedHarness.deps(), storyRuntime: runtime },
+    launchDeps,
     who.actor,
     {
       launchId: q.launchId,
@@ -137,14 +140,15 @@ test('a scripted launch pins execution mode for later reads', async () => {
 
 test('command quotes follow the persisted story mode on dual runtime', async () => {
   const who = await scriptedHarness.player();
-  const runtime = dualRuntime(who.accountId);
+  const authority = dualAuthority(who.accountId);
+  const launchDeps = scriptedHarness.deps({ authority, storyRuntime: dualRuntime });
   const q = await quoteLaunch(
     scriptedHarness.db,
     {
-      policy: POLICY,
+      authority,
+      storyRuntime: dualRuntime,
       keys: KEYS,
       release: scriptedHarness.release,
-      storyRuntime: runtime,
     },
     who.actor,
     customSelection(who, 'scripted'),
@@ -152,7 +156,7 @@ test('command quotes follow the persisted story mode on dual runtime', async () 
   assert.equal(q.status, 'quoted', JSON.stringify(q));
   const launch = await launchStory(
     scriptedHarness.db,
-    { ...scriptedHarness.deps(), storyRuntime: runtime },
+    launchDeps,
     who.actor,
     {
       launchId: q.launchId,
@@ -165,7 +169,7 @@ test('command quotes follow the persisted story mode on dual runtime', async () 
 
   const quoted = await quoteCommand(
     scriptedHarness.db,
-    { policy: LIVE_POLICY, keys: KEYS, storyRuntime: runtime },
+    { authority, storyRuntime: dualRuntime, keys: KEYS },
     who.actor,
     launch.storyId,
     {

@@ -15,11 +15,9 @@ import {
 } from '../../commands/story-execution-mode.js';
 import {
   requireAuthorityForMode,
-  resolveCommandAuthority,
   type StoryPlayAuthorityByTransport,
 } from '../../execution/story-authority.js';
 import { admissionCompositionDigest } from '../composition-digest.js';
-import type { WriterAdmissionPolicy } from '../route-policy.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../policy.js';
 
 /** The `executor_ref` of an attempt: the exact Run, unambiguously encoded. */
@@ -27,8 +25,7 @@ export const executorRefOf = (run: RunRef): string =>
   JSON.stringify([run.namespace, run.workflowId, run.runId]);
 
 export interface BindAttemptDeps {
-  readonly policy: WriterAdmissionPolicy;
-  readonly authority?: StoryPlayAuthorityByTransport | undefined;
+  readonly authority: StoryPlayAuthorityByTransport;
   /** Replaced only by unit tests. */
   readonly readCapture?: typeof readCaptureForAdmission;
   readonly bindRun?: typeof bindRun;
@@ -124,9 +121,7 @@ export async function bindAttempt(
       ) {
         return refused('manifest_mismatch');
       }
-      const authority = deps.authority
-        ? requireAuthorityForMode(deps.authority, storyMode.mode)
-        : resolveCommandAuthority(deps, storyMode.mode);
+      const authority = requireAuthorityForMode(deps.authority, storyMode.mode);
       const purposePolicy = authority.policy[purpose];
       if (
         !routeIdentityMatchesPolicy(operationIdentity, purposePolicy) ||

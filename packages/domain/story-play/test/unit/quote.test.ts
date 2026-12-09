@@ -148,7 +148,13 @@ function fakeDb(over: Partial<World> = {}) {
 const deps = async (
   over: Partial<LaunchQuoteDeps> = {},
 ): Promise<LaunchQuoteDeps> => ({
-  policy: POLICY,
+  authority: {
+    scripted: { policy: POLICY, funding: undefined, liveAuthority: undefined },
+  },
+  storyRuntime: {
+    deployment: 'development-poc',
+    scriptedRuntimeConfigured: true,
+  },
   keys: KEYS,
   release: (await bell()).release,
   ...over,

@@ -20,7 +20,6 @@ import { S3ObjectStorage } from '@offscreen/object-storage';
 import {
   ensureReconcileSchedule,
   openRouterProviderRouting,
-  runtimeFromAuthority,
   type LiveWriterRouteConfiguration,
 } from '@offscreen/story-play/execution';
 import type { ExecutionMode } from '@offscreen/story-play/schemas';
@@ -161,14 +160,6 @@ export async function createStoryPlayRole(
       config,
     );
   }
-  const defaultMode = (['live', 'scripted'] as const).find(
-    (mode) => invokers[mode] !== undefined,
-  )!;
-  const invoker = invokers[defaultMode]!;
-  const runtime = runtimeFromAuthority(config.authority, {
-    deployment: config.OFFSCREEN_DEPLOYMENT,
-    scriptedRuntimeConfigured: config.writerRoutes.scripted !== undefined,
-  });
   const generationLookup = config.writerRoutes.live
     ? (input: OpenRouterGenerationLookupInput) =>
         lookupOpenRouterGeneration({ apiKey: config.MODELS_API_KEY! }, input)
@@ -236,12 +227,7 @@ export async function createStoryPlayRole(
       log,
       reportActivity,
       traceActivity: (trace) => tracing?.record(trace),
-      policy: config.policy,
-      funding: config.funding,
-      liveAuthority: config.liveAuthority,
       authority: config.authority,
-      storyRuntime: runtime,
-      invoker,
       invokers,
       ...(generationLookup !== undefined && { generationLookup }),
       ...(hints && {
