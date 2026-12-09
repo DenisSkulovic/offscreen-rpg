@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { WriterAdmissionPolicy } from '../route-policy.js';
 import type {
   PreparedWire,
@@ -9,13 +9,13 @@ import { AuthorityDenied } from '@offscreen/stories';
 import {
   financeTransaction,
   lockActorAndPayer,
+  readOperationIdentity,
   reserveAttempt,
   type AttemptBinding,
   type FinanceResult,
   type Quote,
   type RunRef,
 } from '@offscreen/usage/composition';
-import { usageOperation } from '@offscreen/usage/db';
 import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
 import { createFence, type FenceIdentity } from '../attempts/fence.js';
@@ -263,14 +263,9 @@ async function reserveIn(
     if (!purpose || attempt.usageOperationId === null) {
       throw new Error('story play attempt has no funded operation');
     }
-    const [operation] = await tx
-      .select({
-        executionBinding: usageOperation.executionBinding,
-        expiresAt: usageOperation.expiresAt,
-      })
-      .from(usageOperation)
-      .where(eq(usageOperation.id, attempt.usageOperationId));
-    if (!operation) {
+    const operation = await readOperationIdentity(tx, attempt.usageOperationId);
+    // A stored binding that does not parse gives no invocation identity to quote under.
+    if (operation?.executionInvocationId === undefined) {
       return { kind: 'refused', reason: 'operation_missing' };
     }
     const expiresAt = new Date(
@@ -280,9 +275,7 @@ async function reserveIn(
       wire: input.wire,
       maxOutputTokens: input.maxOutputTokens,
       policy: deps.policy[purpose],
-      executionInvocationId: (
-        operation.executionBinding as { executionInvocationId: string }
-      ).executionInvocationId,
+      executionInvocationId: operation.executionInvocationId,
       expiresAt,
     });
     const binding = buildAttemptBinding({

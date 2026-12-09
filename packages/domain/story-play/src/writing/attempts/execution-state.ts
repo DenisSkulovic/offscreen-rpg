@@ -3,9 +3,10 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import { AuthorityDenied } from '@offscreen/stories';
-import type { RunRef } from '@offscreen/usage/composition';
-import type { ExecutionMode } from '../../schemas/selection.js';
-import { readOperationIdentity } from '../../commands/story-execution-mode.js';
+import {
+  readOperationIdentity,
+  type RunRef,
+} from '@offscreen/usage/composition';
 import type { WriterPurpose } from '../policy.js';
 import { executorRefOf } from './bind.js';
 
@@ -60,7 +61,7 @@ export async function requireOwnedAttempt(
     storyId: found.story_id,
     operationId,
     userId: operation.actorId,
-    transport: operation.transport as ExecutionMode,
+    transport: operation.transport,
     routeId: operation.routeId,
     routeVersion: operation.routeVersion,
     priceDigest: operation.priceDigest,
