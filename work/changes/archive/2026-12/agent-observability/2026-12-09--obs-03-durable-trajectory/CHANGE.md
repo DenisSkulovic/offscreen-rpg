@@ -1,6 +1,6 @@
 # OBS-03 | Ordinary durable agent trajectory
 
-**Standing:** READY for construction after [focused confirmation](READINESS-CONFIRMATION.md) of H01–H08 in [READINESS.md](READINESS.md), candidate `f49b99453`. **Accepted — source join released** (2026-12-09): T01–T05 are built on the Change branch; [focused built-result confirmation](BUILT-CONFIRMATION.md) closes H01–H02 at `e0669e01757b03bacd5d0fc48b6e26ab034a90d8`. Not yet joined; OBS-06 joint qualification remains pending. Receipts are under [Built result](#built-result). Target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory`. [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
+**Standing:** DONE at source scope: [focused built-result confirmation](BUILT-CONFIRMATION.md) closes H01–H02 at `e0669e01757b03bacd5d0fc48b6e26ab034a90d8`; joined to `implementation/agent-observability` (2026-12-09). OBS-06 joint qualification remains pending. T01–T05 were built on the Change branch. Receipts are under [Built result](#built-result). Target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory`. [Parent](../../../../open/agent-observability/README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
 
 ## Outcome
 
@@ -81,6 +81,20 @@ Run on the assembled Change branch, provider-free:
 | `node --test infra/development/config.test.mjs infra/development/launcher.test.mjs` | 128 pass, stubbed Docker                                                                                               |
 | `turbo run build typecheck` for the Worker and its dependencies, and Admin          | pass                                                                                                                   |
 | `pnpm --filter @offscreen/story-play test:traced-tree`                              | 1 pass in a `--network none` container; run once without the Worker plugin it failed with "no model span in the trace" |
+
+After [built-result review](BUILT-REVIEW.md) the corrective candidate `e0669e01757b03bacd5d0fc48b6e26ab034a90d8` changed only tests and the proof runner (+458/-15, five files; no production or dependency edit):
+
+| Check | Result |
+| --- | --- |
+| `execution-activities.test.ts` | 48 pass |
+| `pnpm --filter @offscreen/story-play test` (includes the 9 runner custody cases) | 390 pass |
+| Live-finality qualification, disposable `--network none` PostgreSQL | 7 pass |
+| `test:traced-tree` through the corrected runner (`DOCKER_CONTEXT=default`), once | 1 pass, 17.6 s, 1.18 GB peak |
+| `bash -n` on the runner | pass; `shellcheck` not installed; Docker Desktop pipe context not run |
+
+Footprint from `31d5fb5ee` (`pnpm repo:footprint`): code and config +844/-59, tests +2343/-26, docs +31/-4, generated +103/-2, work records +76/-8. Tests exceed the estimate below because of real native fixtures (admission, Activity fact mapping, launcher, connected tree) and, in the correction, the missing fact and custody assertions; they reuse the existing execution and live-finality harnesses. No line gate; consolidation is deferred to the owners below.
+
+Nonblocking findings moved to their owners: Observability README (header/certificate guidance reconciled), infra development README (agent-tracing paragraph now sits with Phoenix), Story Play README (naming in `trace.ts`, unbounded cleanup `docker rm` in the proof runner).
 
 For the reviewer:
 
