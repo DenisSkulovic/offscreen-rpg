@@ -5,5 +5,8 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["test/integration/step-invoker.test.ts"]
+  "include": [
+    "test/integration/step-invoker.test.ts",
+    "test/integration/step-invoker-tracing.test.ts"
+  ]
 }
