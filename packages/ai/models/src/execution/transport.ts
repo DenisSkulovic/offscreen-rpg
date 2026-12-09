@@ -134,7 +134,10 @@ export async function createTransport(
         const signal = AbortSignal.any([ctx.signal, request.signal]);
         const response = await send(wire, request, signal);
         if (response.status >= 300 && response.status < 400) {
-          void response.body?.cancel().catch(() => undefined);
+          const body = response.body;
+          if (body !== null) {
+            void body.cancel().catch(() => undefined);
+          }
           throw new TypeError('redirect refused');
         }
         let id: string | undefined;

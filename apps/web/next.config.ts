@@ -54,6 +54,15 @@ export default function nextConfig(phase: string): NextConfig {
         { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
       ],
     });
+
+    // The developer panels exist only here. A build ignores the variable, so it has no
+    // `page.dev.tsx` route and `@story-host` stays the tsconfig default (ordinary.tsx).
+    if (process.env.OFFSCREEN_DEV_WORKBENCH === '1') {
+      config.pageExtensions = ['dev.tsx', 'tsx', 'ts', 'jsx', 'js'];
+      config.turbopack = {
+        resolveAlias: { '@story-host': './src/story-host/dev.tsx' },
+      };
+    }
   }
   return config;
 }

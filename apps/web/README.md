@@ -23,4 +23,6 @@ pnpm --filter @offscreen/web typecheck
 pnpm --filter @offscreen/web test
 ```
 
+Developer inspection panels are off unless the root `.env.web` has `OFFSCREEN_DEV_WORKBENCH=1`, which only `next dev` reads; the API must also list you ([local opt-in](../../docs/runbooks/development.md#developer-inspection-panels)).
+
 Host development refuses app-local `.env*` files in `apps/web`; configuration is the root `.env.web`. A deployment supplies `API_INTERNAL_URL=http://game-api:3001`; with no valid binding `/healthz/ready` is 503 and private pages show the unavailable error. Private pages call `requireUser()` themselves; there is no layout- or proxy-level gate.

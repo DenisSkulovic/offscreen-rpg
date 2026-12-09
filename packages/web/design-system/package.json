@@ -17,7 +17,8 @@
     "@base-ui/react": "1.9.0",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
-    "lucide-react": "0.474.0"
+    "lucide-react": "0.474.0",
+    "react-resizable-panels": "4.27.1"
   },
   "peerDependencies": {
     "react": "19.3.0",

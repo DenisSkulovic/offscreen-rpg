@@ -11,8 +11,14 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createSessions, type TestUser } from '../fixtures/auth';
 import { createStackDatabase, type StackDatabase } from './database';
-import { ACCOUNT_COUNT, createFundingLane, type FundingState } from './funding';
+import {
+  ACCOUNT_COUNT,
+  createFundingLane,
+  fundUser,
+  type FundingState,
+} from './funding';
 import { startGateway } from './gateway';
 import type { Preconditions } from './preconditions';
 import { freePort, httpOk, ManagedProcess, run } from './processes';
@@ -25,12 +31,20 @@ import {
   WRITER_ROUTE,
 } from './producer-env';
 import { publishBuiltinStorytellers } from './storytellers';
-import { REPO_ROOT } from './workspace';
+import {
+  checkNoWebEnvFiles,
+  checkWorkbenchOverrides,
+  type StackProfile,
+} from './workbench-profile';
+import { loadFrom, REPO_ROOT } from './workspace';
 
 export type ServiceName = 'temporal' | 'api' | 'worker' | 'web';
 
 export interface Stack {
-  /** The browser origin (the gateway). */
+  readonly profile: StackProfile;
+  /** Funded users named in DEV_INSPECTORS; empty in the ordinary profile. */
+  readonly inspectors: readonly TestUser[];
+  /** The browser origin: the gateway, or `next dev` itself in the workbench profile. */
   readonly origin: string;
   readonly apiOrigin: string;
   readonly temporalAddress: string;
@@ -52,6 +66,7 @@ export interface Stack {
 }
 
 export interface StackOptions {
+  readonly profile?: StackProfile;
   readonly overrides?: Record<string, string | undefined>;
   /** Skip the build when an earlier stack of this run already built. */
   readonly build?: boolean;
@@ -65,11 +80,18 @@ const BUILD_FILTERS = [
   'document-collections',
 ].map((name) => `--filter=@offscreen/${name}...`);
 
-export async function buildWorkspace(): Promise<void> {
+export async function buildWorkspace(
+  profile: StackProfile = 'ordinary',
+): Promise<void> {
   const env = baseEnv();
+  // `next dev` needs no production Web build; Web's dependencies are still built.
+  const filters =
+    profile === 'workbench'
+      ? [...BUILD_FILTERS, '--filter=!@offscreen/web']
+      : BUILD_FILTERS;
   await run({
     command: 'pnpm',
-    args: ['exec', 'turbo', 'run', 'build', ...BUILD_FILTERS],
+    args: ['exec', 'turbo', 'run', 'build', ...filters],
     cwd: REPO_ROOT,
     env,
   });
@@ -108,12 +130,76 @@ async function retried(
   }
 }
 
+interface HostIdentity {
+  setupIdentity(root: string, project: string): unknown;
+  validateIdentity(
+    root: string,
+    project: string,
+    options: { key: boolean },
+  ): { certPem: string };
+  derivedEnv(root: string, role: 'api' | 'web'): Record<string, string>;
+  waitForApi(input: {
+    certPem: string;
+    port: number;
+    deadlineMs: number;
+    attemptMs: number;
+  }): Promise<void>;
+}
+
+/** A throwaway loopback certificate inside the run's own directory, as host development makes one. */
+function createApiCertificate(workDir: string, namespace: string) {
+  const identity = loadFrom<HostIdentity>(
+    '.',
+    './infra/development/host-identity.mjs',
+  );
+  identity.setupIdentity(workDir, namespace);
+  const { certPem } = identity.validateIdentity(workDir, namespace, {
+    key: true,
+  });
+  return {
+    apiTls: identity.derivedEnv(workDir, 'api'),
+    webTrust: identity.derivedEnv(workDir, 'web'),
+    apiReady: (port: number) =>
+      identity
+        .waitForApi({ certPem, port, deadlineMs: 2_000, attemptMs: 1_000 })
+        .then(
+          () => true,
+          () => false,
+        ),
+  };
+}
+
+/** Saved and funded before the API starts, because DEV_INSPECTORS needs their ids. */
+async function createFundedInspectors(
+  stack: Parameters<typeof createSessions>[0],
+  funding: FundingState,
+): Promise<TestUser[]> {
+  const sessions = createSessions(stack);
+  try {
+    const inspectors: TestUser[] = [];
+    for (const name of ['E2E Inspector A', 'E2E Inspector B']) {
+      const user = await sessions.createUser(name);
+      await fundUser(funding, user.userId);
+      inspectors.push(user);
+    }
+    return inspectors;
+  } finally {
+    await sessions.close();
+  }
+}
+
 export async function startStack(
   pre: Preconditions,
   options: StackOptions = {},
 ): Promise<Stack> {
+  const profile = options.profile ?? 'ordinary';
+  const workbench = profile === 'workbench';
+  if (workbench) {
+    checkWorkbenchOverrides(options.overrides);
+    checkNoWebEnvFiles(join(REPO_ROOT, 'apps/web'));
+  }
   if (options.build !== false) {
-    await buildWorkspace();
+    await buildWorkspace(profile);
   }
 
   const workDir = mkdtempSync(join(tmpdir(), 'offscreen-e2e-'));
@@ -130,8 +216,8 @@ export async function startStack(
       freePort(),
       freePort(),
     ]);
-  const origin = `http://127.0.0.1:${originPort}`;
-  const apiOrigin = `http://127.0.0.1:${apiPort}`;
+  const origin = `http://127.0.0.1:${workbench ? webPort : originPort}`;
+  const apiOrigin = `${workbench ? 'https' : 'http'}://127.0.0.1:${apiPort}`;
   const temporalAddress = `127.0.0.1:${temporalPort}`;
   const namespace = `e2e-${newSecret().slice(0, 12)}`;
   const authSecret = newSecret();
@@ -185,6 +271,15 @@ export async function startStack(
     };
     await createFundingLane(funding.migratorUrl, WRITER_ROUTE, funding.laneId);
     await publishBuiltinStorytellers(database.fixtureUrl);
+    const certificate = workbench
+      ? createApiCertificate(workDir, namespace)
+      : undefined;
+    const inspectors = workbench
+      ? await createFundedInspectors(
+          { origin, authSecret, fixtureDatabaseUrl: database.fixtureUrl },
+          funding,
+        )
+      : [];
     const env = serviceEnvs({
       origin,
       apiPort,
@@ -200,6 +295,14 @@ export async function startStack(
       authSecret,
       fundedAccountIds: funding.accountIds,
       ...(options.overrides ? { overrides: options.overrides } : {}),
+      ...(certificate && {
+        workbench: {
+          apiOrigin,
+          inspectorIds: inspectors.map((user) => user.userId),
+          apiTls: certificate.apiTls,
+          webTrust: certificate.webTrust,
+        },
+      }),
     });
 
     await add('temporal', {
@@ -233,10 +336,13 @@ export async function startStack(
     });
     await add('api', {
       command: process.execPath,
-      args: ['dist/src/main.js'],
+      // The release entry has no inspection routes.
+      args: [workbench ? 'dist/src/dev-main.js' : 'dist/src/main.js'],
       cwd: join(REPO_ROOT, 'apps/api'),
       env: env.api,
-      ready: () => httpOk(`${apiOrigin}/healthz/ready`),
+      ready: certificate
+        ? () => certificate.apiReady(apiPort)
+        : () => httpOk(`${apiOrigin}/healthz/ready`),
     });
     await add('worker', {
       command: process.execPath,
@@ -272,7 +378,7 @@ export async function startStack(
       command: process.execPath,
       args: [
         'node_modules/next/dist/bin/next',
-        'start',
+        workbench ? 'dev' : 'start',
         '-H',
         '127.0.0.1',
         '-p',
@@ -282,10 +388,15 @@ export async function startStack(
       env: env.web,
       ready: () => httpOk(`http://127.0.0.1:${webPort}/healthz/ready`),
     });
-    gateway = await startGateway(originPort, apiPort, webPort);
+    // `next dev` rewrites `/api` itself and needs its own origin for reloading.
+    if (!workbench) {
+      gateway = await startGateway(originPort, apiPort, webPort);
+    }
 
     started = true;
     return {
+      profile,
+      inspectors,
       origin,
       apiOrigin,
       temporalAddress,

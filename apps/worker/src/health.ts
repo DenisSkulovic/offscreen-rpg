@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 
 export interface HealthProbes {
   live(): boolean;
@@ -17,6 +17,26 @@ export async function listenHealth(
     '/startupz': () => probes.started(),
     '/readyz': () => probes.ready(),
   };
+  const finish = (response: ServerResponse, status: number) => {
+    if (response.writableEnded || response.destroyed) {
+      return;
+    }
+    const terminate = () => {
+      if (!response.writableEnded && !response.destroyed) {
+        response.destroy();
+      }
+    };
+    if (response.headersSent) {
+      terminate();
+      return;
+    }
+    try {
+      response.writeHead(status);
+      response.end();
+    } catch {
+      terminate();
+    }
+  };
   const server = createServer((request, response) => {
     const check = checks[request.url ?? ''];
     void (async () => {
@@ -28,8 +48,10 @@ export async function listenHealth(
           status = 503;
         }
       }
-      response.writeHead(status).end();
-    })();
+      finish(response, status);
+    })().catch(() => {
+      finish(response, 503);
+    });
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);

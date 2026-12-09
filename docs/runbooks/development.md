@@ -193,6 +193,20 @@ An existing `.env.play` without `MODELS_TRANSPORT` is not upgraded automatically
 - The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
 - If the database is recreated, delete `.env.play.funding`.
 
+## Developer inspection panels
+
+The panels beside a story show what the Storyteller did. They are off by default, for local development only, and need [local story play](#local-story-play-scripted-or-live-transport) set up first.
+
+1. Sign in, open `http://127.0.0.1:<web-port>/api/me` and copy your own `id`. Do not guess it from an email address.
+2. Add one line to your private `.env.web`: `OFFSCREEN_DEV_WORKBENCH=1`
+3. Add one line to your private `.env.api`: `DEV_INSPECTORS=<your id>` (several IDs are separated by commas, without spaces).
+4. Stop `pnpm dev` (or `pnpm dev:scripted`) and start it again.
+5. Start a new story with the **Inspect (developer)** box ticked. Only a story started that way can be inspected.
+
+To turn it off, remove the two lines and restart. Setup never writes either line, and neither is read from your shell. Live text preview stays off: the launcher gives no preview setting to the API or the Worker.
+
+Both files accept only these exact extra lines. If the launcher says the `api` or `web` configuration is invalid after an edit, run `node infra/development/config.mjs emit api >/dev/null` (or `emit web`) from the checkout root to see why. Always keep `>/dev/null`: the normal output contains secrets. `DEV_INSPECTORS` without story play configured is refused.
+
 ## Local Admin access
 
 Offscreen Control (`/control`) is for local development only: it shows your own account's Usage and lets you set its allowance. Nobody has access until you grant it.

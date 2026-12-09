@@ -17,6 +17,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 dist/
+dist-release/
 build/
 coverage/
 out/

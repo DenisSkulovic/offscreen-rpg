@@ -1,5 +1,5 @@
 // Which route a request is reported under, over the built application with every optional
-// module registered. Requests are anonymous unless a test signs in: a guard's refusal still
+// module registered, the local-only inspection routes included. Requests are anonymous unless a test signs in: a guard's refusal still
 // comes after the route matched, so no operation or database is needed.
 /* global fetch, AbortController, setTimeout */
 import assert from 'node:assert/strict';
@@ -10,6 +10,7 @@ import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
+import { createLocalInspection } from '../dist/src/bootstrap/local-inspection.js';
 import { readInspectionConfig } from '../dist/src/config/env.schema.js';
 
 const ORIGIN = 'http://localhost:3000';
@@ -100,7 +101,7 @@ async function observed(run, { signedIn = false, devOperations } = {}) {
     logger,
     admin: { operations: {}, close: async () => {} },
     storyArchive: {},
-    devOperations,
+    localInspection: createLocalInspection(devOperations),
     story: {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
