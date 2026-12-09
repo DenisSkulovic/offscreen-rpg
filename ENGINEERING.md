@@ -41,7 +41,7 @@ A **Change** is a planned lasting implementation **or substantive authoritative-
 
 **Only [work/QUEUE.md](work/QUEUE.md) selects independently tracked executable work.** `Current work: none` is a legitimate state, not a reason to pick a random old ticket. Upon landing code, reconcile the affected permanent docs, implementation evidence and a closeout ledger. Retire completed packets to archive so the live queue stays narrow.
 
-See the [Change work-unit standard](.agents/references/change-work-unit-standard.md), [workflow skill](.agents/skills/change-workflow/SKILL.md) and [change reconciliation guard](.agents/rules/documentation.md). Avoid inventing implementation Changes for research-only work or trivial text fixes; a substantive canonical documentation revision may legitimately be a documentation Change.
+See the [Change work-unit standard](.agents/references/planner-investigation-standard.md#work-units), [workflow skill](.agents/skills/change-workflow/SKILL.md) and [change reconciliation guard](.agents/rules/documentation.md). Avoid inventing implementation Changes for research-only work or trivial text fixes; a substantive canonical documentation revision may legitimately be a documentation Change.
 
 ## 3. Make documentation a navigable, testable wiki
 

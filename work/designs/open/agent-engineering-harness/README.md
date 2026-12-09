@@ -24,7 +24,7 @@ Tests passed and reviews passed throughout. The harness already named the right 
 | C2 | **The severity table rates avoidable complexity as Medium: "record and defer".** A later paragraph contradicts it. | [review-policy.md](../../../../.agents/rules/review-policy.md), MEDIUM row. | Complexity defects get recorded rather than corrected: the duplicate attempts counter (`run-turn.ts:110`, `outcome.ts:100`) and context caps checked in three layers. |
 | C3 | **Task cards split a mechanism by files.** The card gives "May write: exact paths", "Read: 2–5 anchors", "Algorithm: settled recipe", "Do not redesign", and "A construction task may have none [checks]". | [task-execution-standard.md](../../../../.agents/references/task-execution-standard.md), [implementer agent](../../../../.claude/agents/implementer.md). 39 packets use `May write`, e.g. [DOM-E3-03](../../../changes/open/story-play-reconstruction/dom-e3-03-erasure-and-paid-steps/TASKS.md). | Each file grows its own guard for a shared invariant. This is a structural risk, not a traced cause. |
 | C4 | **The agents that design cannot measure, and the agents that measure cannot redesign.** Adjacent designs for one subsystem are merged by committee. | Read-only design sessions ([CHATGPT.md](../../../../CHATGPT.md)). AGT, CAP, CTX, SKL, TOOL and LLM all design one agent runtime. 34 open designs. | Merging keeps the union of capabilities. Plausible; causal history not established. |
-| C5 | **The structural sensors are switched off.** The quality rule asks for manual self-measurement and forbids "a new analyzer". `lint:quality` exists, but CI runs neither it nor Knip. | [code-quality.md](../../../../.agents/rules/code-quality.md); `.github/workflows/code.yml`. Main has 1,940 violations in 387 files (Story Play 840, Usage 237, Models 171). | Nothing exposes growth while code is being built. |
+| C5 | **The structural sensors are switched off.** The quality rule asks for manual self-measurement and forbids "a new analyzer". `lint:quality` exists, but CI runs neither it nor Knip. | [code-quality.md](../../../../.agents/rules/code-quality.md); `.github/workflows/structure.yml`. Main has 1,940 violations in 387 files (Story Play 840, Usage 237, Models 171). | Nothing exposes growth while code is being built. |
 | C6 | **Retirement waits for every old test to be matched.** | `executeGeneration` (538 lines, used only by tests) is kept until its 2,956 test lines show equivalence (WAVE-VII-REPOSITORY-HEALTH:72,102). Production fills five dummy policy fields with `1` for it. | Retiring code costs more than keeping it. RH08-05 also shows the opposite risk: moving a meaningful witness exposed real cancellation and recovery defects (D6). |
 | C7 | **The harness grows the way the code does.** It went from 57k to 126k words in 3.5 weeks, with 41 dated owner-direction markers, and it contradicts itself (C2, C3 against replacement-first, C5). | `AGENTS.md` is 3,200 words and always loaded. Words read before touching code: implementer 17.5k, reviewer 17.6k, designer 27.7k, planner 32.5k. | The most visible text wins over later corrections. |
 | C8 | **Process records outgrow the product.** | Work records are 215k lines, 2.7× production source, and grew by 80k lines in two days. | Effort goes into documents rather than into the resulting system. |
@@ -95,7 +95,7 @@ Within this model there are three categories of change:
 
 ## 4. Mechanical sensors and enforcement integrity
 
-The sensors reuse existing tools: ESLint 10.10 native bulk suppressions, Knip 6.53 and Git. The only new code is one gate script of about 30 lines.
+The sensors reuse existing tools: ESLint 10.10 native bulk suppressions, Knip 6.53 and Git. The only new code is one gate script (about 190 formatted lines).
 
 **Three tiers.** No mechanism claims more than its tier.
 
@@ -119,10 +119,10 @@ The sensors reuse existing tools: ESLint 10.10 native bulk suppressions, Knip 6.
 
    A Knip finding is a lead to investigate, not permission to delete.
 
-**The gate.** `scripts/repo-tools/check-structure.sh [--target <ref>]` runs:
+**The gate.** `scripts/repo-tools/check-structure.mjs [--target <ref>] [--prune] [--allow-control-change]` runs:
 
 1. the structural ESLint config, which holds only the type-unaware parser, the six existing rules and `noInlineConfig`, and covers production source with tests excluded;
-2. `knip --production --include-entry-exports -W <enforced list>`. The list starts with the five packages that are clean today: `commerce/billing`, `commerce/pricing`, `foundation/config`, `web/admin` and `web/authn`.
+2. `knip --production --include-entry-exports -W <enforced list>`. The list starts with the three workspaces that are clean today: `foundation/config`, `web/admin` and `web/authn`. `commerce/billing` and `commerce/pricing` are README-only placeholders, not workspaces.
 3. with `--target`, the tier-2 report.
 
 `pnpm check:structure` calls it. Agents run it while building and before handoff. A `pre-push` hook added to the existing `.githooks/` runs it with `--target origin/main`.
@@ -132,9 +132,9 @@ The sensors reuse existing tools: ESLint 10.10 native bulk suppressions, Knip 6.
 - `eslint.quality.config.mjs`
 - `eslint-suppressions.json`
 - `knip.json`
-- `scripts/repo-tools/check-structure.sh`
+- `scripts/repo-tools/check-structure.mjs`
 - `.githooks/`
-- `.github/workflows/code.yml`
+- `.github/workflows/structure.yml`
 
 The custodian does the following at the existing locked join, inside the merge tree:
 
@@ -142,7 +142,7 @@ The custodian does the following at the existing locked join, inside the merge t
 2. Run `git checkout <target> -- <control paths>`, then run the gate with `--pass-on-unpruned-suppressions`. The candidate is always judged with the target's thresholds, baseline, enforcement list and gate script.
 3. Run `--prune-suppressions` and include the shrunken baseline in the join commit, so the baseline only shrinks. New suppressions enter only through an authorized tooling Change, using `--suppress-rule`.
 
-**CI** (`code.yml`) applies step 2 as a separate job:
+**CI** (`structure.yml`) runs the gate:
 
 - `BASE` is `github.event.pull_request.base.sha` on `pull_request`, and `github.event.before` on `push`. On a new branch, `before` is all zeros, so `BASE` becomes the merge base with `origin/main`.
 - The job first runs `git fetch --no-tags --depth=1 origin $BASE`, because the default checkout is shallow.
