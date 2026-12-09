@@ -20,6 +20,7 @@ import {
   type OpeningStartRequest,
   type RetryRequest,
 } from '@offscreen/story-play/schemas';
+import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { DATABASE } from '../../database-token.js';
 import { composerRefusal, RefusalError } from '../../http/refusal-codes.js';
 import {
@@ -70,11 +71,13 @@ export class CommandsController {
   ) {
     const { deps, start } = this.commands.requireConfigured();
     const receipt = acknowledged(
-      await this.operations.launchStory(
-        this.database.db,
-        deps,
-        { userId: request.user.id },
-        { ...body, launchId },
+      await traceOperation('story.launch', () =>
+        this.operations.launchStory(
+          this.database.db,
+          deps,
+          { userId: request.user.id },
+          { ...body, launchId },
+        ),
       ),
     );
     await start(receipt);
@@ -99,11 +102,13 @@ export class CommandsController {
     const { deps, start } = this.commands.requireConfigured();
     return this.admitted(
       operationId,
-      this.operations.admitDecision(
-        this.database.db,
-        deps,
-        { userId: request.user.id },
-        { ...body, storyId, operationId },
+      traceOperation('story.admit_decision', () =>
+        this.operations.admitDecision(
+          this.database.db,
+          deps,
+          { userId: request.user.id },
+          { ...body, storyId, operationId },
+        ),
       ),
       start,
     );
@@ -122,11 +127,13 @@ export class CommandsController {
     const { deps, start } = this.commands.requireConfigured();
     return this.admitted(
       operationId,
-      this.operations.admitOpeningStart(
-        this.database.db,
-        deps,
-        { userId: request.user.id },
-        { ...body, storyId, operationId },
+      traceOperation('story.admit_opening_start', () =>
+        this.operations.admitOpeningStart(
+          this.database.db,
+          deps,
+          { userId: request.user.id },
+          { ...body, storyId, operationId },
+        ),
       ),
       start,
     );
@@ -145,11 +152,13 @@ export class CommandsController {
     const { deps, start } = this.commands.requireConfigured();
     return this.admitted(
       operationId,
-      this.operations.admitRetry(
-        this.database.db,
-        deps,
-        { userId: request.user.id },
-        { ...body, storyId, operationId },
+      traceOperation('story.admit_retry', () =>
+        this.operations.admitRetry(
+          this.database.db,
+          deps,
+          { userId: request.user.id },
+          { ...body, storyId, operationId },
+        ),
       ),
       start,
     );
