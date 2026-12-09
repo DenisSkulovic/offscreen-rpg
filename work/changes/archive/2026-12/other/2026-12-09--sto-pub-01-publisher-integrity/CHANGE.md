@@ -1,9 +1,9 @@
 # STO-PUB-01 | Built-in publication integrity, truthful outcomes and operator archive
 
-**State:** Corrected after [review 01](review-pass-01.md) (REVISE: H01, M01–M03, L01, L02); awaiting focused confirmation. Not joined.
+**State:** Done at source scope (2026-12-09). [Review 01](review-pass-01.md) REVISE (H01, M01–M03, L01, L02) corrected; [confirmation 02](review-pass-02.md) ACCEPT at `a11f3df02`.
 **Kind:** implementation, compact direct route.
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-CAT-01 and complete publisher integrity", part B). Closes the package gaps "No built-in archive command" and "Publisher residuals" (W6-02) and STO-SIMP-01 review M01/M02.
-**Integration:** `main`, standalone squash, from `c359f5b92`. Branch `change/sto-pub-01-publisher-integrity`, worktree `../offscreen-rpg-sto-pub-01`.
+**Integration:** `main`, standalone squash, from `c359f5b92`, refreshed with `dccd388a4` before join (merged tree: build/typecheck 24 tasks, unit 34/34, tool 23/23, native 45/45, ESLint and check:structure PASS). Branch `change/sto-pub-01-publisher-integrity`, worktree `../offscreen-rpg-sto-pub-01`.
 
 ## Outcome
 

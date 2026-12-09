@@ -174,6 +174,7 @@ Inspected at `main` `19de59dea` (2026-12-09); content validation and revision wr
 - **No management routes or screens.** No API route or web screen reaches the custom profile lifecycle.
 - **Portrait not built.**
 - **No HTTP catalogue-response witness.** `apps/api` tests cover catalogue route matching only, not the response body. Add one with the management API integration ([STO-CAT-01 review](../../../work/changes/archive/2026-12/other/2026-12-09--sto-cat-01-catalogue-reads/review-pass-01.md) M02).
+- **Maintenance debt** (STO-PUB-01 confirmation): [`skills/publish.ts`](src/skills/publish.ts) now holds only skill preparation (`prepareSkill`); persistence and `publishSkill` are in [`skills/persist.ts`](src/skills/persist.ts). The name is kept because the baseline suppressions for `prepareSkill`'s inherited complexity and length are keyed by that path. Rename it when `prepareSkill` is simplified below the limits.
 - **Evidence scope.** Native STO-Q1/Q2 cases passed at WVW-03 source scope (12/12, joined `abe70cee8`) and W6-02 G01/G02 passed; both are historical source-scope evidence, not a proof of current source. W6-02 G03 group acceptance is NOT RUN.
 
 ## Build and test
