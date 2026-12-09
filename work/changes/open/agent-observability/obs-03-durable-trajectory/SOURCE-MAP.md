@@ -23,9 +23,10 @@ Inspected 2026-12-09, `main` `d4f3271df78c2a686c1c0366084499462db6f716`. Source 
 
 | Where | Fact |
 | --- | --- |
-| `change/obs-01-phoenix-service` `235e63c45`, `dev-actions.sh::phoenix_state` | Prints `absent` or `present <phoenixStatus> <phoenixHealth> <haproxyStatus> <haproxyHealth>`; refuses (exits) on anything not owned. Loads its own roles, so call it in a subshell |
+| `change/obs-01-phoenix-service` `e38fc0f1a`, `dev-actions.sh::phoenix_state` | Prints `absent` or `present <phoenixStatus> <phoenixHealth> <haproxyStatus> <haproxyHealth>`; refuses (exits) on anything not owned, including extra network members and changed limits (`infra/development/phoenix-ownership.mjs`). Each Docker command is bounded at 15 s, the whole check is not. Loads its own roles, so call it in a subshell |
 | same branch, `launcher.test.mjs::withPlayWorker` | The fake Worker writes its environment variable names to the receipts |
-| `change/obs-02-agent-tracing` `e54c4ea5f` | `agent-tracing.ts` and the Models `prepareWire` suppression are committed |
+| `change/obs-02-agent-tracing` `06199c392` | `agent-tracing.ts`: names and kinds in `SPAN_KIND_BY_NAME`, attribute keys in the `switch` of `isValidAttributes`, closed resource and scope checks. Models `prepareWire` suppression |
+| `story-play/test/integration/durable/setup.ts::script` | The scripted completion has tool calls and usage, no reasoning field |
 | `story-play/test/integration/durable/` | Not matched by the package's `test:integration` glob; run by file |
 
 ## Tracer API

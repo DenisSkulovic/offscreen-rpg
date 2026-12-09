@@ -57,6 +57,8 @@ Token counts use `llm.token_count.*` so Phoenix counts them. Phoenix may then sh
 | OBS-01 | `config.mjs`, `dev-actions.sh` | T04 starts after OBS-01 joins; it calls `phoenix_state` |
 | TEMPORAL-OPS-01 (unjoined) | `create-activities.ts`, `types.ts`, `generate-step.ts`, `dev-actions.sh`, Story Play and Worker READMEs | Not a prerequisite. Whichever joins second reconciles. If it joins first, reuse its step-number parser and its settlement disposition |
 | DWB-E3-01 (unjoined) | `config.mjs`, `dev-actions.sh` | T04 rechecks both |
+| GAME-OBS-08A (on `main`) | `observability/src/startup.ts` | It has a drop-only span filter (`dropUnadmitted`) shaped like the agent tracer's processor. Sharing it is optional, at the OBS-02 join if it reads better; not a reason to rebuild the tracer |
+| GAME-OBS-08B (unjoined) | API tracing, development Collector | No shared code. After it joins, other spans on the API's global provider are dropped; OBS-03 makes no API spans and T05 uses its own provider |
 
 ## Proof left to OBS-06 (NOT RUN)
 
@@ -64,8 +66,8 @@ A provider-free scripted story with a held and a published attempt: spans in Pho
 
 ## Still blocks readiness
 
-1. OBS-02 not joined (blocks T01 and T05). Built and published; its review is asked whether the tracer's admission code should be simpler, which T01 extends.
-2. OBS-01 not joined (blocks T04). Built and published.
+1. OBS-02 not joined (blocks T01 and T05). Corrected after its built-result review at `06199c392`, awaiting focused confirmation. T01 is written against that admission shape. It conflicts with current `main` in `step-invoker.ts`; the join keeps both the suppression wrapper and `main`'s edits.
+2. OBS-01 not joined (blocks T04). Corrected after its built-result review at `e38fc0f1a`, awaiting focused confirmation.
 3. Not checked in a browser: the first sign-in and key creation screens. Through the API on 2026-12-09 Phoenix 22.1.0 marked the initial password for reset, issued a system key, and accepted ingest with it (200) and not without (401).
 4. Independent readiness review and a named owner commission.
 
