@@ -1,6 +1,6 @@
 # STORIES-REQ-01 | Stories requirements consolidation
 
-**State:** Done (2026-12-09). Review 01 REVISE at `863316323`; focused correction at `4768086ea`; Review 02 ACCEPT WITH MINOR CORRECTIONS, with L01 applied; squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done (2026-12-09). Review 01 REVISE at `863316323`; focused correction at `4768086ea`; Review 02 ACCEPT WITH MINOR CORRECTIONS, with L01 applied; squash-joined to `main` at `35fb1aaf6` ([archive ledger](../../README.md)).
 **Kind:** documentation.
 **Approval and owner:** owner-authorized requirements-first pass (AEH-D02/D03, 2026-12-09). The dedicated ChatGPT planner holds requirements, design, planning and independent review authority. This Change promotes accepted intent and records unresolved matters; it ratifies no new guarantee, policy, retention, deletion right or mechanism.
 **Integration:** `main`, from `19de59dea`. Branch `change/stories-requirements-consolidation`.
