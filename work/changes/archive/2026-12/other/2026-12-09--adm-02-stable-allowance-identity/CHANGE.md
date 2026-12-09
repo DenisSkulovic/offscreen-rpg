@@ -1,6 +1,6 @@
 # ADM-02 | Stable allowance identity and honest financial projections
 
-**State:** Done at source scope (2026-12-09). Review 01 REVISE (H01/H02) corrected; Review 02 ACCEPT of `babae0769a0534710b373be7a3840105a287d754`; reconciled with `main` `69e2bc0e2` and squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-09). Review 01 REVISE (H01/H02) corrected; Review 02 ACCEPT of `babae0769a0534710b373be7a3840105a287d754`; reconciled with `main` `69e2bc0e2` and squash-joined to `main` at `85c436a01` ([archive ledger](../../README.md)).
 **Kind:** implementation.
 **Approval and owner:** the owner ratified independent lane policies (2026-12-09) and authorized this corrective simplification; ChatGPT settled the mechanism and holds review authority. No new design dossier.
 **Integration:** `main`, from `747aa79c5` (ADM-REQ-01 landed). Branch `change/adm-02-stable-allowance-identity`.
