@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createRedisClient } from '@offscreen/cache';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
+import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import {
   createStepInvoker,
   createTransport,
@@ -141,8 +142,9 @@ export async function createStoryPlayRole(
     namespace: config.TEMPORAL_NAMESPACE,
     dataConverter,
   });
-  const database = createDatabase(databaseConfig, () =>
-    log('database connection error'),
+  const database = withPoolMetrics(
+    createDatabase(databaseConfig, () => log('database connection error')),
+    'runtime',
   );
 
   const redisFor = (url: string | undefined) => {
