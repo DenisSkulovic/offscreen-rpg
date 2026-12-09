@@ -1,6 +1,6 @@
 # OBS-03 | Ordinary durable agent trajectory
 
-**Standing:** READY for construction after [focused confirmation](READINESS-CONFIRMATION.md) of H01–H08 in [READINESS.md](READINESS.md), candidate `f49b99453`. Owner-authorized construction proceeds on the Change branch; built-result review and source join remain required. Target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory`. [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
+**Standing:** READY for construction after [focused confirmation](READINESS-CONFIRMATION.md) of H01–H08 in [READINESS.md](READINESS.md), candidate `f49b99453`. **Built and awaiting built-result review** (2026-12-09): T01–T05 are on the Change branch; not accepted, not joined, nothing on `main` records spans. Receipts are under [Built result](#built-result). Target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory`. [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
 
 ## Outcome
 
@@ -68,6 +68,26 @@ Phoenix may show its own price estimate from the token counts; the settled charg
 | TEMPORAL-OPS-01 (unjoined, seen at `336eb6d38`) | `create-activities.ts`, `report.ts`, `types.ts`, `generate-step.ts`, `settlement-report.ts`, `attempt.workflow.ts`, `dev-actions.sh`, READMEs | Not a prerequisite; whichever joins second reconciles. Its `reportSettlement` runs inside the custody guard and its log fields (free code words, provider generation id) must never feed the trace. Recheck `abandon`'s return |
 | DWB-E3-01 (unjoined, seen at `a89ff4b59`)       | `config.mjs`, `dev-actions.sh`, `pnpm-lock.yaml`                                                                                              | Keep its role opt-ins and locked packages; the coordinator reconciles the lockfile and runs both launcher suites at the join                                                                                                   |
 | GAME-OBS-08A, 08B, 09A (on `main`)              | `observability` package                                                                                                                       | No shared tracer code                                                                                                                                                                                                          |
+
+## Built result
+
+Run on the assembled Change branch, provider-free:
+
+| Check                                                                               | Result                                                                                                                 |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter @offscreen/observability test`                                       | 39 pass                                                                                                                |
+| `pnpm --filter @offscreen/story-play test`                                          | 373 pass                                                                                                               |
+| `pnpm --filter @offscreen/worker test` with `TEMPORAL_CLI`                          | 32 pass, including the lifecycle cases against a disposable Temporal server                                            |
+| `node --test infra/development/config.test.mjs infra/development/launcher.test.mjs` | 128 pass, stubbed Docker                                                                                               |
+| `turbo run build typecheck` for the Worker and its dependencies, and Admin          | pass                                                                                                                   |
+| `pnpm --filter @offscreen/story-play test:traced-tree`                              | 1 pass in a `--network none` container; run once without the Worker plugin it failed with "no model span in the trace" |
+
+For the reviewer:
+
+- The launcher and its test had two conflicts with the joined developer workbench; both sides were kept.
+- pnpm moved three existing transitive lock entries to `@opentelemetry/api` 1.10.0; they were restored by hand and the frozen install passes, so the lockfile only adds.
+- `TEMPORAL-OPS-01` is still unjoined and overlaps Story Play's Activities and the development scripts.
+- The authorization double release is unchanged and recorded in the [Story Play README](../../../../../packages/domain/story-play/README.md#when-something-is-interrupted).
 
 ## Proof left to OBS-06 (NOT RUN)
 
