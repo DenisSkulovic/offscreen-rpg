@@ -15,11 +15,12 @@ Give a designated local operator an honest view of the accounts they were grante
 - **Backend-authorized entry.** Every Control page, whether reached by link, direct URL, reload or server rendering, asks the API (`GET /api/admin/me`) before rendering the shell or any private data. A user without `control.enter`, or a host without Admin routes, sees a 404; an unavailable API shows "Control is unavailable", never the shell.
 - **Only permitted data.** The list shows only the accounts the API returns, with a "My account" shortcut only when the operator's own account is among them, and filters them locally. The account page shows the summary and Usage figures only as the API returns them. 403 and 404 both read "not available", without saying which.
 - **Honest states.** Loading, refused, failed, missing account, ambiguous account, missing policy, missing allowance, missing, ambiguous or unavailable lane, and unknown transport and funding attribution are each shown as what they are. No lane state is presented as "ready to spend". Recorded expenditure is labelled as not a supplier invoice. A failed read offers an explicit retry.
+- **Name what is administered.** The account page identifies the lane-owned policy it shows and changes, and its transport (scripted or live), beside the allowance, the rules and the expenditure; scripted figures are never presented as real money. `(not built)`: the transport is named only beside the expenditure.
 - **Exact money.** Amounts are shown exactly from integer microdollar text, with signed remaining amounts (negative headroom stays negative). Input is a plain non-negative USD amount with at most 6 decimal places, converted to microdollars without floating point; anything else is not submittable.
 - **The change form.** It appears when the operator holds an allowance grant for some account; whether this account may be changed is decided by the server. It sets the whole lifetime cap, not an increment. A reason is required. A preview of remaining headroom is computed from the figures on screen and labelled as a preview, not a reservation. A cap below settled plus held amounts needs explicit confirmation that those amounts remain owed.
 - **No change from stale figures.** While a Usage read is running or has failed, no new change can start. Figures kept after a failed refresh are labelled with the time they were read.
 - **Definite versus unconfirmed.** Only `400 invalid_request` and the 409 codes `allowance_revision_mismatch`, `allowance_command_conflict` and `allowance_unavailable` are shown as "not saved", followed by a fresh read. Every other failure, including 503 `unavailable`, a lost response and an unreadable success, is shown as "not confirmed: may or may not have been saved".
-- **Explicit retry.** An unconfirmed change locks the form and offers a retry that sends the identical frozen command: same command ID, same body. A new change always gets a new command ID and the revision just read.
+- **Explicit retry.** An unconfirmed change locks the form and offers a retry that sends the identical frozen command: same command ID, same body. A new change always gets a new command ID and the revision just read, and is meant for the policy on screen; the server must refuse it rather than apply it to another lane's policy ([stable policy identity](../../domain/admin/README.md#required-behavior), `(not built)`).
 - **Reload.** After a reload the screen reads the current policy again. It does not say whether an earlier unconfirmed command caused what it shows, and it warns before leaving a page that holds an unconfirmed retry.
 
 ### Invariants
@@ -52,7 +53,7 @@ Routes: `apps/web/app/(control)/control/`.
 ## Known gaps
 
 - With an ambiguous lane set the screen shows zero expenditure and "no policy exists" because the server sends those values; see [Admin limits](../../domain/admin/README.md#limits).
-- The shown allowance and expenditure are those of the administration-selected lane only; the screen names its transport beside the expenditure but not beside the allowance. See the potential contradiction under [domain Admin requirements](../../domain/admin/README.md#not-required).
+- The allowance form does not say which lane's policy it changes, and the server does not bind the change to the lane that was read; see the High item in [Admin limits](../../domain/admin/README.md#limits).
 
 ```bash
 pnpm --filter @offscreen/admin-web test
