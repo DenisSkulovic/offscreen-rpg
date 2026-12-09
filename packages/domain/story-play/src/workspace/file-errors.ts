@@ -76,7 +76,7 @@ export const refusalFor = (
       return new ContentBusyRefusal(path);
     case 'corrupt':
       return new ContentCorruptRefusal(path);
-    default:
+    case undefined:
       if (isRefusal(error)) {
         return error;
       }

@@ -68,6 +68,9 @@ export function playerPhaseOf(state: StoryState | undefined): PlayerPhase {
         state.purpose === 'initialization'
         ? 'preparing'
         : 'writing';
+    case 'published':
+    case null:
+      return 'preparing';
     default:
       return 'preparing';
   }
