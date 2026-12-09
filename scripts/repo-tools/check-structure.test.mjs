@@ -1,7 +1,7 @@
 // Regression witness for the structure gate's control authority (owner exception 2026-12-09).
 // Run when the gate or its controls change: node --test scripts/repo-tools/check-structure.test.mjs
 // Only the control check is exercised: a stub `pnpm` fails the later lint and Knip steps, and
-// stops pnpm from installing into the fixture.
+// stops pnpm from installing into the fixture. A fixture can give the stub a Knip JSON report.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -19,7 +19,10 @@ const GATE = new URL('./check-structure.mjs', import.meta.url).pathname;
 // Passing the control check means reaching the lint step, which the stub `pnpm` fails.
 const PAST_CONTROLS = /New structural violations|Inherited debt was fixed/;
 const STUB = mkdtempSync(join(tmpdir(), 'check-structure-bin-'));
-writeFileSync(join(STUB, 'pnpm'), '#!/bin/sh\nexit 1\n');
+writeFileSync(
+  join(STUB, 'pnpm'),
+  '#!/bin/sh\ncase "$*" in *"--reporter json"*) [ -n "$KNIP_JSON" ] && printf %s "$KNIP_JSON" && exit 0;; esac\nexit 1\n',
+);
 chmodSync(join(STUB, 'pnpm'), 0o755);
 const env = { ...process.env, PATH: `${STUB}:${process.env.PATH}` };
 
@@ -71,7 +74,7 @@ importers:
         version: 4.0.0
 `;
 
-function fixture() {
+function fixture({ migrated = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'check-structure-'));
   const git = (...args) =>
     execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -101,18 +104,21 @@ function fixture() {
   write('pkg/tsconfig.json', tsconfig({ outDir: 'dist' }));
   write('pkg/src/index.ts', 'export {};\n');
   suppress(3);
+  if (migrated) write('knip-inherited.json', '[]\n');
   git('add', '-A');
   git('commit', '-qm', 'base');
+  let knipReport;
   const gate = (...args) => {
     const run = spawnSync('node', [GATE, '--target', 'main', ...args], {
       cwd: dir,
       encoding: 'utf8',
-      env,
+      env: knipReport ? { ...env, KNIP_JSON: knipReport } : env,
     });
     return `${run.stdout}${run.stderr}`;
   };
   const read = (path) => readFileSync(join(dir, path), 'utf8');
-  return { git, write, suppress, gate, read };
+  const knip = (report) => (knipReport = JSON.stringify(report));
+  return { git, write, suppress, gate, read, knip };
 }
 
 // Code-check controls the gate protects as whole files (one of each kind).
@@ -352,4 +358,123 @@ test('authorization never lets structural or ordinary suppressions grow', () => 
     ),
     /eslint.code-suppressions.json must stay empty/,
   );
+});
+
+const inherit = (f, list) =>
+  f.write('knip-inherited.json', `${JSON.stringify(list)}\n`);
+// A target whose list is already ['pkg/a', 'pkg/b'].
+const migrated = () => {
+  const f = fixture();
+  inherit(f, ['pkg/a', 'pkg/b']);
+  f.git('commit', '-qam', 'inherited');
+  return f;
+};
+
+test('admits a Knip allowance only from the exact reviewed migration', () => {
+  const f = fixture({ migrated: false });
+  inherit(f, ['pkg/a']);
+  const before = f.read('eslint-suppressions.json');
+  assert.match(f.gate('--prune'), /may only shrink; not allowed: pkg\/a/);
+  assert.equal(f.read('eslint-suppressions.json'), before);
+  const g = fixture({ migrated: false });
+  const reviewed = squashJoin(g, () => inherit(g, ['pkg/a', 'pkg/b']));
+  assert.match(g.gate('--allow-control-change', reviewed), PAST_CONTROLS);
+  inherit(g, ['pkg/a', 'pkg/b', 'pkg/c']);
+  assert.match(
+    g.gate('--allow-control-change', reviewed),
+    /not allowed: pkg\/c/,
+  );
+  const h = fixture({ migrated: false });
+  assert.match(
+    h.gate('--allow-control-change', squashJoin(h)),
+    /missing or malformed at the reviewed revision[\s\S]*knip-inherited.json is missing; an empty allowance is \[\]/,
+  );
+});
+
+test('lets the Knip allowance only shrink and refuses malformed or missing lists', () => {
+  const f = migrated();
+  inherit(f, ['pkg/a', 'pkg/ab']);
+  assert.match(f.gate(), /not allowed: pkg\/ab/);
+  inherit(f, []);
+  assert.match(f.gate(), PAST_CONTROLS);
+  for (const bad of [
+    '["pkg/b","pkg/a"]',
+    '["pkg/a","pkg/a"]',
+    '["pkg/*"]',
+    '["!pkg/a"]',
+    '["../pkg/a"]',
+    '["pkg/../a"]',
+    '["pkg"]',
+    '["pkg/a/"]',
+    '[1]',
+    '{}',
+    'not json',
+  ]) {
+    f.write('knip-inherited.json', bad);
+    assert.match(f.gate(), /must be a sorted array of unique workspace/, bad);
+  }
+  const g = migrated();
+  g.git('rm', '-q', 'knip-inherited.json');
+  assert.match(g.gate(), /knip-inherited.json is missing/);
+  const h = fixture();
+  h.write('knip-inherited.json', '{"pkg/a":1}');
+  h.git('commit', '-qam', 'malformed target');
+  inherit(h, ['pkg/a']);
+  assert.match(h.gate(), /knip-inherited.json at the target is malformed/);
+});
+
+test('authorization never restores a retired Knip entry', () => {
+  const f = migrated();
+  const reviewed = squashJoin(f, () => {});
+  f.git('reset', '-q', '--hard');
+  inherit(f, ['pkg/a']);
+  f.git('commit', '-qam', 'prune');
+  f.git('merge', '-q', '--squash', 'tooling');
+  inherit(f, ['pkg/a', 'pkg/b']);
+  assert.match(
+    f.gate('--allow-control-change', reviewed),
+    /not allowed: pkg\/b/,
+  );
+});
+
+test('prunes only what a valid Knip report shows clean, and nothing on a bad report', () => {
+  const unchanged = (f) => {
+    assert.equal(f.read('knip-inherited.json'), '["pkg/a","pkg/b"]\n');
+    assert.equal(
+      f.read('eslint-suppressions.json'),
+      JSON.stringify({ 'a.ts': { complexity: { count: 3 } } }),
+    );
+  };
+  for (const report of [
+    undefined, // the stub fails the analysis
+    { issues: [{ file: 'pkg/a/src/index.ts', exports: 'invalid' }] },
+    { issues: [{ file: 'pkg/a/src/index.ts', exports: [] }] },
+    { issues: [{ file: 'pkg/a/src/index.ts', exportz: [{ name: 'x' }] }] },
+    { issues: [{ file: '../pkg/a/x.ts', files: [{ name: 'x' }] }] },
+    { issues: [{ exports: [{ name: 'x' }] }] },
+    { issue: [] },
+  ]) {
+    const f = migrated();
+    if (report) f.knip(report);
+    assert.match(
+      f.gate('--prune'),
+      /Knip analysis failed or its report is malformed/,
+    );
+    unchanged(f);
+  }
+  // pkg/a has only an unused file; pkg/b is clean, so only pkg/b leaves the list.
+  const g = migrated();
+  g.knip({
+    issues: [
+      {
+        file: 'pkg/a/src/orphan.ts',
+        owners: [],
+        files: [{ name: 'pkg/a/src/orphan.ts' }],
+      },
+    ],
+  });
+  assert.match(g.gate(), /clean or gone: pkg\/b; run/);
+  assert.equal(g.read('knip-inherited.json'), '["pkg/a","pkg/b"]\n');
+  g.gate('--prune');
+  assert.deepEqual(JSON.parse(g.read('knip-inherited.json')), ['pkg/a']);
 });

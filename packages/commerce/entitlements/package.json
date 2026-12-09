@@ -6,18 +6,6 @@
     ".": {
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
-    },
-    "./policy": {
-      "types": "./dist/src/policy.d.ts",
-      "default": "./dist/src/policy.js"
-    },
-    "./resolution": {
-      "types": "./dist/src/resolution.d.ts",
-      "default": "./dist/src/resolution.js"
-    },
-    "./dispatch-authority": {
-      "types": "./dist/src/dispatch-authority.d.ts",
-      "default": "./dist/src/dispatch-authority.js"
     }
   },
   "scripts": {

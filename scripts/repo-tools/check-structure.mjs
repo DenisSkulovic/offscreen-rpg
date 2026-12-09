@@ -1,12 +1,13 @@
 // Structure gate. Fails on quality-control changes that were not authorized, weakened compiler
-// strictness, new structural lint violations, a growing suppression baseline and unused exports
-// in enforced packages.
+// strictness, new structural lint violations, growing inherited-debt allowances and unused
+// production code outside the workspaces that inherited it.
 // Prints, for review, how existing violations changed size and what is unused in the files
-// you touched in other packages.
+// you touched in inherited workspaces.
 //
 // Usage: pnpm check:structure [--target <ref>] [--prune] [--allow-control-change <revision>]
 //   --target                compare with the merge base of <ref> and HEAD (default origin/main)
-//   --prune                 shrink eslint-suppressions.json after fixing inherited debt
+//   --prune                 shrink eslint-suppressions.json and knip-inherited.json after
+//                           fixing inherited debt
 //   --allow-control-change  the reviewed revision of a commissioned tooling Change; controls
 //                           must be exactly as they are there (works after a squash)
 // The locked join runs the target's copy of this script, not the candidate's:
@@ -43,12 +44,9 @@ const CONTROL_FILES = [
   '.node-version',
   '.npmrc',
 ];
-// Packages with no unused production exports. Add a package once it is clean; never remove one.
-const KNIP_ENFORCED = [
-  'packages/foundation/config',
-  'packages/web/admin',
-  'packages/web/authn',
-];
+// Workspaces that still have unused production code. Every other workspace is blocking; the
+// list only shrinks.
+const INHERITED = 'knip-inherited.json';
 const KNIP = ['exec', 'knip', '--production', '--include-entry-exports'];
 
 const args = process.argv.slice(2);
@@ -275,6 +273,60 @@ if (grown.length)
   controlChanges.push(
     `${SUPPRESSIONS} grew for ${grown.length} file/rule pairs, e.g. ${grown.slice(0, 3).join(', ')}`,
   );
+// The Knip allowance: a sorted array of unique workspace directories below the root (two or
+// more plain path segments, so no glob, negation, traversal or package name). Undefined when
+// the file is absent, null when it is malformed.
+const WORKSPACE = /^[\w-][\w.-]*(\/[\w-][\w.-]*)+$/;
+const inheritedAt = (revision) => {
+  const text = read(revision, INHERITED);
+  if (text === undefined) return undefined;
+  try {
+    const list = JSON.parse(text);
+    return Array.isArray(list) &&
+      list.every(
+        (entry, i) =>
+          typeof entry === 'string' &&
+          WORKSPACE.test(entry) &&
+          (i === 0 || list[i - 1] < entry),
+      )
+      ? list
+      : null;
+  } catch {
+    return null;
+  }
+};
+// The candidate always has the list ([] when empty). An entry must be on the target's list,
+// and with authorization on the reviewed revision's too. A target from before the list existed
+// admits only the reviewed list, and only with authorization.
+const targetInherited = inheritedAt(base);
+const reviewedInherited =
+  authorized === undefined ? undefined : inheritedAt(reference);
+const candidateInherited = inheritedAt();
+let inherited = candidateInherited ?? [];
+const inheritedProblems = [
+  ...(targetInherited === null
+    ? [`${INHERITED} at the target is malformed.`]
+    : []),
+  ...(authorized !== undefined && !reviewedInherited
+    ? [
+        `${INHERITED} is missing or malformed at the reviewed revision ${authorized}.`,
+      ]
+    : []),
+  ...(candidateInherited === undefined
+    ? [`${INHERITED} is missing; an empty allowance is [].`]
+    : candidateInherited === null
+      ? [`${INHERITED} must be a sorted array of unique workspace directories.`]
+      : []),
+];
+const unallowed = inheritedProblems.length
+  ? []
+  : inherited.filter(
+      (entry) =>
+        (targetInherited === undefined
+          ? authorized === undefined
+          : !targetInherited.includes(entry)) ||
+        (authorized !== undefined && !reviewedInherited.includes(entry)),
+    );
 // Ordinary lint never inherits debt, even through an authorized change.
 const ordinarySuppressions = JSON.parse(
   read(undefined, 'eslint.code-suppressions.json') ?? '{}',
@@ -290,6 +342,10 @@ const refusals = [
   ...(Object.keys(ordinarySuppressions).length
     ? ['eslint.code-suppressions.json must stay empty.']
     : []),
+  ...inheritedProblems,
+  ...(unallowed.length
+    ? [`${INHERITED} may only shrink; not allowed: ${unallowed.join(', ')}`]
+    : []),
 ];
 if (refusals.length) fail(refusals);
 if (authorized)
@@ -300,8 +356,99 @@ if (authorized)
     ].join('\n  ')}`,
   );
 
-// 2. Structural lint against the baseline: no new violations, no more per file and rule.
 const failures = [];
+// 2. Unused-code analysis, before anything is pruned. One full Knip run finds which inherited
+// workspaces are clean or gone and what is unused in touched files. Its JSON reporter
+// (knip 6.53.0) writes one row per file with findings: `file`, optional `owners`, and an array
+// per reported category. Anything else is a failed analysis, never a clean workspace.
+const CATEGORIES = [
+  'binaries',
+  'catalog',
+  'catalogReferences',
+  'cycles',
+  'dependencies',
+  'devDependencies',
+  'duplicates',
+  'enumMembers',
+  'exports',
+  'files',
+  'namespaceMembers',
+  'nsExports',
+  'nsTypes',
+  'optionalPeerDependencies',
+  'subpaths',
+  'types',
+  'unlisted',
+  'unresolved',
+];
+const findings = (row) =>
+  Object.entries(row).flatMap(([kind, items]) =>
+    CATEGORIES.includes(kind)
+      ? items.map((item) => `${kind}: ${item.name ?? JSON.stringify(item)}`)
+      : [],
+  );
+const validRow = (row) =>
+  row !== null &&
+  typeof row === 'object' &&
+  typeof row.file === 'string' &&
+  /^[^/]/.test(row.file) &&
+  !row.file.split('/').includes('..') &&
+  Object.entries(row).every(
+    ([key, value]) =>
+      key === 'file' ||
+      ((key === 'owners' || CATEGORIES.includes(key)) &&
+        Array.isArray(value) &&
+        value.every((item) => item !== null && typeof item === 'object')),
+  ) &&
+  findings(row).length > 0;
+const analysis = spawnSync(
+  'pnpm',
+  // pnpm's own install check would otherwise print ahead of the report.
+  [
+    '--reporter=silent',
+    ...KNIP,
+    '--no-progress',
+    '--no-exit-code',
+    '--reporter',
+    'json',
+  ],
+  {
+    encoding: 'utf8',
+    maxBuffer: 64 << 20,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  },
+);
+let report;
+try {
+  report = analysis.status === 0 ? JSON.parse(analysis.stdout) : undefined;
+} catch {}
+const owner = (file) =>
+  inherited.find((workspace) => file.startsWith(`${workspace}/`));
+if (!(Array.isArray(report?.issues) && report.issues.every(validRow))) {
+  const problem = `Knip analysis failed or its report is malformed; ${INHERITED} is left unchanged (output above).`;
+  if (args.includes('--prune')) fail([problem]);
+  failures.push(problem);
+} else {
+  const dirty = new Set(report.issues.map((row) => owner(row.file)));
+  const stale = inherited.filter((w) => !dirty.has(w));
+  if (stale.length && args.includes('--prune')) {
+    inherited = inherited.filter((w) => !stale.includes(w));
+    writeFileSync(INHERITED, `${JSON.stringify(inherited, null, 2)}\n`);
+  } else if (stale.length)
+    failures.push(
+      `Inherited Knip workspaces are clean or gone: ${stale.join(', ')}; run \`pnpm check:structure --prune\`.`,
+    );
+  // For review, not blocking: what is unused in the touched files of inherited workspaces.
+  const changed = changedSince(base);
+  for (const row of report.issues.filter(
+    (r) => owner(r.file) && changed.includes(r.file),
+  ))
+    console.log(
+      `Unused in ${row.file} (inherited, not blocking):\n  ${findings(row).join('\n  ')}`,
+    );
+}
+
+// 3. Structural lint against the baseline: no new violations, no more per file and rule.
 const eslintArgs = [
   'exec',
   'eslint',
@@ -335,55 +482,20 @@ else if (lint !== 0)
     'New structural violations (listed above). Fix the code; never edit controls to pass.',
   );
 
-// 3. Unused production exports: blocking in enforced packages.
+// 4. Unused production code: Knip itself enforces every workspace except the inherited ones,
+// which stay in the analysis, so their imports still count as uses.
 if (
   run('pnpm', [
     ...KNIP,
     '--no-progress',
-    ...KNIP_ENFORCED.flatMap((p) => ['-W', p]),
+    ...inherited.flatMap((w) => ['-W', `!${w}`]),
   ]) !== 0
 )
   failures.push(
-    'Unused production exports in an enforced package (listed above).',
+    `Unused production code outside ${INHERITED} (listed above). Fix the code; never add an entry.`,
   );
 
-// 4. For review, not blocking.
-const changed = changedSince(base);
-// Unused exports and files in the files this Change touched in other packages.
-const touched = [
-  ...new Set(
-    changed.map((f) => /^(apps\/[^/]+|packages\/[^/]+\/[^/]+)\//.exec(f)?.[1]),
-  ),
-].filter(
-  (w) => w && !KNIP_ENFORCED.includes(w) && existsSync(`${w}/package.json`),
-);
-if (touched.length) {
-  const report = JSON.parse(
-    execFileSync(
-      'pnpm',
-      [
-        ...KNIP,
-        '--no-exit-code',
-        '--reporter',
-        'json',
-        ...touched.flatMap((w) => ['-W', w]),
-      ],
-      {
-        encoding: 'utf8',
-        maxBuffer: 64 << 20,
-      },
-    ),
-  );
-  for (const issue of report.issues.filter((i) => changed.includes(i.file))) {
-    const found = Object.entries(issue).flatMap(([kind, items]) =>
-      Array.isArray(items) ? items.map((item) => `${kind}: ${item.name}`) : [],
-    );
-    if (found.length)
-      console.log(
-        `Unused in ${issue.file} (not blocking):\n  ${found.join('\n  ')}`,
-      );
-  }
-}
+// 5. For review, not blocking.
 // How existing violations in changed files changed size, including growth the count misses.
 // Approximate: messages are paired by rule and wording, not by tracking function identity.
 const eslint = new ESLint({ overrideConfigFile: CONFIG });

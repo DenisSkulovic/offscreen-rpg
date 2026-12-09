@@ -8,7 +8,7 @@ import {
   type RuleProposal,
   type ScopeFacts,
 } from '../operations.js';
-import { scopeId } from '../budgets.js';
+import { isPlainLifetime, scopeId, SPONSORED_RULE_KEY } from '../budgets.js';
 import { MAX_BIGINT } from '../money.js';
 import type { MoneyRule, ScopeRevision } from '../schemas.js';
 import { assertActive, type FinanceLock } from './finance.js';
@@ -110,6 +110,33 @@ export async function discoverMonetaryPolicy(
       snapshot.rules.get(scopeId({ kind: 'account', key: facts.accountId })) ??
       [],
   };
+}
+
+export type SponsoredAllowanceResult =
+  | { readonly status: 'admitted' }
+  | {
+      readonly status: 'denied';
+      readonly reason: 'sponsored_rule_missing' | 'sponsored_rule_ambiguous';
+    };
+
+/**
+ * Sponsored gameplay needs exactly one plain lifetime `sponsored-lifetime` rule in the
+ * account policy. A same-key rule of another shape is not the allowance, so a missing
+ * or duplicated allowance refuses instead of falling back to other rules.
+ */
+export function checkSponsoredAllowance(
+  accountRules: readonly MoneyRule[],
+): SponsoredAllowanceResult {
+  const matches = accountRules.filter(
+    (rule) => rule.key === SPONSORED_RULE_KEY && isPlainLifetime(rule),
+  ).length;
+  if (matches === 0) {
+    return { status: 'denied', reason: 'sponsored_rule_missing' };
+  }
+  if (matches > 1) {
+    return { status: 'denied', reason: 'sponsored_rule_ambiguous' };
+  }
+  return { status: 'admitted' };
 }
 
 export type AffordabilityResult =

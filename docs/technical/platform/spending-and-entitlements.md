@@ -39,7 +39,7 @@ Obligations on everyone else:
 - **Concurrency.** The required target is bounded concurrent funded execution with failure isolated to the narrowest demonstrably safe scope (owner-ratified 2026-12-09; Usage [requirements](../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior) and [qualification envelope](../../../packages/commerce/usage/REQUIREMENTS.md#bounds)). Until a successor is implemented, independently qualified and authorized, the E1 restrictions stay binding: one possibly sent attempt per lane and one open operation per live lane, so one unresolved attempt blocks every user on its lane. Funded activation requires a named operator runbook for an attempt that holds its lane indefinitely, and multi-user funded production requires the successor concurrency design. Additional supplier lanes or media are later selections.
 - **Local administration.** Offscreen Control (local development only) reads one account's usage and sets its `sponsored-lifetime` allowance through `@offscreen/usage/administration`; it creates no ledger or entitlement and never enables an account, changes a lane or platform limit, or resolves a hold.
 
-Preserve legacy exports, whole-task all-applicable quantitative reservation equivalence and actual writer and role proof before any cutover.
+The legacy Entitlements source is retired (ENT-SIMP-01, source only); its historical semantics stay bound through the [Entitlements requirements](../../../packages/commerce/entitlements/CONTRACT.md#invariants). Preserve whole-task all-applicable quantitative reservation equivalence and actual writer and role proof before any cutover.
 
 ## Window accounting and admission
 

@@ -1,7 +1,12 @@
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { publishPolicyInTransaction } from './admin.js';
-import { ruleRemaining, type ScopeRef } from './budgets.js';
+import {
+  isPlainLifetime,
+  ruleRemaining,
+  SPONSORED_RULE_KEY,
+  type ScopeRef,
+} from './budgets.js';
 import {
   findOwnerAccounts,
   isAfter,
@@ -43,7 +48,6 @@ import {
 
 export type { CommitUnknown, Conflict, Refusal };
 
-const ALLOWANCE_RULE_KEY = 'sponsored-lifetime';
 /** Receipts before lane binding; replayed only, never written again. */
 const RECEIPT_SOURCE_V1 = 'local-account-allowance-v1';
 /** Receipts of commands bound to the lane the operator read. */
@@ -246,9 +250,6 @@ function refuse(reason: string): never {
 const setTransactionTimeout = (tx: Tx) =>
   tx.execute(sql`set local transaction_timeout = '5s'`);
 
-const isPlainLifetime = (rule: MoneyRule) =>
-  rule.window.kind === 'lifetime' && rule.selector === undefined;
-
 /* ---------- Read ---------- */
 
 async function projectPolicy(
@@ -308,7 +309,7 @@ async function readLifetimeUsage(
   const { settledInWindow, held } = await projectRule(
     tx,
     {
-      key: ALLOWANCE_RULE_KEY,
+      key: SPONSORED_RULE_KEY,
       limitMicrousd: '0',
       window: { kind: 'lifetime' },
     },
@@ -383,7 +384,7 @@ async function readUsageSnapshot(
   );
   const allowanceRule =
     accountPolicy.status === 'effective'
-      ? accountPolicy.rules.find((rule) => rule.key === ALLOWANCE_RULE_KEY)
+      ? accountPolicy.rules.find((rule) => rule.key === SPONSORED_RULE_KEY)
       : undefined;
   if (allowanceRule !== undefined && !isPlainLifetime(allowanceRule)) {
     throw new Error('Unsupported stored allowance rule');
@@ -534,12 +535,12 @@ function withAllowance(
   rules: readonly MoneyRule[],
   limitMicrousd: string,
 ): MoneyRule[] | undefined {
-  const existing = rules.find((rule) => rule.key === ALLOWANCE_RULE_KEY);
+  const existing = rules.find((rule) => rule.key === SPONSORED_RULE_KEY);
   if (existing === undefined) {
     return [
       ...rules,
       {
-        key: ALLOWANCE_RULE_KEY,
+        key: SPONSORED_RULE_KEY,
         limitMicrousd,
         window: { kind: 'lifetime' },
       },

@@ -59,7 +59,7 @@ Two limits are owned by review, not tools:
 
 A rule held at `warn` reports without blocking. It needs a named owner and a stated condition for moving it to `error` (recorded in `.dependency-cruiser.cjs`).
 
-**No new structural debt; inherited debt only shrinks.** New production source may not add a structural violation, and a file may not gain violations of a rule. Inherited violations are recorded per file and rule, may only be removed, and cannot be hidden by inline disables. A package with no unused production exports stays that way. Unused-code findings elsewhere are leads, never automatic permission to delete ([code quality](../../../.agents/rules/code-quality.md#structure-gate)).
+**No new structural debt; inherited debt only shrinks.** New production source may not add a structural violation, and a file may not gain violations of a rule. Inherited violations are recorded per file and rule, may only be removed, and cannot be hidden by inline disables. Every workspace has no unused production code except those that inherited it; that list only shrinks, and a workspace leaves it once clean. Unused-code findings are leads, never automatic permission to delete ([code quality](../../../.agents/rules/code-quality.md#structure-gate)).
 
 **Quality admission.** Before a candidate joins its target, its quality is judged by the target's own controls. That judgment cannot be changed by the candidate ([Git lifecycle](../../../.agents/rules/git-lifecycle.md#structure-gate-at-the-join)). CI reports the code checks for every code change and the structure gate for every push and pull request. One failing check does not hide the results of independent checks in the same run.
 
@@ -97,7 +97,7 @@ No quantitative limit or objective is set for check latency, CI duration or loca
 ## Best effort
 
 - **Affected selection and the local task cache** speed up local work. A wrong or empty plan never replaces the full commands.
-- **The size-change report and Knip findings in packages not on the enforced list** show how existing violations grew in touched files. They do not block.
+- **The size-change report and Knip findings in the touched files of inherited workspaces** show existing debt in touched files. They do not block.
 - **The pre-push hook and the CI structure workflow** warn before the join. Both can be bypassed; only the locked join enforces.
 - **The commit-message hook** checks commit text locally and is not a server-side boundary.
 
@@ -111,7 +111,7 @@ No quantitative limit or objective is set for check latency, CI duration or loca
 
 ## Current realization and gaps
 
-Inspected at `main` `19de59dea`, 2026-12-09; typed-lint and dependency-rule coverage as changed by MONO-COV-01, control protection by MONO-CTL-01. Configuration files and scripts hold the details; this table records what is enforced and where.
+Inspected at `main` `19de59dea`, 2026-12-09; typed-lint and dependency-rule coverage as changed by MONO-COV-01, control protection by MONO-CTL-01, Knip enforcement by MONO-KNIP-01. Configuration files and scripts hold the details; this table records what is enforced and where.
 
 | Concern | Mechanism | Enforcement today (a failing CI step fails its job; main has no branch protection) |
 | --- | --- | --- |
@@ -124,14 +124,14 @@ Inspected at `main` `19de59dea`, 2026-12-09; typed-lint and dependency-rule cove
 | Typed lint | `lint:typed` with the `offscreen/backend-type-aware` block, both on `packages/{ai,commerce,domain,foundation,platform}/*/src` and `apps/{api,worker}/src` (19 workspaces, 407 files at MONO-COV-01). The CI prerequisite build selects the same directories, and Turborepo adds their `^build` dependencies | Blocking step in CI |
 | Dependency rules | `.dependency-cruiser.cjs` via `lint:deps` after `build` on roots `apps/*`, `packages/*/*` and `tools/*/{src,test,scripts,runner,suites}`, plus a JSON error-count step on the same roots (the exit code wraps at 256) | Blocking steps in CI. `warn` only: non-workspace `no-unresolvable`, `no-cross-package-relative`, `no-cycle`, `schemas-pure`, each with a named owner |
 | Structure | `eslint.quality.config.mjs`, seven rules, `noInlineConfig`; baseline `eslint-suppressions.json` (195 files, 605 suppressed violations); control protection and effective compiler strictness | `check:structure` at the locked join (enforcing), pre-push and CI (detection) |
-| Unused code | Knip `--production --include-entry-exports` | Blocking for `foundation/config`, `web/admin`, `web/authn` only; reported for touched files elsewhere; `pnpm knip` is manual |
+| Unused code | Knip `--production --include-entry-exports` over every workspace, excluding those in `knip-inherited.json` by native negated `-W`; the excluded workspaces stay in the analysis as consumers | Blocking in `check:structure` for every other workspace, new ones included; inherited findings reported for touched files |
 | Credentials | CI jobs: `contents: read`, `persist-credentials: false`; no secrets in code checks; DB integration uses a throwaway service container | Every CI job |
 | Cycles, undeclared imports | dependency-cruiser `no-unresolvable` (workspace) and `no-undeclared` (`error`); Turborepo refuses a cyclic workspace graph | As above |
 
 Known gaps against the requirements, at the same revision:
 
 1. **Ordinary lint is not admitted.** Whole-repository `pnpm lint` fails and no CI step runs it. The DEV-07 lint campaign owns the correction.
-2. **Knip enforcement is hand-written (D1 partly built).** Typed lint, its CI prerequisite build and the dependency-rule roots select workspaces by family glob, so a new backend or tools workspace is covered without a tooling Change (MONO-COV-01). Knip still blocks only the workspaces named in `KNIP_ENFORCED` in `check-structure.mjs`: a new clean workspace is not enforced until a tooling Change adds it, and the workspaces with findings are not declared clean. Web packages stay with `lint:web` and tools workspaces stay outside typed lint by DEV-07 scope, not by omission.
+2. **Inherited unused-code debt is not blocking (D1 built by MONO-COV-01 and MONO-KNIP-01).** Typed lint, its CI prerequisite build and the dependency-rule roots select workspaces by family glob, and Knip blocks every workspace not in `knip-inherited.json`, so a new workspace is covered without a tooling Change. A new finding inside an inherited workspace is only reported until that workspace is clean and leaves the list. Web packages stay with `lint:web` and tools workspaces stay outside typed lint by DEV-07 scope, not by omission.
 3. **A workspace devDependency imported by production source is not detected.** This is the review-owned limit in law 2 of [architecture boundaries](../../../.agents/rules/architecture-boundaries.md#the-prime-laws).
 4. **No maintained negative fixtures for dependency and web-lint rules.** The tooling cut `7516bab4a` deleted them. Under D2 this is accepted. Each future rule change records its own positive and negative proof.
 5. **Mechanical control protection has review-owned limits (D3 built by MONO-CTL-01).** The gate does not judge a package's own test and task scripts, which files a compiler configuration includes, package-level task overrides or the transitive dependency closure. Review and commission protect them, and the protection is not a claim of complete adversarial bypass prevention.

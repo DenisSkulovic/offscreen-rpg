@@ -18,7 +18,6 @@ Story Play owns gameplay admission, writing execution, private working changes, 
 | [Agents](../../ai/agents/README.md)                                                                                                    | Generic agent turn execution, effect keys and terminal outcomes                                 |
 | [Models](../../ai/models/README.md) and [inference](../../../docs/technical/platform/inference.md)                                     | Guarded provider dispatch, transports and preview                                               |
 | [Usage](../../commerce/usage/README.md) and [spending and entitlements](../../../docs/technical/platform/spending-and-entitlements.md) | Financial custody: operations, reservations, dispatch permits, settlement, holds, lanes, policy |
-| [Entitlements](../../commerce/entitlements/README.md)                                                                                  | Capability eligibility                                                                          |
 | [Security and trust boundaries](../../../docs/technical/platform/security-and-trust-boundaries.md)                                     | Per-resource authorization, revocation, concealment and the player-data lifecycle               |
 
 Apps remain composition roots: they parse configuration, authenticate, map refusals to HTTP and host the runtime; they hold no story logic.
