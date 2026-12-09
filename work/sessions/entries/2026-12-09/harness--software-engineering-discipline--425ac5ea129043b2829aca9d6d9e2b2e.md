@@ -11,7 +11,7 @@
 
 ## What was done and why it differs from the proposal
 
-- **Agreed and built:** binding `## Engineering conduct` in `AGENTS.md`; one new manual `.agents/knowledge/software-engineering.md`; three recognition rows and one domain-index row in `.agents/knowledge/README.md`; scenarios N–R plus a negative control and a critical-failure scoring rule in `.agents/knowledge/scenario-lab.md`.
+- **Agreed and built:** binding `## Engineering conduct` in `AGENTS.md`; one new manual `.agents/knowledge/software-engineering.md`; three recognition rows and one domain-index row in `.agents/knowledge/README.md`; scenarios N–Q, a journey seam added to Scenario I, a negative control and a critical-failure scoring rule in `.agents/knowledge/scenario-lab.md`.
 - **One manual instead of five (implementer decision, open to owner reversal):** the five proposed files (foundations, systems engineering, professional practice, delivery, evolution) share one trigger, any consequential engineering judgment. The library's growth rule rejects overlapping packs, and requirements, evolution and retirement rules already have owners in `.agents/rules/`. The manual links to those owners instead of restating them.
 - **Not done:** the 100-point competency rubric and comparative model trials. They need real agent runs, which cost money and time and have no baseline yet; the scenario lab now holds the exercises they would use. No new skill, role, review stage, tooling or measurement dashboard (the manual's §9 says to measure from Git history first). `.agents/HARNESS.md` and `pack-standard.md` unchanged: their activation text already covers on-demand knowledge loading.
 
@@ -19,7 +19,13 @@
 
 Remark link validation (including anchors) PASS on the four changed files; orphan-docs PASS (90 reachable, 0 orphaned); Prettier applied. `pnpm check:structure` NOT RUN: the worktree has no installed dependencies, and the gate scans only TypeScript sources, which this Change does not touch. Fresh-session client loading and any measurement of improved agent judgment NOT RUN.
 
+## Independent review
+
+One independent review of `73c5b6c82`: one High, no Critical. H1: the first draft's "finish before you start" and "two at a time" contradicted the binding coordination rules (parallel dispatch by default; no sprint-size cap). Corrected by making the guidance apply when proposing or commissioning work and deferring in-batch dispatch to the coordination rule; the invented number was removed. Also applied: owner authority referenced, not restated (M1); guarantee-violation scoring made consistent with owner authority over guarantees (M2); owner check before removing untraceable behavior (M3); AGENTS.md conduct cut to three new bullets (M4); manual examples replaced so they do not leak scenario answers (M5); Scenario R merged into I; counterexamples marked illustrative.
+
+**Open, owner decision:** whether to adopt an explicit work-in-progress limit (open Changes sized to review and join capacity) into the coordination rule. Not changed in ENG-01, because it reverses current owner-set policy.
+
 ## Next
 
 - Owner: decide whether to join ENG-01 to `main`.
-- Validate the harness the way the manual says to: run a few scenario-lab owner exercises (N–R and the negative control) in fresh Claude Code and Cursor sessions, and watch real Changes for rework and owner corrections. Expand or cut the manual from what is observed, not from theory.
+- Validate the harness the way the manual says to: run a few scenario-lab owner exercises (N–Q and the negative control) in fresh Claude Code and Cursor sessions, and watch real Changes for rework and owner corrections. Expand or cut the manual from what is observed, not from theory.

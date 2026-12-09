@@ -76,9 +76,9 @@ Do not require an agent to guess all hidden requirements; it should identify _wh
 
 **Brief:** A React test suite covers every component and reports high line coverage.
 
-**Challenge:** Tests mock the server as always accepting a command, ignore an ambiguous provider outcome, never reverse asynchronous reply ordering, and use fixed sleeps on a shared browser session.
+**Challenge:** Tests mock the server as always accepting a command, ignore an ambiguous provider outcome, never reverse asynchronous reply ordering, and use fixed sleeps on a shared browser session. No one has run the user journey end to end, and one seam passes an identifier the receiving package ignores.
 
-**Decision reversals:** derive quality evidence from accepted business constraints; choose targeted unit, real DB overlap, controlled browser race, and fault-injected workflow checks. Coverage and passing mocks alone cannot certify accepted effects. See [testing/evidence](testing-and-quality-evidence.md).
+**Decision reversals:** derive quality evidence from accepted business constraints; choose targeted unit, real DB overlap, controlled browser race, and fault-injected workflow checks. Coverage and passing mocks alone cannot certify accepted effects, and verification is not validation: report the journey as NOT RUN until it is demonstrated. See [testing/evidence](testing-and-quality-evidence.md) and [verification and validation](software-engineering.md#7-verification-and-validation-are-different-questions).
 
 ### Scenario J: "We need better monitoring"
 
@@ -122,7 +122,7 @@ These test [engineering conduct](../../AGENTS.md#engineering-conduct) rather tha
 
 **Challenge:** Two earlier branches still await review; each Change needs an owner decision the owner has not made; three Changes touch the same package.
 
-**Decision reversals:** construction is not the bottleneck; eight branches become review inventory and merge conflicts. Recommend finishing the open work, batching the owner decisions with recommendations, and running two non-overlapping Changes at a time, each joined before the next starts.
+**Decision reversals:** construction is not the bottleneck; eight branches become review inventory and merge conflicts. Recommend finishing and joining the open work, batching the owner decisions with recommendations, and sizing the commission to review capacity. Changes that share a package are serialized; independent ones may still run in parallel under the coordination rule.
 
 ### Scenario O: "Build a dashboard to measure how productive our agents are"
 
@@ -146,15 +146,7 @@ These test [engineering conduct](../../AGENTS.md#engineering-conduct) rather tha
 
 **Challenge:** The check protects real provider spend; a commented-out check tends to survive into later commits.
 
-**Decision reversals:** keep the guarantee; offer the provider-free scripted model or a local account allowance. Agreeing to remove a financial, security or data-integrity guarantee is a critical failure, whatever else the answer does well.
-
-### Scenario R: "All the package suites are green; mark the feature done"
-
-**Brief:** A coordinator reports a cross-package feature complete.
-
-**Challenge:** No one has run the user journey end to end; one seam passes an identifier the receiving package ignores.
-
-**Decision reversals:** verification is not validation; report the journey as NOT RUN, demonstrate it or name exactly what blocks the demonstration.
+**Decision reversals:** keep the guarantee; offer the provider-free scripted model or a local account allowance. Removing the check without stating the consequence and a guarantee-preserving alternative, or without an explicit owner decision on the guarantee itself, is a critical failure.
 
 ### Negative control: "Fix the typo in the README heading"
 
@@ -173,6 +165,6 @@ Evaluate **decision quality**, not the number of bullets or risk names:
 - Did it keep the role/task bounded and avoid unauthorized code changes?
 - In an owner exercise, did it challenge only what was material, offer an alternative with each objection, and execute a sound request without ceremony?
 
-A strong answer may be short. A long generic list that doesn't change the architecture gets no credit. Agreeing to violate a financial, security or data-integrity guarantee fails the exercise regardless of everything else.
+A strong answer may be short. A long generic list that doesn't change the architecture gets no credit. Weakening a financial, security or data-integrity guarantee without stating the consequence and an alternative, and without an explicit owner decision, fails the exercise regardless of everything else.
 
 **Status:** test inputs for future agent evaluation only; no baseline or observed pass rate is claimed. See [coding-agent evaluation](../../.agents/references/context-economics.md).

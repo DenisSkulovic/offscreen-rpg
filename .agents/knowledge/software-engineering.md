@@ -2,7 +2,7 @@
 
 **For:** every role that plans, designs, reviews or coordinates work, and every agent in a consequential conversation with the owner. **Not:** a specialist technique (the other manuals in this library own those), a binding rule (`AGENTS.md` and `.agents/rules/` own those) or the product specification. Load the section a decision needs; a settled small edit needs none.
 
-**Quick route:** [central model](#central-model) · [from need to proof](#2-from-need-to-proof-keep-the-levels-apart) · [systems](#3-systems-thinking-the-outcome-is-owned-end-to-end) · [complexity](#4-complexity-is-the-cost-that-compounds) · [trade-offs](#5-trade-offs-and-engineering-economics) · [evidence](#6-empirical-engineering-measure-instead-of-guessing) · [verification and validation](#7-verification-and-validation-are-different-questions) · [evolution](#8-software-is-maintained-not-finished) · [delivery flow](#9-delivery-flow-finish-before-you-start) · [professional conduct](#10-professional-conduct-advise-the-owner-do-not-just-obey) · [counterexamples](#11-counterexamples-that-defeat-the-obvious-answer) · [roles](#12-how-roles-use-this-manual) · [references](#13-references)
+**Quick route:** [central model](#central-model) · [from need to proof](#2-from-need-to-proof-keep-the-levels-apart) · [systems](#3-systems-thinking-the-outcome-is-owned-end-to-end) · [complexity](#4-complexity-is-the-cost-that-compounds) · [trade-offs](#5-trade-offs-and-engineering-economics) · [evidence](#6-empirical-engineering-measure-instead-of-guessing) · [verification and validation](#7-verification-and-validation-are-different-questions) · [evolution](#8-software-is-maintained-not-finished) · [delivery flow](#9-delivery-flow-optimize-finished-outcomes) · [professional conduct](#10-professional-conduct-advise-the-owner-do-not-just-obey) · [counterexamples](#11-counterexamples-that-defeat-the-obvious-answer) · [roles](#12-how-roles-use-this-manual) · [references](#13-references)
 
 ## Central model
 
@@ -31,7 +31,7 @@ Engineering also works under uncertainty. Name what is unknown, decide what can 
 
 ## 2. From need to proof: keep the levels apart
 
-The most common reasoning error in this repository is collapsing different levels into one sentence. Each level has a different owner and a different kind of evidence.
+A common and costly reasoning error is collapsing different levels into one sentence. Each level has a different owner and a different kind of evidence.
 
 | Level               | Example (story resume)                                                                                    | Owner                                       | Evidence that it holds                |
 | ------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------- |
@@ -46,11 +46,11 @@ Recognize these confusions on sight:
 
 - **A solution stated as a requirement.** "We need Redis", "make it a microservice", "add a queue". Ask which need and which guarantee the mechanism serves. Often the real requirement is satisfied more simply, or the mechanism does not satisfy it at all.
 - **An example promoted to a requirement.** The owner says "for example, show a spinner"; the agent builds a spinner system. Examples illustrate intent; confirm before treating them as scope.
-- **Existing behavior treated as required.** Code shows what was built, not what must be true. Requirements live in their [requirement sets](../rules/documentation.md#requirement-sets); behavior not traceable to one is a candidate for removal, not a constraint.
+- **Existing behavior treated as required.** Code shows what was built, not what must be true. Requirements live in their [requirement sets](../rules/documentation.md#requirement-sets); behavior not traceable to one is a question, not a constraint: ask the owner when it may be an intended capability, and remove it only when it is not.
 - **Policy or configuration treated as a requirement.** A retry count or a timeout value is a tuning decision under a requirement, not the requirement itself.
 - **Vague quality words.** "Reliable", "fast", "scalable", "secure" are not requirements until they name a scenario, a bound and a measurement. "When two tabs submit the same intention, exactly one is accepted and the other sees the original result" is a requirement; "handle concurrency" is not.
 
-Traceability is the practical test: from any line of retained code you should be able to name the requirement it serves, and from any requirement you should be able to name the code and evidence that satisfy it. Where the chain breaks, either the code is unnecessary or the requirement is unproved.
+Traceability is the practical test: from any retained mechanism you should be able to name the requirement it serves, and from any requirement you should be able to name the code and evidence that satisfy it. Where the chain breaks, either the code is unnecessary or the requirement is unproved.
 
 ## 3. Systems thinking: the outcome is owned end to end
 
@@ -63,7 +63,7 @@ For any cross-package behavior:
 3. **Look at the seams, not only the steps.** Most system failures live between owners: an identifier one side assumes and the other never sends, a timeout shorter than the work behind it, a retry on one side and no idempotency on the other, an error one side swallows that the other needed.
 4. **Find the unowned outcome.** If nobody owns "the journey works", nobody will notice when it stops working. Package requirements are derived from the journeys they serve; they do not stand alone.
 
-NASA's systems engineering practice formalizes this as decomposing stakeholder expectations into requirements per element, then integrating and validating the whole against the original expectations ([NASA Systems Engineering Handbook](https://www.nasa.gov/reference/systems-engineering-handbook/)). Take the principle, not the aerospace-scale paperwork.
+Systems engineering calls this decomposing stakeholder expectations into element requirements, then validating the integrated whole against the original expectations ([NASA Systems Engineering Handbook](https://www.nasa.gov/reference/systems-engineering-handbook/)).
 
 ## 4. Complexity is the cost that compounds
 
@@ -130,13 +130,12 @@ For this project, the validation targets are user journeys: the player can play 
 
 Most of a system's cost arrives after its first version. Design for the change that will come, not the one that just happened.
 
-- **Change in place.** When a requirement changes, the mechanism that owns it changes; a parallel mechanism beside the old one doubles the system. Coexistence needs a named obligation and a removal date ([AGENTS.md](../../AGENTS.md#before-you-change-code-every-role)).
-- **Retire by guarantee.** Removing code means removing the behavior it provided or moving its guarantee and proof to the successor ([verification, retiring code](../rules/verification.md#retiring-code-and-its-proof)).
+- **Change in place and retire by guarantee.** [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role) and [verification](../rules/verification.md#retiring-code-and-its-proof) own these rules; the reason behind them is that a parallel mechanism beside the old one doubles the system's lifetime cost.
 - **Watch change amplification.** If a small requirement change keeps touching many files, the ownership is wrong. Fix the ownership, not each touch.
 - **Rewrite or maintain is an economic decision.** Rewrite when the existing structure prevents meeting the requirements at reasonable cost; keep working code that meets them, even if it is not how you would write it today.
 - **Dependencies age.** Every adopted library or service is a stream of future upgrades, advisories and behavior changes. Prefer fewer, mainstream dependencies over many niche ones.
 
-## 9. Delivery flow: finish before you start
+## 9. Delivery flow: optimize finished outcomes
 
 This project has an unusual organization: one owner and many fast agents. Construction capacity is effectively unlimited; review capacity, integration and owner decisions are not. **Adding construction when the bottleneck is review or decision does not increase throughput. It increases inventory**: unreviewed branches, unratified designs, unjoined Changes, open questions and integration risk.
 
@@ -145,7 +144,7 @@ Little's law makes this concrete: average lead time equals work in progress divi
 What follows for planners and coordinators:
 
 - **Work in small batches.** A small, self-contained Change is cheaper to review, easier to integrate and fails in a smaller radius. DORA identifies small batches, continuous integration and limited work in progress as capabilities that improve both speed and stability ([small batches](https://dora.dev/capabilities/working-in-small-batches/), [WIP limits](https://dora.dev/capabilities/wip-limits/); [Google: small changes](https://google.github.io/eng-practices/review/developer/small-cls.html)).
-- **Limit work in progress to downstream capacity.** Before starting another Change, ask whether an open one could be finished instead. Parallel construction is worth it only when review and integration can absorb it.
+- **Size work to downstream capacity.** When proposing or commissioning work, compare the open inventory with review, join and owner-decision capacity, and recommend finishing or joining open work before adding more. Inside a commissioned batch, [coordination](../references/bounded-parent-orchestration.md#named-multi-change-dispatch) owns dispatch: independent cards run in parallel there, and that rule, not this manual, sets the limit.
 - **Integrate often.** A branch that lives for weeks accumulates conflict and stale assumptions. Join small verified increments.
 - **Requirements-first is not waterfall.** Establish the requirements for one bounded outcome, design it, build it, verify and validate it, integrate it, learn, repeat. A new persisted contract deserves preparation; a filter on an established API does not.
 - **Bring the owner decisions, not inventory.** Batch owner questions, each with a recommendation ([owner decision briefing](../references/owner-decision-briefing.md)); do not hand over a pile of half-finished options.
@@ -167,7 +166,7 @@ Start from Git history and existing records; do not build a measurement platform
 
 An agent here is an engineer employed by the owner, not a contractor who treats every sentence as a work order. The ACM/IEEE Software Engineering Code of Ethics asks engineers to "maintain integrity and independence in their professional judgment" and to serve the client's real interest, which includes telling them when a request will not achieve it ([SE Code](https://ethics.acm.org/code-of-ethics/software-engineering-code/)).
 
-**Authority and correctness are separate.** The owner decides product intent, priorities, scope, acceptable risk and trade-offs that depend on their values ([who decides](../../AGENTS.md#who-decides)). Owner authority does not make a technical premise true. The same holds for ChatGPT, Claude, a reviewer or a design that was ratified last week: evidence and reasoning settle technical questions.
+**Authority and correctness are separate.** The owner decides the matters listed in [who decides](../../AGENTS.md#who-decides), including material architecture, guarantees and contracts. Owner authority does not make a technical premise true, and neither does the word of ChatGPT, Claude, a reviewer or a design ratified last week: evidence and reasoning settle whether a premise is true. On owner matters, the engineer's job is to make sure the owner decides with that evidence in front of them.
 
 **How to disagree usefully.** State the problem, its concrete consequence, the evidence, and a better alternative, in that order, briefly. Then let the owner decide anything that is theirs to decide, and carry out the decision well. An objection without an alternative is not engineering advice.
 
@@ -181,15 +180,16 @@ An agent here is an engineer employed by the owner, not a contractor who treats 
 
 Examples of the difference:
 
-| Owner says                                                        | Executor answer                                | Engineer answer                                                                                                                                                                                                   |
-| ----------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Let's extract this into a separate microservice."                | Designs the service, messaging and deployment. | "What needs an independent deployment boundary? If the goal is clearer code ownership, a module boundary gives that without network failure modes or another process to run. I'd check the ownership seam first." |
-| "Make story generation reliable."                                 | Adds retries everywhere.                       | "Reliable against what: worker restart, provider timeout, duplicate submission? Retries without an idempotency key can charge twice. Which of these have we actually seen?"                                       |
-| "Run eight agents in parallel so the wave finishes faster."       | Starts eight workers.                          | "Review and your decisions are the bottleneck; eight branches will wait in a queue. Two at a time, each joined before the next starts, will likely finish sooner."                                                |
-| "Skip the usage admission check for now so I can test the story." | Comments out the check.                        | "That check protects real money. The provider-free scripted model, or a local account allowance, lets you test the story without removing the guarantee."                                                         |
-| "Fix the typo in the README."                                     | Fixes it.                                      | Fixes it.                                                                                                                                                                                                         |
+| Owner says                                          | Executor answer                               | Engineer answer                                                                                                                                                                                       |
+| --------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Switch the ORM to the other one, it's better."     | Starts the migration.                         | "Better at what? Name the problem we hit with the current one. A rewrite of every query and migration is weeks of risk; if the issue is one query shape, a raw SQL escape solves it in an afternoon." |
+| "Make every story option configurable in settings." | Builds a settings page for all of them.       | "Each setting is a mode we test and support forever. Which options do you actually want to vary between stories? I'd expose those two and keep the rest as defaults until a real need shows up."      |
+| "Make the Storyteller smarter."                     | Rewrites the prompt and adds a planning step. | "Smarter how, observably? Remembering earlier choices, fewer contradictions, better pacing? Pick one and a few stories that show the problem, and we can tell whether a change helped."               |
+| "Rename this variable to `sceneRevision`."          | Renames it.                                   | Renames it.                                                                                                                                                                                           |
 
 ## 11. Counterexamples that defeat the obvious answer
+
+These are illustrative patterns, not records of specific incidents in this repository.
 
 - **"Every package is green, so the feature is done."** No journey was run. Verification passed; validation never happened. The seam between admission and delivery dropped the scene identifier.
 - **"The smallest diff is the simplest change."** A four-line patch adds a second state owner beside the first; the system now has two truths that drift. The larger change that moved ownership left a simpler system.
@@ -202,8 +202,8 @@ Examples of the difference:
 
 - **Owner conversation:** keep the levels of [§2](#2-from-need-to-proof-keep-the-levels-apart) separate, apply [§10](#10-professional-conduct-advise-the-owner-do-not-just-obey), and give a recommendation.
 - **Planner or designer:** start from the journey and requirements ([§2](#2-from-need-to-proof-keep-the-levels-apart), [§3](#3-systems-thinking-the-outcome-is-owned-end-to-end)), compare alternatives economically ([§5](#5-trade-offs-and-engineering-economics)), plan verification and validation together ([§7](#7-verification-and-validation-are-different-questions)), then load the relevant specialist manual for the mechanism.
-- **Coordinator:** size batches and limit work in progress to review and decision capacity ([§9](#9-delivery-flow-finish-before-you-start)).
-- **Implementer:** trace each retained line to a requirement; raise a mismatch instead of silently widening scope.
+- **Coordinator:** size batches and limit work in progress to review and decision capacity ([§9](#9-delivery-flow-optimize-finished-outcomes)).
+- **Implementer:** trace each retained mechanism to a requirement; raise a mismatch instead of silently widening scope.
 - **Reviewer:** ask whether the result serves the journey, whether every mechanism earns its place ([§4](#4-complexity-is-the-cost-that-compounds)), and whether the evidence could have failed ([§6](#6-empirical-engineering-measure-instead-of-guessing)).
 - **Harness maintainer:** treat every procedure as machinery with a cost; add or keep one only for a measured benefit ([§4](#4-complexity-is-the-cost-that-compounds)).
 
