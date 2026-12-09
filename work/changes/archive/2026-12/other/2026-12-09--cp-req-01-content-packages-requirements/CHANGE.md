@@ -1,6 +1,6 @@
 # CP-REQ-01 | Content Packages requirements consolidation
 
-**State:** Done (2026-12-09). ChatGPT independent review ACCEPT at candidate `57d4fe32e9987bf1ed377548ca1b2656995a8ec2` (inspected main `d873ce268`; no Critical or High findings; local tests and the reverse-consumer census not independently reproduced). Squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done (2026-12-09). ChatGPT independent review ACCEPT at candidate `57d4fe32e9987bf1ed377548ca1b2656995a8ec2` (inspected main `d873ce268`; no Critical or High findings; local tests and the reverse-consumer census not independently reproduced). Squash-joined to `main` at `ad86d5af8` ([archive ledger](../../README.md)).
 **Kind:** documentation.
 **Approval and owner:** owner-authorized requirements-first pass (AEH-D02/D03, 2026-12-09). The ChatGPT planner holds requirements, design, planning and independent review authority. The owner decided the traditional importers' retirement ([below](#owner-decision)).
 **Integration:** `main`, from `19de59dea`, refreshed to `444f66b69` and `d873ce268`. Branch `change/content-packages-requirements-consolidation`.
