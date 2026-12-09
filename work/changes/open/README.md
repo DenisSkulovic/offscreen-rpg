@@ -96,7 +96,7 @@
 
 **DEV-07F batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-batch-2-control-flow/CHANGE.md), source join 2026-12-09; `prefer-optional-chain` and `array-type` permanent (33 native rules), 45 files net −29 lines; review ACCEPT at `0c2b9e619`; squash join `bb505e4be`. Inherited story-play (13) and document-collections (3) integration failures remain open. Next: remaining type-quality families by package.
 
-**DEV-07F lint suppression isolation:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-lint-suppression-isolation/CHANGE.md); ordinary lint no longer loads the structure baseline (empty `eslint.code-suppressions.json`); boundary protected by the control authority; built, confirmation pending.
+**DEV-07F lint suppression isolation:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-lint-suppression-isolation/CHANGE.md); ordinary lint no longer loads the structure baseline (empty `eslint.code-suppressions.json`); boundary protected by the control authority; squash join `4a70dc816`.
 
 **DEV-07F batch 4:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-batch-4-structural-enforcement/CHANGE.md); five non-null assertions removed and pruned from the structure baseline; source ACCEPT at `248f7a9d7`; squash join `bb3687fd5`; the three proposed scoped ESLint blocks were superseded by `check:structure` and removed before join. Next: shrink the inherited baseline.
 

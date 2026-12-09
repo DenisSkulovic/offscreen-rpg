@@ -1,6 +1,6 @@
 # DEV-07F lint suppression isolation
 
-**Status:** Built, awaiting focused confirmation. Candidate `3913317e6` ACCEPTED with correction H01 (protect the new boundary through the control authority); corrected here. Not joined.
+**Status:** Done at source scope; squash join `4a70dc816` on owner instruction (H01 correction joined without a separate confirmation pass). Candidate `3913317e6` ACCEPTED with correction H01 (protect the new boundary through the control authority); corrected here. 
 
 ## What changed
 
