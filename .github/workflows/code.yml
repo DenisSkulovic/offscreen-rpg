@@ -38,9 +38,16 @@ jobs:
       - name: Check formatting
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm format:check
+      - name: Build typed lint prerequisites
+        id: typed_lint_build
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: pnpm turbo run build --filter=@offscreen/api... --filter=@offscreen/worker... --filter=@offscreen/models... --filter=@offscreen/usage... --filter=@offscreen/story-play...
       - name: Lint web (React/Next/TanStack + import boundaries)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm lint:web
+      - name: Lint typed production
+        if: ${{ !cancelled() && steps.typed_lint_build.outcome == 'success' }}
+        run: pnpm lint:typed
       - name: Typecheck
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm typecheck
