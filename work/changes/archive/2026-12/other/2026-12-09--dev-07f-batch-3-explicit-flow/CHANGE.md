@@ -1,6 +1,6 @@
 # DEV-07F backend quality batch 3: explicit control flow and void semantics
 
-**Status:** Done at source scope. Built on `change/dev-07f-batch-3-explicit-flow` (source `c8e06c8b1`, rebased onto main `b4c2bc417` after RH08-05 Step 1 retired the direct `executeGeneration` loop; my edits to the surviving `stepOperation` observation phase were re-applied and `generate-step.ts` carries main's `seen.stop ?? seen.code` reason). Independent review ACCEPT at `5109a22fe` with three receipt corrections, applied below. Squash-joined to main as the SHA in the registers, after RH08-05 Step 2 landed; that merge was automatic and the integrated tree was re-qualified (see Evidence). Compact direct Change; nineteen backend scopes (409 files), `lint:typed`, scope globs and CI unchanged.
+**Status:** Done at source scope. Built on `change/dev-07f-batch-3-explicit-flow` (source `c8e06c8b1`, rebased onto main `b4c2bc417` after RH08-05 Step 1 retired the direct `executeGeneration` loop; my edits to the surviving `stepOperation` observation phase were re-applied and `generate-step.ts` carries main's `seen.stop ?? seen.code` reason). Independent review ACCEPT at `5109a22fe` with three receipt corrections, applied below. Squash-joined to main as `6f667a024`, after RH08-05 Step 2 landed; that merge was automatic and the integrated tree was re-qualified (see Evidence). Compact direct Change; nineteen backend scopes (409 files), `lint:typed`, scope globs and CI unchanged.
 
 ## What changed
 
