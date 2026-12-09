@@ -151,7 +151,7 @@ const deps = async (
   over: Partial<LaunchQuoteDeps> = {},
 ): Promise<LaunchQuoteDeps> => ({
   authority: {
-    scripted: { policy: POLICY, funding: undefined, liveAuthority: undefined },
+    scripted: { policy: POLICY, funding: undefined },
   },
   storyRuntime: {
     deployment: 'development-poc',
@@ -301,7 +301,11 @@ test('stale pins, a missing default and unsupported input are refused', async ()
   );
   // The recommended built-in release is not the published one.
   assert.equal(
-    await refusal({ kind: 'prepared', experiencePin: pin, executionMode: 'scripted' }),
+    await refusal({
+      kind: 'prepared',
+      experiencePin: pin,
+      executionMode: 'scripted',
+    }),
     'selection_stale',
   );
   assert.equal(

@@ -134,7 +134,6 @@ export const SCRIPTED_DEV_AUTHORITY = {
   scripted: {
     policy: POLICY,
     funding: sponsoredFunding,
-    liveAuthority: undefined,
   },
 } satisfies LaunchDeps['authority'];
 

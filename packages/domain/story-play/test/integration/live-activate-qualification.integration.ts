@@ -13,8 +13,6 @@ import {
   type Quote,
 } from '@offscreen/usage/composition';
 import type { LaunchDeps } from '../../src/commands/launch.js';
-import { selectionDigest } from '../../src/commands/quotes.js';
-import { storyLiveAuthorizationSchema } from '../../src/execution/index.js';
 import { storyPlayTrustedContext } from '../../src/writing/usage.js';
 import {
   canonicalDigest,
@@ -91,106 +89,24 @@ test('insufficient_allowance maps to HTTP 402 in the API composer table', () => 
   assert.equal(REFUSAL_STATUS.insufficient_allowance, 402);
 });
 
-test('wrong selection digest refuses before consumption', async () => {
+test('T0 admission opens an unbound Usage operation without usage_attempt rows', async () => {
   const who = await h.player('1000000');
   const q = await h.quote(who);
-  const base = h.missionLiveDeps(who, q);
-  const wrong = storyLiveAuthorizationSchema.parse({
-    ...liveWriterAuthority(base).liveAuthority!.authorization,
-    spendingPermission: {
-      ...liveWriterAuthority(base).liveAuthority!.authorization.spendingPermission!,
-      selectionDigest: 'f'.repeat(64),
-    },
-  });
-  const before = await h.counts();
-  const result = await h.launch(who, q, h.liveDeps(who, q, {}, wrong), {
-    openingPolicy: 'continue',
-  });
-  assert.deepEqual(result, refused('live_permission_mismatch'));
-  assert.deepEqual(await h.counts(), before);
-});
-
-test('short-lived permission refuses generated begin before operation deadline', async () => {
-  const who = await h.player('1000000');
-  const q = await h.quote(who);
-  const base = h.missionLiveDeps(who, q);
-  const expired = storyLiveAuthorizationSchema.parse({
-    ...liveWriterAuthority(base).liveAuthority!.authorization,
-    spendingPermission: {
-      ...liveWriterAuthority(base).liveAuthority!.authorization.spendingPermission!,
-      // Ends before the 24 h operation deadline on the admitted attempt.
-      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-    },
-  });
-  const before = await h.counts();
-  const result = await h.launch(who, q, h.liveDeps(who, q, {}, expired), {
-    openingPolicy: 'continue',
-  });
-  assert.deepEqual(result, refused('authority_refused'));
-  assert.deepEqual(await h.counts(), before);
-});
-
-test('concurrent root missions cannot both consume one permission', async () => {
-  const who = await h.player('1000000');
-  const q1 = await h.quote(who);
-  const q2 = await h.quote(who);
-  const permissionId = randomUUID();
-  assert.equal(q1.selection.kind, 'custom');
-  const digest1 = selectionDigest(
-    q1.selection as Extract<typeof q1.selection, { kind: 'custom' }>,
-  );
-  const shared = h.missionLiveDeps(who, q1);
-  const authorization = storyLiveAuthorizationSchema.parse({
-    ...liveWriterAuthority(shared).liveAuthority!.authorization,
-    spendingPermission: {
-      ...liveWriterAuthority(shared).liveAuthority!.authorization.spendingPermission!,
-      permissionId,
-      selectionDigest: digest1,
-    },
-  });
-  const build = (q: typeof q1) => h.liveDeps(who, q, {}, authorization);
-  const [a, b] = await Promise.all([
-    h.launch(who, q1, build(q1), { openingPolicy: 'continue' }),
-    h.launch(who, q2, build(q2), { openingPolicy: 'continue' }),
-  ]);
-  const admitted = [a, b].filter((r) => r.status === 'admitted');
-  const denied = [a, b].filter((r) => r.status === 'refused');
-  assert.equal(admitted.length, 1);
-  assert.equal(denied.length, 1);
-  const ops = await h.rows<{ n: number }>(
-    `select count(*)::int as n from usage_operation where live_permission_id = $1`,
-    [permissionId],
-  );
-  assert.equal(ops[0]?.n, 1);
-  const winner = admitted[0];
-  if (winner?.status === 'admitted' && winner.attemptId) {
-    await closeAttemptOperation(asHarness(h), winner.attemptId);
-  }
-});
-
-test('T0 admission binds live permission on usage_operation without usage_attempt rows', async () => {
-  const who = await h.player('1000000');
-  const q = await h.quote(who);
-  const deps = h.missionLiveDeps(who, q);
-  const permissionId =
-    liveWriterAuthority(deps).liveAuthority!.authorization.spendingPermission!.permissionId;
-  const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
+  const admitted = await h.launch(who, q, {}, { openingPolicy: 'continue' });
   assert.equal(admitted.status, 'admitted');
   const [op] = await h.rows<{
     livePermissionId: string | null;
     purpose: string;
   }>(
     `select live_permission_id as "livePermissionId", purpose::text as purpose
-       from usage_operation where live_permission_id = $1`,
-    [permissionId],
+       from usage_operation order by created_at desc limit 1`,
   );
-  assert.ok(op?.livePermissionId);
+  assert.equal(op?.livePermissionId, null);
   assert.equal(op?.purpose, 'initialization');
   const attempts = await h.rows<{ n: number }>(
     `select count(*)::int as n from usage_attempt`,
   );
   assert.equal(attempts[0]?.n, 0);
-  assert.equal(LIVE_POLICY.initialization.transport, 'live');
   if (admitted.status === 'admitted' && admitted.attemptId) {
     await closeAttemptOperation(asHarness(h), admitted.attemptId);
   }
@@ -199,20 +115,17 @@ test('T0 admission binds live permission on usage_operation without usage_attemp
 test('exact launch replay returns the same story without a second root operation', async () => {
   const who = await h.player('1000000');
   const q = await h.quote(who);
-  const deps = h.missionLiveDeps(who, q);
-  const permissionId =
-    liveWriterAuthority(deps).liveAuthority!.authorization.spendingPermission!.permissionId;
-  const first = await h.launch(who, q, deps, { openingPolicy: 'continue' });
+  const first = await h.launch(who, q, {}, { openingPolicy: 'continue' });
   assert.equal(first.status, 'admitted');
-  const second = await h.launch(who, q, deps, { openingPolicy: 'continue' });
+  const second = await h.launch(who, q, {}, { openingPolicy: 'continue' });
   assert.equal(second.status, 'replayed');
   if (first.status !== 'admitted') {
     return;
   }
   assert.equal(second.storyId, first.storyId);
   const ops = await h.rows<{ n: number }>(
-    `select count(*)::int as n from usage_operation where live_permission_id = $1`,
-    [permissionId],
+    `select count(*)::int as n from usage_operation where story_id = $1`,
+    [first.storyId],
   );
   assert.equal(ops[0]?.n, 1);
   if (first.attemptId) {
@@ -223,29 +136,11 @@ test('exact launch replay returns the same story without a second root operation
 test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody unresolved without finality', async () => {
   const who = await h.player('1000000');
   const q = await h.quote(who);
-  const deps = h.missionLiveDeps(who, q);
-  const permissionId =
-    liveWriterAuthority(deps).liveAuthority!.authorization.spendingPermission!.permissionId;
-  const permissionDigest = liveWriterAuthority(deps).liveAuthority!.permissionDigest!;
+  const deps = h.liveDeps();
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(admitted.status, 'admitted');
   assert.ok(admitted.attemptId);
   const op = await operationOf(asHarness(h), admitted.attemptId!);
-  const [opRow] = await h.rows<{
-    livePermissionId: string;
-    livePermissionDigest: string;
-    liveMissionKey: string;
-  }>(
-    `select live_permission_id as "livePermissionId",
-            live_permission_digest as "livePermissionDigest",
-            live_mission_key as "liveMissionKey"
-       from usage_operation where id = $1`,
-    [op.id],
-  );
-  assert.equal(opRow!.livePermissionId, permissionId);
-  assert.equal(opRow!.livePermissionDigest, permissionDigest);
-  assert.equal(opRow!.liveMissionKey, q.launchId);
-
   const execution = {
     executionInvocationId: op.execution_binding.executionInvocationId,
     method: 'POST' as const,

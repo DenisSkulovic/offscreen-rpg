@@ -8,11 +8,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   assertLivePlayProvisioning,
-  PLAY_AUTHORIZATION_FILE,
   readLiveBootstrapReceipt,
   validateLivePlayRoute,
   writeLiveBootstrapReceipt,
-  writePlayLiveAuthorization,
 } from './config.mjs';
 import {
   LIVE_OPERATOR_ID,
@@ -143,22 +141,8 @@ async function main() {
       stamped,
     );
 
-    writePlayLiveAuthorization(root, {
-      sponsorship: {
-        actorId: userId,
-        accountId: ids.accountId,
-        laneId: ids.laneId,
-        routeId: route.routeId,
-        routeVersion: route.routeVersion,
-        priceDigest,
-        expiresAt: '2099-01-01T00:00:00.000Z',
-      },
-    });
     console.log(
-      'Live bootstrap complete. Lane stays disabled; spending permission is separate.',
-    );
-    console.log(
-      `Authorization written to ${PLAY_AUTHORIZATION_FILE}. Restart pnpm dev.`,
+      'Live bootstrap complete. The lane stays disabled until activate-live-lane.',
     );
   } finally {
     await client.end().catch(() => undefined);
@@ -185,7 +169,8 @@ async function assertCustodyReady(client, userId) {
   const lanes = await client.query(
     'SELECT id, transport::text, mode::text FROM usage_lane',
   );
-  if (lanes.rowCount > 1) throw new Error('multiple Usage lanes refuse bootstrap');
+  if (lanes.rowCount > 1)
+    throw new Error('multiple Usage lanes refuse bootstrap');
   const accounts = await client.query(
     'SELECT id, owner_user_id FROM usage_account WHERE owner_user_id = $1',
     [userId],

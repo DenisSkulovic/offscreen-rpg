@@ -95,10 +95,13 @@ const OPTIONAL_PORT_FILES = {
 const REDIS_DIR = 'redis';
 /** Local scripted story play. `.env.play` present means the whole story set is supplied. */
 const PLAY_FILE = '.env.play';
-const PLAY_KEYS = ['WORKER_HEALTH_PORT', 'PAYLOAD_CODEC_KEY', 'STORY_QUOTE_KEY'];
+const PLAY_KEYS = [
+  'WORKER_HEALTH_PORT',
+  'PAYLOAD_CODEC_KEY',
+  'STORY_QUOTE_KEY',
+];
 const PLAY_KEYS_LEGACY = [...PLAY_KEYS, 'MODELS_TRANSPORT'];
 const PLAY_ROUTE_FILE = '.env.play.route.json';
-export const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
 const PLAY_LIVE_BOOTSTRAP_FILE = '.env.play.live-bootstrap.json';
 export { PLAY_LIVE_BOOTSTRAP_FILE as PLAY_LIVE_BOOTSTRAP_RECEIPT_FILE };
 const PLAY_LIVE_ACTIVATION_FILE = '.env.play.live-activation.json';
@@ -585,23 +588,6 @@ export function writeLiveBootstrapReceipt(root, receipt) {
   else writeFileSync(path, text);
 }
 
-export function writePlayLiveAuthorization(root, authorization) {
-  const path = join(root, PLAY_AUTHORIZATION_FILE);
-  const text = `${JSON.stringify(authorization, null, 2)}\n`;
-  if (!exists(path)) writeExclusive(path, text, 0o600);
-  else writeFileSync(path, text);
-}
-
-export function readPlayLiveAuthorization(root) {
-  const authorization = readPlayAuthorization(root, 'live');
-  if (authorization === undefined) {
-    throw new Error(
-      `${PLAY_AUTHORIZATION_FILE} is missing; run provision-live first`,
-    );
-  }
-  return authorization;
-}
-
 export function readLiveActivationReceipt(root) {
   const path = join(root, PLAY_LIVE_ACTIVATION_FILE);
   if (!exists(path)) return undefined;
@@ -660,25 +646,6 @@ export function readPlayWriterRoutes(root) {
   return routes;
 }
 
-function readPlayAuthorization(root) {
-  const path = join(root, PLAY_AUTHORIZATION_FILE);
-  if (!exists(path)) {
-    return undefined;
-  }
-  const label = PLAY_AUTHORIZATION_FILE;
-  let text;
-  try {
-    text = readPrivateFile(path, label);
-  } catch {
-    throw new Error(`${label} must be a readable private JSON file`);
-  }
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`${label} must be valid JSON`);
-  }
-}
-
 /** Creates the story-play secrets once; the redis, temporal and objects services must be configured. */
 export function setupPlay(root, healthPort) {
   const compose = readCompose(root);
@@ -711,7 +678,6 @@ function playShared(root) {
   const objects = readRole(root, 'objectsPorts');
   const keys = readPrivateNamed(root, OBJECTS_FILE, [OBJECTS_KEYS]);
   const writerRoutes = readPlayWriterRoutes(root);
-  const authorization = readPlayAuthorization(root);
   return {
     play,
     writerRoutes,
@@ -732,9 +698,6 @@ function playShared(root) {
       OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
       AWS_ACCESS_KEY_ID: keys.OBJECT_STORAGE_ACCESS_KEY_ID,
       AWS_SECRET_ACCESS_KEY: keys.OBJECT_STORAGE_SECRET_ACCESS_KEY,
-      ...(authorization !== undefined && {
-        STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization),
-      }),
     },
   };
 }
@@ -1547,7 +1510,8 @@ if (invoked) {
         `Created phoenix configuration for project ${project}.\n`,
       );
     } else if (command === 'setup-play' && args.length === 1) {
-      if (playConfigured(root)) console.log('Story play is already configured.');
+      if (playConfigured(root))
+        console.log('Story play is already configured.');
       else
         console.log(
           `Created story play configuration for ${setupPlay(root, args[0])}.`,

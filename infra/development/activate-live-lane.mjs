@@ -6,7 +6,6 @@ import {
   assertLivePlayProvisioning,
   readLiveActivationReceipt,
   readLiveBootstrapReceipt,
-  readPlayLiveAuthorization,
   validateLivePlayRoute,
   writeLiveActivationReceipt,
 } from './config.mjs';
@@ -37,17 +36,11 @@ async function main() {
   const guards = assertLivePlayProvisioning(root);
   const bootstrap = readLiveBootstrapReceipt(root);
   if (!bootstrap) {
-    throw new Error('live bootstrap receipt is missing; run provision-live first');
+    throw new Error(
+      'live bootstrap receipt is missing; run provision-live first',
+    );
   }
-  const authorization = readPlayLiveAuthorization(root);
-  const sponsorship = authorization.sponsorship;
-  if (!sponsorship) {
-    throw new Error('authorization file has no sponsorship block');
-  }
-  if (sponsorship.laneId !== bootstrap.laneId) {
-    throw new Error('sponsorship lane does not match bootstrap receipt');
-  }
-  const { priceDigest } = await validateLivePlayRoute(root);
+  const { route, priceDigest } = await validateLivePlayRoute(root);
   if (priceDigest !== bootstrap.routeDigest) {
     throw new Error('route price digest does not match bootstrap receipt');
   }
@@ -94,9 +87,8 @@ async function main() {
     if (!receipt) {
       console.log('Mission: enable live lane for local qualification');
       console.log('Lane:', bootstrap.laneId);
-      console.log('Account:', sponsorship.accountId);
-      console.log('Actor:', sponsorship.actorId);
-      console.log('Route:', `${sponsorship.routeId}@${sponsorship.routeVersion}`);
+      console.log('Account:', bootstrap.accountId, `(${bootstrap.email})`);
+      console.log('Route:', `${route.routeId}@${route.routeVersion}`);
       console.log('Price digest:', priceDigest);
       console.log('Expected lane revision:', row.revision);
       console.log('Activation manifest digest:');

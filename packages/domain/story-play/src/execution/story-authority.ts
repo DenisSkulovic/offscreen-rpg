@@ -3,7 +3,6 @@ import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { databaseSponsoredFunding } from './database-sponsored-funding.js';
-import { readLocalLiveAuthority } from './local-live-funding.js';
 import { readSyntheticFunding } from './synthetic-funding.js';
 
 /** Trusted writer authority keyed by Usage lane transport. */
@@ -50,39 +49,16 @@ function composeOneStoryPlayAuthority(
   env: Record<string, string | undefined>,
   policy: WriterAdmissionPolicy,
 ): StoryPlayAuthorityDeps {
-  if (
-    env.STORY_SYNTHETIC_FUNDING !== undefined &&
-    env.STORY_LIVE_AUTHORIZATION !== undefined
-  ) {
-    throw new Error(
-      'Invalid story funding: STORY_SYNTHETIC_FUNDING, STORY_LIVE_AUTHORIZATION',
-    );
-  }
-  const synthetic = readSyntheticFunding(env);
-  if (synthetic !== undefined) {
-    return { policy, funding: synthetic, liveAuthority: undefined };
-  }
-  const mission = readLocalLiveAuthority(env, policy);
-  if (policy.initialization.transport === 'live') {
-    return {
-      policy,
-      funding: databaseSponsoredFunding(),
-      liveAuthority: mission?.authority,
-    };
-  }
   return {
     policy,
-    funding: databaseSponsoredFunding(),
-    liveAuthority: undefined,
+    funding: readSyntheticFunding(env) ?? databaseSponsoredFunding(),
   };
 }
 
 /** Builds per-transport funding from one process environment and the pinned routes. */
 export function composeStoryPlayAuthorities(
   env: Record<string, string | undefined>,
-  policies: Readonly<
-    Partial<Record<ExecutionMode, WriterAdmissionPolicy>>
-  >,
+  policies: Readonly<Partial<Record<ExecutionMode, WriterAdmissionPolicy>>>,
 ): StoryPlayAuthorityByTransport {
   const authority: Partial<Record<ExecutionMode, StoryPlayAuthorityDeps>> = {};
   for (const mode of ['live', 'scripted'] as const) {
@@ -104,6 +80,7 @@ export function scriptedSelectionAllowed(
   runtime: StoryPlayRuntimeContext,
 ): boolean {
   return (
-    runtime.deployment === 'development-poc' && runtime.scriptedRuntimeConfigured
+    runtime.deployment === 'development-poc' &&
+    runtime.scriptedRuntimeConfigured
   );
 }

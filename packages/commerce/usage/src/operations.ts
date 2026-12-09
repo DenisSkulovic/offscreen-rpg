@@ -48,18 +48,11 @@ import {
 import { requireRun, type RunRef } from './composition/run.js';
 import { usageAttempt, usageObservation, usageOperation } from './db/tables.js';
 import {
-  checkLivePermissionAdmission,
-  associationFromOperationRow,
-  associationsEqual,
-  livePermissionColumns,
-} from './live-permission.js';
-import {
   admissionDigest,
   admissionSchema,
   attemptBindingSchema,
   canonicalDigest,
-  livePermissionAssociationOf,
-  livePermissionAssociationSchema,
+  missionFieldsOf,
   evidenceSchema,
   operationInspectionSchema,
   operationLocatorSchema,
@@ -108,7 +101,6 @@ export const currentAdmissionSchema = z.strictObject({
   modelId: textId,
   priceDigest: digestSchema,
   scopeRevisions: z.array(scopeRevisionSchema).max(100),
-  livePermissionAssociation: livePermissionAssociationSchema.optional(),
   /** Latest instant at which the underlying authority is still valid. */
   validUntil: z.iso.datetime(),
   evidenceDigest: digestSchema,
@@ -179,13 +171,7 @@ export type DenyReason =
   | 'not_owner'
   | 'run_unbound'
   | 'run_mismatch'
-  | 'live_permission_association_required'
-  | 'live_permission_association_forbidden'
-  | 'live_permission_association_mismatch'
-  | 'live_permission_consumed'
-  | 'live_permission_opening_consumed'
-  | 'live_permission_opening_unavailable'
-  | 'live_permission_initialization_uncleared';
+  | 'live_permission_retired';
 
 interface Refusal {
   readonly status: 'denied';
@@ -270,10 +256,6 @@ function admissionOf(row: OperationRow): Admission | undefined {
   if (!binding.success || !vector.success) {
     return undefined;
   }
-  const rowAssociation = associationFromOperationRow(row);
-  if (rowAssociation === 'corrupt') {
-    return undefined;
-  }
   const parsed = admissionSchema.safeParse({
     version: 1,
     taskNamespace: row.taskNamespace,
@@ -295,13 +277,7 @@ function admissionOf(row: OperationRow): Admission | undefined {
     capMicrousd: row.capMicrousd.toString(),
     maxPhysicalDispatches: row.maxPhysicalDispatches,
     expiresAt: toIso(row.expiresAt),
-    ...(rowAssociation === undefined
-      ? {}
-      : {
-          livePermissionId: rowAssociation.livePermissionId,
-          livePermissionDigest: rowAssociation.livePermissionDigest,
-          liveMissionKey: rowAssociation.liveMissionKey,
-        }),
+    ...missionFieldsOf(row),
   });
   if (!parsed.success) {
     return undefined;
@@ -382,14 +358,6 @@ async function checkAuthority(
   }
   if (Date.parse(current.validUntil) < Date.parse(wanted.expiresAt)) {
     return { ok: false, reason: 'authority_expired' };
-  }
-  if (
-    !associationsEqual(
-      current.livePermissionAssociation,
-      livePermissionAssociationOf(admission),
-    )
-  ) {
-    return { ok: false, reason: 'authority_drift' };
   }
   return { ok: true, current };
 }
@@ -631,6 +599,10 @@ export async function openIn(
       : { status: 'conflict' };
   }
 
+  // Mission-permission spending is retired: only a replay of a stored operation passes.
+  if (admission.livePermissionId !== undefined) {
+    return denied('live_permission_retired');
+  }
   if (!(await isAfter(tx, admission.expiresAt, now))) {
     return denied('operation_expired');
   }
@@ -671,19 +643,6 @@ export async function openIn(
     return denied(rules.refusal);
   }
 
-  const permission = await checkLivePermissionAdmission(tx, fin, admission, {
-    transport: operationTransport,
-    ...(authority.current.livePermissionAssociation === undefined
-      ? {}
-      : {
-          livePermissionAssociation:
-            authority.current.livePermissionAssociation,
-        }),
-  });
-  if (permission !== undefined) {
-    return denied(permission);
-  }
-
   await tx.insert(usageOperation).values({
     id: operationId,
     taskNamespace: admission.taskNamespace,
@@ -709,7 +668,6 @@ export async function openIn(
     maxPhysicalDispatches: admission.maxPhysicalDispatches,
     expiresAt: admission.expiresAt,
     createdAt: now,
-    ...livePermissionColumns(admission),
   });
   return { status: 'opened', operationId };
 }
@@ -897,6 +855,9 @@ export async function reserveIn(
   const admission = admissionOf(row);
   if (admission === undefined) {
     return denied('operation_integrity');
+  }
+  if (admission.livePermissionId !== undefined) {
+    return denied('live_permission_retired');
   }
   if (row.closedToNewAt !== null) {
     return denied('operation_closed');

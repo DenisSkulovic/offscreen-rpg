@@ -622,7 +622,6 @@ function writerRig(world: World = {}) {
       scripted: {
         policy: ACTIVITY_POLICY,
         funding: undefined,
-        liveAuthority: undefined,
       },
     },
     invokers: {
@@ -1038,7 +1037,6 @@ async function completing(
       scripted: {
         policy: ACTIVITY_POLICY,
         funding: undefined,
-        liveAuthority: undefined,
       },
     },
     invokers: {
@@ -1127,7 +1125,6 @@ test('a bound mission reports only that it was bound', async () => {
       scripted: {
         policy: ACTIVITY_POLICY,
         funding: undefined,
-        liveAuthority: undefined,
       },
     },
     invokers: {
@@ -1670,7 +1667,6 @@ test('a throwing trace callback does not change Activity results or reports', as
       scripted: {
         policy: ACTIVITY_POLICY,
         funding: undefined,
-        liveAuthority: undefined,
       },
     },
     invokers: {
@@ -1716,7 +1712,6 @@ test('wrapped Activities emit traces without input, result or error text', async
       scripted: {
         policy: ACTIVITY_POLICY,
         funding: undefined,
-        liveAuthority: undefined,
       },
     },
     invokers: {

@@ -108,7 +108,6 @@ const schema = z
     ),
     HEALTH_HOST: text.default('127.0.0.1'),
     HEALTH_PORT: integer(8081, 0, 65535),
-    STORY_LIVE_AUTHORIZATION: z.string().min(2).optional(),
     STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
     STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
   })
@@ -125,7 +124,10 @@ const schema = z
         refuse('MODELS_SCRIPT_MODULE');
       }
     }
-    if (env.WRITER_ROUTES.live !== undefined && env.MODELS_API_KEY === undefined) {
+    if (
+      env.WRITER_ROUTES.live !== undefined &&
+      env.MODELS_API_KEY === undefined
+    ) {
       refuse('MODELS_API_KEY');
     }
     if (env.DEV_INSPECTORS !== undefined && !development) {
@@ -146,20 +148,6 @@ const schema = z
       env.OFFSCREEN_DEPLOYMENT === 'staging';
     if (deployed && env.WORKFLOW_BUNDLE_PATH === undefined) {
       refuse('WORKFLOW_BUNDLE_PATH');
-    }
-    if (
-      env.STORY_LIVE_AUTHORIZATION !== undefined &&
-      env.STORY_SYNTHETIC_FUNDING !== undefined
-    ) {
-      refuse('STORY_LIVE_AUTHORIZATION');
-      refuse('STORY_SYNTHETIC_FUNDING');
-    }
-    if (
-      env.STORY_LIVE_AUTHORIZATION !== undefined &&
-      env.WRITER_ROUTES.live === undefined
-    ) {
-      refuse('STORY_LIVE_AUTHORIZATION');
-      refuse('WRITER_ROUTES');
     }
   });
 

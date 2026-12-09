@@ -100,7 +100,7 @@ test('startup refuses incompatible synthetic funding', async () => {
   assert.deepEqual(await createStoryRuntime({}, {}), {});
 });
 
-test('live story settings start without STORY_LIVE_AUTHORIZATION before Temporal connects', async () => {
+test('live story settings start with database-backed funding before Temporal connects', async () => {
   const live = {
     ...STORY_ENV,
     OFFSCREEN_DEPLOYMENT: 'development-poc',
@@ -109,10 +109,7 @@ test('live story settings start without STORY_LIVE_AUTHORIZATION before Temporal
   };
   await assert.rejects(
     createStoryRuntime(live, {}),
-    (error) =>
-      error instanceof Error &&
-      !/STORY_LIVE_AUTHORIZATION/.test(error.message) &&
-      !/secret-canary/.test(error.message),
+    (error) => error instanceof Error && !/secret-canary/.test(error.message),
   );
 });
 test('an unreachable Redis writes a fixed warning and nothing from the error', async (t) => {

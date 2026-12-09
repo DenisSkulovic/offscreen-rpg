@@ -4,6 +4,7 @@ import {
   lockActorAndPayer,
   type FinanceLock,
 } from '@offscreen/usage/composition';
+import { usageOperation } from '@offscreen/usage/db';
 import type { Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../content/locks.js';
 import {
@@ -23,25 +24,12 @@ import {
   readOpeningHold,
   slotTaken,
 } from './eligibility.js';
-import {
-  isLiveAuthority,
-  isLiveTransport,
-  liveOpeningPermissionFromInitialization,
-} from './live-binding.js';
-import { openAttemptOperation } from './funding.js';
 import { createFundedAdmission } from './run-command.js';
-import {
-  insertFundedAttempt,
-  openingAfter,
-  persistAdmission,
-} from './records.js';
-import { admissionCompositionDigest } from '../writing/composition-digest.js';
-import { randomUUID } from 'node:crypto';
+import { openingAfter } from './records.js';
 import { requireReadCommitted } from './transaction.js';
 import { canonicalIntentJson, type JsonValue } from './intent.js';
 import { currentTerms, readConsent, type QuotedConsent } from './consent.js';
-import { AdmissionRefused, refuse } from './refusals.js';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import { AdmissionRefused } from './refusals.js';
 
 /** The Begin consent lasts as long as the initialization attempt's deadline. */
 const CONSENT_HOURS = 24;
@@ -234,68 +222,32 @@ export async function admitOpeningInTransaction(
     initializationAdmissionId,
     consent: consent as JsonValue,
   });
+  // An initialization funded under a retired mission permission never advances automatically.
+  const [initialization] = await tx
+    .select({ missionPermissionId: usageOperation.livePermissionId })
+    .from(storyPlayAttempt)
+    .innerJoin(
+      usageOperation,
+      eq(usageOperation.id, storyPlayAttempt.usageOperationId),
+    )
+    .where(eq(storyPlayAttempt.id, beginAttemptId));
+  if (!initialization || initialization.missionPermissionId !== null) {
+    return unfunded();
+  }
   try {
-    const admitted = isLiveTransport(authority)
-      ? await (async () => {
-          const [initAttempt] = await tx
-            .select({
-              usageOperationId: storyPlayAttempt.usageOperationId,
-            })
-            .from(storyPlayAttempt)
-            .where(eq(storyPlayAttempt.id, beginAttemptId));
-          if (!initAttempt?.usageOperationId) {
-            return refuse('live_permission_missing');
-          }
-          const livePermission = await liveOpeningPermissionFromInitialization(
-            tx,
-            fin,
-            initAttempt.usageOperationId,
-            isLiveAuthority(authority) ? authority.liveAuthority : undefined,
-          );
-          const attemptId = randomUUID();
-          const usageOperationId = await openAttemptOperation(tx, fin, authority, {
-            purpose: 'opening',
-            affordable: ['opening'],
-            attemptId,
-            actorId,
-            accountId: payer.accountId,
-            storyId,
-            livePermission,
-          });
-          const capture = await readCaptureForAdmission(tx, storyId);
-          const admissionId = await persistAdmission(tx, {
-            storyId,
-            admission: openingAfter(head),
-            memberId: participant.memberId,
-            configurationRevision: capture.configurationRevision,
-            intent,
-            compositionDigest: admissionCompositionDigest(
-              authority.policy,
-              'opening',
-              capture,
-            ),
-          });
-          await insertFundedAttempt(tx, {
-            attemptId,
-            admissionId,
-            ordinal: 1,
-            usageOperationId,
-          });
-          return { admissionId, attemptId };
-        })()
-      : await createFundedAdmission(
-          authority,
-          {
-            tx,
-            fin,
-            actorId,
-            accountId: payer.accountId,
-            memberId: participant.memberId,
-            intent,
-            authority,
-          },
-          { storyId, admission: openingAfter(head) },
-        );
+    const admitted = await createFundedAdmission(
+      authority,
+      {
+        tx,
+        fin,
+        actorId,
+        accountId: payer.accountId,
+        memberId: participant.memberId,
+        intent,
+        authority,
+      },
+      { storyId, admission: openingAfter(head) },
+    );
     return { status: 'admitted', storyId, ...admitted };
   } catch (error) {
     // A funding refusal is raised before the first Usage or Story Play write.

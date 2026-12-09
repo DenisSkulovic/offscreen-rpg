@@ -34,7 +34,7 @@ export async function createStoryRuntime(
   const previewUrl = readPreviewSubscriberUrl(env);
   const config = readStoryConfig(env);
   if (!config) {
-    if (env.STORY_LIVE_AUTHORIZATION?.trim() || env.STORY_SYNTHETIC_FUNDING) {
+    if (env.STORY_SYNTHETIC_FUNDING) {
       throw new Error('Story funding requires story settings');
     }
     return {};
@@ -53,10 +53,7 @@ export async function createStoryRuntime(
   const authority = composeStoryPlayAuthorities(env, policies);
   const storyRuntime = storyPlayRuntime({
     deployment: env.OFFSCREEN_DEPLOYMENT as
-      | 'development-poc'
-      | 'staging'
-      | 'production'
-      | undefined,
+      'development-poc' | 'staging' | 'production' | undefined,
     scriptedRuntimeConfigured: authority.scripted !== undefined,
   });
   // Missing funding composition blocks funded admission, not API startup (LIVE-BOOT-01).

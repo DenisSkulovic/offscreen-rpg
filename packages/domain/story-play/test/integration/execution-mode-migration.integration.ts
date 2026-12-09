@@ -84,8 +84,7 @@ async function scriptedStory() {
 async function liveStory() {
   const who = await live.player('1000000');
   const quoted = await live.quote(who);
-  const deps = live.missionLiveDeps(who, quoted);
-  const result = await live.launch(who, quoted, deps, OPEN);
+  const result = await live.launch(who, quoted, {}, OPEN);
   assert.equal(result.status, 'admitted', JSON.stringify(result));
   return { storyId: (result as { storyId: string }).storyId };
 }

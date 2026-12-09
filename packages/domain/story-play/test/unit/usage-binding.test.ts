@@ -474,34 +474,32 @@ test('database-backed live uses the operation deadline as validUntil', async () 
     }),
   );
   assert.ok(answer.ok);
-  assert.equal((answer.current as Record<string, unknown>)['transport'], 'live');
-  assert.equal((answer.current as Record<string, unknown>)['validUntil'], expiresAt);
-});
-
-test('live admission with permission fields refuses without legacy authority', async () => {
-  const bound = usageSchemas.admissionSchema.parse({
-    ...admission(LIVE_POLICY),
-    livePermissionId: '44444444-4444-4444-8444-444444444444',
-    livePermissionDigest: 'a'.repeat(64),
-    liveMissionKey: 'mission',
-  }) as ReturnType<typeof admission>;
-  assert.deepEqual(
-    await check({ policy: LIVE_POLICY, funding: funding() }, world(), bound),
-    { ok: false, reason: 'live_permission_mismatch' },
+  assert.equal(
+    (answer.current as Record<string, unknown>)['transport'],
+    'live',
+  );
+  assert.equal(
+    (answer.current as Record<string, unknown>)['validUntil'],
+    expiresAt,
   );
 });
 
-test('scripted transport forbids live permission fields', async () => {
-  const bound = usageSchemas.admissionSchema.parse({
-    ...admission(),
-    livePermissionId: '44444444-4444-4444-8444-444444444444',
-    livePermissionDigest: 'a'.repeat(64),
-    liveMissionKey: 'mission',
-  }) as ReturnType<typeof admission>;
-  assert.deepEqual(await check({ policy: POLICY, funding: funding() }, world(), bound), {
-    ok: false,
-    reason: 'live_permission_forbidden',
-  });
+test('a live admission above the route cap or dispatch bound is refused', async () => {
+  const live = admission(LIVE_POLICY);
+  assert.deepEqual(
+    await check({ policy: LIVE_POLICY, funding: funding() }, world(), {
+      ...live,
+      capMicrousd: (BigInt(live.capMicrousd) + 1n).toString(),
+    }),
+    { ok: false, reason: 'live_cap_exceeded' },
+  );
+  assert.deepEqual(
+    await check({ policy: LIVE_POLICY, funding: funding() }, world(), {
+      ...live,
+      maxPhysicalDispatches: live.maxPhysicalDispatches + 1,
+    }),
+    { ok: false, reason: 'live_dispatch_cap_exceeded' },
+  );
 });
 
 test('current facts are answered under the lock', async () => {

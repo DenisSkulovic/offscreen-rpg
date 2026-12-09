@@ -27,7 +27,6 @@ import {
 } from './admin-setup.mjs';
 import {
   adminDatabaseUrl,
-  assertScriptedPlayFunding,
   createAdminProfile,
   emit,
   findAdminProfile,
@@ -1304,7 +1303,6 @@ test('agent tracing ingest refuses malformed, duplicate, symlink or unsafe files
 
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const PLAY_ROUTE_FILE = '.env.play.route.json';
-const PLAY_AUTHORIZATION_FILE = '.env.play.authorization.json';
 const PLAY_PROVIDER_FILE = '.env.play.provider';
 const FAKE_MODELS_API_KEY = 'OFFSCREEN_DEV_MODELS_API_KEY_SENTINEL';
 
@@ -1347,37 +1345,6 @@ function liveRoute(overrides = {}) {
   };
 }
 
-function liveAuthorization(route = liveRoute()) {
-  const priceDigest = 'c'.repeat(64);
-  const dispatchCap = route.maxPhysicalDispatches ?? 16;
-  const phase = (capMicrousd) => ({
-    capMicrousd,
-    maxPhysicalDispatches: dispatchCap,
-  });
-  return {
-    sponsorship: {
-      actorId: 'dev-player',
-      accountId: '00000000-0000-4000-8000-000000000099',
-      laneId: '00000000-0000-4000-8000-000000000088',
-      routeId: route.routeId,
-      routeVersion: route.routeVersion,
-      priceDigest,
-      expiresAt: '2030-01-01T00:00:00.000Z',
-    },
-    spendingPermission: {
-      permissionId: '00000000-0000-4000-8000-000000000077',
-      missionKind: 'begin',
-      selectionDigest: 'd'.repeat(64),
-      expiresAt: '2030-01-01T00:00:00.000Z',
-      phaseMaxima: {
-        initialization: phase(route.capMicrousd.initialization),
-        opening: phase(route.capMicrousd.opening),
-        continuation: phase(route.capMicrousd.continuation),
-      },
-    },
-  };
-}
-
 function playCheckout({ live = false, extras = {} } = {}) {
   const dir = checkout();
   setupHost(dir, options('4100', '4101', '15450'));
@@ -1388,11 +1355,6 @@ function playCheckout({ live = false, extras = {} } = {}) {
   if (live) {
     const route = liveRoute(extras.route);
     write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(route)}\n`);
-    write(
-      dir,
-      PLAY_AUTHORIZATION_FILE,
-      `${JSON.stringify(liveAuthorization(route))}\n`,
-    );
     write(
       dir,
       PLAY_PROVIDER_FILE,
@@ -1516,7 +1478,6 @@ test('live files add a live route; only the Worker receives the API key', () => 
   assert.deepEqual(routes.live, route);
   assert.deepEqual(routes.scripted, scripted);
   assert.equal(worker.WRITER_ROUTES, api.WRITER_ROUTES);
-  assert.equal(api.STORY_LIVE_AUTHORIZATION, worker.STORY_LIVE_AUTHORIZATION);
   assert.equal(worker.MODELS_API_KEY, FAKE_MODELS_API_KEY);
   assert.ok(!('MODELS_API_KEY' in api));
   assert.ok(!('MODELS_SCRIPT_MODULE' in worker));
@@ -1532,11 +1493,8 @@ test('invalid live configuration refuses before emission', () => {
   rmSync(join(dir, PLAY_ROUTE_FILE));
   assert.throws(() => emit(dir, 'worker'), /readable private JSON/);
   rmSync(join(dir, PLAY_PROVIDER_FILE));
-  rmSync(join(dir, PLAY_AUTHORIZATION_FILE));
   write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute())}\n`);
   write(dir, PLAY_PROVIDER_FILE, `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\n`);
-  const withoutAuth = emitEnv(dir, 'worker');
-  assert.ok(!('STORY_LIVE_AUTHORIZATION' in withoutAuth));
   write(
     dir,
     PLAY_ROUTE_FILE,
@@ -1544,14 +1502,8 @@ test('invalid live configuration refuses before emission', () => {
   );
   assert.throws(() => emit(dir, 'api'), /OpenRouter/);
   write(dir, PLAY_ROUTE_FILE, `${JSON.stringify(liveRoute())}\n`);
-  write(
-    dir,
-    PLAY_AUTHORIZATION_FILE,
-    `${JSON.stringify(liveAuthorization())}\n`,
-  );
   chmodSync(join(dir, PLAY_PROVIDER_FILE), 0o644);
   assert.throws(() => emit(dir, 'worker'), /0600|group or others/);
-
 });
 
 test('setup-play never overwrites existing play keys', () => {

@@ -188,7 +188,7 @@ function fakeDb(world: World = {}) {
 }
 
 const launchAuthority = (policy = POLICY) => ({
-  scripted: { policy, funding: undefined, liveAuthority: undefined },
+  scripted: { policy, funding: undefined },
 });
 
 const deps = async (over: Partial<LaunchDeps> = {}): Promise<LaunchDeps> => ({

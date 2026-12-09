@@ -71,7 +71,6 @@ async function bind(attemptId: string, run = newRun(attemptId)) {
         scripted: {
           policy: POLICY,
           funding: undefined,
-          liveAuthority: undefined,
         },
       },
     },
@@ -354,7 +353,6 @@ test('an attempt funded on another transport than its story mode is refused at b
           scripted: {
             policy: POLICY,
             funding: undefined,
-            liveAuthority: undefined,
           },
         },
       },

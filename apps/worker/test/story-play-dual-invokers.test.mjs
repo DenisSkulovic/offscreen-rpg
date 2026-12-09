@@ -89,8 +89,8 @@ test('the Worker composes Story Play activities with distinct live and scripted 
   const activities = createActivities({
     db: dbForTransport('scripted'),
     authority: {
-      live: { policy: livePolicy, funding, liveAuthority: undefined },
-      scripted: { policy: scriptedPolicy, funding, liveAuthority: undefined },
+      live: { policy: livePolicy, funding },
+      scripted: { policy: scriptedPolicy, funding },
     },
     invokers: {
       scripted: scriptedInvoker,

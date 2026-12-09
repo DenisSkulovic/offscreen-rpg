@@ -170,7 +170,7 @@ export async function closeLaunched(
 export async function launched(h: LiveActivateHarness) {
   const who = await h.player('5000000');
   const q = await h.quote(who);
-  const deps = h.missionLiveDeps(who, q);
+  const deps = h.liveDeps();
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(
     admitted.status,
@@ -289,7 +289,6 @@ export function assertLiveLaneAuthority(
   assert.equal(LIVE_ROUTE.transport, 'live');
   const writer = liveWriterAuthority(lane.deps);
   assert.equal(writer.policy.initialization.transport, 'live');
-  assert.ok(writer.liveAuthority);
   assert.ok(writer.funding);
   assert.equal(
     writer.policy.initialization.capMicrousd,

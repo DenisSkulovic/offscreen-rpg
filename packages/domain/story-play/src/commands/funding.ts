@@ -7,7 +7,6 @@ import {
   type RuleProposal,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
-import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import type { WriterPurpose } from '../writing/policy.js';
 import {
   buildAdmission,
@@ -47,7 +46,6 @@ export async function openAttemptOperation(
     /** From `lockActorAndPayer`. */
     readonly accountId: string;
     readonly storyId: string;
-    readonly livePermission?: LivePermissionBinding | undefined;
   },
 ): Promise<string> {
   const { accountId, storyId } = input;
@@ -96,8 +94,6 @@ export async function openAttemptOperation(
       scopeRevisions,
       expiresAt: await attemptDeadline(tx),
       policy: deps.policy,
-      livePermission: input.livePermission,
-      liveAuthority: deps.liveAuthority,
     }),
   );
   if (opened.status === 'denied') {

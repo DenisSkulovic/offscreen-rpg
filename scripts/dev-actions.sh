@@ -866,19 +866,10 @@ case "$action" in
         pnpm exec turbo run build --filter='@offscreen/models' --filter='@offscreen/usage'
         load_role migrate
         exec node "$ROOT/infra/development/reconcile-held-openrouter-generation.mjs" "$@" ;;
-      grant-mission-permission)
-        [ "$#" -ge 1 ] || refuse "usage: dev.sh play grant-mission-permission <begin|diagnostic|continuation> ... [--expires <iso>]"
-        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
-        pnpm exec turbo run build --filter='@offscreen/story-play'
-        exec node "$ROOT/infra/development/grant-mission-permission.mjs" "$@" ;;
-      mission-digest)
-        [ "$#" -ge 1 ] || refuse "usage: dev.sh play mission-digest <begin|diagnostic|continuation> ..."
-        pnpm exec turbo run build --filter='@offscreen/story-play' >/dev/null
-        exec node "$ROOT/infra/development/mission-selection-digest.mjs" "$@" ;;
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
         run_worker ;;
-      *) refuse "usage: dev.sh play <prepare <worker-health-port>|provision-scripted-lane|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|grant-mission-permission ...|mission-digest ...|worker>" ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port>|provision-scripted-lane|provision-live <email>|activate-live-lane|reconcile-held-openrouter-generation ...|worker>" ;;
     esac ;;
   admin)
     sub="${1:-}"

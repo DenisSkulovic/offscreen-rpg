@@ -186,7 +186,7 @@ test('a command delegates once, starts once and a failed start keeps the 202', a
         [{ status: 'refused', code: 'lane_missing' }, 403, 'forbidden'],
         [{ status: 'commitUnknown' }, 503, 'outcome_unknown'],
         [
-          { status: 'refused', code: 'live_permission_mismatch' },
+          { status: 'refused', code: 'live_opening_policy_required' },
           403,
           'forbidden',
         ],

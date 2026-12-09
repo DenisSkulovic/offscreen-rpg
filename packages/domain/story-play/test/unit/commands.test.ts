@@ -55,7 +55,7 @@ const ROUTE = {
 const POLICY = writerAdmissionPolicy(ROUTE);
 const DEPS: CommandDeps = {
   authority: {
-    scripted: { policy: POLICY, funding: undefined, liveAuthority: undefined },
+    scripted: { policy: POLICY, funding: undefined },
   },
   keys: KEYS,
 };
@@ -367,7 +367,7 @@ async function advance(
         fin,
         {
           authority: {
-            scripted: { policy, funding: undefined, liveAuthority: undefined },
+            scripted: { policy, funding: undefined },
           },
         },
         { initializationAdmissionId: ID },

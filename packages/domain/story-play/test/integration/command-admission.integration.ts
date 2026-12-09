@@ -204,7 +204,10 @@ async function dispatched(attemptId: string) {
     deadline: new Date(Date.now() + 10 * 60_000).toISOString(),
   };
   const physical = await committed(async (tx, fin) => {
-    const context = storyPlayTrustedContext(scriptedWriterAuthority(h.deps()), fin);
+    const context = storyPlayTrustedContext(
+      scriptedWriterAuthority(h.deps()),
+      fin,
+    );
     const bound = await bindRun(tx, fin, op.id, RUN);
     assert.equal(bound.status, 'bound');
     const reserved = await reserveAttempt(
@@ -312,7 +315,6 @@ const advance = (admissionId: string, policy = POLICY) =>
           scripted: {
             policy,
             funding: SCRIPTED_DEV_AUTHORITY.scripted!.funding,
-            liveAuthority: undefined,
           },
         },
       },

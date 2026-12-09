@@ -40,6 +40,7 @@ import {
   quotedCommand,
   type Harness,
   type Player,
+  scriptedWriterAuthority,
 } from './launch-admission.harness.js';
 
 let h: Harness;
@@ -151,7 +152,7 @@ async function bound(
 }
 
 async function reserve(r: Ready, tryNumber: number) {
-  const result = await reserveStep(h.db, h.deps(), {
+  const result = await reserveStep(h.db, scriptedWriterAuthority(h.deps()), {
     ...r.input,
     try: tryNumber,
   });
@@ -164,12 +165,16 @@ async function reserve(r: Ready, tryNumber: number) {
 
 async function settle(r: Ready, tryNumber: number, amount = '0.000001') {
   const reserved = await reserve(r, tryNumber);
-  const authorized = await authorizeStep(h.db, h.deps(), {
-    ...r.input,
-    try: tryNumber,
-    binding: reserved.binding,
-    signal: new AbortController().signal,
-  });
+  const authorized = await authorizeStep(
+    h.db,
+    scriptedWriterAuthority(h.deps()),
+    {
+      ...r.input,
+      try: tryNumber,
+      binding: reserved.binding,
+      signal: new AbortController().signal,
+    },
+  );
   assert.ok(
     authorized.kind === 'authorized',
     `${JSON.stringify(authorized)} ${h.errors.join()}`,

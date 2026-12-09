@@ -35,11 +35,6 @@ import {
   type QuotedConsent,
 } from './consent.js';
 import { currentPlayer } from './eligibility.js';
-import {
-  isLiveAuthority,
-  isLiveTransport,
-  rootLivePermissionBinding,
-} from './live-binding.js';
 import { openAttemptOperation } from './funding.js';
 import {
   prepareIntent,
@@ -329,23 +324,11 @@ async function generatedLaunch(
   if (payer.status === 'denied') {
     return refuse(payer.reason);
   }
-  let livePermission: ReturnType<typeof rootLivePermissionBinding> | undefined;
-  if (isLiveTransport(authority)) {
-    if (input.openingPolicy !== 'continue') {
-      return refuse('live_opening_policy_required');
-    }
-    if (isLiveAuthority(authority)) {
-      const permission = authority.liveAuthority.authorization.spendingPermission;
-      if (permission !== undefined) {
-        if (permission.missionKind !== 'begin') {
-          return refuse('live_permission_mismatch');
-        }
-        livePermission = rootLivePermissionBinding(authority, {
-          missionKey: input.launchId,
-          selectionDigest: selectionDigest(input.selection),
-        });
-      }
-    }
+  if (
+    authority.policy.initialization.transport === 'live' &&
+    input.openingPolicy !== 'continue'
+  ) {
+    return refuse('live_opening_policy_required');
   }
   if (
     input.openingPolicy === 'hold' &&
@@ -386,7 +369,6 @@ async function generatedLaunch(
     actorId: actor.userId,
     accountId: payer.accountId,
     storyId,
-    livePermission,
   });
 
   const admissionId = await persistAdmission(tx, {

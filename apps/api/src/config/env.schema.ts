@@ -109,25 +109,10 @@ const storySchema = z
     OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
     OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
-    STORY_LIVE_AUTHORIZATION: z.string().min(2).optional(),
     STORY_SYNTHETIC_FUNDING: z.enum(['enabled']).optional(),
     STORY_SYNTHETIC_FUNDING_ACCOUNTS: z.string().optional(),
   })
   .superRefine((env, context) => {
-    if (
-      env.STORY_LIVE_AUTHORIZATION !== undefined &&
-      env.STORY_SYNTHETIC_FUNDING !== undefined
-    ) {
-      context.addIssue({ code: 'custom', path: ['STORY_LIVE_AUTHORIZATION'] });
-      context.addIssue({ code: 'custom', path: ['STORY_SYNTHETIC_FUNDING'] });
-    }
-    if (
-      env.STORY_LIVE_AUTHORIZATION !== undefined &&
-      env.WRITER_ROUTES.live === undefined
-    ) {
-      context.addIssue({ code: 'custom', path: ['STORY_LIVE_AUTHORIZATION'] });
-      context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
-    }
     if (
       env.WRITER_ROUTES.scripted !== undefined &&
       env.OFFSCREEN_DEPLOYMENT !== undefined &&

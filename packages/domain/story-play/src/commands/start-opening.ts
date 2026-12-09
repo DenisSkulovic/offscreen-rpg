@@ -11,7 +11,6 @@ import {
   type CommandDeps,
   type CommandResult,
 } from './run-command.js';
-import { isLiveTransport } from './live-binding.js';
 import { eligibilityRefusalCode, refuse } from './refusals.js';
 
 export const openingStartInputSchema = z.strictObject({
@@ -43,30 +42,30 @@ export async function admitOpeningStart(
     operationId,
     quoteToken,
     plan: async (tx, authority) => {
-      if (isLiveTransport(authority)) {
+      if (authority.policy.initialization.transport === 'live') {
         return refuse('not_available');
       }
       const eligibility = await openingStartEligibility(tx, storyId);
       return {
-      phase: 'opening',
-      admit: async (context) => {
-        const { head, refusal } = eligibility;
-        if (refusal) {
-          return refuse(eligibilityRefusalCode(refusal.reason));
-        }
-        if (!head) {
-          throw new Error('head check passed without a head');
-        }
-        if (head.id !== tuple.expectedFoundationId) {
-          return refuse('stale_head');
-        }
-        return createFundedAdmission(
-          authority,
-          { ...context, actorId: actor.userId },
-          { storyId, admission: openingAfter(head) },
-        );
-      },
-    };
+        phase: 'opening',
+        admit: async (context) => {
+          const { head, refusal } = eligibility;
+          if (refusal) {
+            return refuse(eligibilityRefusalCode(refusal.reason));
+          }
+          if (!head) {
+            throw new Error('head check passed without a head');
+          }
+          if (head.id !== tuple.expectedFoundationId) {
+            return refuse('stale_head');
+          }
+          return createFundedAdmission(
+            authority,
+            { ...context, actorId: actor.userId },
+            { storyId, admission: openingAfter(head) },
+          );
+        },
+      };
     },
   });
 }

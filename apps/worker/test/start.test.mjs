@@ -331,7 +331,7 @@ test('health endpoints follow the probes', async () => {
   }
 });
 
-test('live routes parse without STORY_LIVE_AUTHORIZATION', () => {
+test('live routes parse with database-backed funding only', () => {
   const live = {
     ...valid,
     ...database,
@@ -340,20 +340,7 @@ test('live routes parse without STORY_LIVE_AUTHORIZATION', () => {
   };
   delete live.MODELS_SCRIPT_MODULE;
   const config = readWorkerConfig(live);
-  assert.equal(config.authority.live?.liveAuthority, undefined);
   assert.equal(typeof config.authority.live?.funding, 'function');
-});
-
-test('invalid STORY_LIVE_AUTHORIZATION is refused without provider calls', () => {
-  const live = {
-    ...valid,
-    ...database,
-    WRITER_ROUTES: WRITER_ROUTES_LIVE,
-    MODELS_API_KEY: 'k',
-    STORY_LIVE_AUTHORIZATION: 'not-json',
-  };
-  delete live.MODELS_SCRIPT_MODULE;
-  assert.throws(() => readWorkerConfig(live), /STORY_LIVE_AUTHORIZATION/);
 });
 
 test('synthetic funding remains test-only and parses with scripted routes', () => {

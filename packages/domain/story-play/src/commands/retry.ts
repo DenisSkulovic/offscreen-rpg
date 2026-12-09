@@ -15,7 +15,6 @@ import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import { isRetryablePredecessor } from './eligibility.js';
 import { openAttemptOperation } from './funding.js';
 import { insertFundedAttempt } from './records.js';
-import { isLiveTransport } from './live-binding.js';
 import { refuse } from './refusals.js';
 import {
   acceptStoryCommand,
@@ -168,7 +167,7 @@ export async function admitRetry(
     operationId,
     quoteToken,
     plan: (tx, authority) => {
-      if (isLiveTransport(authority)) {
+      if (authority.policy.initialization.transport === 'live') {
         return refuse('retry_not_eligible');
       }
       return retryPlan(tx, authority, actor, storyId, tuple.expectedAttemptId);

@@ -203,7 +203,7 @@ before(async () => {
       taskQueue: TASK_QUEUE,
       log: () => {},
       authority: {
-        scripted: { policy: POLICY, funding, liveAuthority: undefined },
+        scripted: { policy: POLICY, funding },
       },
       invokers: { scripted: invoker },
     }),

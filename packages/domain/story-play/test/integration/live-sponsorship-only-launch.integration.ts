@@ -6,7 +6,6 @@ import { after, before, test } from 'node:test';
 import { financeTransaction } from '@offscreen/usage/composition';
 import { admitDecision } from '../../src/commands/decision.js';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
-import { storyLiveAuthorizationSchema } from '../../src/execution/index.js';
 import {
   openManaged,
   publish,
@@ -39,20 +38,12 @@ const asHarness = (target: LiveActivateHarness) => target as unknown as Harness;
 
 const refused = (code: string) => ({ status: 'refused' as const, code });
 
-/** Database-backed live deps only; optional legacy mission authorization when passed. */
-const liveDeps = (
-  who: Awaited<ReturnType<LiveActivateHarness['player']>>,
-  quoted: Awaited<ReturnType<LiveActivateHarness['quote']>>,
-  over: Parameters<LiveActivateHarness['liveDeps']>[2] = {},
-  authorization?: Parameters<LiveActivateHarness['liveDeps']>[3],
-) => h.liveDeps(who, quoted, over, authorization);
-
 test('two enabled payers admit ordinary live launch on the same route without env designation', async () => {
   const first = await h.player('5000000');
   const second = await h.player('5000000');
   for (const who of [first, second]) {
     const q = await h.quote(who);
-    const launch = await h.launch(who, q, liveDeps(who, q), {
+    const launch = await h.launch(who, q, h.liveDeps(), {
       openingPolicy: 'continue',
     });
     assert.equal(launch.status, 'admitted', JSON.stringify(launch));
@@ -71,7 +62,7 @@ test('two enabled payers admit ordinary live launch on the same route without en
 test('database-backed live admits launch, opening advance, and continuation without mission permission', async () => {
   const who = await h.player('5000000');
   const q = await h.quote(who);
-  const deps = liveDeps(who, q);
+  const deps = h.liveDeps();
   const launch = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(launch.status, 'admitted', JSON.stringify(launch));
   assert.ok(launch.attemptId);
@@ -154,23 +145,21 @@ test('database-backed live admits launch, opening advance, and continuation with
     },
   );
   assert.ok('quoteToken' in quoted, JSON.stringify(quoted));
-  const decision = await admitDecision(
-    h.db,
-    deps,
-    who.actor,
-    {
-      storyId: ref.storyId,
-      operationId: decisionOperationId,
-      quoteToken: quoted.quoteToken,
-      expectedPublicationId: passageId,
-      optionOrdinal: 0,
-    },
-  );
+  const decision = await admitDecision(h.db, deps, who.actor, {
+    storyId: ref.storyId,
+    operationId: decisionOperationId,
+    quoteToken: quoted.quoteToken,
+    expectedPublicationId: passageId,
+    optionOrdinal: 0,
+  });
   assert.equal(decision.status, 'admitted', JSON.stringify(decision));
   assert.ok(decision.attemptId);
   await closeAttemptOperation(asHarness(h), decision.attemptId);
 
-  const [contOp] = await h.rows<{ livePermissionId: string | null; purpose: string }>(
+  const [contOp] = await h.rows<{
+    livePermissionId: string | null;
+    purpose: string;
+  }>(
     `select live_permission_id as "livePermissionId", purpose::text as purpose
        from usage_operation order by created_at desc limit 1`,
   );
@@ -182,19 +171,19 @@ test('ordinary live launch refuses without allowance', async () => {
   const who = await h.player('0');
   const q = await h.quote(who);
   const before = await h.counts();
-  const result = await h.launch(who, q, liveDeps(who, q), {
+  const result = await h.launch(who, q, h.liveDeps(), {
     openingPolicy: 'continue',
   });
   assert.deepEqual(result, refused('insufficient_allowance'));
   assert.deepEqual(await h.counts(), before);
 });
 
-test('opening advance refuses when initialization was mission-bound but authority is database-only', async () => {
+test('opening advance does not advance an initialization funded under a retired mission permission', async () => {
   const who = await h.player('5000000');
   const q = await h.quote(who);
-  const missionBound = h.missionLiveDeps(who, q);
-  const launch = await h.launch(who, q, missionBound, { openingPolicy: 'continue' });
+  const launch = await h.launch(who, q, {}, { openingPolicy: 'continue' });
   assert.equal(launch.status, 'admitted');
+  await h.markMissionBound(launch.attemptId!);
   await closeAttemptOperation(asHarness(h), launch.attemptId!);
 
   const admissionId = (
@@ -217,7 +206,7 @@ test('opening advance refuses when initialization was mission-bound but authorit
   await publish(h.fx, working);
 
   const opening = await financeTransaction(h.db, async (tx, fin) =>
-    admitOpeningInTransaction(tx, fin, liveDeps(who, q), {
+    admitOpeningInTransaction(tx, fin, h.liveDeps(), {
       initializationAdmissionId: admissionId,
     }),
   );
@@ -230,23 +219,4 @@ test('opening advance refuses when initialization was mission-bound but authorit
     storyId: launch.storyId,
     block: 'funding_unavailable',
   });
-});
-
-test('sponsorship-only env file does not designate spending authority', async () => {
-  const who = await h.player('5000000');
-  const q = await h.quote(who);
-  const sponsorshipOnly = storyLiveAuthorizationSchema.parse({
-    sponsorship: {
-      actorId: who.actor.userId,
-      accountId: who.accountId,
-      laneId: h.laneId,
-      routeId: LIVE_POLICY.initialization.routeId,
-      routeVersion: LIVE_POLICY.initialization.routeVersion,
-      priceDigest: LIVE_POLICY.initialization.priceDigest,
-      expiresAt: '2099-01-01T00:00:00.000Z',
-    },
-  });
-  const deps = liveDeps(who, q, {}, sponsorshipOnly);
-  assert.equal(deps.authority.live?.liveAuthority, undefined);
-  assert.notEqual(deps.authority.live?.funding, undefined);
 });

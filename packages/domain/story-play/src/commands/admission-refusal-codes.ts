@@ -15,15 +15,9 @@ type FundingReason = Extract<
 
 /** Live transport refusals raised by Story Play command composers before Usage opens work. */
 export const STORY_PLAY_LIVE_ADMISSION_REFUSALS = [
-  'live_permission_mismatch',
-  'live_permission_missing',
-  'live_sponsorship_mismatch',
   'live_opening_policy_required',
-  'live_purpose_not_permitted',
   'live_cap_exceeded',
   'live_dispatch_cap_exceeded',
-  'live_permission_expired',
-  'live_permission_forbidden',
 ] as const;
 
 export type StoryPlayLiveAdmissionRefusalCode =

@@ -14,10 +14,7 @@ import {
 } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
 import { admitOpeningInTransaction } from '../commands/continue-opening.js';
-import {
-  requireAuthorityForMode,
-  type StoryPlayAuthorityByTransport,
-} from '../execution/story-authority.js';
+import { requireAuthorityForMode } from '../execution/story-authority.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
 import { createFence } from '../writing/attempts/fence.js';
@@ -341,7 +338,6 @@ export function createActivities(
             invoker,
             policy: authority.policy,
             funding: authority.funding,
-            liveAuthority: authority.liveAuthority,
             custody: deps.custody,
             preview: deps.preview,
             ...(attempt.transport === 'live' &&

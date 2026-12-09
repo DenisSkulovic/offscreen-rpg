@@ -33,12 +33,10 @@ function dualAuthority(fundedAccountId: string) {
     live: {
       policy: LIVE_POLICY,
       funding: databaseSponsoredFunding(),
-      liveAuthority: undefined,
     },
     scripted: {
       policy: POLICY,
       funding: syntheticFunding,
-      liveAuthority: undefined,
     },
   };
 }
