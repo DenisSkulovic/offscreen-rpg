@@ -1,0 +1,3 @@
+peak_rss_kb=570432
+wall_sec=2.34
+exit_code=0
