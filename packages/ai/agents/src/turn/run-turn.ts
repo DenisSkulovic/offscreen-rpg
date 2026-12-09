@@ -1,9 +1,9 @@
 // Host-neutral turn core (AGT §6/§6a/§7 and amendment). Ordinary deterministic async TypeScript over
 // injected ports; it makes no retry and holds no model-controlled limit. Workflow-safe: the only
-// imports are `ai` types and Workflow-safe siblings (context, manifest, ports).
+// imports are `ai` types and Workflow-safe siblings (context, definition, ports).
 import type { JSONValue, ModelMessage } from 'ai';
-import { validateManifest } from '../composition/manifest.js';
-import type { AgentManifest } from '../composition/manifest.js';
+import { validateExecutionDefinition } from '../composition/definition.js';
+import type { ExecutionDefinition } from '../composition/definition.js';
 import { assembleModelContext } from '../context/assemble-model-context.js';
 import {
   buildToolResultMessage,
@@ -24,13 +24,13 @@ import type {
   TurnPorts,
 } from './ports.js';
 
-/** Trusted, versioned definition (never model-controlled). `manifest` is revalidated on entry. */
-export type TurnDefinition = Readonly<{
-  manifest: AgentManifest;
-  instructions: string;
-  hostProcedures?: readonly string[];
-  caps?: Partial<ContextCaps>;
-}>;
+/** Trusted, versioned definition (never model-controlled). Tools, terminal and limits are revalidated on entry. */
+export type TurnDefinition = ExecutionDefinition &
+  Readonly<{
+    instructions: string;
+    hostProcedures?: readonly string[];
+    caps?: Partial<ContextCaps>;
+  }>;
 
 /** One admitted task/run/turn. `limits` is validated by `resolveTurnLimits` before any port call. */
 export type AdmittedTurn = Readonly<{
@@ -89,15 +89,17 @@ export async function runTurn(
     recorder.stop('invalid-admission');
     return recorder.finish();
   }
-  const { manifest, limits } = checked;
-  const terminal = manifest.terminal;
+  const { definition: checkedDefinition, limits } = checked;
+  const terminal = checkedDefinition.terminal;
   const submission = typeof terminal === 'object' ? terminal.tool : undefined;
   const reserve =
     submission === undefined ? 0 : (limits.submissionAttempts ?? 0);
   const caps = definition.caps;
-  const kindOf = new Map(manifest.tools.map((tool) => [tool.name, tool.kind]));
+  const kindOf = new Map(
+    checkedDefinition.tools.map((tool) => [tool.name, tool.kind]),
+  );
   // Exposure is the definition's authorized tool set (already narrowed at assembly).
-  const visible = manifest.tools.map((tool) => tool.name);
+  const visible = checkedDefinition.tools.map((tool) => tool.name);
 
   let active: readonly ModelMessage[] = [];
   let attempts = 0;
@@ -450,7 +452,9 @@ function stopWith(recorder: OutcomeRecorder, code: TurnCode): TurnOutcome {
 function admit(
   definition: TurnDefinition,
   admitted: AdmittedTurn,
-): { ok: true; manifest: AgentManifest; limits: TurnLimits } | { ok: false } {
+):
+  | { ok: true; definition: ExecutionDefinition; limits: TurnLimits }
+  | { ok: false } {
   if (
     definition === null ||
     typeof definition !== 'object' ||
@@ -459,12 +463,7 @@ function admit(
   ) {
     return { ok: false };
   }
-  for (const key of [
-    'taskId',
-    'runId',
-    'turnId',
-    'mission',
-  ] as const) {
+  for (const key of ['taskId', 'runId', 'turnId', 'mission'] as const) {
     if (typeof admitted[key] !== 'string' || admitted[key].length === 0) {
       return { ok: false };
     }
@@ -475,17 +474,21 @@ function admit(
   ) {
     return { ok: false };
   }
-  const manifest = validateManifest(definition.manifest);
-  if (!manifest.ok) {
+  const checked = validateExecutionDefinition({
+    tools: definition.tools,
+    terminal: definition.terminal,
+    limits: definition.limits,
+  });
+  if (!checked.ok) {
     return { ok: false };
   }
   const limits = resolveTurnLimits(
     admitted.limits,
-    manifest.manifest.limits,
-    manifest.manifest.terminal,
+    checked.definition.limits,
+    checked.definition.terminal,
   );
   if (!limits.ok) {
     return { ok: false };
   }
-  return { ok: true, manifest: manifest.manifest, limits: limits.limits };
+  return { ok: true, definition: checked.definition, limits: limits.limits };
 }

@@ -6,8 +6,8 @@
 
 | Subpath | Safe in | Public surface |
 | --- | --- | --- |
-| `./turn` | Temporal Workflow and Node | `runTurn`; port and outcome types; `assembleModelContext`, `CONTEXT_CAPS`; manifest types and `validateManifest`; `resolveTurnLimits`, `fixtureTurnLimits` |
-| `./composition` | Node only | `assembleAgent`, `resolveBindings`; `bindLocalTool`, `createLocalToolInvoker`, `settleInvocation`, `LocalToolRefusal`; `workspaceToolBindings`, `skillToolBindings`, `WORKSPACE_TOOLS_CONFIG`, `MASTRA_TOOL_VERSION`, `AUTHORITY_DENIED_MARKER` |
+| `./turn` | Temporal Workflow and Node | `runTurn`; port and outcome types; `assembleModelContext`, `CONTEXT_CAPS`; the execution definition types and `validateExecutionDefinition`; `resolveTurnLimits`, `fixtureTurnLimits` |
+| `./composition` | Node only | `composeAgent`, `describeTool`; `bindLocalTool`, `createLocalToolInvoker`, `settleInvocation`, `LocalToolRefusal`; `workspaceToolBindings`, `skillToolBindings`, `WORKSPACE_TOOLS_CONFIG`, `MASTRA_TOOL_VERSION`, `AUTHORITY_DENIED_MARKER` |
 
 Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (composition only).
 
@@ -15,18 +15,18 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 
 | Mechanism | Start at | Code lines* |
 | --- | --- | --- |
-| Turn loop: admission, phases, batch preflight, serial tool execution, terminal acceptance | `src/turn/run-turn.ts` `runTurn` | 484 |
+| Turn loop: admission, phases, batch preflight, serial tool execution, terminal acceptance | `src/turn/run-turn.ts` `runTurn` | 487 |
 | Outcome codes, sticky stop, effect lists | `src/turn/outcome.ts` `createOutcomeRecorder`, `TURN_CODE_STATE` | 170 |
 | Admitted limits | `src/turn/limits.ts` `resolveTurnLimits` | 117 |
 | Port and seam types | `src/turn/ports.ts` | 54 |
 | Model context: one trusted user wrapper, complete active-task call/result groups, aggregate bounds, continuation marker | `src/context/message-window.ts`, `assemble-model-context.ts` | 594 |
-| Manifest and its validation | `src/composition/manifest.ts` `validateManifest` | 266 |
-| Assembly, narrowing, binding reconstruction | `src/composition/assemble.ts` `assembleAgent`, `bindings.ts` `resolveBindings` | 254 |
+| Execution definition (tool descriptors, terminal, ceilings) and its validation | `src/composition/definition.ts` `validateExecutionDefinition` | 165 |
+| Composition: descriptor identity, collisions, narrowing, process-local bindings | `src/composition/compose.ts` `composeAgent`, `describeTool` | 111 |
 | Local tool binding and effect classification | `src/tools/local-tool.ts` `bindLocalTool`, `settleInvocation` | 428 |
 | Mastra Workspace file and skill bindings | `src/tools/workspace-tools.ts` `workspaceToolBindings`, `skillToolBindings` | 522 |
-| Export lists | `src/turn/index.ts`, `src/composition/index.ts` | 91 |
+| Export lists | `src/turn/index.ts`, `src/composition/index.ts` | 82 |
 
-\* Lines holding at least one TypeScript token, counted with the TypeScript scanner (comments and blank lines excluded): 2,980 code lines, 3,213 physical lines, after the A02 change on `444f66b69` (3,121 and 3,361 before it).
+\* Lines holding at least one TypeScript token, counted with the TypeScript scanner (comments and blank lines excluded): 2,730 code lines, 2,947 physical lines, after the A01 change on `c359f5b92` (2,980 and 3,213 before it).
 
 **Effect keys.** `runTurn` names the effect of call `n` as `<turnId>:e<n>` and step `n` as `<turnId>:s<n>`. Story Play persists both and parses the ordinal back from the key, so the format is a contract ([requirements](REQUIREMENTS.md#required-behavior)).
 
@@ -36,8 +36,8 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 
 | Consumer | Kind | Uses |
 | --- | --- | --- |
-| [Story Play](../../domain/story-play/README.md) writer | Production source | `runTurn` inside `attemptWorkflow` (`src/workflows/attempt.workflow.ts`, `src/writing/run.ts`); `assembleAgent`, `bindLocalTool`, `settleInvocation`, the Mastra bindings and `LocalToolRefusal` in `src/writing/`; `assembleModelContext`, `CONTEXT_CAPS` in `src/writing/policy.ts`. Tool terminal `submit_proposal` only; it drops the Mastra `grep` for its own. From the turn outcome it reads only `code` and `notInvoked`; its file-tool wrappers read `InvocationResult.custody`. |
-| Models | Test specimens | `test/integration/agent-turn*`, `test/integration/durable/`: text and object terminals, `resolveBindings`, `fixtureTurnLimits`, durable Workflow specimen |
+| [Story Play](../../domain/story-play/README.md) writer | Production source | `runTurn` inside `attemptWorkflow` (`src/workflows/attempt.workflow.ts`, `src/writing/run.ts`); `composeAgent`, `bindLocalTool`, `settleInvocation`, the Mastra bindings and `LocalToolRefusal` in `src/writing/`; `assembleModelContext`, `CONTEXT_CAPS` in `src/writing/policy.ts`. Tool terminal `submit_proposal` only; it drops the Mastra `grep` for its own. From the turn outcome it reads only `code` and `notInvoked`; its file-tool wrappers read `InvocationResult.custody`. |
+| Models | Test specimens | `test/integration/agent-turn*`, `test/integration/durable/`: text and object terminals, `composeAgent`, `fixtureTurnLimits`, durable Workflow specimen |
 | Agent delegation design | Design specimen | `work/designs/open/agent-delegation/specimens/` (not run by the package gate) |
 
 No API, Web or Worker source imports Agents directly; the Worker reaches it through Story Play.
@@ -52,8 +52,8 @@ No API, Web or Worker source imports Agents directly; the Worker reaches it thro
   - **Raw input identity:** not persisted as a digest. The raw input itself is in the stored step result (`writing/steps/generate-step.ts`, `storeResult` of the accepted proposals), so the digest is derivable while that body is not erased.
   - **Effective validated input:** missing. `effective_input_digest` receives the intent digest because no caller supplies `effectiveInputSha256`; the effective input is not stored and cannot be derived from immutable records without re-running the pinned schema.
 - **Outcome classification.** The `denied` status groups `invalid-admission`, `invalid-proposal` and `duplicate-conflict` with `effect-denied`; only `effect-denied` is an authority refusal. A context refusal after tools ran, including refused provider continuation state, maps to `invalid-proposal` unless it is a size refusal, so context incompatibility is not distinguished from a bad proposal. `cleanup-unconfirmed` is unreachable: `quarantine()` is only called together with `unresolvedEffect()`, which `finish` checks first; the settled-lifecycle rule for completion is carried by the unresolved-effect check.
-- **A02 is realized; A01 is not implemented.** The owner ratified both on 2026-12-09. A02: the model context is the authorized initial context in one trusted user wrapper (`mission`, `input`, `environment`, `approvedProcedures`) followed by every accepted message of the active task; generic previous-task history (`CompletedTurn`, the `completedTurns`, `historyOmitted` and `scopeRef` admission fields, the history caps and refusal codes, and the wrapper's `previousTurnsOmitted` flag) is removed, and an oversized active context is refused with `context-limit`, never truncated. A01 still holds its superseded machinery: it retires `src/composition/manifest.ts` and the attachment, contribution and reconstruction parts of `assemble.ts` and `bindings.ts` (`resolveBindings`) in favour of the smallest execution definition. Before A01 removes anything, consumer verification must be shown to give integrity at least equal to M06. That is not yet established for Story Play: its admission digest (`writing/composition-digest.ts`) binds `toolBindingVersion`, a version label, rather than descriptor identities, and is checked once at bind (`writing/attempts/bind.ts`), not before each tool Activity composes its bindings.
-- **Unused exports.** Nothing outside the package imports `createLocalToolInvoker`, `validateManifest`, `resolveTurnLimits`, `createOutcomeRecorder`, `TURN_CODE_STATE`, `WRAP_UP_INSTRUCTION`, `MANIFEST_CAPS`, `MANIFEST_FORMAT`, `TOOL_NAME_PATTERN`, `buildToolResultMessage` or `AUTHORITY_DENIED_MARKER`; only tests call `LocalToolBinding.invokeText`.
+- **A01 and A02 are realized.** The owner ratified both on 2026-12-09. A02: the model context is the authorized initial context in one trusted user wrapper (`mission`, `input`, `environment`, `approvedProcedures`) followed by every accepted message of the active task; generic previous-task history (`CompletedTurn`, the `completedTurns`, `historyOmitted` and `scopeRef` admission fields, the history caps and refusal codes, and the wrapper's `previousTurnsOmitted` flag) is removed, and an oversized active context is refused with `context-limit`, never truncated. A01: an agent's execution definition is its authorized tool descriptors (name, contract version, kind, descriptor digest and bytes), its terminal and its ceilings, carried in `TurnDefinition` with the instructions and context caps; `composeAgent` builds it with the process-local bindings. Attachments, contributions, skill references, the manifest and `resolveBindings` are removed. Composition integrity is the consumer's: Story Play binds the actual descriptors into each admission's composition digest and checks it before binding a Run, before a retry opens a new operation and at every writer lookup (see its README).
+- **Unused exports.** Nothing outside the package imports `createLocalToolInvoker`, `validateExecutionDefinition`, `resolveTurnLimits`, `createOutcomeRecorder`, `TURN_CODE_STATE`, `WRAP_UP_INSTRUCTION`, `DEFINITION_CAPS`, `TOOL_NAME_PATTERN`, `buildToolResultMessage` or `AUTHORITY_DENIED_MARKER`; only tests call `LocalToolBinding.invokeText`.
 - **History compatibility.** Serialized turn data and port order are recorded in Story Play's Workflow history; Story Play pins its Worker deployment and records drain obligations in its README.
 
 ## Build and test
@@ -65,6 +65,6 @@ No API, Web or Worker source imports Agents directly; the Worker reaches it thro
 | `turn-core.test.mjs` | Turn loop over scripted ports: limits, phases, terminals, sticky stops, cancellation, `notInvoked` |
 | `turn-closure.test.mjs` | The compiled `./turn` closure has no Node built-ins, no runtime `ai`, Zod, YAML, Temporal or Mastra import, and no composition or tool module |
 | `model-context.test.mjs` | Context validation, group completeness, continuation marker, prior-turn window |
-| `composition.test.mjs` | Assembly, narrowing, collisions, manifest validation, `resolveBindings` |
+| `composition.test.mjs` | Composition order, collisions, narrowing, descriptor identity, definition validation |
 | `local-tool.test.mjs` | Input refusal, effect-fact sink, classification, cancellation, projection |
 | `workspace-tools.test.mjs` | Mastra bindings: config pinning, unknown keys, write tracking, swallowed reads, custody |

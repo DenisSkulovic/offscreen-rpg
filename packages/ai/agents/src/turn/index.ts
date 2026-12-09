@@ -21,21 +21,18 @@ export type {
 } from '../context/message-window.js';
 
 export {
-  MANIFEST_CAPS,
-  MANIFEST_FORMAT,
+  DEFINITION_CAPS,
   TOOL_NAME_PATTERN,
-  validateManifest,
-} from '../composition/manifest.js';
+  validateExecutionDefinition,
+} from '../composition/definition.js';
 export type {
   AgentLimits,
-  AgentManifest,
-  ManifestRefusal,
-  ManifestSkill,
-  ManifestTool,
-  ManifestValidation,
+  DefinitionRefusal,
+  DefinitionValidation,
+  ExecutionDefinition,
   Terminal,
-  VersionRef,
-} from '../composition/manifest.js';
+  ToolDescriptor,
+} from '../composition/definition.js';
 
 export { runTurn, WRAP_UP_INSTRUCTION } from './run-turn.js';
 export type { AdmittedTurn, TurnDefinition } from './run-turn.js';
