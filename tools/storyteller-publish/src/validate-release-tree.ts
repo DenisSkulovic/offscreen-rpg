@@ -7,6 +7,7 @@ import {
   builtinReleaseDigest,
   prepareSkill,
   PROFILE_LIMITS,
+  profileBodySchema,
   type BuiltinManifest,
   type PreparedBuiltinProfile,
 } from '@offscreen/storyteller';
@@ -122,7 +123,7 @@ export async function validateReleaseTree(
         'profile.json',
         MAX_MANIFEST_JSON_BYTES,
       );
-      const manifestText = decodeUtf8Fatal(manifestBytes);
+      const manifestText = decodeUtf8Fatal(manifestBytes, 'strip');
       let manifestRaw: unknown;
       try {
         manifestRaw = JSON.parse(manifestText);
@@ -147,7 +148,13 @@ export async function validateReleaseTree(
         manifest.profileFile,
         PROFILE_LIMITS.bodyBytes,
       );
-      const body = decodeUtf8Fatal(bodyBytes);
+      const body = decodeUtf8Fatal(bodyBytes, 'keep');
+      if (!profileBodySchema.safeParse(body).success) {
+        throw new ReleaseValidationError(
+          'invalid-profile-body',
+          `profile ${profileKey}: body must be nonblank, well-formed text`,
+        );
+      }
       if (bodyBytes.length !== manifest.profileByteLength) {
         throw new ReleaseValidationError(
           'body-length-mismatch',

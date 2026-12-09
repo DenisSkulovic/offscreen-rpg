@@ -90,7 +90,7 @@ Not required at all: a CMS, a database-backed catalogue, user-authored templates
 
 ## Existing implementation pending retirement
 
-`src/world/`, `src/rules/` and `src/start/` hold the traditional world, rule and start v1 importers, with their source and prepared schemas, deterministic document IDs (`stableNamespacedDocumentId`) and Markdown helpers. They are not part of the requirements above. No production or tooling path reaches them; only their own tests do, over the engineering fixtures in `content/{worlds,rules,starts}`. The owner approved their retirement on 2026-12-09 ([CP-REQ-01](../../../work/changes/open/2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md#owner-decision)); the removal is a separate Change. Until then they keep their current behavior and limits (512 KiB per file, 8 MiB per package, 4 MiB descriptors).
+`src/world/`, `src/rules/` and `src/start/` hold the traditional world, rule and start v1 importers, with their source and prepared schemas, deterministic document IDs (`stableNamespacedDocumentId`) and Markdown helpers. They are not part of the requirements above. No production or tooling path reaches them; only their own tests do, over the engineering fixtures in `content/{worlds,rules,starts}`. The owner approved their retirement on 2026-12-09 ([CP-REQ-01](../../../work/changes/archive/2026-12/other/2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md)); the removal is a separate Change. Until then they keep their current behavior and limits (512 KiB per file, 8 MiB per package, 4 MiB descriptors).
 
 ## Source layout
 

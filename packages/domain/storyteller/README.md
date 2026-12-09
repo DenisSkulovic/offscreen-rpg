@@ -138,7 +138,7 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, pro
 | --- | --- |
 | Create a profile | [`profiles/create-profile.ts`](src/profiles/create-profile.ts) |
 | Copy a profile | [`clone-profile.ts`](src/clone-profile.ts) (shares `createRoot` with creation) |
-| Save or restore a revision | [`profiles/revisions.ts`](src/profiles/revisions.ts) |
+| Save or restore a revision | [`profiles/revisions.ts`](src/profiles/revisions.ts); the shared append, head comparison and skill-set check are in [`profiles/queries.ts`](src/profiles/queries.ts) |
 | Add, change or remove members | [`profiles/members.ts`](src/profiles/members.ts) |
 | Archive or restore | [`profiles/availability.ts`](src/profiles/availability.ts), [`builtins/availability.ts`](src/builtins/availability.ts) |
 | Lock, authorize and receipt order shared by mutations | [`profiles/mutation.ts`](src/profiles/mutation.ts) |
@@ -148,20 +148,19 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, pro
 
 ## Known gaps
 
-Inspected at `main` `19de59dea` (2026-12-09).
+Inspected at `main` `19de59dea` (2026-12-09); content validation and revision writing updated by STO-SIMP-01.
 
 - **Public visibility has no mutation.** `is_public` is read by [`sharing.ts`](src/sharing.ts) and [`profiles/reads.ts`](src/profiles/reads.ts) but nothing sets it; tests set it directly.
 - **History stops at 50.** [`listProfileHistory`](src/profiles/reads.ts) returns the newest page with no cursor; older revisions are reachable only by exact id.
 - **Archived profiles cannot be found.** `listProfiles` excludes archived roots and there is no owner list of archived profiles; `getProfile` by id still works for owners.
-- **Presentation is unbounded.** `presentation` is `z.record(z.string(), z.string())` in [`profiles/schemas.ts`](src/profiles/schemas.ts) with no database check. Every current writer stores `{}`.
-- **NUL is not refused in custom content.** `profileContentSchema` rejects lone surrogates but not NUL in name, description, body or presentation, so PostgreSQL throws instead of the package refusing. Creative defaults and built-in manifests do refuse NUL.
+- **Presentation is unbounded.** `presentation` is an open string map in [`profiles/schemas.ts`](src/profiles/schemas.ts) with no size bound or database check. Every current writer stores `{}`.
 - **Copy replay checks membership only.** `replayCreate` in [`profiles/create-profile.ts`](src/profiles/create-profile.ts) replays to any member of the copied profile. When the copy is archived, a nonowner member still receives the replay even though they can no longer read it.
 - **Lists lock only first-read candidates.** `listProfiles` and `listSelectableProfiles` lock the roots found by their first read, then read again. A profile that became eligible between the two reads is returned without its root locked, so the wait for an in-flight revocation applies to only some rows.
 - **Member targets are unverified.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. Verification belongs to the verified-account boundary that will call it; no such route exists yet.
 - **No built-in archive command.** `setBuiltinAvailability` exists but `storyteller-publish` does not call it, and its `operator` argument is not recorded.
 - **No management routes or screens.** No API route or web screen reaches the custom profile lifecycle.
 - **Portrait not built.**
-- **Publisher residuals** from [W6-02](../../../work/changes/archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07): `publishBuiltinProfile` turns every failure of the profile transaction into `unknown` and drops the cause, including deterministic ones such as a body of only spaces that the database check refuses (the publisher does not check that the body is nonblank); the CLI's unknown resolution has no committed test; the UTF-8 decoder strips a leading BOM, so the stored body and its digest can differ from the manifest's bytes; publication builds content with `normalizeContent`, not `profileContentSchema`.
+- **Publisher residuals** from [W6-02](../../../work/changes/archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07): `publishBuiltinProfile` turns every failure of the profile transaction into `unknown` and drops the cause, so a deterministic database refusal is not distinguished from an uncertain commit; the CLI's unknown resolution has no committed test; `publishBuiltinProfile` called directly trusts that the prepared manifest, body and skills correspond, which only the CLI's release-tree validation checks.
 - **Evidence scope.** Native STO-Q1/Q2 cases passed at WVW-03 source scope (12/12, joined `abe70cee8`) and W6-02 G01/G02 passed; both are historical source-scope evidence, not a proof of current source. W6-02 G03 group acceptance is NOT RUN.
 
 ## Build and test
