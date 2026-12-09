@@ -84,6 +84,12 @@ const run = { namespace: 'n', workflowId: 'w', runId: 'r' };
 const OPERATION = '00000000-0000-4000-8000-000000000001';
 const INVOCATION = '00000000-0000-4000-8000-000000000002';
 
+const openingDigest = admissionCompositionDigest(
+  policy,
+  'opening',
+  capture,
+);
+
 async function bindWith(
   row: Record<string, unknown>,
   commitFails = 0,
@@ -91,6 +97,7 @@ async function bindWith(
     status: 'bound',
   },
 ) {
+  const digest = await openingDigest;
   const fake = fakeDb(
     (text) =>
       /select m\.story_id/.test(text)
@@ -98,11 +105,7 @@ async function bindWith(
             {
               story_id: 's',
               purpose: 'opening',
-              composition_digest: admissionCompositionDigest(
-                policy,
-                'opening',
-                capture,
-              ),
+              composition_digest: digest,
               status: 'running',
               executor_ref: null,
               usage_operation_id: OPERATION,
@@ -174,6 +177,7 @@ test('bindAttempt records the exact Run in Usage and executor_ref', async () => 
 });
 
 test('bindAttempt refuses when the durable operation lane transport disagrees with story execution mode', async () => {
+  const digest = await openingDigest;
   const fake = fakeDb(
     (text) =>
       /select m\.story_id/.test(text)
@@ -181,11 +185,7 @@ test('bindAttempt refuses when the durable operation lane transport disagrees wi
             {
               story_id: 's',
               purpose: 'opening',
-              composition_digest: admissionCompositionDigest(
-                policy,
-                'opening',
-                capture,
-              ),
+              composition_digest: digest,
               status: 'running',
               executor_ref: null,
               usage_operation_id: OPERATION,

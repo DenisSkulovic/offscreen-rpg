@@ -15,13 +15,12 @@ import type {
 import type { JSONValue, ModelMessage, OutputInterface, ToolSet } from 'ai';
 import type {
   AgentBindings,
-  AssembleInput,
-  Contribution,
   InvocationResult,
   LocalToolBinding,
+  VersionedTool,
 } from '@offscreen/agents/composition';
 import type {
-  AgentManifest,
+  ExecutionDefinition,
   StepObservation,
   StepRequest,
   ToolOutcome,
@@ -80,8 +79,7 @@ const turn = await import('@offscreen/agents/turn');
 const { stepOperation } =
   await import('../../../dist/execution/execute-generation.js');
 const { invokeStepOnModel } = await import('../../../dist/execution/index.js');
-const { assembleAgent, resolveBindings, bindLocalTool, LocalToolRefusal } =
-  composition;
+const { composeAgent, bindLocalTool, LocalToolRefusal } = composition;
 const { runTurn, fixtureTurnLimits } = turn;
 
 export const MODEL = 'openai/gpt-4o-mini';
@@ -701,23 +699,18 @@ function editingBindings(
   return [read, replace];
 }
 
-const BASE_REF = { id: 'agent-base', version: '1.0.0' };
-const RESEARCH_REF = { id: 'research-env', version: '1.0.0' };
-const EDITING_REF = { id: 'editing-env', version: '1.0.0' };
-
 export type AgentKind = 'research' | 'editing';
 export interface AgentOptions {
   readonly kind: AgentKind;
   readonly terminal?: 'text' | 'object';
   readonly allowedTools?: readonly string[];
   readonly editing?: EditingOptions;
-  /** Manifest ceilings; a case may need more than the 4/4 fixture default. */
+  /** Definition ceilings; a case may need more than the 4/4 fixture default. */
   readonly limits?: { maxSteps: number; maxToolCalls: number };
 }
 export interface Agent {
   readonly kind: AgentKind;
-  readonly input: AssembleInput;
-  readonly manifest: AgentManifest;
+  readonly definition: ExecutionDefinition;
   readonly bindings: AgentBindings;
   readonly skills: PublishedSkill;
   readonly instructions: string;
@@ -725,33 +718,21 @@ export interface Agent {
   readonly editing?: EditingWorld;
 }
 
-/** Builds one agent through `assembleAgent` then `resolveBindings` (the Activity path). Turn-local: build per turn. */
+/** Builds one agent through `composeAgent` (the Activity path): the skill tools, then the world tools. Turn-local: build per turn. */
 export async function buildAgent(options: AgentOptions): Promise<Agent> {
   const skills = await publishSkill(
     options.kind === 'research' ? 'evidence-review' : 'scoped-revision',
   );
   let research: ResearchWorld | undefined;
   let editing: EditingWorld | undefined;
-  let env: Contribution;
-  const skill = {
-    id: skills.id,
-    version: skills.version,
-    digest: skills.digest,
-  };
+  let worldTools: LocalToolBinding[];
   if (options.kind === 'research') {
     research = {
       scope: { active: true, visibleIds: new Set(['rec-a', 'rec-b']) },
       records: researchRecords(),
       counters: { reads: 0, searches: 0 },
     };
-    env = {
-      ref: RESEARCH_REF,
-      tools: researchBindings(research).map((binding) => ({
-        binding,
-        version: '1.0.0',
-      })),
-      skills: [skill],
-    };
+    worldTools = researchBindings(research);
   } else {
     editing = {
       scope: { active: true, editableIds: new Set(['doc-1']) },
@@ -759,40 +740,21 @@ export async function buildAgent(options: AgentOptions): Promise<Agent> {
       counters: { reads: 0, writes: 0 },
       slot: { intentId: 'intent:doc-1', bound: undefined },
     };
-    env = {
-      ref: EDITING_REF,
-      tools: editingBindings(editing, 'doc-1', options.editing ?? {}).map(
-        (binding) => ({ binding, version: '1.0.0' }),
-      ),
-      skills: [skill],
-    };
+    worldTools = editingBindings(editing, 'doc-1', options.editing ?? {});
   }
-  const base: Contribution = {
-    ref: BASE_REF,
-    tools: skills.bindings.map((binding) => ({ binding, version: '1.0.0' })),
-  };
-  const contributions = [base, env];
-  const input: AssembleInput = {
-    definition: {
-      ref: { id: `${options.kind}-agent`, version: '1.0.0' },
-      attachments: contributions.map((c) => c.ref),
-      modelPolicy: { id: 'policy-fixture', version: '1' },
-      limits: options.limits ?? { maxSteps: 4, maxToolCalls: 4 },
-      terminal: options.terminal ?? 'text',
-      ...(options.allowedTools === undefined
-        ? {}
-        : { allowedTools: options.allowedTools }),
-    },
-    admittedTask: { taskId: TASK_ID },
-    contributions,
-  };
-  const assembled = assembleAgent(input);
-  if (!assembled.ok) {
-    throw new Error(`assemble: ${assembled.code} ${assembled.detail}`);
-  }
-  const resolved = resolveBindings(assembled.manifest, input);
-  if (!resolved.ok) {
-    throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
+  const tools: VersionedTool[] = [...skills.bindings, ...worldTools].map(
+    (binding) => ({ binding, version: '1.0.0' }),
+  );
+  const composed = composeAgent({
+    tools,
+    terminal: options.terminal ?? 'text',
+    limits: options.limits ?? { maxSteps: 4, maxToolCalls: 4 },
+    ...(options.allowedTools === undefined
+      ? {}
+      : { allowedTools: options.allowedTools }),
+  });
+  if (!composed.ok) {
+    throw new Error(`compose: ${composed.code} ${composed.detail}`);
   }
   const role =
     options.kind === 'research'
@@ -801,9 +763,8 @@ export async function buildAgent(options: AgentOptions): Promise<Agent> {
   const summaries = skills.summary;
   return {
     kind: options.kind,
-    input,
-    manifest: resolved.manifest,
-    bindings: resolved.bindings,
+    definition: composed.definition,
+    bindings: composed.bindings,
     skills,
     instructions: `You are ${role}. Use only the tools offered.\nAvailable skills:\n${summaries}`,
     ...(research === undefined ? {} : { research }),
@@ -972,7 +933,7 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
   const deadlineAt =
     (options.now ?? (() => Date.now()))() + (options.deadlineMs ?? 15_000);
   const outcome = await runTurn(
-    { manifest: agent.manifest, instructions: agent.instructions },
+    { ...agent.definition, instructions: agent.instructions },
     {
       taskId: TASK_ID,
       runId: 'run-1',

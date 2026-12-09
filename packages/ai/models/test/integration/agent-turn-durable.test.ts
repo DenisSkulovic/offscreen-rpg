@@ -297,16 +297,16 @@ export const newIds = (): TurnIds => ({
 export const RESEARCH_SPEC: AgentSpec = { kind: 'research' };
 export const EDITING_SPEC: AgentSpec = { kind: 'editing' };
 
-/** Builds a validated Workflow input; manifest and instructions come from the real `assembleAgent` path. */
+/** Builds a validated Workflow input; the definition and instructions come from the real `composeAgent` path. */
 export async function turnInput(
   agent: AgentSpec,
   ids: TurnIds = newIds(),
   over: Partial<AgentTurnInput> = {},
 ): Promise<AgentTurnInput> {
-  const { manifest, instructions } = await describeAgent(agent, ids.taskId);
+  const { definition, instructions } = await describeAgent(agent);
   return {
     agent,
-    manifest,
+    definition,
     instructions,
     ...ids,
     mission: 'Answer the question.',
@@ -553,7 +553,7 @@ export async function runInProcess(
     isCancelled: () => false,
   };
   const outcome = await runTurn(
-    { manifest: input.manifest, instructions: input.instructions },
+    { ...input.definition, instructions: input.instructions },
     {
       taskId: input.taskId,
       runId: input.runId,

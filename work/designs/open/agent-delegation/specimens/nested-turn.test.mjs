@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runTurn } from '../../../../../packages/ai/agents/dist/turn/run-turn.js';
 import {
-  answer, call, createAdmitted, createDefinition, createManifest,
+  answer, call, createAdmitted, createDefinition,
   createScriptedPorts, objectAnswer, ok, proposals,
 } from '../../../../../packages/ai/agents/test/fixtures/scripted-ports.mjs';
 
@@ -35,10 +35,10 @@ function validReport(value, readEvidence) {
     && refKeys.split(',').every((key) => finding.evidence[0][key] === EVIDENCE[key]);
 }
 
-const childDefinition = createDefinition(createManifest({ tools: [[READ, 'read']], terminal: 'object',
-  limits: { maxSteps: 3, maxToolCalls: 2 } }));
-const parentDefinition = createDefinition(createManifest({ tools: [[RESEARCH, 'write'], [READ, 'read']],
-  limits: { maxSteps: 2, maxToolCalls: 2 } }));
+const childDefinition = createDefinition({ tools: [[READ, 'read']], terminal: 'object',
+  limits: { maxSteps: 3, maxToolCalls: 2 } });
+const parentDefinition = createDefinition({ tools: [[RESEARCH, 'write'], [READ, 'read']],
+  limits: { maxSteps: 2, maxToolCalls: 2 } });
 
 // Fake host accounting: a fixed shared step allotment, parent reserve, one child, one
 // known test disposition. No claim about actual token metering, durable replay or money.
@@ -121,7 +121,7 @@ async function delegated({ scenario = 'success', totalSteps = 5, report = REPORT
 test('direct exact lookup needs two model steps and no child', async () => {
   const scripted = createScriptedPorts({ generate: [proposals(call('d1', READ)), answer('Blue.')],
     invoke: [ok({ ref: EVIDENCE, text: 'The lamp is blue.' })] });
-  const result = await runTurn(createDefinition(createManifest({ tools: [[READ, 'read']] })), createAdmitted(), scripted.ports);
+  const result = await runTurn(createDefinition({ tools: [[READ, 'read']] }), createAdmitted(), scripted.ports);
   assert.equal(result.code, 'ok');
   assert.deepEqual([result.steps, result.toolAttempts], [2, 1]);
 });

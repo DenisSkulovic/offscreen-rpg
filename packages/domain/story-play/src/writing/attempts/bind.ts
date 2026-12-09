@@ -16,7 +16,7 @@ import {
   requirePolicyForMode,
   type StoryPlayAuthorityByTransport,
 } from '../../execution/story-authority.js';
-import { admissionCompositionDigest } from '../composition-digest.js';
+import { admittedCompositionHolds } from '../composition-digest.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../policy.js';
 
 /** The `executor_ref` of an attempt: the exact Run, unambiguously encoded. */
@@ -121,17 +121,16 @@ export async function bindAttempt(
       const purposePolicy = policy[purpose];
       if (
         !routeIdentityMatchesPolicy(operation, purposePolicy) ||
-        attempt.composition_digest === null ||
-        attempt.composition_digest !==
-          admissionCompositionDigest(
-            policy,
-            purpose,
-            await readCapture(
-              tx,
-              attempt.story_id,
-              attempt.configuration_revision,
-            ),
-          )
+        !(await admittedCompositionHolds(
+          attempt.composition_digest,
+          policy,
+          purpose,
+          await readCapture(
+            tx,
+            attempt.story_id,
+            attempt.configuration_revision,
+          ),
+        ))
       ) {
         return refused('manifest_mismatch');
       }

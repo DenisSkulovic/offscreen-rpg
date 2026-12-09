@@ -16,6 +16,23 @@ now take the writer's read observations and return `{ outcome, observations }`
 (`activities/types.ts`). A workflow history started on the old shape cannot continue on this
 code, so open `attemptWorkflow` executions must be drained before it is activated.
 
+**Composition integrity.** Each admission's `composition_digest` binds the captured configuration
+and the writer's actual tool descriptors (from the same tool factories the attempt runs, built over
+inert providers at admission), the pinned Mastra version, the terminal and the ceilings
+(`writing/composition-digest.ts`, `writing/admission-tools.ts`). It is checked before a Run binds
+(`writing/attempts/bind.ts`), before a retry opens a new operation (`commands/retry.ts`) and at
+every writer lookup, cached or rebuilt, before a model call or tool operation
+(`activities/create-activities.ts`). An admission written before this digest still holds if its
+configuration digest matches and the running tools equal the frozen baseline fingerprints; that
+keeps its contract and checks the running tools, but does not prove the original ones.
+
+**Cutover.** The bound mission now carries the tool definition without a manifest, and new
+admissions carry the new digest, so:
+- API and Worker are cut over together: the API writes admissions the Worker must verify.
+- The Worker gets a new build ID; running attempts stay on their pinned build until drained.
+- An old-build Run that admits an automatic opening writes an old-form digest; the new build
+  accepts it through the legacy path only while its tools equal the frozen baseline.
+
 **Requirement realization gaps.** Where the source falls short of [REQUIREMENTS.md](REQUIREMENTS.md):
 
 - **Live development hold.** The hold is required for authorized development users in both
