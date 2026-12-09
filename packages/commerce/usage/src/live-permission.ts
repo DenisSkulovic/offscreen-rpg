@@ -56,13 +56,26 @@ export function associationFromOperationRow(
 
 export function transportAssociationRefusal(
   transport: 'scripted' | 'live',
-  association: LivePermissionAssociation | undefined,
+  admissionAssociation: LivePermissionAssociation | undefined,
+  authorityAssociation: LivePermissionAssociation | undefined = undefined,
 ): LivePermissionDenyReason | undefined {
-  if (transport === 'live' && association === undefined) {
+  if (transport === 'scripted' && admissionAssociation !== undefined) {
+    return 'live_permission_association_forbidden';
+  }
+  if (transport !== 'live') {
+    return undefined;
+  }
+  if (
+    admissionAssociation === undefined &&
+    authorityAssociation === undefined
+  ) {
+    return undefined;
+  }
+  if (admissionAssociation === undefined) {
     return 'live_permission_association_required';
   }
-  if (transport === 'scripted' && association !== undefined) {
-    return 'live_permission_association_forbidden';
+  if (authorityAssociation === undefined) {
+    return 'live_permission_association_mismatch';
   }
   return undefined;
 }
@@ -156,6 +169,7 @@ export async function checkLivePermissionAdmission(
   const transportRefusal = transportAssociationRefusal(
     authority.transport,
     association,
+    authority.livePermissionAssociation,
   );
   if (transportRefusal !== undefined) {
     return transportRefusal;

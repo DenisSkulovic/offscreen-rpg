@@ -358,6 +358,7 @@ async function laneExposure(
 async function policyState(
   tx: Tx,
   now: string,
+  transport: LaneTransport,
 ): Promise<{ platformComplete: boolean; headroomOk: boolean }> {
   const scopes = await tx.execute<{ scope_kind: ScopeKind; scope_key: string }>(
     sql`select distinct scope_kind, scope_key from usage_policy_revision
@@ -380,7 +381,7 @@ async function policyState(
       platformComplete = mandatoryRuleGap('platform', rules.data) === undefined;
     }
     for (const rule of rules.data) {
-      const projection = await projectRule(tx, rule, scope, now);
+      const projection = await projectRule(tx, rule, scope, now, transport);
       projections.push({
         scope,
         key: rule.key,
@@ -618,15 +619,16 @@ export async function executeAdminCommand(
 
     switch (cmd.kind) {
       case 'create_lane': {
-        // Exactly one E1 lane; created disabled with no approved routes.
-        const any = await tx
+        // At most one lane per transport; created disabled with no approved routes.
+        const transport = legacyScriptedTransport(cmd.transport);
+        const sameTransport = await tx
           .select({ id: usageLane.id })
           .from(usageLane)
+          .where(eq(usageLane.transport, transport))
           .limit(1);
-        if (any.length > 0) {
+        if (sameTransport.length > 0) {
           return refuse('lane_exists');
         }
-        const transport = legacyScriptedTransport(cmd.transport);
         await tx.insert(usageLane).values({
           id: cmd.commandId,
           issuer: cmd.issuer,
@@ -949,7 +951,7 @@ export async function executeAdminCommand(
           return refuse(approvalRefusal);
         }
         const exposure = await laneExposure(tx, lane.id);
-        const policy = await policyState(tx, now);
+        const policy = await policyState(tx, now, laneTransport);
         const approvals = routeApprovalsSchema.safeParse(lane.routeApprovals);
         const refusal = resumeRefusal({
           revision: lane.revision,

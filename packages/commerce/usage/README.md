@@ -20,7 +20,7 @@ Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consum
 
 `db` must be the `game_admin_allowance` login. Its column grants are [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql); a query that needs another column fails until the file changes. That login cannot write acknowledgment or reconciliation receipts. Holding its password still allows inserting any policy row, so it is for a trusted local process only.
 
-Time limits: each transaction sets `transaction_timeout = 5s`; a write waits at most 1s for the finance lock before that 5s starts. A read projects up to 40 rules plus one lifetime sum over raw history and returns `unavailable` rather than partial totals.
+Time limits: each transaction sets `transaction_timeout = 5s`; a write waits at most 1s for the finance lock before that 5s starts. A read projects up to 40 rules plus one lifetime sum for the administration-selected transport (`live` when a live lane exists, otherwise the sole scripted lane) and returns `unavailable` rather than partial totals. Rule headroom and administration usage never mix scripted and live lane accounting.
 
 Measured on one developer machine, synthetic history (2 attempts and 2 observations per operation, 2 account and 1 platform rule), PostgreSQL 18. Not a capacity claim.
 

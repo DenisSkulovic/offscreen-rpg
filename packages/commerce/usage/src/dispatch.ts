@@ -736,6 +736,7 @@ export async function authorizeIn(
     admission,
     [{ ...admission, capMicrousd: 0n }],
     now,
+    lane.transport as 'scripted' | 'live',
   );
   if ('refusal' in rules) {
     return refuse(rules.refusal);

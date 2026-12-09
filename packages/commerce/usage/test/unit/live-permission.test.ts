@@ -75,11 +75,38 @@ describe('live permission admission digest', () => {
 });
 
 describe('live permission consumption rules', () => {
-  it('requires association on live transport and forbids it on scripted', () => {
+  it('accepts unbound live transport when authority is unbound', () => {
+    assert.equal(transportAssociationRefusal('live', undefined), undefined);
     assert.equal(
-      transportAssociationRefusal('live', undefined),
+      transportAssociationRefusal('live', undefined, undefined),
+      undefined,
+    );
+  });
+
+  it('requires admission association when authority carries one', () => {
+    const association = {
+      livePermissionId: PERMISSION_ID,
+      livePermissionDigest: PERMISSION_DIGEST,
+      liveMissionKey: 'k',
+    };
+    assert.equal(
+      transportAssociationRefusal('live', undefined, association),
       'live_permission_association_required',
     );
+  });
+
+  it('rejects bound admission when authority is sponsorship-only', () => {
+    assert.equal(
+      transportAssociationRefusal('live', {
+        livePermissionId: PERMISSION_ID,
+        livePermissionDigest: PERMISSION_DIGEST,
+        liveMissionKey: 'k',
+      }),
+      'live_permission_association_mismatch',
+    );
+  });
+
+  it('forbids association on scripted transport', () => {
     assert.equal(
       transportAssociationRefusal('scripted', {
         livePermissionId: PERMISSION_ID,

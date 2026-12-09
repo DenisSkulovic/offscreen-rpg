@@ -55,10 +55,6 @@ export async function openAttemptOperation(
   if (lane.status === 'denied') {
     return refuse(lane.reason);
   }
-  const sponsoredLane = deps.liveAuthority?.authorization.sponsorship.laneId;
-  if (sponsoredLane !== undefined && lane.laneId !== sponsoredLane) {
-    return refuse('live_sponsorship_mismatch');
-  }
   const money = await discoverMonetaryPolicy(tx, fin, { accountId, storyId });
   if (money.status === 'denied') {
     return refuse(fundingRefusalCode(money.reason));
@@ -75,11 +71,13 @@ export async function openAttemptOperation(
       capMicrousd: BigInt(capMicrousd),
     };
   });
+  const transport = deps.policy[input.purpose].transport;
   const affordability = await checkCombinedAffordability(
     tx,
     fin,
     { accountId, storyId, scopeRevisions },
     proposals,
+    transport,
   );
   if (affordability.status === 'denied') {
     return refuse(fundingRefusalCode(affordability.reason));

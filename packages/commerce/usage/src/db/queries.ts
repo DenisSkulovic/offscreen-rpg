@@ -239,8 +239,21 @@ export function findOwnerAccounts(tx: Tx, ownerUserId: string) {
     .limit(2);
 }
 
-/** At most two lanes: enough to tell "exactly one" from none or several. */
-export function findUpToTwoLanes(tx: Tx) {
+const LANE_ADMIN_LIST_LIMIT = 3;
+
+export type LaneTransport = 'scripted' | 'live';
+
+/** Brief lane facts for administration: live plus scripted at most, else ambiguous. */
+export type LaneBrief = {
+  readonly id: string;
+  readonly transport: LaneTransport;
+  readonly mode: string;
+  readonly revision: bigint;
+  readonly lastResumeRevision: bigint;
+};
+
+/** Every lane, bounded so duplicate same-transport rows fail closed. */
+export function findLanesForAdministration(tx: Tx) {
   return tx
     .select({
       id: usageLane.id,
@@ -250,7 +263,55 @@ export function findUpToTwoLanes(tx: Tx) {
       lastResumeRevision: usageLane.lastResumeRevision,
     })
     .from(usageLane)
-    .limit(2);
+    .limit(LANE_ADMIN_LIST_LIMIT);
+}
+
+/** At most two lanes: enough to tell "exactly one" from none or several. */
+export function findUpToTwoLanes(tx: Tx) {
+  return findLanesForAdministration(tx);
+}
+
+export type AdministrativeLanePick =
+  | { readonly status: 'missing' }
+  | { readonly status: 'ambiguous_same_transport' }
+  | { readonly status: 'picked'; readonly lane: LaneBrief; readonly transport: LaneTransport };
+
+/**
+ * Deterministic administration lane: one live lane when present, otherwise the sole
+ * scripted lane. Fails closed on duplicate transport or an unexpected lane count.
+ */
+export async function pickAdministrativeLane(
+  tx: Tx,
+): Promise<AdministrativeLanePick> {
+  const lanes = await findLanesForAdministration(tx);
+  if (lanes.length === 0) {
+    return { status: 'missing' };
+  }
+  const live = lanes.filter((lane) => lane.transport === 'live');
+  const scripted = lanes.filter((lane) => lane.transport === 'scripted');
+  if (
+    live.length > 1 ||
+    scripted.length > 1 ||
+    lanes.length > live.length + scripted.length
+  ) {
+    return { status: 'ambiguous_same_transport' };
+  }
+  const [chosen] = live.length === 1 ? live : scripted;
+  if (chosen === undefined) {
+    return { status: 'missing' };
+  }
+  const lane: LaneBrief = {
+    id: chosen.id,
+    transport: chosen.transport as LaneTransport,
+    mode: chosen.mode,
+    revision: chosen.revision,
+    lastResumeRevision: chosen.lastResumeRevision,
+  };
+  return {
+    status: 'picked',
+    lane,
+    transport: lane.transport,
+  };
 }
 
 /** Latest revision of one scope with the stored digest of its rules. */
@@ -410,8 +471,10 @@ export async function projectRule(
   rule: MoneyRule,
   scope: ScopeRef,
   now: string,
+  transport: LaneTransport,
 ): Promise<RuleProjection> {
   const match = sql`${scopePredicate(scope)} and ${selectorPredicate(rule.selector)}`;
+  const laneTransport = sql`l.transport = ${transport}`;
   const inWindow = windowPredicate(
     rule.window,
     now,
@@ -422,15 +485,17 @@ export async function projectRule(
       (select coalesce(sum(ceil(a.actual_usd * 1000000)), 0)::text
          from usage_attempt a
          join usage_operation o on o.id = a.operation_id
-         where a.state = 'settled' and ${match} and ${inWindow}) as settled,
+         join usage_lane l on l.id = o.lane_id
+         where a.state = 'settled' and ${match} and ${inWindow} and ${laneTransport}) as settled,
       (select coalesce(sum(t.p + case when t.open then greatest(0, t.cap - t.a - t.p) else 0 end), 0)::text
          from (
            select o.cap_microusd as cap, (o.closed_to_new_at is null) as open,
              coalesce(sum(ceil(a.actual_usd * 1000000)) filter (where a.state = 'settled'), 0) as a,
              coalesce(sum(a.reserved_microusd) filter (where a.state in ${PENDING_STATES}), 0) as p
            from usage_operation o
+           join usage_lane l on l.id = o.lane_id
            left join usage_attempt a on a.operation_id = o.id
-           where ${match}
+           where ${match} and ${laneTransport}
            group by o.id
          ) t) as held`);
   const row = result.rows[0];
@@ -455,8 +520,6 @@ export type LaneRefusal =
   | 'unresolved_effect'
   | 'unacknowledged_hold'
   | 'resume_required';
-
-export type LaneTransport = 'scripted' | 'live';
 
 export interface LaneFacts {
   readonly transport: LaneTransport;

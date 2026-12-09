@@ -186,6 +186,11 @@ export interface LiveActivateHarness {
     over?: Partial<LaunchDeps>,
     authorization?: StoryLiveAuthorization,
   ): LaunchDeps;
+  missionLiveDeps(
+    player: Player,
+    quoted: Quoted,
+    over?: Partial<LaunchDeps>,
+  ): LaunchDeps;
   close(): Promise<void>;
   readonly operatorDb: Database['db'];
   readonly operatorId: string;
@@ -399,6 +404,15 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
         spendingPermission,
       });
 
+    const liveEnv = (authorization?: StoryLiveAuthorization) => ({
+      OFFSCREEN_DEPLOYMENT: 'development-poc',
+      MODELS_TRANSPORT: 'live',
+      WRITER_ROUTE: JSON.stringify(LIVE_ROUTE),
+      ...(authorization === undefined
+        ? {}
+        : { STORY_LIVE_AUTHORIZATION: JSON.stringify(authorization) }),
+    });
+
     const liveDeps = (
       who: Player,
       quoted: Quoted,
@@ -412,8 +426,37 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
           { kind: 'custom' }
         >,
       );
-      const auth =
-        authorization ??
+      const composed = composeStoryPlayAuthority(
+        liveEnv(authorization),
+        LIVE_POLICY,
+      );
+      return {
+        policy: LIVE_POLICY,
+        keys: KEYS,
+        release,
+        financeTransaction: diagnosed,
+        funding: composed.funding,
+        liveAuthority: composed.liveAuthority,
+        ...over,
+      };
+    };
+
+    const missionLiveDeps = (
+      who: Player,
+      quoted: Quoted,
+      over: Partial<LaunchDeps> = {},
+    ): LaunchDeps => {
+      assert.equal(quoted.selection.kind, 'custom');
+      const digest = selectionDigest(
+        quoted.selection as Extract<
+          typeof quoted.selection,
+          { kind: 'custom' }
+        >,
+      );
+      return liveDeps(
+        who,
+        quoted,
+        over,
         authorizationFor(who, quoted, {
           permissionId: randomUUID(),
           missionKind: 'begin',
@@ -430,25 +473,8 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
               maxPhysicalDispatches: LIVE_POLICY.opening.maxPhysicalDispatches,
             },
           },
-        });
-      const composed = composeStoryPlayAuthority(
-        {
-          OFFSCREEN_DEPLOYMENT: 'development-poc',
-          MODELS_TRANSPORT: 'live',
-          WRITER_ROUTE: JSON.stringify(LIVE_ROUTE),
-          STORY_LIVE_AUTHORIZATION: JSON.stringify(auth),
-        },
-        LIVE_POLICY,
-      )!;
-      return {
-        policy: LIVE_POLICY,
-        keys: KEYS,
-        release,
-        financeTransaction: diagnosed,
-        funding: composed.funding,
-        liveAuthority: composed.liveAuthority,
-        ...over,
-      };
+        }),
+      );
     };
 
     const rows = async <T>(text: string, params: unknown[] = []) =>
@@ -487,6 +513,7 @@ export async function createLiveActivateHarness(): Promise<LiveActivateHarness> 
         });
       },
       liveDeps,
+      missionLiveDeps,
       close,
     };
   } catch (error) {

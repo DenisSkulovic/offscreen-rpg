@@ -4,10 +4,11 @@ import { publishPolicyInTransaction } from './admin.js';
 import { policyDigest, ruleRemaining, type ScopeRef } from './budgets.js';
 import {
   findOwnerAccounts,
-  findUpToTwoLanes,
   isAfter,
   isResumeRequired,
+  pickAdministrativeLane,
   projectRule,
+  type LaneTransport,
   readLaneHoldFacts,
   readLatestPolicy,
   sampleNow,
@@ -22,7 +23,6 @@ import {
   digestSchema,
   nonNegativeBigint,
   policyRulesSchema,
-  type LaneTransport,
   type MoneyRule,
 } from './schemas.js';
 import {
@@ -196,7 +196,7 @@ export type AccountUsage =
         readonly heldMicrousd: string;
       };
       readonly administrativeContext: AdministrativeContext;
-      /** The sole lane's immutable transport; unknown without exactly one lane. */
+      /** Transport selected for accounting projections (live when present). */
       readonly transport: LaneTransport | 'unknown';
       readonly funding: 'unknown';
     };
@@ -261,6 +261,7 @@ async function projectPolicy(
   tx: Tx,
   scope: ScopeRef,
   now: string,
+  transport: LaneTransport,
 ): Promise<PolicyUsage> {
   const policy = await readTrustedPolicy(tx, scope);
   if (policy.status === 'missing') {
@@ -271,7 +272,13 @@ async function projectPolicy(
   }
   const rules: RuleUsage[] = [];
   for (const rule of policy.rules) {
-    const { settledInWindow, held } = await projectRule(tx, rule, scope, now);
+    const { settledInWindow, held } = await projectRule(
+      tx,
+      rule,
+      scope,
+      now,
+      transport,
+    );
     const remaining = ruleRemaining({
       scope,
       key: rule.key,
@@ -296,6 +303,7 @@ async function readLifetimeUsage(
   tx: Tx,
   scope: ScopeRef,
   now: string,
+  transport: LaneTransport,
   allowanceRule: RuleUsage | undefined,
 ) {
   if (allowanceRule !== undefined) {
@@ -312,6 +320,7 @@ async function readLifetimeUsage(
     },
     scope,
     now,
+    transport,
   );
   return {
     settledMicrousd: settledInWindow.toString(),
@@ -323,16 +332,20 @@ async function readLaneContext(tx: Tx): Promise<{
   administrativeContext: AdministrativeContext;
   transport: LaneTransport | 'unknown';
 }> {
-  const lanes = await findUpToTwoLanes(tx);
-  const [lane] = lanes;
-  if (lane === undefined || lanes.length > 1) {
+  const picked = await pickAdministrativeLane(tx);
+  if (picked.status === 'missing') {
     return {
-      administrativeContext: {
-        status: lane === undefined ? 'missing' : 'ambiguous',
-      },
+      administrativeContext: { status: 'missing' },
       transport: 'unknown',
     };
   }
+  if (picked.status === 'ambiguous_same_transport') {
+    return {
+      administrativeContext: { status: 'ambiguous' },
+      transport: 'unknown',
+    };
+  }
+  const { lane } = picked;
   const holds = await readLaneHoldFacts(tx, lane.id);
   return {
     administrativeContext: {
@@ -347,7 +360,7 @@ async function readLaneContext(tx: Tx): Promise<{
         holds.maxHoldRevision,
       ),
     },
-    transport: lane.transport as LaneTransport,
+    transport: picked.transport,
   };
 }
 
@@ -367,11 +380,36 @@ async function readUsageSnapshot(
   }
 
   const scope: ScopeRef = { kind: 'account', key: account.id };
-  const accountPolicy = await projectPolicy(tx, scope, now);
+  const laneContext = await readLaneContext(tx);
+  const projectionTransport =
+    laneContext.transport === 'unknown' ? undefined : laneContext.transport;
+  if (projectionTransport === undefined) {
+    return {
+      status: 'account',
+      accountId: account.id,
+      enabled: account.enabled,
+      accountRevision: account.revision.toString(),
+      observedAt,
+      accountPolicy: { status: 'missing' },
+      platformPolicy: { status: 'missing' },
+      allowance: { status: 'missing' },
+      lifetimeUsage: { settledMicrousd: '0', heldMicrousd: '0' },
+      administrativeContext: laneContext.administrativeContext,
+      transport: 'unknown',
+      funding: 'unknown',
+    };
+  }
+  const accountPolicy = await projectPolicy(
+    tx,
+    scope,
+    now,
+    projectionTransport,
+  );
   const platformPolicy = await projectPolicy(
     tx,
     { kind: 'platform', key: 'platform' },
     now,
+    projectionTransport,
   );
   const allowanceRule =
     accountPolicy.status === 'effective'
@@ -396,8 +434,15 @@ async function readUsageSnapshot(
             revision: accountPolicy.revision,
           }
         : { status: 'missing' },
-    lifetimeUsage: await readLifetimeUsage(tx, scope, now, allowanceRule),
-    ...(await readLaneContext(tx)),
+    lifetimeUsage: await readLifetimeUsage(
+      tx,
+      scope,
+      now,
+      projectionTransport,
+      allowanceRule,
+    ),
+    administrativeContext: laneContext.administrativeContext,
+    transport: laneContext.transport,
     funding: 'unknown',
   };
 }
@@ -628,14 +673,14 @@ export function createAccountAdministration(
         }
 
         // The lane only satisfies the receipt's lane column; disabled or held is fine.
-        const lanes = await findUpToTwoLanes(tx);
-        const [lane] = lanes;
-        if (lane === undefined) {
+        const picked = await pickAdministrativeLane(tx);
+        if (picked.status === 'missing') {
           refuse('lane_missing');
         }
-        if (lanes.length > 1) {
+        if (picked.status === 'ambiguous_same_transport') {
           refuse('lane_ambiguous');
         }
+        const lane = picked.lane;
 
         const latest = await readTrustedPolicy(tx, {
           kind: 'account',

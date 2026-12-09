@@ -10,7 +10,7 @@ GRANT USAGE ON SCHEMA public TO game_admin_allowance;
 GRANT SELECT (id, owner_user_id, enabled, revision) ON usage_account TO game_admin_allowance;
 GRANT SELECT (id, transport, mode, revision, last_resume_revision) ON usage_lane TO game_admin_allowance;
 GRANT SELECT (scope_kind, scope_key, revision, rules, digest) ON usage_policy_revision TO game_admin_allowance;
-GRANT SELECT (id, account_id, cap_microusd, closed_to_new_at, capability, route_id, provider_id, model_id, purpose) ON usage_operation TO game_admin_allowance;
+GRANT SELECT (id, account_id, lane_id, cap_microusd, closed_to_new_at, capability, route_id, provider_id, model_id, purpose) ON usage_operation TO game_admin_allowance;
 GRANT SELECT (id, operation_id, lane_id, state, actual_usd, reserved_microusd, dispatch_committed_at) ON usage_attempt TO game_admin_allowance;
 GRANT SELECT (id, attempt_id, requires_hold, hold_lane_revision) ON usage_observation TO game_admin_allowance;
 GRANT SELECT (id, kind, operator_id, lane_id, account_id, scope_kind, scope_key, expected_revision, result_revision, command_digest, evidence_digest, resolution_evidence, incident_id) ON usage_admin_action TO game_admin_allowance;

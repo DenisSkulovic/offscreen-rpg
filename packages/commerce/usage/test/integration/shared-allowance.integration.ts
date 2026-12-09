@@ -181,6 +181,7 @@ async function affordable(
       fin,
       { accountId: w.accountId, storyId, scopeRevisions: revisions },
       proposals,
+      'scripted',
     ),
   );
   return result.status === 'affordable' ? 'affordable' : result.reason;

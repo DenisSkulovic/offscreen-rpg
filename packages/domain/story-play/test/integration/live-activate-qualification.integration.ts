@@ -93,7 +93,7 @@ test('insufficient_allowance maps to HTTP 402 in the API composer table', () => 
 test('wrong selection digest refuses before consumption', async () => {
   const who = await h.player('1000000');
   const q = await h.quote(who);
-  const base = h.liveDeps(who, q);
+  const base = h.missionLiveDeps(who, q);
   const wrong = storyLiveAuthorizationSchema.parse({
     ...base.liveAuthority!.authorization,
     spendingPermission: {
@@ -112,7 +112,7 @@ test('wrong selection digest refuses before consumption', async () => {
 test('short-lived permission refuses generated begin before operation deadline', async () => {
   const who = await h.player('1000000');
   const q = await h.quote(who);
-  const base = h.liveDeps(who, q);
+  const base = h.missionLiveDeps(who, q);
   const expired = storyLiveAuthorizationSchema.parse({
     ...base.liveAuthority!.authorization,
     spendingPermission: {
@@ -138,7 +138,7 @@ test('concurrent root missions cannot both consume one permission', async () => 
   const digest1 = selectionDigest(
     q1.selection as Extract<typeof q1.selection, { kind: 'custom' }>,
   );
-  const shared = h.liveDeps(who, q1);
+  const shared = h.missionLiveDeps(who, q1);
   const authorization = storyLiveAuthorizationSchema.parse({
     ...shared.liveAuthority!.authorization,
     spendingPermission: {
@@ -170,7 +170,7 @@ test('concurrent root missions cannot both consume one permission', async () => 
 test('T0 admission binds live permission on usage_operation without usage_attempt rows', async () => {
   const who = await h.player('1000000');
   const q = await h.quote(who);
-  const deps = h.liveDeps(who, q);
+  const deps = h.missionLiveDeps(who, q);
   const permissionId =
     deps.liveAuthority!.authorization.spendingPermission!.permissionId;
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
@@ -198,7 +198,7 @@ test('T0 admission binds live permission on usage_operation without usage_attemp
 test('exact launch replay returns the same story without a second root operation', async () => {
   const who = await h.player('1000000');
   const q = await h.quote(who);
-  const deps = h.liveDeps(who, q);
+  const deps = h.missionLiveDeps(who, q);
   const permissionId =
     deps.liveAuthority!.authorization.spendingPermission!.permissionId;
   const first = await h.launch(who, q, deps, { openingPolicy: 'continue' });
@@ -222,7 +222,7 @@ test('exact launch replay returns the same story without a second root operation
 test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody unresolved without finality', async () => {
   const who = await h.player('1000000');
   const q = await h.quote(who);
-  const deps = h.liveDeps(who, q);
+  const deps = h.missionLiveDeps(who, q);
   const permissionId =
     deps.liveAuthority!.authorization.spendingPermission!.permissionId;
   const permissionDigest = deps.liveAuthority!.permissionDigest!;

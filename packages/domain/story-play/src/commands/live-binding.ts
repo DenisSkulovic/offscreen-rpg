@@ -9,7 +9,12 @@ import type {
 import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import { refuse } from './refusals.js';
 
-/** Live transport uses explicit spending permission on every funded admission. */
+/** Configured writer transport is live for every phase on the route. */
+export function isLiveTransport(deps: StoryPlayAuthorityDeps): boolean {
+  return deps.policy.initialization.transport === 'live';
+}
+
+/** Legacy env mission spending permission is loaded for explicit mission caps only. */
 export function isLiveAuthority(
   deps: StoryPlayAuthorityDeps,
 ): deps is StoryPlayAuthorityDeps & {
@@ -26,6 +31,78 @@ export function rootLivePermissionBinding(
     return refuse('live_permission_mismatch');
   }
   return deps.liveAuthority.association(input.missionKey);
+}
+
+function associationStateOfOperationRow(
+  row:
+    | {
+        readonly livePermissionId: string | null;
+        readonly livePermissionDigest: string | null;
+        readonly liveMissionKey: string | null;
+      }
+    | undefined,
+): 'missing' | 'corrupt' | 'unbound' | LivePermissionBinding {
+  if (row === undefined) {
+    return 'missing';
+  }
+  const { livePermissionId, livePermissionDigest, liveMissionKey } = row;
+  if (
+    livePermissionId === null &&
+    livePermissionDigest === null &&
+    liveMissionKey === null
+  ) {
+    return 'unbound';
+  }
+  if (
+    livePermissionId === null ||
+    livePermissionDigest === null ||
+    liveMissionKey === null
+  ) {
+    return 'corrupt';
+  }
+  return {
+    livePermissionId,
+    livePermissionDigest,
+    liveMissionKey,
+  };
+}
+
+/** Opening admission binding from the initialization Usage row and current authority. */
+export async function liveOpeningPermissionFromInitialization(
+  tx: Tx,
+  fin: FinanceLock,
+  authority: LocalLiveAuthority,
+  usageOperationId: string,
+): Promise<LivePermissionBinding | undefined> {
+  const [row] = await tx
+    .select({
+      livePermissionId: usageOperation.livePermissionId,
+      livePermissionDigest: usageOperation.livePermissionDigest,
+      liveMissionKey: usageOperation.liveMissionKey,
+    })
+    .from(usageOperation)
+    .where(eq(usageOperation.id, usageOperationId));
+  const state = associationStateOfOperationRow(row);
+  if (state === 'missing' || state === 'corrupt') {
+    return refuse('live_permission_missing');
+  }
+  const configuredPermission =
+    authority.authorization.spendingPermission !== undefined;
+  if (state === 'unbound') {
+    if (configuredPermission) {
+      return refuse('live_permission_mismatch');
+    }
+    return undefined;
+  }
+  if (!configuredPermission) {
+    return refuse('live_permission_mismatch');
+  }
+  return liveBindingFromInitializationOperation(
+    tx,
+    fin,
+    authority,
+    usageOperationId,
+  );
 }
 
 /** Replays the immutable association stored on the initialization Usage operation. */
