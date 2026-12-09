@@ -7,11 +7,14 @@ export interface BuiltinReleasePin {
   revisionId: string;
 }
 
-/** Exact built-in release lookup; archive state is ignored. */
-export async function resolveBuiltinRelease(
+/** The release recorded for a built-in key and sequence, whatever its digest or archive state. */
+export async function readRelease(
   executor: Executor,
-  input: { key: string; sourceSequence: number; digest: string },
-): Promise<BuiltinReleasePin | undefined> {
+  key: string,
+  sourceSequence: number,
+): Promise<
+  { profileId: string; revisionId: string; manifestDigest: string } | undefined
+> {
   const [row] = await executor
     .select({
       profileId: storytellerBuiltinRelease.profileId,
@@ -25,12 +28,20 @@ export async function resolveBuiltinRelease(
     )
     .where(
       and(
-        eq(storytellerProfile.builtinKey, input.key),
-        eq(storytellerBuiltinRelease.sourceSequence, input.sourceSequence),
+        eq(storytellerProfile.builtinKey, key),
+        eq(storytellerBuiltinRelease.sourceSequence, sourceSequence),
       ),
     );
-  if (row?.manifestDigest !== input.digest) {
-    return undefined;
-  }
-  return { profileId: row.profileId, revisionId: row.revisionId };
+  return row;
+}
+
+/** Exact built-in release lookup; archive state is ignored. */
+export async function resolveBuiltinRelease(
+  executor: Executor,
+  input: { key: string; sourceSequence: number; digest: string },
+): Promise<BuiltinReleasePin | undefined> {
+  const row = await readRelease(executor, input.key, input.sourceSequence);
+  return row?.manifestDigest === input.digest
+    ? { profileId: row.profileId, revisionId: row.revisionId }
+    : undefined;
 }

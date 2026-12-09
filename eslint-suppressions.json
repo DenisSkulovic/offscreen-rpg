@@ -1032,14 +1032,6 @@
       "count": 2
     }
   },
-  "packages/domain/storyteller/src/builtins/publish.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "packages/domain/storyteller/src/db/tables.ts": {
     "max-lines": {
       "count": 1
