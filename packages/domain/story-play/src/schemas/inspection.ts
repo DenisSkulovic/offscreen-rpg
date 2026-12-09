@@ -152,6 +152,8 @@ export const workbenchSchema = z.strictObject({
   cursor: z.string().nullable(),
   selected: workbenchAttemptSchema
     .extend({
+      /** The publication this attempt made, for the committed-changes read. */
+      publicationId: z.uuid().nullable(),
       startState: z.string().nullable(),
       heldReason: z.string().nullable(),
       failureCode: z.string().nullable(),
@@ -205,3 +207,59 @@ export const attemptEventsPageSchema = z.strictObject({
   more: z.boolean(),
 });
 export type AttemptEventsPage = z.infer<typeof attemptEventsPageSchema>;
+
+/** `?after=` of a publication's committed changes; the cursor is opaque. */
+export const publicationChangesQuerySchema = z.strictObject({
+  after: z.string().min(1).max(512).optional(),
+});
+export type PublicationChangesQuery = z.infer<
+  typeof publicationChangesQuerySchema
+>;
+
+export const PUBLICATION_CHANGES_MAX = 50;
+
+/** Collections bounds a path to 320 UTF-16 units and 1024 UTF-8 bytes, without controls. */
+const committedPathSchema = z
+  .string()
+  .min(1)
+  .max(320)
+  .refine((path) => new TextEncoder().encode(path).length <= 1024)
+  .refine((path) => !/\p{Cc}/u.test(path));
+
+const committedVersionSchema = z.strictObject({
+  versionId: z.uuid(),
+  path: committedPathSchema,
+});
+
+export const publicationChangeSchema = z.strictObject({
+  documentId: z.uuid(),
+  /** `added`: entered this edition; `changed`: a new committed version, same path. */
+  kind: z.enum(['added', 'removed', 'moved', 'changed']),
+  before: committedVersionSchema.nullable(),
+  after: committedVersionSchema.nullable(),
+  /** The publication's role for the new version; null for a removal. */
+  role: z.enum(['passage', 'supporting']).nullable(),
+});
+export type PublicationChange = z.infer<typeof publicationChangeSchema>;
+
+/** One page of the documents a publication's edition added, removed, moved or changed. */
+export const publicationChangesPageSchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('available'),
+    publicationId: z.uuid(),
+    sequence: positiveInt,
+    baseEdition: nonNegativeInt,
+    edition: positiveInt,
+    provenance: z.enum(['generated', 'authored']),
+    changes: z.array(publicationChangeSchema).max(PUBLICATION_CHANGES_MAX),
+    nextCursor: z.string().min(1).max(512).nullable(),
+  }),
+  z.strictObject({
+    state: z.literal('unavailable'),
+    publicationId: z.uuid(),
+    coverage: z.literal('corrupt'),
+  }),
+]);
+export type PublicationChangesPage = z.infer<
+  typeof publicationChangesPageSchema
+>;

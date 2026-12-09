@@ -29,6 +29,7 @@ const manifest = {
   cursor: 'c0',
   selected: {
     ...entry,
+    publicationId: null,
     startState: null,
     heldReason: null,
     failureCode: null,

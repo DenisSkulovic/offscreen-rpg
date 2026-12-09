@@ -140,6 +140,10 @@ export async function readWorkbench(
           selected: selected
             ? {
                 ...entryOf(selected),
+                // Only the publishing attempt owns the publication; a failed retry has none.
+                publicationId: published(selected)
+                  ? selected.publicationId
+                  : null,
                 startState: selected.startState,
                 heldReason: selected.heldReason,
                 failureCode: selected.failureCode,

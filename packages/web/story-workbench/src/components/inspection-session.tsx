@@ -14,6 +14,7 @@ import {
   attemptEventsOptions,
   devKeys,
   isConcealed,
+  publicationChangesOptions,
   workbenchOptions,
 } from '../queries';
 import { AgentPanel, type AgentTab } from './agent-panel';
@@ -121,7 +122,21 @@ export function InspectionSession({
     }
   }, [polling, attemptId, dataUpdatedAt, refetch]);
 
-  const concealed = isConcealed(manifest.error) || isConcealed(events.error);
+  // Changes are read only for the open left pane and only for the selected attempt's own
+  // publication; never for a latest or neighbouring one.
+  const publicationId = documentsElement
+    ? (workbench?.selected?.publicationId ?? undefined)
+    : undefined;
+  const changes = useInfiniteQuery({
+    ...publicationChangesOptions(ownerTag, storyId, publicationId ?? ''),
+    enabled: !!publicationId,
+  });
+  const changePages = changes.isError ? [] : (changes.data?.pages ?? []);
+
+  const concealed =
+    isConcealed(manifest.error) ||
+    isConcealed(events.error) ||
+    isConcealed(changes.error);
   useLayoutEffect(() => {
     if (concealed) {
       onConcealed();
@@ -133,7 +148,20 @@ export function InspectionSession({
 
   return (
     <>
-      {documentsElement && createPortal(<DocumentPanel />, documentsElement)}
+      {documentsElement &&
+        createPortal(
+          <DocumentPanel
+            sequence={workbench?.selected?.publicationSequence ?? null}
+            hasPublication={!!publicationId}
+            pages={changePages}
+            loading={!!publicationId && changes.isPending}
+            readFailed={changes.isError}
+            onRetry={() => void changes.refetch()}
+            hasMore={!changes.isError && changes.hasNextPage}
+            onMore={() => void changes.fetchNextPage()}
+          />,
+          documentsElement,
+        )}
       {agentElement &&
         createPortal(
           <AgentPanel

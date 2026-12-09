@@ -2,6 +2,7 @@ import type { PlayerStreamDeps } from '@offscreen/story-play/progress';
 import {
   listAttemptEvents,
   readDevEvents,
+  readPublicationChanges,
   readWorkbench,
   type InspectionConfig,
   openDevStream,
@@ -13,6 +14,7 @@ export const DEV_OPERATIONS = Symbol('DEV_OPERATIONS');
 export const DEV_OPERATION_DEFAULTS = {
   readWorkbench,
   listAttemptEvents,
+  readPublicationChanges,
   openDevStream,
   readDevEvents,
 };

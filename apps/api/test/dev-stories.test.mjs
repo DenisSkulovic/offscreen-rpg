@@ -20,6 +20,8 @@ const { process, URL } = globalThis;
 const WORKBENCH = `dev/stories/${ID}/workbench`;
 const EVENTS = `dev/stories/${ID}/attempts/${ID}/events`;
 
+const CHANGES = `dev/stories/${ID}/publications/${ID}/changes`;
+
 const surface = (inspection) => ({
   inspection: readInspectionConfig(inspection),
   subscriber: { subscribe: async () => async () => {} },
@@ -41,6 +43,7 @@ const DEV_PATHS = [
   'dev/capabilities',
   WORKBENCH,
   EVENTS,
+  CHANGES,
   `dev/stories/${ID}/events`,
 ];
 const assertNoDevRoutes = async (get) => {
@@ -128,6 +131,13 @@ test('shapes, validation and the cursor refusal', async () => {
       input.after
         ? { kind: 'invalid-cursor' }
         : { kind: 'ok', steps: [], effects: [], cursor: 'c', more: false },
+    readPublicationChanges: async (_db, _cfg, actor, input) =>
+      input.after
+        ? { kind: 'invalid-cursor' }
+        : {
+            kind: 'ok',
+            page: { state: 'unavailable', publicationId: input.publicationId },
+          },
   };
   await withLocalApp({ story: poc(), devOperations }, async (get) => {
     assert.deepEqual((await get(`${WORKBENCH}?attempt=${ID}`)).body, {
@@ -141,6 +151,18 @@ test('shapes, validation and the cursor refusal', async () => {
       more: false,
     });
     assert.equal((await get(`${EVENTS}?after=x`)).status, 400);
+    const changes = await get(CHANGES);
+    assert.equal(changes.status, 200);
+    assert.deepEqual(changes.body, { state: 'unavailable', publicationId: ID });
+    assert.equal(changes.headers.get('cache-control'), 'private, no-store');
+    // The cursor is refused as a bad request only after the read validated the scope.
+    assert.equal((await get(`${CHANGES}?after=x`)).status, 400);
+    assert.equal((await get(`${CHANGES}?after=`)).status, 400);
+    assert.equal((await get(`${CHANGES}?edition=1`)).status, 400);
+    assert.equal(
+      (await get(`dev/stories/${ID}/publications/not-a-uuid/changes`)).status,
+      400,
+    );
     assert.equal((await get(`${WORKBENCH}?hash=x`)).status, 400);
   });
 });
@@ -163,13 +185,14 @@ test('denied, missing, unaudited and broken reads are one 404', async () => {
     const devOperations = {
       readWorkbench: outcome,
       listAttemptEvents: outcome,
+      readPublicationChanges: outcome,
       openDevStream: async (...args) => {
         const result = await outcome(...args);
         throw Object.assign(new AuthorityDenied(), { result });
       },
     };
     await withLocalApp({ story: poc(), devOperations }, async (get, owner) => {
-      for (const path of [WORKBENCH, EVENTS, streamPath(owner)]) {
+      for (const path of [WORKBENCH, EVENTS, CHANGES, streamPath(owner)]) {
         const response = await get(path);
         assert.equal(response.status, 404);
         bodies.push(JSON.stringify(response.body));

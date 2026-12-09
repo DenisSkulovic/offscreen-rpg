@@ -15,6 +15,8 @@ const OTHER_STORY = id(9);
 const LATEST = id(2);
 const OLDER = id(4);
 
+const PUBLICATION = id(50);
+
 const entry = (attemptId: string, attemptOrdinal: number) => ({
   admissionId: id(100 + attemptOrdinal),
   purpose: 'opening',
@@ -31,6 +33,9 @@ const manifest = (storyId: string, attemptId: string) => ({
   cursor: 'c0',
   selected: {
     ...entry(attemptId, attemptId === LATEST ? 2 : 1),
+    // Only the latest attempt made the publication.
+    publicationSequence: attemptId === LATEST ? 2 : null,
+    publicationId: attemptId === LATEST ? PUBLICATION : null,
     startState: null,
     heldReason: null,
     failureCode: null,
@@ -113,7 +118,36 @@ class FakeEventSource extends EventTarget {
 }
 
 /** What the fake API answers; a test changes it between reads. */
-let api: { status: number; stepId: string };
+let api: { status: number; stepId: string; changesStatus: number };
+const change = (n: number, path: string) => ({
+  documentId: id(600 + n),
+  kind: 'added',
+  before: null,
+  after: { versionId: id(700 + n), path },
+  role: n === 1 ? 'passage' : 'supporting',
+});
+const changesPage = (after: string | null) =>
+  after === null
+    ? {
+        state: 'available',
+        publicationId: PUBLICATION,
+        sequence: 2,
+        baseEdition: 1,
+        edition: 2,
+        provenance: 'generated',
+        changes: [change(1, 'story/<b>one</b>.md')],
+        nextCursor: 'more',
+      }
+    : {
+        state: 'available',
+        publicationId: PUBLICATION,
+        sequence: 2,
+        baseEdition: 1,
+        edition: 2,
+        provenance: 'generated',
+        changes: [change(2, 'notes/two.md')],
+        nextCursor: null,
+      };
 let requests: string[];
 
 const refuse = () =>
@@ -123,7 +157,7 @@ const refuse = () =>
   );
 
 beforeEach(() => {
-  api = { status: 200, stepId: 'step-one' };
+  api = { status: 200, stepId: 'step-one', changesStatus: 200 };
   requests = [];
   FakeEventSource.opened = [];
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -140,6 +174,20 @@ beforeEach(() => {
         manifest(String(params.story), attempt ?? LATEST),
       );
     }),
+    http.get(
+      '*/api/dev/stories/:story/publications/:publication/changes',
+      ({ params, request }) => {
+        if (api.changesStatus !== 200 || params.publication !== PUBLICATION) {
+          return HttpResponse.json(
+            { status: api.changesStatus, code: 'nope' },
+            { status: api.changesStatus === 200 ? 404 : api.changesStatus },
+          );
+        }
+        return HttpResponse.json(
+          changesPage(new URL(request.url).searchParams.get('after')),
+        );
+      },
+    ),
     http.get(
       '*/api/dev/stories/:story/attempts/:attempt/events',
       ({ params }) => {
@@ -211,12 +259,68 @@ describe('EmbeddedWorkbench', () => {
     expect(FakeEventSource.opened).toHaveLength(0);
 
     await click('Documents');
-    expect(screen.getByText(/Document evidence is unavailable/)).toBeVisible();
+    expect(
+      await screen.findByText('Committed publication changes'),
+    ).toBeVisible();
     await click('Agent execution');
     expect(await row()).toBeVisible();
     expect(FakeEventSource.open()).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
     expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
+  });
+
+  it('lists the selected publication changes as plain text and pages on request', async () => {
+    open(STORY);
+    expect(requests.filter((one) => /changes/.test(one))).toEqual([]);
+    await click('Documents');
+    // Literal text: the path is not markup.
+    expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+    expect(screen.getByText(/Added \(passage\)/)).toBeVisible();
+    expect(screen.getByText(new RegExp(id(701)))).toBeVisible();
+    expect(screen.getByText('Diff: unavailable.')).toBeVisible();
+    await click('Load more changes');
+    expect(await screen.findByText(/notes\/two\.md/)).toBeVisible();
+    expect(screen.getByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Load more changes' }),
+    ).not.toBeInTheDocument();
+    expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
+  });
+
+  it('asks for no changes of an attempt without a publication', async () => {
+    open(STORY);
+    await click('Documents');
+    await click('Agent execution');
+    expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    expect(
+      await screen.findByText(/no publication: not applicable/),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/story\/<b>one<\/b>\.md/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers a retry after a failed changes read and hides old pages', async () => {
+    api.changesStatus = 500;
+    open(STORY);
+    await click('Documents');
+    expect(await screen.findByText(/could not be read/)).toBeVisible();
+    api.changesStatus = 200;
+    await click('Retry');
+    expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
+  });
+
+  it('removes the panels when the changes read is concealed', async () => {
+    api.changesStatus = 404;
+    open(STORY);
+    await click('Documents');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Documents' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'turns 0' })).toBeVisible();
   });
 
   it('closes the stream and forgets what was read when both panels close', async () => {

@@ -48,6 +48,8 @@ export const NOT_FOUND = { kind: 'not-found' } as const;
 export interface InspectionRead {
   readonly storyId: string;
   readonly attemptId?: string | undefined;
+  /** A safe id of the object read (never a path, title, cursor or body). */
+  readonly object?: string | undefined;
   readonly action: string;
   readonly requestCorrelation: string;
 }
@@ -69,6 +71,7 @@ export async function inspectedRead<T extends { readonly kind: string }>(
     actorUserId: actor.userId,
     storyId: request.storyId,
     ...(request.attemptId !== undefined && { attemptId: request.attemptId }),
+    ...(request.object !== undefined && { object: request.object }),
     action: request.action,
     requestCorrelation: request.requestCorrelation,
   };

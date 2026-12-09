@@ -11,8 +11,10 @@ import {
 import type { Database } from '@offscreen/db';
 import {
   attemptEventsQuerySchema,
+  publicationChangesQuerySchema,
   workbenchQuerySchema,
   type AttemptEventsQuery,
+  type PublicationChangesQuery,
   type WorkbenchQuery,
 } from '@offscreen/story-play/schemas';
 import { DATABASE } from '../../database-token.js';
@@ -99,5 +101,37 @@ export class WorkbenchController {
       throw new RefusalError('not_available');
     }
     return omit(result, 'kind');
+  }
+
+  @Get(':storyId/publications/:publicationId/changes')
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  async publicationChanges(
+    @Req() request: AuthenticatedRequest,
+    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+    @Param('publicationId', { schema: uuidParam, pipes: [VALIDATE] })
+    publicationId: string,
+    @Query({ schema: publicationChangesQuerySchema, pipes: [VALIDATE] })
+    query: PublicationChangesQuery,
+  ) {
+    const result = await concealed(() =>
+      this.operations.readPublicationChanges(
+        this.database.db,
+        this.dependencies.inspection,
+        { userId: request.user.id },
+        {
+          storyId,
+          publicationId,
+          after: query.after,
+          requestCorrelation: requestCorrelation(),
+        },
+      ),
+    );
+    if (result.kind === 'invalid-cursor') {
+      throw new RefusalError('invalid_request');
+    }
+    if (result.kind === 'not-found') {
+      throw new RefusalError('not_available');
+    }
+    return result.page;
   }
 }
