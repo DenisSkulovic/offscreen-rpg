@@ -11,11 +11,6 @@ import type { ModelMessage, OutputInterface, ToolSet } from 'ai';
 import type {
   AttemptRef,
   FinancialDisposition,
-  GenerationClock,
-  GenerationPolicy,
-  LaneAttempt,
-  LaneBinding,
-  LaneExecutor,
   LaneNativeRequest,
   LaneNativeResult,
   LaneObservation,
@@ -89,11 +84,6 @@ const USAGE = {
   total_tokens: 7,
   cost: 0.000123,
 };
-const EXECUTOR: LaneExecutor = {
-  namespace: 'ns',
-  workflowId: 'wf-1',
-  runId: 'run-1',
-};
 
 test.afterEach(() => {
   assert.equal(
@@ -113,40 +103,6 @@ async function waitFor(predicate: () => boolean, what: string, ms = 4000) {
     }
     await sleep(5);
   }
-}
-
-// ---- clock and policy ---------------------------------------------------------------------------------------
-const clock: GenerationClock = {
-  wallNow: () => Date.now(),
-  monoNow: () => performance.now(),
-  sleep: (ms, signal) =>
-    new Promise<boolean>((resolve) => {
-      if (signal.aborted) {
-        return resolve(false);
-      }
-      const timer = setTimeout(() => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(true);
-      }, ms);
-      const onAbort = (): void => {
-        clearTimeout(timer);
-        resolve(false);
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-    }),
-};
-function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
-  return {
-    deadlineAt: Date.now() + 10_000,
-    marginMs: 50,
-    attemptCapMs: 5000,
-    maxLogicalAttempts: 5,
-    maxPhysicalOrdinals: 5,
-    quantityCeiling: 1_000_000,
-    quantityPerAttempt: 1000,
-    cleanupMs: 1000,
-    ...over,
-  };
 }
 
 // ---- OpenRouter transport fixture (local, no network) -------------------------------------------------------
@@ -353,27 +309,14 @@ const COMPATIBLE: FinancialDisposition = {
 };
 const NOT_SENT: FinancialDisposition = { kind: 'not-sent', acknowledged: true };
 type Settle = (
-  attempt: LaneAttempt,
+  attempt: AttemptRef,
   observation: LaneObservation,
 ) => SettlementResult | undefined;
-function lane(
-  model: LanguageModelV4,
-  options: { policy?: Partial<GenerationPolicy>; settle?: Settle } = {},
-) {
-  const recorded = policy(options.policy);
-  const state = {
-    logical: 0,
-    physical: 0,
-    quantity: 0,
-    inFlight: false,
-    sticky: undefined as string | undefined,
-    ids: new Set<string>(),
-  };
+function lane(model: LanguageModelV4, options: { settle?: Settle } = {}) {
   const log = {
-    binds: 0,
     reserves: [] as AttemptRef[],
     authorizes: 0,
-    settles: [] as { attempt: LaneAttempt; observation: LaneObservation }[],
+    settles: [] as { attempt: AttemptRef; observation: LaneObservation }[],
     requests: [] as LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>[],
     invokes: 0,
   };
@@ -383,7 +326,6 @@ function lane(
     OutputInterface,
     unknown
   > = {
-    clock,
     reserveAttempt: async (attempt) => {
       log.reserves.push(attempt);
       return 'reserved';
@@ -403,57 +345,12 @@ function lane(
       return picked;
     },
     outputSpec: treeOutput,
-    bindStep: async (
-      _operationId,
-      executor,
-      logicalAttemptId,
-    ): Promise<LaneBinding> => {
-      log.binds += 1;
-      if (
-        executor.namespace !== EXECUTOR.namespace ||
-        executor.workflowId !== EXECUTOR.workflowId ||
-        executor.runId !== EXECUTOR.runId
-      ) {
-        return { kind: 'denied', reason: 'executor' };
-      }
-      if (state.sticky !== undefined) {
-        return { kind: 'denied', reason: 'sticky-stop' };
-      }
-      if (state.inFlight) {
-        return { kind: 'denied', reason: 'in-flight' };
-      }
-      if (state.ids.has(logicalAttemptId)) {
-        return { kind: 'denied', reason: 'duplicate' };
-      }
-      state.ids.add(logicalAttemptId);
-      state.inFlight = true;
-      state.logical += 1;
-      state.physical += 1;
-      return {
-        kind: 'bound',
-        policy: recorded,
-        logicalOrdinal: state.logical,
-        physicalOrdinal: state.physical,
-        quantity: state.quantity,
-        lease: `lease-${state.logical}`,
-      };
-    },
     settleAttempt: async (attempt, observation) => {
       log.settles.push({ attempt, observation });
-      state.inFlight = false;
-      if (observation.quantity.state === 'known') {
-        state.quantity += observation.quantity.value;
-      }
-      if (observation.stop !== undefined) {
-        state.sticky = observation.stop;
-      }
-      const result =
+      return (
         options.settle?.(attempt, observation) ??
-        (observation.sent ? COMPATIBLE : NOT_SENT);
-      if (result.kind === 'ack-unknown') {
-        state.sticky = 'ack-unknown';
-      }
-      return result;
+        (observation.sent ? COMPATIBLE : NOT_SENT)
+      );
     },
     invokeNative: async (request) => {
       log.invokes += 1;
@@ -461,7 +358,7 @@ function lane(
       return invokeNative(model, request);
     },
   };
-  return { ports, log, state, recorded };
+  return { ports, log };
 }
 let attemptSeq = 0;
 const request = (
@@ -474,6 +371,11 @@ const request = (
   exposure: ['plant', 'water'],
   finalOnly: false,
   terminal: 'text',
+  remaining: {
+    deadlineAt: Date.now() + 60_000,
+    inputTokens: 1,
+    outputTokens: 1,
+  },
   ...over,
 });
 /** One step through the lane's production entry. */
@@ -481,7 +383,7 @@ const step = (
   built: ReturnType<typeof lane>,
   req: LaneStepRequest<ModelMessage>,
   signal: AbortSignal = new AbortController().signal,
-) => stepOperation('op-1', EXECUTOR, req, built.ports, signal);
+) => stepOperation('op-1', req, built.ports, signal);
 const only = <T>(items: readonly T[]): T => {
   assert.equal(items.length, 1);
   return items[0] as T;
@@ -651,14 +553,6 @@ test('final-only step: a provider tool call is an SDK ToolChoiceViolationError, 
   assert.deepEqual(only(built.log.settles).observation.quantity, {
     state: 'absent',
   });
-  assert.deepEqual(
-    await step(built, request({ finalOnly: true, exposure: [] })),
-    {
-      kind: 'refused',
-      code: 'bind-sticky-stop',
-    },
-  );
-  assert.equal(wire.posts(), 1);
 });
 
 // ---- complete mode wire ------------------------------------------------------------------------------------
@@ -814,7 +708,7 @@ test('structured terminal invalid: schema mismatch and malformed JSON fail with 
     const settled = only(built.log.settles).observation;
     assert.equal(settled.result, 'error');
     assert.deepEqual(settled.quantity, { state: 'known', value: 7 });
-    assert.equal(built.state.sticky, undefined);
+    assert.equal(settled.stop, undefined);
   }
 });
 
@@ -976,12 +870,6 @@ test('explicit zero usage is known zero; a missing usage block is absent and end
   const observed = only(built.log.settles).observation;
   assert.deepEqual(observed.quantity, { state: 'absent' });
   assert.equal(observed.stop, 'quantity-invalid');
-  // Sticky: the next step is refused locally with zero POSTs.
-  assert.deepEqual(await step(built, request()), {
-    kind: 'refused',
-    code: 'bind-sticky-stop',
-  });
-  assert.equal(missing.posts(), 1);
 });
 
 test('typed V4 usage with an undefined total is absent end to end, never zero', async () => {
@@ -996,10 +884,6 @@ test('typed V4 usage with an undefined total is absent end to end, never zero', 
   });
   assert.deepEqual(only(built.log.settles).observation.quantity, {
     state: 'absent',
-  });
-  assert.deepEqual(await step(built, request()), {
-    kind: 'refused',
-    code: 'bind-sticky-stop',
   });
   assert.equal(fake.counts.doGenerate, 1);
 });
@@ -1026,11 +910,6 @@ test('provider HTTP errors give an absent quantity, one POST, no SDK retry, and 
     assert.deepEqual(observed.quantity, { state: 'absent' });
     assert.deepEqual(observed.cost, { state: 'absent' });
     assert.equal(observed.result, 'error');
-    assert.deepEqual(await step(built, request()), {
-      kind: 'refused',
-      code: 'bind-sticky-stop',
-    });
-    assert.equal(wire.posts(), 1);
   }
 });
 
@@ -1069,32 +948,27 @@ test('abort mid-request: exactly one POST, the request signal aborts, outcome cl
   assert.equal(wire.posts(), 1);
 });
 
-test('attempt-cap expiry mid-request: one POST, the request is aborted, settled before the outcome', async () => {
-  const wire = openRouter([hang]);
-  const built = lane(wire.model, { policy: { attemptCapMs: 150 } });
-  const observation = await step(built, request());
-  assert.deepEqual(observation, { kind: 'unknown', code: 'quantity-invalid' });
-  assert.equal(wire.posts(), 1);
-  const observed = only(built.log.settles).observation;
-  assert.equal(observed.code, 'attempt-timeout');
-  assert.equal(observed.result, 'interrupted');
-  assert.deepEqual(observed.quantity, { state: 'absent' });
-});
-
 test('deadline expiry mid-request: one POST, classified deadline-exhausted, settled before the outcome', async () => {
   const wire = openRouter([hang]);
-  const built = lane(wire.model, {
-    policy: { deadlineAt: Date.now() + 400, marginMs: 50 },
-  });
-  const observation = await step(built, request());
+  const built = lane(wire.model);
+  // 200 ms of model time: the deadline less the 1 s settle margin.
+  const observation = await step(
+    built,
+    request({
+      remaining: {
+        deadlineAt: Date.now() + 1200,
+        inputTokens: 1,
+        outputTokens: 1,
+      },
+    }),
+  );
   assert.deepEqual(observation, { kind: 'unknown', code: 'quantity-invalid' });
   assert.equal(wire.posts(), 1);
   const observed = only(built.log.settles).observation;
-  // The attempt budget is the remaining deadline minus the margin, so the timer boundary may be labelled either
-  // way; both are the lane's classified deadline family, interrupted and sticky.
-  assert.match(observed.code, /^(deadline-exhausted|attempt-timeout)$/);
+  assert.equal(observed.code, 'deadline-exhausted');
   assert.equal(observed.result, 'interrupted');
-  assert.equal(observed.stop, observed.code);
+  assert.equal(observed.stop, 'deadline-exhausted');
+  assert.deepEqual(observed.quantity, { state: 'absent' });
 });
 
 // ---- lost settlement ACK, modeled ---------------------------------------------------------------------------
@@ -1112,16 +986,11 @@ test('ack-unknown from the disposition port: unknown, sticky, one POST, no secon
     code: 'settlement-ack-unknown',
   });
   assert.equal(wire.posts(), 1);
-  assert.deepEqual(await step(built, request()), {
-    kind: 'refused',
-    code: 'bind-sticky-stop',
-  });
-  assert.equal(wire.posts(), 1);
   assert.equal(built.log.invokes, 1);
 });
 
 // ---- several logical steps on one operation ---------------------------------------------------------------------
-test('two distinct admitted steps on one operation each make exactly one POST with monotonic ordinals', async () => {
+test('two distinct steps on one operation each make exactly one POST and settle their own quantity', async () => {
   const wire = openRouter([
     () => toolCalls(['call-1', 'plant', '{"species":"oak"}']),
     () => completion('all planted'),
@@ -1137,29 +1006,14 @@ test('two distinct admitted steps on one operation each make exactly one POST wi
   assert.equal(second.kind, 'answer');
   assert.equal(wire.posts(), 2);
   assert.deepEqual(
-    built.log.settles.map((s) => [
-      s.attempt.logicalOrdinal,
-      s.attempt.physicalOrdinal,
-    ]),
+    built.log.settles.map((s) => s.observation.quantity),
     [
-      [1, 1],
-      [2, 2],
+      { state: 'known', value: 7 },
+      { state: 'known', value: 7 },
     ],
   );
-  assert.equal(built.state.quantity, 14);
-});
-
-test('the durable entry on a different Run is refused before any POST', async () => {
-  const wire = openRouter([() => completion('never')]);
-  const built = lane(wire.model);
-  const observation = await stepOperation(
-    'op-1',
-    { ...EXECUTOR, runId: 'run-2' },
-    { ...request(), logicalAttemptId: 'a1' },
-    built.ports,
-    new AbortController().signal,
+  assert.equal(
+    new Set(built.log.settles.map((s) => s.attempt.logicalAttemptId)).size,
+    2,
   );
-  assert.deepEqual(observation, { kind: 'refused', code: 'bind-executor' });
-  assert.equal(wire.posts(), 0);
-  assert.equal(built.log.invokes, 0);
 });

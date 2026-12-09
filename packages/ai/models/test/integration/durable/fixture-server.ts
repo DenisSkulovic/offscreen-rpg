@@ -13,10 +13,6 @@ import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import type {
   AttemptRef,
   FinancialDisposition,
-  GenerationPolicy,
-  LaneAttempt,
-  LaneBinding,
-  LaneExecutor,
   LaneObservation,
   SettlementResult,
   StepOperationPorts,
@@ -236,27 +232,8 @@ export const NOT_SENT: FinancialDisposition = {
   acknowledged: true,
 };
 
-/** Defaults mirror the AGF-05 fixture policy, with a deadline long enough for a durable run. */
-export function defaultPolicy(
-  over: Partial<GenerationPolicy> = {},
-): GenerationPolicy {
-  return {
-    deadlineAt: Date.now() + 10 * 60_000,
-    marginMs: 50,
-    attemptCapMs: 30_000,
-    maxLogicalAttempts: 8,
-    maxPhysicalOrdinals: 8,
-    quantityCeiling: 1_000_000,
-    quantityPerAttempt: 1000,
-    cleanupMs: 1000,
-    ...over,
-  };
-}
-
 interface AttemptRecord {
-  readonly ref: AttemptRef;
-  readonly lease: string;
-  reserved: boolean;
+  readonly logicalAttemptId: string;
   authorized: boolean;
   settled: boolean;
 }
@@ -264,10 +241,7 @@ interface Operation {
   readonly operationId: string;
   readonly taskId: string;
   readonly executor: Required<LaneExecutor>;
-  readonly policy: GenerationPolicy;
   closed: boolean;
-  logical: number;
-  physical: number;
   quantity: number;
   inFlight: string | undefined;
   sticky: string | undefined;
@@ -280,15 +254,12 @@ export interface OperationView {
   readonly taskId: string;
   readonly executor: Required<LaneExecutor>;
   readonly closed: boolean;
-  readonly logical: number;
-  readonly physical: number;
   readonly quantity: number;
   readonly inFlight: string | undefined;
   readonly sticky: string | undefined;
   readonly closeReasons: readonly string[];
   readonly attempts: readonly {
     readonly logicalAttemptId: string;
-    readonly reserved: boolean;
     readonly authorized: boolean;
     readonly settled: boolean;
   }[];
@@ -298,9 +269,6 @@ export interface OperationView {
 export interface Counters {
   opens: number;
   existingOpens: number;
-  binds: number;
-  bound: number;
-  bindDenied: number;
   /** Successful reservations only: zero for a refused identity. */
   reservations: number;
   reserveDenied: number;
@@ -322,6 +290,13 @@ export interface Counters {
   abandonedReplies: number;
 }
 
+/** The Temporal Run that executes a turn; the fixture's modeled Usage fences every call to it. */
+export interface LaneExecutor {
+  readonly namespace?: string;
+  readonly workflowId?: string;
+  readonly runId?: string;
+}
+
 export interface EditRecord {
   label: string;
   revision: number;
@@ -338,8 +313,6 @@ export interface CommitEntry {
 export type ReadbackMode = 'known' | 'indeterminate';
 
 export interface FixtureServerOptions {
-  /** Evaluated at each open; the policy is recorded in the operation and is immutable thereafter. */
-  readonly policy?: () => GenerationPolicy;
   /** Editable records (default: `doc-1`, label `Old label`, revision 3). */
   readonly records?: ReadonlyMap<string, EditRecord>;
 }
@@ -408,7 +381,6 @@ function readJson(request: http.IncomingMessage): Promise<unknown> {
 export async function startFixtureServer(
   options: FixtureServerOptions = {},
 ): Promise<FixtureServer> {
-  const policyAtOpen = options.policy ?? (() => defaultPolicy());
   const records = new Map<string, EditRecord>(
     [
       ...(options.records ??
@@ -418,9 +390,6 @@ export async function startFixtureServer(
   const counters: Counters = {
     opens: 0,
     existingOpens: 0,
-    binds: 0,
-    bound: 0,
-    bindDenied: 0,
     reservations: 0,
     reserveDenied: 0,
     authorizes: 0,
@@ -481,18 +450,15 @@ export async function startFixtureServer(
     }
     return ok;
   };
+  /** The attempt of an `AttemptRef`: it must name this operation and an attempt already admitted by `reserve`. */
   const attemptOf = (
     operation: Operation,
     value: unknown,
   ): AttemptRecord | undefined => {
     const a = asBody(value);
     const id = str(a['logicalAttemptId']);
-    const found = id === undefined ? undefined : operation.attempts.get(id);
-    return found !== undefined &&
-      a['taskId'] === operation.operationId && // the lane's AttemptRef.taskId is the operationId
-      a['logicalOrdinal'] === found.ref.logicalOrdinal &&
-      a['physicalOrdinal'] === found.ref.physicalOrdinal
-      ? found
+    return id !== undefined && a['operationId'] === operation.operationId
+      ? operation.attempts.get(id)
       : undefined;
   };
 
@@ -518,10 +484,7 @@ export async function startFixtureServer(
         operationId: `op:${taskId}`,
         taskId,
         executor,
-        policy: policyAtOpen(),
         closed: false,
-        logical: 0,
-        physical: 0,
         quantity: 0,
         inFlight: undefined,
         sticky: undefined,
@@ -544,83 +507,32 @@ export async function startFixtureServer(
           ? 'closed'
           : 'open';
     },
-    bind(b): LaneBinding {
-      counters.binds += 1;
-      const operation = operations.get(str(b['operationId']) ?? '');
-      const logicalAttemptId = str(b['logicalAttemptId']);
-      const deny = (
-        reason: Extract<LaneBinding, { kind: 'denied' }>['reason'],
-      ): LaneBinding => {
-        counters.bindDenied += 1;
-        return { kind: 'denied', reason };
-      };
-      if (!fenced(operation, b['executor'])) {
-        return deny('executor');
-      }
-      if (!logicalAttemptId) {
-        return deny('duplicate');
-      }
-      if (operation.closed) {
-        return deny('closed');
-      }
-      if (operation.sticky !== undefined) {
-        return deny('sticky-stop');
-      }
-      if (operation.inFlight !== undefined) {
-        return deny('in-flight');
-      }
-      if (operation.attempts.has(logicalAttemptId)) {
-        return deny('duplicate');
-      }
-      const { policy } = operation;
-      if (
-        operation.logical >= policy.maxLogicalAttempts ||
-        operation.physical >= policy.maxPhysicalOrdinals ||
-        operation.quantity >= policy.quantityCeiling
-      ) {
-        return deny('limit');
-      }
-      operation.logical += 1;
-      operation.physical += 1;
-      const lease = `lease-${operation.operationId}-${operation.logical}`;
-      operation.attempts.set(logicalAttemptId, {
-        ref: {
-          taskId: operation.taskId,
-          logicalAttemptId,
-          logicalOrdinal: operation.logical,
-          physicalOrdinal: operation.physical,
-        },
-        lease,
-        reserved: false,
-        authorized: false,
-        settled: false,
-      });
-      operation.inFlight = logicalAttemptId;
-      counters.bound += 1;
-      return {
-        kind: 'bound',
-        policy,
-        logicalOrdinal: operation.logical,
-        physicalOrdinal: operation.physical,
-        quantity: operation.quantity,
-        lease,
-      };
-    },
+    /**
+     * Admission and reservation in one atomic step, as Usage does: fenced to the exact Run, refused once the
+     * operation is closed or stopped, with one attempt in flight and one reservation per attempt id.
+     */
     reserve(b) {
-      const operation = byTask.get(str(b['taskId']) ?? '');
-      const attempt = fenced(operation, b['executor'])
-        ? attemptOf(operation, b['attempt'])
-        : undefined;
+      const operation = operations.get(
+        str(asBody(b['attempt'])['operationId']) ?? '',
+      );
+      const logicalAttemptId = str(asBody(b['attempt'])['logicalAttemptId']);
       if (
-        attempt === undefined ||
-        operation === undefined ||
-        operation.inFlight !== attempt.ref.logicalAttemptId ||
-        attempt.reserved
+        !fenced(operation, b['executor']) ||
+        !logicalAttemptId ||
+        operation.closed ||
+        operation.sticky !== undefined ||
+        operation.inFlight !== undefined ||
+        operation.attempts.has(logicalAttemptId)
       ) {
         counters.reserveDenied += 1;
         return 'denied';
       }
-      attempt.reserved = true;
+      operation.attempts.set(logicalAttemptId, {
+        logicalAttemptId,
+        authorized: false,
+        settled: false,
+      });
+      operation.inFlight = logicalAttemptId;
       counters.reservations += 1;
       return 'reserved';
     },
@@ -631,12 +543,7 @@ export async function startFixtureServer(
         ? attemptOf(operation, b['attempt'])
         : undefined;
       // One-use per AttemptRef: a repeat is `denied`, never `authorized` again.
-      if (
-        attempt === undefined ||
-        !attempt.reserved ||
-        attempt.authorized ||
-        attempt.settled
-      ) {
+      if (attempt === undefined || attempt.authorized || attempt.settled) {
         counters.authorizeDenied += 1;
         return 'denied';
       }
@@ -646,20 +553,14 @@ export async function startFixtureServer(
     settle(b): SettlementResult {
       counters.settles += 1;
       const operation = byTask.get(str(b['taskId']) ?? '');
-      const lease = asBody(b['attempt'])['lease'];
       const attempt = fenced(operation, b['executor'])
         ? attemptOf(operation, b['attempt'])
         : undefined;
       const observation = asBody(
         b['observation'],
       ) as unknown as LaneObservation;
-      // Lease fencing by exact executor AND lease; a stale or foreign lease records nothing.
-      if (
-        operation === undefined ||
-        attempt === undefined ||
-        attempt.lease !== lease ||
-        attempt.settled
-      ) {
+      // Fenced by the exact executor; a foreign or repeated settlement records nothing.
+      if (operation === undefined || attempt === undefined || attempt.settled) {
         counters.settleRefused += 1;
         return { kind: 'ack-unknown' };
       }
@@ -668,7 +569,7 @@ export async function startFixtureServer(
         counters.settlesAfterClose += 1;
       }
       attempt.settled = true;
-      if (operation.inFlight === attempt.ref.logicalAttemptId) {
+      if (operation.inFlight === attempt.logicalAttemptId) {
         operation.inFlight = undefined;
       }
       if (observation.quantity.state === 'known') {
@@ -893,15 +794,12 @@ export async function startFixtureServer(
             taskId: o.taskId,
             executor: { ...o.executor },
             closed: o.closed,
-            logical: o.logical,
-            physical: o.physical,
             quantity: o.quantity,
             inFlight: o.inFlight,
             sticky: o.sticky,
             closeReasons: [...o.closeReasons],
             attempts: [...o.attempts.values()].map((a) => ({
-              logicalAttemptId: a.ref.logicalAttemptId,
-              reserved: a.reserved,
+              logicalAttemptId: a.logicalAttemptId,
               authorized: a.authorized,
               settled: a.settled,
             })),
@@ -931,7 +829,7 @@ export type OpenResult =
  */
 export type UsagePorts = Pick<
   StepOperationPorts<unknown, unknown, unknown, unknown>,
-  'reserveAttempt' | 'authorizeDispatch' | 'bindStep' | 'settleAttempt'
+  'reserveAttempt' | 'authorizeDispatch' | 'settleAttempt'
 > & {
   openTask(): Promise<OpenResult>;
   inspectTask(): Promise<string | undefined>;
@@ -1001,19 +899,7 @@ export function createUsagePorts(
         ['closed', 'conflict', 'unknown'] as const,
         'unknown',
       ),
-    async bindStep(operationId, bindExecutor, logicalAttemptId) {
-      // The lane's own executor argument is what is fenced (it must equal the client's in a correct caller).
-      const result = await call('bind', {
-        operationId,
-        logicalAttemptId,
-        executor: bindExecutor,
-      });
-      const kind = asBody(result)['kind'];
-      return kind === 'bound' || kind === 'denied'
-        ? (result as LaneBinding)
-        : { kind: 'unknown' };
-    },
-    async settleAttempt(attempt: LaneAttempt, observation: LaneObservation) {
+    async settleAttempt(attempt: AttemptRef, observation: LaneObservation) {
       const result = await call('settle', { attempt, observation });
       return asBody(result)['kind'] === undefined
         ? { kind: 'ack-unknown' }

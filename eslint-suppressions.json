@@ -162,7 +162,7 @@
   },
   "packages/ai/models/src/execution/execute-generation.ts": {
     "complexity": {
-      "count": 5
+      "count": 4
     },
     "max-depth": {
       "count": 8
@@ -171,10 +171,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 1
+      "count": 2
     }
   },
   "packages/ai/models/src/execution/live-receipt.ts": {
