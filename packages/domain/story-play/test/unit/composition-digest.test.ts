@@ -8,7 +8,9 @@ import {
   admittedCompositionHolds,
   compositionDigest,
   compositionMatches,
+  WRITER_RUNTIME,
   type Composition,
+  type WriterRuntime,
 } from '../../src/writing/composition-digest.js';
 import { writerToolDefinition } from '../../src/writing/admission-tools.js';
 import {
@@ -151,6 +153,7 @@ test('current and legacy admissions of the actual writer tools hold, for every p
       assert.notEqual(current, legacyDigest(purpose, capture));
       assert.equal(
         compositionMatches({
+          runtime: WRITER_RUNTIME,
           stored: current,
           policy: policy,
           purpose: purpose,
@@ -162,6 +165,7 @@ test('current and legacy admissions of the actual writer tools hold, for every p
       // The frozen baseline fingerprints are exactly today's tools.
       assert.equal(
         compositionMatches({
+          runtime: WRITER_RUNTIME,
           stored: legacyDigest(purpose, capture),
           policy: policy,
           purpose: purpose,
@@ -212,6 +216,7 @@ test('a changed schema, description, version, kind, terminal, skill set or polic
     for (const stored of [current, legacy]) {
       assert.equal(
         compositionMatches({
+          runtime: WRITER_RUNTIME,
           stored: stored,
           policy: policy,
           purpose: 'opening',
@@ -231,6 +236,7 @@ test('a changed schema, description, version, kind, terminal, skill set or polic
   for (const stored of [current, legacy]) {
     assert.equal(
       compositionMatches({
+        runtime: WRITER_RUNTIME,
         stored: stored,
         policy: other,
         purpose: 'opening',
@@ -241,6 +247,7 @@ test('a changed schema, description, version, kind, terminal, skill set or polic
     );
     assert.equal(
       compositionMatches({
+        runtime: WRITER_RUNTIME,
         stored: stored,
         policy: policy,
         purpose: 'opening',
@@ -254,11 +261,78 @@ test('a changed schema, description, version, kind, terminal, skill set or polic
   for (const stored of ['0'.repeat(64), null]) {
     assert.equal(
       compositionMatches({
+        runtime: WRITER_RUNTIME,
         stored: stored,
         policy: policy,
         purpose: 'opening',
         capture: capture,
         tools: actual,
+      }),
+      false,
+    );
+  }
+});
+
+test('a changed execution bound refuses execution without any version label changing', async () => {
+  const capture = captureOf([]);
+  const tools = await writerToolDefinition('opening', false);
+  const stored = [
+    await admissionCompositionDigest(policy, 'opening', capture),
+    legacyDigest('opening', capture),
+  ];
+  /** The actual runtime with one bound changed. */
+  const changedAt = (path: string[], value: unknown): WriterRuntime => {
+    const changed = JSON.parse(JSON.stringify(WRITER_RUNTIME.policy));
+    let at = changed;
+    for (const key of path.slice(0, -1)) {
+      at = at[key];
+    }
+    assert.notEqual(at[path.at(-1)!], value);
+    at[path.at(-1)!] = value;
+    return { ...WRITER_RUNTIME, policy: changed };
+  };
+  const changed: [string, WriterRuntime][] = [
+    ['turn', changedAt(['writer', 'turn', 'maxCallsPerStep'], 5)],
+    ['tool output', changedAt(['writer', 'toolOutputBytes', 'read_file'], 1)],
+    ['at hand', changedAt(['writer', 'maxAtHand'], 21)],
+    ['step output', changedAt(['execution', 'maxStepOutputTokens'], 1)],
+    ['history', changedAt(['execution', 'maxHistoryBytes'], 1)],
+    ['context', changedAt(['context', 'stepBytes'], 1)],
+    ['workspace tools', changedAt(['workspaceTools', 'enabled'], true)],
+  ];
+  for (const [what, runtime] of changed) {
+    for (const digest of stored) {
+      assert.equal(
+        compositionMatches({
+          runtime,
+          stored: digest,
+          policy,
+          purpose: 'opening',
+          capture,
+          tools,
+        }),
+        false,
+        what,
+      );
+    }
+  }
+});
+
+test('another tool implementation with unchanged descriptors is refused, current or legacy', async () => {
+  const capture = captureOf([]);
+  const tools = await writerToolDefinition('opening', false);
+  for (const stored of [
+    await admissionCompositionDigest(policy, 'opening', capture),
+    legacyDigest('opening', capture),
+  ]) {
+    assert.equal(
+      compositionMatches({
+        runtime: { ...WRITER_RUNTIME, implementation: '@mastra/core@1.83.0' },
+        stored,
+        policy,
+        purpose: 'opening',
+        capture,
+        tools,
       }),
       false,
     );

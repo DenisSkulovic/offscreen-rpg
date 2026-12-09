@@ -66,6 +66,13 @@ export function writerToolDefinition(
       resolveDocument: fail,
     }).then(({ tools }) => composeTools(tools).definition);
     admissionDefinitions.set(key, definition);
+    // A failed construction is not cached: the next admission builds again.
+    const built = definition;
+    built.catch(() => {
+      if (admissionDefinitions.get(key) === built) {
+        admissionDefinitions.delete(key);
+      }
+    });
   }
   return definition;
 }

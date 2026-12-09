@@ -1,12 +1,19 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { MASTRA_TOOL_VERSION } from '@offscreen/agents/composition';
-import type { ExecutionDefinition } from '@offscreen/agents/turn';
+import {
+  MASTRA_TOOL_VERSION,
+  WORKSPACE_TOOLS_CONFIG,
+} from '@offscreen/agents/composition';
+import { CONTEXT_CAPS, type ExecutionDefinition } from '@offscreen/agents/turn';
 import type { ConfigurationCapture } from '@offscreen/stories';
-import { canonicalIntentJson, sha256Hex } from '../commands/intent.js';
+import {
+  canonicalIntentJson,
+  sha256Hex,
+  type JsonValue,
+} from '../commands/intent.js';
 import { writerToolDefinition } from './admission-tools.js';
-import type { WriterPurpose } from './policy.js';
+import { WRITER_POLICY, type WriterPurpose } from './policy.js';
 import type { WriterAdmissionPolicy } from './route-policy.js';
+import { WRITER_EXECUTION } from './run.js';
 
 const identifier = z.string().min(1).max(256);
 const bound = z.int().min(1);
@@ -32,13 +39,16 @@ export type Composition = z.infer<typeof compositionSchema>;
  * admissions written before tool descriptors were bound. Skill order is not part of it.
  */
 export function compositionDigest(input: Composition): string {
+  return sha256Hex(canonicalIntentJson(normalized(input)));
+}
+
+/** The validated configuration with its skills in a fixed order. */
+function normalized(input: Composition): Composition {
   const composition = compositionSchema.parse(input);
-  return sha256Hex(
-    canonicalIntentJson({
-      ...composition,
-      skillVersionIds: [...composition.skillVersionIds].sort(),
-    }),
-  );
+  return {
+    ...composition,
+    skillVersionIds: [...composition.skillVersionIds].sort(),
+  };
 }
 
 type Capture = Pick<ConfigurationCapture, 'profile'>;
@@ -64,29 +74,53 @@ function configurationOf(
   };
 }
 
+/**
+ * What the writer actually runs under: the pinned tool implementation, and its turn, tool and
+ * at-hand policy, the Workflow and step bounds, the resolved context ceilings and the workspace
+ * tool configuration.
+ */
+export const WRITER_RUNTIME = Object.freeze({
+  implementation: MASTRA_TOOL_VERSION,
+  policy: Object.freeze({
+    writer: WRITER_POLICY,
+    execution: WRITER_EXECUTION,
+    context: Object.freeze({ ...CONTEXT_CAPS, ...WRITER_POLICY.caps }),
+    workspaceTools: WORKSPACE_TOOLS_CONFIG,
+  }),
+});
+export type WriterRuntime = Readonly<{
+  implementation: string;
+  policy: typeof WRITER_RUNTIME.policy;
+}>;
+
+/** The running identity: the runtime with the tools, terminal and limits. */
+function runningIdentity(tools: ExecutionDefinition, runtime: WriterRuntime) {
+  return {
+    implementation: runtime.implementation,
+    policy: runtime.policy as unknown as JsonValue,
+    tools: tools.tools,
+    terminal: tools.terminal,
+    limits: tools.limits,
+  };
+}
+
 const DOMAIN = 'offscreen.story-play.writer-composition.v2';
 
 /**
- * The composition digest of an admission (DUR section 6): the captured configuration, the
- * actual tool descriptors with the pinned Mastra implementation, the terminal and the
- * ceilings. A changed profile revision, skill set, tool, policy, route or cap changes it.
+ * The composition digest of an admission (DUR section 6): the captured configuration and the
+ * running identity. A changed profile revision, skill set, route, cap, tool, terminal,
+ * execution bound or pinned implementation changes it.
  */
 function currentDigest(
   configuration: Composition,
   tools: ExecutionDefinition,
+  runtime: WriterRuntime,
 ): string {
-  const composition = compositionSchema.parse(configuration);
   return sha256Hex(
     canonicalIntentJson({
       domain: DOMAIN,
-      configuration: {
-        ...composition,
-        skillVersionIds: [...composition.skillVersionIds].sort(),
-      },
-      implementation: MASTRA_TOOL_VERSION,
-      tools: tools.tools,
-      terminal: tools.terminal,
-      limits: tools.limits,
+      configuration: normalized(configuration),
+      ...runningIdentity(tools, runtime),
     }),
   );
 }
@@ -103,46 +137,40 @@ export async function admissionCompositionDigest(
   return currentDigest(
     configurationOf(policy, purpose, capture),
     await writerToolDefinition(purpose, withSkills(capture)),
+    WRITER_RUNTIME,
   );
 }
 
 /**
- * The tool definitions every legacy admission ran, frozen from the reviewed baseline (main
- * `f0735c020` through `c359f5b92`, identical throughout): SHA-256 of the validated
- * definition's JSON. Never computed from the running code.
+ * The running identity every legacy admission was written under, frozen from the reviewed
+ * baseline `c359f5b92` (tools identical from `f0735c020`): SHA-256 of the canonical
+ * `{implementation, policy, tools, terminal, limits}`. Never computed from the running code.
+ *
+ * Legacy admissions predate AGT-A01-01 and their digest binds only the configuration. This
+ * path, with `compositionDigest`, goes once no pre-A01 admission can still bind, retry or
+ * open: every one is closed, sealed or no longer retryable.
  */
-const LEGACY_TOOLS: Readonly<
+const LEGACY_IDENTITY: Readonly<
   Record<WriterPurpose, Readonly<{ none: string; skills: string }>>
 > = Object.freeze({
   initialization: {
-    none: 'e909158b3a6c9cb63e2da0dce620fb8e61e22aea8b5fd6ca8c408e180cf6ecef',
-    skills: '03e4a242372a851821ce92dea93dd3948b617389bc594d5d11f72932c5feec84',
+    none: '0c28025d0803e5c4261701ff0c0838a345f915a68bf6efea0efebbb11dc31536',
+    skills: '4914aa73db58f47a9907376f428bf3dc5a237d500e3ba449b6df319dbeab11f6',
   },
   opening: {
-    none: '1ef4fd6854fdb63b7ab2c642aa26f6b0d2f8a64176cce00d9cc24c07f2898f19',
-    skills: '96a56e2ebe95bf17fb3e17ddcf83cbe56cdbe8ec240ba36bbeed3336c66dc3da',
+    none: 'dc0d81e4d4465e561f371755e81a823279e653dee83c1a60beb2bc1b8dd08047',
+    skills: '8ef8b4627491c5986f80c755342ca2e6d726dc0fbdb3128af17ff360212e4ef6',
   },
   continuation: {
-    none: '1ef4fd6854fdb63b7ab2c642aa26f6b0d2f8a64176cce00d9cc24c07f2898f19',
-    skills: '96a56e2ebe95bf17fb3e17ddcf83cbe56cdbe8ec240ba36bbeed3336c66dc3da',
+    none: 'dc0d81e4d4465e561f371755e81a823279e653dee83c1a60beb2bc1b8dd08047',
+    skills: '8ef8b4627491c5986f80c755342ca2e6d726dc0fbdb3128af17ff360212e4ef6',
   },
 });
 
-const toolsFingerprint = (tools: ExecutionDefinition): string =>
-  createHash('sha256')
-    .update(
-      JSON.stringify({
-        tools: tools.tools,
-        terminal: tools.terminal,
-        limits: tools.limits,
-      }),
-    )
-    .digest('hex');
-
 /**
- * Whether `tools`, the writer's actual tool definition, is the one the admission was granted.
- * A current admission must match its digest exactly. A legacy admission must match its
- * configuration digest exactly and run exactly the frozen baseline tools: this keeps the
+ * Whether `tools` and `runtime`, what the writer actually runs, are what the admission was
+ * granted. A current admission must match its digest exactly. A legacy admission must match its
+ * configuration digest exactly and run exactly the frozen baseline identity: this keeps the
  * legacy contract and checks the running tools, but it is not proof of the original ones.
  */
 export function compositionMatches({
@@ -151,24 +179,27 @@ export function compositionMatches({
   purpose,
   capture,
   tools,
+  runtime,
 }: {
   readonly stored: string | null;
   readonly policy: WriterAdmissionPolicy;
   readonly purpose: WriterPurpose;
   readonly capture: Capture;
   readonly tools: ExecutionDefinition;
+  readonly runtime: WriterRuntime;
 }): boolean {
   if (stored === null) {
     return false;
   }
   const configuration = configurationOf(policy, purpose, capture);
-  if (stored === currentDigest(configuration, tools)) {
+  if (stored === currentDigest(configuration, tools, runtime)) {
     return true;
   }
-  const legacy = LEGACY_TOOLS[purpose][withSkills(capture) ? 'skills' : 'none'];
+  const legacy =
+    LEGACY_IDENTITY[purpose][withSkills(capture) ? 'skills' : 'none'];
   return (
     stored === compositionDigest(configuration) &&
-    toolsFingerprint(tools) === legacy
+    sha256Hex(canonicalIntentJson(runningIdentity(tools, runtime))) === legacy
   );
 }
 
@@ -185,5 +216,6 @@ export async function admittedCompositionHolds(
     purpose,
     capture,
     tools: await writerToolDefinition(purpose, withSkills(capture)),
+    runtime: WRITER_RUNTIME,
   });
 }

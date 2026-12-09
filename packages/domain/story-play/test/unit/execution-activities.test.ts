@@ -641,6 +641,7 @@ function writerRig(world: World = {}) {
       admissionCompositionDigest(ACTIVITY_POLICY, 'initialization', CAPTURE));
   const composed: unknown[] = [];
   const invoked: { signal: AbortSignal; seen: unknown }[] = [];
+  const dispatched: unknown[] = [];
   const closes: unknown[] = [];
   const tracker = new ReadObservationTracker({
     resolve: async () => undefined,
@@ -679,7 +680,12 @@ function writerRig(world: World = {}) {
     },
     authority: { scripted: ACTIVITY_POLICY },
     invokers: {
-      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+      scripted: {
+        invokeNative: async (request: unknown) => {
+          dispatched.push(request);
+          return { kind: 'ok' };
+        },
+      } as never,
     },
     runtime: () => ({
       run: RUN,
@@ -725,7 +731,7 @@ function writerRig(world: World = {}) {
       },
     },
   } as unknown as StoryPlayActivityDeps);
-  return { activities, composed, invoked, closes };
+  return { activities, composed, invoked, dispatched, closes };
 }
 
 const toolInput = (observations: unknown = []) =>
@@ -1828,17 +1834,38 @@ test('a writer runs only the tools its admission was granted, cached or rebuilt'
     assert.equal(rig.invoked.length, 1);
   }
 
-  // Rebuilt with a changed descriptor (current or legacy admission): no tool operation runs.
+  // Rebuilt with a changed descriptor (current or legacy admission): a known refusal with no
+  // effect; no Run binds, no model call is dispatched and no tool operation runs.
   const changed = (d: ExecutionDefinition): ExecutionDefinition => ({
     ...d,
     tools: d.tools.map((t, i) => (i === 0 ? { ...t, bytes: t.bytes + 1 } : t)),
   });
   for (const digest of [undefined, legacyDigest]) {
     const rig = writerRig({ alter: changed, ...(digest && { digest }) });
+    assert.deepEqual(await rig.activities.bind({ attemptId: 'a' }), {
+      kind: 'refused',
+      reason: 'manifest_mismatch',
+    });
+    assert.deepEqual(
+      await rig.activities.generateStep({
+        storyId: 's',
+        attemptId: 'a',
+        request: { stepId: 'step-1' } as never,
+        try: 1,
+      }),
+      { kind: 'refused', code: 'composition-mismatch' },
+    );
     for (const activity of ['invokeTool', 'seal'] as const) {
-      await assert.rejects(rig.activities[activity](toolInput()), denied);
+      assert.deepEqual(await rig.activities[activity](toolInput()), {
+        outcome: {
+          kind: 'denied',
+          code: 'composition-mismatch',
+          effect: 'none',
+        },
+        observations: [],
+      });
     }
-    assert.equal(rig.invoked.length, 0);
+    assert.deepEqual([rig.dispatched.length, rig.invoked.length], [0, 0]);
   }
 
   // A cache hit is checked again: once the admission no longer matches, nothing runs.
@@ -1850,6 +1877,7 @@ test('a writer runs only the tools its admission was granted, cached or rebuilt'
   const cached = writerRig({ digest: async () => stored });
   await cached.activities.invokeTool(toolInput());
   stored = '0'.repeat(64);
-  await assert.rejects(cached.activities.invokeTool(toolInput()), denied);
+  const refusedCall = await cached.activities.invokeTool(toolInput());
+  assert.equal(refusedCall.outcome.kind, 'denied');
   assert.deepEqual([cached.composed.length, cached.invoked.length], [1, 1]);
 });

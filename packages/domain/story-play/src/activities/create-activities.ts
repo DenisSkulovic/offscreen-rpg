@@ -17,7 +17,10 @@ import { admitOpeningInTransaction } from '../commands/continue-opening.js';
 import { requirePolicyForMode } from '../execution/story-authority.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
-import { compositionMatches } from '../writing/composition-digest.js';
+import {
+  compositionMatches,
+  WRITER_RUNTIME,
+} from '../writing/composition-digest.js';
 import { createFence } from '../writing/attempts/fence.js';
 import {
   closeAttempt,
@@ -258,10 +261,10 @@ export function createActivities(
   }
 
   /**
-   * The attempt's writer, cached or rebuilt, only if its actual tool definition is the one its
-   * admission was granted; otherwise nothing runs: no model call and no tool operation.
+   * The attempt's writer, cached or rebuilt, only if what it runs is what its admission was
+   * granted. Otherwise `undefined`: the caller refuses before any model call or tool operation.
    */
-  async function getOrCreateWriter(attemptId: string, attempt: Working) {
+  async function admittedWriter(attemptId: string, attempt: Working) {
     const writer = await composedWriter(attemptId, attempt);
     const capture = await ops.readCapture(
       db,
@@ -275,12 +278,20 @@ export function createActivities(
         purpose: attempt.purpose,
         capture,
         tools: writer.definition,
+        runtime: WRITER_RUNTIME,
       })
     ) {
-      throw new AuthorityDenied();
+      return undefined;
     }
     return writer;
   }
+
+  /** A known refusal before anything ran: the admission no longer holds. */
+  const COMPOSITION_DENIED = {
+    kind: 'denied',
+    code: 'composition-mismatch',
+    effect: 'none',
+  } as const;
 
   /** One tool call, starting from exactly what the Workflow says the writer has read. */
   async function callTool(
@@ -288,7 +299,10 @@ export function createActivities(
     { attemptId, call, observations }: ToolActivityInput,
     signal: AbortSignal,
   ): Promise<ToolActivityResult> {
-    const writer = await getOrCreateWriter(attemptId, attempt);
+    const writer = await admittedWriter(attemptId, attempt);
+    if (writer === undefined) {
+      return { outcome: COMPOSITION_DENIED, observations };
+    }
     writer.tracker.restore(observations);
     const { outcome } = await writer.bindings.invoke(
       call.toolName,
@@ -316,7 +330,10 @@ export function createActivities(
       if (attempt.erasure_pending_at !== null) {
         return { kind: 'refused', reason: 'content-erased' };
       }
-      const writer = await getOrCreateWriter(attemptId, forNewWork(attempt));
+      const writer = await admittedWriter(attemptId, forNewWork(attempt));
+      if (writer === undefined) {
+        return { kind: 'refused', reason: 'manifest_mismatch' };
+      }
       return {
         kind: 'bound',
         storyId: bound.storyId,
@@ -357,7 +374,10 @@ export function createActivities(
         if (!invoker) {
           throw new AuthorityDenied();
         }
-        const writer = await getOrCreateWriter(attemptId, attempt);
+        const writer = await admittedWriter(attemptId, attempt);
+        if (writer === undefined) {
+          return { kind: 'refused', code: COMPOSITION_DENIED.code };
+        }
         return generateStep(
           {
             db,
