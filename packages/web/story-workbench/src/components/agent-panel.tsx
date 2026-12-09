@@ -13,6 +13,7 @@ import type {
 } from '@offscreen/story-play/schemas';
 import type { DevConnection, Preview } from '../live/use-dev-events';
 import { AttemptSelector } from './attempt-selector';
+import { ContextView } from './context-view';
 import { PreviewPane } from './preview-pane';
 import { Timeline } from './timeline';
 
@@ -122,6 +123,7 @@ export function AgentPanel({
               />
             </TabsContent>
             <TabsContent value="execution" className="space-y-4">
+              <ContextView context={workbench.context} />
               <Timeline
                 sections={workbench.sections}
                 steps={steps}

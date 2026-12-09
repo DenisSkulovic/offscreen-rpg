@@ -39,6 +39,21 @@ const manifest = {
     steps: { state: 'available', count: 1 },
     effects: { state: 'unavailable', coverage: 'not recorded' },
   },
+  context: {
+    state: 'available',
+    configurationRevision: 2,
+    baseSequence: 0,
+    chosenOptionOrdinal: 0,
+    profile: {
+      profileId: '00000000-0000-4000-8000-0000000000a1',
+      revisionId: '00000000-0000-4000-8000-0000000000a2',
+      revision: 3,
+      name: 'Plain teller',
+    },
+    skills: [],
+    skillsTruncated: false,
+    references: [],
+  },
 };
 const page = {
   steps: [
@@ -102,6 +117,66 @@ describe('WorkbenchScreen', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Execution' }));
     expect(new Set(methods)).toEqual(new Set(['GET']));
     server.events.removeAllListeners();
+  });
+
+  it('shows the admitted configuration as literal text, with no extra requests', async () => {
+    const methods: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      methods.push(`${request.method} ${new URL(request.url).pathname}`);
+    });
+    const hostile = '<img src=x onerror=alert(1)>';
+    server.use(
+      http.get(`${base}/workbench`, () =>
+        HttpResponse.json({
+          ...manifest,
+          context: {
+            ...manifest.context,
+            profile: { ...manifest.context.profile, name: hostile },
+            skills: [
+              { skillVersionId: id(50), name: 'tone-guide', version: 2 },
+            ],
+            skillsTruncated: true,
+            references: [{ alias: 'world', collectionId: id(51), edition: 0 }],
+          },
+        }),
+      ),
+      events,
+    );
+    open();
+    expect(await screen.findByText(/step-one/)).toBeInTheDocument();
+    expect(screen.getByText('Admitted configuration')).toBeInTheDocument();
+    expect(
+      screen.getByText('Configured, not proof of model input or tool use'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(hostile.replace(/[()]/g, '\\$&'))),
+    ).toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
+    expect(
+      screen.getByText(/Chosen option 0 \(zero-based\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/tone-guide v2/)).toBeInTheDocument();
+    expect(screen.getByText(/world · edition 0/)).toBeInTheDocument();
+    expect(screen.getByText(/Only the first 1 skills/)).toBeInTheDocument();
+    expect(methods.every((m) => m.startsWith('GET '))).toBe(true);
+    expect(methods.some((m) => !/workbench|events/.test(m))).toBe(false);
+    server.events.removeAllListeners();
+  });
+
+  it('names an unavailable configuration instead of showing none', async () => {
+    server.use(
+      http.get(`${base}/workbench`, () =>
+        HttpResponse.json({
+          ...manifest,
+          context: { state: 'unavailable', coverage: 'not applicable' },
+        }),
+      ),
+      events,
+    );
+    open();
+    expect(await screen.findByText(/step-one/)).toBeInTheDocument();
+    expect(screen.getByText('not applicable')).toBeInTheDocument();
+    expect(screen.queryByText(/Reference pins/)).not.toBeInTheDocument();
   });
 
   it('clears the panes when a re-read answers 404', async () => {

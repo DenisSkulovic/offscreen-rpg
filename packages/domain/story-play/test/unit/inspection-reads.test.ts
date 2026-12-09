@@ -62,6 +62,9 @@ const attemptRow = (over: {
   purpose?: string;
   attempt?: string | null;
   status?: string | null;
+  configurationRevision?: number;
+  baseSequence?: number;
+  chosenOptionOrdinal?: number | null;
   publication?: [string, string | null, number];
 }) => {
   const attempt = over.attempt === undefined ? ATTEMPT : over.attempt;
@@ -70,6 +73,9 @@ const attemptRow = (over: {
     over.purpose ?? 'continuation',
     null,
     null,
+    over.configurationRevision ?? 1,
+    over.baseSequence ?? 0,
+    over.chosenOptionOrdinal ?? null,
     attempt,
     attempt && 1,
     attempt && (over.status ?? 'running'),
@@ -207,6 +213,134 @@ test('a retried admission gives its publication to the publishing attempt only',
   }
   assert.equal(result.workbench.phase, 'failed');
   assert.equal(result.workbench.selected?.publicationSequence, null);
+});
+
+const PROFILE = id(20);
+const PROFILE_REVISION = id(21);
+const COLLECTION = id(22);
+const profileRow = (name = 'Plain teller') => [
+  PROFILE,
+  PROFILE_REVISION,
+  4,
+  name,
+];
+const skillRow = (n: number) => [id(100 + n), `skill-${n}`, n];
+const referenceRow = (n: number) => [`ref-${n}`, COLLECTION, n];
+const withContext = (
+  context: unknown[][][],
+  attempt = attemptRow({ configurationRevision: 3, chosenOptionOrdinal: 0 }),
+) =>
+  fakeDb([...authorized, [attempt], [['0', null]], [['0', null]], ...context]);
+const readContext = async (run: ReturnType<typeof fakeDb>) => {
+  const result = await readWorkbench(run.db, cfg, actor, base);
+  assert.equal(result.kind, 'ok');
+  return result.kind === 'ok' ? result.workbench : assert.fail('not ok');
+};
+const CORRUPT = { state: 'unavailable', coverage: 'corrupt' };
+
+test('the context is the admission-pinned configuration, as metadata only', async () => {
+  const run = withContext([
+    [profileRow()],
+    range(2, skillRow),
+    range(2, referenceRow),
+  ]);
+  const workbench = await readContext(run);
+  assert.deepEqual(workbench.context, {
+    state: 'available',
+    configurationRevision: 3,
+    baseSequence: 0,
+    chosenOptionOrdinal: 0,
+    profile: {
+      profileId: PROFILE,
+      revisionId: PROFILE_REVISION,
+      revision: 4,
+      name: 'Plain teller',
+    },
+    skills: [
+      { skillVersionId: id(101), name: 'skill-1', version: 1 },
+      { skillVersionId: id(102), name: 'skill-2', version: 2 },
+    ],
+    skillsTruncated: false,
+    references: [
+      { alias: 'ref-1', collectionId: COLLECTION, edition: 1 },
+      { alias: 'ref-2', collectionId: COLLECTION, edition: 2 },
+    ],
+  });
+  // The admission's own revision is bound, never the story's current one, and no body,
+  // description, direction, digest or skill tree is selected.
+  const [profile, skills, references] = run.selects.slice(-3);
+  assert.ok(profile!.params.includes(3));
+  assert.ok(references!.params.includes(3));
+  assert.ok(skills!.params.includes(101));
+  assert.match(skills!.sql, /order by "skill_version"."id"/);
+  assert.match(
+    references!.sql,
+    /order by "story_configuration_reference"."alias"/,
+  );
+  for (const { sql } of [profile!, skills!, references!]) {
+    assert.doesNotMatch(
+      sql,
+      /"body"|description|direction|digest|"tree"|presentation|created_by|creative|settings/,
+    );
+  }
+  assert.equal(run.audits.length, 1);
+});
+
+test('more than 100 configured skills show the first 100 and say so', async () => {
+  const run = withContext([[profileRow()], range(101, skillRow), []]);
+  const { context } = await readContext(run);
+  assert.equal(context.state === 'available' && context.skills.length, 100);
+  assert.equal(context.state === 'available' && context.skillsTruncated, true);
+  assert.equal(
+    context.state === 'available' && context.skills.at(-1)?.name,
+    'skill-100',
+  );
+});
+
+test('missing, oversized or malformed context is corrupt, not partial', async () => {
+  const cases: unknown[][][][] = [
+    [[]],
+    [[profileRow()], [], range(5, referenceRow)],
+    [[profileRow('')], [], []],
+    [[profileRow('x'.repeat(121))], [], []],
+    [[profileRow()], [['not-a-uuid', 'skill', 1]], []],
+  ];
+  for (const context of cases) {
+    assert.deepEqual(
+      (await readContext(withContext(context))).context,
+      CORRUPT,
+    );
+  }
+  // A name of exactly 120 code points is valid even when it takes 240 UTF-16 units.
+  const wide = await readContext(
+    withContext([[profileRow('\u{1F600}'.repeat(120))], [], []]),
+  );
+  assert.equal(wide.context.state, 'available');
+});
+
+test('authored and absent selections read no context and the token follows it', async () => {
+  const authored = fakeDb([
+    ...authorized,
+    [attemptRow({ purpose: 'prepared-opening', attempt: null })],
+  ]);
+  assert.deepEqual((await readContext(authored)).context, {
+    state: 'unavailable',
+    coverage: 'not applicable',
+  });
+  const none = fakeDb([...authorized, []]);
+  assert.deepEqual((await readContext(none)).context, {
+    state: 'unavailable',
+    coverage: 'not recorded',
+  });
+  const good = await readContext(withContext([[profileRow()], [], []]));
+  const bad = await readContext(withContext([[]]));
+  const later = await readContext(
+    withContext(
+      [[profileRow()], [], []],
+      attemptRow({ configurationRevision: 4 }),
+    ),
+  );
+  assert.equal(new Set([good.revision, bad.revision, later.revision]).size, 3);
 });
 
 const events = (db: Db, after?: string) =>

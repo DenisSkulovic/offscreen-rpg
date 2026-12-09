@@ -41,6 +41,21 @@ const manifest = (storyId: string, attemptId: string) => ({
     steps: { state: 'available', count: 1 },
     effects: { state: 'unavailable', coverage: 'not recorded' },
   },
+  context: {
+    state: 'available',
+    configurationRevision: 2,
+    baseSequence: 0,
+    chosenOptionOrdinal: 0,
+    profile: {
+      profileId: '00000000-0000-4000-8000-0000000000a1',
+      revisionId: '00000000-0000-4000-8000-0000000000a2',
+      revision: 3,
+      name: 'Plain teller',
+    },
+    skills: [],
+    skillsTruncated: false,
+    references: [],
+  },
 });
 
 const page = (stepId: string) => ({

@@ -90,6 +90,59 @@ const sectionSchema = z.discriminatedUnion('state', [
 ]);
 export type WorkbenchSection = z.infer<typeof sectionSchema>;
 
+const PG_INT_MAX = 2147483647;
+export const WORKBENCH_SKILLS_MAX = 100;
+export const WORKBENCH_REFERENCES_MAX = 4;
+const positiveInt = z.int().min(1).max(PG_INT_MAX);
+const nonNegativeInt = z.int().min(0).max(PG_INT_MAX);
+
+/**
+ * What the admission was configured with. This is configuration, not proof of the model's
+ * actual input or of any tool use.
+ */
+export const workbenchContextSchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('available'),
+    configurationRevision: positiveInt,
+    baseSequence: nonNegativeInt,
+    /** Zero-based; null when the admission did not choose an option. */
+    chosenOptionOrdinal: nonNegativeInt.nullable(),
+    profile: z.strictObject({
+      profileId: z.uuid(),
+      revisionId: z.uuid(),
+      revision: positiveInt,
+      // PostgreSQL counts code points, not UTF-16 units.
+      name: z
+        .string()
+        .refine((n) => [...n].length >= 1 && [...n].length <= 120),
+    }),
+    skills: z
+      .array(
+        z.strictObject({
+          skillVersionId: z.uuid(),
+          name: z.string().min(1).max(64),
+          version: positiveInt,
+        }),
+      )
+      .max(WORKBENCH_SKILLS_MAX),
+    skillsTruncated: z.boolean(),
+    references: z
+      .array(
+        z.strictObject({
+          alias: z.string().regex(/^[a-z0-9-]{1,48}$/),
+          collectionId: z.uuid(),
+          edition: nonNegativeInt,
+        }),
+      )
+      .max(WORKBENCH_REFERENCES_MAX),
+  }),
+  z.strictObject({
+    state: z.literal('unavailable'),
+    coverage: inspectionCoverageSchema,
+  }),
+]);
+export type WorkbenchContext = z.infer<typeof workbenchContextSchema>;
+
 export const workbenchSchema = z.strictObject({
   storyId: z.uuid(),
   phase: playerPhaseSchema,
@@ -109,6 +162,8 @@ export const workbenchSchema = z.strictObject({
   /** Older entries exist beyond `attempts`. */
   attemptsTruncated: z.boolean(),
   sections: z.strictObject({ steps: sectionSchema, effects: sectionSchema }),
+  /** The selected admission's pinned configuration. */
+  context: workbenchContextSchema,
 });
 export type Workbench = z.infer<typeof workbenchSchema>;
 

@@ -359,6 +359,50 @@ test('each metadata read writes one audit row and selects no body column', async
   );
 });
 
+test('the manifest pins the admission configuration, not a later one, and leaks no content', async () => {
+  const target = await story();
+  const DIRECTION = 'direction-must-not-leave';
+  await withMigrator(fx, (c) =>
+    c.query(
+      `insert into story_configuration
+         (story_id, revision, profile_id, profile_revision_id, direction,
+          creative_settings, settings_schema_version)
+       select story_id, 2, profile_id, profile_revision_id, $2,
+              creative_settings, settings_schema_version
+         from story_configuration where story_id = $1 and revision = 1`,
+      [target.storyId, `"${DIRECTION}"`],
+    ),
+  );
+  const manifest = await read(devA, target.storyId);
+  assert.equal(manifest.kind, 'ok');
+  if (manifest.kind !== 'ok') {
+    return;
+  }
+  const { context } = manifest.workbench;
+  assert.equal(context.state, 'available');
+  if (context.state === 'available') {
+    // The admission was made on revision 1; revision 2 exists but is not shown.
+    assert.equal(context.configurationRevision, 1);
+    assert.equal(context.profile.name, 'Dry wit');
+    assert.deepEqual(context.skills, []);
+    assert.equal(context.skillsTruncated, false);
+    assert.deepEqual(context.references, []);
+  }
+  const seen = JSON.stringify([
+    manifest,
+    await observer.query('select * from story_diagnostic_access'),
+  ]);
+  for (const hidden of [DIRECTION, SECRET, 'Narrate plainly.']) {
+    assert.ok(!seen.includes(hidden), hidden);
+  }
+  assert.deepEqual(
+    (await audits(target.storyId)).map((row) => [row.action, row.outcome]),
+    [['workbench-manifest', 'ok']],
+  );
+  // A foreign or undesignated developer still gets no context.
+  assert.deepEqual(await read(devB, target.storyId), { kind: 'not-found' });
+});
+
 /** Runs `body` while the runtime role cannot insert audit rows. */
 async function withoutAuditInsert(body: () => Promise<void>) {
   await observer.query(

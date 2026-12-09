@@ -100,6 +100,7 @@ export {
   inspectionStepStatusSchema,
   WORKBENCH_ATTEMPTS_MAX,
   workbenchAttemptSchema,
+  workbenchContextSchema,
   workbenchQuerySchema,
   workbenchSchema,
 } from './inspection.js';
@@ -111,6 +112,7 @@ export type {
   InspectionStep,
   Workbench,
   WorkbenchAttempt,
+  WorkbenchContext,
   WorkbenchQuery,
   WorkbenchSection,
 } from './inspection.js';
