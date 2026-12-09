@@ -229,6 +229,8 @@ All operations use inclusive monotonic deadlines, check before and after every c
 
 Accepted native baseline limits: ensure worker1500s, external provisioning1800s, public preflight240s, Helm210s inclusive (wait180s), namespace/Secret30s, reserve120s; read-only worker345s (identity210, inventory120 incl final check, closure15), supervisor360s. Do not implement contradictory budgets or silently treat a numerical amendment as approved.
 
+**Unresolved gap (recorded 2026-12-09, no ruling yet):** the source disagrees with this section. `infra/platform/observability/identity.mjs` sets the read-only observation worker/supervisor to 1,000,000/1,060,000 ms and the ensure worker/supervisor to 5,880,000/6,000,000 ms, against 345/360 s and 1500 s above. Inventory and readiness run commands through `infra/platform/common/commands.mjs::runPlatformCommand`, whose `spawnSync` timeout uses the default SIGTERM rather than the scoped SIGKILL required above. Until the planner rules whether the source or this contract is correct, neither may be cited as the other's proof.
+
 ## Certification continuity
 
 There is no live proof harness for this stack in the repository. The original [A1–A12/V01–V12 matrix](https://github.com/DenisSkulovic/offscreen-rpg/blob/5b8cb88596efae72c43ced9e51a59b76f2d08214/work/designs/archive/observability-developer/ACCEPTANCE.md) preserves every predicate and historical result. Fresh installation, strict query/privacy, persistence/outage and resource proof remain at their recorded evidence tiers; do not infer them from Grafana access. No proof waiver, exposure or operational authorization for a future evolution.
