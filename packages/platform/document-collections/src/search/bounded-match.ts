@@ -130,7 +130,7 @@ export async function boundedMatch(
     }
     stopped = reason;
     settleWith(new BoundedMatchStopped(reason));
-    void close();
+    close().catch(() => undefined);
   };
   const close = (): Promise<void> => {
     closed ??= worker
@@ -172,7 +172,7 @@ export async function boundedMatch(
     }
     failure = error instanceof Error ? error : new Error(String(error));
     settleWith(failure);
-    void close();
+    close().catch(() => undefined);
   });
   worker.on('exit', () => {
     if (stopped === undefined && failure === undefined) {

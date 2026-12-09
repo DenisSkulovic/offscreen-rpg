@@ -1,6 +1,6 @@
 # OBS-06 | Joint provider-free local UI acceptance
 
-**Standing:** source prerequisites joined on main `abdf4866131bdd40c413783042dbf73d96866867`. Qualification plan candidate revised after provisional H01/H02 concerns on `fae502b5`; **not commissioned**. Initial independent review was incomplete, not a final verdict: its outstanding G0-G7 inspection and review of these corrections are still required. Test the exact coherent checkpoint or a refreshed equivalent integrated revision. A plan, not a result: every row below is NOT RUN. [Parent](../README.md), [tasks](TASKS.md), [design §8.6](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#86-release-and-proof). No provider call, paid or protected content, new feature or broad experiment. Boundary B stays blocked.
+**Standing:** source prerequisites joined on main `abdf4866131bdd40c413783042dbf73d96866867`. Qualification plan independently reviewed at `400ccefe8ff0d69314adf2682ccc45d2c7ad2a4a`: **PLANNER-BLOCKED, not commissioned**. [Readiness review](READINESS.md): H02 corrected at plan level; H01/H03/H04/H05 require planner correction before focused confirmation. Test the exact coherent checkpoint or a refreshed equivalent integrated revision. A plan, not a result: every row below is NOT RUN. [Parent](../README.md), [tasks](TASKS.md), [design §8.6](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#86-release-and-proof). No provider call, paid or protected content, new feature or broad experiment. Boundary B stays blocked.
 
 ## Outcome
 

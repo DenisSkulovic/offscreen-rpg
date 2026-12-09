@@ -16,7 +16,7 @@ Follow [planner source investigation](planner-investigation-standard.md#before-a
 
 Before creating Changes or T-IDs, ask whether the source delta can be smaller and more conventional while preserving the accepted outcome: native SDK calls, ordinary package edits, deletion, existing test fixtures and standard tooling. Prefer direct commissioned work for a settled small edit. Do not split routine framework setup, adjacent simple code and its normal checks into multiple Changes merely to demonstrate parallelism or generate receipts. Conversely, never split an atomic data, security or financial boundary. A large packet graph for little actual functionality is a reason to challenge the mechanism and proof plan, not to manufacture more cards. Do not silently change a ratified guarantee to shrink a packet.
 
-Before the tasks, record in CHANGE.md what happens to replaced code and the [expected footprint](../rules/review-policy.md#what-every-review-checks-owner-direction-2026-12-08), and assign the deletions to tasks.
+Before the tasks, record in CHANGE.md the measured current totals, expected final totals and additions/removals/net per affected file and subsystem, current and expected size-budget exceedances, structural complexity before/after, and what happens to replaced code under [growth control](../rules/code-quality.md#structural-growth-review-make-code-debt-observable). Assign the coherent in-place replacements and deletions to tasks, not merely new additions. Justify necessary new machinery against the smaller direct alternative before dispatch; do not delegate that decision to the worker.
 
 ## 3. Design the execution DAG before writing T-IDs
 

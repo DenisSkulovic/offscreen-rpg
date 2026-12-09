@@ -94,11 +94,13 @@ test('abort terminates the worker and later bodies are refused with the same rea
   }
 });
 
-test('a third operation waits for a permit and the wait counts against its deadline', async () => {
+test('deadline wait and abort release a permit without over-release on repeated close', async () => {
+  const aController = new AbortController();
   const a = await boundedMatch({
     source: 'x',
     flags: 'g',
     deadlineAt: soon(5000),
+    signal: aController.signal,
   });
   const b = await boundedMatch({
     source: 'x',
@@ -117,9 +119,18 @@ test('a third operation waits for a permit and the wait counts against its deadl
       flags: 'g',
       deadlineAt: soon(5000),
     });
-    await a.close();
+    aController.abort();
     const c = await waiting;
-    await c.close();
+    try {
+      await a.close();
+      await a.close();
+      await assert.rejects(
+        boundedMatch({ source: 'x', flags: 'g', deadlineAt: soon(100) }),
+        { reason: 'deadline' },
+      );
+    } finally {
+      await c.close();
+    }
   } finally {
     await a.close();
     await b.close();
