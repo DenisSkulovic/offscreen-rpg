@@ -8,6 +8,7 @@ import {
 import type { Request } from 'express';
 import { resolveSession, type Auth } from '@offscreen/authn';
 import type { CurrentUser } from '@offscreen/authn/schemas';
+import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { AuthOperations } from './auth-operations.js';
 
 export const AUTH = Symbol('AUTH');
@@ -64,7 +65,9 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
-    const resolution = await lookupSession(this.auth, this.operations, request);
+    const resolution = await traceOperation('auth.verify_session', () =>
+      lookupSession(this.auth, this.operations, request),
+    );
     if (resolution.status === 'unavailable') {
       throw new ServiceUnavailableException('Identity service unavailable');
     }

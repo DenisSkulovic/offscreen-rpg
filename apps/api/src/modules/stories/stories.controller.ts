@@ -4,6 +4,7 @@ import {
   listStoriesQuerySchema,
   type ListStoriesQuery,
 } from '@offscreen/stories/schemas';
+import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
@@ -25,9 +26,11 @@ export class StoriesController {
 
   @Get('home')
   home(@Req() request: AuthenticatedRequest) {
-    return this.operations.readHome(this.database.db, {
-      userId: request.user.id,
-    });
+    return traceOperation('story.read_home', () =>
+      this.operations.readHome(this.database.db, {
+        userId: request.user.id,
+      }),
+    );
   }
 
   @Get()
@@ -36,10 +39,12 @@ export class StoriesController {
     @Query({ schema: listStoriesQuerySchema, pipes: [VALIDATE] })
     query: ListStoriesQuery,
   ) {
-    const result = await this.operations.listStories(
-      this.database.db,
-      { userId: request.user.id },
-      query,
+    const result = await traceOperation('story.list', () =>
+      this.operations.listStories(
+        this.database.db,
+        { userId: request.user.id },
+        query,
+      ),
     );
     if (result.kind !== 'ok') {
       throw new RefusalError('invalid_request');
