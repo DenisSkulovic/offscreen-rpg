@@ -233,8 +233,21 @@ All checks ran on 2026-12-09, provider-free. Evidence is kept in `offscreen-rpg-
 | Fast enough for the build loop | **PASS:** about 5 s in total on main. |
 | Semantic complexity is detected mechanically | **No.** Tier 3 is review only. |
 | The candidate routes correctly | **PASS, static check:** route diff and link check. |
-| Real clients load it | **NOT RUN.** Required at activation: a fresh Claude Code, Cursor and Codex session, plus one delegated Claude worker, is each asked to name the file it must load to write a migration and the command that must pass before handoff. |
-| The evolved harness yields simpler code | **Unproven.** See the evaluation below. |
+| Real clients load it | **Claude Code: PASS** (combined tree, `claude -p`, no tools): the new `AGENTS.md` loads through `CLAUDE.md`, no old "Compatibility route" or "nine-Design" text is present, and the join sentence is the corrected one. **Delegated Claude implementer: PASS:** it has its agent definition, the root `AGENTS.md` and the `check:structure` instruction. **Cursor: NOT RUN:** the local `cursor-agent` is not logged in. **Codex: NOT RUN:** not installed. |
+| An agent consolidates instead of working around | **PARTIAL, then PASS** (one Sonnet run each; one sample is not a rate). Fixture: a refund bug inside an unnecessary float adapter beside the single formatter. Run 1 routed refunds to the formatter but left the now-unused adapter "since you only asked for the fix". `AGENTS.md` now says code your change leaves unused goes in the same Change. Run 2, with the same prompt, deleted the adapter and added a regression test: +7 / −27 lines, tests 3/3. Whether the harness yields simpler code on real tasks is **unproven** (see below). |
+
+**Built gate: requirements and what each part costs** (revision `87e54a31e`, 249 formatted lines; qualification receipt `d02-01-qualification-87e54a31e-RECEIPT.md`, 30 cases):
+
+| Requirement | Part (lines) | Native tool used; what is bespoke | Evidence |
+| --- | --- | --- | --- |
+| Controls cannot change without authority bound to a reviewed revision, refused before any write | Controls (59) | `git diff`, `merge-base --is-ancestor`; lockfile tool-resolution extract, suppression-growth comparison | cases 6–12, 21–29 |
+| No new structural violation; no more per file and rule | Lint (35) | ESLint bulk suppressions; bespoke: dropping entries for deleted files, which ESLint does not prune | cases 1, 2, 4, 5, 14, 15, 17, 18 |
+| No unused production exports in clean packages | Knip enforced (12) | Knip | case 13 |
+| Unused code visible in touched non-enforced packages | Knip report (37) | Knip JSON; bespoke: filter to touched files | case 30 |
+| Count-preserving growth is visible | Magnitude (25) | ESLint API on base and current text; bespoke: message matching | case 3 |
+| Usage, constants, helpers, target resolution, result | 81 | — | cases 19, 20, 27, 28 |
+
+Removed while correcting: the `package.json` devDependency comparison (a frozen install already refuses a specifier the lockfile does not match: case 9b) and a diff-hunk parser for Knip added lines. Not covered: a hand-edited version of a package under a tool in the lockfile.
 
 **Bounded comparative evaluation.** It is deferred until after confirmation. The owner and reviewer first pick two genuinely representative tasks, excluding Models retirement work, and set a spending cap. Each task is built twice from the same base and acceptance text with the same model, and reviewed blind. Compare the **retained system**, not the diff:
 

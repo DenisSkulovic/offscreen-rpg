@@ -24,7 +24,7 @@ A coherent replacement is better than a smaller additive patch when it leaves a 
 1. **Understand the whole mechanism before you change it.** That means its purpose, callers, state, guarantees and tests, not just the lines a task names.
 2. **Design its final form, then change it in place.**
    - Say what changes, what disappears and what stays, and why.
-   - Within the authorized outcome, remove superseded code, duplicated state, unnecessary interfaces and obsolete tests.
+   - Within the authorized outcome, remove superseded code, duplicated state, unnecessary interfaces and obsolete tests. That includes code your own change leaves unused: a narrowly worded request, such as "fix this bug", is not a reason to leave dead machinery behind. Check its consumers first, delete it in the same Change and report the removal.
    - Temporary coexistence of old and new code needs a concrete obligation, such as a live consumer, a data migration or recovery. Name the obligation, its owner and when the old path goes.
 3. **Pick the most direct fix.** There are three kinds of approach: fix at the point of failure, work around it elsewhere, or add a new abstraction or pipeline. Use the first unless you can say in one sentence why it cannot work.
 4. **Every abstraction must earn its place.** It must do at least one of these:
