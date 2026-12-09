@@ -79,7 +79,27 @@ Wire the existing native `pnpm lint:typed` command into GitHub Actions job `code
 
 ## Remote CI qualification
 
-Filled after push from the dedicated worktree (see **Publication** section below).
+| Item                                     | Value                                                                                                                      |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Published candidate SHA                  | `31d06587c3e79ae43e6e7911c78d3de94b8fd450`                                                                                 |
+| `origin/change/DEV-07E-05-ci-typed-lint` | matches candidate SHA                                                                                                      |
+| Workflow                                 | [Code checks run 48329899856](https://github.com/DenisSkulovic/offscreen-rpg/actions/runs/48329899856) (push of candidate) |
+
+**Job `code` — new steps (run 48329899856, inspected while job continued):**
+
+| Step                           | Outcome                                                |
+| ------------------------------ | ------------------------------------------------------ |
+| Build typed lint prerequisites | **success** (ran despite **Check formatting** failure) |
+| Lint web                       | **success**                                            |
+| Lint typed production          | **success**                                            |
+
+**Unrelated / existing failures (not DEV-07E-05 scope):**
+
+- **Check formatting** failed on the candidate (Prettier on committed evidence JSON; follow-up commit formats evidence). `main` Code checks also reports failure at `344092b70` before this Change; not treated as a regression introduced by the workflow wiring alone.
+- **database** job: `pnpm test:db` **failure** on the same workflow run.
+- Full workflow **conclusion** was still **in progress** when the `code` job had already executed the new lint steps; do not label the whole workflow PASS.
+
+Prettier follow-up commit pending push (evidence JSON + `validate-code-yml.mjs`).
 
 ## Acceptance
 

@@ -94,14 +94,8 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/domain/admin/.turbo/turbo-build.log",
       "directory": "packages/domain/admin",
       "dependencies": [
@@ -110,21 +104,12 @@
         "@offscreen/db#build",
         "@offscreen/usage#build"
       ],
-      "dependents": [
-        "@offscreen/api#build"
-      ],
+      "dependents": ["@offscreen/api#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -191,35 +176,17 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/ai/agents/.turbo/turbo-build.log",
       "directory": "packages/ai/agents",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
-      "dependents": [
-        "@offscreen/models#build",
-        "@offscreen/story-play#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
+      "dependents": ["@offscreen/models#build", "@offscreen/story-play#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -354,14 +321,8 @@
       },
       "command": "tsc -p tsconfig.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "apps/api/.turbo/turbo-build.log",
       "directory": "apps/api",
       "dependencies": [
@@ -383,16 +344,9 @@
       "dependents": [],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -448,35 +402,17 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/platform/authn/.turbo/turbo-build.log",
       "directory": "packages/platform/authn",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
-      "dependents": [
-        "@offscreen/admin#build",
-        "@offscreen/api#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
+      "dependents": ["@offscreen/admin#build", "@offscreen/api#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -533,35 +469,17 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/foundation/cache/.turbo/turbo-build.log",
       "directory": "packages/foundation/cache",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
-      "dependents": [
-        "@offscreen/api#build",
-        "@offscreen/worker#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
+      "dependents": ["@offscreen/api#build", "@offscreen/worker#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -604,14 +522,8 @@
       },
       "command": "<NONEXISTENT>",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/foundation/config/.turbo/turbo-build.log",
       "directory": "packages/foundation/config",
       "dependencies": [],
@@ -638,16 +550,9 @@
       ],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -720,35 +625,17 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/domain/content-packages/.turbo/turbo-build.log",
       "directory": "packages/domain/content-packages",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
-      "dependents": [
-        "@offscreen/api#build",
-        "@offscreen/story-play#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
+      "dependents": ["@offscreen/api#build", "@offscreen/story-play#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -846,19 +733,11 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/foundation/db/.turbo/turbo-build.log",
       "directory": "packages/foundation/db",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
       "dependents": [
         "@offscreen/admin#build",
         "@offscreen/api#build",
@@ -871,16 +750,9 @@
       ],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -982,14 +854,8 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/platform/document-collections/.turbo/turbo-build.log",
       "directory": "packages/platform/document-collections",
       "dependencies": [
@@ -1004,16 +870,9 @@
       ],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -1068,34 +927,17 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/commerce/entitlements/.turbo/turbo-build.log",
       "directory": "packages/commerce/entitlements",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
-      "dependents": [
-        "@offscreen/story-play#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
+      "dependents": ["@offscreen/story-play#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -1183,36 +1025,17 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/ai/models/.turbo/turbo-build.log",
       "directory": "packages/ai/models",
-      "dependencies": [
-        "@offscreen/agents#build",
-        "@offscreen/config#build"
-      ],
-      "dependents": [
-        "@offscreen/story-play#build",
-        "@offscreen/worker#build"
-      ],
+      "dependencies": ["@offscreen/agents#build", "@offscreen/config#build"],
+      "dependents": ["@offscreen/story-play#build", "@offscreen/worker#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -1265,19 +1088,11 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/foundation/object-storage/.turbo/turbo-build.log",
       "directory": "packages/foundation/object-storage",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
       "dependents": [
         "@offscreen/api#build",
         "@offscreen/temporal-payloads#build",
@@ -1285,16 +1100,9 @@
       ],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -1354,35 +1162,17 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/foundation/observability/.turbo/turbo-build.log",
       "directory": "packages/foundation/observability",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
-      "dependents": [
-        "@offscreen/api#build",
-        "@offscreen/worker#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
+      "dependents": ["@offscreen/api#build", "@offscreen/worker#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -1456,14 +1246,8 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/domain/stories/.turbo/turbo-build.log",
       "directory": "packages/domain/stories",
       "dependencies": [
@@ -1472,22 +1256,12 @@
         "@offscreen/document-collections#build",
         "@offscreen/storyteller#build"
       ],
-      "dependents": [
-        "@offscreen/api#build",
-        "@offscreen/story-play#build"
-      ],
+      "dependents": ["@offscreen/api#build", "@offscreen/story-play#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -1768,14 +1542,8 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/domain/story-play/.turbo/turbo-build.log",
       "directory": "packages/domain/story-play",
       "dependencies": [
@@ -1791,22 +1559,12 @@
         "@offscreen/text-versioning#build",
         "@offscreen/usage#build"
       ],
-      "dependents": [
-        "@offscreen/api#build",
-        "@offscreen/worker#build"
-      ],
+      "dependents": ["@offscreen/api#build", "@offscreen/worker#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -1886,20 +1644,11 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/domain/storyteller/.turbo/turbo-build.log",
       "directory": "packages/domain/storyteller",
-      "dependencies": [
-        "@offscreen/config#build",
-        "@offscreen/db#build"
-      ],
+      "dependencies": ["@offscreen/config#build", "@offscreen/db#build"],
       "dependents": [
         "@offscreen/api#build",
         "@offscreen/stories#build",
@@ -1907,16 +1656,9 @@
       ],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -1974,36 +1716,20 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/foundation/temporal-payloads/.turbo/turbo-build.log",
       "directory": "packages/foundation/temporal-payloads",
       "dependencies": [
         "@offscreen/config#build",
         "@offscreen/object-storage#build"
       ],
-      "dependents": [
-        "@offscreen/api#build",
-        "@offscreen/worker#build"
-      ],
+      "dependents": ["@offscreen/api#build", "@offscreen/worker#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -2051,19 +1777,11 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/foundation/text-versioning/.turbo/turbo-build.log",
       "directory": "packages/foundation/text-versioning",
-      "dependencies": [
-        "@offscreen/config#build"
-      ],
+      "dependencies": ["@offscreen/config#build"],
       "dependents": [
         "@offscreen/api#build",
         "@offscreen/document-collections#build",
@@ -2071,16 +1789,9 @@
       ],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -2171,36 +1882,17 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "packages/commerce/usage/.turbo/turbo-build.log",
       "directory": "packages/commerce/usage",
-      "dependencies": [
-        "@offscreen/config#build",
-        "@offscreen/db#build"
-      ],
-      "dependents": [
-        "@offscreen/admin#build",
-        "@offscreen/story-play#build"
-      ],
+      "dependencies": ["@offscreen/config#build", "@offscreen/db#build"],
+      "dependents": ["@offscreen/admin#build", "@offscreen/story-play#build"],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -2255,14 +1947,8 @@
       },
       "command": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
       "cliArguments": [],
-      "outputs": [
-        ".next/**",
-        "dist/**"
-      ],
-      "excludedOutputs": [
-        ".next/cache/**",
-        ".next/dev/**"
-      ],
+      "outputs": [".next/**", "dist/**"],
+      "excludedOutputs": [".next/cache/**", ".next/dev/**"],
       "logFile": "apps/worker/.turbo/turbo-build.log",
       "directory": "apps/worker",
       "dependencies": [
@@ -2278,16 +1964,9 @@
       "dependents": [],
       "with": [],
       "resolvedTaskDefinition": {
-        "outputs": [
-          "!.next/cache/**",
-          "!.next/dev/**",
-          ".next/**",
-          "dist/**"
-        ],
+        "outputs": ["!.next/cache/**", "!.next/dev/**", ".next/**", "dist/**"],
         "cache": true,
-        "dependsOn": [
-          "^build"
-        ],
+        "dependsOn": ["^build"],
         "inputs": [],
         "outputLogs": "full",
         "persistent": false,
@@ -2317,4 +1996,3 @@
     "branch": "change/DEV-07E-05-ci-typed-lint"
   }
 }
-

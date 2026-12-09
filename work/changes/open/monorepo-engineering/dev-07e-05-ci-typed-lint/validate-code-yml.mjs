@@ -18,10 +18,13 @@ if (tc !== typed + 1) throw new Error('typecheck not immediately after typed');
 
 const bStep = steps.find((s) => s.name === 'Build typed lint prerequisites');
 const tStep = steps.find((s) => s.name === 'Lint typed production');
-const wStep = steps.find((s) => s.name === 'Lint web (React/Next/TanStack + import boundaries)');
+const wStep = steps.find(
+  (s) => s.name === 'Lint web (React/Next/TanStack + import boundaries)',
+);
 
 const depsIf = "${{ !cancelled() && steps.dependencies.outcome == 'success' }}";
-const typedIf = "${{ !cancelled() && steps.typed_lint_build.outcome == 'success' }}";
+const typedIf =
+  "${{ !cancelled() && steps.typed_lint_build.outcome == 'success' }}";
 const buildRun =
   'pnpm turbo run build --filter=@offscreen/api... --filter=@offscreen/worker... --filter=@offscreen/models... --filter=@offscreen/usage... --filter=@offscreen/story-play...';
 
@@ -33,4 +36,6 @@ if (bStep.run !== buildRun) throw new Error(`build run mismatch: ${bStep.run}`);
 if (tStep.run !== 'pnpm lint:typed') throw new Error('typed run mismatch');
 if (wStep.run !== 'pnpm lint:web') throw new Error('web run mismatch');
 
-console.log('YAML parse OK; step order, conditions and commands match assignment.');
+console.log(
+  'YAML parse OK; step order, conditions and commands match assignment.',
+);
