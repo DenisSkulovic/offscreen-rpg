@@ -232,11 +232,11 @@ pnpm dev:service phoenix restart
 
 | Command | Intended behavior |
 | --- | --- |
-| `up` | Validates private configuration and ownership, starts the Phoenix and HAProxy members, waits for `GET /arize_phoenix_version` on the loopback port to return `22.1.0`. |
+| `up` | Validates private configuration and ownership, starts the Phoenix and HAProxy members, waits up to 60s for `GET /arize_phoenix_version` on the loopback port to return exactly `22.1.0` (readiness only, not continuous authentication proof), then requires both members running. |
 | `ps` | State of both members; the relay line includes `port=` when running. Read-only. |
 | `logs` | Last 200 lines of both members. Read-only. |
-| `stop` | Warns that stored traces and native API keys are lost, stops both members, verifies they stopped. With no group it succeeds and does nothing. |
-| `restart` | Same data-loss warning as `stop`, restarts both members, waits for version `22.1.0`, verifies both are running. |
+| `stop` | Warns that stored traces and native API keys are lost, stops both members, verifies both are exited or created. With no group it succeeds and does nothing. |
+| `restart` | Same data-loss warning as `stop`, restarts both members, same bounded version wait as `up`, verifies both are running. |
 
 Open `http://127.0.0.1:<phoenix-port>`. Initial admin password is `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` in `.env.phoenix`; treat it like any other generated local secret (local editor only, never paste into chat or logs).
 
@@ -248,7 +248,11 @@ Native policy is `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS=7` with a **weekly** swe
 
 ### Refusals
 
-All commands refuse before mutating anything when ownership cannot be proven (wrong context, foreign or partial pair, unexpected image, port, mount, network or hardening). There is no automatic cleanup, volume adoption or `down`. Preserve your own containers and networks; recovery is deliberate owner maintenance.
+All commands refuse before mutating anything when ownership cannot be proven (wrong context, foreign or partial pair, extra network holder, unexpected image, port, mount, memory or tmpfs limit, network ID or hardening). Phoenix Compose and Docker inspection paths are time-bounded so a hung daemon cannot block the launcher indefinitely. There is no automatic cleanup, volume adoption or `down`. Preserve your own containers and networks; recovery is deliberate owner maintenance.
+
+Run lifecycle commands from one terminal at a time: nothing locks the pair between its inspection and the action.
+
+Not yet shown on real containers: egress and relay refusal on the current source, the memory and storage limits under load, login, API key and ingest, retention expiry, a full store and the browser. Do not send ordinary application or protected content to this service before those are qualified.
 
 ---
 

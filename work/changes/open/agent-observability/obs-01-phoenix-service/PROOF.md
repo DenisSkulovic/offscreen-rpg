@@ -4,14 +4,15 @@ Source checks and a short lifecycle run have passed ([built result](#built-resul
 
 ## Built result 2026-12-09
 
-`bash -n` on both launcher scripts; `node --test` on the launcher, config and compose files: 121 tests, 120 pass, 0 fail (mocked Docker).
+After the [built-result review](BUILT-REVIEW.md) corrections. `bash -n` on both launcher scripts; `node --test` on the launcher, config and compose files: 126 tests, 125 pass, 0 fail, 1 skipped (mocked Docker). Prettier clean on `phoenix-ownership.mjs`; ESLint NOT RUN.
 
-Real containers, disposable copy of the branch with its own project and port, removed afterwards: the first `up` failed because `phoenix-haproxy.cfg` lacked a final newline (fixed, now tested). After the fix `up`, `ps`, `restart`, `stop`, `ps` and `up` after `stop` succeeded; the ownership check accepted the real container and network metadata; `/arize_phoenix_version` 200 and anonymous `/v1/projects` 401. NOT RUN: `logs`, egress and relay probes on this source, login, API key, ingest, retention expiry, saturation, browser, refusal against real foreign resources.
+Real containers, disposable copy of the branch with its own project and port, removed afterwards: `ps` and `stop` with no pair; `up`, `ps`, `restart`, `stop`, `up` after `stop`; a created, never-started pair accepted; an extra container on either network (running, or only created) refused as `network-holder` by `ps`, and `stop` refused with the running one. The pair passes the memory, tmpfs, user, capability and network ID checks.
 
-**For the independent review, necessity and readability:**
+- The first native `up` was refused: the inspect template named keys Docker leaves out. Fixed; the mocks cannot catch this class.
+- One `stop` after that fix stopped the pair and then refused its own follow-up inspection with `docker-command`. Six later stops through the launcher, three of them after `restart`, succeeded. Cause unknown; it fails closed.
 
-- The launcher grew by about 260 lines, about 110 of them JavaScript inside a shell string (`PHOENIX_VERIFY_JS`), beside the existing `VERIFY_JS`.
-- `phoenix_state` repeats the Docker context check of `resource_state`.
-- Total source and test additions are above the estimate in [CHANGE](CHANGE.md).
+NOT RUN: `logs`, egress and relay probes on this source, login, API key, ingest, retention expiry, saturation, browser.
+
+Corrected: H01 (network IDs, endpoint holders and hardening in `phoenix-ownership.mjs`), H02 (both members checked after `up`, `restart` and `stop`; bounded version probe and Docker commands), M01 (verifier out of the shell string; one context check). M02 and M03 are recorded in the runbook. Awaiting focused independent confirmation.
 
 **Join note:** TEMPORAL-OPS-01 edits the same `arity` usage line in `dev-actions.sh`; whoever joins second keeps both additions.
