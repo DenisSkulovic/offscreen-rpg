@@ -1,6 +1,6 @@
 # ENG-01 | Software engineering discipline for coding agents
 
-**State: Done (2026-12-09).** Candidate `d3e8b35bc6214927ed48a21f478d561e6befb847` was accepted by ChatGPT's focused independent confirmation. Closure corrections M01–M03 were applied. The Change was reconciled with `main` `5cbf03f2a` and squash-joined to `main` at JOINSHA on owner authorization. This is a compact direct Change to the harness documentation. It has no Design, task DAG or packet-readiness review.
+**State: Done (2026-12-09).** Candidate `d3e8b35bc6214927ed48a21f478d561e6befb847` was accepted by ChatGPT's focused independent confirmation. Closure corrections M01–M03 were applied. The Change was reconciled with `main` `5cbf03f2a` and squash-joined to `main` at `97317e0da` on owner authorization. This is a compact direct Change to the harness documentation. It has no Design, task DAG or packet-readiness review.
 
 ## Authority
 
