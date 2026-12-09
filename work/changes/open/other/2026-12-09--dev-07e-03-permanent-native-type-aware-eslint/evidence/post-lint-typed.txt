@@ -1,0 +1,39 @@
+$ eslint "packages/ai/models/src/**/*.ts" "packages/commerce/usage/src/**/*.ts" "packages/domain/story-play/src/**/*.ts" "apps/api/src/**/*.ts" "apps/worker/src/**/*.ts" --max-warnings 0
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/apps/api/src/bootstrap/story-runtime.ts
+  48:5  error  There is no `cause` attached to the symptom error being thrown  preserve-caught-error
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/apps/api/src/modules/dev-stories/dev-events.controller.ts
+  23:1  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/consistent-type-imports')
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/apps/api/src/modules/story-play/commands.controller.ts
+  33:1  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/consistent-type-imports')
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/apps/api/src/modules/story-play/events.controller.ts
+   26:1  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/consistent-type-imports')
+  130:5  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/no-non-null-assertion')
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/apps/api/src/modules/story-play/quotes.controller.ts
+  23:1  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/consistent-type-imports')
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/execution/stream-guard.ts
+  196:22  error  '_delta' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/domain/story-play/src/execution/local-live-funding.ts
+  23:7  error  'missionKind' is assigned a value but only used as a type  @typescript-eslint/no-unused-vars
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/domain/story-play/src/writing/route-policy.ts
+  214:24  error  '_caps' is assigned a value but never used       @typescript-eslint/no-unused-vars
+  214:42  error  '_transport' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/domain/story-play/src/writing/steps/settle.ts
+  337:25  error  '_erasurePending' is defined but never used        @typescript-eslint/no-unused-vars
+  337:42  error  '_financialDisposition' is defined but never used  @typescript-eslint/no-unused-vars
+
+✖ 12 problems (7 errors, 5 warnings)
+  0 errors and 5 warnings potentially fixable with the `--fix` option.
+
+[ELIFECYCLE] Command failed with exit code 1.
+Command exited with non-zero status 1
+peak_rss_kb=1880032
+wall_sec=11.52

@@ -1,0 +1,205 @@
+[
+  {
+    "file": "packages/ai/models/src/invoker/step-invoker.ts",
+    "projectService": true,
+    "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint",
+    "rules": {
+      "@typescript-eslint/no-floating-promises": [
+        2,
+        {
+          "ignoreVoid": false,
+          "checkThenables": true
+        }
+      ],
+      "@typescript-eslint/no-misused-promises": [
+        2
+      ],
+      "@typescript-eslint/await-thenable": [
+        2
+      ],
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        2
+      ],
+      "@typescript-eslint/only-throw-error": [
+        2
+      ],
+      "curly": [
+        2,
+        "all"
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        2
+      ]
+    }
+  },
+  {
+    "file": "packages/commerce/usage/src/dispatch.ts",
+    "projectService": true,
+    "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint",
+    "rules": {
+      "@typescript-eslint/no-floating-promises": [
+        2,
+        {
+          "ignoreVoid": false,
+          "checkThenables": true
+        }
+      ],
+      "@typescript-eslint/no-misused-promises": [
+        2
+      ],
+      "@typescript-eslint/await-thenable": [
+        2
+      ],
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        2
+      ],
+      "@typescript-eslint/only-throw-error": [
+        2
+      ],
+      "curly": [
+        2,
+        "all"
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        2
+      ]
+    }
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/launch.ts",
+    "projectService": true,
+    "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint",
+    "rules": {
+      "@typescript-eslint/no-floating-promises": [
+        2,
+        {
+          "ignoreVoid": false,
+          "checkThenables": true
+        }
+      ],
+      "@typescript-eslint/no-misused-promises": [
+        2
+      ],
+      "@typescript-eslint/await-thenable": [
+        2
+      ],
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        2
+      ],
+      "@typescript-eslint/only-throw-error": [
+        2
+      ],
+      "curly": [
+        2,
+        "all"
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        2
+      ]
+    }
+  },
+  {
+    "file": "apps/api/src/main.ts",
+    "projectService": true,
+    "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint",
+    "rules": {
+      "@typescript-eslint/no-floating-promises": [
+        2,
+        {
+          "ignoreVoid": false,
+          "checkThenables": true
+        }
+      ],
+      "@typescript-eslint/no-misused-promises": [
+        2
+      ],
+      "@typescript-eslint/await-thenable": [
+        2
+      ],
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        2
+      ],
+      "@typescript-eslint/only-throw-error": [
+        2
+      ],
+      "curly": [
+        2,
+        "all"
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        2
+      ]
+    }
+  },
+  {
+    "file": "apps/worker/src/main.ts",
+    "projectService": true,
+    "tsconfigRootDir": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint",
+    "rules": {
+      "@typescript-eslint/no-floating-promises": [
+        2,
+        {
+          "ignoreVoid": false,
+          "checkThenables": true
+        }
+      ],
+      "@typescript-eslint/no-misused-promises": [
+        2
+      ],
+      "@typescript-eslint/await-thenable": [
+        2
+      ],
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        2
+      ],
+      "@typescript-eslint/only-throw-error": [
+        2
+      ],
+      "curly": [
+        2,
+        "all"
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        2
+      ]
+    }
+  },
+  {
+    "file": "packages/domain/story-play/test/unit/local-live-funding.test.ts",
+    "projectService": null,
+    "tsconfigRootDir": null,
+    "rules": {
+      "@typescript-eslint/no-floating-promises": null,
+      "@typescript-eslint/no-misused-promises": null,
+      "@typescript-eslint/await-thenable": null,
+      "@typescript-eslint/switch-exhaustiveness-check": null,
+      "@typescript-eslint/only-throw-error": null,
+      "curly": [
+        2,
+        "all"
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        2
+      ]
+    }
+  },
+  {
+    "file": "apps/web/src/features/stories/browse/story-browse-panel.tsx",
+    "projectService": null,
+    "tsconfigRootDir": null,
+    "rules": {
+      "@typescript-eslint/no-floating-promises": null,
+      "@typescript-eslint/no-misused-promises": null,
+      "@typescript-eslint/await-thenable": null,
+      "@typescript-eslint/switch-exhaustiveness-check": null,
+      "@typescript-eslint/only-throw-error": null,
+      "curly": [
+        2,
+        "all"
+      ],
+      "@typescript-eslint/consistent-type-imports": [
+        2
+      ]
+    }
+  }
+]
