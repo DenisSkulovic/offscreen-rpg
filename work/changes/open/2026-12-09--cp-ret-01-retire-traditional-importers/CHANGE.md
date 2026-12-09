@@ -1,9 +1,9 @@
 # CP-RET-01 | Retire the traditional world, rule and start importers
 
-**State:** prepared, not released. Construction starts only after [CP-REQ-01](../2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md) is accepted and this Change is released.
+**State:** in construction. ChatGPT independent review (2026-12-09, inspected main `d873ce268`) found plan `8fae9d455b13a18634c59182afa6f5f9861ab854` READY for construction, no Critical or High findings; local tests and the reverse-consumer census were not independently reproduced. [CP-REQ-01](../../archive/2026-12/other/2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md) is accepted and joined at `ad86d5af8`.
 **Kind:** implementation (retirement), compact direct route: one agent investigates, builds and tests; one independent review of the result before the join.
-**Authority:** owner decision 2026-12-09, option B ([CP-REQ-01](../2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md#owner-decision)). Requirements: the [Content Packages set](../../../../packages/domain/content-packages/README.md#requirements). No new Design.
-**Integration:** `main`. Branch `change/cp-ret-01-retire-traditional-importers`, rebased onto `main` once CP-REQ-01 is joined.
+**Authority:** owner decision 2026-12-09, option B ([CP-REQ-01](../../archive/2026-12/other/2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md)). Requirements: the [Content Packages set](../../../../packages/domain/content-packages/README.md#requirements). No new Design.
+**Integration:** `main`. Branch `change/cp-ret-01-retire-traditional-importers`, refreshed from `main` by merge.
 
 ## Outcome
 
