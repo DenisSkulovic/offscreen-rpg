@@ -542,11 +542,33 @@ function settlementFailure(settlement: SettlementResult) {
   return undefined;
 }
 
+/** Everything one attempt's phases share. */
+interface Run<Msg, Tools, Spec, Obj> {
+  readonly attempt: AttemptRef;
+  readonly request: LaneStepRequest<Msg>;
+  readonly tools: Tools | undefined;
+  readonly ports: StepOperationPorts<Msg, Tools, Spec, Obj>;
+  /** Fires on caller abort or deadline. */
+  readonly stop: AbortSignal;
+  /** Why the step must stop now, from the facts and not from a callback having run; caller abort wins. */
+  readonly causeNow: () => Cause | undefined;
+}
+
+const validRequest = (
+  operationId: string,
+  request: LaneStepRequest<unknown>,
+): boolean =>
+  operationId !== '' &&
+  typeof request.logicalAttemptId === 'string' &&
+  request.logicalAttemptId !== '' &&
+  Number.isFinite(request.remaining.deadlineAt);
+
 /**
  * One logical step: local validation, reserve, authorize, exactly one `invokeNative`, `settleAttempt` and
  * classification. A step never resends and never regenerates. `request.remaining.deadlineAt` is the one deadline:
- * it is turned into a duration once, and a single timer then stands for it, so a later wall-clock jump cannot
- * extend it. `SETTLE_MARGIN_MS` of it is kept for settlement.
+ * it is turned into a duration once, so a later wall-clock jump cannot extend it. `SETTLE_MARGIN_MS` of it is kept
+ * for settlement. A timer aborts the model call; the monotonic instant is what the admission boundaries check,
+ * because a timer callback can be delayed behind a slow reserve or authorize.
  */
 export async function stepOperation<Msg, Tools, Spec, Obj>(
   operationId: string,
@@ -554,193 +576,211 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   ports: StepOperationPorts<Msg, Tools, Spec, Obj>,
   signal: AbortSignal,
 ): Promise<LaneStepObservation<Msg, Obj>> {
-  const { logicalAttemptId, remaining } = request;
-  if (
-    typeof operationId !== 'string' ||
-    operationId === '' ||
-    typeof logicalAttemptId !== 'string' ||
-    logicalAttemptId === '' ||
-    !Number.isFinite(remaining.deadlineAt)
-  ) {
+  if (typeof operationId !== 'string' || !validRequest(operationId, request)) {
     return stepFailure('refused', 'request-invalid');
   }
   if (signal.aborted) {
     return stepFailure('cancelled', 'caller-abort');
   }
-  let tools: Tools | undefined;
-  if (!request.finalOnly) {
-    tools = await settled(
-      async () => ports.selectTools(request.exposure),
-      undefined,
-    );
-    if (tools === undefined) {
-      return stepFailure('refused', 'exposure-unknown');
-    }
+  const tools = request.finalOnly
+    ? undefined
+    : await settled(async () => ports.selectTools(request.exposure), undefined);
+  const refusal = localRefusal(request, ports, tools);
+  if (refusal !== undefined) {
+    return stepFailure('refused', refusal);
   }
-  if (request.terminal === 'object' && ports.outputSpec === undefined) {
-    return stepFailure('refused', 'output-spec-missing');
-  }
-  const budgetMs = remaining.deadlineAt - Date.now() - SETTLE_MARGIN_MS;
+  const budgetMs = request.remaining.deadlineAt - Date.now() - SETTLE_MARGIN_MS;
   if (budgetMs <= 0) {
     return stepFailure('refused', 'deadline-exhausted');
   }
-  // One deadline, two witnesses: the timer aborts the model call, and the monotonic instant is what the admission
-  // boundaries check, because a timer callback can be delayed behind a slow reserve or authorize.
   const expiresAt = performance.now() + budgetMs;
   const expiry = new AbortController();
   const timer = setTimeout(() => {
     expiry.abort();
   }, budgetMs);
   try {
-    return await runAttempt(
-      { operationId, logicalAttemptId },
+    return await runAttempt({
+      attempt: { operationId, logicalAttemptId: request.logicalAttemptId },
       request,
       tools,
       ports,
-      signal,
-      expiry.signal,
-      expiresAt,
-    );
+      stop: AbortSignal.any([signal, expiry.signal]),
+      causeNow: () => {
+        if (signal.aborted) {
+          return 'caller-abort';
+        }
+        return expiry.signal.aborted || performance.now() >= expiresAt
+          ? 'deadline-exhausted'
+          : undefined;
+      },
+    });
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Reserve, authorize, send once, settle. `expired` fires when the step's own time (less the margin) is used up. */
-async function runAttempt<Msg, Tools, Spec, Obj>(
-  attempt: AttemptRef,
+/** The local reason this step cannot be sent at all, before any port is called. */
+function localRefusal<Msg, Tools, Spec, Obj>(
   request: LaneStepRequest<Msg>,
-  tools: Tools | undefined,
   ports: StepOperationPorts<Msg, Tools, Spec, Obj>,
-  signal: AbortSignal,
-  expired: AbortSignal,
-  expiresAt: number,
-): Promise<Obs<Msg, Obj>> {
-  const stop = AbortSignal.any([signal, expired]);
-  const causeNow = (): Cause | undefined => {
-    if (signal.aborted) {
-      return 'caller-abort';
-    }
-    return expired.aborted || performance.now() >= expiresAt
-      ? 'deadline-exhausted'
-      : undefined;
-  };
-  /** Settles an attempt that never reached `invokeNative`, then maps to a refusal or cancellation. */
-  const release = async (
-    authorized: boolean,
-    kind: 'refused' | 'cancelled',
-    code: string,
-  ): Promise<Obs<Msg, Obj>> => {
-    const settlement = await settled<SettlementResult>(
-      () =>
-        ports.settleAttempt(attempt, {
-          sent: false,
-          authorized,
-          result: 'not-sent',
-          code,
-          quantity: { state: 'absent' },
-          cost: { state: 'absent' },
-          cleanup: 'confirmed',
-          ...(authorized ? { stop: 'authorization-unreleased' } : {}),
-        }),
-      { kind: 'ack-unknown' },
-    );
-    if (authorized && settlement.kind === 'not-sent') {
-      return stepFailure('unknown', 'authorization-unreleased');
-    }
-    if (settlement.kind === 'settled-compatible') {
-      return stepFailure('unknown', 'contradictory-evidence');
-    }
-    return settlementFailure(settlement) ?? stepFailure(kind, code);
-  };
-  const blocked = (authorized: boolean): Promise<Obs<Msg, Obj>> | undefined => {
-    const cause = causeNow();
-    if (cause === undefined) {
-      return undefined;
-    }
-    return release(
-      authorized,
-      cause === 'caller-abort' ? 'cancelled' : 'refused',
-      cause,
-    );
-  };
+  tools: Tools | undefined,
+): string | undefined {
+  if (!request.finalOnly && tools === undefined) {
+    return 'exposure-unknown';
+  }
+  if (request.terminal === 'object' && ports.outputSpec === undefined) {
+    return 'output-spec-missing';
+  }
+  return undefined;
+}
 
+/** Settles an attempt that never reached `invokeNative`, then maps to a refusal or cancellation. */
+async function releaseUnsent<Msg, Tools, Spec, Obj>(
+  run: Run<Msg, Tools, Spec, Obj>,
+  authorized: boolean,
+  kind: 'refused' | 'cancelled',
+  code: string,
+): Promise<Obs<Msg, Obj>> {
+  const settlement = await settled<SettlementResult>(
+    () =>
+      run.ports.settleAttempt(run.attempt, {
+        sent: false,
+        authorized,
+        result: 'not-sent',
+        code,
+        quantity: { state: 'absent' },
+        cost: { state: 'absent' },
+        cleanup: 'confirmed',
+        ...(authorized ? { stop: 'authorization-unreleased' } : {}),
+      }),
+    { kind: 'ack-unknown' },
+  );
+  if (authorized && settlement.kind === 'not-sent') {
+    return stepFailure('unknown', 'authorization-unreleased');
+  }
+  if (settlement.kind === 'settled-compatible') {
+    return stepFailure('unknown', 'contradictory-evidence');
+  }
+  return settlementFailure(settlement) ?? stepFailure(kind, code);
+}
+
+/** Releases the attempt when the step must stop before the send; undefined when it may go on. */
+function stoppedBeforeSend<Msg, Tools, Spec, Obj>(
+  run: Run<Msg, Tools, Spec, Obj>,
+  authorized: boolean,
+): Promise<Obs<Msg, Obj>> | undefined {
+  const cause = run.causeNow();
+  if (cause === undefined) {
+    return undefined;
+  }
+  const kind = cause === 'caller-abort' ? 'cancelled' : 'refused';
+  return releaseUnsent(run, authorized, kind, cause);
+}
+
+/** Reserve and authorize. Returns the observation that ends the step, or undefined when the send may go ahead. */
+async function admit<Msg, Tools, Spec, Obj>(
+  run: Run<Msg, Tools, Spec, Obj>,
+): Promise<Obs<Msg, Obj> | undefined> {
   const reserved = await settled(
-    () => ports.reserveAttempt(attempt),
+    () => run.ports.reserveAttempt(run.attempt),
     'unknown' as const,
   );
   if (reserved === 'unknown') {
     return stepFailure('unknown', 'reserve-unknown');
   }
   if (reserved === 'denied') {
-    return release(false, 'refused', 'reservation-denied');
+    return releaseUnsent(run, false, 'refused', 'reservation-denied');
   }
-  const afterReserve = blocked(false);
+  const afterReserve = stoppedBeforeSend(run, false);
   if (afterReserve !== undefined) {
     return afterReserve;
   }
   const authorized = await settled(
-    () => ports.authorizeDispatch(attempt),
+    () => run.ports.authorizeDispatch(run.attempt),
     'unknown' as const,
   );
   if (authorized === 'unknown') {
     return stepFailure('unknown', 'authorization-unknown');
   }
   if (authorized === 'denied') {
-    return release(false, 'refused', 'authorization-denied');
+    return releaseUnsent(run, false, 'refused', 'authorization-denied');
   }
-  const afterAuthorize = blocked(true);
-  if (afterAuthorize !== undefined) {
-    return afterAuthorize;
-  }
+  return stoppedBeforeSend(run, true);
+}
 
-  // ---- exactly one native call ----
+/** Reserve, authorize, send once, settle. */
+async function runAttempt<Msg, Tools, Spec, Obj>(
+  run: Run<Msg, Tools, Spec, Obj>,
+): Promise<Obs<Msg, Obj>> {
+  const ended = await admit(run);
+  if (ended !== undefined) {
+    return ended;
+  }
+  const { request, ports } = run;
   const { sent, cause } = await sendOnce(
     ports,
     {
       instructions: request.instructions,
       messages: request.messages,
       toolChoice: request.finalOnly ? 'none' : 'auto',
-      ...(tools === undefined ? {} : { tools }),
+      ...(run.tools === undefined ? {} : { tools: run.tools }),
       ...(request.terminal === 'object' && ports.outputSpec !== undefined
         ? { output: ports.outputSpec }
         : {}),
-      abortSignal: stop,
+      abortSignal: run.stop,
     },
-    stop,
-    causeNow,
+    run.stop,
+    run.causeNow,
   );
-  const { verdict, quantity, cost, cleanup } = readResult(request, sent);
-  const quantityValid = quantity.state === 'known';
-  let stopCode: string | undefined;
+  return settleSent(run, readResult(request, sent), cause);
+}
+
+type Read<Msg, Obj> = ReturnType<typeof readResult<Msg, Obj>>;
+
+/** What the lane asks the port to record as a stop: the cause, else unconfirmed cleanup, else invalid quantity. */
+function stopCode(read: Read<unknown, unknown>, cause: Cause | undefined) {
   if (cause !== undefined) {
-    stopCode = cause;
-  } else if (cleanup === 'unconfirmed') {
-    stopCode = 'cleanup-unconfirmed';
-  } else if (!quantityValid) {
-    stopCode = 'quantity-invalid';
+    return cause;
   }
-  let result: LaneObservation['result'] = 'rejected';
+  if (read.cleanup === 'unconfirmed') {
+    return 'cleanup-unconfirmed';
+  }
+  return read.quantity.state === 'known' ? undefined : 'quantity-invalid';
+}
+
+function resultOf(
+  verdict: LaneVerdict<unknown, unknown>,
+  cause: Cause | undefined,
+): LaneObservation['result'] {
   if (cause !== undefined || verdict.kind === 'unknown') {
-    result = 'interrupted';
-  } else if (verdict.kind === 'accepted') {
-    result = 'accepted';
-  } else if (verdict.kind === 'error') {
-    result = 'error';
+    return 'interrupted';
   }
-  // Settlement always precedes any failure return.
+  if (verdict.kind === 'accepted' || verdict.kind === 'error') {
+    return verdict.kind;
+  }
+  return 'rejected';
+}
+
+/** Settles the sent attempt, and only then maps the evidence to the step's outcome. */
+async function settleSent<Msg, Tools, Spec, Obj>(
+  run: Run<Msg, Tools, Spec, Obj>,
+  read: Read<Msg, Obj>,
+  cause: Cause | undefined,
+): Promise<Obs<Msg, Obj>> {
+  const { verdict, quantity, cost, cleanup } = read;
+  const stop = stopCode(read, cause);
   const settlement = await settled<SettlementResult>(
     () =>
-      ports.settleAttempt(attempt, {
+      run.ports.settleAttempt(run.attempt, {
         sent: true,
         authorized: true,
-        result,
+        result: resultOf(verdict, cause),
         code:
           cause ?? (verdict.kind === 'accepted' ? 'accepted' : verdict.code),
         quantity,
         cost,
         cleanup,
-        ...(stopCode === undefined ? {} : { stop: stopCode }),
+        ...(stop === undefined ? {} : { stop }),
       }),
     { kind: 'ack-unknown' },
   );
@@ -752,24 +792,29 @@ async function runAttempt<Msg, Tools, Spec, Obj>(
         : 'authorization-unreleased',
     );
   }
-  const unsettled = settlementFailure(settlement);
-  if (unsettled !== undefined) {
-    return unsettled;
-  }
+  return settlementFailure(settlement) ?? outcomeOf(read, cause);
+}
+
+/** The step's outcome from settled evidence: uncertain exposure first, then cancellation, then the verdict. */
+function outcomeOf<Msg, Obj>(
+  read: Read<Msg, Obj>,
+  cause: Cause | undefined,
+): Obs<Msg, Obj> {
+  const { verdict } = read;
   if (verdict.kind === 'unknown') {
     return stepFailure('unknown', verdict.code);
   }
-  if (!quantityValid) {
+  if (read.quantity.state !== 'known') {
     return stepFailure('unknown', 'quantity-invalid');
   }
-  if (cleanup === 'unconfirmed') {
+  if (read.cleanup === 'unconfirmed') {
     return stepFailure('unknown', 'cleanup-unconfirmed');
   }
-  if (cause === 'caller-abort') {
-    return stepFailure('cancelled', cause);
-  }
   if (cause !== undefined) {
-    return stepFailure('failed', cause);
+    return stepFailure(
+      cause === 'caller-abort' ? 'cancelled' : 'failed',
+      cause,
+    );
   }
   if (verdict.kind === 'error') {
     return stepFailure('failed', verdict.code);

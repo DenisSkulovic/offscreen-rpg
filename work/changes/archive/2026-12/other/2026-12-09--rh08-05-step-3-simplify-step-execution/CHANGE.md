@@ -34,6 +34,17 @@
 | Fixtures                          | modeled `bindStep`, ordinals, leases, caps and policy in `agent-turn/fixtures.ts` and `durable/fixture-server.ts`; the fixture's reserve is now the one atomic admission, and `LaneExecutor` is a fixture-local type                                                                                                                                |
 | Kept deliberately                 | `native.tokens` (Story Play financial evidence, tracing); Agents-owned `operationRef` and `remaining` token fields; `firstChunkMs` / `chunkMs` in the invoker; the 10 s cleanup bound (abort is not completion); the execution acceptance-before-persistence correction                                                                             |
 
+## Review corrections (REVISE of `7acd0c9f2`, H01–H04)
+
+| Finding                   | Correction                                                                                                                                                                                                                                                                                                                                     | Witness                                                                                                                                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| H01 missed abort          | `sendOnce` observes the stop before `invokeNative` is called, handles an already-aborted signal, and removes its listener in `finally`                                                                                                                                                                                                         | native call aborts synchronously and returns an abort-ignoring pending promise: `unknown`/`native-hung` after the 10 s bound, stop `caller-abort`, settled first; abort before return is never accepted |
+| H02 timer as authority    | One monotonic instant (`performance.now() + budget`) is checked with the abort signal at the three boundaries; a result seen after cancellation or expiry is `interrupted`, never accepted, whichever promise won                                                                                                                              | slow reserve and slow authorize (synchronous 60 ms block, real timers) past the budget: released, never sent; late result after the timer: `failed`, `interrupted`                                      |
+| H03 custody qualification | Ran real suites against disposable Postgres 18 (see Proof); added one Usage witness                                                                                                                                                                                                                                                            | Usage `custody.integration.ts`: reserve after close is `denied`/`operation_closed`                                                                                                                      |
+| H04 marker                | `isDeepStrictEqual` replaces the JSON-form comparison. The value is the SDK's parse of provider JSON, stored and replayed as JSON; the predicate refuses extra own keys (undefined, symbol, `toJSON`), a null prototype and throwing accessors, and ignores only non-enumerable or inherited properties, which are neither stored nor replayed | negative witnesses added for undefined-valued key, symbol key, own `toJSON`, null prototype; existing negatives and native-content corroboration kept                                                   |
+
+Also: the obsolete `bindStep` header comment and the Story Play `overrun` comment are gone; the unused `waitUntil` is removed; `runAttempt` is split into `admit`, `settleSent` and `outcomeOf` over one `Run` record so `pnpm check:structure` passes with no new violation (it was refreshed against `ab00555d5`; `--prune` removed the resolved `stepOperation` entries from `eslint-suppressions.json`). The wall-clock-backwards unit test was dropped: mocked timers are absolute in the mock clock, so the test measured the mock, not Node. Non-extension holds by construction (a duration is computed once; `performance.now()` and libuv timers are monotonic).
+
 ## Footprint (baseline → built)
 
 | Item                                  | Before |         After |
@@ -44,18 +55,19 @@
 | Models execution type exports removed |      6 |             0 |
 | Diff over 11 files                    |        | +581 / −1,714 |
 
-Unit cases 81 → 71; native `test:proposal` 26 → 24.
+Unit cases 81 → 80; native `test:proposal` 26 → 24. The corrections and the structure split grew the file from the first candidate's 859 to 926 lines (still −145 from the base); the three extra functions are what the structure gate required.
 
-## Proof (provider-free)
+## Proof (provider-free; disposable Postgres 18 container)
 
-PASS: Models `typecheck`, `typecheck:proposal`, `typecheck:step-invoker`; lane unit 71/71; `test:proposal` 24/24; `test:step-invoker` 26/26; `test:openrouter` 15/15; `test:agent-turn` 44/44; `test:agent-durable` 29/29 (Temporal CLI 1.10.1); Story Play `typecheck` and unit 420/420; prettier on all changed files; eslint clean except one baseline error (`waitUntil` unused in `agent-turn-durable.test.ts`, present at the base).
+PASS: Models typechecks (`typecheck`, `:proposal`, `:step-invoker`); lane unit 80/80; `test:proposal` 24/24; `test:step-invoker` 26/26; `test:openrouter` 15/15; `test:agent-turn` 44/44; `test:agent-durable` 29/29; Story Play typecheck and unit 420/420; **Story Play `durable/recovery.integration.ts` 17/17 through the real `generate-step` composition**; **Usage `custody.integration.ts` 14/14 including the new reserve-after-close witness**; `pnpm check:structure` passes against `ab00555d5`; prettier clean; eslint clean on changed files.
 
-Unchanged baseline failures, not touched by this Change: `typecheck:agent-turn` (`fixtures.ts`) and `typecheck:agent-durable` (`activities.ts`) report `LaneNativeRequest` missing `maxOutputTokens` for `StepRequest`.
+Story Play `step-custody.integration.ts`: the four witnesses this Change relies on PASS (reserve/authorize/settle replay idempotent; release-unsent allows try+1; release vs authorize has one winner; concurrent identical reserves). The other 13 cases FAIL identically at `origin/main` `ab00555d5` (checked in a clean worktree; same on `postgres:18-alpine` and `18.7-bookworm`): the first, "an unknown cost keeps the reservation held", gets `financialDisposition: unresolved` where `compatible` is expected from `recordEffectId`, and the rest are admission refusals (`unresolved_effect`) cascading from the state it leaves. The failure is in Story Play/Usage, not in code this Change touches. Not fixed here.
+
+Unchanged baseline failures: `typecheck:agent-turn` (`fixtures.ts`) and `typecheck:agent-durable` (`activities.ts`) report `LaneNativeRequest` missing `maxOutputTokens` for `StepRequest`.
 
 ## Limitations and NOT RUN
 
-- NOT RUN: Story Play `step-custody.integration.ts` and `recovery.integration.ts` and Usage `custody.integration.ts` against a disposable Postgres in this build (no Story Play or Usage source changed except `generate-step.ts`; the tests were not rerun).
-- Known gap kept visible: no test names Usage `reserveAttempt` after close (`operation_closed` at reserve). Authorize after close is covered.
-- `pnpm check:structure` does not exist at this base, so it was not run.
+- Baseline `step-custody` failures above stay open for their owner.
+- Executor-fence and duplicate-attempt guarantees are proved by the passing `step-custody` witnesses and `recovery` (foreign-run write refusal is in a case that currently fails at baseline, "foreign run writes nothing"); that case's fencing is not independently re-proved here.
 - Stall policy, Agents architecture and the baseline typecheck defects are unchanged.
 - No live or paid provider call.
