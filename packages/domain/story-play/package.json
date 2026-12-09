@@ -48,7 +48,8 @@
     "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/*.test.js",
-    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/*.integration.js"
+    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/*.integration.js",
+    "test:traced-tree": "bash test/integration/durable/run-traced-tree.sh"
   },
   "dependencies": {
     "@mastra/core": "catalog:",
@@ -70,9 +71,18 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@ai-sdk/otel": "1.0.183",
+    "@arizeai/openinference-vercel": "3.3.7",
     "@offscreen/config": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "2.12.1",
+    "@opentelemetry/core": "2.12.1",
+    "@opentelemetry/resources": "2.12.1",
+    "@opentelemetry/sdk-trace-base": "2.12.1",
+    "@temporalio/interceptors-opentelemetry-v2": "1.24.0",
     "@types/node": "catalog:",
     "@types/pg": "8.23.1",
+    "ai": "7.0.183",
     "pg": "8.23.0",
     "typescript": "catalog:"
   }

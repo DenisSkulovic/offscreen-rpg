@@ -63,6 +63,7 @@ test('the phase comes only from admission, attempt, publication and block', () =
     [{ status: 'sealed' }, 'awaiting_publication'],
     [{ status: 'held' }, 'held'],
     [{ status: 'failed_known' }, 'failed'],
+    [{ status: 'published', publicationId: null }, 'preparing'],
     [published, 'completed'],
     [{ ...init, ...published, openingPolicy: 'continue' }, 'preparing'],
     [{ ...init, ...published, openingPolicy: 'hold' }, 'held'],

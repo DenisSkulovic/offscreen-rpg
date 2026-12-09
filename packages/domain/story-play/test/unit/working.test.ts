@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { FileNotFoundError } from '@mastra/core/workspace';
+import {
+  CodecBusyError,
+  CorruptContentError,
+} from '@offscreen/text-versioning';
+import { ContentErasedError } from '../../src/content/errors.js';
+import {
+  ContentBusyRefusal,
+  ContentCorruptRefusal,
+  ContentErasedRefusal,
+  refusalFor,
+} from '../../src/workspace/file-errors.js';
 import { checkWriteQuota, WORKING_QUOTAS } from '../../src/workspace/quotas.js';
 import {
   decideReceipt,
+  EffectHeldError,
   type WorkingResult,
 } from '../../src/workspace/receipts.js';
 import { resolveOutcome } from '../../src/workspace/resolve.js';
@@ -121,6 +134,47 @@ test('receipt: same intent returns the stored result, a different intent is held
   assert.deepEqual(decideReceipt({ intentSha256: 'x', result }, 'y'), {
     kind: 'different',
   });
+});
+
+test('refusalFor maps content classes and conflicts; existing refusals keep identity', () => {
+  const path = 'chapter/one.md';
+  assert.ok(
+    refusalFor(new ContentErasedError('d'.repeat(64)), path) instanceof
+      ContentErasedRefusal,
+  );
+  assert.ok(
+    refusalFor(new CorruptContentError('digest mismatch'), path) instanceof
+      ContentCorruptRefusal,
+  );
+  assert.ok(
+    refusalFor(new CodecBusyError(), path) instanceof ContentBusyRefusal,
+  );
+  const missing = new FileNotFoundError(path);
+  assert.equal(refusalFor(missing, path), missing);
+  const held = new EffectHeldError('effect-1');
+  assert.equal(refusalFor(held, path), held);
+  assert.ok(
+    refusalFor(
+      Object.assign(new Error('deadlock'), { code: '40P01' }),
+      path,
+    ) instanceof ContentBusyRefusal,
+  );
+  assert.ok(
+    refusalFor(
+      Object.assign(new Error('serialization'), {
+        cause: Object.assign(new Error('inner'), { code: '40001' }),
+      }),
+      path,
+    ) instanceof ContentBusyRefusal,
+  );
+  assert.equal(refusalFor(new Error('other'), path), undefined);
+  assert.equal(
+    refusalFor(
+      Object.assign(new Error('connect'), { code: 'ECONNREFUSED' }),
+      path,
+    ),
+    undefined,
+  );
 });
 
 test('effect resolution: stored, held, known no-effect when not running, not-found while running', () => {

@@ -70,12 +70,21 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
   `dispatched`, so the Activity fails as `StepUnacknowledged` and goes to recovery, although
   the call is known to be unsent. Nothing is sent or charged. Correct it in its own change,
   coordinated with `TEMPORAL-OPS-01`.
+- Readability, owner Story Play: in `activities/trace.ts` the helpers `namedBy`, `saidBy` and
+  the `Said` type are less direct than "the outcome this Activity returned"; rename when the
+  file is next touched. No behavior change.
+- Test fixture, owner Story Play durable tests: `test/integration/durable/run-traced-tree.sh`
+  runs its final `docker rm --force <id>` without a timeout. The run itself is bounded
+  (`timeout --kill-after`). Add a bounded cleanup if the engine ever hangs there. It needs
+  `DOCKER_CONTEXT` set to a local engine; with the Linux client under WSL that is `default`.
 
 ## Activity diagnostics
 
 `createActivities` takes an optional `reportActivity` callback and tells it when each Activity
-execution starts and ends. The package logs nothing itself; the Worker host writes each report
-as a record.
+execution starts and ends, and an optional `traceActivity` callback with one metadata-only span
+per Activity (plain field names, no story text). The package logs nothing itself; the Worker
+host writes each report as a record and may forward each trace to observability. A throwing
+trace callback is ignored and does not change the Activity result.
 
 | Record | When | Fields |
 | --- | --- | --- |

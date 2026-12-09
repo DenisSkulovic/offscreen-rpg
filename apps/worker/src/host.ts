@@ -16,6 +16,10 @@ const ROLE_DIAGNOSTICS: ReadonlySet<string> = new Set([
   'story play opening start failed; left to the reconciler',
   'story play reconciliation of a row failed',
   'story play attempt start failed; left to the reconciler',
+  'agent_tracing_config_invalid',
+  'agent_tracing_span_rejected',
+  'agent_tracing_shutdown_failed',
+  'agent_tracing_start_failed',
 ]);
 
 async function runRole(

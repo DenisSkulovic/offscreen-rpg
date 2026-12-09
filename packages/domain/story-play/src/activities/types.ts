@@ -69,6 +69,43 @@ export interface SkippedCall {
 export type ActivityFailureCode =
   'story_play_authority_denied' | 'story_play_activity_failed';
 
+export type ActivitySpanName =
+  | 'story.bind'
+  | 'story.generate'
+  | 'story.tool'
+  | 'story.seal'
+  | 'story.close'
+  | 'story.publish'
+  | 'story.recover'
+  | 'story.release'
+  | 'story.abandon'
+  | 'story.opening'
+  | 'story.reconcile';
+
+/**
+ * Metadata-only description of one Activity execution for optional tracing. Field names match
+ * the Worker observability record; Story Play does not import that package.
+ */
+export interface ActivityTrace {
+  readonly span: ActivitySpanName;
+  readonly startedAtMs: number;
+  readonly endedAtMs: number;
+  readonly outcome: string;
+  readonly failed: boolean;
+  readonly attemptId?: string | undefined;
+  readonly step?: number | undefined;
+  readonly try?: number | undefined;
+  readonly toolName?: string | undefined;
+  readonly holdReason?: string | undefined;
+  readonly transport?: string | undefined;
+  readonly dispatch?: string | undefined;
+  readonly settlement?: string | undefined;
+  readonly inputTokens?: number | undefined;
+  readonly outputTokens?: number | undefined;
+  readonly costUsd?: string | undefined;
+  readonly modelName?: string | undefined;
+}
+
 /**
  * What a completed Activity's own result said. `bind`, `closeFinance`, `publish` and
  * `admitOpening` give `outcome`; a held `closeFinance` adds `reason`; `reconcile` gives the
