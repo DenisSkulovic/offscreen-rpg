@@ -130,6 +130,58 @@ test('text cap: T code units accepted, one over refused (UTF-16 units, not code 
   assert.equal(log.cancels, 1);
 });
 
+test('text-delta length counts toward text units, not metadata bytes', async () => {
+  const guard = createStreamGuard(
+    small({ textUnits: 100, metadataBytes: 1000 }),
+  );
+  const { error } = await run(
+    guard,
+    text(...deltas(1, 'a'), ...deltas(1, 'bbbb')),
+  );
+  assert.equal(error, undefined);
+  const shortMeta = guard.state().metadataBytes;
+  const shortText = guard.state().textUnits;
+  assert.equal(shortText, 5);
+
+  const longer = createStreamGuard(
+    small({ textUnits: 100, metadataBytes: 1000 }),
+  );
+  assert.equal(
+    (await run(longer, text(...deltas(1, 'a'), ...deltas(1, 'bbbbbbbb'))))
+      .error,
+    undefined,
+  );
+  assert.equal(longer.state().metadataBytes, shortMeta);
+  assert.equal(longer.state().textUnits, shortText + 4);
+});
+
+test('extra text-delta metadata fields increase metadata accounting', async () => {
+  const roomy = { metadataBytes: 10_000, textUnits: 100, rawBytes: 10_000 };
+  const base = createStreamGuard(small(roomy));
+  const minimal = [
+    { type: 'text-start', id: '1' },
+    { type: 'text-delta', id: '1', delta: 'a' },
+    { type: 'text-end', id: '1' },
+  ];
+  assert.equal((await run(base, minimal)).error, undefined);
+  const baseBytes = base.state().metadataBytes;
+
+  const annotated = createStreamGuard(small(roomy));
+  const withMeta = [
+    { type: 'text-start', id: '1' },
+    {
+      type: 'text-delta',
+      id: '1',
+      delta: 'a',
+      providerMetadata: { lane: 'x' },
+    },
+    { type: 'text-end', id: '1' },
+  ];
+  assert.equal((await run(annotated, withMeta)).error, undefined);
+  assert.equal(annotated.state().textUnits, base.state().textUnits);
+  assert.ok(annotated.state().metadataBytes > baseBytes);
+});
+
 test('metadata cap: bytes at the limit accepted, one over refused', async () => {
   const part = { type: 'response-metadata', id: 'abc' };
   const bytes = new TextEncoder().encode(JSON.stringify(part)).byteLength;

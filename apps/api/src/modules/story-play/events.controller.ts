@@ -23,7 +23,6 @@ import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import type { Auth } from '@offscreen/authn';
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
   AUTH,
@@ -101,7 +100,8 @@ export class EventsController implements BeforeApplicationShutdown {
     @SseSignal() signal: AbortSignal,
   ): Promise<Observable<MessageEvent>> {
     const { subscriber } = this.runtimeDependencies;
-    if (!subscriber) {
+    const response = request.res;
+    if (!subscriber || !response) {
       throw new RefusalError('unavailable');
     }
     const stream = await openPlayerStream(
@@ -127,8 +127,7 @@ export class EventsController implements BeforeApplicationShutdown {
     } else {
       signal.addEventListener('abort', end, { once: true });
     }
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- prior SSE handler contract
-    return messages(stream, request.res!);
+    return messages(stream, response);
   }
 
   /** An open stream would keep the server from draining. */

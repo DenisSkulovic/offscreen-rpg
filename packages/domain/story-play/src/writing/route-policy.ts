@@ -211,15 +211,14 @@ export function openRouterProviderRouting(
 }
 
 function scriptedPriceDigest(route: ScriptedWriterRouteConfiguration): string {
-  const { capMicrousd: _caps, transport: _transport, ...selected } = route;
   return sha256Hex(
     canonicalIntentJson({
-      routeId: selected.routeId,
-      routeVersion: selected.routeVersion,
-      providerId: selected.providerId,
-      modelId: selected.modelId,
-      priceVersion: selected.priceVersion,
-      unitPrices: selected.unitPrices,
+      routeId: route.routeId,
+      routeVersion: route.routeVersion,
+      providerId: route.providerId,
+      modelId: route.modelId,
+      priceVersion: route.priceVersion,
+      unitPrices: route.unitPrices,
     }),
   );
 }
