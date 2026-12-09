@@ -11,7 +11,7 @@
 | Branch | `change/DEV-07E-07-remaining-backend-semantic-corrections` |
 | Worktree | `/home/dskul/projects/offscreen-rpg-dev-07e-07` |
 | Integration target | `main` (squash join after focused independent review) |
-| Published candidate | `a2f25e4a39db651d44972f49b513384d9d7139d7` (`git ls-remote` matches) |
+| Published candidate | `e0d59cc57ebdadbd9e6ef0deb4ee40bc12fb4b1c` (implementation `a2f25e4a39db651d44972f49b513384d9d7139d7`; `git ls-remote` matches HEAD) |
 
 ## Scope
 
