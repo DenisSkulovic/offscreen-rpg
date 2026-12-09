@@ -16,6 +16,21 @@ now take the writer's read observations and return `{ outcome, observations }`
 (`activities/types.ts`). A workflow history started on the old shape cannot continue on this
 code, so open `attemptWorkflow` executions must be drained before it is activated.
 
+**Requirement realization gaps.** Where the source falls short of [REQUIREMENTS.md](REQUIREMENTS.md):
+
+- **Live development hold.** The hold is required for authorized development users in both
+  execution modes, but live launch refuses `hold` with `live_opening_policy_required`
+  (`commands/launch.ts`). Lifting it must keep the funding, consent, designation and
+  qualification safeguards, and needs its own change and proof.
+- **Unused writer bounds.** `WRITER_POLICY.maxDirectionBytes` and `maxProfileBytes`
+  (`writing/policy.ts`) are enforced nowhere; the prompt bound is Stories' 24,000 UTF-16 units.
+  They are retirement candidates once an exact consumer census confirms nothing reads them.
+- **Erasure invocation.** `eraseContent` exists, but no host calls it: who may invoke it
+  externally is still open with the player-data lifecycle owner and Document Collections
+  withdrawal.
+- **Unbound attempts.** Ending an attempt that never bound, with a fenced no-effect proof, is
+  not built.
+
 ## From a player's request to a published passage
 
 1. **Accept.** `commands/launch.ts` (`launchStory`) starts a new story.
