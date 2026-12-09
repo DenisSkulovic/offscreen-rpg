@@ -5,8 +5,10 @@ import { S3ObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import {
   composeStoryPlayAuthority,
+  runtimeFromAuthority,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
+import type { ExecutionMode } from '@offscreen/story-play/schemas';
 import { createHintPublisher } from '@offscreen/story-play/progress';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
@@ -40,6 +42,7 @@ export async function createStoryRuntime(
   const release = await readStarterRelease(config.starterContentDir);
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
   const policy = writerAdmissionPolicy(config.writerRoute);
+  const transport = config.writerRoute.transport as ExecutionMode;
   let funding;
   let liveAuthority;
   try {
@@ -47,6 +50,17 @@ export async function createStoryRuntime(
   } catch (error) {
     throw new Error((error as Error).message);
   }
+  const authority = {
+    [transport]: { policy, funding, liveAuthority },
+  } as const;
+  const runtime = runtimeFromAuthority(authority, {
+    deployment: env.OFFSCREEN_DEPLOYMENT as
+      | 'development-poc'
+      | 'staging'
+      | 'production'
+      | undefined,
+    scriptedRuntimeConfigured: transport === 'scripted',
+  });
   // Missing funding composition blocks funded admission, not API startup (LIVE-BOOT-01).
   // The Worker's converter: it must be able to read what this Client starts.
   const { bucket, region, endpoint, prefix, forcePathStyle } =
@@ -94,7 +108,7 @@ export async function createStoryRuntime(
     subscriber,
     previewSubscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
-    writer: { policy, funding, liveAuthority },
+    writer: { policy, funding, liveAuthority, authority, storyRuntime: runtime },
     inspection,
     execution: { client, taskQueue },
     close: () =>

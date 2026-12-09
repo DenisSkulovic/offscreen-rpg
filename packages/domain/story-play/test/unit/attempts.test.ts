@@ -38,6 +38,7 @@ function fakeDb(
           where: () => chain,
           orderBy: () => chain,
           limit: () => chain,
+          innerJoin: () => chain,
         });
         return chain;
       },
@@ -112,9 +113,23 @@ async function bindWith(
           ]
         : [],
     {
-      usage_operation: [
-        { actorId: 'u', expiresAt: '2027-01-01T00:00:00.000Z' },
+      story_play_admission: [
+        {
+          intent: JSON.stringify({ selection: { executionMode: 'scripted' } }),
+          purpose: 'initialization',
+        },
       ],
+      usage_operation: [
+        {
+          actorId: 'u',
+          expiresAt: '2027-01-01T00:00:00.000Z',
+          routeId: policy.opening.routeId,
+          routeVersion: policy.opening.routeVersion,
+          priceDigest: policy.opening.priceDigest,
+          transport: 'scripted',
+        },
+      ],
+      usage_lane: [{ transport: 'scripted' }],
     },
     commitFails,
   );

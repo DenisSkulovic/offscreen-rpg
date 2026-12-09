@@ -20,6 +20,7 @@ import { S3ObjectStorage } from '@offscreen/object-storage';
 import {
   ensureReconcileSchedule,
   openRouterProviderRouting,
+  runtimeFromAuthority,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
 import {
@@ -123,8 +124,9 @@ export async function createStoryPlayRole(
   const databaseConfig = databaseSettings();
   const transport = await transportFor(config);
   const route = config.WRITER_ROUTE;
+  const transportMode = route.transport;
   const routing =
-    route.transport === 'live'
+    transportMode === 'live'
       ? openRouterProviderRouting(route)
       : {
           only: [route.providerId],
@@ -139,8 +141,20 @@ export async function createStoryPlayRole(
     routing,
     caps: STREAM_CAPS,
   });
+  const policy = writerAdmissionPolicy(route);
+  const authority = {
+    [transportMode]: {
+      policy,
+      funding: config.funding,
+      liveAuthority: config.liveAuthority,
+    },
+  } as const;
+  const runtime = runtimeFromAuthority(authority, {
+    deployment: config.OFFSCREEN_DEPLOYMENT,
+    scriptedRuntimeConfigured: transportMode === 'scripted',
+  });
   const generationLookup =
-    route.transport === 'live'
+    transportMode === 'live'
       ? (input: OpenRouterGenerationLookupInput) =>
           lookupOpenRouterGeneration({ apiKey: config.MODELS_API_KEY! }, input)
       : undefined;
@@ -205,10 +219,13 @@ export async function createStoryPlayRole(
       log,
       reportActivity,
       traceActivity: (trace) => tracing?.record(trace),
-      policy: writerAdmissionPolicy(route),
+      policy,
       funding: config.funding,
       liveAuthority: config.liveAuthority,
+      authority,
+      storyRuntime: runtime,
       invoker,
+      invokers: { [transportMode]: invoker },
       ...(generationLookup !== undefined && { generationLookup }),
       ...(hints && {
         hints: { storyChanged: (storyId) => hints.publish(storyId) },

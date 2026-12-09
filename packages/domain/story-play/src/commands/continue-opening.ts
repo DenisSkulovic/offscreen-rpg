@@ -12,7 +12,13 @@ import {
   storyPlayCommand,
   type OPENING_BLOCKS,
 } from '../db/tables/index.js';
+import {
+  resolveCommandAuthority,
+  type StoryPlayAuthorityByTransport,
+  type StoryPlayRuntimeContext,
+} from '../execution/story-authority.js';
 import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
+import { readStoryExecutionMode } from './story-execution-mode.js';
 import {
   currentPlayer,
   readHead,
@@ -138,10 +144,15 @@ async function blockOpening(
  * Begin (shared contracts section 1.3). The caller owns the finance transaction and commits
  * every returned result, including `blocked`. Repeating the call is safe.
  */
+type OpeningAdvanceDeps = StoryPlayAuthorityDeps & {
+  readonly authority?: StoryPlayAuthorityByTransport | undefined;
+  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
+};
+
 export async function admitOpeningInTransaction(
   tx: Tx,
   fin: FinanceLock,
-  deps: StoryPlayAuthorityDeps,
+  deps: OpeningAdvanceDeps,
   { initializationAdmissionId }: { readonly initializationAdmissionId: string },
 ): Promise<OpeningAdvanceResult> {
   await requireReadCommitted(tx);
@@ -164,6 +175,11 @@ export async function admitOpeningInTransaction(
     return { status: 'refused', code: 'not_available' };
   }
   const { actorUserId: actorId, storyId, attemptId: beginAttemptId } = launch;
+  const storyMode = await readStoryExecutionMode(tx, storyId);
+  if (!storyMode.ok) {
+    return { status: 'refused', code: 'not_available' };
+  }
+  const authority = resolveCommandAuthority(deps, storyMode.mode);
 
   const payer = await lockActorAndPayer(tx, fin, actorId);
   if (!(await lockStoryRoot(tx, storyId))) {
@@ -195,7 +211,10 @@ export async function admitOpeningInTransaction(
   const consent = readConsent(launch.intent);
   if (
     !participant ||
-    !consentCoversOpening(consent, currentTerms(deps.policy, ['opening'])) ||
+    !consentCoversOpening(
+      consent,
+      currentTerms(authority.policy, ['opening']),
+    ) ||
     !(await withinConsentTime(tx, beginAttemptId))
   ) {
     return blockOpening(
@@ -220,7 +239,7 @@ export async function admitOpeningInTransaction(
     consent: consent as JsonValue,
   });
   try {
-    const admitted = isLiveTransport(deps)
+    const admitted = isLiveTransport(authority)
       ? await (async () => {
           const [initAttempt] = await tx
             .select({
@@ -235,10 +254,10 @@ export async function admitOpeningInTransaction(
             tx,
             fin,
             initAttempt.usageOperationId,
-            isLiveAuthority(deps) ? deps.liveAuthority : undefined,
+            isLiveAuthority(authority) ? authority.liveAuthority : undefined,
           );
           const attemptId = randomUUID();
-          const usageOperationId = await openAttemptOperation(tx, fin, deps, {
+          const usageOperationId = await openAttemptOperation(tx, fin, authority, {
             purpose: 'opening',
             affordable: ['opening'],
             attemptId,
@@ -255,7 +274,7 @@ export async function admitOpeningInTransaction(
             configurationRevision: capture.configurationRevision,
             intent,
             compositionDigest: admissionCompositionDigest(
-              deps.policy,
+              authority.policy,
               'opening',
               capture,
             ),
@@ -269,7 +288,7 @@ export async function admitOpeningInTransaction(
           return { admissionId, attemptId };
         })()
       : await createFundedAdmission(
-          deps,
+          authority,
           {
             tx,
             fin,
@@ -277,6 +296,7 @@ export async function admitOpeningInTransaction(
             accountId: payer.accountId,
             memberId: participant.memberId,
             intent,
+            authority,
           },
           { storyId, admission: openingAfter(head) },
         );

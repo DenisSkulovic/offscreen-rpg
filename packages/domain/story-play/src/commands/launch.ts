@@ -20,6 +20,12 @@ import { publishPreparedOpening } from '../publication/prepared-opening.js';
 import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import { launchRequestSchema } from '../schemas/commands.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
+import {
+  isDualStoryPlayRuntime,
+  resolveCommandAuthority,
+  type StoryPlayAuthorityByTransport,
+  type StoryPlayRuntimeContext,
+} from '../execution/story-authority.js';
 import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import {
   currentTerms,
@@ -97,6 +103,8 @@ type ParsedLaunch = z.output<typeof launchInputSchema>;
 
 export interface LaunchDeps extends StoryPlayAuthorityDeps {
   readonly keys: QuoteKeyRing;
+  readonly authority?: StoryPlayAuthorityByTransport | undefined;
+  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
   /** The server's `readStarterRelease` result. */
   readonly release: StarterRelease;
   /** Absent: `hold` is refused. */
@@ -278,6 +286,21 @@ async function captureNewStory(
   };
 }
 
+function launchAuthority(
+  deps: LaunchDeps,
+  selection: EffectiveSelection,
+): StoryPlayAuthorityDeps {
+  const dual =
+    deps.storyRuntime && isDualStoryPlayRuntime(deps.storyRuntime.authority);
+  if (!selection.executionMode) {
+    if (dual) {
+      refuse('quote_invalid');
+    }
+    return deps;
+  }
+  return resolveCommandAuthority(deps, selection.executionMode);
+}
+
 async function generatedLaunch(
   tx: Tx,
   fin: FinanceLock,
@@ -287,6 +310,7 @@ async function generatedLaunch(
   attemptId: string,
 ): Promise<Admitted> {
   const { actor, input, intent } = launch;
+  const authority = launchAuthority(deps, selection);
   await requireReadCommitted(tx);
   // A refused payer is acted on only after the replay: a committed launch stays readable.
   const payer = await lockActorAndPayer(tx, fin, actor.userId);
@@ -298,23 +322,26 @@ async function generatedLaunch(
     tx,
     deps.keys,
     input.quoteToken,
-    quoteOf(launch, currentTerms(deps.policy, ['initialization', 'opening'])),
+    quoteOf(
+      launch,
+      currentTerms(authority.policy, ['initialization', 'opening']),
+    ),
   );
   if (payer.status === 'denied') {
     return refuse(payer.reason);
   }
   let livePermission: ReturnType<typeof rootLivePermissionBinding> | undefined;
-  if (isLiveTransport(deps)) {
+  if (isLiveTransport(authority)) {
     if (input.openingPolicy !== 'continue') {
       return refuse('live_opening_policy_required');
     }
-    if (isLiveAuthority(deps)) {
-      const permission = deps.liveAuthority.authorization.spendingPermission;
+    if (isLiveAuthority(authority)) {
+      const permission = authority.liveAuthority.authorization.spendingPermission;
       if (permission !== undefined) {
         if (permission.missionKind !== 'begin') {
           return refuse('live_permission_mismatch');
         }
-        livePermission = rootLivePermissionBinding(deps, {
+        livePermission = rootLivePermissionBinding(authority, {
           missionKey: input.launchId,
           selectionDigest: selectionDigest(input.selection),
         });
@@ -353,7 +380,7 @@ async function generatedLaunch(
   }
   const { storyId } = created;
   const { memberId, capture } = await captureNewStory(tx, launch, storyId);
-  const usageOperationId = await openAttemptOperation(tx, fin, deps, {
+  const usageOperationId = await openAttemptOperation(tx, fin, authority, {
     purpose: 'initialization',
     affordable: ['initialization', 'opening'],
     attemptId,
@@ -373,7 +400,7 @@ async function generatedLaunch(
     configurationRevision: capture.configurationRevision,
     intent: intent.intent,
     compositionDigest: admissionCompositionDigest(
-      deps.policy,
+      authority.policy,
       'initialization',
       capture,
     ),
@@ -404,6 +431,7 @@ async function preparedLaunch(
   selection: Extract<EffectiveSelection, { kind: 'prepared' }>,
 ): Promise<Admitted> {
   const { actor, input, intent } = launch;
+  const authority = launchAuthority(deps, selection);
   await requireReadCommitted(tx);
   const replay = await lockAndReplay(tx, launch);
   if (replay) {

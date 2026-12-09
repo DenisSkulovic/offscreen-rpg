@@ -11,6 +11,7 @@ import { lockLatestAttempt } from '../writing/attempts/records.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables/index.js';
 import { retryRequestSchema } from '../schemas/commands.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writing/policy.js';
+import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
 import { isRetryablePredecessor } from './eligibility.js';
 import { openAttemptOperation } from './funding.js';
 import { insertFundedAttempt } from './records.js';
@@ -84,7 +85,7 @@ export async function retryCleared(
 /** The admission of the named attempt, which fixes the phase the retry pays for. */
 async function retryPlan(
   tx: Tx,
-  deps: CommandDeps,
+  authority: StoryPlayAuthorityDeps,
   actor: Actor,
   storyId: string,
   expectedAttemptId: string,
@@ -128,7 +129,7 @@ async function retryPlan(
       }
 
       const attemptId = randomUUID();
-      const opened = await openAttemptOperation(tx, fin, deps, {
+      const opened = await openAttemptOperation(tx, fin, authority, {
         purpose: phase,
         affordable: [phase],
         attemptId,
@@ -158,9 +159,6 @@ export async function admitRetry(
   if (!parsed.success) {
     return { status: 'refused', code: 'invalid_input' };
   }
-  if (isLiveTransport(deps)) {
-    return { status: 'refused', code: 'retry_not_eligible' };
-  }
   const { storyId, operationId, quoteToken, ...tuple } = parsed.data;
   return acceptStoryCommand(db, deps, {
     purpose: 'retry',
@@ -169,6 +167,11 @@ export async function admitRetry(
     storyId,
     operationId,
     quoteToken,
-    plan: (tx) => retryPlan(tx, deps, actor, storyId, tuple.expectedAttemptId),
+    plan: (tx, authority) => {
+      if (isLiveTransport(authority)) {
+        return refuse('retry_not_eligible');
+      }
+      return retryPlan(tx, authority, actor, storyId, tuple.expectedAttemptId);
+    },
   });
 }

@@ -8,6 +8,16 @@ import {
 } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
 import type { Db } from '@offscreen/db';
+import {
+  readOperationRouteIdentity,
+  readStoryExecutionMode,
+  routeIdentityMatchesPolicy,
+} from '../../commands/story-execution-mode.js';
+import {
+  requireAuthorityForMode,
+  resolveCommandAuthority,
+  type StoryPlayAuthorityByTransport,
+} from '../../execution/story-authority.js';
 import { admissionCompositionDigest } from '../composition-digest.js';
 import type { WriterAdmissionPolicy } from '../route-policy.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../policy.js';
@@ -18,6 +28,7 @@ export const executorRefOf = (run: RunRef): string =>
 
 export interface BindAttemptDeps {
   readonly policy: WriterAdmissionPolicy;
+  readonly authority?: StoryPlayAuthorityByTransport | undefined;
   /** Replaced only by unit tests. */
   readonly readCapture?: typeof readCaptureForAdmission;
   readonly bindRun?: typeof bindRun;
@@ -96,12 +107,33 @@ export async function bindAttempt(
       }
 
       const purpose = WRITER_PURPOSES.find((p) => p === attempt.purpose);
+      const operationId = attempt.usage_operation_id;
+      if (operationId === null || purpose === undefined) {
+        return refused(
+          operationId === null ? 'operation_missing' : 'manifest_mismatch',
+        );
+      }
+      const storyMode = await readStoryExecutionMode(tx, attempt.story_id);
+      if (!storyMode.ok) {
+        return refused('manifest_mismatch');
+      }
+      const operationIdentity = await readOperationRouteIdentity(tx, operationId);
       if (
-        purpose === undefined ||
+        !operationIdentity ||
+        operationIdentity.transport !== storyMode.mode
+      ) {
+        return refused('manifest_mismatch');
+      }
+      const authority = deps.authority
+        ? requireAuthorityForMode(deps.authority, storyMode.mode)
+        : resolveCommandAuthority(deps, storyMode.mode);
+      const purposePolicy = authority.policy[purpose];
+      if (
+        !routeIdentityMatchesPolicy(operationIdentity, purposePolicy) ||
         attempt.composition_digest === null ||
         attempt.composition_digest !==
           admissionCompositionDigest(
-            deps.policy,
+            authority.policy,
             purpose,
             await readCapture(
               tx,
@@ -111,11 +143,6 @@ export async function bindAttempt(
           )
       ) {
         return refused('manifest_mismatch');
-      }
-
-      const operationId = attempt.usage_operation_id;
-      if (operationId === null) {
-        return refused('operation_missing');
       }
       const [operation] = await tx
         .select({

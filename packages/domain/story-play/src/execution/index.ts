@@ -75,3 +75,17 @@ export type {
   StoryPlayAuthorityDeps,
 } from '../writing/usage.js';
 export type { QuoteKeyRing } from '../commands/quote-token.js';
+export {
+  authorityForMode,
+  composeStoryPlayAuthorities,
+  isDualStoryPlayRuntime,
+  requireAuthorityForMode,
+  resolveCommandAuthority,
+  runtimeFromAuthority,
+  scriptedSelectionAllowed,
+  singleConfiguredMode,
+} from './story-authority.js';
+export type {
+  StoryPlayAuthorityByTransport,
+  StoryPlayRuntimeContext,
+} from './story-authority.js';

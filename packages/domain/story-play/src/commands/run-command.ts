@@ -15,7 +15,13 @@ import {
 } from '../schemas/commands.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import type { WriterPurpose } from '../writing/policy.js';
+import {
+  resolveCommandAuthority,
+  type StoryPlayAuthorityByTransport,
+  type StoryPlayRuntimeContext,
+} from '../execution/story-authority.js';
 import type { StoryPlayAuthorityDeps } from '../writing/usage.js';
+import { readStoryExecutionMode } from './story-execution-mode.js';
 import {
   currentTerms,
   readUnverifiedQuoteTerms,
@@ -48,6 +54,8 @@ import { requireReadCommitted, runFundedAdmission } from './transaction.js';
 
 export interface CommandDeps extends StoryPlayAuthorityDeps {
   readonly keys: QuoteKeyRing;
+  readonly authority?: StoryPlayAuthorityByTransport | undefined;
+  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
   /** Best effort, after a committed admission only. */
   readonly hints?:
     { storyChanged(storyId: string): void | Promise<void> } | undefined;
@@ -79,6 +87,7 @@ export interface CommandContext {
   readonly memberId: string;
   readonly accountId: string;
   readonly intent: string;
+  readonly authority: StoryPlayAuthorityDeps;
 }
 
 export interface CommandPlan {
@@ -102,7 +111,10 @@ export type StoryCommand = CommandTuple & {
   readonly operationId: string;
   readonly quoteToken: string;
   /** Called under the story root lock, after the receipt lookup. */
-  readonly plan: (tx: Tx) => Promise<CommandPlan>;
+  readonly plan: (
+    tx: Tx,
+    authority: StoryPlayAuthorityDeps,
+  ) => Promise<CommandPlan>;
 };
 
 /** One command on an existing story, or the replay of its receipt. */
@@ -154,13 +166,18 @@ export async function acceptStoryCommand(
       if (!participant) {
         return refuse('not_available');
       }
-      const plan = await command.plan(tx);
+      const storyMode = await readStoryExecutionMode(tx, storyId);
+      if (!storyMode.ok) {
+        return refuse('not_available');
+      }
+      const authority = resolveCommandAuthority(deps, storyMode.mode);
+      const plan = await command.plan(tx, authority);
       await requireLiveQuote(tx, deps.keys, quoteToken, {
         actorId: userId,
         commandKey: operationId,
         purpose,
         selectionDigest: commandSelectionDigest(storyId, command),
-        terms: currentTerms(deps.policy, [plan.phase]),
+        terms: currentTerms(authority.policy, [plan.phase]),
       });
       if (payer.status === 'denied') {
         return refuse(payer.reason);
@@ -172,6 +189,7 @@ export async function acceptStoryCommand(
         memberId: participant.memberId,
         accountId: payer.accountId,
         intent: intent.intent,
+        authority,
       });
       await insertCommand(tx, {
         actorUserId: userId,
@@ -208,7 +226,7 @@ async function hintStoryChanged(
  * first Story Play write.
  */
 export async function createFundedAdmission(
-  deps: StoryPlayAuthorityDeps,
+  _deps: StoryPlayAuthorityDeps,
   context: CommandContext & { readonly actorId: string },
   input: {
     readonly storyId: string;
@@ -216,11 +234,11 @@ export async function createFundedAdmission(
     readonly livePermission?: LivePermissionBinding | undefined;
   },
 ): Promise<{ admissionId: string; attemptId: string }> {
-  const { tx, fin } = context;
+  const { tx, fin, authority } = context;
   const { storyId, admission } = input;
   const { purpose } = admission;
   const attemptId = randomUUID();
-  const usageOperationId = await openAttemptOperation(tx, fin, deps, {
+  const usageOperationId = await openAttemptOperation(tx, fin, authority, {
     purpose,
     affordable: [purpose],
     attemptId,
@@ -237,7 +255,7 @@ export async function createFundedAdmission(
     configurationRevision: capture.configurationRevision,
     intent: context.intent,
     compositionDigest: admissionCompositionDigest(
-      deps.policy,
+      authority.policy,
       purpose,
       capture,
     ),

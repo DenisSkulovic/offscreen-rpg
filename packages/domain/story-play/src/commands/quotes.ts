@@ -31,10 +31,19 @@ import {
 import {
   type customSettings,
   effectiveSelectionSchema,
+  executionModeSchema,
   launchSelectionSchema,
   preparedSettings,
   type EffectiveSelection,
+  type ExecutionMode,
 } from '../schemas/selection.js';
+import {
+  isDualStoryPlayRuntime,
+  scriptedSelectionAllowed,
+  singleConfiguredMode,
+  type StoryPlayRuntimeContext,
+} from '../execution/story-authority.js';
+import { readStoryExecutionMode } from './story-execution-mode.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writing/policy.js';
 import { currentTerms, FREE_LAUNCH_TERMS } from './consent.js';
 import { canonicalIntentJson, sha256Hex, type JsonValue } from './intent.js';
@@ -68,10 +77,15 @@ export function selectionContent(selection: EffectiveSelection): {
   readonly texts: Readonly<Record<string, string>>;
 } {
   if (selection.kind === 'custom') {
-    const { premise: text, creativeSettings, ...rest } = selection;
+    const { premise: text, creativeSettings, executionMode, ...rest } =
+      selection;
     const { overrides, ...choices } = creativeSettings;
     return {
-      envelope: { ...rest, creativeSettings: choices } as {
+      envelope: {
+        ...rest,
+        ...(executionMode === undefined ? {} : { executionMode }),
+        creativeSettings: choices,
+      } as {
         [key: string]: JsonValue;
       },
       texts: {
@@ -80,12 +94,13 @@ export function selectionContent(selection: EffectiveSelection): {
       },
     };
   }
-  const { supportedCustomization, ...rest } = selection;
+  const { supportedCustomization, executionMode, ...rest } = selection;
   const { creativeSettings, ...customization } = supportedCustomization;
   const { overrides, ...choices } = creativeSettings;
   return {
     envelope: {
       ...rest,
+      ...(executionMode === undefined ? {} : { executionMode }),
       supportedCustomization: {
         ...customization,
         creativeSettings: choices,
@@ -113,6 +128,7 @@ export interface QuoteDeps {
   readonly keys: QuoteKeyRing;
   /** Parsed with `quoteTtlSecondsSchema`; a value above the maximum throws. */
   readonly ttlSeconds?: number | undefined;
+  readonly storyRuntime?: StoryPlayRuntimeContext | undefined;
 }
 
 export interface LaunchQuoteDeps extends QuoteDeps {
@@ -134,7 +150,8 @@ export type LaunchQuoteRefusal =
   | 'premise_too_long'
   | 'too_many_references'
   | 'selection_stale'
-  | 'default_profile_unavailable';
+  | 'default_profile_unavailable'
+  | 'execution_mode_unavailable';
 
 export type LaunchQuoteResult =
   | (Quote & {
@@ -175,12 +192,49 @@ function openWorld(): z.infer<typeof customSettings> {
   };
 }
 
+function resolveExecutionMode(
+  selection: z.infer<typeof launchSelectionSchema>,
+  runtime: StoryPlayRuntimeContext | undefined,
+  fallback: ExecutionMode,
+): ExecutionMode | 'execution_mode_unavailable' {
+  const requested = selection.executionMode;
+  const authority = runtime?.authority ?? {};
+  const dual = runtime ? isDualStoryPlayRuntime(authority) : false;
+  const only = runtime ? singleConfiguredMode(authority) : undefined;
+  if (requested === 'scripted') {
+    if (!runtime || !scriptedSelectionAllowed(runtime)) {
+      return 'execution_mode_unavailable';
+    }
+    return 'scripted';
+  }
+  if (requested === 'live') {
+    if (authority.live === undefined) {
+      return 'execution_mode_unavailable';
+    }
+    return 'live';
+  }
+  if (dual) {
+    return authority.live !== undefined ? 'live' : 'execution_mode_unavailable';
+  }
+  if (only) {
+    return only;
+  }
+  return executionModeSchema.parse(fallback);
+}
+
 async function resolveSelection(
   db: Db,
   release: StarterRelease,
   actor: Actor,
   selection: z.infer<typeof launchSelectionSchema>,
+  runtime: StoryPlayRuntimeContext | undefined,
+  fallback: ExecutionMode,
 ): Promise<Resolution> {
+  const chosenMode = resolveExecutionMode(selection, runtime, fallback);
+  if (chosenMode === 'execution_mode_unavailable') {
+    return { ok: false, code: chosenMode };
+  }
+  const executionMode = chosenMode;
   if (selection.kind === 'custom') {
     const { templatePin } = selection;
     if (templatePin && release.resolveTemplate(templatePin).status !== 'ok') {
@@ -204,6 +258,7 @@ async function resolveSelection(
         ...selection,
         profilePin,
         creativeSettings: selection.creativeSettings ?? openWorld(),
+        executionMode,
       },
     };
   }
@@ -239,6 +294,7 @@ async function resolveSelection(
             inventionPreset: experience.inventionPreset,
           }),
       },
+      executionMode,
     },
   };
 }
@@ -294,15 +350,27 @@ export async function quoteLaunch(
   if (!parsed.success) {
     return { status: 'refused', code: refusalOf(parsed.error) };
   }
-  const resolved = await resolveSelection(db, deps.release, actor, parsed.data);
+  const resolved = await resolveSelection(
+    db,
+    deps.release,
+    actor,
+    parsed.data,
+    deps.storyRuntime,
+    deps.policy.initialization.transport,
+  );
   if (!resolved.ok) {
     return { status: 'refused', code: resolved.code };
   }
   const effectiveSelection = resolved.selection;
+  const launchPolicy =
+    deps.storyRuntime && effectiveSelection.executionMode
+      ? deps.storyRuntime.authority[effectiveSelection.executionMode]?.policy ??
+        deps.policy
+      : deps.policy;
   const terms =
     effectiveSelection.kind === 'prepared'
       ? FREE_LAUNCH_TERMS
-      : currentTerms(deps.policy, ['initialization', 'opening']);
+      : currentTerms(launchPolicy, ['initialization', 'opening']);
   const launchId = randomUUID();
   return {
     ...signed(deps.keys, {
@@ -404,13 +472,28 @@ export async function quoteCommand(
     if (!phase) {
       return { status: 'refused', code: 'retry_not_eligible' };
     }
+    let commandPolicy = deps.policy;
+    if (
+      deps.storyRuntime &&
+      isDualStoryPlayRuntime(deps.storyRuntime.authority)
+    ) {
+      const storyMode = await readStoryExecutionMode(tx, storyId);
+      if (!storyMode.ok) {
+        return { status: 'refused', code: 'not_available' };
+      }
+      commandPolicy =
+        deps.storyRuntime.authority[storyMode.mode]?.policy ?? deps.policy;
+      if (commandPolicy.initialization.transport !== storyMode.mode) {
+        return { status: 'refused', code: 'not_available' };
+      }
+    }
     return {
       ...signed(deps.keys, {
         actorId: actor.userId,
         commandKey: command.commandKey,
         purpose: command.purpose,
         selectionDigest: commandSelectionDigest(storyId, command),
-        ...currentTerms(deps.policy, [phase]),
+        ...currentTerms(commandPolicy, [phase]),
         expiresAt: await expiryFrom(tx, ttl),
       }),
       commandKey: command.commandKey,

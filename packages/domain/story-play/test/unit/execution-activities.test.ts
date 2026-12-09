@@ -58,6 +58,45 @@ const native = (cost: object) => ({
 });
 const KNOWN = { state: 'known', value: '0.01' };
 
+const ACTIVITY_POLICY = writerAdmissionPolicy({
+  transport: 'scripted',
+  routeId: 'route-a',
+  routeVersion: 'v1',
+  providerId: 'provider-a',
+  modelId: 'test/model',
+  issuer: 'synthetic-issuer',
+  billingNamespace: 'synthetic-billing',
+  endpoint: 'https://synthetic.invalid/v1/chat/completions',
+  priceVersion: 'p1',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '100',
+    outputMicrousdPerMillionTokens: '400',
+  },
+  maxPhysicalDispatches: 4,
+  maxOutputTokensPerStep: 65536,
+  capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
+});
+
+function usageRouteRows() {
+  return [
+    {
+      transport: 'scripted',
+      routeId: ACTIVITY_POLICY.initialization.routeId,
+      routeVersion: ACTIVITY_POLICY.initialization.routeVersion,
+      priceDigest: ACTIVITY_POLICY.initialization.priceDigest,
+    },
+  ];
+}
+
+function selectWithUsageRoute() {
+  return () => ({
+    from: () => ({
+      where: async () => [{ userId: 'secret-user' }],
+      innerJoin: () => ({ where: async () => usageRouteRows() }),
+    }),
+  });
+}
+
 /** Custody fakes that record their order; the Models lane between them is real. */
 async function runStep(
   custody: Partial<Record<keyof StepCustody, unknown>> = {},
@@ -573,9 +612,14 @@ function writerRig(world: World = {}) {
     db: {
       execute: async () => ({ rows: [row] }),
       select: () => ({
-        from: () => ({ where: async () => [{ userId: 'u' }] }),
+        from: () => ({
+          where: async () => [{ userId: 'u' }],
+          innerJoin: () => ({ where: async () => usageRouteRows() }),
+        }),
       }),
     },
+    policy: ACTIVITY_POLICY,
+    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     runtime: () => ({
       run: RUN,
       signal: new AbortController().signal,
@@ -968,9 +1012,7 @@ const ownedDb = (row: object) => ({
       },
     ],
   }),
-  select: () => ({
-    from: () => ({ where: async () => [{ userId: 'secret-user' }] }),
-  }),
+  select: selectWithUsageRoute(),
 });
 
 /** One Activity whose operation returns `result`; what it returned and what it reported. */
@@ -984,6 +1026,8 @@ async function completing(
   const activities = createActivities({
     // No working set ends `bind` before it composes a writer.
     db: ownedDb({ set_id: null }),
+    policy: ACTIVITY_POLICY,
+    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     log: () => assert.fail('nothing to log'),
     runtime: () => ({ run: RUN }),
     reportActivity:
@@ -1063,6 +1107,8 @@ test('a bound mission reports only that it was bound', async () => {
   const reports: ActivityReport[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
+    policy: ACTIVITY_POLICY,
+    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     runtime: () => ({ run: RUN }),
     reportActivity: (report: ActivityReport) => reports.push(report),
     operations: {
@@ -1596,6 +1642,8 @@ test('a throwing trace callback does not change Activity results or reports', as
   const reports: ActivityReport[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
+    policy: ACTIVITY_POLICY,
+    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     runtime: () => ({ run: RUN }),
     reportActivity: (report: ActivityReport) => reports.push(report),
     traceActivity: () => {
@@ -1632,6 +1680,8 @@ test('wrapped Activities emit traces without input, result or error text', async
   const traces: ActivityTrace[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: null }),
+    policy: ACTIVITY_POLICY,
+    invoker: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     runtime: () => ({ run: RUN }),
     traceActivity: (trace: ActivityTrace) => traces.push(trace),
     operations: {

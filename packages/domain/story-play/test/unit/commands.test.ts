@@ -89,6 +89,14 @@ function fake(world: World = {}) {
       case 'story_publication':
         return world.head ? [{ offeredIntentions: ['a'], ...world.head }] : [];
       case 'story_play_admission':
+        if (fields.includes('intent')) {
+          return [
+            {
+              intent: world.receipt?.intent ?? consentIntent(),
+              purpose: 'initialization',
+            },
+          ];
+        }
         if (fields.includes('policy')) {
           return [world.hold ?? { policy: 'continue', block: null }];
         }
@@ -326,6 +334,7 @@ test('only a closed, settled operation with nothing pending clears a retry', () 
 const consentIntent = (policy = POLICY) =>
   JSON.stringify({
     consent: currentTerms(policy, ['initialization', 'opening']),
+    selection: { executionMode: 'scripted' },
   });
 
 async function advance(

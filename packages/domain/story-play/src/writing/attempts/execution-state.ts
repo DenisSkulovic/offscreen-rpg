@@ -5,6 +5,8 @@ import type { Db } from '@offscreen/db';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { RunRef } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
+import type { ExecutionMode } from '../../schemas/selection.js';
+import { readOperationRouteIdentity } from '../../commands/story-execution-mode.js';
 import type { WriterPurpose } from '../policy.js';
 import { executorRefOf } from './bind.js';
 
@@ -57,10 +59,18 @@ export async function requireOwnedAttempt(
   if (!operation) {
     throw new AuthorityDenied();
   }
+  const route = await readOperationRouteIdentity(db, operationId);
+  if (!route) {
+    throw new AuthorityDenied();
+  }
   return {
     ...found,
     storyId: found.story_id,
     operationId,
     userId: operation.userId,
+    transport: route.transport as ExecutionMode,
+    routeId: route.routeId,
+    routeVersion: route.routeVersion,
+    priceDigest: route.priceDigest,
   };
 }

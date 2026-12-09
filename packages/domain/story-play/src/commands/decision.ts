@@ -44,7 +44,7 @@ export async function admitDecision(
     storyId,
     operationId,
     quoteToken,
-    plan: async () => ({
+    plan: async (_tx, authority) => ({
       phase: 'continuation',
       admit: async (context) => {
         const { head, refusal } = await decisionEligibility(
@@ -60,18 +60,19 @@ export async function admitDecision(
           throw new Error('head check passed without a head');
         }
         const livePermission =
-          isLiveAuthority(deps) &&
-          deps.liveAuthority.authorization.spendingPermission !== undefined
+          isLiveAuthority(authority) &&
+          authority.liveAuthority.authorization.spendingPermission !==
+            undefined
             ? (() => {
                 const permission =
-                  deps.liveAuthority.authorization.spendingPermission!;
+                  authority.liveAuthority.authorization.spendingPermission!;
                 if (
                   permission.missionKind !== 'continuation' &&
                   permission.missionKind !== 'diagnostic'
                 ) {
                   return refuse('live_permission_mismatch');
                 }
-                return rootLivePermissionBinding(deps, {
+                return rootLivePermissionBinding(authority, {
                   missionKey: operationId,
                   selectionDigest: commandSelectionDigest(storyId, {
                     purpose: 'decision',
@@ -81,7 +82,7 @@ export async function admitDecision(
               })()
             : undefined;
         return createFundedAdmission(
-          deps,
+          authority,
           { ...context, actorId: actor.userId },
           {
             storyId,

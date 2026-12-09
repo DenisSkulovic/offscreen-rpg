@@ -34,9 +34,6 @@ export async function admitOpeningStart(
   if (!parsed.success) {
     return { status: 'refused', code: 'invalid_input' };
   }
-  if (isLiveTransport(deps)) {
-    return { status: 'refused', code: 'not_available' };
-  }
   const { storyId, operationId, quoteToken, ...tuple } = parsed.data;
   return acceptStoryCommand(db, deps, {
     purpose: 'opening-start',
@@ -45,13 +42,15 @@ export async function admitOpeningStart(
     storyId,
     operationId,
     quoteToken,
-    plan: async () => ({
+    plan: async (tx, authority) => {
+      if (isLiveTransport(authority)) {
+        return refuse('not_available');
+      }
+      const eligibility = await openingStartEligibility(tx, storyId);
+      return {
       phase: 'opening',
       admit: async (context) => {
-        const { head, refusal } = await openingStartEligibility(
-          context.tx,
-          storyId,
-        );
+        const { head, refusal } = eligibility;
         if (refusal) {
           return refuse(eligibilityRefusalCode(refusal.reason));
         }
@@ -62,11 +61,12 @@ export async function admitOpeningStart(
           return refuse('stale_head');
         }
         return createFundedAdmission(
-          deps,
+          authority,
           { ...context, actorId: actor.userId },
           { storyId, admission: openingAfter(head) },
         );
       },
-    }),
+    };
+    },
   });
 }

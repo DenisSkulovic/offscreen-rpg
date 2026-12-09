@@ -125,11 +125,16 @@ export type {
 } from './inspection.js';
 export {
   effectiveSelectionSchema,
+  executionModeSchema,
   launchQuoteRequestSchema,
   launchSelectionSchema,
   starterPinSchema,
 } from './selection.js';
-export type { EffectiveSelection, LaunchSelection } from './selection.js';
+export type {
+  EffectiveSelection,
+  ExecutionMode,
+  LaunchSelection,
+} from './selection.js';
 export {
   catalogueExperiencesSchema,
   catalogueProfilesSchema,
