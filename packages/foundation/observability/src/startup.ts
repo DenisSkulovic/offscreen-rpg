@@ -12,7 +12,11 @@ import { NodeSDK } from '@opentelemetry/sdk-node';
 import {
   BatchSpanProcessor,
   TraceIdRatioBasedSampler,
+  type ReadableSpan,
+  type SpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
+
+export type { ReadableSpan } from '@opentelemetry/sdk-trace-base';
 
 export interface TelemetryOptions {
   readonly serviceName: string;
@@ -22,6 +26,8 @@ export interface TelemetryOptions {
   readonly enabled?: boolean | undefined;
   /** Explicit safe spans; Web keeps this `false`. */
   readonly traces?: boolean | undefined;
+  /** With traces on, a span for which this is not `true` is dropped before the export queue. */
+  readonly admitSpan?: ((span: ReadableSpan) => boolean) | undefined;
   /** Trace sample ratio in [0, 1]; default 0.1. */
   readonly sampleRatio?: number | undefined;
   /** Deployment environment name, for example `development`. */
@@ -46,6 +52,40 @@ const BATCH = {
   exportTimeoutMillis: 3000,
 } as const;
 const METRIC_INTERVAL_MS = 15_000;
+
+/** Passes `next` only the ended spans `admit` accepts. A span `admit` throws on is dropped. */
+function dropUnadmitted(
+  admit: (span: ReadableSpan) => boolean,
+  next: SpanProcessor,
+): SpanProcessor {
+  return {
+    onStart: (span, parentContext) => next.onStart(span, parentContext),
+    onEnd(span) {
+      let admitted = false;
+      try {
+        admitted = admit(span) === true;
+      } catch {
+        // Unreadable spans are not exported.
+      }
+      if (admitted) {
+        next.onEnd(span);
+      }
+    },
+    forceFlush: () => next.forceFlush(),
+    shutdown: () => next.shutdown(),
+  };
+}
+
+function spanExport(
+  url: string,
+  admit: TelemetryOptions['admitSpan'],
+): SpanProcessor {
+  const batch = new BatchSpanProcessor(
+    new OTLPTraceExporter({ url, timeoutMillis: BATCH.exportTimeoutMillis }),
+    BATCH,
+  );
+  return admit ? dropUnadmitted(admit, batch) : batch;
+}
 
 /**
  * Starts the one OpenTelemetry Node SDK for this process. Call before the first
@@ -111,17 +151,7 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
         exportTimeoutMillis: BATCH.exportTimeoutMillis,
       }),
     ],
-    spanProcessors: traces
-      ? [
-          new BatchSpanProcessor(
-            new OTLPTraceExporter({
-              url,
-              timeoutMillis: BATCH.exportTimeoutMillis,
-            }),
-            BATCH,
-          ),
-        ]
-      : [],
+    spanProcessors: traces ? [spanExport(url, options.admitSpan)] : [],
     ...(traces ? { sampler: new TraceIdRatioBasedSampler(ratio) } : {}),
     instrumentations: [
       new PinoInstrumentation(),

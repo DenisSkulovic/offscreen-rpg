@@ -5,7 +5,9 @@ import { formatMigrationFailure } from './diagnostics';
 /** Explicit migrator target: nothing is inferred from runtime credentials or defaults. */
 function requiredEnv(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} is required`);
+  if (!value) {
+    throw new Error(`${name} is required`);
+  }
   return value;
 }
 

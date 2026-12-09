@@ -9,7 +9,9 @@ export function PreparedList({
   value: string;
   onChange: (key: string) => void;
 }>) {
-  if (experiences.length === 0) return null;
+  if (experiences.length === 0) {
+    return null;
+  }
   const options = [
     { key: '', title: 'Write my own', summary: '' },
     ...experiences,

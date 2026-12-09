@@ -148,7 +148,10 @@ test('builtin_key presence, role and digest shape are database checks', () => {
 
 test('builtin release keys and checks are named in the schema', () => {
   const release = getTableConfig(tables.storytellerBuiltinRelease);
-  assert.equal(release.primaryKeys[0]?.name, 'storyteller_builtin_release_pkey');
+  assert.equal(
+    release.primaryKeys[0]?.name,
+    'storyteller_builtin_release_pkey',
+  );
   assert.deepEqual(
     release.primaryKeys[0]?.columns.map((c) => c.name),
     ['profile_id', 'source_sequence'],

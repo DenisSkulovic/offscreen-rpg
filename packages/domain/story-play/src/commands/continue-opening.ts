@@ -25,7 +25,11 @@ import {
 } from './live-binding.js';
 import { openAttemptOperation } from './funding.js';
 import { createFundedAdmission } from './run-command.js';
-import { insertFundedAttempt, openingAfter, persistAdmission } from './records.js';
+import {
+  insertFundedAttempt,
+  openingAfter,
+  persistAdmission,
+} from './records.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import { randomUUID } from 'node:crypto';
 import { requireReadCommitted } from './transaction.js';

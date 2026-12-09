@@ -9,7 +9,6 @@ import { Client } from 'pg';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { lockContentScopeShared } from '../../src/content/locks.js';
-import { ContentErasedError } from '../../src/content/errors.js';
 import { eraseContent } from '../../src/content/erase.js';
 import { prepareContent, putContent } from '../../src/content/write.js';
 import { readContentTexts } from '../../src/content/read.js';
@@ -74,9 +73,7 @@ const settle = <T>(p: Promise<T>) =>
     (error: unknown) => ({ value: undefined, error }),
   );
 
-async function slowPage(
-  how: 'deadline' | 'abort',
-): Promise<{
+async function slowPage(how: 'deadline' | 'abort'): Promise<{
   elapsed: number;
   waitersAfter: number;
   settled: Awaited<

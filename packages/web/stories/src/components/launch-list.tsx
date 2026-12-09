@@ -9,7 +9,9 @@ export function LaunchList({
   launches,
   more,
 }: Readonly<{ launches: HomeLaunch[]; more: boolean }>) {
-  if (launches.length === 0) return null;
+  if (launches.length === 0) {
+    return null;
+  }
   return (
     <section aria-labelledby="unfinished-launches" className="space-y-3">
       <h2 id="unfinished-launches" className="text-lg font-semibold">

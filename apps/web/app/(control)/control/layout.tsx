@@ -13,8 +13,12 @@ export default async function ControlLayout({
 }) {
   const { ownerTag } = await requireUser();
   const entry = await loadAdminEntry({ ...(await apiRequest()), ownerTag });
-  if (entry.status === 'denied') notFound();
-  if (entry.status === 'unavailable') return <ControlUnavailable />;
+  if (entry.status === 'denied') {
+    notFound();
+  }
+  if (entry.status === 'unavailable') {
+    return <ControlUnavailable />;
+  }
   return (
     <OwnerScope ownerTag={ownerTag}>
       <ControlShell environment={entry.me.environment}>{children}</ControlShell>

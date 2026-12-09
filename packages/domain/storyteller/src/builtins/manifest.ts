@@ -8,7 +8,8 @@ const wellFormed = (value: string) =>
   !LONE_SURROGATE.test(value) && !value.includes('\0');
 const hex64 = /^[0-9a-f]{64}$/;
 
-export const BUILTIN_MANIFEST_SCHEMA_ID = 'offscreen.storyteller-builtin.v1' as const;
+export const BUILTIN_MANIFEST_SCHEMA_ID =
+  'offscreen.storyteller-builtin.v1' as const;
 
 const manifestSkillSchema = z.strictObject({
   name: z.string().refine((v) => SKILL_NAME_PATTERN.test(v)),
@@ -34,31 +35,26 @@ export const builtinManifestSchema = z.strictObject({
       (v) => v.length <= PROFILE_LIMITS.descriptionUnits && wellFormed(v),
     ),
   profileFile: z.string().min(1).max(256).refine(wellFormed),
-  profileByteLength: z
-    .number()
-    .int()
-    .min(1)
-    .max(PROFILE_LIMITS.bodyBytes),
+  profileByteLength: z.number().int().min(1).max(PROFILE_LIMITS.bodyBytes),
   profileBodySha256: z.string().regex(hex64),
-  creativeDefaults: z.preprocess(
-    (value) => {
-      if (value === undefined) return undefined;
-      if (value === null) return null;
-      if (
-        typeof value === 'object' &&
-        value !== null &&
-        Object.keys(value as object).length === 0
-      )
-        return null;
-      return value;
-    },
-    writerFacingSettingsSchema.nullable().default(null),
-  ),
+  creativeDefaults: z.preprocess((value) => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      Object.keys(value as object).length === 0
+    )
+      return null;
+    return value;
+  }, writerFacingSettingsSchema.nullable().default(null)),
   skills: z
     .array(manifestSkillSchema)
     .min(1)
     .max(PROFILE_LIMITS.skillsPerRevision)
-    .refine((skills) => new Set(skills.map((s) => s.name)).size === skills.length),
+    .refine(
+      (skills) => new Set(skills.map((s) => s.name)).size === skills.length,
+    ),
 });
 
 export type BuiltinManifest = z.infer<typeof builtinManifestSchema>;

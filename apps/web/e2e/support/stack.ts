@@ -12,11 +12,7 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStackDatabase, type StackDatabase } from './database';
-import {
-  ACCOUNT_COUNT,
-  createFundingLane,
-  type FundingState,
-} from './funding';
+import { ACCOUNT_COUNT, createFundingLane, type FundingState } from './funding';
 import { startGateway } from './gateway';
 import type { Preconditions } from './preconditions';
 import { freePort, httpOk, ManagedProcess, run } from './processes';
@@ -104,7 +100,9 @@ async function retried(
     try {
       return await step();
     } catch (error) {
-      if (Date.now() > deadline) throw error;
+      if (Date.now() > deadline) {
+        throw error;
+      }
       await new Promise((done) => setTimeout(done, 1_000));
     }
   }
@@ -114,7 +112,9 @@ export async function startStack(
   pre: Preconditions,
   options: StackOptions = {},
 ): Promise<Stack> {
-  if (options.build !== false) await buildWorkspace();
+  if (options.build !== false) {
+    await buildWorkspace();
+  }
 
   const workDir = mkdtempSync(join(tmpdir(), 'offscreen-e2e-'));
   const modelLog = join(workDir, 'model.log');
@@ -161,7 +161,9 @@ export async function startStack(
 
   const get = (name: ServiceName): ManagedProcess => {
     const found = processes.get(name);
-    if (!found) throw new Error(`unknown stack process ${name}`);
+    if (!found) {
+      throw new Error(`unknown stack process ${name}`);
+    }
     return found;
   };
   const add = async (
@@ -247,24 +249,24 @@ export async function startStack(
     // exists only once the Worker's pollers registered, so the step is retried for a bounded time.
     await retried(30_000, () =>
       run({
-      command: pre.temporalCli,
-      args: [
-        'worker',
-        'deployment',
-        'set-current-version',
-        '--address',
-        temporalAddress,
-        '--namespace',
-        namespace,
-        '--deployment-name',
-        DEPLOYMENT_NAME,
-        '--build-id',
-        BUILD_ID,
-        '--yes',
-      ],
-      cwd: workDir,
-      env: baseEnv(),
-    }),
+        command: pre.temporalCli,
+        args: [
+          'worker',
+          'deployment',
+          'set-current-version',
+          '--address',
+          temporalAddress,
+          '--namespace',
+          namespace,
+          '--deployment-name',
+          DEPLOYMENT_NAME,
+          '--build-id',
+          BUILD_ID,
+          '--yes',
+        ],
+        cwd: workDir,
+        env: baseEnv(),
+      }),
     );
     await add('web', {
       command: process.execPath,

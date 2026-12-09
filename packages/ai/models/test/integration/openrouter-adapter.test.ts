@@ -104,7 +104,9 @@ function fixture(steps: Step[]) {
     };
     observed.push(record);
     const next = queue.shift();
-    if (!next) throw new Error('UNEXPECTED_FIXTURE_CALL');
+    if (!next) {
+      throw new Error('UNEXPECTED_FIXTURE_CALL');
+    }
     return next(request, record);
   };
   return { fixtureFetch, observed, remaining: () => queue.length };
@@ -208,7 +210,9 @@ const sse = (events: string[]) =>
     new ReadableStream<Uint8Array>({
       start(controller) {
         const encoder = new TextEncoder();
-        for (const event of events) controller.enqueue(encoder.encode(event));
+        for (const event of events) {
+          controller.enqueue(encoder.encode(event));
+        }
         controller.close();
       },
     }),
@@ -408,8 +412,9 @@ test('tool: invalid arguments and an unknown tool cause zero effects and one sen
 // ---- streaming ---------------------------------------------------------------------------------------------------
 async function collect(stream: ReturnType<typeof streamText>) {
   const parts: Json[] = [];
-  for await (const part of stream.fullStream)
+  for await (const part of stream.fullStream) {
     parts.push(part as unknown as Json);
+  }
   return parts;
 }
 
@@ -505,7 +510,9 @@ test('abort while consuming the first delta ends bounded, observes the signal an
   try {
     for await (const part of result.fullStream) {
       seen.push(part.type);
-      if (part.type === 'text-delta') controller.abort();
+      if (part.type === 'text-delta') {
+        controller.abort();
+      }
     }
   } catch {
     // an aborted stream may throw; it must not be a success

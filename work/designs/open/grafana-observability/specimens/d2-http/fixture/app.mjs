@@ -1,4 +1,3 @@
-/* global process, fetch */
 // Mirrors apps/api createApp + configureHttp. Loaded only AFTER telemetry starts, like start-api.ts.
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';

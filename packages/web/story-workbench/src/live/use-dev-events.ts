@@ -30,7 +30,9 @@ const FRAMES = [
 ] as const;
 
 function parseEvent(data: unknown): DevEvent | undefined {
-  if (typeof data !== 'string') return undefined;
+  if (typeof data !== 'string') {
+    return undefined;
+  }
   try {
     return devEventSchema.safeParse(JSON.parse(data)).data;
   } catch {
@@ -99,7 +101,9 @@ export function useDevEvents({
     const lose = () => {
       accepted = false;
       setPreview(undefined);
-      if (lost) return;
+      if (lost) {
+        return;
+      }
       lost = true;
       setConnection('unavailable');
       reread();
@@ -123,7 +127,9 @@ export function useDevEvents({
         } else if (event.type === 'preview-unavailable') {
           setPreviewUnavailable(true);
         } else if (event.type !== 'heartbeat') {
-          if (event.type === 'snapshot') setPreview(undefined);
+          if (event.type === 'snapshot') {
+            setPreview(undefined);
+          }
           reread();
         }
         return;
@@ -132,7 +138,9 @@ export function useDevEvents({
       lose();
     };
 
-    for (const name of FRAMES) source.addEventListener(name, receive);
+    for (const name of FRAMES) {
+      source.addEventListener(name, receive);
+    }
     source.addEventListener('error', lose);
     return () => {
       source.close();

@@ -14,6 +14,7 @@ import {
   publicationsQuerySchema,
   type PublicationsQuery,
 } from '@offscreen/story-play/schemas';
+import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
@@ -49,12 +50,14 @@ export class ReadsController {
     if (!keys) {
       throw new RefusalError('unavailable');
     }
-    const result = await this.operations.readLaunchStatus(
-      this.database.db,
-      { keys },
-      { userId: request.user.id },
-      launchId,
-      quoteToken,
+    const result = await traceOperation('story.read_launch_status', () =>
+      this.operations.readLaunchStatus(
+        this.database.db,
+        { keys },
+        { userId: request.user.id },
+        launchId,
+        quoteToken,
+      ),
     );
     switch (result.status) {
       case 'found':
@@ -71,10 +74,12 @@ export class ReadsController {
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
   ) {
-    return this.operations.readStoryView(
-      this.database.db,
-      { userId: request.user.id },
-      { storyId },
+    return traceOperation('story.read_view', () =>
+      this.operations.readStoryView(
+        this.database.db,
+        { userId: request.user.id },
+        { storyId },
+      ),
     );
   }
 
@@ -87,12 +92,14 @@ export class ReadsController {
     @Headers('x-offscreen-quote') quoteToken?: string,
   ) {
     const { keys } = this.runtimeDependencies;
-    const result = await this.operations.readOperationStatus(
-      this.database.db,
-      { userId: request.user.id },
-      storyId,
-      operationId,
-      keys && quoteToken !== undefined ? { keys, quoteToken } : undefined,
+    const result = await traceOperation('story.read_operation_status', () =>
+      this.operations.readOperationStatus(
+        this.database.db,
+        { userId: request.user.id },
+        storyId,
+        operationId,
+        keys && quoteToken !== undefined ? { keys, quoteToken } : undefined,
+      ),
     );
     switch (result.status) {
       case 'found':
@@ -111,10 +118,12 @@ export class ReadsController {
     @Query({ schema: publicationsQuerySchema, pipes: [VALIDATE] })
     query: PublicationsQuery,
   ) {
-    const result = await this.operations.listPublications(
-      this.database.db,
-      { userId: request.user.id },
-      { ...query, storyId },
+    const result = await traceOperation('story.list_publications', () =>
+      this.operations.listPublications(
+        this.database.db,
+        { userId: request.user.id },
+        { ...query, storyId },
+      ),
     );
     if (result.kind !== 'ok') {
       throw new RefusalError('invalid_request');
@@ -132,10 +141,12 @@ export class ReadsController {
     })
     sequence: number,
   ) {
-    const result = await this.operations.readPublication(
-      this.database.db,
-      { userId: request.user.id },
-      { storyId, sequence },
+    const result = await traceOperation('story.read_publication', () =>
+      this.operations.readPublication(
+        this.database.db,
+        { userId: request.user.id },
+        { storyId, sequence },
+      ),
     );
     if (result.kind !== 'ok') {
       throw new RefusalError('not_available');

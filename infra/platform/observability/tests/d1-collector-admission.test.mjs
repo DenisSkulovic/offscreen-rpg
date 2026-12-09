@@ -246,7 +246,11 @@ test('a route is admitted only as a pair the API reports', () => {
     'scope.name == "offscreen.http" and datapoint.attributes["http.route"] != nil and (',
   );
   const log = entry(statements, 'delete_key(log.attributes, "route") where ');
-  for (const line of [metric, log]) {
+  const span = entry(
+    admission.trace_conditions,
+    'scope.name == "offscreen.http" and (span.attributes["http.route"] != nil and (',
+  );
+  for (const line of [metric, log, span]) {
     assert.match(line, /IsMatch\(Concat\(\[.+\], " "\), "/);
     const pattern = new RegExp(line.match(/" "\), "([^"]*)"\)/)[1]);
     admitsExactly(pattern, pairs, [
@@ -276,7 +280,9 @@ test('environment, instance id, scope, trace and severity limits remain', () => 
     'resource.attributes["deployment.environment.name"] != "development"',
     'scope.name != "@opentelemetry/instrumentation-pino" or scope.version != "0.69.0"',
     'not IsString(log.body)',
-    'not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)',
+    // Only game-api records may carry a trace, and then both IDs.
+    'resource.attributes["service.name"] != "game-api" and (not IsEmpty(log.trace_id) or not IsEmpty(log.span_id))',
+    '(IsEmpty(log.trace_id) and not IsEmpty(log.span_id)) or (not IsEmpty(log.trace_id) and IsEmpty(log.span_id))',
     'log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR',
   ]) {
     assert.ok(logConditions.includes(condition), condition);
@@ -506,6 +512,44 @@ test('request exception keeps only a 5xx status and a 5xx refusal code', () => {
   );
 });
 
+test('two game-api spans are admitted: the request span and its operations', () => {
+  const conditions = admission.trace_conditions;
+  for (const condition of [
+    'resource.attributes["service.name"] != "game-api"',
+    'resource.attributes["deployment.environment.name"] != "development"',
+    'scope.name != "offscreen.http" and scope.name != "offscreen.api.operations"',
+    'scope.version != ""',
+    'span.trace_state != ""',
+    'Len(span.events) != 0 or Len(span.links) != 0',
+    'span.status.message != "" or span.status.code == STATUS_CODE_OK',
+    'scope.name == "offscreen.http" and (span.kind != SPAN_KIND_SERVER or not IsEmpty(span.parent_span_id))',
+    'scope.name == "offscreen.api.operations" and (span.kind != SPAN_KIND_INTERNAL or IsEmpty(span.parent_span_id))',
+    'scope.name == "offscreen.api.operations" and Len(span.attributes) != 1',
+  ]) {
+    assert.ok(conditions.includes(condition), condition);
+  }
+  // A rule about HTTP attributes or about having no parent must not reach an operation span.
+  for (const condition of conditions) {
+    if (/http\.|SPAN_KIND_SERVER|offscreen\.operation/.test(condition)) {
+      assert.match(
+        condition,
+        /^scope\.name == "offscreen\.(http|api\.operations)" and /,
+        condition,
+      );
+    }
+  }
+  // The same resource identity as for logs and metrics.
+  const identity = 'not IsString(resource.attributes["service.instance';
+  assert.equal(entry(conditions, identity), entry(logConditions, identity));
+  assert.deepEqual(sanitize.trace_statements, [
+    'keep_keys(resource.attributes, ["service.name", "deployment.environment.name", "service.instance.id"])',
+    'set(resource.schema_url, "")',
+    'keep_keys(scope.attributes, [])',
+    'set(scope.version, "")',
+    'set(scope.schema_url, "")',
+  ]);
+});
+
 test('receivers, limits, pipelines, exporters and queues are unchanged', () => {
   assert.equal(admission.error_mode, 'propagate');
   assert.equal(sanitize.error_mode, 'propagate');
@@ -548,6 +592,10 @@ test('receivers, limits, pipelines, exporters and queues are unchanged', () => {
     },
   });
   assert.deepEqual(collector.exporters, {
+    'otlp_grpc/tempo': {
+      ...exporter('tempo:4317'),
+      tls: { insecure: true },
+    },
     'otlp_http/loki': exporter('http://loki:3100/otlp'),
     'otlp_http/prometheus': exporter('http://prometheus:9090/api/v1/otlp'),
   });
@@ -568,5 +616,38 @@ test('receivers, limits, pipelines, exporters and queues are unchanged', () => {
       processors,
       exporters: ['otlp_http/prometheus'],
     },
+    traces: {
+      receivers: ['otlp'],
+      processors,
+      exporters: ['otlp_grpc/tempo'],
+    },
   });
+});
+
+test('the operation names are the ones the API can emit', () => {
+  const source = read('apps/api/src/bootstrap/operation-tracing.ts');
+  const list = source.slice(
+    source.indexOf('OPERATION_NAMES = ['),
+    source.indexOf('] as const'),
+  );
+  const names = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  assert.equal(names.length, 15);
+  const line = entry(
+    admission.trace_conditions,
+    'scope.name == "offscreen.api.operations" and not IsMatch(span.name',
+  );
+  const [pattern] = patterns(line);
+  // `[.]` is a literal dot; written this way the list needs no escaping in YAML.
+  assert.deepEqual(
+    pattern.source.slice(2, -2).replaceAll('[.]', '.').split('|'),
+    names,
+  );
+  for (const name of [
+    'story.delete',
+    'auth.verify_sessions',
+    'storyXread_view',
+    'GET /api/me',
+  ]) {
+    assert.doesNotMatch(name, pattern);
+  }
 });

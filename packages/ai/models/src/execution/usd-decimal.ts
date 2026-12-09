@@ -33,8 +33,10 @@ export function validateUsdDecimalLexeme(lexeme: string): string {
   if (whole.length + fraction.length > MAX_MANTISSA_DIGITS) {
     throw new DecimalLexemeError('mantissa');
   }
-  let coefficient = BigInt(whole + fraction);
-  if (coefficient < 0n) throw new DecimalLexemeError('negative');
+  const coefficient = BigInt(whole + fraction);
+  if (coefficient < 0n) {
+    throw new DecimalLexemeError('negative');
+  }
   return lexeme;
 }
 
@@ -50,7 +52,9 @@ function normalizeUsdDecimalLexeme(lexeme: string): NormalizedUsdDecimal {
   const [whole = '', fraction = ''] = mantissa.split('.');
   let coefficient = BigInt(whole + fraction);
   let exponent = Number(written) - fraction.length;
-  if (coefficient === 0n) return { coefficient: 0n, exponent: 0 };
+  if (coefficient === 0n) {
+    return { coefficient: 0n, exponent: 0 };
+  }
   while (coefficient % 10n === 0n) {
     coefficient /= 10n;
     exponent += 1;

@@ -17,7 +17,9 @@ import {
 } from '../settings/writer-facing.js';
 import { bodySha256, type ProfileContent } from './schemas.js';
 
-export function creativeDefaultsOf(stored: unknown): WriterFacingSettingsV1 | null {
+export function creativeDefaultsOf(
+  stored: unknown,
+): WriterFacingSettingsV1 | null {
   if (stored === null) return null;
   const parsed = writerFacingSettingsSchema.safeParse(stored);
   if (!parsed.success)

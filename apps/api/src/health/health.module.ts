@@ -1,4 +1,5 @@
-import { DynamicModule, Module } from '@nestjs/common';
+import type { DynamicModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TerminusModule } from '@nestjs/terminus';
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../database-token.js';

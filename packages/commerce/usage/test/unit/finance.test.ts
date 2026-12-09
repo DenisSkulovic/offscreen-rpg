@@ -17,7 +17,9 @@ const fakeDb = (commitError?: unknown): Db =>
   ({
     transaction: async (work: (tx: Tx) => Promise<unknown>) => {
       const value = await work(fakeTx());
-      if (commitError !== undefined) throw commitError;
+      if (commitError !== undefined) {
+        throw commitError;
+      }
       return value;
     },
   }) as unknown as Db;

@@ -17,7 +17,9 @@ export class AuthOperations {
   private closed = false;
 
   run<T>(operation: () => Promise<T>): Promise<T> {
-    if (this.closed) throw new ServiceUnavailableException('Shutting down');
+    if (this.closed) {
+      throw new ServiceUnavailableException('Shutting down');
+    }
     const promise = Promise.resolve().then(operation);
     this.pending.add(promise);
     const forget = () => void this.pending.delete(promise);

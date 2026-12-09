@@ -9,7 +9,10 @@
   "opening": {
     "file": "opening.md",
     "offeredIntentions": [
-      { "label": "Walk the shore", "text": "Walk the shore and look for the tide." }
+      {
+        "label": "Walk the shore",
+        "text": "Walk the shore and look for the tide."
+      }
     ]
   },
   "inventionMaximum": {
@@ -28,5 +31,9 @@
   },
   "inventionPreset": "custom",
   "locks": [],
-  "recommendedProfile": { "key": "novelist", "sourceSequence": 1, "digest": "0000000000000000000000000000000000000000000000000000000000000000" }
+  "recommendedProfile": {
+    "key": "novelist",
+    "sourceSequence": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
 }

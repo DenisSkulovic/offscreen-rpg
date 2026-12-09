@@ -50,7 +50,9 @@ const NOTICES: Record<CommandNotice, string> = {
 
 /** Only meaningful transitions: the text is unchanged between progress reads. */
 function announcement(view: StoryView, hasNewPassage: boolean): string {
-  if (hasNewPassage) return 'A new passage is ready.';
+  if (hasNewPassage) {
+    return 'A new passage is ready.';
+  }
   if (view.phase === 'held' || view.phase === 'failed') {
     return PHASES[view.phase];
   }
@@ -85,7 +87,9 @@ export function NowScreen({
 
   // The passage first shown is already being read; a later one is offered once.
   const [readId, setReadId] = useState<string | null>();
-  if (view && readId === undefined) setReadId(publication?.id ?? null);
+  if (view && readId === undefined) {
+    setReadId(publication?.id ?? null);
+  }
   const hasNewPassage =
     publication !== null && readId !== undefined && publication.id !== readId;
 

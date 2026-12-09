@@ -109,18 +109,24 @@ const schema = z
       context.addIssue({ code: 'custom', path: [name] });
     if (env.MODELS_TRANSPORT === 'scripted') {
       // An unset deployment enables nothing.
-      if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc')
+      if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
         refuse('MODELS_TRANSPORT');
-      if (env.MODELS_SCRIPT_MODULE === undefined)
+      }
+      if (env.MODELS_SCRIPT_MODULE === undefined) {
         refuse('MODELS_SCRIPT_MODULE');
+      }
     } else {
-      if (env.MODELS_API_KEY === undefined) refuse('MODELS_API_KEY');
-      if (env.MODELS_SCRIPT_MODULE !== undefined)
+      if (env.MODELS_API_KEY === undefined) {
+        refuse('MODELS_API_KEY');
+      }
+      if (env.MODELS_SCRIPT_MODULE !== undefined) {
         refuse('MODELS_SCRIPT_MODULE');
+      }
     }
     const development = env.OFFSCREEN_DEPLOYMENT === 'development-poc';
-    if (env.DEV_INSPECTORS !== undefined && !development)
+    if (env.DEV_INSPECTORS !== undefined && !development) {
       refuse('DEV_INSPECTORS');
+    }
     // Private text never travels on the cache's credentials.
     if (
       env.PREVIEW_REDIS_URL !== undefined &&
@@ -128,13 +134,15 @@ const schema = z
         (env.REDIS_URL !== undefined &&
           new URL(env.REDIS_URL).username ===
             new URL(env.PREVIEW_REDIS_URL).username))
-    )
+    ) {
       refuse('PREVIEW_REDIS_URL');
+    }
     const deployed =
       env.OFFSCREEN_DEPLOYMENT === 'production' ||
       env.OFFSCREEN_DEPLOYMENT === 'staging';
-    if (deployed && env.WORKFLOW_BUNDLE_PATH === undefined)
+    if (deployed && env.WORKFLOW_BUNDLE_PATH === undefined) {
       refuse('WORKFLOW_BUNDLE_PATH');
+    }
     if (env.WRITER_ROUTE.transport !== env.MODELS_TRANSPORT) {
       refuse('MODELS_TRANSPORT');
       refuse('WRITER_ROUTE');

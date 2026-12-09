@@ -7,10 +7,16 @@ import type { AgentTurnInput, AgentTurnResult } from './agent-turn.workflow.ts';
 export type { AgentTurnInput, AgentTurnResult } from './agent-turn.workflow.ts';
 export { identityQuery } from './agent-turn.workflow.ts';
 
-export async function agentTurnWorkflow(input: AgentTurnInput): Promise<AgentTurnResult> {
+export async function agentTurnWorkflow(
+  input: AgentTurnInput,
+): Promise<AgentTurnResult> {
   return executeAgentTurn(input, {
     beforeGeneration: async (control, admitted) => {
-      await control.readbackAgentTool({ taskId: admitted.taskId, toolName: 'reordered', input: null });
+      await control.readbackAgentTool({
+        taskId: admitted.taskId,
+        toolName: 'reordered',
+        input: null,
+      });
     },
   });
 }

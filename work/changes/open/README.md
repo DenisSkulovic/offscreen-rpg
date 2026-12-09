@@ -58,9 +58,27 @@
 
 **DEV-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-06b-node-debugger/CHANGE.md), owner source join 2026-12-09; accepted candidate `10788f00f`. Shared Node attach `launch.json`; Cursor process-picker attach and TypeScript breakpoints NOT RUN.
 
+**DEV-07A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07a-package-formatting/CHANGE.md), owner source join 2026-12-09; accepted candidate `a1ca149b6`; joined `main` at `b0bc08711`; formatting commits `fb92a3b74`, `16d05d662`, `16164c36b`, `6192da2a1`; joined-tree Prettier **1038** files, **0** failures.
+
+**DEV-07C-1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-1-eslint-node-globals/CHANGE.md), owner source join 2026-12-09; accepted candidate `cda559be1`; joined `main` at `6b557648d`. Node ESLint globals without `no-redeclare` relaxation; joined-tree ESLint JSON **127** errors; `pnpm lint:web` PASS.
+
+**DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
+
+**DEV-07C-4 batch 3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-3/CHANGE.md), owner source join 2026-12-09; accepted candidate `b7117fdeb`; joined `main` at `9294fc083`. Mandatory curly in `packages/commerce/`, `packages/platform/` (**78** files, **681** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS. Batch 4 (`packages/domain/` excluding `story-play/`) not started.
+
+**DEV-07C-4 batch 2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-2/CHANGE.md), owner source join 2026-12-09; accepted candidate `48ff4a2b8`; joined `main` at `f13bcb9f2`. Mandatory curly in `packages/ai/models/`, `packages/ai/agents/` (**34** files, **578** fixes); joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
+
+**DEV-07C-4 batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-1/CHANGE.md), owner source join 2026-12-09; accepted candidate `3960644e8`; joined `main` at `15376e99b`. Mandatory curly in `apps/`, `packages/foundation/`, `packages/web/` (**84** files, **235** fixes); scoped quality `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
+
+**DEV-07C-3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-3-eslint-unused-imports/CHANGE.md), owner source join 2026-12-09; accepted candidate `971827029`; joined `main` at `57a934603`. Unused import specifiers and Usage type imports; ESLint JSON **84** errors; `pnpm lint:web` PASS; INFRA-REV-01 for `lifecycle.test.mjs` foreign-context refusal (not repaired).
+
 **DEV-05B:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-05b-typescript-web/CHANGE.md), owner source join 2026-12-09; accepted candidate `4a3fdba22`. Shared web TypeScript preset and ten frontend production `tsconfig.json` migrations.
 
 **GAME-OBS-06B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-06b-aborted-requests/CHANGE.md), owner source join 2026-12-09; accepted candidate `693693c06`. Aborted HTTP requests logged as `request aborted`; Loki query and Grafana panel NOT RUN.
+
+**GAME-OBS-08B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-08b-operation-spans/CHANGE.md), owner source join 2026-12-09; accepted candidate `133ee5b02`. API operation child spans, development deployment only; running stack NOT RUN.
+
+**GAME-OBS-08A:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-08a-api-request-traces/CHANGE.md), owner source join 2026-12-09; accepted candidate `5b1552ec7`. API request traces in Tempo and log-to-trace links, development deployment only; abort delivery to Loki, Grafana link, overhead and storage growth NOT RUN.
 
 **GAME-OBS-07B:** [archived compact Change](../archive/2026-12/other/2026-12-09--game-obs-07b-http-route-diagnostics/CHANGE.md), owner source join 2026-12-09; accepted candidate `69c656940`. Route templates on API request metrics and logs, route panels and recent 5xx records; Grafana rendering and the running API NOT RUN.
 

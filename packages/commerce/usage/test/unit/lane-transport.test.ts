@@ -48,7 +48,11 @@ const scriptedCtx = {
   priceDigest: 'a'.repeat(64),
 };
 
-const liveCtx = { ...scriptedCtx, transport: 'live' as const, priceDigest: livePrice };
+const liveCtx = {
+  ...scriptedCtx,
+  transport: 'live' as const,
+  priceDigest: livePrice,
+};
 
 test('historical create_lane and resume_lane digests omit optional transport', () => {
   const base = {
@@ -90,10 +94,7 @@ test('historical create_lane and resume_lane digests omit optional transport', (
 
 test('decideLane refuses malformed stored route approvals', () => {
   assert.equal(
-    decideLane(
-      scriptedLane({ routeApprovals: [null] }),
-      scriptedCtx,
-    ),
+    decideLane(scriptedLane({ routeApprovals: [null] }), scriptedCtx),
     'route_not_approved',
   );
   assert.equal(
@@ -127,10 +128,7 @@ test('decideLane enforces transport, enabled mode and live price digest', () => 
   );
   assert.equal(decideLane(liveLane(), liveCtx), undefined);
   assert.equal(
-    decideLane(
-      liveLane({ mode: 'disabled' }),
-      liveCtx,
-    ),
+    decideLane(liveLane({ mode: 'disabled' }), liveCtx),
     'lane_not_live_enabled',
   );
   assert.equal(

@@ -175,7 +175,9 @@ async function frozen<T>(
   assert.equal(after.observations, before.observations);
   assert.equal(after.permits, before.permits, 'zero permit change');
   assert.equal(after.dispatches, before.dispatches, 'zero dispatch');
-  if (laneToo) assert.deepEqual(after.lane, before.lane, 'lane unchanged');
+  if (laneToo) {
+    assert.deepEqual(after.lane, before.lane, 'lane unchanged');
+  }
   return out;
 }
 
@@ -492,8 +494,9 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
           { kind: 'partial', amount: '0.000002', tag: 'p3' },
           'state_mismatch',
         );
-        for (const id of [first, second, third])
+        for (const id of [first, second, third]) {
           await ackRefused(env, w, a, id);
+        }
         await resumeRefused(env, w);
       }),
   );
@@ -511,8 +514,9 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         ] as const;
         // Every attempt is opened before the first hold: a hold fences new operations.
         const made: Att[] = [];
-        for (const [label] of cases)
+        for (const [label] of cases) {
           made.push(await released(env, w, `fc-${label}`));
+        }
         for (const [i, [label, amount]] of cases.entries()) {
           const a = made[i]!;
           const inc = await inject(

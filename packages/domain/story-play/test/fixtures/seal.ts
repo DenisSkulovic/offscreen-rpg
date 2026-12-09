@@ -3,7 +3,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { TurnPorts } from '@offscreen/agents/turn';
 import { readDocument } from '@offscreen/document-collections';
-import type { Invocation, Observation } from '../../src/writing/tool-effects/records.js';
+import type {
+  Invocation,
+  Observation,
+} from '../../src/writing/tool-effects/records.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import type { Proposal } from '../../src/publication/proposal.js';
 import type { WriterPurpose } from '../../src/writing/policy.js';
@@ -76,7 +79,8 @@ type Extra = Partial<{
 
 /** An opening/continuation proposal that selects `path` as the passage. */
 export function openingProposal(
-  passage: { kind: 'direct'; text: string } | { kind: 'selected-file'; path: string },
+  passage:
+    { kind: 'direct'; text: string } | { kind: 'selected-file'; path: string },
   extra: Extra = {},
 ): Proposal {
   return {
@@ -100,9 +104,7 @@ export function initProposal(extra: Extra = {}): Proposal {
 }
 
 /** The attempt's seal-relevant row. */
-export async function attemptRow(
-  h: WorkingHarness,
-): Promise<{
+export async function attemptRow(h: WorkingHarness): Promise<{
   status: string;
   sealed_digest: string | null;
   sealed_proposal: Record<string, unknown> | null;
@@ -163,13 +165,15 @@ export async function recordPublishedDocument(
   publicationId?: string,
 ): Promise<string> {
   return withMigrator(h.fx, async (c) => {
-    const id = publicationId ?? await insertPublication(c, {
-      storyId: h.storyId,
-      admissionId: h.admissionId,
-      attemptId: h.attemptId,
-      sequence: 1,
-      kind: 'foundation',
-    });
+    const id =
+      publicationId ??
+      (await insertPublication(c, {
+        storyId: h.storyId,
+        admissionId: h.admissionId,
+        attemptId: h.attemptId,
+        sequence: 1,
+        kind: 'foundation',
+      }));
     for (const d of documents)
       await c.query(
         `insert into story_publication_document (publication_id, document_id, version_id, role) values ($1, $2, $3, $4)`,
@@ -206,7 +210,12 @@ export async function insertActiveDrafts(
   byteLength: number,
   paths?: readonly string[],
 ): Promise<string[]> {
-  const d = await insertContentRow(h, storyId, `draft-body-${storyId}-${byteLength}`, byteLength);
+  const d = await insertContentRow(
+    h,
+    storyId,
+    `draft-body-${storyId}-${byteLength}`,
+    byteLength,
+  );
   const ids: string[] = [];
   await withMigrator(h.fx, async (c) => {
     for (let i = 0; i < count; i += 1) {
@@ -235,7 +244,8 @@ export function baseReader(h: WorkingHarness): {
     readBase: async (tx, wanted) => {
       calls.push(wanted);
       const documentId = byDigest.get(wanted);
-      if (documentId === undefined) throw new Error(`no base document ${wanted}`);
+      if (documentId === undefined)
+        throw new Error(`no base document ${wanted}`);
       const r = await readDocument(tx, h.owner, {
         ref: { collectionId: h.base.collectionId, edition: h.base.edition },
         documentId,
@@ -276,7 +286,12 @@ export function scriptedPorts(
   ports: TurnPorts;
   log: { name: string; kind: string; effectKey: string; outcome: unknown }[];
 } {
-  const log: { name: string; kind: string; effectKey: string; outcome: unknown }[] = [];
+  const log: {
+    name: string;
+    kind: string;
+    effectKey: string;
+    outcome: unknown;
+  }[] = [];
   let step = 0;
   const ports: TurnPorts = {
     async generateStep() {

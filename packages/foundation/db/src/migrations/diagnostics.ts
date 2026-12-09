@@ -52,7 +52,10 @@ export function formatMigrationFailure(error: unknown): string {
     return LOCK_BUSY_MESSAGE;
   }
 
-  if (error instanceof MigrationTargetError || error instanceof MigrationStateError) {
+  if (
+    error instanceof MigrationTargetError ||
+    error instanceof MigrationStateError
+  ) {
     return error.message;
   }
 

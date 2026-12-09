@@ -203,7 +203,10 @@ export async function publishBuiltinProfile(
         .where(
           and(
             eq(storytellerBuiltinRelease.profileId, profileId),
-            eq(storytellerBuiltinRelease.sourceSequence, manifest.sourceSequence),
+            eq(
+              storytellerBuiltinRelease.sourceSequence,
+              manifest.sourceSequence,
+            ),
           ),
         );
 
@@ -232,7 +235,10 @@ export async function publishBuiltinProfile(
         return { status: 'refused', code: 'stale' };
       }
 
-      const skillRefusal = await skillSetRefusal(tx, profileContent.skillVersionIds);
+      const skillRefusal = await skillSetRefusal(
+        tx,
+        profileContent.skillVersionIds,
+      );
       if (skillRefusal) return { status: 'refused', code: skillRefusal };
 
       const head = await headRevision(tx, profileId);

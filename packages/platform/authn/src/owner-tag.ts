@@ -31,10 +31,16 @@ export function checkOwnerTag(
   headerValues: readonly string[],
   expected: string,
 ): OwnerTagCheck {
-  if (headerValues.length === 0) return 'missing';
+  if (headerValues.length === 0) {
+    return 'missing';
+  }
   const [value] = headerValues;
-  if (headerValues.length > 1 || value === undefined) return 'malformed';
-  if (!OWNER_TAG_PATTERN.test(value)) return 'malformed';
+  if (headerValues.length > 1 || value === undefined) {
+    return 'malformed';
+  }
+  if (!OWNER_TAG_PATTERN.test(value)) {
+    return 'malformed';
+  }
   const actual = Buffer.from(value);
   const wanted = Buffer.from(expected);
   return actual.length === wanted.length && timingSafeEqual(actual, wanted)

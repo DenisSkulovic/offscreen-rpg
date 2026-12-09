@@ -47,7 +47,9 @@ export function selectorEntries(
   const entries: [(typeof SELECTOR_FIELDS)[number], string][] = [];
   for (const field of SELECTOR_FIELDS) {
     const value = selector?.[field];
-    if (value !== undefined) entries.push([field, value]);
+    if (value !== undefined) {
+      entries.push([field, value]);
+    }
   }
   return entries;
 }
@@ -165,14 +167,24 @@ export function checkRevisionVector(
   const seen = new Set<string>();
   for (const entry of vector) {
     const id = `${entry.scopeKind}\u0000${entry.scopeKey}`;
-    if (seen.has(id)) return 'unexpected_scope';
+    if (seen.has(id)) {
+      return 'unexpected_scope';
+    }
     seen.add(id);
   }
   const wanted = new Set(
     required.map((scope) => `${scope.kind}\u0000${scope.key}`),
   );
-  for (const id of wanted) if (!seen.has(id)) return 'missing_scope';
-  for (const id of seen) if (!wanted.has(id)) return 'unexpected_scope';
+  for (const id of wanted) {
+    if (!seen.has(id)) {
+      return 'missing_scope';
+    }
+  }
+  for (const id of seen) {
+    if (!wanted.has(id)) {
+      return 'unexpected_scope';
+    }
+  }
   return undefined;
 }
 
@@ -194,8 +206,12 @@ export function resolveSnapshot(
   let total = 0;
   for (const scope of required) {
     const rules = stored.get(scopeId(scope));
-    if (rules === undefined) return 'snapshot_missing';
-    if (rules.length > MAX_RULES_PER_SCOPE) return 'too_many_rules';
+    if (rules === undefined) {
+      return 'snapshot_missing';
+    }
+    if (rules.length > MAX_RULES_PER_SCOPE) {
+      return 'too_many_rules';
+    }
     total += rules.length;
   }
   return total > MAX_RULES_TOTAL ? 'too_many_rules' : undefined;
@@ -209,11 +225,17 @@ export function mandatoryRuleGap(
   kind: ScopeKind,
   rules: readonly MoneyRule[],
 ): 'lifetime' | 'local_day' | undefined {
-  if (kind === 'story') return undefined;
+  if (kind === 'story') {
+    return undefined;
+  }
   const has = (window: MoneyRule['window']['kind']) =>
     rules.some((rule) => isUnfiltered(rule) && rule.window.kind === window);
-  if (!has('lifetime')) return 'lifetime';
-  if (kind === 'platform' && !has('local_day')) return 'local_day';
+  if (!has('lifetime')) {
+    return 'lifetime';
+  }
+  if (kind === 'platform' && !has('local_day')) {
+    return 'local_day';
+  }
   return undefined;
 }
 
@@ -249,7 +271,9 @@ export function checkRuleContinuity(
   const byKey = new Map(next.map((rule) => [rule.key, rule]));
   for (const before of previous) {
     const after = byKey.get(before.key);
-    if (after === undefined) return 'rule_removed';
+    if (after === undefined) {
+      return 'rule_removed';
+    }
     if (
       canonicalJson(selectorEntries(before.selector)) !==
       canonicalJson(selectorEntries(after.selector))

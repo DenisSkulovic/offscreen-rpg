@@ -1,11 +1,5 @@
 import assert from 'node:assert/strict';
-import {
-  mkdtempSync,
-  mkdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -88,7 +82,10 @@ test('closure results are stably sorted', () => {
   writeWorkspace(root, 'packages/alpha', { name: '@offscreen/alpha' });
   writeWorkspace(root, 'packages/zed', { name: '@offscreen/zed' });
   const closure = workspaceClosure(root, 'apps/root', { mode: 'runtime' });
-  assert.deepEqual(closure, [...closure].sort((a, b) => a.localeCompare(b)));
+  assert.deepEqual(
+    closure,
+    [...closure].sort((a, b) => a.localeCompare(b)),
+  );
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -98,7 +95,10 @@ test('selectWorkspaceImages uses workspace prefixes only', () => {
     selectWorkspaceImages(['packages/foundation/db/src/index.ts'], graph),
     ['api'],
   );
-  assert.deepEqual(selectWorkspaceImages(['apps/worker/src/main.ts'], graph), []);
+  assert.deepEqual(
+    selectWorkspaceImages(['apps/worker/src/main.ts'], graph),
+    [],
+  );
   assert.deepEqual(selectWorkspaceImages(['docs/guide.md'], graph), []);
 });
 
@@ -142,10 +142,7 @@ test('grouped leaves join the same closure and placeholders do not', () => {
     'packages/domain/grouped-build',
   ]);
   assert.equal(
-    workspaceDirectoryForPath(
-      root,
-      'packages/ai/grouped-runtime/src/index.ts',
-    ),
+    workspaceDirectoryForPath(root, 'packages/ai/grouped-runtime/src/index.ts'),
     'packages/ai/grouped-runtime',
   );
   assert.equal(

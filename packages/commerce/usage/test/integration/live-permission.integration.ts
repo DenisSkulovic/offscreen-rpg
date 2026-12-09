@@ -55,7 +55,9 @@ test('scripted open rejects a forbidden permission association', async (t) => {
   const original = authority.checkCurrentAdmission.bind(authority);
   authority.checkCurrentAdmission = async (tx, admission, binding) => {
     const result = await original(tx, admission, binding);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      return result;
+    }
     const base = result.current as CurrentAdmission;
     const association = livePermissionAssociationOf(admission);
     const current: CurrentAdmission = {
@@ -102,6 +104,8 @@ test('opening reuse refuses before initialization is financially cleared', async
     ),
   );
   assert.equal(result.status, 'committed');
-  if (result.status !== 'committed') throw new Error('expected commit');
+  if (result.status !== 'committed') {
+    throw new Error('expected commit');
+  }
   assert.equal(result.value, 'live_permission_opening_unavailable');
 });

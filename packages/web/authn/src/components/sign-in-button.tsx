@@ -37,7 +37,9 @@ export function SignInButton() {
       }
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (!buttonRef.current?.contains(event.target as Node | null)) cancel();
+      if (!buttonRef.current?.contains(event.target as Node | null)) {
+        cancel();
+      }
     };
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('pointerdown', onPointerDown);
@@ -50,7 +52,9 @@ export function SignInButton() {
   }, []);
 
   useEffect(() => {
-    if (!failed || pending || !restoreFocus.current) return;
+    if (!failed || pending || !restoreFocus.current) {
+      return;
+    }
     restoreFocus.current = false;
     const button = buttonRef.current;
     const active = document.activeElement;
@@ -69,7 +73,9 @@ export function SignInButton() {
   }, [failed, pending]);
 
   async function signIn() {
-    if (inFlight.current) return;
+    if (inFlight.current) {
+      return;
+    }
     inFlight.current = true;
     restoreFocus.current = document.activeElement === buttonRef.current;
     setPending(true);
@@ -80,7 +86,9 @@ export function SignInButton() {
         callbackURL: signInDestination(),
         errorCallbackURL: '/sign-in?error=signin',
       });
-      if (!result.error) return; // the browser is navigating to GitHub
+      if (!result.error) {
+        return;
+      } // the browser is navigating to GitHub
     } catch {
       // fall through to the retryable message
     }

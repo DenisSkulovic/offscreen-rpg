@@ -37,7 +37,8 @@ export interface PreparedNarrativeStart {
   digest: string;
 }
 
-const lockPattern = /^invention\.(characters|places|groups|worldElements|history)$/;
+const lockPattern =
+  /^invention\.(characters|places|groups|worldElements|history)$/;
 
 function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');

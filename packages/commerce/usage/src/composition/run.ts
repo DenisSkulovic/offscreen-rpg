@@ -84,10 +84,14 @@ export async function bindRun(
       ),
     )
     .returning({ id: usageOperation.id });
-  if (moved.length === 1) return { status: 'bound' };
+  if (moved.length === 1) {
+    return { status: 'bound' };
+  }
 
   const row = await findOperationById(tx, operationId);
-  if (row === undefined) return refused('operation_missing');
+  if (row === undefined) {
+    return refused('operation_missing');
+  }
   const current = storedRun(row);
   if (current !== undefined) {
     return sameRun(current, parsed.data)
@@ -106,6 +110,8 @@ export function requireRun(
   run: RunRef,
 ): 'run_unbound' | 'run_mismatch' | undefined {
   const current = storedRun(operation);
-  if (current === undefined) return 'run_unbound';
+  if (current === undefined) {
+    return 'run_unbound';
+  }
   return sameRun(current, run) ? undefined : 'run_mismatch';
 }

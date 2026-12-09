@@ -70,7 +70,9 @@ export async function applyBatch(
 ): Promise<EditResult> {
   // 1. Validate and hash outside any transaction.
   const prepared = prepareBatch(input);
-  if (prepared.kind === 'invalid-input') return prepared;
+  if (prepared.kind === 'invalid-input') {
+    return prepared;
+  }
   const { batch } = prepared;
   const digest = canonicalDigest('edit-batch', actor, batch.digestInput);
   return db.transaction((tx) => commitEdit(tx, actor, batch, digest));
@@ -158,12 +160,18 @@ export async function commitEdit(
 
   // 1. Serialize every writer of this collection; hide absence and non-membership alike.
   const root = await lockRoot(tx, collectionId);
-  if (root === undefined) return NOT_AVAILABLE;
+  if (root === undefined) {
+    return NOT_AVAILABLE;
+  }
   let role: Awaited<ReturnType<typeof readGrantRole>>;
   if (access.kind === 'ordinary') {
-    if (root.mode !== 'ordinary') return NOT_AVAILABLE;
+    if (root.mode !== 'ordinary') {
+      return NOT_AVAILABLE;
+    }
     role = await readGrantRole(tx, collectionId, actor.userId);
-    if (role === undefined) return NOT_AVAILABLE;
+    if (role === undefined) {
+      return NOT_AVAILABLE;
+    }
   } else if (
     root.mode !== 'managed' ||
     root.managerScopeId !== access.scopeId
@@ -174,21 +182,29 @@ export async function commitEdit(
   // 2. Replay by receipt: same digest returns the stored result.
   const receipt = await findReceipt(tx, collectionId, operationId);
   if (receipt !== undefined) {
-    if (receipt.digest !== digest) return OPERATION_CONFLICT;
-    if (receipt.resultKind === 'no-op')
+    if (receipt.digest !== digest) {
+      return OPERATION_CONFLICT;
+    }
+    if (receipt.resultKind === 'no-op') {
       return { kind: 'no-op', replayed: true };
+    }
     if (
       receipt.resultKind !== 'edition-created' ||
       receipt.resultEdition === null
-    )
+    ) {
       return OPERATION_CONFLICT;
+    }
     return readCommitted(tx, collectionId, receipt.resultEdition, true);
   }
 
   // 3. Fresh authorization: only an owner or editor of an active collection writes.
   if (access.kind === 'ordinary') {
-    if (role === 'reader') return FORBIDDEN;
-    if (root.retiredAt !== null) return RETIRED;
+    if (role === 'reader') {
+      return FORBIDDEN;
+    }
+    if (root.retiredAt !== null) {
+      return RETIRED;
+    }
   }
 
   // 4. CAS: the base edition (batches) and each document's expected version.
@@ -197,11 +213,14 @@ export async function commitEdit(
     .from(collectionEdition)
     .where(eq(collectionEdition.collectionId, collectionId));
   const headEdition = head?.edition ?? 0;
-  if (batch.baseEdition !== undefined && batch.baseEdition !== headEdition)
+  if (batch.baseEdition !== undefined && batch.baseEdition !== headEdition) {
     return { kind: 'conflict', reason: 'base-edition' };
+  }
   const openVersions = await loadOpenVersions(tx, collectionId);
   const plan = await planChanges(tx, collectionId, batch.changes, openVersions);
-  if (plan.kind === 'conflict') return plan;
+  if (plan.kind === 'conflict') {
+    return plan;
+  }
 
   // 5. Same-content edits are a no-op: no version, but a receipt. A managed batch with no
   //    changes at all is an intentional empty checkpoint and does advance the edition.
@@ -230,7 +249,9 @@ export async function commitEdit(
     ...plan.opens.map((v) => v.path),
   ];
   const collision = pathSetCollision(finalPaths);
-  if (collision !== undefined) return { kind: 'path-conflict', collision };
+  if (collision !== undefined) {
+    return { kind: 'path-conflict', collision };
+  }
 
   // 7. Contents are immutable and deduplicated; an edit's body may delta against its predecessor.
   await writeContents(
@@ -260,10 +281,11 @@ export async function commitEdit(
     .insert(collectionEdition)
     .values({ collectionId, edition, title, operationId });
   await closeIntervals(tx, collectionId, edition, plan.closes);
-  if (plan.creates.length > 0)
+  if (plan.creates.length > 0) {
     await tx
       .insert(collectionDocument)
       .values(plan.creates.map((id) => ({ id, collectionId })));
+  }
   if (plan.opens.length > 0) {
     await tx.insert(collectionDocumentVersion).values(
       plan.opens.map((version) => ({
@@ -281,7 +303,9 @@ export async function commitEdit(
   }
   // 9. Search text follows the open versions: index what opened, prune what closed.
   const texts = new Map<string, string | undefined>();
-  for (const { body } of plan.bodies) texts.set(body.sha256, body.text);
+  for (const { body } of plan.bodies) {
+    texts.set(body.sha256, body.text);
+  }
   const opened = new Map<string, string | undefined>(
     plan.opens.map((v) => [v.bodySha256, texts.get(v.bodySha256)]),
   );
@@ -346,33 +370,39 @@ async function planChanges(
     }
     const current = open.get(change.documentId);
     if (change.kind === 'restore') {
-      if (current !== undefined)
+      if (current !== undefined) {
         return {
           kind: 'conflict',
           reason: 'not-removed',
           documentId: change.documentId,
         };
+      }
       const source = await readRetainedVersion(
         tx,
         collectionId,
         change.documentId,
         change.fromVersionId,
       );
-      if (source === undefined)
+      if (source === undefined) {
         return {
           kind: 'conflict',
           reason: 'version',
           documentId: change.documentId,
         };
+      }
       plan.opens.push({ ...source, path: change.path ?? source.path });
       continue;
     }
-    if (current === undefined || current.versionId !== change.expectedVersionId)
+    if (
+      current === undefined ||
+      current.versionId !== change.expectedVersionId
+    ) {
       return {
         kind: 'conflict',
         reason: 'version',
         documentId: change.documentId,
       };
+    }
     if (change.kind === 'remove') {
       plan.closes.push(current);
       continue;
@@ -385,7 +415,9 @@ async function planChanges(
       labels: change.labels ?? current.labels,
       bodySha256: change.body?.sha256 ?? current.bodySha256,
     };
-    if (sameVersion(current, next)) continue;
+    if (sameVersion(current, next)) {
+      continue;
+    }
     plan.closes.push(current);
     plan.opens.push(next);
     if (change.body !== undefined) {
@@ -455,7 +487,9 @@ async function readEditionTitle(
         eq(collectionEdition.edition, edition),
       ),
     );
-  if (row === undefined) throw new Error('Head edition is missing');
+  if (row === undefined) {
+    throw new Error('Head edition is missing');
+  }
   return row.title;
 }
 
@@ -466,7 +500,9 @@ async function closeIntervals(
   edition: number,
   closes: readonly OpenVersion[],
 ): Promise<void> {
-  if (closes.length === 0) return;
+  if (closes.length === 0) {
+    return;
+  }
   const closed = await tx
     .update(collectionDocumentVersion)
     .set({ toEdition: edition })
@@ -481,8 +517,9 @@ async function closeIntervals(
       ),
     )
     .returning({ versionId: collectionDocumentVersion.versionId });
-  if (closed.length !== closes.length)
+  if (closed.length !== closes.length) {
     throw new Error('Open interval was not closed exactly once');
+  }
 }
 
 /** The result of an edition, read back identically for a fresh commit and a replay. */
