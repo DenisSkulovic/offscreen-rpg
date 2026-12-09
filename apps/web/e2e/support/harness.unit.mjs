@@ -13,12 +13,18 @@ import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
+import { derivedEnv } from '../../../../infra/development/host-identity.mjs';
 import { isLoopbackHost, parseAlias } from './egress-guard.ts';
 import {
   checkPreconditions,
   isLoopbackUrl,
   TEMPORAL_CLI_SHA256,
 } from './preconditions.ts';
+import {
+  checkWorkbenchOverrides,
+  readStackProfile,
+  toWorkbenchEnvs,
+} from './workbench-profile.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../../../..');
@@ -83,6 +89,61 @@ test('missing variables, provider keys and remote targets are NOT RUN', () => {
     () => checkPreconditions({ ...env, TEMPORAL_CLI: process.execPath }, root),
     /digest/,
   );
+});
+
+test('the stack profile is ordinary unless workbench is asked for', () => {
+  assert.equal(readStackProfile(undefined), 'ordinary');
+  assert.equal(readStackProfile('ordinary'), 'ordinary');
+  assert.equal(readStackProfile('workbench'), 'workbench');
+  for (const value of ['', 'Workbench', 'dev'])
+    assert.throws(() => readStackProfile(value), /NOT RUN/);
+});
+
+test('the workbench environments keep the preload, trust one certificate and add no preview', () => {
+  const preload = '--import=file:///egress-guard.ts';
+  const ordinary = {
+    api: { NODE_OPTIONS: preload },
+    worker: { NODE_OPTIONS: preload },
+    web: {
+      NODE_OPTIONS: preload,
+      NODE_ENV: 'production',
+      OFFSCREEN_E2E_HOST_ALIAS: 'game-api:3001=127.0.0.1:4000',
+    },
+  };
+  const envs = toWorkbenchEnvs(ordinary, {
+    apiOrigin: 'https://127.0.0.1:4000',
+    inspectorIds: ['a', 'b'],
+    apiTls: derivedEnv('/work', 'api'),
+    webTrust: derivedEnv('/work', 'web'),
+  });
+  assert.deepEqual(envs.api, {
+    NODE_OPTIONS: preload,
+    ...derivedEnv('/work', 'api'),
+    DEV_INSPECTORS: 'a,b',
+  });
+  assert.deepEqual(envs.worker, ordinary.worker);
+  assert.deepEqual(envs.web, {
+    ...derivedEnv('/work', 'web'),
+    NODE_OPTIONS: `--use-openssl-ca ${preload}`,
+    NODE_ENV: 'development',
+    API_INTERNAL_URL: 'https://127.0.0.1:4000',
+    OFFSCREEN_DEV_WORKBENCH: '1',
+    OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK: '1',
+  });
+  for (const name of [
+    'DEV_INSPECTORS',
+    'PREVIEW_REDIS_URL',
+    'PREVIEW_SUBSCRIBER_REDIS_URL',
+    'MODELS_TRANSPORT',
+    'NODE_TLS_REJECT_UNAUTHORIZED',
+    'STORY_SYNTHETIC_FUNDING',
+    'OFFSCREEN_DEPLOYMENT',
+  ])
+    assert.throws(
+      () => checkWorkbenchOverrides({ [name]: undefined }),
+      new RegExp(name),
+    );
+  checkWorkbenchOverrides({ STORY_QUOTE_TTL: '1' });
 });
 
 test('loopback rules', () => {
@@ -163,6 +224,68 @@ test('the preload refuses a non-loopback fetch and socket, records them and appl
       },
     );
     assert.equal(aliased.status, 0, aliased.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('only the exact Next version check is answered locally; the guard still refuses the rest', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'egress-'));
+  try {
+    const check = 'https://registry.npmjs.org/-/package/next/dist-tags';
+    const run = (answer) => {
+      const log = join(dir, `egress-${answer}.log`);
+      writeFileSync(log, '');
+      const script = `
+        const url = '${check}';
+        const tried = async (target, init) => {
+          try { return await (await fetch(target, init)).json(); }
+          catch { return 'refused'; }
+        };
+        console.log(JSON.stringify([
+          await tried(url),
+          await tried(url, { method: 'POST' }),
+          await tried(url + '?x=1'),
+          await tried('https://registry.npmjs.org/next'),
+        ]));
+      `;
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--import',
+          pathToFileURL(join(here, 'egress-guard.ts')).href,
+          '--input-type=module',
+          '-e',
+          script,
+        ],
+        {
+          env: {
+            PATH: process.env.PATH,
+            OFFSCREEN_E2E_EGRESS_LOG: log,
+            ...(answer && { OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK: '1' }),
+          },
+          timeout: 20_000,
+          encoding: 'utf8',
+        },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      return {
+        answers: JSON.parse(result.stdout),
+        refused: readFileSync(log, 'utf8').trim().split('\n').length,
+      };
+    };
+    const refused = ['refused', 'refused', 'refused'];
+
+    const workbench = run(true);
+    const [local, ...others] = workbench.answers;
+    assert.equal(local.latest, local.canary);
+    assert.match(local.latest, /^\d+\.\d+\.\d+/);
+    assert.deepEqual(others, refused);
+    assert.equal(workbench.refused, 3);
+
+    const ordinary = run(false);
+    assert.deepEqual(ordinary.answers, ['refused', ...refused]);
+    assert.equal(ordinary.refused, 4);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

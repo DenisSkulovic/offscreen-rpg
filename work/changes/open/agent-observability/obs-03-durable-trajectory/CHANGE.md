@@ -1,6 +1,6 @@
 # OBS-03 | Ordinary durable agent trajectory
 
-**Standing:** corrected against [READINESS.md](READINESS.md) (H01–H08) and submitted for focused independent confirmation. Owner direction 2026-12-09: eligible tasks go into construction without a repeated full review; no task is accepted, and tracing reaches `main`, only after confirmation. Target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory`. [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
+**Standing:** READY for construction after [focused confirmation](READINESS-CONFIRMATION.md) of H01–H08 in [READINESS.md](READINESS.md), candidate `f49b99453`. Owner-authorized construction proceeds on the Change branch; built-result review and source join remain required. Target `implementation/agent-observability`; branch `change/obs-03-durable-trajectory`. [Parent](../README.md), [task queue](TASKS.md), [source map](SOURCE-MAP.md), [design §8](../../../../designs/open/campaign/WRITER-QUALITY-EVALUATION.md#8-local-agent-observability--selected-next-evolution-2026-12-08). No paid calls, protected content, new persistence, recovery policy or provider changes.
 
 ## Outcome
 

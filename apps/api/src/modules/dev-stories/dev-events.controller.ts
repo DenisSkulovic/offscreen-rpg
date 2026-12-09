@@ -56,11 +56,8 @@ function messages(
         } else if (event.type === 'snapshot') {
           id = '';
         }
-        subscriber.next(
-          event.type === 'heartbeat'
-            ? ({ comment: 'heartbeat' } as unknown as MessageEvent)
-            : { type: event.type, id, data: event },
-        );
+        // The heartbeat is a typed frame too: `EventSource` never sees an SSE comment.
+        subscriber.next({ type: event.type, id, data: event });
         if (response.writableNeedDrain) {
           await once(response, 'drain', { signal: gone.signal }).catch(
             () => undefined,
@@ -136,12 +133,9 @@ export class DevEventsController implements BeforeApplicationShutdown {
     }
     return messages(
       stream,
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- prior SSE handler contract
+
       request.res!,
-      devCursorPattern.test(lastEventId ?? '')
-        ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- pattern match implies defined id
-          lastEventId!
-        : '',
+      devCursorPattern.test(lastEventId ?? '') ? lastEventId! : '',
     );
   }
 

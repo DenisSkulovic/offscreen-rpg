@@ -1,0 +1,2954 @@
+[
+  {
+    "file": "apps/api/src/app.module.ts",
+    "line": 23,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected empty class.",
+    "source": "export class AppModule {}"
+  },
+  {
+    "file": "apps/api/src/bootstrap/local-admin.ts",
+    "line": 119,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "    () => logger.error('admin database connection error outside a request'),"
+  },
+  {
+    "file": "apps/api/src/bootstrap/local-admin.ts",
+    "line": 136,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "      logger.error(`local admin: ${step} failed (${errorCode(error)})`);"
+  },
+  {
+    "file": "apps/api/src/bootstrap/nest-logger.ts",
+    "line": 11,
+    "column": 15,
+    "ruleId": "@typescript-eslint/no-empty-function",
+    "severity": "error",
+    "message": "Unexpected empty method 'log'.",
+    "source": "  log(): void {}"
+  },
+  {
+    "file": "apps/api/src/bootstrap/nest-logger.ts",
+    "line": 12,
+    "column": 17,
+    "ruleId": "@typescript-eslint/no-empty-function",
+    "severity": "error",
+    "message": "Unexpected empty method 'debug'.",
+    "source": "  debug(): void {}"
+  },
+  {
+    "file": "apps/api/src/bootstrap/nest-logger.ts",
+    "line": 13,
+    "column": 19,
+    "ruleId": "@typescript-eslint/no-empty-function",
+    "severity": "error",
+    "message": "Unexpected empty method 'verbose'.",
+    "source": "  verbose(): void {}"
+  },
+  {
+    "file": "apps/api/src/bootstrap/request-logging.ts",
+    "line": 58,
+    "column": 74,
+    "ruleId": "@typescript-eslint/no-unsafe-argument",
+    "severity": "error",
+    "message": "Unsafe argument of type `any` assigned to a parameter of type `{ responseTime?: unknown; }`.",
+    "source": "    customSuccessObject: (req, res, value) => completionFields(req, res, value),"
+  },
+  {
+    "file": "apps/api/src/bootstrap/request-logging.ts",
+    "line": 60,
+    "column": 34,
+    "ruleId": "@typescript-eslint/no-unsafe-argument",
+    "severity": "error",
+    "message": "Unsafe argument of type `any` assigned to a parameter of type `{ responseTime?: unknown; }`.",
+    "source": "      completionFields(req, res, value),"
+  },
+  {
+    "file": "apps/api/src/bootstrap/request-metrics.ts",
+    "line": 68,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always falsy.",
+    "source": "    if (passedOn) {"
+  },
+  {
+    "file": "apps/api/src/bootstrap/story-runtime.ts",
+    "line": 48,
+    "column": 5,
+    "ruleId": "preserve-caught-error",
+    "severity": "error",
+    "message": "There is no `cause` attached to the symptom error being thrown.",
+    "source": "    throw new Error((error as Error).message);"
+  },
+  {
+    "file": "apps/api/src/bootstrap/story-runtime.ts",
+    "line": 73,
+    "column": 24,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since it does not change the type of the expression.",
+    "source": "  const report = () => void logger.warn('redis connection error') as undefined;"
+  },
+  {
+    "file": "apps/api/src/bootstrap/story-runtime.ts",
+    "line": 73,
+    "column": 24,
+    "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+    "severity": "error",
+    "message": "void operator shouldn't be used on void; it should convey that a return value is being ignored",
+    "source": "  const report = () => void logger.warn('redis connection error') as undefined;"
+  },
+  {
+    "file": "apps/api/src/bootstrap/story-runtime.ts",
+    "line": 73,
+    "column": 29,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Placing a void expression inside another expression is forbidden. Move it to its own statement instead.",
+    "source": "  const report = () => void logger.warn('redis connection error') as undefined;"
+  },
+  {
+    "file": "apps/api/src/config/env.schema.ts",
+    "line": 230,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    url = readRedisConfig({ REDIS_URL: raw })!.url;"
+  },
+  {
+    "file": "apps/api/src/health/health.module.ts",
+    "line": 9,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected class with only static properties.",
+    "source": "export class HealthModule {"
+  },
+  {
+    "file": "apps/api/src/http/omit.ts",
+    "line": 7,
+    "column": 15,
+    "ruleId": "@typescript-eslint/no-dynamic-delete",
+    "severity": "error",
+    "message": "Do not delete dynamically computed property keys.",
+    "source": "  delete copy[key];"
+  },
+  {
+    "file": "apps/api/src/modules/admin/admin.module.ts",
+    "line": 14,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected class with only static properties.",
+    "source": "export class AdminModule {"
+  },
+  {
+    "file": "apps/api/src/modules/auth/auth-operations.ts",
+    "line": 44,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected empty class.",
+    "source": "export class AuthOperationsModule {}"
+  },
+  {
+    "file": "apps/api/src/modules/auth/auth.module.ts",
+    "line": 9,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected class with only static properties.",
+    "source": "export class AuthModule {"
+  },
+  {
+    "file": "apps/api/src/modules/collections/collections.module.ts",
+    "line": 12,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected class with only static properties.",
+    "source": "export class CollectionsModule {"
+  },
+  {
+    "file": "apps/api/src/modules/dev-stories/dev-events.controller.ts",
+    "line": 23,
+    "column": 1,
+    "ruleId": "(parser)",
+    "severity": "warning",
+    "message": "Unused eslint-disable directive (no problems were reported from '@typescript-eslint/consistent-type-imports').",
+    "source": "// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata"
+  },
+  {
+    "file": "apps/api/src/modules/dev-stories/dev-events.controller.ts",
+    "line": 61,
+    "column": 16,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "            ? ({ comment: 'heartbeat' } as unknown as MessageEvent)"
+  },
+  {
+    "file": "apps/api/src/modules/dev-stories/dev-stories.module.ts",
+    "line": 17,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected class with only static properties.",
+    "source": "export class DevStoriesModule {"
+  },
+  {
+    "file": "apps/api/src/modules/stories/stories.module.ts",
+    "line": 17,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected class with only static properties.",
+    "source": "export class StoriesModule {"
+  },
+  {
+    "file": "apps/api/src/modules/story-archive/story-archive.module.ts",
+    "line": 13,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected class with only static properties.",
+    "source": "export class StoryArchiveModule {"
+  },
+  {
+    "file": "apps/api/src/modules/story-play/commands.controller.ts",
+    "line": 33,
+    "column": 1,
+    "ruleId": "(parser)",
+    "severity": "warning",
+    "message": "Unused eslint-disable directive (no problems were reported from '@typescript-eslint/consistent-type-imports').",
+    "source": "// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata"
+  },
+  {
+    "file": "apps/api/src/modules/story-play/events.controller.ts",
+    "line": 26,
+    "column": 1,
+    "ruleId": "(parser)",
+    "severity": "warning",
+    "message": "Unused eslint-disable directive (no problems were reported from '@typescript-eslint/consistent-type-imports').",
+    "source": "// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata"
+  },
+  {
+    "file": "apps/api/src/modules/story-play/events.controller.ts",
+    "line": 45,
+    "column": 8,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "    ? ({ comment: 'heartbeat' } as unknown as MessageEvent)"
+  },
+  {
+    "file": "apps/api/src/modules/story-play/quotes.controller.ts",
+    "line": 23,
+    "column": 1,
+    "ruleId": "(parser)",
+    "severity": "warning",
+    "message": "Unused eslint-disable directive (no problems were reported from '@typescript-eslint/consistent-type-imports').",
+    "source": "// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata"
+  },
+  {
+    "file": "apps/api/src/modules/story-play/story-play.module.ts",
+    "line": 39,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-extraneous-class",
+    "severity": "error",
+    "message": "Unexpected class with only static properties.",
+    "source": "export class StoryPlayModule {"
+  },
+  {
+    "file": "apps/api/src/server.ts",
+    "line": 31,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "        logger.error('database connection error outside a request'),"
+  },
+  {
+    "file": "apps/api/src/start-api.ts",
+    "line": 32,
+    "column": 27,
+    "ruleId": "@typescript-eslint/unbound-method",
+    "severity": "error",
+    "message": "A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object.\nConsider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. \nIf a function does not access `this`, it can be annotated with `this: void`.",
+    "source": "  await run(config.level, telemetry.shutdown, openLocalAdmin);"
+  },
+  {
+    "file": "apps/worker/src/config/env.schema.ts",
+    "line": 34,
+    "column": 12,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    return readRedisConfig({ REDIS_URL: value })!.url;"
+  },
+  {
+    "file": "apps/worker/src/config/env.schema.ts",
+    "line": 109,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "      context.addIssue({ code: 'custom', path: [name] });"
+  },
+  {
+    "file": "apps/worker/src/host.ts",
+    "line": 28,
+    "column": 10,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, comparison is always true, since `\"story-play\" === \"story-play\"` is true.",
+    "source": "    case 'story-play': {"
+  },
+  {
+    "file": "apps/worker/src/host.ts",
+    "line": 48,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "        logger.error("
+  },
+  {
+    "file": "apps/worker/src/host.ts",
+    "line": 52,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "        logger[event === 'failed' ? 'error' : 'info']("
+  },
+  {
+    "file": "apps/worker/src/roles/story-play.ts",
+    "line": 54,
+    "column": 15,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      apiKey: config.MODELS_API_KEY!,"
+  },
+  {
+    "file": "apps/worker/src/roles/story-play.ts",
+    "line": 60,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-unsafe-assignment",
+    "severity": "error",
+    "message": "Unsafe assignment of an `any` value.",
+    "source": "    loaded = await import("
+  },
+  {
+    "file": "apps/worker/src/roles/story-play.ts",
+    "line": 61,
+    "column": 29,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      pathToFileURL(resolve(config.MODELS_SCRIPT_MODULE!)).href"
+  },
+  {
+    "file": "apps/worker/src/roles/story-play.ts",
+    "line": 114,
+    "column": 48,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "          lookupOpenRouterGeneration({ apiKey: config.MODELS_API_KEY! }, input)"
+  },
+  {
+    "file": "apps/worker/src/roles/story-play.ts",
+    "line": 146,
+    "column": 42,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "    createDatabase(databaseConfig, () => log('database connection error')),"
+  },
+  {
+    "file": "apps/worker/src/roles/story-play.ts",
+    "line": 154,
+    "column": 48,
+    "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+    "severity": "error",
+    "message": "void operator shouldn't be used on void; it should convey that a return value is being ignored",
+    "source": "    const redis = createRedisClient(url, () => void log('redis error'));"
+  },
+  {
+    "file": "apps/worker/src/roles/story-play.ts",
+    "line": 154,
+    "column": 53,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Placing a void expression inside another expression is forbidden. Move it to its own statement instead.",
+    "source": "    const redis = createRedisClient(url, () => void log('redis error'));"
+  },
+  {
+    "file": "apps/worker/src/roles/story-play.ts",
+    "line": 155,
+    "column": 38,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "    void redis.connect().catch(() => log('redis connection error'));"
+  },
+  {
+    "file": "apps/worker/src/transports/temporal.ts",
+    "line": 10,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type TemporalWorkload = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 250,
+    "column": 35,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.",
+    "source": "  return new TextEncoder().encode(text ?? '').length;"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 302,
+    "column": 31,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "        : await settled(() => ports.inspectTask!(), undefined);"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 307,
+    "column": 38,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, the types have no overlap.",
+    "source": "      ...('operationId' in opened && opened.operationId !== undefined"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 326,
+    "column": 37,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "  const onCallerAbort = (): void => setStop('cancelled', 'caller-abort');"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 358,
+    "column": 23,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async arrow function 'emit' has no 'await' expression.",
+    "source": "  ): Promise<boolean> => {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 496,
+    "column": 40,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "        logicalAttemptId: `${taskId}#${counters.logical}`,"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 635,
+    "column": 20,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async arrow function has no 'await' expression.",
+    "source": "          async () =>"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 753,
+    "column": 16,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always falsy.",
+    "source": "    } else if (signal.aborted) {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 757,
+    "column": 16,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always falsy.",
+    "source": "    } else if (cleanupUnconfirmed) {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 1010,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, the types have no overlap.",
+    "source": "    e !== null &&"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 1422,
+    "column": 16,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async arrow function has no 'await' expression.",
+    "source": "      async () => ports.selectTools(request.exposure),"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 1621,
+    "column": 29,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "      onCallerAbort = () => resolve('abort');"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 1736,
+    "column": 13,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, comparison is always true, since `\"unknown\" === \"unknown\"` is true.",
+    "source": "            verdict.kind === 'unknown'"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 1854,
+    "column": 31,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "        : await settled(() => ports.inspectTask!(), undefined);"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 1859,
+    "column": 38,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, the types have no overlap.",
+    "source": "      ...('operationId' in opened && opened.operationId !== undefined"
+  },
+  {
+    "file": "packages/ai/models/src/execution/execute-generation.ts",
+    "line": 1894,
+    "column": 59,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "            request.logicalAttemptId ?? `${operationId}#${counter}`,"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 7,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type LiveRuntimeEvidenceCorrelation = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 79,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type LiveReceiptMeasurement = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 85,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type LiveExchangeBinding = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 101,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type LiveIdentityConflict = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 124,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type RuntimeObservationCommitment = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 131,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type LiveExchangeReceipt = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 141,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type LiveRuntimeObservationRegistration = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 149,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type LiveExchangeReceiptBuilder = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 192,
+    "column": 19,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    const right = actual[index]!;"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 194,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, comparison is always true, since `\"known\" === \"known\"` is true.",
+    "source": "      left.state === right.state &&"
+  },
+  {
+    "file": "packages/ai/models/src/execution/live-receipt.ts",
+    "line": 298,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, comparison is always true, since `\"qualified\" === \"qualified\"` is true.",
+    "source": "          metadata.operationalFinality === 'qualified'"
+  },
+  {
+    "file": "packages/ai/models/src/execution/native-mapping.ts",
+    "line": 85,
+    "column": 28,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"openrouter\"] is better written in dot notation.",
+    "source": "  const usage = metadata?.['openrouter']?.['usage'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/native-mapping.ts",
+    "line": 85,
+    "column": 44,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"usage\"] is better written in dot notation.",
+    "source": "  const usage = metadata?.['openrouter']?.['usage'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/native-mapping.ts",
+    "line": 106,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-unsafe-assignment",
+    "severity": "error",
+    "message": "Unsafe assignment of an `any` value.",
+    "source": "    input: call.input,"
+  },
+  {
+    "file": "packages/ai/models/src/execution/native-mapping.ts",
+    "line": 122,
+    "column": 39,
+    "ruleId": "@typescript-eslint/no-unnecessary-boolean-literal-compare",
+    "severity": "error",
+    "message": "This expression unnecessarily compares a boolean value to a boolean instead of using it directly.",
+    "source": "    ...('providerExecuted' in part && part.providerExecuted === true"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 74,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type OpenRouterGenerationLookupConfig = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 80,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type OpenRouterGenerationExpectation = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 86,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type NativeTokenCounts = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 153,
+    "column": 13,
+    "ruleId": "@typescript-eslint/no-redundant-type-constituents",
+    "severity": "error",
+    "message": "\"missing\" is overridden by string in this union type.",
+    "source": "): string | 'missing' {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 154,
+    "column": 24,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"total_cost\"] is better written in dot notation.",
+    "source": "  const wrapped = data['total_cost'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 160,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, the types have no overlap.",
+    "source": "    wrapped !== null &&"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 162,
+    "column": 13,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since it does not change the type of the expression.",
+    "source": "    typeof (wrapped as { lexeme: unknown }).lexeme === 'string'"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 317,
+    "column": 31,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "    return unresolved(`http-${response.status}`);"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 333,
+    "column": 19,
+    "ruleId": "@typescript-eslint/restrict-plus-operands",
+    "severity": "error",
+    "message": "Invalid operand for a '+' operation. Operands must each be a number or string. Got `any`.",
+    "source": "      received += next.value.byteLength;"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 333,
+    "column": 30,
+    "ruleId": "@typescript-eslint/no-unsafe-member-access",
+    "severity": "error",
+    "message": "Unsafe member access .byteLength on an `any` value.",
+    "source": "      received += next.value.byteLength;"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 337,
+    "column": 18,
+    "ruleId": "@typescript-eslint/no-unsafe-argument",
+    "severity": "error",
+    "message": "Unsafe argument of type `any` assigned to a parameter of type `Uint8Array<ArrayBufferLike>`.",
+    "source": "      parts.push(next.value);"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 361,
+    "column": 25,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"data\"] is better written in dot notation.",
+    "source": "  const data = envelope['data'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 367,
+    "column": 18,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"id\"] is better written in dot notation.",
+    "source": "  const id = row['id'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 375,
+    "column": 21,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"model\"] is better written in dot notation.",
+    "source": "  const model = row['model'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 383,
+    "column": 28,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"provider_name\"] is better written in dot notation.",
+    "source": "  const providerName = row['provider_name'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 396,
+    "column": 11,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"is_byok\"] is better written in dot notation.",
+    "source": "  if (row['is_byok'] !== false) {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 413,
+    "column": 11,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"cancelled\"] is better written in dot notation.",
+    "source": "  if (row['cancelled'] !== false) {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 415,
+    "column": 11,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"cancelled\"] is better written in dot notation.",
+    "source": "      row['cancelled'] === true ? 'cancelled' : 'missing-cancelled-flag',"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 419,
+    "column": 28,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"finish_reason\"] is better written in dot notation.",
+    "source": "  const finishReason = row['finish_reason'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 429,
+    "column": 22,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"native_tokens_prompt\"] is better written in dot notation.",
+    "source": "  const prompt = row['native_tokens_prompt'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 430,
+    "column": 26,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"native_tokens_completion\"] is better written in dot notation.",
+    "source": "  const completion = row['native_tokens_completion'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/openrouter-generation.ts",
+    "line": 475,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "        RETRY_BACKOFF_MS[index - 1]!,"
+  },
+  {
+    "file": "packages/ai/models/src/execution/preview-handoff.ts",
+    "line": 12,
+    "column": 43,
+    "ruleId": "@typescript-eslint/no-invalid-void-type",
+    "severity": "error",
+    "message": "void is not valid as a constituent in a union type",
+    "source": "  readonly publish: (chunk: C) => Promise<void | boolean>;"
+  },
+  {
+    "file": "packages/ai/models/src/execution/preview-handoff.ts",
+    "line": 29,
+    "column": 36,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "    const timer = setTimeout(() => resolve(true), ms);"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 48,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type StepInvokerConfig = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 58,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type StepContext = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 67,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type PreparedWire = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 181,
+    "column": 25,
+    "ruleId": "@typescript-eslint/no-deprecated",
+    "severity": "error",
+    "message": "`fullStream` is deprecated. Use `stream` instead.",
+    "source": "  const reader = result.fullStream.getReader();"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 222,
+    "column": 34,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "        timer = setTimeout(() => resolve('unconfirmed'), cleanupMs);"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 233,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-unsafe-assignment",
+    "severity": "error",
+    "message": "Unsafe assignment of an `any` value.",
+    "source": "    const object ="
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 283,
+    "column": 24,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"only\"] is better written in dot notation.",
+    "source": "  const only = routing['only'];"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 285,
+    "column": 13,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"allow_fallbacks\"] is better written in dot notation.",
+    "source": "    routing['allow_fallbacks'] === false &&"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 286,
+    "column": 13,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"require_parameters\"] is better written in dot notation.",
+    "source": "    routing['require_parameters'] === true &&"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 287,
+    "column": 13,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"data_collection\"] is better written in dot notation.",
+    "source": "    routing['data_collection'] === 'deny' &&"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 288,
+    "column": 13,
+    "ruleId": "@typescript-eslint/dot-notation",
+    "severity": "error",
+    "message": "[\"zdr\"] is better written in dot notation.",
+    "source": "    routing['zdr'] === true &&"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 337,
+    "column": 31,
+    "ruleId": "@typescript-eslint/no-deprecated",
+    "severity": "error",
+    "message": "`fullStream` is deprecated. Use `stream` instead.",
+    "source": "        const reader = result.fullStream.getReader();"
+  },
+  {
+    "file": "packages/ai/models/src/execution/step-invoker.ts",
+    "line": 348,
+    "column": 17,
+    "ruleId": "@typescript-eslint/only-throw-error",
+    "severity": "error",
+    "message": "Expected an error object to be thrown.",
+    "source": "          throw errors[0] ?? new Error('wire not captured');"
+  },
+  {
+    "file": "packages/ai/models/src/execution/stream-guard.ts",
+    "line": 12,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type StreamGuardCaps = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/stream-guard.ts",
+    "line": 44,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type StreamGuardState = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/stream-guard.ts",
+    "line": 54,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type StreamGuard = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/stream-guard.ts",
+    "line": 120,
+    "column": 27,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.",
+    "source": "    return encoder.encode(json ?? '').byteLength;"
+  },
+  {
+    "file": "packages/ai/models/src/execution/stream-guard.ts",
+    "line": 193,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": "error",
+    "message": "'_delta' is assigned a value but never used.",
+    "source": "      const { delta: _delta, ...rest } = part;"
+  },
+  {
+    "file": "packages/ai/models/src/execution/stream-guard.ts",
+    "line": 227,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, comparison is always false, since `undefined !== undefined` is false.",
+    "source": "      if (stopReason !== undefined) {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/transport.ts",
+    "line": 8,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type TransportBounds = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/transport.ts",
+    "line": 42,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type WireCapture = { bytes?: Uint8Array };"
+  },
+  {
+    "file": "packages/ai/models/src/execution/transport.ts",
+    "line": 43,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type SendContext = {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/transport.ts",
+    "line": 65,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, comparison is always false, since `\"/chat/completions\" !== \"/chat/completions\"` is false.",
+    "source": "    config.endpointPath !== '/chat/completions' ||"
+  },
+  {
+    "file": "packages/ai/models/src/execution/transport.ts",
+    "line": 116,
+    "column": 37,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since it does not change the type of the expression.",
+    "source": "        const request = new Request(input as string | URL | Request, init);"
+  },
+  {
+    "file": "packages/ai/models/src/execution/transport.ts",
+    "line": 131,
+    "column": 13,
+    "ruleId": "@typescript-eslint/no-unnecessary-boolean-literal-compare",
+    "severity": "error",
+    "message": "This expression unnecessarily compares a boolean value to a boolean instead of negating it.",
+    "source": "        if (ctx.consume(wire) !== true) {"
+  },
+  {
+    "file": "packages/ai/models/src/execution/usd-decimal.ts",
+    "line": 43,
+    "column": 6,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "type NormalizedUsdDecimal = {"
+  },
+  {
+    "file": "packages/commerce/usage/src/account-administration.ts",
+    "line": 60,
+    "column": 13,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "      `1..${maxBytes} UTF-8 bytes without control characters`,"
+  },
+  {
+    "file": "packages/commerce/usage/src/account-administration.ts",
+    "line": 518,
+    "column": 65,
+    "ruleId": "@typescript-eslint/no-empty-function",
+    "severity": "error",
+    "message": "Unexpected empty arrow function.",
+    "source": "  reportFailure: (step: string, error: unknown) => void = () => {},"
+  },
+  {
+    "file": "packages/commerce/usage/src/admin.ts",
+    "line": 793,
+    "column": 13,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "        if (context === undefined || context.lane.id !== cmd.laneId) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/admin.ts",
+    "line": 834,
+    "column": 13,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "        if (context === undefined || context.lane.id !== lane.id) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/admin.ts",
+    "line": 846,
+    "column": 13,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "        if (incident === undefined || !incident.requiresHold) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/composition/admission.ts",
+    "line": 54,
+    "column": 28,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "  if (rows.length !== 1 || only === undefined || !only.enabled) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/composition/finance.ts",
+    "line": 99,
+    "column": 3,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "  FinanceLock.assertActive(fin, tx);"
+  },
+  {
+    "file": "packages/commerce/usage/src/composition/finance.ts",
+    "line": 141,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always falsy.",
+    "source": "    if (finished) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/composition/finance.ts",
+    "line": 155,
+    "column": 35,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-parameters",
+    "severity": "error",
+    "message": "Type parameter F is used only once in the function signature.",
+    "source": "export function committedValue<T, F extends { readonly status: string }>("
+  },
+  {
+    "file": "packages/commerce/usage/src/dispatch.ts",
+    "line": 73,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+    "severity": "error",
+    "message": "void operator is useless here; it should only discard a call's return value",
+    "source": "    void this.#brand;"
+  },
+  {
+    "file": "packages/commerce/usage/src/dispatch.ts",
+    "line": 221,
+    "column": 12,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "  () => `${process.pid}:${PROCESS_NONCE}`,"
+  },
+  {
+    "file": "packages/commerce/usage/src/dispatch.ts",
+    "line": 719,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "  if (account === undefined || !account.enabled) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/operations.ts",
+    "line": 531,
+    "column": 23,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since it does not change the type of the expression.",
+    "source": "  for (const scope of requiredScopes(facts) as ScopeRef[]) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/operations.ts",
+    "line": 565,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "  if (account === undefined || !account.enabled) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/operations.ts",
+    "line": 1311,
+    "column": 5,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    row === undefined ||"
+  },
+  {
+    "file": "packages/commerce/usage/src/reconcile-held-generation.ts",
+    "line": 56,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'authorize' has no 'await' expression.",
+    "source": "    async authorize(_tx, request) {"
+  },
+  {
+    "file": "packages/commerce/usage/src/reconcile-held-generation.ts",
+    "line": 145,
+    "column": 15,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "  const row = rows[0]!;"
+  },
+  {
+    "file": "packages/commerce/usage/src/schemas.ts",
+    "line": 17,
+    "column": 12,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "  }, `1..${max} UTF-8 bytes`);"
+  },
+  {
+    "file": "packages/commerce/usage/src/settlement.ts",
+    "line": 120,
+    "column": 10,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "  return entry !== undefined &&"
+  },
+  {
+    "file": "packages/commerce/usage/src/settlement.ts",
+    "line": 589,
+    "column": 12,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since it does not change the type of the expression.",
+    "source": "    state: row.state as AttemptState,"
+  },
+  {
+    "file": "packages/domain/story-play/src/activities/create-activities.ts",
+    "line": 232,
+    "column": 25,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "        missions.delete(missions.keys().next().value!);"
+  },
+  {
+    "file": "packages/domain/story-play/src/activities/runtime.ts",
+    "line": 45,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "    heartbeat: () => context.heartbeat(),"
+  },
+  {
+    "file": "packages/domain/story-play/src/activities/runtime.ts",
+    "line": 97,
+    "column": 34,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "  const timer = setTimeout(() => cutoff.abort(), Math.max(remaining, 0));"
+  },
+  {
+    "file": "packages/domain/story-play/src/activities/runtime.ts",
+    "line": 112,
+    "column": 35,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "  const timer = setInterval(() => context.heartbeat(), HEARTBEAT_MS);"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/admission-refusal-codes.ts",
+    "line": 37,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-duplicate-type-constituents",
+    "severity": "error",
+    "message": "Union type constituent is duplicated with FundingReason.",
+    "source": "  | DenyReason"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/consent.ts",
+    "line": 110,
+    "column": 25,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "    canonicalIntentJson({ phaseCaps, priceDigest, route } as JsonValue) !=="
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/consent.ts",
+    "line": 111,
+    "column": 27,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "      canonicalIntentJson(expected.terms as JsonValue)"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/decision.ts",
+    "line": 44,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'plan' has no 'await' expression.",
+    "source": "    plan: async () => ({"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/eligibility.ts",
+    "line": 136,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "  if (!head || head.id !== input.expectedPublicationId) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/intent.ts",
+    "line": 83,
+    "column": 22,
+    "ruleId": "@typescript-eslint/consistent-indexed-object-style",
+    "severity": "error",
+    "message": "A record is preferred over an index signature.",
+    "source": "  readonly envelope: { readonly [key: string]: JsonValue | undefined };"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/launch.ts",
+    "line": 308,
+    "column": 9,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    if (permission === undefined || permission.missionKind !== 'begin') {"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/launch.ts",
+    "line": 513,
+    "column": 18,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "        consent: terms.consent as JsonValue,"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/live-binding.ts",
+    "line": 38,
+    "column": 3,
+    "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+    "severity": "error",
+    "message": "void operator is useless here; it should only discard a call's return value",
+    "source": "  void fin;"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/quotes.ts",
+    "line": 67,
+    "column": 22,
+    "ruleId": "@typescript-eslint/consistent-indexed-object-style",
+    "severity": "error",
+    "message": "A record is preferred over an index signature.",
+    "source": "  readonly envelope: { readonly [key: string]: JsonValue };"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/quotes.ts",
+    "line": 74,
+    "column": 59,
+    "ruleId": "@typescript-eslint/consistent-indexed-object-style",
+    "severity": "error",
+    "message": "A record is preferred over an index signature.",
+    "source": "      envelope: { ...rest, creativeSettings: choices } as {"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/quotes.ts",
+    "line": 79,
+    "column": 40,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "        overrides: canonicalIntentJson(overrides as JsonValue),"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/quotes.ts",
+    "line": 94,
+    "column": 45,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "    texts: { overrides: canonicalIntentJson(overrides as JsonValue) },"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/records.ts",
+    "line": 40,
+    "column": 57,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "      `expected a ${kind} head, found ${head.kind} at ${head.sequence}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/records.ts",
+    "line": 58,
+    "column": 48,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "    throw new Error(`invalid option ordinal: ${chosenOptionOrdinal}`);"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/run-command.ts",
+    "line": 127,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "      tuple: command.tuple as JsonValue,"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/run-command.ts",
+    "line": 129,
+    "column": 16,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "      consent: terms.consent as JsonValue,"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/start-opening.ts",
+    "line": 48,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'plan' has no 'await' expression.",
+    "source": "    plan: async () => ({"
+  },
+  {
+    "file": "packages/domain/story-play/src/commands/transaction.ts",
+    "line": 96,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always falsy.",
+    "source": "    if (completed) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/content/erase.ts",
+    "line": 118,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      const text = dependentTexts.get(dep.digest)!;"
+  },
+  {
+    "file": "packages/domain/story-play/src/content/read.ts",
+    "line": 61,
+    "column": 12,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "    level: Number(r.lvl),"
+  },
+  {
+    "file": "packages/domain/story-play/src/content/read.ts",
+    "line": 95,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    if (chain[chain.length - 1]!.erased) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/content/read.ts",
+    "line": 101,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    if (chain[0]!.baseDigest !== null) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/content/write.ts",
+    "line": 105,
+    "column": 16,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "        depth: Number(r.depth),"
+  },
+  {
+    "file": "packages/domain/story-play/src/content/write.ts",
+    "line": 106,
+    "column": 21,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "        chainBytes: Number(r.chain_bytes),"
+  },
+  {
+    "file": "packages/domain/story-play/src/content/write.ts",
+    "line": 245,
+    "column": 13,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    text ?? (await readContentTexts(tx, storyId, [digest])).get(digest)!;"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/local-live-funding.ts",
+    "line": 23,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": "error",
+    "message": "'missionKind' is assigned a value but only used as a type.",
+    "source": "const missionKind = z.enum(['diagnostic', 'begin', 'continuation']);"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/local-live-funding.ts",
+    "line": 83,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type LivePermissionBinding = {"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/local-live-funding.ts",
+    "line": 121,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "      context.addIssue({ code: 'custom', path: [name] });"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/local-live-funding.ts",
+    "line": 241,
+    "column": 29,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async arrow function has no 'await' expression.",
+    "source": "  return async (_tx, facts) =>"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/local-live-funding.ts",
+    "line": 263,
+    "column": 19,
+    "ruleId": "@typescript-eslint/prefer-nullish-coalescing",
+    "severity": "error",
+    "message": "Prefer using nullish coalescing operator (`??`) instead of a ternary expression, as it is simpler to read.",
+    "source": "    WRITER_ROUTE: env.WRITER_ROUTE === undefined ? undefined : env.WRITER_ROUTE,"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/local-live-funding.ts",
+    "line": 281,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "  if (WRITER_ROUTE === undefined || WRITER_ROUTE.transport !== 'live') {"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/recovery/erasure.ts",
+    "line": 93,
+    "column": 39,
+    "ruleId": "@typescript-eslint/no-unsafe-enum-comparison",
+    "severity": "error",
+    "message": "The two values in this comparison do not have a shared enum type.",
+    "source": "    if (!isGrpcServiceError(error) || error.code !== GRPC_NOT_FOUND) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/recovery/reconcile.ts",
+    "line": 81,
+    "column": 23,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-parameters",
+    "severity": "error",
+    "message": "Type parameter T is used only once in the function signature.",
+    "source": "  const each = async <T extends Record<string, unknown>>("
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/recovery/schedule.ts",
+    "line": 30,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    intervals[0]!.every === EVERY_MS &&"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/recovery/schedule.ts",
+    "line": 31,
+    "column": 6,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.",
+    "source": "    (intervals[0]!.offset ?? 0) === 0 &&"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/recovery/schedule.ts",
+    "line": 31,
+    "column": 6,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    (intervals[0]!.offset ?? 0) === 0 &&"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/synthetic-funding.ts",
+    "line": 29,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "      context.addIssue({ code: 'custom', path: [name] });"
+  },
+  {
+    "file": "packages/domain/story-play/src/execution/synthetic-funding.ts",
+    "line": 65,
+    "column": 37,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async arrow function has no 'await' expression.",
+    "source": "  return async (_tx, { accountId }) =>"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/launch.ts",
+    "line": 16,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'holdPermitted' has no 'await' expression.",
+    "source": "    holdPermitted: async (_tx, actor) => holdPermitted(cfg, actor),"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 77,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "        attemptId: match[1]!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 138,
+    "column": 20,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    if (cursor && (!page || page.attemptId !== cursor.attemptId)) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 164,
+    "column": 31,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "          id: `${attemptId}:${step}.${effect}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 164,
+    "column": 39,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "          id: `${attemptId}:${step}.${effect}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 194,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from a function is forbidden. Please move it before the `return` statement.",
+    "source": "      return onHint(null);"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 214,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "      last &&"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 241,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from a function is forbidden. Please move it before the `return` statement.",
+    "source": "      return close();"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 254,
+    "column": 16,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from a function is forbidden. Please move it before the `return` statement.",
+    "source": "        return close();"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 268,
+    "column": 30,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    const { event, bytes } = previews.shift()!;"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 282,
+    "column": 38,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "          object: `${event.stepId}:${event.firstSeq}-${event.lastSeq}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 282,
+    "column": 56,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "          object: `${event.stepId}:${event.firstSeq}-${event.lastSeq}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 357,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always truthy.",
+    "source": "      if (event && !closed) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 419,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always truthy.",
+    "source": "  if (!closed) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/inspection/live/stream.ts",
+    "line": 429,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'return' has no 'await' expression.",
+    "source": "    async return() {"
+  },
+  {
+    "file": "packages/domain/story-play/src/progress/player-stream.ts",
+    "line": 46,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "        const left = perKey.get(key)! - 1;"
+  },
+  {
+    "file": "packages/domain/story-play/src/progress/player-stream.ts",
+    "line": 118,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from a function is forbidden. Please move it before the `return` statement.",
+    "source": "      return close();"
+  },
+  {
+    "file": "packages/domain/story-play/src/progress/player-stream.ts",
+    "line": 143,
+    "column": 18,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from a function is forbidden. Please move it before the `return` statement.",
+    "source": "          return close();"
+  },
+  {
+    "file": "packages/domain/story-play/src/progress/player-stream.ts",
+    "line": 193,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'return' has no 'await' expression.",
+    "source": "    async return() {"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/commit.ts",
+    "line": 83,
+    "column": 5,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    admission === undefined ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/commit.ts",
+    "line": 89,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "  const sequence = Number(admission.publication_sequence);"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/commit.ts",
+    "line": 90,
+    "column": 24,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "  const baseSequence = Number(admission.base_sequence);"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/commit.ts",
+    "line": 161,
+    "column": 9,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    if (attempt === undefined || attempt.status !== 'sealed') {"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/commit.ts",
+    "line": 232,
+    "column": 28,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "    configurationRevision: Number(admission.configuration_revision),"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/prepare.ts",
+    "line": 98,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-misused-spread",
+    "severity": "error",
+    "message": "Using the spread operator on a string can mishandle special characters, as can `.split(\"\")`.\n- `...` produces Unicode code points, which will decompose complex emojis into individual emojis\n- .split(\"\") produces UTF-16 code units, which breaks rich characters in many languages\nConsider using `Intl.Segmenter` for locale-aware string decomposition.\nOtherwise, if you don't need to preserve emojis or other non-Ascii characters, disable this lint rule on this line or configure the 'allow' rule option.",
+    "source": "  return [...stem].slice(0, 200).join('');"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/prepare.ts",
+    "line": 284,
+    "column": 24,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "      const sequence = Number(row.publication_sequence);"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/publish-attempt.ts",
+    "line": 88,
+    "column": 9,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    if (row === undefined || row.executor_ref !== input.executorRef) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/publish-attempt.ts",
+    "line": 121,
+    "column": 23,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "            sequence: Number(row.sequence),"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-preflight.ts",
+    "line": 225,
+    "column": 54,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "  const sizeOf = new Map(sizes.map((r) => [r.digest, Number(r.byte_length)]));"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-preflight.ts",
+    "line": 260,
+    "column": 23,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "  const baseEdition = Number(set.base_edition);"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-preflight.ts",
+    "line": 261,
+    "column": 31,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "  const publicationSequence = Number(set.publication_sequence);"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-preflight.ts",
+    "line": 320,
+    "column": 32,
+    "ruleId": "@typescript-eslint/no-empty-function",
+    "severity": "error",
+    "message": "Unexpected empty async method 'authorize'.",
+    "source": "        authorize: async () => {},"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-proposal.ts",
+    "line": 357,
+    "column": 9,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "        set === undefined ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-proposal.ts",
+    "line": 383,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "        baseEdition: Number(set.base_edition),"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-proposal.ts",
+    "line": 419,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "        baseEdition: Number(set.base_edition),"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-proposal.ts",
+    "line": 420,
+    "column": 30,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "        publicationSequence: Number(set.publication_sequence),"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-proposal.ts",
+    "line": 513,
+    "column": 34,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always falsy.",
+    "source": "  if (rows[0]?.late !== false || signal.aborted) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/submit-proposal.ts",
+    "line": 602,
+    "column": 9,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    if (doc === undefined || doc.origin !== 'working') {"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/writer-references.ts",
+    "line": 101,
+    "column": 23,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    : { collectionId: m[1]!, edition: Number(m[2]) };"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/writer-references.ts",
+    "line": 154,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "          ordinal: Number(r.ordinal),"
+  },
+  {
+    "file": "packages/domain/story-play/src/publication/writer-references.ts",
+    "line": 172,
+    "column": 65,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "  return new Set(rows.map((r) => `adoption:${r.collection_id}@${r.edition}`));"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/archive.ts",
+    "line": 30,
+    "column": 13,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "export type NotAvailable = { readonly kind: 'not-available' };"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/home.ts",
+    "line": 93,
+    "column": 41,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      return { view: 'continue', story: only!, ...launches };"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/publications.ts",
+    "line": 65,
+    "column": 31,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "      id: `${publicationId}:${index + 1}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/publications.ts",
+    "line": 80,
+    "column": 21,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    passageOrdinal: row.passageOrdinal!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/publications.ts",
+    "line": 140,
+    "column": 28,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "  const { collectionId } = root!;"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/publications.ts",
+    "line": 147,
+    "column": 23,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "          documentId: row.passageDocumentId!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/publications.ts",
+    "line": 148,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "          versionId: row.passageVersionId!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/story-view.ts",
+    "line": 73,
+    "column": 19,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      startState: state.startState!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/story-view.ts",
+    "line": 140,
+    "column": 34,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "        publication = await read(row!);"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/story-view.ts",
+    "line": 143,
+    "column": 21,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      const title = root!.title;"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/story-view.ts",
+    "line": 154,
+    "column": 11,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "          state && state.attemptId && state.publicationId === null"
+  },
+  {
+    "file": "packages/domain/story-play/src/reads/story-view.ts",
+    "line": 159,
+    "column": 27,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "                  status: state.status!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/changes.ts",
+    "line": 21,
+    "column": 6,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "type Row = {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/discard.ts",
+    "line": 34,
+    "column": 6,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "type FileRow = {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/drafts/filesystem.ts",
+    "line": 30,
+    "column": 41,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async arrow function has no 'await' expression.",
+    "source": "  async (path?: string): Promise<never> => {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/drafts/filesystem.ts",
+    "line": 52,
+    "column": 18,
+    "ruleId": "@typescript-eslint/no-empty-function",
+    "severity": "error",
+    "message": "Unexpected empty async method 'init'.",
+    "source": "    async init() {},"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/drafts/filesystem.ts",
+    "line": 53,
+    "column": 21,
+    "ruleId": "@typescript-eslint/no-empty-function",
+    "severity": "error",
+    "message": "Unexpected empty async method 'destroy'.",
+    "source": "    async destroy() {},"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/drafts/filesystem.ts",
+    "line": 54,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'isReady' has no 'await' expression.",
+    "source": "    async isReady() {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/drafts/filesystem.ts",
+    "line": 57,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'getInfo' has no 'await' expression.",
+    "source": "    async getInfo() {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/drafts/filesystem.ts",
+    "line": 124,
+    "column": 17,
+    "ruleId": "@typescript-eslint/non-nullable-type-assertion-style",
+    "severity": "error",
+    "message": "Use a ! assertion to more succinctly remove null and undefined from the type.",
+    "source": "          name: p.split('/').pop() as string,"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/drafts/filesystem.ts",
+    "line": 134,
+    "column": 17,
+    "ruleId": "@typescript-eslint/non-nullable-type-assertion-style",
+    "severity": "error",
+    "message": "Use a ! assertion to more succinctly remove null and undefined from the type.",
+    "source": "          name: p.split('/').pop() as string,"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/edit-files.ts",
+    "line": 274,
+    "column": 15,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "          if (doc === undefined || doc.origin !== 'working') {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/edit-files.ts",
+    "line": 327,
+    "column": 13,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "            expected!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/filesystem.ts",
+    "line": 55,
+    "column": 43,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async arrow function has no 'await' expression.",
+    "source": "    async (path?: string): Promise<never> => {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/filesystem.ts",
+    "line": 80,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'getInfo' has no 'await' expression.",
+    "source": "    async getInfo(): Promise<FilesystemInfo> {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/resolve.ts",
+    "line": 71,
+    "column": 9,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    if (attempt === undefined || attempt.executorRef !== input.executorRef) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/revisions.ts",
+    "line": 25,
+    "column": 5,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    set === undefined ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/workspace/views.ts",
+    "line": 62,
+    "column": 6,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "type Row = {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/attempts/close.ts",
+    "line": 145,
+    "column": 11,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "      if (attempt === undefined || attempt.executor_ref !== input.executorRef) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/attempts/fence.ts",
+    "line": 66,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "      !attempt ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/attempts/read-fence.ts",
+    "line": 48,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "      !attempt ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/compose-mission.ts",
+    "line": 151,
+    "column": 15,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "              disclose({"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/compose-mission.ts",
+    "line": 153,
+    "column": 64,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "                  scope: `adoption:${r.edition.collectionId}@${r.edition.edition}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/compose-mission.ts",
+    "line": 166,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "          disclose({"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/compose.ts",
+    "line": 152,
+    "column": 15,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "              call.observe("
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/compose.ts",
+    "line": 187,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "      inputSchema: proposalSchemaFor(parts.purpose) as z.ZodType<Proposal>,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/context.ts",
+    "line": 50,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'authorize' has no 'await' expression.",
+    "source": "    authorize: async () => undefined,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/context.ts",
+    "line": 131,
+    "column": 48,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "        `The committed foundation is edition ${identity.baseEdition}, readable under /story.`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep-mounts.ts",
+    "line": 79,
+    "column": 48,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "            scope: `adoption:${collectionId}@${edition}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep-mounts.ts",
+    "line": 83,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "          matches: r.matches as LineMatch[],"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep-mounts.ts",
+    "line": 111,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "          scan.add({"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep.ts",
+    "line": 213,
+    "column": 5,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "    attempt === undefined ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep.ts",
+    "line": 380,
+    "column": 11,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always truthy.",
+    "source": "          !opened &&"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep.ts",
+    "line": 514,
+    "column": 25,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "        found(document, out.matches as LineMatch[]);"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep.ts",
+    "line": 558,
+    "column": 9,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "        set === undefined ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep.ts",
+    "line": 580,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "            edition: Number(set.base_edition),"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep.ts",
+    "line": 591,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-assertion",
+    "severity": "error",
+    "message": "This assertion is unnecessary since the receiver accepts the original type of the expression.",
+    "source": "            matches: r.matches as LineMatch[],"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/grep.ts",
+    "line": 612,
+    "column": 9,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.",
+    "source": "        scan.add({"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/search.ts",
+    "line": 141,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always falsy.",
+    "source": "    parts.signal.aborted || performance.now() >= deadlineAt"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/search.ts",
+    "line": 274,
+    "column": 37,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "              versionId: `working:${row.revision}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/search.ts",
+    "line": 282,
+    "column": 35,
+    "ruleId": "@typescript-eslint/no-unnecessary-type-conversion",
+    "severity": "error",
+    "message": "Passing a number to Number() does not change the type or value of the number.",
+    "source": "              source: { revision: Number(row.revision), digest: row.digest },"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/search.ts",
+    "line": 333,
+    "column": 35,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"string | number\" of template literal expression.",
+    "source": "            versionId: `working:${row.revision}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/retrieval/search.ts",
+    "line": 469,
+    "column": 13,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always truthy.",
+    "source": "        if (!opened && attempt === 0 && hasCode(error, SERIALIZATION_FAILURE)) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/route-policy.ts",
+    "line": 124,
+    "column": 6,
+    "ruleId": "@typescript-eslint/consistent-type-definitions",
+    "severity": "error",
+    "message": "Use an `interface` instead of a `type`.",
+    "source": "type WriterPurposePolicyCommon = {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/route-policy.ts",
+    "line": 214,
+    "column": 24,
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": "error",
+    "message": "'_caps' is assigned a value but never used.",
+    "source": "  const { capMicrousd: _caps, transport: _transport, ...selected } = route;"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/route-policy.ts",
+    "line": 214,
+    "column": 42,
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": "error",
+    "message": "'_transport' is assigned a value but never used.",
+    "source": "  const { capMicrousd: _caps, transport: _transport, ...selected } = route;"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/authorize.ts",
+    "line": 138,
+    "column": 30,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      const usageAttemptId = step.usage_attempt_id!;"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/binding.ts",
+    "line": 96,
+    "column": 51,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "): string => `story-play/${attemptId}/${stepId}/${tryNumber}`;"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/capture.ts",
+    "line": 44,
+    "column": 36,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    const { content, mediaType } = unique.get(digest)!;"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 162,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, the types have no overlap.",
+    "source": "  if (receipt.tokens.prompt !== undefined) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 169,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, the types have no overlap.",
+    "source": "  if (receipt.tokens.completion !== undefined) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 186,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, the types have no overlap.",
+    "source": "    metadata.tokens.prompt !== undefined &&"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 193,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, the types have no overlap.",
+    "source": "    metadata.tokens.completion !== undefined &&"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 344,
+    "column": 14,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    binding: binding!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 371,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-confusing-void-expression",
+    "severity": "error",
+    "message": "Returning a void expression from a function is forbidden. Please move it before the `return` statement.",
+    "source": "            return resolve(false);"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 385,
+    "column": 5,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'bindStep' has no 'await' expression.",
+    "source": "    bindStep: async () => ({"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 451,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "          binding: binding!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 481,
+    "column": 33,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "          custody.consumePermit(permit!, binding!, signal, bytes).status ==="
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 481,
+    "column": 42,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "          custody.consumePermit(permit!, binding!, signal, bytes).status ==="
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 494,
+    "column": 26,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "                binding: binding!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 692,
+    "column": 22,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "            binding: binding!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 759,
+    "column": 46,
+    "ruleId": "@typescript-eslint/restrict-template-expressions",
+    "severity": "error",
+    "message": "Invalid type \"number\" of template literal expression.",
+    "source": "      logicalAttemptId: `${request.stepId}:${input.try}`,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/generate-step.ts",
+    "line": 764,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, value is always falsy.",
+    "source": "  if (unacknowledged) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/recover.ts",
+    "line": 104,
+    "column": 37,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      return { ...terminal, result: texts.get(step.result_digest)! };"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/release.ts",
+    "line": 78,
+    "column": 7,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      step.usage_attempt_id!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/reserve.ts",
+    "line": 154,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "  if (row === undefined || row.executor_ref !== identity.executorRef) {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/settle.ts",
+    "line": 52,
+    "column": 12,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "    return stored!;"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/settle.ts",
+    "line": 337,
+    "column": 25,
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": "error",
+    "message": "'_erasurePending' is defined but never used.",
+    "source": "      async (_tx, step, _erasurePending, _financialDisposition) => step,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/settle.ts",
+    "line": 337,
+    "column": 42,
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": "error",
+    "message": "'_financialDisposition' is defined but never used.",
+    "source": "      async (_tx, step, _erasurePending, _financialDisposition) => step,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/steps/settle.ts",
+    "line": 337,
+    "column": 65,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async arrow function has no 'await' expression.",
+    "source": "      async (_tx, step, _erasurePending, _financialDisposition) => step,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tool-effects/not-invoked.ts",
+    "line": 37,
+    "column": 7,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "      attempt === undefined ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tool-effects/settle-read.ts",
+    "line": 130,
+    "column": 13,
+    "ruleId": "@typescript-eslint/only-throw-error",
+    "severity": "error",
+    "message": "Expected an error object to be thrown.",
+    "source": "      throw ABORTED;"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tools/read-observations.ts",
+    "line": 107,
+    "column": 3,
+    "ruleId": "@typescript-eslint/require-await",
+    "severity": "error",
+    "message": "Async method 'recordRead' has no 'await' expression.",
+    "source": "  async recordRead("
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tools/read-observations.ts",
+    "line": 112,
+    "column": 5,
+    "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+    "severity": "error",
+    "message": "void operator is useless here; it should only discard a call's return value",
+    "source": "    void [path, modifiedAt, scope];"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tools/refusals.ts",
+    "line": 78,
+    "column": 48,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.",
+    "source": "    return new LocalToolRefusal('recoverable', error.code ?? 'refused');"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tools/research.ts",
+    "line": 75,
+    "column": 34,
+    "ruleId": "@typescript-eslint/no-meaningless-void-operator",
+    "severity": "error",
+    "message": "void operator is useless here; it should only discard a call's return value",
+    "source": "        authorize: async (tx) => void (await o.readFence(tx)),"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tools/submit.ts",
+    "line": 32,
+    "column": 20,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, comparison is always true, since `\"known-no-effect\" === \"known-no-effect\"` is true.",
+    "source": "        } else if (o.kind === 'known-no-effect') {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tools/workspace.ts",
+    "line": 94,
+    "column": 16,
+    "ruleId": "@typescript-eslint/no-unnecessary-condition",
+    "severity": "error",
+    "message": "Unnecessary conditional, comparison is always true, since `\"known-no-effect\" === \"known-no-effect\"` is true.",
+    "source": "    } else if (o.kind === 'known-no-effect') {"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/tools/workspace.ts",
+    "line": 248,
+    "column": 23,
+    "ruleId": "@typescript-eslint/non-nullable-type-assertion-style",
+    "severity": "error",
+    "message": "Use a ! assertion to more succinctly remove null and undefined from the type.",
+    "source": "        const shown = (input.path ?? input.removed) as string;"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/usage.ts",
+    "line": 93,
+    "column": 27,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "      : effectiveLiveCaps(input.liveAuthority!, input.policy, input.purpose);"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/usage.ts",
+    "line": 275,
+    "column": 39,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "                livePermissionDigest: admission.livePermissionDigest!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/usage.ts",
+    "line": 276,
+    "column": 33,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "                liveMissionKey: admission.liveMissionKey!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/usage.ts",
+    "line": 279,
+    "column": 11,
+    "ruleId": "@typescript-eslint/prefer-optional-chain",
+    "severity": "error",
+    "message": "Prefer using an optional chain expression instead, as it's more concise and easier to read.",
+    "source": "          association === undefined ||"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/usage.ts",
+    "line": 328,
+    "column": 24,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "            Date.parse(sponsorship!.expiresAt)"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/usage.ts",
+    "line": 330,
+    "column": 15,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "            : sponsorship!.expiresAt"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/usage.ts",
+    "line": 337,
+    "column": 37,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "              livePermissionDigest: admission.livePermissionDigest!,"
+  },
+  {
+    "file": "packages/domain/story-play/src/writing/usage.ts",
+    "line": 338,
+    "column": 31,
+    "ruleId": "@typescript-eslint/no-non-null-assertion",
+    "severity": "error",
+    "message": "Forbidden non-null assertion.",
+    "source": "              liveMissionKey: admission.liveMissionKey!,"
+  }
+]
