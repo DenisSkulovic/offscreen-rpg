@@ -8,7 +8,10 @@ import {
   INVENTION_LEVELS as CONTENT_LEVELS,
   type PreparedNarrativeStart,
 } from '@offscreen/content-packages';
-import { INVENTION_DOMAINS, INVENTION_LEVELS } from '@offscreen/stories';
+import {
+  INVENTION_DOMAINS,
+  INVENTION_LEVELS,
+} from '@offscreen/stories/schemas';
 import {
   builtinManifestSchema,
   builtinReleaseDigest,

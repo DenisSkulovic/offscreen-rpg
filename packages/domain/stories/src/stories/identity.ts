@@ -4,9 +4,10 @@ import type { Actor } from '@offscreen/document-collections';
 /**
  * Domain-separation labels. The managed collection's creation identity is
  * `(creator, operationId)` in the document-collections namespace, the same one an
- * ordinary `createCollection` by this actor uses. Its operation id is therefore
- * derived under its own label so no client-chosen id can occupy it, and so it
- * can never equal the story id or an ordinary collection operation id.
+ * ordinary `createCollection` by this actor uses. Its operation id is derived
+ * under its own label so it does not equal the story id and does not collide by
+ * accident with an ordinary collection operation id. The derivation is public:
+ * this separates domains, it does not reserve ids a client cannot choose.
  */
 export const STORY_ID_LABEL = 'offscreen.stories.story-id.v1';
 export const MANAGED_COLLECTION_OPERATION_LABEL =
@@ -62,12 +63,6 @@ export function requestIntent(
   return canonicalJson({ v: 2, action, actor: actor.userId, input });
 }
 
+/** Digest of the canonical intent: the replay fast path; intent equality is authoritative. */
 export const intentDigest = (intent: string): string =>
   createHash('sha256').update(intent, 'utf8').digest('hex');
-
-/** Digest of the canonical intent: the replay fast path; intent equality is authoritative. */
-export const requestDigest = (
-  action: 'create-story' | 'save-configuration',
-  actor: Actor,
-  input: unknown,
-): string => intentDigest(requestIntent(action, actor, input));

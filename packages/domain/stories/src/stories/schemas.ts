@@ -1,13 +1,11 @@
 import { profilePinSchema } from '@offscreen/storyteller';
 import { z } from 'zod';
-import { STORY_LIMITS } from '../schemas.js';
 import {
   CREATIVE_SETTINGS_LIMITS,
   creativeSettingsInputSchema,
   inventionSchema,
-} from '../configuration/creative-settings.js';
-
-export { STORY_LIMITS };
+  STORY_LIMITS,
+} from '../schemas.js';
 
 const LONE_SURROGATE = /\p{Cs}/u;
 const wellFormedScalar = (value: string): boolean =>
@@ -21,7 +19,7 @@ export const keySchema = z
   .max(STORY_LIMITS.keyChars)
   .refine(wellFormed, { message: 'key must be well formed, without NUL' });
 
-export const titleSchema = z.string().refine(
+const titleSchema = z.string().refine(
   (title) => {
     const length = [...title].length;
     return (
@@ -31,7 +29,7 @@ export const titleSchema = z.string().refine(
   { message: 'title must be 1..200 characters, well formed, without NUL' },
 );
 
-export const directionSchema = z
+const directionSchema = z
   .string()
   .refine(
     (value) =>
@@ -43,13 +41,13 @@ export const directionSchema = z
   );
 
 /** The client names an exact edition only; alias and adoption state are server-derived. */
-export const referenceSchema = z.strictObject({
+const referenceSchema = z.strictObject({
   collectionId: z.uuid(),
   edition: z.int().min(0).max(2_147_483_647),
 });
 export type ReferenceInput = z.infer<typeof referenceSchema>;
 
-export const referencesSchema = z
+const referencesSchema = z
   .array(referenceSchema)
   .max(STORY_LIMITS.maxReferences)
   .refine(

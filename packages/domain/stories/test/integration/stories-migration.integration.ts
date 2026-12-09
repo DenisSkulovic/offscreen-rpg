@@ -16,7 +16,7 @@ import { Client } from 'pg';
 import { createCollection } from '@offscreen/document-collections';
 import { applyMigrations } from '@offscreen/db/migrate';
 import { createProfile } from '@offscreen/storyteller';
-import { storedCreativeSettingsSchema } from '../../src/index.js';
+import { storedCreativeSettingsSchema } from '../../src/configuration/creative-settings.js';
 import {
   MIGRATOR,
   REAL_HISTORY,
