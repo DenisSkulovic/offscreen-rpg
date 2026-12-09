@@ -2,7 +2,7 @@
 
 **Standing:** in progress, 2026-12-09. Owner direction: strengthen the repository's mechanical enforcement of engineering conventions across all coding agents. This is a working design direction and continuation register, not a new Undertaking, full design defense, blanket construction commission, or replacement for the ratified MONO-D01 design. Existing compact Changes and their receipts retain execution and acceptance custody.
 
-**Source baseline:** `DenisSkulovic/offscreen-rpg`, integration branch `main`, published `1c897890ebfc4a9b374d3b7c4cdb64620acb9d3a`. Models correction candidate `d6913b8f377d3a22ff8ca001f9e6b073e360c965` is on `change/DEV-07E-02B-models-lint`, not joined at this checkpoint. Refresh published main and applicable instructions before resuming; local dirty paths and running workloads were not inspected by ChatGPT.
+**Source baseline:** `DenisSkulovic/offscreen-rpg`, integration branch `main` at `cb5c14885b434ec3161101196e423c0f9ba72404`, which includes the DEV-07E-02B Models corrections. Refresh published main and applicable instructions before resuming; local dirty paths and running workloads were not inspected by ChatGPT.
 
 ## 1. Owner intent
 
@@ -45,7 +45,7 @@ The DEV-01–19 labels below are the existing developer ecosystem working tracke
 | DEV-07C5 | Standard ESLint inventory: 84 errors, 5 warnings, 0 fatals at measurement; published inventory and installed-preset comparison; targeted corrections remain |
 | DEV-07E-01 | Native typed qualification accepted and archived, joined `fc509e737`; no permanent typed rule activation |
 | DEV-07E-02A | Four API/Worker async findings corrected, joined at `b7f44a00f`, closure `1c897890e`; reported joined API 123 and Worker 25 tests pass |
-| DEV-07E-02B | Three Models corrections built at `d6913b8f3`; source and regression diff reviewed; not yet joined at dossier baseline; reported 143 unit and 19 provider-free step-invoker tests pass |
+| DEV-07E-02B | Three Models corrections accepted at `d6913b8f3`, joined at `cb5c14885`; 143 unit and 19 provider-free step-invoker tests pass on the joined source |
 
 ### Native typed ESLint qualification
 
@@ -55,7 +55,7 @@ Across five backend production-source scopes, native `projectService` passed eig
 
 ## 4. Immediate continuation: typed enforcement
 
-1. Integrate the reviewed DEV-07E-02B candidate through the normal compact Change lifecycle, preserving concurrent main. Source review confirms guarded optional cancellation, nonblocking redirect cancellation and Error normalization retaining original Error identity/cause. The provider-free test intentionally throws a string to exercise rejection; a future test lint policy should recognize this narrow negative witness, not broadly exempt tests. Reported tests have not been independently executed by ChatGPT. Error message normalization does not establish that every downstream serializer redacts `cause`; retain existing sensitive-data boundaries.
+1. DEV-07E-02B is joined; keep these points. Source review confirms guarded optional cancellation, nonblocking redirect cancellation and Error normalization retaining original Error identity/cause. The provider-free test intentionally throws a string to exercise rejection; a future test lint policy should recognize this narrow negative witness, not broadly exempt tests. Error message normalization does not establish that every downstream serializer redacts `cause`; retain existing sensitive-data boundaries.
 2. DEV-07E-02C: correct the remaining nine initial typed findings in Story Play, from the archived exact inventory. Preserve nonblocking preview drain, bounded stream queues, authorization and heartbeat cleanup, settlement rollback and recovery. Inspect actual current source and decide exact corrections before delegating. Explicit switch cases must preserve current fallback semantics. Replace the internal abort Symbol with an identity-preserving Error sentinel if confirmed safe. Do not turn optional preview into a blocking paid-step dependency or invent helper layers to satisfy lint.
 3. Activate the five qualified rules as errors for the qualified backend production scopes: `no-floating-promises` (`ignoreVoid: false`, `checkThenables: true`), `no-misused-promises`, `await-thenable`, `switch-exhaustiveness-check`, `only-throw-error`. Use native projectService, preserve all existing rules, prove failure/pass witnesses, no new project errors, verify current main. Scope is an initial rollout, not the final coverage. Keep fast and typed checks discoverable; do not permanently run an archived experiment config as the production gate.
 4. Extend semantic coverage to the remaining maintained workspaces, frontend and tests. Named test tsconfigs do not establish native projectService discovery: verify actual parser behavior and complete compiler graph. Models inventory identified 11 of 18 test files outside direct include globs; follow imported files and actual project ownership before declaring missing coverage. Prefer standard TypeScript project structure or explicit native parser project selection where needed; no broad `allowDefaultProject` glob or test exclusion to avoid repair. Preserve provider-free, paid and live test authority boundaries.

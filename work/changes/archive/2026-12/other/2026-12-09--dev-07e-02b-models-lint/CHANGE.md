@@ -1,6 +1,6 @@
 # DEV-07E-02B | Models typed-rule corrections (floating promises + only-throw-error)
 
-**State: Done at source scope (2026-12-09).** Candidate `d6913b8f3` independently accepted by ChatGPT and squash-joined to `main`; Models unit **143** and step-invoker **19** tests re-run on the joined source, PASS. No permanent typed-rule activation. Three scoped findings from [DEV-07E-01](../2026-12-09--dev-07e-01-native-type-aware-eslint/CHANGE.md). Base `origin/main` at `1c897890e` after DEV-07E-02A join.
+**State: Done at source scope (2026-12-09).** Candidate `d6913b8f3` independently accepted by ChatGPT and squash-joined to `main` at `cb5c14885`; Models unit **143** and step-invoker **19** tests re-run on the joined source, PASS. No permanent typed-rule activation. Three scoped findings from [DEV-07E-01](../2026-12-09--dev-07e-01-native-type-aware-eslint/CHANGE.md). Base `origin/main` at `1c897890e` after DEV-07E-02A join.
 
 ## Scope
 
