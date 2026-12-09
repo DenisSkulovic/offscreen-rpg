@@ -2,12 +2,7 @@
 
 **Owns:** the rules no single controller owns, binding on every authenticated player route the Nest API adds. The browser talks only to the Nest API's `/api/...` routes; Next.js is not a second backend.
 
-**Current source.** The API host mounts these routes and nothing else:
-- the Better Auth handler at exactly `POST /api/auth/sign-in/social`, `GET /api/auth/callback/github` and `POST /api/auth/sign-out` (`apps/api/src/modules/auth/auth-http.ts`);
-- `GET /api/me` behind `AuthGuard` (`apps/api/src/modules/auth/identity.controller.ts`);
-- the health probes `GET /healthz/live` and `/healthz/ready`, outside `/api`.
-
-No story, play, library or developer route exists. A request to a retired protocol path does not execute (`apps/api/test/auth-me-http.test.mjs`). The first story routes are the Wave VI selection in [First Story Experience §4](../../../work/designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract), which is selected and not implemented.
+The route inventory is the API's ([API README](../../../apps/api/README.md)); the Better Auth operations it mounts are listed in the [Authn README](../../../packages/platform/authn/README.md#public-interface-and-consumers).
 
 Five rules hold on every authenticated player route. Each has one heading below, and [error and uncertainty recovery](#error-and-uncertainty-recovery) gives the shared status meanings:
 
@@ -17,7 +12,7 @@ Five rules hold on every authenticated player route. Each has one heading below,
 4. GET is the only committed truth. An SSE message is a narrow invalidation hint, never full push and never scene content ([GET versus SSE](#get-truth-and-sse-hints)).
 5. A response is a projection for its owner, never a stored row ([projection](#private-dto-projection)).
 
-**Does not own:** route inventories (each owning API module's README, once it exists), request and response schemas (the owning packages' browser-safe schema exports), session policy ([authentication and sessions](identities-and-access.md#authentication-and-sessions)), resource authorization ([security and trust boundaries](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)) or service ownership ([topology](topology.md)).
+**Does not own:** route inventories (the [API README](../../../apps/api/README.md)), request and response schemas (the owning packages' browser-safe schema exports), session policy ([authentication and sessions](identities-and-access.md#authentication-and-sessions)), resource authorization ([security and trust boundaries](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)) or service ownership ([topology](topology.md)).
 
 ## Authenticated actor scope
 
@@ -26,14 +21,14 @@ Five rules hold on every authenticated player route. Each has one heading below,
 - The verified session user id is the only actor passed to an operation. A missing session answers 401 and the operation is not called. A session storage failure answers 503, also before the operation (`resolveSession` in `packages/platform/authn/src/session.ts`).
 - `AuthGuard` only authenticates. The owning operation authorizes the resource, action and purpose in its own transaction.
 - A resource the caller may not read gets the same concealed 404 as a missing one, and its body is never another user's row.
-- `GET /api/me` returns the session user's own `id`, `name` and `email`. It is not a directory of players.
+- `GET /api/me` returns the session user's own `id`, `name`, `email` and `ownerTag` (`currentUserSchema`). It is not a directory of players.
 
-### Session incarnation (selected, not implemented)
+### Session incarnation
 
-The browser must not apply a response, or send a command, under a session incarnation other than the one that rendered the page. The Wave VI selection ([First Story Experience §6](../../../work/designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8)) is:
-- `GET /api/me` adds the opaque `ownerTag` ([derivation](identities-and-access.md#session-incarnation-tag-selected-not-implemented)).
-- Every story route requires exactly one `X-Offscreen-Owner` header. A missing header answers 428 `web_owner_required`; a malformed or duplicate one 400; a tag unequal to the verified session's tag 409 `web_owner_changed`. The check runs after authentication and before any effect, and reuses the verified actor.
-- SSE carries the tag as the `?owner=` query field, which is not a credential and is redacted from logs.
+The browser must not apply a response, or send a command, under a session incarnation other than the one that rendered the page ([First Story Experience §6](../../../work/designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8); implemented by the API's `OwnerTagGuard` and `OwnerQueryTagGuard` and the browser's `OwnerScope` in `@offscreen/authn-web`):
+- `GET /api/me` returns the opaque `ownerTag`. Its properties (stable for one session at every replica, new after re-login, invalidated by rotating the secret) are owned by [identity and access](identities-and-access.md#session-incarnation-tag).
+- The tag travels in a header. Every story route requires exactly one `X-Offscreen-Owner` header. A missing header answers 428 `web_owner_required`; a malformed or duplicate one 400; a tag unequal to the verified session's tag 409 `web_owner_changed`. The check runs after authentication and before any effect, and reuses the verified actor.
+- **The one exception is SSE:** the event stream carries the tag as the `?owner=` query field, because `EventSource` cannot send headers. The same refusals apply. The tag is not a credential, but it stays private: API request logs and spans never record the URL. Whether Next rewrites, the ingress or other telemetry record it is unproved and owned by the infrastructure owner ([Authn known gaps](../../../packages/platform/authn/README.md#known-gaps)).
 - A 409 `web_owner_changed` is not a domain conflict. The client fences the whole session scope: it cancels in-flight reads, clears the private cache, hides private content and asks the player to reload. A page rendered for a different incarnation than the persistent scope reloads by itself. It never replays the click under the replacement tag, and a refused command keeps its recovery pointer.
 - The Origin check and resource authorization stay independent of the tag.
 
@@ -110,5 +105,5 @@ A direct HTTP call from one service to another is a command to that owner. It is
 | This claim | Relation | Governing claim | Why a change triggers review |
 | --- | --- | --- | --- |
 | [Authenticated actor scope](#authenticated-actor-scope) | constrained-by | [Authentication and sessions](identities-and-access.md#authentication-and-sessions) | A session change has to keep 401-before-work and the concealed 404. This page cannot invent an access right. |
-| [Session incarnation](#session-incarnation-selected-not-implemented) | constrained-by | [Session incarnation tag](identities-and-access.md#session-incarnation-tag-selected-not-implemented) | The tag's derivation and stability are owned there. |
+| [Session incarnation](#session-incarnation) | constrained-by | [Session incarnation tag](identities-and-access.md#session-incarnation-tag) | The tag's derivation and stability are owned there. |
 | [Private DTO projection](#private-dto-projection) | constrained-by | [Selected resource authorization](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1) | What a caller may read stays the authorization rule. |

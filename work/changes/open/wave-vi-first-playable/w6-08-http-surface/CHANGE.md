@@ -23,7 +23,7 @@
   - [PLIB §3](../../../../designs/open/product-library/E2-CANDIDATE.md#3-api-seams-candidate-not-frozen): the `/publications` read only.
 - **Canon:**
   - [HTTP API and client contracts](../../../../../docs/technical/platform/http-api-and-client-contracts.md);
-  - [identities and access](../../../../../docs/technical/platform/identities-and-access.md#session-incarnation-tag-selected-not-implemented);
+  - [identities and access](../../../../../docs/technical/platform/identities-and-access.md#session-incarnation-tag);
   - [security and trust boundaries](../../../../../docs/technical/platform/security-and-trust-boundaries.md).
 - **Rules:**
   - [architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation);
