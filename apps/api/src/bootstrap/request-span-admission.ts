@@ -42,8 +42,12 @@ export function isRequestSpan(span: ReadableSpan): boolean {
     'http.response.status_code': status,
     'offscreen.http.outcome': outcome,
   } = span.attributes;
-  if (typeof method !== 'string' || !METHOD.test(method)) return false;
-  if (outcome !== 'completed' && outcome !== 'aborted') return false;
+  if (typeof method !== 'string' || !METHOD.test(method)) {
+    return false;
+  }
+  if (outcome !== 'completed' && outcome !== 'aborted') {
+    return false;
+  }
   if (
     route !== undefined &&
     (typeof route !== 'string' || !isListedRoute(method, route))
@@ -60,7 +64,9 @@ export function isRequestSpan(span: ReadableSpan): boolean {
     return false;
   }
   // A completed response always has a status.
-  if (outcome === 'completed' && status === undefined) return false;
+  if (outcome === 'completed' && status === undefined) {
+    return false;
+  }
 
   const failed =
     outcome === 'completed' && status !== undefined && status >= 500;

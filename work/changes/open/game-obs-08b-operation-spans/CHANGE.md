@@ -4,7 +4,7 @@
 
 ## Authority
 
-Owner commission 2026-12-09, compact direct Change after the joined GAME-OBS-08A. Baseline `c4050851ca523fbf82b05783778ce2c68b97f484`. Branch `change/game-obs-08b-operation-spans`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-08b`. No paid call, no new dependency or service, no change to the primary checkout or running stack.
+Owner commission 2026-12-09, compact direct Change after the joined GAME-OBS-08A. Baseline `c4050851ca523fbf82b05783778ce2c68b97f484`, with `main` `3a097684e` (DEV-07C-4 braces) merged in before review. Branch `change/game-obs-08b-operation-spans`, worktree `/home/dskul/projects/offscreen-rpg-game-obs-08b`. No paid call, no new dependency or service, no change to the primary checkout or running stack.
 
 ## Outcome
 
@@ -16,7 +16,7 @@ Follow the [steps for mounted files](../../../../docs/runbooks/development-obser
 
 ## Concurrent work
 
-- **DEV-07C-4** (mandatory braces) also edits `auth.guard.ts` and the 08A bootstrap files. Textual conflicts are possible at whichever joins second; the new code already uses braces.
+- **DEV-07C-4** batch 1 (mandatory braces) joined during construction and merged without conflict.
 - **OBS-02/03:** OBS-02 has its own tracer provider and Phoenix admission, and neither is touched. Nothing here instruments the Worker, Temporal or agents. A future OBS-03 span on the API's global provider would be dropped until it is admitted here.
 - **Story Play refactoring:** only the call sites in the API are touched. A renamed or moved operation keeps its span by keeping its `traceOperation` wrapper; the span names are not derived from function names.
 
@@ -32,7 +32,7 @@ Follow the [steps for mounted files](../../../../docs/runbooks/development-obser
 | Pinned Collector and Tempo probe                                                                                                                                                                                                                                                                                                                                            | PASS, below                                                                      |
 | Grafana, Loki, the running development API and stack                                                                                                                                                                                                                                                                                                                        | NOT RUN                                                                          |
 
-**Probe (2026-12-09).** Throwaway pinned containers with the repository's configuration (the Collector with plain receivers), removed afterwards. The producer was the built API with the options of `start-api.ts`, over a stub database, session and operations.
+**Probe (2026-12-09), before `main` was merged in.** Throwaway pinned containers with the repository's configuration (the Collector with plain receivers), removed afterwards. The producer was the built API with the options of `start-api.ts`, over a stub database, session and operations.
 
 - A `PUT` decision was one trace of four spans: the request, then `auth.verify_session`, `story.admit_decision` and `story.request_attempt_start` under it, all `returned` although the stubbed Temporal start failed.
 - A failing read was one trace with `story.read_view` as `threw` and `ERROR` under an `ERROR` request span.

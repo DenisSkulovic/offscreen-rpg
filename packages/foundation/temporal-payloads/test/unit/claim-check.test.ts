@@ -47,7 +47,9 @@ function exactly(n: number) {
   for (;;) {
     const p = sized(dataLength);
     const size = serializedSize(p);
-    if (size === n) return p;
+    if (size === n) {
+      return p;
+    }
     dataLength += n - size;
   }
 }
@@ -143,8 +145,9 @@ test('encryption runs first: stored blobs hold ciphertext only', async () => {
     });
     const canary = 'CANARY-'.repeat(1000);
     let payloads = [defaultPayloadConverter.toPayload(canary)!];
-    for (const codec of converter.payloadCodecs!)
+    for (const codec of converter.payloadCodecs!) {
       payloads = await codec.encode(payloads);
+    }
     assert.equal(
       Buffer.from(payloads[0]!.metadata!['encoding']!).toString(),
       'offscreen/claim-v1',
@@ -154,8 +157,9 @@ test('encryption runs first: stored blobs hold ciphertext only', async () => {
       await storage.get(`temporal/ns/${sha256}`, 1 << 20),
     );
     assert.ok(!blob.includes('CANARY'));
-    for (const codec of [...converter.payloadCodecs!].reverse())
+    for (const codec of [...converter.payloadCodecs!].reverse()) {
       payloads = await codec.decode(payloads);
+    }
     assert.equal(defaultPayloadConverter.fromPayload(payloads[0]!), canary);
     // lifecycle emulation: swept blob makes history undecodable
     const aged = new Date(Date.now() - 20 * 86_400_000);

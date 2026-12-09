@@ -59,7 +59,9 @@ export function AllowanceForm({
   const locked = save.isPending || unconfirmed;
 
   useEffect(() => {
-    if (!locked) return;
+    if (!locked) {
+      return;
+    }
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -86,7 +88,9 @@ export function AllowanceForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      return;
+    }
     save.mutate({
       commandId: crypto.randomUUID(),
       body: {

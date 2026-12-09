@@ -49,7 +49,9 @@ export class CatalogueController {
       request.user.id,
       query.cursor === undefined ? {} : { cursor: query.cursor },
     );
-    if ('status' in page) throw new RefusalError('invalid_request');
+    if ('status' in page) {
+      throw new RefusalError('invalid_request');
+    }
     const found = await defaultProfile(this.database.db);
     return catalogueProfilesSchema.parse({
       default: found.status === 'available' ? found.pin : null,
@@ -91,7 +93,9 @@ export class CatalogueController {
   }
 
   private starter(): StarterRelease {
-    if (!this.release) throw new RefusalError('unavailable');
+    if (!this.release) {
+      throw new RefusalError('unavailable');
+    }
     return this.release;
   }
 }
