@@ -50,7 +50,9 @@ function runCliFails(args: string[], env?: NodeJS.ProcessEnv) {
     throw new Error('expected failure');
   } catch (error) {
     const err = error as { status?: number; stderr?: Buffer; stdout?: Buffer };
-    if (err.status === undefined) throw error;
+    if (err.status === undefined) {
+      throw error;
+    }
     return {
       status: err.status,
       stderr: err.stderr?.toString('utf8') ?? '',
@@ -62,7 +64,9 @@ function runCliFails(args: string[], env?: NodeJS.ProcessEnv) {
 test('check over committed content/storyteller succeeds without a database', async () => {
   const validated = await validateReleaseTree(contentRoot);
   assert.equal(validated.ok, true);
-  if (!validated.ok) return;
+  if (!validated.ok) {
+    return;
+  }
 
   assert.equal(validated.profiles.length, 4);
   const skillNames = new Set(
@@ -262,7 +266,9 @@ test('profile source reads are confined to the profile tree', async (t) => {
           assert.equal(result.ok, true);
         } else {
           assert.equal(result.ok, false);
-          if (result.ok) throw new Error('expected refusal');
+          if (result.ok) {
+            throw new Error('expected refusal');
+          }
           assert.ok(result.error instanceof ReleaseValidationError);
           assert.equal(result.error.code, 'unsafe-source-path');
         }
