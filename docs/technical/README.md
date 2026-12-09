@@ -27,6 +27,7 @@ These technical documents have been shortened during the reset. They describe re
 | Storage and optional cache | [Persistence and caching](platform/persistence-and-caching.md), [text versioning](../../packages/foundation/text-versioning/README.md), [object storage](../../packages/foundation/object-storage/README.md), [cache](../../packages/foundation/cache/README.md) |
 | Durable execution host | [Worker](../../apps/worker/README.md) |
 | Deployment and development | [Deployment and compatibility](platform/deployment-and-compatibility.md), [developer environments](platform/developer-environments.md) (topology evolving; check current source and operator gates) |
+| Engineering system and code quality | [Monorepo engineering](platform/monorepo-engineering.md), [code quality](../../.agents/rules/code-quality.md) |
 | Evidence and qualification | [Verification programmes](platform/verification-programmes.md), [capability catalog](../../infra/verification/CAPABILITIES.md) |
 
 ## Platform operations
