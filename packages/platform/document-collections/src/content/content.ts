@@ -346,7 +346,12 @@ export async function writeContents(
   );
   const fresh = distinct
     .filter((item) => !present.has(item.digest))
-    .sort((a, b) => (a.digest < b.digest ? -1 : a.digest > b.digest ? 1 : 0));
+    .sort((a, b) => {
+      if (a.digest === b.digest) {
+        return 0;
+      }
+      return a.digest < b.digest ? -1 : 1;
+    });
   if (fresh.length === 0) {
     return;
   }

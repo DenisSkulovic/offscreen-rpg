@@ -68,9 +68,13 @@ function acquire(
       }
       reject(new BoundedMatchStopped(reason));
     };
-    const onAbort = (): void => stop('aborted');
+    const onAbort = (): void => {
+      stop('aborted');
+    };
     const timer = setTimeout(
-      () => stop('deadline'),
+      () => {
+        stop('deadline');
+      },
       Math.max(0, deadlineAt - performance.now()),
     );
     const cleanup = (): void => {
@@ -146,9 +150,13 @@ export async function boundedMatch(
       });
     return closed;
   };
-  const onAbort = (): void => stop('aborted');
+  const onAbort = (): void => {
+    stop('aborted');
+  };
   const timer = setTimeout(
-    () => stop('deadline'),
+    () => {
+      stop('deadline');
+    },
     Math.max(0, deadlineAt - performance.now()),
   );
   signal?.addEventListener('abort', onAbort, { once: true });
@@ -168,7 +176,8 @@ export async function boundedMatch(
   });
   worker.on('error', (error) => {
     if (isResourceFailure(error)) {
-      return stop('resource');
+      stop('resource');
+      return;
     }
     failure = error instanceof Error ? error : new Error(String(error));
     settleWith(failure);

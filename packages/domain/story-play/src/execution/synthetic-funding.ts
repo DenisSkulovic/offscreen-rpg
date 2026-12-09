@@ -25,8 +25,9 @@ const schema = z
     MODELS_TRANSPORT: z.string().optional(),
   })
   .superRefine((env, context) => {
-    const refuse = (name: string) =>
+    const refuse = (name: string) => {
       context.addIssue({ code: 'custom', path: [name] });
+    };
     if (env.STORY_SYNTHETIC_FUNDING === undefined) {
       if (env.STORY_SYNTHETIC_FUNDING_ACCOUNTS !== undefined) {
         refuse('STORY_SYNTHETIC_FUNDING');

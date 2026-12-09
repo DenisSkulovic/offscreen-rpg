@@ -62,7 +62,9 @@ function dropUnadmitted(
   next: SpanProcessor,
 ): SpanProcessor {
   return {
-    onStart: (span, parentContext) => next.onStart(span, parentContext),
+    onStart: (span, parentContext) => {
+      next.onStart(span, parentContext);
+    },
     onEnd(span) {
       let admitted = false;
       try {

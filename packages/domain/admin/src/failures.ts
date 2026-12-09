@@ -45,7 +45,10 @@ export const reportThrown = (
   report: ReportFailure,
   operation: string,
   error: unknown,
-): void =>
-  error instanceof StepFailed
-    ? report(error.step, error.cause)
-    : report(operation, error);
+): void => {
+  if (error instanceof StepFailed) {
+    report(error.step, error.cause);
+  } else {
+    report(operation, error);
+  }
+};

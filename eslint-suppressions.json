@@ -161,9 +161,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/ai/models/src/execution/execute-generation.ts": {
@@ -181,9 +178,6 @@
     },
     "max-params": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 6
     }
   },
   "packages/ai/models/src/execution/live-receipt.ts": {
@@ -194,9 +188,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -276,9 +267,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -406,9 +394,6 @@
   "packages/commerce/usage/src/schemas.ts": {
     "max-lines": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/commerce/usage/src/settlement.ts": {
@@ -504,14 +489,6 @@
       "count": 1
     }
   },
-  "packages/domain/stories/src/configuration/references.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/domain/stories/src/configuration/save-configuration.ts": {
     "complexity": {
       "count": 1
@@ -541,11 +518,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "packages/domain/stories/src/stories/identity.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/stories/src/stories/receipts.ts": {
@@ -596,11 +568,6 @@
       "count": 1
     }
   },
-  "packages/domain/story-play/src/commands/intent.ts": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
   "packages/domain/story-play/src/commands/launch.ts": {
     "complexity": {
       "count": 1
@@ -635,9 +602,6 @@
     },
     "max-params": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/commands/receipts.ts": {
@@ -670,9 +634,6 @@
     },
     "max-params": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/content/erase.ts": {
@@ -713,9 +674,6 @@
       "count": 1
     },
     "max-params": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -808,9 +766,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/domain/story-play/src/inspection/workbench.ts": {
@@ -819,9 +774,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/progress/player-phase.ts": {
@@ -857,9 +809,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/publication/publish-attempt.ts": {
@@ -897,9 +846,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -943,9 +889,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/workspace/discard.ts": {
@@ -958,11 +901,6 @@
   },
   "packages/domain/story-play/src/workspace/drafts/filesystem.ts": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/story-play/src/workspace/drafts/settle.ts": {
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -988,16 +926,10 @@
   "packages/domain/story-play/src/workspace/receipts.ts": {
     "max-params": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/workspace/views.ts": {
     "complexity": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -1074,9 +1006,6 @@
     },
     "max-lines": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/writing/steps/capture.ts": {
@@ -1101,9 +1030,6 @@
       "count": 4
     },
     "max-params": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -1186,14 +1112,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/domain/storyteller/src/builtins/digest.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/storyteller/src/builtins/publish.ts": {
@@ -1202,11 +1120,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "packages/domain/storyteller/src/canonical.ts": {
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/domain/storyteller/src/db/tables.ts": {
@@ -1332,9 +1245,6 @@
     },
     "max-params": {
       "count": 5
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/platform/document-collections/src/adoption/eligibility.ts": {
@@ -1367,7 +1277,7 @@
     "max-lines": {
       "count": 1
     },
-    "no-nested-ternary": {
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -1422,11 +1332,6 @@
       "count": 1
     }
   },
-  "packages/platform/document-collections/src/operations.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/platform/document-collections/src/search/bounded-match.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -1463,9 +1368,6 @@
     },
     "max-params": {
       "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/web/admin/src/components/allowance-form.tsx": {

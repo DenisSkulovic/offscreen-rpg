@@ -119,7 +119,8 @@ export async function openPlayerStream(
     }
     // A consumer this far behind is ended; it reconnects to a fresh snapshot.
     if (queue.length >= PLAYER_STREAM_LIMITS.queuedEvents) {
-      return close();
+      close();
+      return;
     }
     queue.push(event);
     wake?.();
@@ -144,7 +145,8 @@ export async function openPlayerStream(
         const wasBeat = beat;
         hinted = beat = false;
         if (wasBeat && !(await deps.verifySession())) {
-          return close();
+          close();
+          return;
         }
         const next = await read();
         if (wasBeat) {

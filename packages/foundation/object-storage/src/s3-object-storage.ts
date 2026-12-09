@@ -162,15 +162,16 @@ function assertNotAborted(signal: AbortSignal | undefined) {
 /** Per-call 30 s deadline combined with the caller's signal. The timer is always cleared. */
 function startDeadline(caller: AbortSignal | undefined) {
   const controller = new AbortController();
-  const timer = setTimeout(
-    () => controller.abort(new Error('object-storage-deadline')),
-    requestDeadlineMs,
-  );
+  const timer = setTimeout(() => {
+    controller.abort(new Error('object-storage-deadline'));
+  }, requestDeadlineMs);
   return {
     signal: caller
       ? AbortSignal.any([caller, controller.signal])
       : controller.signal,
-    clear: () => clearTimeout(timer),
+    clear: () => {
+      clearTimeout(timer);
+    },
   };
 }
 

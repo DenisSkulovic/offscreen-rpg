@@ -148,12 +148,13 @@ export async function composeWriter(
             intentSha256: call.intentSha256,
             toolName: call.toolName,
             toolVersion: MASTRA_TOOL_VERSION,
-            observe: (o) =>
+            observe: (o) => {
               call.observe(
                 o.kind === 'known-applied'
                   ? { kind: 'known-applied', receiptRef: call.effectKey }
                   : { kind: 'known-no-effect' },
-              ),
+              );
+            },
           },
           (disclosure) => void buffer?.push(disclosure),
         );

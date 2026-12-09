@@ -88,7 +88,12 @@ function canonicalJson(value: unknown): string {
   }
   const entries = Object.entries(value)
     .filter(([, member]) => member !== undefined)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    .sort(([left], [right]) => {
+      if (left === right) {
+        return 0;
+      }
+      return left < right ? -1 : 1;
+    });
   return `{${entries
     .map(([key, member]) => `${JSON.stringify(key)}:${canonicalJson(member)}`)
     .join(',')}}`;

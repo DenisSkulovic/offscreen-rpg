@@ -233,7 +233,8 @@ export async function openDevStream(
       return;
     }
     if (message === null) {
-      return onHint(null);
+      onHint(null);
+      return;
     }
     let value: unknown;
     try {
@@ -279,7 +280,8 @@ export async function openDevStream(
       previews.length > DEV_STREAM_LIMITS.queuedBatches ||
       previewBytes > DEV_STREAM_LIMITS.queuedBytes
     ) {
-      return close();
+      close();
+      return;
     }
     wake?.();
   };
