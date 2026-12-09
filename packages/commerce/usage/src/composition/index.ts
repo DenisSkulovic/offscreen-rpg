@@ -20,11 +20,13 @@ export {
 } from './operations.js';
 export {
   checkCombinedAffordability,
+  checkSponsoredAllowance,
   discoverMonetaryPolicy,
   lockActorAndPayer,
   type AffordabilityResult,
   type MonetaryPolicyResult,
   type PayerResult,
+  type SponsoredAllowanceResult,
 } from './admission.js';
 export type { RuleProposal, ScopeFacts } from '../operations.js';
 export {

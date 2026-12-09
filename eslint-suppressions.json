@@ -258,19 +258,6 @@
       "count": 1
     }
   },
-  "packages/commerce/entitlements/src/policy.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/commerce/entitlements/src/resolution.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/commerce/usage/src/account-administration.ts": {
     "complexity": {
       "count": 2

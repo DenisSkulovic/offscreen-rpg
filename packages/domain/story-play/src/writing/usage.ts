@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { admitSponsoredFunding } from '@offscreen/entitlements';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
 import {
+  checkSponsoredAllowance,
   discoverMonetaryPolicy,
   lockActorAndPayer,
   type Admission,
@@ -152,10 +152,7 @@ export function storyPlayTrustedContext(
         return refused(money.reason);
       }
 
-      const sponsored = admitSponsoredFunding({
-        effective: { fundingMode: 'sponsored' },
-        accountRules: money.accountRules,
-      });
+      const sponsored = checkSponsoredAllowance(money.accountRules);
       if (sponsored.status === 'denied') {
         return refused(sponsored.reason);
       }
