@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import {
   attemptEventsPageSchema,
+  attemptExpensePageSchema,
   problemSchema,
   publicationChangesPageSchema,
   workbenchSchema,
@@ -107,6 +108,32 @@ export function publicationChangesOptions(
       return get(
         `${encodeURIComponent(storyId)}/publications/${encodeURIComponent(publicationId)}/changes${search}`,
         publicationChangesPageSchema,
+        ownerTag,
+        signal,
+      );
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) =>
+      last.state === 'available' ? (last.nextCursor ?? undefined) : undefined,
+    ...PRIVATE,
+  });
+}
+
+/** The recorded expense of one attempt, a page of dispatches at a time. */
+export function attemptUsageOptions(
+  ownerTag: string,
+  storyId: string,
+  attemptId: string,
+) {
+  return infiniteQueryOptions({
+    queryKey: [...devKeys.story(ownerTag, storyId), 'usage', attemptId],
+    queryFn: ({ pageParam, signal }) => {
+      const search = pageParam
+        ? `?${new URLSearchParams({ after: pageParam })}`
+        : '';
+      return get(
+        `${encodeURIComponent(storyId)}/attempts/${encodeURIComponent(attemptId)}/usage${search}`,
+        attemptExpensePageSchema,
         ownerTag,
         signal,
       );

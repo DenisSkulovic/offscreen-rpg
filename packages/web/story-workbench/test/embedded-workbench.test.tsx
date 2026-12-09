@@ -118,7 +118,55 @@ class FakeEventSource extends EventTarget {
 }
 
 /** What the fake API answers; a test changes it between reads. */
-let api: { status: number; stepId: string; changesStatus: number };
+let api: {
+  status: number;
+  stepId: string;
+  changesStatus: number;
+  usageStatus: number;
+  transport: 'scripted' | 'live';
+};
+const usagePage = (attemptId: string, after: string | null) => ({
+  state: 'available',
+  attemptId,
+  observedAt: '2026-12-09T00:00:00.000Z',
+  transport: api.transport,
+  closedToNew: attemptId === OLDER,
+  disposition: 'settled',
+  held: false,
+  capMicrousd: '5000000',
+  bookedUsd: attemptId === OLDER ? '0.123456789' : '0.5',
+  settledMicrousd: '500000',
+  pendingMicrousd: '0',
+  unreservedMicrousd: '4500000',
+  holdMicrousd: '0',
+  attemptCount: 2,
+  states: {
+    reserved: 0,
+    dispatch_committed: 0,
+    uncertain: 0,
+    settled: 1,
+    released: 1,
+  },
+  inputTokens: { measured: 0, known: 1, unknown: 0, notFinal: 1 },
+  outputTokens: { measured: 7, known: 0, unknown: 1, notFinal: 1 },
+  allowance: { status: 'limit', limitMicrousd: '12345678901234567890' },
+  rows: [
+    {
+      usageOrdinal: after === null ? 1 : 2,
+      step:
+        after === null
+          ? { stepId: id(800), logicalAttemptId: 'logical-1', ordinal: 1 }
+          : null,
+      state: 'settled',
+      disposition: 'settled',
+      held: false,
+      reservedMicrousd: '1500000',
+      actualUsd: '0.5',
+      final: { source: 'runtime', inputTokens: 0, outputTokens: null },
+    },
+  ],
+  nextCursor: after === null ? 'more' : null,
+});
 const change = (n: number, path: string) => ({
   documentId: id(600 + n),
   kind: 'added',
@@ -153,6 +201,7 @@ let requests: string[];
 let holds: {
   manifest: Map<string, Promise<void>>;
   changes: Promise<void> | null;
+  usage: Promise<void> | null;
 };
 
 const refuse = () =>
@@ -162,8 +211,14 @@ const refuse = () =>
   );
 
 beforeEach(() => {
-  api = { status: 200, stepId: 'step-one', changesStatus: 200 };
-  holds = { manifest: new Map(), changes: null };
+  api = {
+    status: 200,
+    stepId: 'step-one',
+    changesStatus: 200,
+    usageStatus: 200,
+    transport: 'live',
+  };
+  holds = { manifest: new Map(), changes: null, usage: null };
   requests = [];
   FakeEventSource.opened = [];
   vi.stubGlobal('EventSource', FakeEventSource);
@@ -196,6 +251,24 @@ beforeEach(() => {
         }
         return HttpResponse.json(
           changesPage(new URL(request.url).searchParams.get('after')),
+        );
+      },
+    ),
+    http.get(
+      '*/api/dev/stories/:story/attempts/:attempt/usage',
+      async ({ params, request }) => {
+        await holds.usage;
+        if (api.usageStatus !== 200) {
+          return HttpResponse.json(
+            { status: api.usageStatus, code: 'nope' },
+            { status: api.usageStatus },
+          );
+        }
+        return HttpResponse.json(
+          usagePage(
+            String(params.attempt),
+            new URL(request.url).searchParams.get('after'),
+          ),
         );
       },
     ),
@@ -395,6 +468,97 @@ describe('EmbeddedWorkbench', () => {
       ).not.toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: 'turns 0' })).toBeVisible();
+  });
+
+  describe('Usage tab', () => {
+    const openUsage = async () => {
+      open(STORY);
+      await click('Agent execution');
+      await row();
+      await userEvent.click(screen.getByRole('tab', { name: 'Usage' }));
+    };
+
+    it('reads nothing until the tab is active, then shows exact labelled facts', async () => {
+      open(STORY);
+      await click('Agent execution');
+      await row();
+      expect(requests.filter((one) => /usage/.test(one))).toEqual([]);
+      await userEvent.click(screen.getByRole('tab', { name: 'Usage' }));
+      expect(await screen.findByText(/Booked subtotal: \$0\.5 /)).toBeVisible();
+      expect(screen.getByText(/Live run: provider expense/)).toBeVisible();
+      expect(screen.getByText(/Task cap: \$5\.00/)).toBeVisible();
+      // Exact digits beyond float precision.
+      expect(
+        screen.getByText(/\(limit, not remaining\): \$12345678901234\.56789/),
+      ).toBeVisible();
+      expect(screen.getByText('Diagnostic budget: not recorded')).toBeVisible();
+      // Zero is shown only because it was measured; the rest is partial or unknown.
+      expect(
+        screen.getByText(/Input tokens: 0 measured in 1 dispatches \(partial/),
+      ).toBeVisible();
+      expect(
+        screen.getByText(/Output tokens: unknown \(nothing measured\)/),
+      ).toBeVisible();
+      expect(screen.getByText(/step 1 \(logical-1\)/)).toBeVisible();
+      await click('Load more');
+      expect(await screen.findByText(/no step recorded/)).toBeVisible();
+      expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
+    });
+
+    it('shows the selected historical attempt exactly and labels scripted amounts', async () => {
+      api.transport = 'scripted';
+      await openUsage();
+      await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+      expect(
+        await screen.findByText(/Booked subtotal: \$0\.123456789 /),
+      ).toBeVisible();
+      expect(screen.getByText(/amounts are synthetic/)).toBeVisible();
+      expect(screen.getByText(/· closed ·/)).toBeVisible();
+    });
+
+    it('does not show a late answer after the selection changed', async () => {
+      let release!: () => void;
+      holds.usage = new Promise<void>((resolve) => (release = resolve));
+      await openUsage();
+      expect(await screen.findByText('Loading the expense.')).toBeVisible();
+      await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+      release();
+      expect(
+        await screen.findByText(/Booked subtotal: \$0\.123456789 /),
+      ).toBeVisible();
+      expect(screen.queryByText(/Booked subtotal: \$0\.5 /)).toBeNull();
+    });
+
+    it('shows nothing of a story after the owner changes', async () => {
+      const { show } = open(STORY);
+      await click('Agent execution');
+      await userEvent.click(await screen.findByRole('tab', { name: 'Usage' }));
+      expect(await screen.findByText(/Booked subtotal/)).toBeVisible();
+      show(OTHER_STORY);
+      expect(screen.queryByText(/Booked subtotal/)).toBeNull();
+    });
+
+    it('offers a retry after a failure and hides old rows', async () => {
+      api.usageStatus = 500;
+      await openUsage();
+      expect(
+        await screen.findByText('The expense could not be read.'),
+      ).toBeVisible();
+      expect(screen.queryByText(/Booked subtotal/)).toBeNull();
+      api.usageStatus = 200;
+      await click('Retry');
+      expect(await screen.findByText(/Booked subtotal/)).toBeVisible();
+    });
+
+    it('removes the panels when the expense read is concealed', async () => {
+      api.usageStatus = 404;
+      await openUsage();
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Agent execution' }),
+        ).not.toBeInTheDocument(),
+      );
+    });
   });
 
   it('closes the stream and forgets what was read when both panels close', async () => {

@@ -14,6 +14,10 @@ Provider-expense custody component for Usage E1: whole-task cost envelopes, rese
 
 Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consumePermit`, `observeAttempt`, `executeAdminCommand`, `closeOperation`) is a **private API** in package-local modules under `src/`. There is no public permit or operator command.
 
+## Selected-operation expense read
+
+`@offscreen/usage/composition` exports `readOperationExpense(tx, scope, after?)`, a read-only projection of one operation's dispatch rows, exact booked USD, micro-USD totals, final-observation token coverage and the admitted sponsored-lifetime limit. Run it inside the caller's repeatable-read transaction. It takes no finance lock and writes nothing. A scope field that does not match the stored operation, its account owner or lane gives `unavailable`.
+
 ## Local account administration
 
 `readAccountUsage` reads one user's account in a single read-only repeatable-read snapshot without the finance lock. `setAccountAllowance` publishes the `sponsored-lifetime` rule of that account's policy as an absolute amount, leaving every other rule as it was. It does not enable a payer, resume a lane or touch recorded expense. Both check the caller's shell and exact-target grants at database time.

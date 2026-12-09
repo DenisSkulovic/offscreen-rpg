@@ -11,6 +11,11 @@ import {
   encodeEventCursor,
 } from '../../src/inspection/event-cursor.js';
 import {
+  decodeExpenseCursor,
+  encodeExpenseCursor,
+  expensePageOf,
+} from '../../src/inspection/attempt-expense.js';
+import {
   decodeChangesCursor,
   encodeChangesCursor,
   pageOf,
@@ -629,5 +634,136 @@ test('an audit failure discloses no publication changes', async () => {
       publicationId: PUBLICATION,
     }),
     AuditUnavailable,
+  );
+});
+
+test('expense cursor accepts only its own canonical encoding for this attempt', () => {
+  const cursor = encodeExpenseCursor(STORY, ATTEMPT, 7);
+  assert.equal(decodeExpenseCursor(STORY, ATTEMPT, cursor), 7);
+  assert.equal(decodeExpenseCursor(id(9), ATTEMPT, cursor), undefined);
+  assert.equal(decodeExpenseCursor(STORY, id(9), cursor), undefined);
+  assert.equal(decodeExpenseCursor(STORY, ATTEMPT, `${cursor}=`), undefined);
+  assert.equal(decodeExpenseCursor(STORY, ATTEMPT, 'not json'), undefined);
+  assert.equal(decodeExpenseCursor(STORY, ATTEMPT, 'x'.repeat(513)), undefined);
+  for (const bad of [0, -1, 1.5]) {
+    const raw = Buffer.from(JSON.stringify([STORY, ATTEMPT, bad])).toString(
+      'base64url',
+    );
+    assert.equal(decodeExpenseCursor(STORY, ATTEMPT, raw), undefined);
+  }
+});
+
+const summary = {
+  transport: 'scripted' as const,
+  closedToNew: false,
+  disposition: 'pending' as const,
+  held: false,
+  maxPhysicalDispatches: 3,
+  capMicrousd: '1000',
+  bookedUsd: '0.000123',
+  settledMicrousd: '1',
+  pendingMicrousd: '500',
+  unreservedMicrousd: '499',
+  holdMicrousd: '0',
+  attemptCount: 2,
+  states: { settled: 1, reserved: 1 },
+  inputTokens: { measured: 5, known: 1, unknown: 0, notFinal: 1 },
+  outputTokens: { measured: 6, known: 1, unknown: 0, notFinal: 1 },
+  allowance: { status: 'not-recorded' as const },
+};
+const usageRow = (n: number) => ({
+  usageAttemptId: id(100 + n),
+  ordinal: n,
+  logicalAttemptId: `logical-${n}`,
+  physicalDispatchKey: `dispatch-${n}`,
+  state: n === 1 ? 'settled' : 'reserved',
+  disposition: n === 1 ? ('settled' as const) : ('pending' as const),
+  held: false,
+  reservedMicrousd: '500',
+  actualUsd: n === 1 ? '0.000123' : null,
+  final:
+    n === 1
+      ? { source: 'runtime' as const, inputTokens: 5, outputTokens: null }
+      : null,
+});
+const stepFor = (n: number, key = `dispatch-${n}`) => ({
+  stepId: id(200 + n),
+  logicalAttemptId: `logical-${n}`,
+  ordinal: BigInt(n),
+  physicalDispatchKey: key,
+});
+const expenseScope = {
+  storyId: STORY,
+  attemptId: ATTEMPT,
+  observedAt: new Date(NOW),
+};
+
+test('expense page maps Usage facts, fills state counts and shows no step as null', () => {
+  const page = expensePageOf(
+    expenseScope,
+    { summary, rows: [usageRow(1), usageRow(2)], next: 2 },
+    new Map([[id(101), stepFor(1)]]),
+  );
+  assert.equal(page.state, 'available');
+  assert.ok(page.state === 'available');
+  assert.deepEqual(page.states, {
+    reserved: 1,
+    dispatch_committed: 0,
+    uncertain: 0,
+    settled: 1,
+    released: 0,
+  });
+  assert.deepEqual(page.rows[0]?.step, {
+    stepId: id(201),
+    logicalAttemptId: 'logical-1',
+    ordinal: 1,
+  });
+  assert.equal(page.rows[1]?.step, null);
+  assert.equal(page.rows[0]?.usageOrdinal, 1);
+  assert.equal(decodeExpenseCursor(STORY, ATTEMPT, page.nextCursor ?? ''), 2);
+  assert.ok(!JSON.stringify(page).includes(id(101)));
+  assert.ok(!JSON.stringify(page).includes('dispatch-1'));
+});
+
+test('expense page is corrupt for a mismatched step, an unknown state, a hidden disposition or too many rows', () => {
+  const corrupt = (page: { state: string; coverage?: string }) => {
+    assert.equal(page.state, 'unavailable');
+    assert.equal(page.coverage, 'corrupt');
+  };
+  corrupt(
+    expensePageOf(
+      expenseScope,
+      { summary, rows: [usageRow(1)], next: null },
+      new Map([[id(101), stepFor(1, 'other')]]),
+    ),
+  );
+  corrupt(
+    expensePageOf(
+      expenseScope,
+      { summary: { ...summary, states: { odd: 1 } }, rows: [], next: null },
+      new Map(),
+    ),
+  );
+  corrupt(
+    expensePageOf(
+      expenseScope,
+      {
+        summary,
+        rows: [{ ...usageRow(1), disposition: 'denied' as never }],
+        next: null,
+      },
+      new Map(),
+    ),
+  );
+  corrupt(
+    expensePageOf(
+      expenseScope,
+      {
+        summary,
+        rows: Array.from({ length: 51 }, (_, i) => usageRow(i + 1)),
+        next: null,
+      },
+      new Map(),
+    ),
   );
 });

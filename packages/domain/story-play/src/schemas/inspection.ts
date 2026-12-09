@@ -263,3 +263,102 @@ export const publicationChangesPageSchema = z.discriminatedUnion('state', [
 export type PublicationChangesPage = z.infer<
   typeof publicationChangesPageSchema
 >;
+
+/** `?after=` of a selected attempt's expense rows; the cursor is opaque. */
+export const attemptExpenseQuerySchema = z.strictObject({
+  after: z.string().min(1).max(512).optional(),
+});
+export type AttemptExpenseQuery = z.infer<typeof attemptExpenseQuerySchema>;
+
+export const ATTEMPT_EXPENSE_ROWS_MAX = 50;
+
+const decimalText = z.string().regex(/^(0|[1-9]\d*)(\.\d{1,12})?$/);
+const microText = z.string().regex(/^(0|[1-9]\d*)$/);
+const tokenTotalSchema = z.strictObject({
+  measured: z.int().min(0),
+  known: nonNegativeInt,
+  unknown: nonNegativeInt,
+  notFinal: nonNegativeInt,
+});
+const dispositionSchema = z.enum([
+  'pending',
+  'settled',
+  'held',
+  'uncertain',
+  'conflict',
+  'definitelyUnsent',
+]);
+
+export const attemptExpenseRowSchema = z.strictObject({
+  usageOrdinal: positiveInt,
+  /** Story Play's own step for this dispatch; null when none was written. */
+  step: z
+    .strictObject({
+      stepId: z.string().min(1),
+      logicalAttemptId: z.string().min(1).max(256),
+      ordinal: positiveInt,
+    })
+    .nullable(),
+  state: z.enum([
+    'reserved',
+    'dispatch_committed',
+    'uncertain',
+    'settled',
+    'released',
+  ]),
+  disposition: dispositionSchema,
+  held: z.boolean(),
+  reservedMicrousd: microText,
+  actualUsd: decimalText.nullable(),
+  final: z
+    .strictObject({
+      source: z.enum(['guard', 'operator', 'runtime']),
+      inputTokens: z.int().min(0).max(2147483647).nullable(),
+      outputTokens: z.int().min(0).max(2147483647).nullable(),
+    })
+    .nullable(),
+});
+export type AttemptExpenseRow = z.infer<typeof attemptExpenseRowSchema>;
+
+/** The selected attempt's recorded expense; one audited snapshot per page. */
+export const attemptExpensePageSchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('available'),
+    attemptId: z.uuid(),
+    observedAt: z.iso.datetime(),
+    transport: z.enum(['scripted', 'live']),
+    closedToNew: z.boolean(),
+    disposition: dispositionSchema,
+    held: z.boolean(),
+    capMicrousd: microText,
+    bookedUsd: decimalText,
+    settledMicrousd: microText,
+    pendingMicrousd: microText,
+    unreservedMicrousd: microText,
+    holdMicrousd: microText,
+    attemptCount: nonNegativeInt,
+    states: z.strictObject({
+      reserved: nonNegativeInt,
+      dispatch_committed: nonNegativeInt,
+      uncertain: nonNegativeInt,
+      settled: nonNegativeInt,
+      released: nonNegativeInt,
+    }),
+    inputTokens: tokenTotalSchema,
+    outputTokens: tokenTotalSchema,
+    allowance: z.discriminatedUnion('status', [
+      z.strictObject({ status: z.literal('limit'), limitMicrousd: microText }),
+      z.strictObject({ status: z.literal('not-recorded') }),
+      z.strictObject({ status: z.literal('corrupt') }),
+    ]),
+    rows: z.array(attemptExpenseRowSchema).max(ATTEMPT_EXPENSE_ROWS_MAX),
+    nextCursor: z.string().min(1).max(512).nullable(),
+  }),
+  /** No operation recorded for this attempt (fixture or missing evidence), or recorded facts are inconsistent. */
+  z.strictObject({
+    state: z.literal('unavailable'),
+    attemptId: z.uuid(),
+    coverage: z.enum(['not-recorded', 'corrupt']),
+  }),
+]);
+export type AttemptExpensePage = z.infer<typeof attemptExpensePageSchema>;

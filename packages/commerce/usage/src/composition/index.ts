@@ -32,6 +32,15 @@ export {
   type ClearanceBlock,
   type ClearanceResult,
 } from './clearance.js';
+export {
+  EXPENSE_PAGE_ROWS,
+  readOperationExpense,
+  type ExpenseRow,
+  type ExpenseScope,
+  type ExpenseSummary,
+  type OperationExpense,
+  type TokenCoverage,
+} from './expense-read.js';
 export { bindRun, type BindRunResult, type RunRef } from './run.js';
 export { claimPermit, consumePermit } from '../dispatch.js';
 export type {
