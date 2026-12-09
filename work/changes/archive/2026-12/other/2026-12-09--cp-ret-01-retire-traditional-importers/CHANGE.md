@@ -1,6 +1,6 @@
 # CP-RET-01 | Retire the traditional world, rule and start importers
 
-**State:** Done at source scope (2026-12-09). ChatGPT independent built-result [review](REVIEW.md) ACCEPT of candidate `4907944bff70bbe9ce7aa3470d8d01ae1c519fc3` (baseline `373a7b5cf`, inspected main `53090524f`; no Critical or High findings; L01 and L02 applied below; local execution and the exhaustive reverse-consumer census not independently reproduced). Plan `8fae9d455` was found READY by the same reviewer. Squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-09). ChatGPT independent built-result [review](REVIEW.md) ACCEPT of candidate `4907944bff70bbe9ce7aa3470d8d01ae1c519fc3` (baseline `373a7b5cf`, inspected main `53090524f`; no Critical or High findings; L01 and L02 applied below; local execution and the exhaustive reverse-consumer census not independently reproduced). Plan `8fae9d455` was found READY by the same reviewer. Squash-joined to `main` at `d3175891b` ([archive ledger](../../README.md)).
 **Kind:** implementation (retirement), compact direct route: one agent investigates, builds and tests; one independent review of the result before the join.
 **Authority:** owner decision 2026-12-09, option B ([CP-REQ-01](../2026-12-09--cp-req-01-content-packages-requirements/CHANGE.md)). Requirements: the [Content Packages set](../../../../../../packages/domain/content-packages/README.md#requirements). No new Design.
 **Integration:** `main`. Branch `change/cp-ret-01-retire-traditional-importers`, refreshed from `main` by merge.
