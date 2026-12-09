@@ -1,6 +1,6 @@
 # DEV-07C-4 batch 2 | ESLint mandatory braces (models and agents)
 
-**State: candidate ready for ChatGPT review.** Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. Candidate `48ff4a2b8829be44946be0ccfcd8a9edd3e73073`. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-4-eslint-mandatory-braces`. Base `main` after batch 1 join (`3a097684e`).
+Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `48ff4a2b8829be44946be0ccfcd8a9edd3e73073` independently accepted by ChatGPT on 2026-12-09. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-4-eslint-mandatory-braces`. Base `main` after batch 1 join (`3a097684e`).
 
 ## Outcome
 
@@ -49,4 +49,4 @@ No new standard-rule error counts (per `ruleId`); fatals remain **0** before and
 | `@offscreen/agents` unit tests | **135/135** PASS |
 | `pnpm lint:web` | PASS |
 
-NOT RUN: full root `pnpm lint` clean baseline; join to `main`; batch 3+.
+NOT RUN: full root `pnpm lint` clean baseline; batch 3+.
