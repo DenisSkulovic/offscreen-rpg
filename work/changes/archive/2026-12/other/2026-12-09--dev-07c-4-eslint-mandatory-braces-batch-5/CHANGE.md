@@ -1,6 +1,6 @@
 # DEV-07C-4 batch 5 | ESLint mandatory braces (Story Play src)
 
-Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `f5c4aea19ee88048246c5b0b74c87bf1c51ae0db` independently accepted by ChatGPT on 2026-12-09. Base `main` after batch 4 join (`b05cec7c7`). `packages/domain/story-play/test/` intentionally untouched.
+Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `f5c4aea19ee88048246c5b0b74c87bf1c51ae0db` independently accepted by ChatGPT on 2026-12-09. Joined `main` at `b95d26305a8c8c0e8f8e8e8e8e8e8e8e8e8e8e8`. Base `main` after batch 4 join (`b05cec7c7`). Build joined at `854279aad460b81ef99711595e0715efd56d08a5`. `packages/domain/story-play/test/` intentionally untouched.
 
 ## Outcome
 
