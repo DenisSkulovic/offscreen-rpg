@@ -16,6 +16,8 @@
 
 **DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 Done at source scope on `implementation/development-platform-services` (native two-checkout proof NOT RUN); DEV-D01-05 Redis and -07 Temporal proposed, -06 object store proposed and evidence-gated (C-G01); all at portfolio committee. No direct-main exception, commission, consumer binding, live or deployment activation.
 
+**USG-REQ-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--usg-req-01-usage-requirements/CHANGE.md), 2026-12-09; canonical Usage [requirement set](../../../packages/commerce/usage/REQUIREMENTS.md) with the owner-ratified concurrency, failure-isolation and qualification targets; review 01 F01–F06 fixed, review 02 ACCEPTED `f1bff1cb3`; squash join `a52862dd8`. No construction commissioned.
+
 **ENT-D01:** [ENT-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md), Done at source scope (`implementation/entitlements`); no native/consumer proof assigned. AUTHZ source-free; operation-grants and funded integration held.
 
 **UI-D01:** [construction group](ui-foundation/README.md), E1 source on main, bounded G04/G05 recorded. E2 owner-ratified; UI-D01-02–05 and 06 source including M03/T12 on main as a nonfinal checkpoint, 06 and the Design open, P1–P4 acceptance incomplete; P5 separate. No direct-main Change exception; G06 held.
@@ -93,6 +95,8 @@
 **DEV-07E-08:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-08-backend-typed-enforcement/CHANGE.md), source join 2026-12-09; review ACCEPT WITH MINOR CORRECTIONS `4b93c289f`; implementation `dc2ab21da`; CI exercise `dc2ab21da` run [48339607480](https://github.com/DenisSkulovic/offscreen-rpg/actions/runs/48339607480) — prerequisite build, lint web, expanded lint typed production **success**; nineteen-scope **407** files, **6** suppressions unchanged; joined `main` at `476400d101caaf564213664110c5b7217ae242d9`.
 
 **Monorepo engineering requirements:** [archived compact Change](../archive/2026-12/other/2026-12-09--monorepo-engineering-requirements/CHANGE.md), 2026-12-09; canonical [requirement set](../../../docs/technical/platform/monorepo-engineering.md); focused ACCEPT of `a2fd99c81`; squash join `87048158e`; D1–D3 recorded as targets, no tooling commissioned.
+
+**MONO-COV-01:** [archived compact Change](../archive/2026-12/other/2026-12-09--mono-cov-01-native-lint-coverage/CHANGE.md), 2026-12-09; family-glob coverage for typed lint, its CI prerequisite build and the dependency-rule tools roots; ChatGPT ACCEPT of `ad6d0eb58`; joined `main` at `22a50ab57`. Knip enforcement remains a named list (D1).
 
 **DEV-07F batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07f-backend-quality-batch-1/CHANGE.md), source join 2026-12-09; 26 native rules permanently enforced on the nineteen backend production scopes and structural audit thresholds added to `eslint.quality.config.mjs`; review ACCEPT at `5c498bf87`; squash join `597dea8d3`. Next: remaining mechanical preset families by package, then promote qualified structural scopes.
 

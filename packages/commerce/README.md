@@ -9,7 +9,7 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 | [`pricing`](pricing/) | README-only candidate | Product catalogue, versioned plans/offers, tariffs, Stripe Price binding |
 | [`billing`](billing/) | README-only candidate | Stripe customer mapping, Checkout/Portal, invoices, webhooks, purchase outcomes |
 | [`@offscreen/entitlements`](entitlements/) | Active workspace | Capability permissions, restrictions, and future account grants (no spending) |
-| [`@offscreen/usage`](usage/) | Private source-only workspace; root exports `inspectOperation` and types, `./db` exports the seven tables; G03/G04 NOT RUN | Provider expense, monetary caps, task envelopes, physical dispatch, settlement/recovery; no customer credits or funded activation |
+| [`@offscreen/usage`](usage/) | Private workspace composed by Story Play and local Offscreen Control ([exports and consumers](usage/README.md#exports-and-consumers)); G03/G04 not accepted | Provider expense, monetary caps, task envelopes, physical dispatch, settlement/recovery ([requirements](usage/REQUIREMENTS.md)); no customer credits or funded activation |
 
 **Service credits**, **subscriptions**, and **payments** are **not implemented** in the active workspaces. Customer **payment** (money via Stripe), **service credits** (metered product allowance), and **provider expense** (upstream inference cost) remain independent quantities; no single ledger may conflate them.
 

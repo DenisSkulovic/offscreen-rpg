@@ -41,7 +41,7 @@ jobs:
       - name: Build typed lint prerequisites
         id: typed_lint_build
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm turbo run build --filter=@offscreen/api... --filter=@offscreen/worker... --filter=@offscreen/models... --filter=@offscreen/usage... --filter=@offscreen/story-play...
+        run: pnpm turbo run build --filter='./packages/{ai,commerce,domain,foundation,platform}/*' --filter='./apps/{api,worker}'
       - name: Lint web (React/Next/TanStack + import boundaries)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm lint:web
@@ -65,7 +65,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         # depcruise exits with the error count modulo 256, so exactly 256 errors exit 0.
         run: |
-          pnpm exec depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/{api-integration,db-migrations,storyteller-publish}/{src,test,scripts}" "tools/verification/{runner,suites}" --config .dependency-cruiser.cjs --output-type json > depcruise.json
+          pnpm exec depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/*/{src,test,scripts,runner,suites}" --config .dependency-cruiser.cjs --output-type json > depcruise.json
           jq -e '.summary.error == 0' depcruise.json
       - name: Build design-system workshop
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}

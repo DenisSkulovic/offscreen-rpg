@@ -58,7 +58,7 @@ Historical generator metadata drift was recovered in G1; keep `check:history`/`c
 | Need | Owner |
 | --- | --- |
 | Identity / auth tables | `@offscreen/authn/db` |
-| Admin tables | `@offscreen/admin/persistence` |
+| Admin tables | `@offscreen/admin/db` |
 | Schema registry / generation | `tools/db-migrations` |
 
 ## Deferred improvements (recorded, not in scope)

@@ -52,7 +52,6 @@ export function createAdmitted(overrides = {}) {
     turnId: 'turn-1',
     mission: 'Answer the question.',
     userInput: 'What do A and B say?',
-    scopeRef: 'scope-1',
     limits: { ...fixtureTurnLimits(DEADLINE), ...limits },
     ...rest,
   };

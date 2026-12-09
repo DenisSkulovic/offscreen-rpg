@@ -4,7 +4,7 @@
 
 **Does not own:** the technical grant schema.
 
-**Status:** proposed operating policy, 2026-11-14, pending owner review of the package catalog. Landed Admin access and audit slices do not accept this catalog as production grants. Production `support-investigator` grant issuance for live workers remains **absent**, and the OBS06/07 Situation UI is synthetic or disposable-grant proof only.
+**Status:** proposed operating policy, 2026-11-14, pending owner review of the package catalog. The only built Admin release is local-development Offscreen Control ([Admin product](README.md)); its exact local grants do not accept this catalog as production grants. No production staff grant issuance exists.
 
 This page states three rules. A staff permission is one coherent grant, never a sum of independent actions and scopes. Request, approve and execute are separate acts. Every player-access mode is explicit and attributed.
 

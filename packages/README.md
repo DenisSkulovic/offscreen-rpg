@@ -22,13 +22,15 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 
 | Family | Workspace (`@offscreen/…`) | Path |
 | --- | --- | --- |
-| **domain** | content-packages | [domain/content-packages](domain/content-packages/) |
+| **domain** | admin | [domain/admin](domain/admin/) |
+| | content-packages | [domain/content-packages](domain/content-packages/) |
 | **ai** | agents | [ai/agents](ai/agents/) |
 | | models | [ai/models](ai/models/) |
 | **commerce** | usage | [commerce/usage](commerce/usage/) |
 | | entitlements | [commerce/entitlements](commerce/entitlements/) |
 | **platform** | authn | [platform/authn](platform/authn/) |
-| **web** | authn-web | [web/authn](web/authn/) |
+| **web** | admin-web | [web/admin](web/admin/) |
+| | authn-web | [web/authn](web/authn/) |
 | | design-system | [web/design-system](web/design-system/) |
 | | document-viewer | [web/document-viewer](web/document-viewer/) |
 | | library-web | [web/library](web/library/) |
@@ -54,7 +56,7 @@ Selected workspace activations are described above; other candidate names and sp
 
 | Family | Candidate package | Status | Owns | Excludes |
 |---|---|---|---|---|
-| domain | admin | Candidate | Staff workflows and explicitly scoped administration | Implicit omnipotent access |
+| domain | admin | Active (`@offscreen/admin`, local development only) | Staff workflows and explicitly scoped administration | Implicit omnipotent access |
 | domain | content-packages | Candidate | Authored world/rule content import and provenance | Generic revision engine |
 | domain | game | Candidate | Deterministic game rules and mechanics | Inference, account billing |
 | domain | library | E1 architecture owner-ratified; README-only, construction pending | Governed collections, paths, roots, visibility, mounts, document revision references | Generic revision algorithms, game authority |

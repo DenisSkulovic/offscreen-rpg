@@ -1,13 +1,50 @@
 # Workstation observability | local infrastructure flight recorder
 
-**Purpose.** The owner requests persistent workstation evidence independent of any development attempt: sub-second memory observations, peaks, attribution, historical queries and explicit blind spots. This is workstation infrastructure, not the application's disposable release OTLP debug collector. Canonical implementation location: `infra/monitoring/`. No dependency on game, Kind, Node/pnpm builds, remote metrics store or Kubernetes monitoring deployment.
+Owns the requirements and selected design of workstation evidence. Operation is in the [runbook](../../runbooks/workstation-observability.md); application and platform telemetry is a [separate owner](observability-native-infrastructure.md#requirements).
 
-**Selected architecture (direction 2026-11-24).** A native Netdata Agent plus a small Python companion record workstation evidence; the authorities, v1 clock/schema semantics, persistence limits and interfaces are in the sections below. "No extra Grafana/Prometheus/OTel stack" (see Architecture and authorities) means the workstation collector adds no such stack of its own. It does not prohibit separate native cluster observability, which another owner governs.
+## Requirements
+
+### Purpose
+
+Persistent workstation evidence, independent of any development attempt (owner request): sub-second memory observations, peaks, attribution, historical queries and explicit blind spots, for the operator diagnosing the local machine. It is workstation infrastructure, not application telemetry.
+
+### Required behavior
+
+- **Continuous recording** from native host collectors, plus only the supplemental evidence native metrics cannot provide: sub-second host memory windows, safe process identity, nested Docker and Kind snapshots, operation correlation and coverage. Recording survives collector and distribution service restarts.
+- **Attribution with exact scope.** Process, container and pod observations carry their identity and parent scope, and are never joined on a reused PID or name alone.
+- **Historical query and export** over stable installed state, not worktree-specific history: `pnpm infra:monitor:status|report|export` and the local native dashboard.
+- **Explicit coverage.** WSL shutdown or suspend, clock changes, Docker daemon loss, inaccessible `/proc`, kubeconfig denial, collector crash and storage pressure appear as unknown coverage or gaps.
+- **Guarded installation.** Plan is read-only; apply needs explicit confirmation; host installation and service activation are separately authorized.
+
+### Invariants
+
+- **Independent.** No dependency on the game, Kind, Node or pnpm builds, a remote metrics store or Kubernetes monitoring. The collector adds no Grafana, Prometheus or OpenTelemetry stack of its own; separate native cluster observability is not prohibited.
+- **Honest.** Missing, unreadable, timed-out, unsupported, stale and absent are distinguished: no missing-to-zero, forward fill across gaps, fabricated precision or fabricated history. An observed maximum is not a kernel peak, a report correlation is temporal and not causal, and Linux `MemTotal` is not Windows physical RAM.
+- **Private.** Never persist full command lines, argv, environment, working directories, raw inspect bodies, request logs, credentials or player and story data. Raw atop logging only after explicit acknowledgement, never exported.
+- **Least privilege, local only.** Runs as the operator; no added root or Docker socket permission, container privilege or cluster installation. Netdata is loopback-only, with no cloud claim, streaming or anonymous vendor telemetry. Docker and the exact local Kind context are read-only, never the ambient context or production or staging endpoints. No WSL or Docker restart and no `.wslconfig` change.
+- **Safe under pressure.** Storage pressure suspends optional samplers and keeps health and coverage; cleanup removes only owned closed segments, never vendor databases or unrelated data.
+- **Stable record format.** Supplemental records and exports follow the versioned v1 contract below.
+
+### Bounds
+
+Storage and overhead targets, measurement cadences and export cap are in [persistence and limits](#persistence-and-limits) and the v1 contract, labelled there as targets or limits.
+
+### Best effort
+
+Sampling at the selected cadences: a missed deadline is skipped, never caught up, and an event shorter than the sampling interval can be missed and is disclosed. Vendor retention limits are soft.
+
+### Not required
+
+Windows host metrics (a separate future boundary), custom eBPF or kernel modules, a replacement time-series database or custom dashboard, causal ranking, and a live rerun as a prerequisite for source acceptance.
+
+## Selected design
+
+A native Netdata Agent plus a small Python companion (direction 2026-11-24), canonical location `infra/monitoring/`; the authorities, v1 clock and schema semantics, persistence limits and interfaces are below.
 
 **Realization and proof, 2026-11-25 (source and fixture tier; composition INF49, historical CLI INF47).**
 - The Python companion for sub-second memory windows, safe process snapshots, bounded JSONL storage, the guarded install plan, and nested Docker/Kind attribution (explicit context, kubelet summary, pod identity/events, read-only cgroup peaks) are implemented and fixture-tested end-to-end via staged install + `collector.py --config` (explicit `--fixture` in tests only).
 - Operation correlation (attempt and phase spans on startup timing and infra/stack/verify entrypoints) is fixture-tested in source.
-- Emitted supplemental JSONL today includes `schemaVersion=1` records with kinds `host_window`, `host_rollup`, `process_snapshot`, `docker_snapshot`, `pod_snapshot`, `cgroup_snapshot`, `coverage`, and `health`; each carries `collectorSession`, `scopeId` (`installationId:bootId:boundary`), `observedAt`, `monotonicNs`, and `sequence` per the v1 contract below.
+- The v1 schema admits nine kinds (`infra/monitoring/records.py::RECORD_KINDS`). Which producer emits each: the Python collector writes `host_window` and `host_rollup` (`host.py`), `process_snapshot` (`processes.py`), `docker_snapshot` (`runtime.py`), `pod_snapshot` and `cgroup_snapshot` (`kube.py`), `coverage` (each sampler) and `health` (`collector.py`, `storage.py`); `operation` records come from the Node operation events (`operation-event.mjs`) of instrumented entrypoints, not from the collector. Each record carries `collectorSession`, `scopeId` (`installationId:bootId:boundary`), `observedAt`, `monotonicNs`, and `sequence` per the v1 contract below.
 - Historical `pnpm infra:monitor:status|report|export` readers and sanitized export are implemented and fixture-tested against private temp state (reportSchemaVersion=1 / export manifest); they are not live-observed without installed collectors.
 
 **Not live-observed.** Native Netdata package install, systemd activation, live retention, live nested daemon/cgroup visibility, live operation correlation, live historical query over real Netdata dbengine, and claimed dbengine tier counts. Fixture proof is not installed Netdata, and missing metrics are unknown, never zero.
@@ -22,7 +59,7 @@
 
 ## Clock, schema and measurement semantics (v1)
 
-Each supplemental record has schemaVersion=1, kind (host_window|host_rollup|process_snapshot|docker_snapshot|pod_snapshot|cgroup_snapshot|coverage|operation), collectorSession UUID, source, scopeId (installation identity + boot identity + runtime boundary), observedAt UTC ISO 8601, monotonicNs decimal string (actual collector CLOCK_MONOTONIC ns), sequence monotonic per stream/session, source timestamp where supplied, units explicitly defined. Capture wall time and monotonic together; use monotonic elapsed for intervals, wall for cross-process timeline with explicit clock-jump detection (>1s change in wall-minus-monotonic offset); reboot/clock discontinuity separates segments. Missing/unreadable/timeout/unsupported/stale/absent distinguished; no missing-to-zero, forward fill across gaps, or fabricated time precision. Scope IDs stable per installation; boot ID from /proc/sys/kernel/random/boot_id, process key=(scope, PID, /proc/PID/stat starttime ticks), container key=(Docker daemon ID or verified local context identity, full container ID), pod key=(cluster identity, namespace, pod UID), container restart identity full CRI ID and start time; never join on reused PID/name alone. Do not sum parent and descendant cgroups, Docker node and pods, RSS and cache, WSL guest and Windows VM. Record memory.usage vs working set vs RSS vs PSS as separate measures.
+Each supplemental record has schemaVersion=1, kind (host_window|host_rollup|process_snapshot|docker_snapshot|pod_snapshot|cgroup_snapshot|coverage|operation|health), collectorSession UUID, source, scopeId (installation identity + boot identity + runtime boundary), observedAt UTC ISO 8601, monotonicNs decimal string (actual collector CLOCK_MONOTONIC ns), sequence monotonic per stream/session, source timestamp where supplied, units explicitly defined. Capture wall time and monotonic together; use monotonic elapsed for intervals, wall for cross-process timeline with explicit clock-jump detection (>1s change in wall-minus-monotonic offset); reboot/clock discontinuity separates segments. Missing/unreadable/timeout/unsupported/stale/absent distinguished; no missing-to-zero, forward fill across gaps, or fabricated time precision. Scope IDs stable per installation; boot ID from /proc/sys/kernel/random/boot_id, process key=(scope, PID, /proc/PID/stat starttime ticks), container key=(Docker daemon ID or verified local context identity, full container ID), pod key=(cluster identity, namespace, pod UID), container restart identity full CRI ID and start time; never join on reused PID/name alone. Do not sum parent and descendant cgroups, Docker node and pods, RSS and cache, WSL guest and Windows VM. Record memory.usage vs working set vs RSS vs PSS as separate measures.
 
 Host fast path: read /proc/meminfo at 200ms monotonic scheduled ticks, five observations per nominal 1s window; only MemTotal, MemAvailable, MemFree, AnonPages, Cached, SReclaimable, Shmem, SwapTotal/SwapFree, Dirty/Writeback; KiB→bytes, absent field null. Retain actual offsets and values, start/end monotonic & UTC, scheduledCount, observedCount per metric, observed min/max/sum/count/mean, max intersample gap, collection error and duration. No claim of exact extrema between samples. On delay skip missed deadlines, never manufacture catch-up samples; flush partial window with reason. Sample mean = sum/count; merge using sums/counts, never unweighted average of means. Time-weighted average only when explicitly computed from observed interval durations and labeled estimate, not invented from gauges. Roll up fast windows by fixed monotonic 60s and 3600s buckets within session/boot clock segment; preserve min/min, max/max, sum/count, expected/observed counts and coverage; partial bucket explicit. Retain raw fast windows and rollups separately. Each gauge peak is an **observed** max. Kernel /proc/PID/status VmHWM, cgroup v2 memory.peak, memory.swap.peak are lifetime/since-reset high water if available, label scope; never reset kernel peak counters, infer within-second exact peak time or equate highest observed RSS with memory.peak. Cgroup memory.events/local, /proc/vmstat oom_kill, PSI total counters, container restart/termination timestamps are separate cumulative/discrete evidence. A 500ms event can be missed even by 200ms polling, so use counters/events/peak fields and disclose residual blindness.
 
