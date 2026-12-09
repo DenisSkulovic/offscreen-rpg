@@ -87,7 +87,7 @@ export async function refuseRead(
   throw error;
 }
 
-const ABORTED = Symbol('read aborted before settlement');
+const ABORTED = new Error('read aborted before settlement');
 
 /** Every source of the result must still exist and be live. */
 async function requireLive(
