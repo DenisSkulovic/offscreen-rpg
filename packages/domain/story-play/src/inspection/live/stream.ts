@@ -154,7 +154,7 @@ export async function openDevStream(
     let from = cursor;
     let restart = reset;
     let page = await deps.readEvents(tx, storyId, from);
-    if (from && (!page || page.attemptId !== from.attemptId)) {
+    if (from && page?.attemptId !== from.attemptId) {
       from = null;
       restart = true;
       page = await deps.readEvents(tx, storyId, null);
@@ -253,8 +253,7 @@ export async function openDevStream(
     const last = previews.at(-1);
     previewBytes += bytes;
     if (
-      last &&
-      last.event.attemptId === attemptId &&
+      last?.event.attemptId === attemptId &&
       last.event.stepId === stepId &&
       last.event.lastSeq + 1 === seq &&
       last.bytes + bytes <= PREVIEW_BATCH_BYTES

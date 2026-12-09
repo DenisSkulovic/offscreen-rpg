@@ -6,9 +6,7 @@ import type { GrantRole, LockedRoot } from '../operations.js';
 export function isAdoptableRoot(
   root: LockedRoot | undefined,
 ): root is LockedRoot {
-  return (
-    root !== undefined && root.mode === 'ordinary' && root.retiredAt === null
-  );
+  return root?.mode === 'ordinary' && root.retiredAt === null;
 }
 
 /** A current named grant, any role; matches adoption admission before edition verification. */

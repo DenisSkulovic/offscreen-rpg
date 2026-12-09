@@ -442,7 +442,7 @@ function walkTurn(
   completed: boolean,
 ): void {
   const first = messages[0];
-  if (first === undefined || first.role !== 'user') {
+  if (first?.role !== 'user') {
     return refuse(first ? 'role-not-allowed' : 'turn-shape');
   }
   const pending = new Map<string, string>();

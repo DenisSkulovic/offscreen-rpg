@@ -142,7 +142,7 @@ async function close_(
         from story_play_attempt where id = ${input.attemptId}
         for no key update`);
       const attempt = rows[0];
-      if (attempt === undefined || attempt.executor_ref !== input.executorRef) {
+      if (attempt?.executor_ref !== input.executorRef) {
         throw new AuthorityDenied();
       }
       if (attempt.status === 'published') {

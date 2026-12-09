@@ -716,7 +716,7 @@ export async function authorizeIn(
   }
 
   const account = await findAccount(tx, operation.accountId);
-  if (account === undefined || !account.enabled) {
+  if (!account?.enabled) {
     return refuse('account_unavailable');
   }
   const gate = await laneEligible(tx, operation.laneId, {

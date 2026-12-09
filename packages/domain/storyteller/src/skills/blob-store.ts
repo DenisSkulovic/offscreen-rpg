@@ -40,7 +40,7 @@ export async function verifySkillTreeBlobs(
   const blobs = await store.getMany(hashes);
   for (const entry of Object.values(storedTree.entries)) {
     const blob = blobs.get(entry.blobHash);
-    if (!blob || blob.hash !== entry.blobHash || blob.size !== entry.size) {
+    if (blob?.hash !== entry.blobHash || blob.size !== entry.size) {
       return false;
     }
     const actual = createHash('sha256')

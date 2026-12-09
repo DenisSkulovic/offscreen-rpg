@@ -194,8 +194,7 @@ export async function publishBuiltinProfile(
 
       const root = await lockRoot(tx, profileId, 'update');
       if (
-        !root ||
-        root.kind !== 'builtin' ||
+        root?.kind !== 'builtin' ||
         root.builtinKey !== key ||
         root.id !== profileId
       ) {

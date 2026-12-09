@@ -151,7 +151,7 @@ export async function lockStepAttempt(
     where a.id = ${identity.attemptId} and m.story_id = ${identity.storyId}
     for no key update of a`);
   const row = rows[0];
-  if (row === undefined || row.executor_ref !== identity.executorRef) {
+  if (row?.executor_ref !== identity.executorRef) {
     throw new AuthorityDenied();
   }
   return {

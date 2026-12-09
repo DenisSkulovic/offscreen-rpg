@@ -46,7 +46,7 @@ export async function saveProfile(
     { ...input, ...base, action: 'save', digest, allow: canEdit },
     async (tx) => {
       const head = await headRevision(tx, base.profileId);
-      if (!head || head.id !== expectedRevisionId) {
+      if (head?.id !== expectedRevisionId) {
         return head
           ? { status: 'stale-revision', headRevisionId: head.id }
           : { status: 'not-available' };
@@ -91,7 +91,7 @@ export async function restoreProfile(
     { ...input, ...base, action: 'restore', digest, allow: canEdit },
     async (tx) => {
       const head = await headRevision(tx, base.profileId);
-      if (!head || head.id !== expectedRevisionId) {
+      if (head?.id !== expectedRevisionId) {
         return head
           ? { status: 'stale-revision', headRevisionId: head.id }
           : { status: 'not-available' };

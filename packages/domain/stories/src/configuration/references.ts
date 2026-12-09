@@ -32,7 +32,7 @@ export async function resolveReferences(
   const fresh: ReferenceInput[] = [];
   for (const ref of requested) {
     const previous = carried.get(ref.collectionId);
-    if (previous && previous.edition === ref.edition) {
+    if (previous?.edition === ref.edition) {
       kept.set(ref.collectionId, { ...ref, alias: previous.alias });
     } else {
       fresh.push(ref);

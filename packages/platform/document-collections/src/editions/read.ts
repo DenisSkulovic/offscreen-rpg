@@ -52,7 +52,7 @@ async function authorizeRead(
     })
     .from(documentCollection)
     .where(eq(documentCollection.id, collectionId));
-  if (root === undefined || root.mode !== 'ordinary') {
+  if (root?.mode !== 'ordinary') {
     return false;
   }
   // FOR SHARE keeps the member row until the read commits: a revocation (which updates

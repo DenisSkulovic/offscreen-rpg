@@ -25,7 +25,7 @@ export const DEFAULT_ADMISSION: AdmissionLimits = {
 
 export class Admission {
   private available: number;
-  private readonly waiters: Array<() => void> = [];
+  private readonly waiters: (() => void)[] = [];
 
   constructor(private readonly limits: AdmissionLimits = DEFAULT_ADMISSION) {
     this.available = limits.permits;

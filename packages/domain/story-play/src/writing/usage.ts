@@ -268,8 +268,7 @@ export function storyPlayTrustedContext(
             return refused('live_sponsorship_mismatch');
           }
           if (
-            association === undefined ||
-            association.livePermissionId !== permission.permissionId ||
+            association?.livePermissionId !== permission.permissionId ||
             association.livePermissionDigest !== liveAuthority.permissionDigest
           ) {
             return refused('live_permission_mismatch');

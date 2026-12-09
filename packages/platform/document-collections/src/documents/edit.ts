@@ -393,10 +393,7 @@ async function planChanges(
       plan.opens.push({ ...source, path: change.path ?? source.path });
       continue;
     }
-    if (
-      current === undefined ||
-      current.versionId !== change.expectedVersionId
-    ) {
+    if (current?.versionId !== change.expectedVersionId) {
       return {
         kind: 'conflict',
         reason: 'version',

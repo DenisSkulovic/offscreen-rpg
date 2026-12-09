@@ -279,6 +279,8 @@ export default ts.config(
       '@typescript-eslint/class-literal-property-style': 'error',
       '@typescript-eslint/dot-notation': 'error',
       '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      '@typescript-eslint/prefer-optional-chain': 'error',
+      '@typescript-eslint/array-type': 'error',
     },
   },
   {
