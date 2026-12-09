@@ -1,9 +1,9 @@
 # STO-SIMP-01 | One profile-content validation and revision-writing mechanism
 
-**State:** Built, awaiting independent built-result review. Not joined.
+**State:** Done at source scope (2026-12-09). [Built-result review 01](review-pass-01.md) of `b35eb7df2`: ACCEPT, no Critical or High; L01 applied, M01/M02 held.
 **Kind:** implementation (simplification of retained production code), compact direct route.
-**Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-REQ-01 and execute the first compact simplification", Part B). Requirements: [Storyteller package README](../../../../packages/domain/storyteller/README.md#requirements), accepted under STO-REQ-01.
-**Integration:** `main`, standalone squash, from `4d6c9f90d`. Branch `change/sto-simp-01-profile-content`, worktree `../offscreen-rpg-sto-simp-01`.
+**Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-REQ-01 and execute the first compact simplification", Part B). Requirements: [Storyteller package README](../../../../../../packages/domain/storyteller/README.md#requirements), accepted under STO-REQ-01.
+**Integration:** `main`, standalone squash, from `4d6c9f90d`, refreshed with `444f66b69` before join. **Landed SHA:** recorded in a follow-up commit. Branch `change/sto-simp-01-profile-content`, worktree `../offscreen-rpg-sto-simp-01`.
 
 ## Outcome
 
@@ -40,8 +40,8 @@ Production LOC: `packages/domain/storyteller/src` 3,212 → 3,111; `tools/storyt
 | ESLint on both packages                                                                                   | PASS                                                                                                                                                                                                                                                                                                                                                   |
 | Consumers outside the two packages (Stories, Story Play, `apps/api`)                                      | NOT RUN; no export they use changed                                                                                                                                                                                                                                                                                                                    |
 
-The orphan-root ordering fix has no direct native witness: an unknown or ambiguous skill set cannot reach a first publication through the public path, because skills are persisted just before and manifest skill names are unique.
+The orphan-root ordering fix is accepted by source inspection and has no direct native witness (NOT RUN): an unknown or ambiguous skill set cannot reach a first publication through the public path, because skills are persisted just before and manifest skill names are unique.
 
 ## Held
 
-Catalogue cutoff and locking; history paging and archived discovery; visibility mutation; presentation storage contract; member-target identity; built-in archive/restore CLI and attribution; unknown-outcome diagnostics; copy replay authorization of archived copies; portraits, retention, erasure, management API and UI.
+M01 (direct prepared-publication entrypoint trusts manifest, body and skill correspondence) and M02 go to publisher renewal. Catalogue cutoff and locking; history paging and archived discovery; visibility mutation; presentation storage contract; member-target identity; built-in archive/restore CLI and attribution; unknown-outcome diagnostics; copy replay authorization of archived copies; portraits, retention, erasure, management API and UI.

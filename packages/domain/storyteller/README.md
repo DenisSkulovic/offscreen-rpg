@@ -160,7 +160,7 @@ Inspected at `main` `19de59dea` (2026-12-09); content validation and revision wr
 - **No built-in archive command.** `setBuiltinAvailability` exists but `storyteller-publish` does not call it, and its `operator` argument is not recorded.
 - **No management routes or screens.** No API route or web screen reaches the custom profile lifecycle.
 - **Portrait not built.**
-- **Publisher residuals** from [W6-02](../../../work/changes/archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07): `publishBuiltinProfile` turns every failure of the profile transaction into `unknown` and drops the cause, so a deterministic database refusal is not distinguished from an uncertain commit; the CLI's unknown resolution has no committed test.
+- **Publisher residuals** from [W6-02](../../../work/changes/archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07): `publishBuiltinProfile` turns every failure of the profile transaction into `unknown` and drops the cause, so a deterministic database refusal is not distinguished from an uncertain commit; the CLI's unknown resolution has no committed test; `publishBuiltinProfile` called directly trusts that the prepared manifest, body and skills correspond, which only the CLI's release-tree validation checks.
 - **Evidence scope.** Native STO-Q1/Q2 cases passed at WVW-03 source scope (12/12, joined `abe70cee8`) and W6-02 G01/G02 passed; both are historical source-scope evidence, not a proof of current source. W6-02 G03 group acceptance is NOT RUN.
 
 ## Build and test
