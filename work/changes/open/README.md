@@ -70,6 +70,8 @@
 
 **DEV-07E-02A:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-02a-async-safety/CHANGE.md), owner source join 2026-12-09; accepted candidate `c0729085c`; joined `main` at `b7f44a00f`; API+Worker `no-floating-promises` cleared; joined-tree api **123** pass, worker **25** pass; `pnpm lint:web` PASS.
 
+**DEV-07E-02B:** [Models typed-rule corrections](monorepo-engineering/dev-07e-02b-models-lint/CHANGE.md) on `change/DEV-07E-02B-models-lint`; three Models execution findings from DEV-07E-01 (`stream-guard`, `transport`, `step-invoker`). Not merged.
+
 **DEV-07C-4 batch 7:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-7/CHANGE.md), owner source join 2026-12-09; accepted candidate `dd0c1f023`; receipt `14dac208b`; joined `main` at `966f4d045`; build joined `73457cbe2`. Tools `curly` (**15** fixes in 3 files) plus standard `curly` enforcement (`work/designs/**` excluded); maintained standard `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.
 
 **DEV-07C-4 batch 6:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-6/CHANGE.md), owner source join 2026-12-09; accepted candidate `b740b282e`; receipt `9f64d9e70`; build joined `b1b13240f`. Mandatory curly in `packages/domain/story-play/test/` (**62** files, **327** fixes); Story Play workspace `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS.

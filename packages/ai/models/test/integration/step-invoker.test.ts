@@ -57,6 +57,7 @@ const {
   createPreviewHandoff,
   createStepInvoker,
   createTransport,
+  TransportRefused,
   invokeStepOnModel,
   laneContent,
   laneToolCalls,
@@ -786,6 +787,49 @@ test('live max_price routing is serialized on the prepared and sent wire', async
       `financial policy descriptor leaked onto sent wire: ${key}`,
     );
   }
+});
+
+test('prepareWire preserves Error identity and wraps non-Error failures without exposing SDK text', async () => {
+  const refused = new TransportRefused('url');
+  const errorTransport = {
+    fetchFor: () => async () => {
+      throw refused;
+    },
+    providerSettings: () => ({ baseURL: BASE, apiKey: 'fixture' }),
+  };
+  const errorInvoker = createStepInvoker({
+    transport: errorTransport,
+    model: MODEL,
+    routing: ROUTING,
+    caps: CAPS,
+  });
+  await assert.rejects(
+    () => errorInvoker.prepareWire(request()),
+    (error: unknown) => error === refused,
+  );
+
+  const stringTransport = {
+    fetchFor: () => async () => {
+      throw 'secret-sdk-string';
+    },
+    providerSettings: () => ({ baseURL: BASE, apiKey: 'fixture' }),
+  };
+  const stringInvoker = createStepInvoker({
+    transport: stringTransport,
+    model: MODEL,
+    routing: ROUTING,
+    caps: CAPS,
+  });
+  await assert.rejects(
+    () => stringInvoker.prepareWire(request()),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.message, 'wire not captured');
+      assert.equal(error.cause, 'secret-sdk-string');
+      assert.equal(String(error).includes('secret-sdk-string'), false);
+      return true;
+    },
+  );
 });
 
 test('createStepInvoker refuses routing that could fall back or retain data', async () => {
