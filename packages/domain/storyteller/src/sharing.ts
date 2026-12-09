@@ -31,6 +31,10 @@ export const canEdit = (a: ProfileAccess): boolean =>
 export const canManage = (a: ProfileAccess): boolean =>
   a.kind === 'custom' && a.role === 'OWNER';
 
+/** Public visibility: owners of an active custom profile. Built-ins never. */
+export const canChangeVisibility = (a: ProfileAccess): boolean =>
+  a.kind === 'custom' && !a.isArchived && a.role === 'OWNER';
+
 /** Copy an exact authorized revision: any reader of an active root. */
 export const canCopy = (a: ProfileAccess): boolean =>
   !a.isArchived && (a.role !== null || isOpenToAll(a));
