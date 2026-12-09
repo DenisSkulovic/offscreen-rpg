@@ -112,7 +112,7 @@ Selected policy values. Changing one is a policy change through this package, wi
 | Skill version | Limit: 32 files, 256 KiB total, 64 KiB `SKILL.md`, 32 KiB per other file, paths of at most 256 characters and 4 segments, name 64 characters, description 1024 |
 | Built-in source sequence | Limit: 1 to 2³¹−2 |
 | Creative defaults | [Schema above](#creative-defaults-schema-writerfacingsettingsv1) |
-| Presentation metadata | Must be bounded and inert. Needs clarification: no bound is selected or enforced, and no consumer writes it. |
+| Presentation metadata | Limit: an inert map of well-formed strings (no NUL), at most 1,024 UTF-8 bytes serialized as JSON, empty by default (owner policy, 2026-12-09). It carries no semantics and no consumer reads it. The bound applies to newly authored content (create, save, built-in publication). Copy and restore append a retained revision's content unchanged, so a revision written before the bound is neither rewritten nor revalidated. Create and save validate content before the receipt lookup, so an exact retry of a create or save request with oversized metadata authored before the bound would now be refused rather than replayed; no production code calls these operations and no legacy replay is provided |
 | Portrait | Proposed in [E1 §3](../../../work/designs/open/storyteller/E1-PROFILES-CANDIDATE.md#portrait-ordinary-profile-owned-image-no-new-media-service), not selected |
 
 ### Not required
@@ -138,13 +138,13 @@ Selected policy values. Changing one is a policy change through this package, wi
 
 ## Public entrypoints and consumers
 
-| Export | Content | Production consumers |
+| Export | Content | Callers in production code |
 | --- | --- | --- |
 | `@offscreen/storyteller` | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`listSelectableProfiles`, `defaultProfile`); Stories story creation and configuration save (`requireSelectableProfileInTransaction`, `readProfileRevision`); Story Play quotes, story list and writer context (`resolveBuiltinRelease`, `readProfileRevision`, `skillSourceFor`); `tools/storyteller-publish` |
 | `@offscreen/storyteller/db` | Drizzle tables | `tools/db-migrations`; read-only joins below |
 | `@offscreen/storyteller/schemas` | Browser-safe schemas: `profilePinSchema`, `writerFacingSettingsSchema` | Stories and Story Play schemas |
 
-The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no production caller yet; only tests use it. `setBuiltinAvailability` is called by `storyteller-publish archive` and `restore`.
+The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no caller in production code yet; only tests use it. `setBuiltinAvailability` is called by `storyteller-publish archive` and `restore`.
 
 **Documented read-only joins:**
 
@@ -165,17 +165,46 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 | Selection and captured-revision read | [`profile-use.ts`](src/profile-use.ts) |
 | Built-ins and skills | [`builtins/`](src/builtins), [`skills/`](src/skills) |
 
-## Known gaps
+## Status and remaining obligations
 
-Inspected at `main` `19de59dea` (2026-12-09); content validation and revision writing updated by STO-SIMP-01; visibility, history pages and replay authorization by STO-LIFE-01; catalogue reads by STO-CAT-01; built-in publication and archive by STO-PUB-01.
+Assessed at the end of the Storyteller renewal (STO-REQ-01, SIMP-01, LIFE-01, CAT-01, PUB-01, META-01; 2026-12-09) against these requirements, the source, reverse production imports and the tests. Package-scope proof: unit 34/34, publisher tool 23/23, native integration 46/46 on a disposable PostgreSQL 18, at the STO-META-01 candidate.
 
-- **Presentation is unbounded.** `presentation` is an open string map in [`profiles/schemas.ts`](src/profiles/schemas.ts) with no size bound or database check. Every current writer stores `{}`.
-- **Member targets are unverified.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. Verification belongs to the verified-account boundary that will call it; no such route exists yet.
-- **No management routes or screens.** No API route or web screen reaches the custom profile lifecycle.
-- **Portrait not built.**
-- **No HTTP catalogue-response witness.** `apps/api` tests cover catalogue route matching only, not the response body. Add one with the management API integration ([STO-CAT-01 review](../../../work/changes/archive/2026-12/other/2026-12-09--sto-cat-01-catalogue-reads/review-pass-01.md) M02).
-- **Maintenance debt** (STO-PUB-01 confirmation): [`skills/publish.ts`](src/skills/publish.ts) now holds only skill preparation (`prepareSkill`); persistence and `publishSkill` are in [`skills/persist.ts`](src/skills/persist.ts). The name is kept because the baseline suppressions for `prepareSkill`'s inherited complexity and length are keyed by that path. Rename it when `prepareSkill` is simplified below the limits.
-- **Evidence scope.** Native STO-Q1/Q2 cases passed at WVW-03 source scope (12/12, joined `abe70cee8`) and W6-02 G01/G02 passed; both are historical source-scope evidence, not a proof of current source. W6-02 G03 group acceptance is NOT RUN.
+"Connected" below means called by production source in `apps`, `packages` or `tools`; it does not claim deployed production execution.
+
+**1. Built, verified at package scope, and connected to production code**
+
+- Built-in publication, integrity refusals, truthful outcomes, exact recovery and archive/restore: [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
+- New story selection, exact pins and captured-revision reads (`requireSelectableProfileInTransaction`, `readProfileRevision`, `profilePinSchema`): Stories creation and configuration save, Story Play quotes, story list and writer context.
+- The selectable catalogue and the default (`listSelectableProfiles`, `defaultProfile`): `apps/api` stories catalogue, Story Play quotes.
+- Exact built-in release resolution (`resolveBuiltinRelease`) and pinned skills for the writer (`skillSourceFor`): Story Play.
+- The creative defaults schema: Stories and Story Play, through `@offscreen/storyteller/schemas` and the main entrypoint.
+
+**2. Built and verified at package scope, not yet connected to production code**
+
+Intended product operations, kept although nothing calls them yet: create, save, restore, copy, members, custom archive and restore, public visibility, `getProfile`, `getProfileRevision`, `listProfileHistory` and `listProfiles` (active and archived). `publishSkill` is the prepare-and-store wrapper that Storyteller, Stories and Story Play tests use to seed skills. The structure check lists these and their result types as unused exports; that is expected until the management API calls them.
+
+**3. Not built**
+
+- **Management API and UI.** No API route or web screen reaches the custom profile lifecycle or the active/archived catalogue.
+- **Portrait.** Proposed, not selected (bounds above).
+
+**4. Deferred platform or product obligations**
+
+- **Verified membership.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. The verified-account boundary that will call it owns verification ([AuthN](../../platform/authn/README.md)); no such route exists yet.
+- **Exceptional data lifecycle.** Lawful erasure, account closure, abuse takedown, security withdrawal and retention have no selected owner (Not required, above).
+- **Durable operator audit.** Built-in archive and restore print their operator label; no requirement selects a durable record.
+
+**5. Remaining proof gaps**
+
+- **HTTP catalogue response.** `apps/api` tests cover catalogue route matching only, not the response body. Add a witness with the management API integration ([STO-CAT-01 review](../../../work/changes/archive/2026-12/other/2026-12-09--sto-cat-01-catalogue-reads/review-pass-01.md) M02).
+- **Live publication.** The publisher is proven on disposable databases only; no publication against a real environment has run. W6-02 G03 group acceptance is NOT RUN.
+- **Commit-boundary limit.** A connection error noticed after the profile transaction's work completes but before COMMIT is sent is reported `unknown`, conservatively.
+
+**Structure and ownership**
+
+- **Inherited structural debt**, with baseline suppressions: [`skills/publish.ts`](src/skills/publish.ts) `prepareSkill` (complexity and length); `create-profile.ts` and `profiles/mutation.ts` (one long function each); `db/tables.ts` (eight tables in one file, over the length limit). Owner: this package; none blocks a requirement.
+- **Misleading name.** `skills/publish.ts` holds only preparation; persistence and `publishSkill` are in [`skills/persist.ts`](src/skills/persist.ts). Rename it when `prepareSkill` is simplified, since its suppressions are keyed by the path.
+- **Direct cross-package reads.** Only the documented read-only joins above (the Stories composite foreign key and Story Play's context metadata). The migrations live in `packages/foundation/db/migrations`, registered by `tools/db-migrations`.
 
 ## Build and test
 
