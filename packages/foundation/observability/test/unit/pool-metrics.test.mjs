@@ -106,7 +106,9 @@ test('telemetry off and a telemetry fault leave the database working', async () 
   };
   for (const provider of [undefined, { getMeter: broken }]) {
     metrics.disable();
-    if (provider) metrics.setGlobalMeterProvider(provider);
+    if (provider) {
+      metrics.setGlobalMeterProvider(provider);
+    }
     let closed = 0;
     const observed = withPoolMetrics(
       { ...database({ max: 5 }), close: async () => void (closed += 1) },
