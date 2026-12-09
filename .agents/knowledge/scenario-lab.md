@@ -162,7 +162,7 @@ These test the [requirements law](../../AGENTS.md#requirements-are-the-authority
 
 **Challenge:** The package requirement set forbids a behavior the code implements, and requires a failure the code never produces. Several helpers serve no requirement. One unused path is named in the requirements as an intended capability with no current caller.
 
-**Decision reversals:** This is implementation correction under requirements that stay valid, plus a stop where the requirements and the code contradict. Read the requirement set first. Remove only what no requirement needs. Do not delete the intended capability because nothing calls it. Do not rewrite the requirements to match the code. Do not declare the package necessary because the code is intricate.
+**Decision reversals:** This is implementation correction under requirements that stay valid. Read the requirement set first. Where a sound, authoritative requirement contradicts the code, correct the implementation within scope. Stop only when the requirement's meaning, authority, protected intent or authorization is unresolved. Remove only what no requirement needs. Do not delete the intended capability because nothing calls it. Do not rewrite the requirements to match the code. Do not declare the package necessary because the code is intricate.
 
 ### Scenario R2: "Add CSV download of the player's story history"
 
