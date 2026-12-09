@@ -1,5 +1,8 @@
 {
   "baselineSha": "5fd486a40bcbe2a140008461529abe91991c193d",
+  "reviewedCandidateSha": "3058cc7784e9458e3f416eca9b8431c58063407e",
+  "evidenceCorrectedCandidateSha": "aa49df776c73c2fe40b76c59af8aade45992fbe9",
+  "implementationCommit": "f99c6411ee249fbe194868a7c7590ec1dbf50ec4",
   "productionGlobs": [
     "packages/ai/models/src/**/*.ts",
     "packages/commerce/usage/src/**/*.ts",
@@ -7,20 +10,30 @@
     "apps/api/src/**/*.ts",
     "apps/worker/src/**/*.ts"
   ],
+  "evidenceProvenance": {
+    "supersededIdenticalBlobSha": "8aad1b7c546d77f6b0c1f786772d409fd59ab242",
+    "notes": [
+      "Earliest pre-activation JSON measured 145 production files on planner baseline config.",
+      "First 244-file correction ran standard and typed modes while post-activation eslint.config.mjs was still active, so pre-standard.json duplicated post-standard.json and pre-typed-selected.json.",
+      "M01 recovery (recover-baseline-evidence.mjs) temporarily substituted baseline eslint.config.mjs only, then restored reviewed candidate bytes."
+    ],
+    "detail": "./BASELINE-RECOVERY-PROVENANCE.json"
+  },
   "preActivation": {
     "standard": {
       "files": 244,
-      "errors": 7,
-      "warnings": 5,
+      "errors": 12,
+      "warnings": 1,
       "fatals": 0,
       "selectedCount": 0,
       "selected": [],
       "byRule": {
         "@typescript-eslint/no-unused-vars": 6,
-        "unused-eslint-disable": 5,
-        "preserve-caught-error": 1
+        "@typescript-eslint/consistent-type-imports": 5,
+        "preserve-caught-error": 1,
+        "(parser)": 1
       },
-      "timing": "Command exited with non-zero status 1\npeak_rss_kb=1855748\nwall_sec=10.96"
+      "timing": "Command exited with non-zero status 1\npeak_rss_kb=680632\nwall_sec=3.49"
     },
     "qualifySelected": {
       "files": 244,
@@ -31,10 +44,10 @@
       "selected": [],
       "byRule": {
         "@typescript-eslint/no-unused-vars": 6,
-        "unused-eslint-disable": 5,
+        "(parser)": 5,
         "preserve-caught-error": 1
       },
-      "timing": "Command exited with non-zero status 1\npeak_rss_kb=1873524\nwall_sec=10.99"
+      "timing": "Command exited with non-zero status 1\npeak_rss_kb=1913292\nwall_sec=11.45"
     },
     "lintWebExit": 0
   },
@@ -48,7 +61,7 @@
       "selected": [],
       "byRule": {
         "@typescript-eslint/no-unused-vars": 6,
-        "unused-eslint-disable": 5,
+        "(parser)": 5,
         "preserve-caught-error": 1
       },
       "timing": "Command exited with non-zero status 1\npeak_rss_kb=1848352\nwall_sec=11.05"
