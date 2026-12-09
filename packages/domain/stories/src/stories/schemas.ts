@@ -78,6 +78,7 @@ export const saveConfigurationSchema = z.strictObject({
     inventionCeiling: true,
   }),
 });
+export type SaveConfigurationInput = z.infer<typeof saveConfigurationSchema>;
 
 const originPinSchema = z.strictObject({
   key: z.string().regex(/^[a-z0-9-]{1,64}$/),
