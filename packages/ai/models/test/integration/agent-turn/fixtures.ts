@@ -979,7 +979,6 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
       turnId: 'turn-1',
       mission: options.mission ?? 'Complete the requested synthetic task.',
       userInput: options.userInput ?? 'Please proceed.',
-      scopeRef: 'scope-1',
       limits: { ...fixtureTurnLimits(deadlineAt), ...options.limits },
     },
     adapter.ports,

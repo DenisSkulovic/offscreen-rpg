@@ -141,4 +141,10 @@ test('narrative-start refuses unsupported or unsafe packages', () => {
     }),
   );
   refused(descriptor({ locks: ['pace'] }));
+  refused(
+    descriptor({
+      documents: [{ path: 'documents/../START.md', title: 'Escape' }],
+    }),
+    files({ 'documents/../START.md': enc('# Escape\n') }),
+  );
 });

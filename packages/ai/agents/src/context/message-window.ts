@@ -1,4 +1,4 @@
-// Pure, Workflow-safe message policy and window selection (CTX-D01 §4, §6).
+// Pure, Workflow-safe message policy and active-task window validation (CTX-D01 §4, §6).
 // No Node, I/O, `ai` runtime or Zod imports; byte bounds use TextEncoder; refuse, never truncate.
 import type {
   JSONValue,
@@ -15,10 +15,6 @@ export type ContextCaps = Readonly<{
   overviewBytes: number; // overview strings, combined UTF-8
   overviewItems: number;
   procedureItems: number;
-  historyTurns: number; // completed turns accepted at ingress
-  historyBytes: number; // serialized retained history
-  suppliedTurnBytes: number; // one supplied turn, serialized
-  suppliedHistoryBytes: number; // whole supplied history, serialized
   initialBytes: number; // serialized {instructions, messages} with no active step
   stepBytes: number; // same, with active assistant/tool messages
   callIdBytes: number;
@@ -37,10 +33,6 @@ export const CONTEXT_CAPS: ContextCaps = Object.freeze({
   overviewBytes: 2048,
   overviewItems: 8,
   procedureItems: 8,
-  historyTurns: 4,
-  historyBytes: 8192,
-  suppliedTurnBytes: 8192,
-  suppliedHistoryBytes: 32768,
   initialBytes: 256 * 1024,
   stepBytes: 2 * 1024 * 1024,
   callIdBytes: 128,
@@ -69,21 +61,11 @@ export type ContextRefusalCode =
   | 'duplicate-call'
   | 'duplicate-result'
   | 'result-name-mismatch'
-  | 'history-scope-changed'
-  | 'too-many-turns'
-  | 'turn-too-large'
-  | 'history-too-large'
   | 'projection-too-large'
   | 'outcome-not-continuable';
 
 export type ContextResult<T> =
   { ok: true; value: T } | { ok: false; code: ContextRefusalCode };
-
-/** One complete, re-authorized native turn plus the disclosure scope it was produced under. */
-export type CompletedTurn = Readonly<{
-  scopeRef: string;
-  messages: readonly ModelMessage[];
-}>;
 
 class Refusal extends Error {
   constructor(readonly code: ContextRefusalCode) {
@@ -422,118 +404,78 @@ function resultPart(p: unknown, caps: ContextCaps) {
 const partCount = (m: ModelMessage): number =>
   typeof m.content === 'string' ? 1 : m.content.length;
 
-function hasText(m: ModelMessage): boolean {
-  if (typeof m.content === 'string') {
-    return m.content.length > 0;
-  }
-  return m.content.some(
-    (p) => p.type === 'text' && (p as { text: string }).text.length > 0,
-  );
-}
-
 /**
- * Walk one turn (user first, then assistant/tool messages). Enforces pairing against `seen`
- * (call IDs across retained + active turns). `completed` requires a final text answer;
- * otherwise the turn is the active one and must end at the user message or a fully paired
- * tool message.
+ * Validate the active-task sequence (the assistant/tool messages after the trusted user wrapper):
+ * every call ID is unique, every result answers exactly one pending call of the same tool name,
+ * each assistant message starts only after the previous calls are answered, and the sequence ends
+ * at the wrapper or a fully answered tool message. A user message inside the sequence is refused.
  */
-function walkTurn(
-  messages: readonly Normalized[],
-  seen: Set<string>,
-  completed: boolean,
-): void {
-  const first = messages[0];
-  if (first?.role !== 'user') {
-    return refuse(first ? 'role-not-allowed' : 'turn-shape');
-  }
+function validateActiveSequence(active: readonly Normalized[]): void {
+  const seen = new Set<string>();
   const pending = new Map<string, string>();
-  const resolved = new Set<string>();
-  let last: Normalized = first;
-  let lastHadCalls = false;
-  for (const m of messages.slice(1)) {
-    if (m.role === 'user') {
-      return refuse('turn-shape');
-    }
+  for (const m of active) {
     if (m.role === 'assistant') {
-      if (pending.size > 0) {
-        return refuse('missing-result');
-      }
-      lastHadCalls = false;
-      if (typeof m.content !== 'string') {
-        for (const p of m.content) {
-          if (p.type !== 'tool-call') {
-            continue;
-          }
-          if (seen.has(p.toolCallId)) {
-            return refuse('duplicate-call');
-          }
-          seen.add(p.toolCallId);
-          pending.set(p.toolCallId, p.toolName);
-          lastHadCalls = true;
-        }
-      }
+      openCalls(m, seen, pending);
     } else if (m.role === 'tool') {
-      for (const p of m.content) {
-        if (p.type !== 'tool-result') {
-          return refuse('part-not-allowed');
-        }
-        if (resolved.has(p.toolCallId)) {
-          return refuse('duplicate-result');
-        }
-        const name = pending.get(p.toolCallId);
-        if (name === undefined) {
-          return refuse('orphan-result');
-        }
-        if (name !== p.toolName) {
-          return refuse('result-name-mismatch');
-        }
-        pending.delete(p.toolCallId);
-        resolved.add(p.toolCallId);
-      }
+      answerCalls(m, seen, pending);
     } else {
-      return refuse('role-not-allowed');
+      return refuse(m.role === 'user' ? 'turn-shape' : 'role-not-allowed');
     }
-    last = m;
   }
   if (pending.size > 0) {
     return refuse('missing-result');
   }
-  if (completed) {
-    if (last.role !== 'assistant' || lastHadCalls || !hasText(last)) {
-      return refuse('unfinished-turn');
-    }
-  } else if (last.role === 'assistant') {
+  if (active.at(-1)?.role === 'assistant') {
     return refuse('unfinished-turn');
   }
 }
 
-/** Validate and copy one supplied completed turn. */
-export function normalizeTurn(
-  turn: unknown,
-  currentScope: string,
+/** An assistant message starts only after every earlier call is answered; its call IDs are new. */
+function openCalls(
+  m: Extract<Normalized, { role: 'assistant' }>,
   seen: Set<string>,
-  caps: ContextCaps,
-): { messages: Normalized[]; bytes: number } {
-  const r = plainRecord(turn, ['scopeRef', 'messages'], 'turn-shape');
-  if (typeof r.scopeRef !== 'string' || !Array.isArray(r.messages)) {
-    return refuse('turn-shape');
+  pending: Map<string, string>,
+): void {
+  if (pending.size > 0) {
+    return refuse('missing-result');
   }
-  if (r.scopeRef !== currentScope) {
-    return refuse('history-scope-changed');
+  const calls = typeof m.content === 'string' ? [] : m.content;
+  for (const p of calls) {
+    if (p.type !== 'tool-call') {
+      continue;
+    }
+    if (seen.has(p.toolCallId)) {
+      return refuse('duplicate-call');
+    }
+    seen.add(p.toolCallId);
+    pending.set(p.toolCallId, p.toolName);
   }
-  if (r.messages.length > caps.messages) {
-    return refuse('turn-too-large');
-  }
-  const messages = r.messages.map((m) => normalizeMessage(m, caps));
-  walkTurn(messages, seen, true);
-  const bytes = serializedBytes(messages);
-  if (bytes > caps.suppliedTurnBytes) {
-    return refuse('turn-too-large');
-  }
-  return { messages, bytes };
 }
 
-/** Validate and copy the active-turn tail (assistant/tool messages after the current user wrapper). */
+/** Each result answers exactly one pending call of the same tool name. */
+function answerCalls(
+  m: Extract<Normalized, { role: 'tool' }>,
+  seen: Set<string>,
+  pending: Map<string, string>,
+): void {
+  for (const p of m.content) {
+    if (p.type !== 'tool-result') {
+      return refuse('part-not-allowed');
+    }
+    const name = pending.get(p.toolCallId);
+    if (name === undefined) {
+      return refuse(
+        seen.has(p.toolCallId) ? 'duplicate-result' : 'orphan-result',
+      );
+    }
+    if (name !== p.toolName) {
+      return refuse('result-name-mismatch');
+    }
+    pending.delete(p.toolCallId);
+  }
+}
+
+/** Validate and copy the active-task tail (assistant/tool messages after the current user wrapper). */
 export function normalizeActive(
   active: unknown,
   caps: ContextCaps,
@@ -544,69 +486,28 @@ export function normalizeActive(
   return active.map((m) => normalizeMessage(m, caps));
 }
 
-export type WindowInput = Readonly<{
-  instructions: string;
-  turns: readonly { messages: Normalized[]; bytes: number }[];
-  active: readonly Normalized[];
-  wrapper: (omitted: boolean) => Normalized;
-  historyOmitted: boolean;
-  seen: Set<string>; // call IDs of every supplied turn
-  caps: ContextCaps;
-}>;
-
-export type WindowResult = Readonly<{
-  messages: Normalized[];
-  retainedTurnCount: number;
-}>;
-
 /**
- * Newest contiguous complete-turn suffix that fits. Whole turns only; stops at the first turn
- * that does not fit (never skips to an older disjoint turn). Refuses when even no history fits.
+ * The model-visible messages: the trusted user wrapper followed by the complete active-task
+ * sequence. Over the aggregate message, part or serialized-byte caps the context is refused,
+ * never truncated; the byte cap is `initialBytes` before any step and `stepBytes` after.
  */
-export function selectWindow(w: WindowInput): WindowResult {
-  const n = w.turns.length;
-  const limit = w.active.length > 0 ? w.caps.stepBytes : w.caps.initialBytes;
-  const build = (k: number): Normalized[] => {
-    const history = w.turns.slice(n - k).flatMap((t) => t.messages);
-    return [...history, w.wrapper(w.historyOmitted || k < n), ...w.active];
-  };
-  const fits = (k: number): boolean => {
-    const messages = build(k);
-    if (messages.length > w.caps.messages) {
-      return false;
-    }
-    if (messages.reduce((a, m) => a + partCount(m), 0) > w.caps.parts) {
-      return false;
-    }
-    if (
-      k > 0 &&
-      serializedBytes(w.turns.slice(n - k).flatMap((t) => t.messages)) >
-        w.caps.historyBytes
-    ) {
-      return false;
-    }
-    return serializedBytes({ instructions: w.instructions, messages }) <= limit;
-  };
-  let k: number;
-  if (fits(n)) {
-    k = n;
-  } else {
-    if (!fits(0)) {
-      return refuse('projection-too-large');
-    }
-    k = 0;
-    while (k < n && fits(k + 1)) {
-      k++;
-    }
+export function activeWindow(
+  instructions: string,
+  wrapper: Normalized,
+  active: readonly Normalized[],
+  caps: ContextCaps,
+): Normalized[] {
+  validateActiveSequence(active);
+  const messages = [wrapper, ...active];
+  const limit = active.length > 0 ? caps.stepBytes : caps.initialBytes;
+  if (
+    messages.length > caps.messages ||
+    messages.reduce((a, m) => a + partCount(m), 0) > caps.parts ||
+    serializedBytes({ instructions, messages }) > limit
+  ) {
+    return refuse('projection-too-large');
   }
-  const messages = build(k);
-  // Retained suffix is validated again together with the active tail against one ID space.
-  const seen = new Set<string>();
-  for (const t of w.turns.slice(n - k)) {
-    walkTurn(t.messages, seen, true);
-  }
-  walkTurn([w.wrapper(false), ...w.active], seen, false);
-  return { messages, retainedTurnCount: k };
+  return messages;
 }
 
 /**

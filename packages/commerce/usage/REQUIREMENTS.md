@@ -65,7 +65,7 @@ Usage is the sole authority over provider expense. It decides whether a task may
 **Account administration (local Offscreen Control).**
 
 - Reading one user's account usage returns a consistent snapshot of allowance, usage and headroom for one lane: the live lane when one exists, otherwise the sole scripted lane. It returns `unavailable` rather than partial totals.
-- Setting an account allowance publishes an absolute `sponsored-lifetime` limit as a new policy revision through the ordinary policy publication, against an expected revision, under a replay-safe command ID. It leaves every other rule unchanged, and does not enable a payer, resume a lane, change a platform limit, resolve a hold or touch recorded expense.
+- Setting an account allowance publishes an absolute `sponsored-lifetime` limit as a new policy revision through the ordinary policy publication, against an expected revision, under a replay-safe command ID. It leaves every other rule unchanged, and does not enable a payer, resume a lane, change a platform limit, resolve a hold or touch recorded expense. It publishes to exactly the lane whose policy the operator read; that lane is fixed through publication, replay and receipt recovery, and a different or ambiguous administered lane refuses rather than redirects (owner decision 2026-12-09). `(not built)`: the write selects the lane again ([known gaps](README.md#known-gaps)).
 - Both operations check the caller's grants at database time.
 
 **Allowances.** Three kinds of limit are distinct and never stand in for one another:
