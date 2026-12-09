@@ -24,11 +24,17 @@ import {
 } from '../queries';
 import { TRANSPORT_LABEL, type ReadableAccountUsage } from './usage-view';
 
+/** A Usage read that resolved exactly one account, with or without a lane. */
+type ResolvedAccountUsage = Extract<
+  AccountUsage,
+  { status: 'account' | 'accountWithoutLane' }
+>;
+
 export type AllowanceFormProps = {
   ownerTag: string;
   targetUserId: string;
-  /** The latest figures. Only a selected lane gets an editor. */
-  usage: AccountUsage;
+  /** The latest figures for this form's one account. Only a selected lane gets an editor. */
+  usage: ResolvedAccountUsage;
   /** False while a read is running or has failed: no new change may start then. */
   figuresAreCurrent: boolean;
 };
@@ -55,8 +61,9 @@ function useAllowanceSave(ownerTag: string, targetUserId: string) {
 type AllowanceSave = ReturnType<typeof useAllowanceSave>;
 
 /**
- * The one change in flight and its outcome. It lives above the editor, so a refresh that
- * shows another lane, or none, keeps an unconfirmed change and its retry.
+ * The one change in flight and its outcome for one account. The caller keys it by that
+ * account, so another account, or none, discards it. It lives above the editor, so a refresh
+ * that shows another lane of the same account, or none, keeps an unconfirmed change and its retry.
  */
 export function AllowanceForm({
   ownerTag,
@@ -117,7 +124,11 @@ function AllowanceOutcome({
     return null;
   }
   if (refusal) {
-    return <p role="alert">{refusal}</p>;
+    return (
+      <p role="alert">
+        Not saved to {sentTo}: {refusal}
+      </p>
+    );
   }
   return (
     <div role="alert" className="space-y-2">

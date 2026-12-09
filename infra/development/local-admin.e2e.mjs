@@ -958,7 +958,31 @@ test('a profile or role lost on its own is refused, then recovered by hand', asy
 
 // ---------- With live story play configured ----------
 
-test('with live story play configured Admin works the same and the API holds no model key', async () => {
+/** Runs a launcher action on a terminal and answers its digest prompt with the digest it printed. */
+async function approveShownDigest(...args) {
+  const command = ['bash', at('scripts/dev.sh'), ...args].join(' ');
+  const child = spawn('script', ['-qefc', command, '/dev/null'], {
+    cwd: root,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let log = '';
+  let answered = false;
+  const read = (chunk) => {
+    log += chunk;
+    const shown = /configuration digest:\r?\n([0-9a-f]{64})/.exec(log)?.[1];
+    if (shown && !answered && log.includes('Type the configuration digest')) {
+      answered = true;
+      child.stdin.write(`${shown}\n`);
+    }
+  };
+  child.stdout.on('data', read);
+  child.stderr.on('data', read);
+  const code = await new Promise((done) => child.once('exit', done));
+  assert.ok(answered, log);
+  assert.equal(code, 0, log);
+}
+
+test('with an independent live lane Admin administers it, keeps the scripted policy and the API holds no model key', async () => {
   for (const [service, ...ports] of [
     ['redis', await freePort()],
     ['temporal', await freePort(), await freePort()],
@@ -973,8 +997,8 @@ test('with live story play configured Admin works the same and the API holds no 
     routeVersion: '1',
     providerId: 'openai',
     modelId: 'openai/gpt-4o-mini',
-    issuer: 'e2e',
-    billingNamespace: 'e2e',
+    issuer: 'e2e-live',
+    billingNamespace: 'e2e-live',
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
     priceVersion: 'e2e-1',
     unitPrices: {
@@ -999,22 +1023,52 @@ test('with live story play configured Admin works the same and the API holds no 
     secretFile,
   );
   // Also grants the ordinary login the Usage rights story play needs.
-  dev('play', 'prepare', await freePort(), 'live');
-  asSuperuser(
-    `update usage_lane set transport = 'live', mode = 'live_enabled'`,
-  );
+  dev('play', 'prepare', await freePort());
+
+  const lanes = () =>
+    asSuperuser(
+      `select transport || ':' || mode from usage_lane order by 1`,
+    ).trim();
+  const scriptedPolicies = () =>
+    asSuperuser(
+      `select scope_kind || ':' || scope_key || ':' || revision || ':' || digest
+       from usage_policy_revision
+       where lane_id = (select id from usage_lane where transport = 'scripted')
+       order by 1`,
+    );
+  const scriptedBefore = scriptedPolicies();
+  const lanesBefore = lanes();
+  assert.match(lanesBefore, /^scripted:\w+$/);
+
+  // The protected path asks for the digest it shows, on a terminal; the operator types exactly it.
+  await approveShownDigest('play', 'provision-live', EMAIL);
+  // A new lane beside the unchanged scripted one, created disabled: nothing can spend.
+  assert.equal(lanes(), `live:disabled\n${lanesBefore}`);
+  // Provisioning may add the payer's missing simulated policy; it replaces none.
+  const scriptedProvisioned = scriptedPolicies();
+  for (const revision of scriptedBefore.split('\n'))
+    assert.ok(scriptedProvisioned.includes(revision));
 
   await startApi();
   const figures = await usage();
   assert.equal(figures.transport, 'live');
+  assert.equal(figures.accountPolicy.revision, '1');
   const raised = await setAllowance(
     figures.accountId,
     randomUUID(),
-    figures.accountPolicy.revision ?? '0',
+    figures.accountPolicy.revision,
     '550000',
   );
   assert.equal(raised.body.status, 'applied', JSON.stringify(raised));
-  assert.equal(emitted('api').MODELS_TRANSPORT, 'live');
+  const after = await usage();
+  assert.equal(after.laneId, figures.laneId);
+  assert.equal(after.allowance.limitMicrousd, '550000');
+  assert.equal(scriptedPolicies(), scriptedProvisioned);
+
+  assert.deepEqual(
+    Object.keys(JSON.parse(emitted('api').WRITER_ROUTES)).sort(),
+    ['live', 'scripted'],
+  );
   const environment = readFileSync(`/proc/${api.child.pid}/environ`, 'utf8');
   assert.match(environment, /ADMIN_DATABASE_URL=/);
   assert.ok(!environment.includes('MODELS_API_KEY'));

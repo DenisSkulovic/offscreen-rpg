@@ -73,7 +73,8 @@ export function accountUsageOptions(ownerTag: string, userId: string) {
 export type AllowanceCommand = {
   commandId: string;
   transport: 'scripted' | 'live';
-  body: SetAllowance;
+  /** Always bound to the lane that was read; only the HTTP contract still accepts none. */
+  body: SetAllowance & { laneId: string };
 };
 
 export function sendAllowance(
@@ -97,17 +98,16 @@ export const isNotAvailable = (error: unknown): boolean =>
 
 const NOT_SAVED: Partial<Record<string, string>> = {
   '409 allowance_revision_mismatch':
-    'Not saved: the account policy changed after you read it. Check the refreshed figures and submit again.',
+    'the account policy changed after you read it. Check the refreshed figures and submit again.',
   '409 allowance_command_conflict':
-    'Not saved: this change ID already belongs to a different change. Check the refreshed figures and submit again.',
+    'this change ID already belongs to a different change. Check the refreshed figures and submit again.',
   '409 allowance_unavailable':
-    'Not saved: the allowance cannot be changed as submitted (the administered lane changed, there is no single account or lane, or the policy is unsupported). Check the refreshed figures and submit again.',
-  '400 invalid_request':
-    'Not saved: the server rejected the request as invalid.',
+    'the allowance cannot be changed as submitted (the administered lane changed, there is no single account or lane, or the policy is unsupported). Check the refreshed figures and submit again.',
+  '400 invalid_request': 'the server rejected the request as invalid.',
 };
 
 /**
- * Why the server certainly saved nothing, or undefined. Every other failure (lost response,
+ * Why the server certainly saved nothing, or undefined. The caller names the lane. Every other failure (lost response,
  * timeout, 503, refused access, unreadable success) may follow a saved change.
  */
 export function notSavedReason(error: unknown): string | undefined {

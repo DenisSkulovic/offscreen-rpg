@@ -20,7 +20,7 @@ Give a designated local operator an honest view of the accounts they were grante
 - **The change form.** It appears when the operator holds an allowance grant for some account; whether this account may be changed is decided by the server. It sets the whole lifetime cap, not an increment. A reason is required. A preview of remaining headroom is computed from the figures on screen and labelled as a preview, not a reservation. A cap below settled plus held amounts needs explicit confirmation that those amounts remain owed.
 - **No change from stale figures.** While a Usage read is running or has failed, no new change can start. Figures kept after a failed refresh are labelled with the time they were read.
 - **Definite versus unconfirmed.** Only `400 invalid_request` and the 409 codes `allowance_revision_mismatch`, `allowance_command_conflict` and `allowance_unavailable` are shown as "not saved", followed by a fresh read. Every other failure, including 503 `unavailable`, a lost response and an unreadable success, is shown as "not confirmed: may or may not have been saved".
-- **Explicit retry.** An unconfirmed change locks the form and offers a retry that sends the identical frozen command: same command ID, same body. A new change always gets a new command ID and the lane and revision just read; the server refuses it rather than apply it to another lane's policy ([stable policy identity](../../domain/admin/README.md#required-behavior)). A refresh that shows another lane empties the draft and its confirmation; an unconfirmed change survives it, and any lane change or refresh with no lane, and its outcome names the lane it was sent to.
+- **Explicit retry.** An unconfirmed change locks the form and offers a retry that sends the identical frozen command: same command ID, same body. A new change always gets a new command ID and the lane and revision just read; the server refuses it rather than apply it to another lane's policy ([stable policy identity](../../domain/admin/README.md#required-behavior)). A change belongs to one account: a refresh that shows another account (even on the same lane), or no single account, discards the draft, confirmation, outcome and retry. Within that account, a refresh that shows another lane empties the draft and its confirmation; an unconfirmed change survives it, and any refresh with no lane, and its outcome or refusal names the lane it was sent to.
 - **Reload.** After a reload the screen reads the current policy again. It does not say whether an earlier unconfirmed command caused what it shows, and it warns before leaving a page that holds an unconfirmed retry.
 
 ### Invariants
@@ -45,14 +45,14 @@ Give a designated local operator an honest view of the accounts they were grante
 | `src/queries.ts` | Read options (on request only), the allowance request, and which failures are definitely "not saved" |
 | `src/money.ts` | Exact USD ↔ microdollar text |
 | `src/components/usage-view.tsx` | Account, rules, expenditure and lane state |
-| `src/components/allowance-form.tsx` | The change in flight and its outcome, the per-lane draft, frozen-command retry and leave warning |
+| `src/components/allowance-form.tsx` | One account's change in flight and its outcome, the per-lane draft, frozen-command retry and leave warning |
 | `src/screens/` | Account list and account detail screens |
 
 Routes: `apps/web/app/(control)/control/`.
 
 ## Known gaps
 
-- The lane states, draft reset and frozen retry across a lane change are proven by component tests; the local Admin journey exercises only the scripted lane.
+- The lane states, the per-account and per-lane draft reset and the frozen retry across a lane or account change are proven by component tests. The local Admin journey drives the browser on the scripted lane only; the independent live lane is exercised through the API.
 
 ```bash
 pnpm --filter @offscreen/admin-web test

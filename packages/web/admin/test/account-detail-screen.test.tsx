@@ -8,6 +8,7 @@ import { server } from './server';
 
 const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
+const OTHER_ACCOUNT_ID = '00000000-0000-4000-8000-000000000002';
 const OBSERVED = '2026-01-02T00:00:00.000Z';
 const SCRIPTED_LANE = '00000000-0000-4000-8000-00000000000a';
 const LIVE_LANE = '00000000-0000-4000-8000-00000000000b';
@@ -29,9 +30,14 @@ const withoutLane = (status: 'missing' | 'ambiguous') => ({
   administrativeContext: { status },
 });
 
-const usage = (revision = '3', lane: Lane = SCRIPTED) => ({
+const usage = (
+  revision = '3',
+  lane: Lane = SCRIPTED,
+  accountId = ACCOUNT_ID,
+) => ({
   status: 'account',
   ...accountFacts,
+  accountId,
   ...lane,
   accountPolicy: { status: 'effective', revision, rules: [] },
   platformPolicy: { status: 'missing' },
@@ -59,7 +65,10 @@ type Write = { commandId: string; body: unknown };
 let usageReads: number;
 let writes: Write[];
 /** What each usage read answers; the default is the scripted lane. */
-let nextUsage: () => ReturnType<typeof usage> | ReturnType<typeof withoutLane>;
+let nextUsage: () =>
+  | ReturnType<typeof usage>
+  | ReturnType<typeof withoutLane>
+  | { status: 'missingAccount' | 'ambiguousAccount'; observedAt: string };
 
 beforeEach(() => {
   usageReads = 0;
@@ -383,6 +392,66 @@ describe('setting the allowance', () => {
       ).toBeInTheDocument();
     },
   );
+
+  it('a refresh that shows another account on the same lane starts an empty draft and writes nothing', async () => {
+    onWrite(saved);
+    show();
+    await userEvent.type(
+      await screen.findByLabelText('New total allowance (USD)'),
+      '12',
+    );
+    nextUsage = () => usage('1', SCRIPTED, OTHER_ACCOUNT_ID);
+    await refresh();
+    await waitFor(() => expect(usageReads).toBe(2));
+    expect(
+      await screen.findByLabelText('New total allowance (USD)'),
+    ).toHaveValue('');
+    expect(writes).toHaveLength(0);
+  });
+
+  it.each([
+    ['another account', () => usage('1', SCRIPTED, OTHER_ACCOUNT_ID)],
+    [
+      'no single account',
+      () => ({ status: 'missingAccount' as const, observedAt: OBSERVED }),
+    ],
+    [
+      'ambiguous accounts',
+      () => ({ status: 'ambiguousAccount' as const, observedAt: OBSERVED }),
+    ],
+  ])(
+    'an unconfirmed change and its retry disappear when a refresh shows %s',
+    async (_name, next) => {
+      onWrite(() => problem(503, 'outcome_unknown'));
+      show();
+      await submit('12');
+      await screen.findByText(/may or may not have been saved/);
+      nextUsage = next;
+      await refresh();
+      await waitFor(() => expect(usageReads).toBe(2));
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/may or may not have been saved/),
+        ).not.toBeInTheDocument(),
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Retry the same change' }),
+      ).not.toBeInTheDocument();
+      expect(writes).toHaveLength(1);
+    },
+  );
+
+  it('names the lane a refused change was sent to', async () => {
+    onWrite(() => problem(409, 'allowance_unavailable'));
+    show();
+    await submit('10');
+    expect(
+      await screen.findByText(
+        /^Not saved to the scripted lane: the allowance cannot be changed/,
+      ),
+    ).toBeInTheDocument();
+  });
 
   it('removes the page, receipt and retry when the session changed', async () => {
     onWrite(() => problem(409, 'web_owner_changed'));
