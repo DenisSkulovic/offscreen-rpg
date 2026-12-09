@@ -111,7 +111,7 @@ No quantitative limit or objective is set for check latency, CI duration or loca
 
 ## Current realization and gaps
 
-Inspected at `main` `19de59dea`, 2026-12-09. Configuration files and scripts hold the details; this table records what is enforced and where.
+Inspected at `main` `19de59dea`, 2026-12-09; typed-lint and dependency-rule coverage as changed by MONO-COV-01. Configuration files and scripts hold the details; this table records what is enforced and where.
 
 | Concern | Mechanism | Enforcement today (a failing CI step fails its job; main has no branch protection) |
 | --- | --- | --- |
@@ -121,8 +121,8 @@ Inspected at `main` `19de59dea`, 2026-12-09. Configuration files and scripts hol
 | Formatting | Prettier | `format:check` in CI |
 | Ordinary lint | `eslint.config.mjs`, all rules `error`, `--max-warnings 0` | `pnpm lint` is not in CI and does not pass yet (84 errors, 5 warnings at `73457cbe2`; [DEV-07C-5](../../../work/changes/open/monorepo-engineering/dev-07c-5-eslint-standard-remaining/CHANGE.md)) |
 | Web lint | `lint:web`: `apps/web`, `packages/web/**`, `src/schemas` roots | Blocking step in CI |
-| Typed lint | `lint:typed` with the `offscreen/backend-type-aware` block: 19 backend production scopes listed by name | Blocking step in CI |
-| Dependency rules | `.dependency-cruiser.cjs` via `lint:deps` after `build`, plus a JSON error-count step (the exit code wraps at 256) | Blocking steps in CI. `warn` only: non-workspace `no-unresolvable`, `no-cross-package-relative`, `no-cycle`, `schemas-pure`, each with a named owner |
+| Typed lint | `lint:typed` with the `offscreen/backend-type-aware` block, both on `packages/{ai,commerce,domain,foundation,platform}/*/src` and `apps/{api,worker}/src` (19 workspaces, 407 files at MONO-COV-01). The CI prerequisite build selects the same directories, and Turborepo adds their `^build` dependencies | Blocking step in CI |
+| Dependency rules | `.dependency-cruiser.cjs` via `lint:deps` after `build` on roots `apps/*`, `packages/*/*` and `tools/*/{src,test,scripts,runner,suites}`, plus a JSON error-count step on the same roots (the exit code wraps at 256) | Blocking steps in CI. `warn` only: non-workspace `no-unresolvable`, `no-cross-package-relative`, `no-cycle`, `schemas-pure`, each with a named owner |
 | Structure | `eslint.quality.config.mjs`, seven rules, `noInlineConfig`; baseline `eslint-suppressions.json` (195 files, 605 suppressed violations) | `check:structure` at the locked join (enforcing), pre-push and CI (detection) |
 | Unused code | Knip `--production --include-entry-exports` | Blocking for `foundation/config`, `web/admin`, `web/authn` only; reported for touched files elsewhere; `pnpm knip` is manual |
 | Credentials | CI jobs: `contents: read`, `persist-credentials: false`; no secrets in code checks; DB integration uses a throwaway service container | Every CI job |
@@ -131,7 +131,7 @@ Inspected at `main` `19de59dea`, 2026-12-09. Configuration files and scripts hol
 Known gaps against the requirements, at the same revision:
 
 1. **Ordinary lint is not admitted.** Whole-repository `pnpm lint` fails and no CI step runs it. The DEV-07 lint campaign owns the correction.
-2. **Coverage is partly hand-written (D1 not built).** `lint:typed` and the `offscreen/backend-type-aware` block list the 19 backend scopes by name, and `lint:deps` lists its `tools/*` roots by name. A new backend workspace is therefore not type-lint checked. `lint:typed` is a gate control, so replacing the list with family globs needs a commissioned tooling Change.
+2. **Knip enforcement is hand-written (D1 partly built).** Typed lint, its CI prerequisite build and the dependency-rule roots select workspaces by family glob, so a new backend or tools workspace is covered without a tooling Change (MONO-COV-01). Knip still blocks only the workspaces named in `KNIP_ENFORCED` in `check-structure.mjs`: a new clean workspace is not enforced until a tooling Change adds it, and the workspaces with findings are not declared clean. Web packages stay with `lint:web` and tools workspaces stay outside typed lint by DEV-07 scope, not by omission.
 3. **A workspace devDependency imported by production source is not detected.** This is the review-owned limit in law 2 of [architecture boundaries](../../../.agents/rules/architecture-boundaries.md#the-prime-laws).
 4. **No maintained negative fixtures for dependency and web-lint rules.** The tooling cut `7516bab4a` deleted them. Under D2 this is accepted. Each future rule change records its own positive and negative proof.
 5. **Mechanical control protection is narrower than required (D3 not built).** The gate does not refuse changes to `eslint.config.mjs`, `.dependency-cruiser.cjs`, the `lint:deps` script, `code.yml`, `turbo.json` or the shared TypeScript configuration. Until a later design implements D3, review and commission protect them.
