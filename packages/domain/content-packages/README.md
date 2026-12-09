@@ -106,7 +106,7 @@ Runtime dependencies: `zod` and `@offscreen/stories`, through its browser-safe `
 | `PinResolution`, `TemplateSummary`, `ExperienceSummary`, `PreparedTemplate`, `PreparedNarrativeDocument` | The shape of `StarterRelease` |
 | `StarterReleaseError`, `StarterReleaseErrorCode` | The refusal contract (`release-unrecorded`, `release-mismatch`, `release-incomplete`); the API fails its boot on it |
 
-Every returned value is deeply frozen and typed `readonly`. Package tests import internal modules from `dist` directly.
+The release-owned data and summaries are deeply frozen once, before the release is exposed, and typed `readonly`. The `{ status, value }` wrapper a resolution returns is fresh on each call and not frozen; changing it cannot change the held release data. Package tests import internal modules from `dist` directly.
 
 ## Build and test
 

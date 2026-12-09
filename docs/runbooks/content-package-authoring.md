@@ -21,10 +21,10 @@ Titles, summaries, document titles and offered intentions contain no NUL and no 
 **Inventory rule.** Every item on disk needs an entry with its `(kind, key, version)` and computed digest. Changing a body, document or any field the digest covers therefore needs a new `version` and a new entry (a template's `suggestedProfileKey` is a hint outside its digest); never rewrite a recorded digest. `listed: false` withdraws a release: its pin then resolves as stale. A listed entry with no matching item on disk refuses the whole release (`release-incomplete`); delete files only after delisting.
 
 ```bash
-pnpm exec turbo run test --filter=@offscreen/content-packages
+pnpm exec turbo run test --filter=@offscreen/content-packages --force
 ```
 
-The command builds the package and runs its tests, not a product import.
+The command builds the package and runs its tests, not a product import. Verify starter content with `--force`: Turbo's test inputs do not include `content/`, so without it a content-only edit can return a cached result.
 
 **History check.** The reader cannot see earlier inventories, so append-only history is a repository verification obligation, not automatic CI enforcement. A Change that edits `content/starter` runs this uncached check against its reviewed baseline, and again against the integration target under join custody if the target moved:
 
