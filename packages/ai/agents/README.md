@@ -1,36 +1,70 @@
 # Agents
 
-`@offscreen/agents` is the Wave IV E1 agent foundation: one lightweight, generic harness over native AI SDK types and ordinary TypeScript composition. It has no root export. The only public subpaths are `./turn` (Workflow-safe) and `./composition` (Node only). The earlier mission engine was retired by AGF-00 (history: [Agents technical contract](../../../docs/technical/platform/agent-core.md#retired-legacy-mission-engine-agf-00) and its pinned pre-retirement revision). This package does not own story fiction, storage adapters, billing, or provider wire protocols. Selected meaning stays in the [Agents technical contract](../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04) and the [package map](../../README.md).
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Accepted architecture and cross-package policy: [Agents technical contract](../../../docs/technical/platform/agent-core.md). This README is the source map, realization and known gaps; it is not a second requirement owner.
 
-## Wave IV E1 foundation subpaths (AGF-02)
+`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export. Inspected at `main` `19de59dea` (2026-12-09).
 
-Two new curated subpaths sit beside the legacy root and `./workflow` exports, which AGF-00 deletes. No dependency changed.
-
-| Subpath | Safe in | Contents |
+| Subpath | Safe in | Public surface |
 | --- | --- | --- |
-| `./turn` | Temporal Workflow and Node | Seam types `StepRequest`, `StepObservation`, `ToolOutcome`, `TurnPorts`; CTX `assembleModelContext`, `buildToolResultMessage`, `CONTEXT_CAPS`; CAP `validateManifest`, `AgentManifest` types. Imports `ai` as types only and never Zod, Node built-ins, `yaml` or `@temporalio/*`. `test/unit/turn-closure.test.mjs` walks the compiled closure and enforces this. |
-| `./composition` | Node only | `assembleAgent`, `resolveBindings(manifest, trustedInput)`, `bindLocalTool`, `createLocalToolInvoker`, `LocalToolRefusal`. |
+| `./turn` | Temporal Workflow and Node | `runTurn`; port and outcome types; `assembleModelContext`, `CONTEXT_CAPS`; manifest types and `validateManifest`; `resolveTurnLimits`, `fixtureTurnLimits` |
+| `./composition` | Node only | `assembleAgent`, `resolveBindings`; `bindLocalTool`, `createLocalToolInvoker`, `settleInvocation`, `LocalToolRefusal`; `workspaceToolBindings`, `skillToolBindings`, `WORKSPACE_TOOLS_CONFIG`, `MASTRA_TOOL_VERSION`, `AUTHORITY_DENIED_MARKER` |
 
-Refusals are returned values, not thrown: context and manifest functions return `{ok:false, code}`; a refused model context is never truncated. `resolveBindings` rebuilds bindings only when the carried manifest is identical to the trusted assembly, otherwise `manifest-mismatch`. A local tool is a schema-only native `tool()` with no `execute`; its trusted invoke path classifies outcomes into `ok`, `recoverable`, `denied`, `failed`, `cancelled` and `unknown`, and never classifies an unknown error as a known no-effect. Offline only: the Workflow bundle and native Temporal behavior are NOT RUN here (AGF-06 D1).
+Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (composition only).
 
-### Turn core (AGF-04, `./turn`, Workflow-safe)
+## Source map
 
-`runTurn(definition, admitted, ports)` is the host-neutral loop over `TurnPorts`; the in-process and Workflow hosts supply the ports. Per step it assembles bounded context, exposes the definition's authorized tools (no dynamic discovery), and validates the whole proposal batch before any tool runs: over-limit, unknown or unexposed name, or an empty batch is refused with zero `invokeTool` calls. Attempts are reserved for the whole batch and never refunded. The last step is a final-only step with no tools (also forced when attempts or the deadline reserve run out, and after a text stop under `terminal: 'object'`). Sticky stops: an `unknown` tool outcome keeps its recovery reference and stops generation; `denied` stops. Cancellation and the deadline are checked before every step and tool start; an earlier fault is never overwritten by later text or a late cancellation. `outcome.notInvoked` lists the reserved effect keys that never reached `invokeTool` (a refused mixed batch, a halted turn, the calls after a classified fault); it is always present and `[]` when every reserved ordinal was invoked. The outcome is a closed set of 18 codes over the states `completed`, `denied`, `limit-reached`, `cancelled` and `failed`; `completed` needs no unresolved effect and settled cleanup. All numeric limits (`fixtureTurnLimits`: 4 steps, 4 tool attempts, 2 calls per step, ...) are **fixture limits**, not production policy. **Tool terminal (OD-3).** `terminal: {tool}` names one of the definition's own write tools. The turn ends only on that tool's `ok` outcome (`outcome.submitted`), with no further generation. The call must be alone in its batch; a mixed batch gets `submission-not-alone` for every call and nothing runs. `limits.submissionAttempts` (1 to 3) reserves attempts and steps: the final phase (ordinary attempts or steps spent, deadline reserve, or a text stop) exposes only the submission tool, at most that many final steps run, and exhaustion ends as `step-limit` with nothing applied. `recoverable` continues; `unknown` holds with its `recoveryRef`. Scripted-port unit proof only; Workflow and native behavior are NOT RUN.
-### Mastra Workspace bindings (WVW-05, `./composition`, Node only)
+| Mechanism | Start at | Code lines* |
+| --- | --- | --- |
+| Turn loop: admission, phases, batch preflight, serial tool execution, terminal acceptance | `src/turn/run-turn.ts` `runTurn` | 495 |
+| Outcome codes, sticky stop, effect lists | `src/turn/outcome.ts` `createOutcomeRecorder`, `TURN_CODE_STATE` | 170 |
+| Admitted limits | `src/turn/limits.ts` `resolveTurnLimits` | 117 |
+| Port and seam types | `src/turn/ports.ts` | 54 |
+| Model context: validation, complete call/result groups, continuation marker, prior-turn window | `src/context/message-window.ts`, `assemble-model-context.ts` | 723 |
+| Manifest and its validation | `src/composition/manifest.ts` `validateManifest` | 266 |
+| Assembly, narrowing, binding reconstruction | `src/composition/assemble.ts` `assembleAgent`, `bindings.ts` `resolveBindings` | 254 |
+| Local tool binding and effect classification | `src/tools/local-tool.ts` `bindLocalTool`, `settleInvocation` | 428 |
+| Mastra Workspace file and skill bindings | `src/tools/workspace-tools.ts` `workspaceToolBindings`, `skillToolBindings` | 522 |
+| Export lists | `src/turn/index.ts`, `src/composition/index.ts` | 92 |
 
-`workspaceToolBindings` and `skillToolBindings` bind the pinned `@mastra/core` 1.82.0 Workspace tools as ordinary `LocalToolBinding`s, so they register through `createLocalToolInvoker` and `assembleAgent` like any local tool. File tools: `read_file`, `write_file`, `edit_file`, `list_files`, `delete`, `grep` (`apply_patch`, `search`, `mkdir`, `file_stat` and `ast_edit` are off). Skill tools: `skill` and `skill_read` (`skill_search` is not offered). They share `prevalidateRaw`, `parseJsonText` and `settleInvocation` with `bindLocalTool`, so cancellation, the effect-fact sink and projection behave identically.
+\* Lines holding at least one TypeScript token, counted with the TypeScript scanner (comments and blank lines excluded): 3,121 code lines, 3,361 physical lines, at `19de59dea`.
 
-- **Configuration constant.** `WORKSPACE_TOOLS_CONFIG` is the code-owned Mastra tool configuration (enabled set, plain names, `requireReadBeforeWrite` on write and edit). Pass it as `tools` when constructing every `Workspace`. Binding throws if the base workspace differs; a per-call workspace that differs is refused as `failed` / `workspace-config-mismatch`, effect none.
-- **Per-call input.** Unknown raw keys are refused (`invalid-input`/`unknown-key`); Mastra's own schema then runs, so its native defaults apply.
-- **Write-entry tracking.** The per-call workspace's filesystem is viewed through a proxy that notes entry into any mutating method (`writeFile`, `appendFile`, `deleteFile`, `copyFile`, `moveFile`, `mkdir`, `rmdir`). If nothing mutating was entered and the provider reported no fact, the call is `known-no-effect`, so a Mastra-internal refusal (read-required, not-found) is recoverable. A write that entered without an owner fact is `unknown`. Mastra error classes map to refusals only when the effect is known to be none; `PermissionError` is never `denied`; `AuthorityDenied` needs the name and `AUTHORITY_DENIED_MARKER`.
-- **Swallowed read failures.** Mastra's tree and search tools answer with what is left when a provider call fails. The same proxy remembers a denied or busy non-mutating call, and a `read` tool then ends as `denied` (first) or recoverable `busy`. Writes keep their own outcome.
-- **Custody.** Results after pre-validation carry `custody: {rawInputSha256, effectiveInput, toolVersion, intentSha256}`. `intentSha256` is the sha256 of canonical JSON `{tool, toolVersion, raw}`; effect identity is the code-owned `effectKey`, never the provider's call id. The consumer keeps custody with the step record.
-- **Descriptor size.** The real descriptors total 9,495 bytes (`read_file` 1,701; `write_file` 595; `edit_file` 1,241; `list_files` 2,260; `delete` 499; `grep` 1,890; `skill` 493; `skill_read` 816); there is no descriptor ceiling since tool discovery was removed. Context ceilings (`CONTEXT_CAPS`) were raised for writer-sized prompts; overrides still only lower them.
+**Effect keys.** `runTurn` names the effect of call `n` as `<turnId>:e<n>` and step `n` as `<turnId>:s<n>`. Story Play persists both and parses the ordinal back from the key, so the format is a contract ([requirements](REQUIREMENTS.md#required-behavior)).
+
+**Mastra bindings.** `workspaceToolBindings` binds `read_file`, `write_file`, `edit_file`, `list_files`, `delete` and `grep`; `skillToolBindings` binds `skill` and `skill_read`. Every Workspace must be built with `WORKSPACE_TOOLS_CONFIG`. A per-call filesystem proxy notes entry into any mutating method. With no owner fact, a call that entered none is a known no-effect, and one that entered a mutation is `unknown`. The same proxy remembers a denied or busy read that Mastra swallowed. `intentSha256` is the SHA-256 of canonical `{tool, toolVersion, raw}`. Mastra error classes map to refusals only when the effect is known to be none; an authority refusal is recognized by its name and `AUTHORITY_DENIED_MARKER`.
+
+## Consumers
+
+| Consumer | Kind | Uses |
+| --- | --- | --- |
+| [Story Play](../../domain/story-play/README.md) writer | Production source | `runTurn` inside `attemptWorkflow` (`src/workflows/attempt.workflow.ts`, `src/writing/run.ts`); `assembleAgent`, `bindLocalTool`, `settleInvocation`, the Mastra bindings and `LocalToolRefusal` in `src/writing/`; `assembleModelContext`, `CONTEXT_CAPS` in `src/writing/policy.ts`. Tool terminal `submit_proposal` only; it drops the Mastra `grep` for its own. From the turn outcome it reads only `code` and `notInvoked`; its file-tool wrappers read `InvocationResult.custody`. |
+| Models | Test specimens | `test/integration/agent-turn*`, `test/integration/durable/`: text and object terminals, `resolveBindings`, `fixtureTurnLimits`, durable Workflow specimen |
+| Agent delegation design | Design specimen | `work/designs/open/agent-delegation/specimens/` (not run by the package gate) |
+
+No API, Web or Worker source imports Agents directly; the Worker reaches it through Story Play.
+
+## Realization and known gaps
+
+- **Integrated, not operationally accepted.** Story Play runs `runTurn` as Workflow code in source on `main`, covered by Story Play's own suites. This package's tests are provider-free and in-process. Funded execution and operational acceptance are not established here; see Story Play and [STATUS](../../../STATUS.md).
+- **Cumulative token limits are not enforced.** `runTurn` (`src/turn/run-turn.ts`, the `remaining` field of each `StepRequest`) passes `maxCumulativeInputTokens` and `maxCumulativeOutputTokens − finalOutputTokens` unchanged on every step and never subtracts observed usage, so retransmitted input and earlier output are not counted against the admitted allowance. Story Play uses only the per-step output figure and the deadline. This violates the [cumulative bounds](REQUIREMENTS.md#bounds); the accounting owner is undecided.
+- **Third-party custody is partly recorded.** The Mastra bindings return `InvocationResult.custody`; Story Play's wrappers (`writing/tools/file-reads.ts` `settledFileRead`, `file-writes.ts` `recordedFileWrite`) and the per-call workspace (`writing/compose.ts`) pass `intentSha256` and `toolVersion` into `story_play_tool_effect` (`writing/tool-effects/records.ts` `recordEffect`) and `working_receipt`. Against the [custody requirement](REQUIREMENTS.md#required-behavior):
+  - **Pinned version:** persisted as `tool_version` on every effect row.
+  - **Intent identity:** persisted as `input_digest` (and `working_receipt.intent_sha256`) for settled reads, refused writes and applied mutations. It is not recorded by the binding for an `unknown` outcome, and `not_invoked` rows (`activities/create-activities.ts` `recordNotInvoked`) use a different digest, `sha256(toolName + "\n" + JSON(input))`, in the same column.
+  - **Raw input identity:** not persisted as a digest. The raw input itself is in the stored step result (`writing/steps/generate-step.ts`, `storeResult` of the accepted proposals), so the digest is derivable while that body is not erased.
+  - **Effective validated input:** missing. `effective_input_digest` receives the intent digest because no caller supplies `effectiveInputSha256`; the effective input is not stored and cannot be derived from immutable records without re-running the pinned schema.
+- **Outcome classification.** The `denied` status groups `invalid-admission`, `invalid-proposal` and `duplicate-conflict` with `effect-denied`; only `effect-denied` is an authority refusal. A context refusal after tools ran, including refused provider continuation state, maps to `invalid-proposal` unless it is a size refusal, so context incompatibility is not distinguished from a bad proposal. `cleanup-unconfirmed` is unreachable: `quarantine()` is only called together with `unresolvedEffect()`, which `finish` checks first; the settled-lifecycle rule for completion is carried by the unresolved-effect check.
+- **A01 and A02 are not implemented.** The owner ratified both on 2026-12-09; the source still holds the superseded machinery. A01 retires `src/composition/manifest.ts` and the attachment, contribution and reconstruction parts of `assemble.ts` and `bindings.ts` (`resolveBindings`) in favour of the smallest execution definition. A02 retires the previous-turn window in `src/context/message-window.ts` (`normalizeTurn`, `selectWindow` history selection, history caps) and the `completedTurns`, `historyOmitted` admission fields. Before A01 removes anything, consumer verification must be shown to give integrity at least equal to M06. That is not yet established for Story Play: its admission digest (`writing/composition-digest.ts`) binds `toolBindingVersion`, a version label, rather than descriptor identities, and is checked once at bind (`writing/attempts/bind.ts`), not before each tool Activity composes its bindings.
+- **Unused exports.** Nothing outside the package imports `createLocalToolInvoker`, `validateManifest`, `resolveTurnLimits`, `createOutcomeRecorder`, `TURN_CODE_STATE`, `WRAP_UP_INSTRUCTION`, `MANIFEST_CAPS`, `MANIFEST_FORMAT`, `TOOL_NAME_PATTERN`, `buildToolResultMessage` or `AUTHORITY_DENIED_MARKER`; only tests call `LocalToolBinding.invokeText`.
+- **History compatibility.** Serialized turn data and port order are recorded in Story Play's Workflow history; Story Play pins its Worker deployment and records drain obligations in its README.
 
 ## Build and test
 
-`pnpm --filter @offscreen/agents build`, `typecheck` and `test` (`node --test test/unit/*.test.mjs`) are the source gate. Tests import the compiled `dist/`, and a build does not remove old output, so run `pnpm build:clean` after deleting sources. Fixtures live under `test/fixtures/` and are not a public export.
+`pnpm --filter @offscreen/agents build`, `typecheck` and `test` (`node --test test/unit/*.test.mjs`). Tests import compiled `dist/`; run `pnpm build:clean` after deleting sources. Fixtures in `test/fixtures/` are not exported.
 
-## Limits still in force
-
-Provider-free, in-process and scripted-port proof only. The Workflow bundle, native Temporal behavior, a real Models lane and any funded or durable workload are NOT RUN and held by C01/H01/H02 (see the Wave IV E1 contract). All numeric turn limits are fixture limits, not production policy.
+| Test file | Covers |
+| --- | --- |
+| `turn-core.test.mjs` | Turn loop over scripted ports: limits, phases, terminals, sticky stops, cancellation, `notInvoked` |
+| `turn-closure.test.mjs` | The compiled `./turn` closure has no Node built-ins, no runtime `ai`, Zod, YAML, Temporal or Mastra import, and no composition or tool module |
+| `model-context.test.mjs` | Context validation, group completeness, continuation marker, prior-turn window |
+| `composition.test.mjs` | Assembly, narrowing, collisions, manifest validation, `resolveBindings` |
+| `local-tool.test.mjs` | Input refusal, effect-fact sink, classification, cancellation, projection |
+| `workspace-tools.test.mjs` | Mastra bindings: config pinning, unknown keys, write tracking, swallowed reads, custody |
