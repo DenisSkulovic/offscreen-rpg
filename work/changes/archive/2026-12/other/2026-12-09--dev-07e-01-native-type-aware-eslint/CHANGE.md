@@ -1,6 +1,6 @@
 # DEV-07E-01 | Native type-aware ESLint qualification
 
-**State: qualification complete on `change/DEV-07E-01-eslint-type-aware-qualification`.** Read-only measurement; no maintained `eslint.config.mjs`, source, dependency, or CI edits. Baseline `origin/main` at `e7eeb3662713411f58df59ca27ba9621e43f2ea1`. Worktree `/home/dskul/projects/offscreen-rpg-dev-07e-01`.
+**Done at source scope.** Candidate `b497c4eda51d6889b2e0dd9a2b2778702d599b18` independently accepted 2026-12-09. Read-only measurement; no maintained `eslint.config.mjs`, source, dependency, or CI edits. Baseline `origin/main` at `e7eeb3662713411f58df59ca27ba9621e43f2ea1`.
 
 ## Purpose
 
@@ -72,6 +72,17 @@ Full rows: [STANDARD-FINDINGS.json](./STANDARD-FINDINGS.json).
 
 No fatal parsing or TypeScript project-service errors in either mode.
 
+### Reconciliation | sixteen five-rule findings versus eleven net additional errors
+
+These counts measure different things and both stay on the receipt.
+
+| Measure | Value | Meaning |
+| --- | ---: | --- |
+| Five-rule gross inventory | **16** | Violations whose `ruleId` is one of the five selected candidates and whose location is not already present in the standard finding set ([SELECTED-ADDITIONAL-FINDINGS.json](./SELECTED-ADDITIONAL-FINDINGS.json); runner `selectedAdded` in [run-qualification.mjs](./run-qualification.mjs)). |
+| Typed minus standard error totals | **11** | `23 − 12`: full scoped error counts under [eslint.qualify-selected.config.mjs](./eslint.qualify-selected.config.mjs) versus maintained [eslint.config.mjs](../../../../../eslint.config.mjs). |
+
+**Balance:** standard mode reports **5** `@typescript-eslint/consistent-type-imports` errors on Nest `AuthOperations` imports in `apps/api/src/bootstrap/database-lifecycle.ts`, `apps/api/src/health/health.controller.ts` (twice), `apps/api/src/modules/admin/admin.controller.ts`, and `apps/api/src/modules/auth/auth.guard.ts`. Those rows appear in [STANDARD-FINDINGS.json](./STANDARD-FINDINGS.json) and are absent from the typed-selected run (**16 − 5 = 11**). Under `projectService`, TypeScript treats those symbols as runtime constructor-injection values, so the type-imports rule does not fire and no Nest DI import shape change is required. In the preset audit, the existing `eslint-disable-next-line @typescript-eslint/consistent-type-imports` comments on dev and story-play SSE controllers surface as unused-disable `(parser)` warnings instead—consistent with the rule no longer reporting on those modules with type information.
+
 ## Part 3 | Preset opportunity audit
 
 | Mode | Errors | Warnings | Fatals | Wall | Peak RSS |
@@ -118,6 +129,14 @@ Detail: [TEST-PROJECT-SERVICE-COVERAGE.md](./TEST-PROJECT-SERVICE-COVERAGE.md) a
 
 Permanent ESLint config activation, source fixes, suppressions, casts, new dependencies, CI gate changes, and full-repository lint.
 
+## Proof
+
+| Check | Result |
+| --- | --- |
+| Part 1 mechanism fixtures | PASS ([MECHANISM-PROOF.json](./MECHANISM-PROOF.json)) |
+| Scoped standard / typed / preset runs | PASS (zero fatals; receipt [QUALIFICATION-RECEIPT.json](./QUALIFICATION-RECEIPT.json)) |
+| Maintained source tree | untouched |
+
 ## Next step (owner / ChatGPT)
 
-Select permanent enforcement: five-rule slice only versus a wider typed preset subset, scoped rollout order, and whether Models integration harness files need tsconfig inclusion before test linting.
+Select permanent enforcement: five-rule slice only versus a wider typed preset subset, scoped rollout order, and whether Models integration harness files need tsconfig inclusion before test linting. Initial rule corrections proceed in bounded Changes (for example DEV-07E-02A async-safety).
