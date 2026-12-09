@@ -80,7 +80,7 @@
 
 **DEV-07E-04:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-04-green-scoped-production-lint/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT WITH MINOR CORRECTIONS `fcc150fd9` (L01 acquire witness); joined `main` at `fa4a4d489822a8872d72db43c7bd338c6fc84797`; `pnpm lint:typed` exit **0** on **245** production files; Models **17**, Story Play focused **70**, API focused **26** pass; `pnpm lint:web` PASS.
 
-**DEV-07E-05:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-05-ci-typed-lint/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `9160adcb8`; CI exercise `31d06587c3` ([run 48329899856](https://github.com/DenisSkulovic/offscreen-rpg/actions/runs/48329899856)) — prerequisite typed build and `pnpm lint:typed` **success**; joined `main` at publication; overall Code checks workflow still fails on unrelated steps; merge protection unchanged.
+**DEV-07E-05:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-05-ci-typed-lint/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `9160adcb8`; CI exercise `31d06587c3` ([run 48329899856](https://github.com/DenisSkulovic/offscreen-rpg/actions/runs/48329899856)) — prerequisite typed build and `pnpm lint:typed` **success**; joined `main` at ; overall Code checks workflow still fails on unrelated steps; merge protection unchanged.
 
 **DEV-07E-03:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/CHANGE.md), source join 2026-12-09; ChatGPT ACCEPT `dc97429a5`; permanent `offscreen/backend-type-aware` block + `pnpm lint:typed` on five backend production `src/` scopes; join-tree five-rule findings **0**; `pnpm lint:typed` exit **1** on standard debt only; `pnpm lint:web` PASS.
 
