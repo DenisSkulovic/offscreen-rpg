@@ -97,6 +97,13 @@ with frozen collection references, and idempotency receipts.
 - **Participation read outside Stories.** Story Play's home read
   (`reads/home.ts`) joins `story_member` and filters `can_read` itself instead of
   calling a Stories check.
+- **Managed collection namespace lead.** The managed collection's creation key
+  is derived publicly from the actor and the client key, and it shares the
+  actor's ordinary collection creation namespace `(creator, operationId)`. An
+  actor who computes it can create an ordinary collection under that id first;
+  story creation with that key is then refused as `operation-conflict`, because
+  the stored creation digest differs. This is a lead for an identity and
+  namespace investigation, not a selected objective.
 - **List performance lead.** `story_member_user_id_story_id_idx` does not match
   the list order `(created_at, story_id)` within a user, so each page sorts all
   of the actor's memberships. This is a lead for when a workload exists, not a

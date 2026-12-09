@@ -1,8 +1,8 @@
 # STORIES-02 | Stories package simplification
 
-**State:** Verifying. The candidate is published for independent built-result review; not joined.
+**State:** Done at source scope (2026-12-09). Candidate `9c5fe249c`; independent built-result review ACCEPT, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` ([archive ledger](../../README.md)).
 **Kind:** implementation (behavior-preserving simplification), compact direct route.
-**Approval and owner:** ChatGPT planner direction of 2026-12-09 ("STORIES-02 — Stories package simplification", baseline `3a7b49f53`). Requirements: [Stories requirements](../../../../packages/domain/stories/REQUIREMENTS.md), unchanged.
+**Approval and owner:** ChatGPT planner direction of 2026-12-09 ("STORIES-02 — Stories package simplification", baseline `3a7b49f53`). Requirements: [Stories requirements](../../../../../../packages/domain/stories/REQUIREMENTS.md), unchanged.
 **Integration:** `main`, standalone squash, from `c359f5b92`. Branch `change/stories-02-package-simplification`, worktree `../offscreen-rpg-stories-02`. The STORIES-01 worktree was retired first: it was clean and its landed tree matched `main`.
 
 ## Planned impact (planned-impact.v1)
@@ -61,6 +61,10 @@
 - `initialSettings`: complexity 11 in its old place. That included choosing the prepared origin, which now happens at the call site, so it is moved, not removed.
 - Story Play `quotes.ts`: 491 lines, inherited and outside this Change.
 
-## Handoff
+## Carried
 
-Independent built-result review of the published SHA. No join before it.
+- **M01** (review): `createStoryInTransaction` and `appendRevision` stay long; accepted structural debt. No cosmetic extraction or separate refactoring Change.
+- **M02** (review): the publicly derivable managed collection key that shares the actor's collection namespace is recorded as an investigation lead in the [Stories README known gaps](../../../../../../packages/domain/stories/README.md#known-gaps); no redesign.
+- The initial Stories requirements and simplification programme closes with this Change. Erasure and retention, lifecycle, participation reads and list performance stay with their canonical owners: the README known gaps and the player-data-lifecycle gate.
+
+**Final tree:** `main` had not moved from `c359f5b92` when this Change closed. The reviewed candidate plus the review record, the README lead and this closure were checked again before the join (see the archive ledger row).
