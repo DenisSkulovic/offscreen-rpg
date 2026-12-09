@@ -65,9 +65,9 @@ A rule held at `warn` reports without blocking. It needs a named owner and a sta
 
 **Quality controls are protected against unauthorized weakening.** Quality controls are the configurations and commands that decide admission: the structure gate and its thresholds, suppressions, lint and dependency rules and their scopes, compiler strictness and the CI checks. A product Change never changes them and never adds or raises a suppression ([AGENTS.md](../../../AGENTS.md#before-you-change-code-every-role)). Only a commissioned tooling Change changes them, bound to its reviewed revision.
 
-- **Mechanical protection, required:** every control that materially determines admission is refused mechanically when it changes without that authorization (owner decision D3, 2026-12-09). Which files and commands this covers, and how, is left to a later design.
-- **Built today:** the structure gate refuses changes only to its own controls, listed in [code quality](../../../.agents/rules/code-quality.md#structure-gate).
-- **Protected by review and commission until D3 is built:** all other controls.
+- **Mechanical protection, required:** every control that materially determines admission is refused mechanically when it changes without that authorization (owner decision D3, 2026-12-09).
+- **Built (MONO-CTL-01):** the structure gate refuses unauthorized changes to the lint, dependency-rule, formatting, Turbo, toolchain and CI configuration, the shared compiler configuration, the root check scripts and the quality tools' declaration and resolution, and refuses any workspace compiler configuration below the shared strictness. The list is in [code quality](../../../.agents/rules/code-quality.md#structure-gate).
+- **Review-owned limits:** a package's own test and task scripts, compiler input coverage, package-level task overrides and the transitive dependency closure.
 
 This protects the tools from silent change; it is not a supply-chain guarantee.
 
@@ -111,7 +111,7 @@ No quantitative limit or objective is set for check latency, CI duration or loca
 
 ## Current realization and gaps
 
-Inspected at `main` `19de59dea`, 2026-12-09; typed-lint and dependency-rule coverage as changed by MONO-COV-01. Configuration files and scripts hold the details; this table records what is enforced and where.
+Inspected at `main` `19de59dea`, 2026-12-09; typed-lint and dependency-rule coverage as changed by MONO-COV-01, control protection by MONO-CTL-01. Configuration files and scripts hold the details; this table records what is enforced and where.
 
 | Concern | Mechanism | Enforcement today (a failing CI step fails its job; main has no branch protection) |
 | --- | --- | --- |
@@ -123,7 +123,7 @@ Inspected at `main` `19de59dea`, 2026-12-09; typed-lint and dependency-rule cove
 | Web lint | `lint:web`: `apps/web`, `packages/web/**`, `src/schemas` roots | Blocking step in CI |
 | Typed lint | `lint:typed` with the `offscreen/backend-type-aware` block, both on `packages/{ai,commerce,domain,foundation,platform}/*/src` and `apps/{api,worker}/src` (19 workspaces, 407 files at MONO-COV-01). The CI prerequisite build selects the same directories, and Turborepo adds their `^build` dependencies | Blocking step in CI |
 | Dependency rules | `.dependency-cruiser.cjs` via `lint:deps` after `build` on roots `apps/*`, `packages/*/*` and `tools/*/{src,test,scripts,runner,suites}`, plus a JSON error-count step on the same roots (the exit code wraps at 256) | Blocking steps in CI. `warn` only: non-workspace `no-unresolvable`, `no-cross-package-relative`, `no-cycle`, `schemas-pure`, each with a named owner |
-| Structure | `eslint.quality.config.mjs`, seven rules, `noInlineConfig`; baseline `eslint-suppressions.json` (195 files, 605 suppressed violations) | `check:structure` at the locked join (enforcing), pre-push and CI (detection) |
+| Structure | `eslint.quality.config.mjs`, seven rules, `noInlineConfig`; baseline `eslint-suppressions.json` (195 files, 605 suppressed violations); control protection and effective compiler strictness | `check:structure` at the locked join (enforcing), pre-push and CI (detection) |
 | Unused code | Knip `--production --include-entry-exports` | Blocking for `foundation/config`, `web/admin`, `web/authn` only; reported for touched files elsewhere; `pnpm knip` is manual |
 | Credentials | CI jobs: `contents: read`, `persist-credentials: false`; no secrets in code checks; DB integration uses a throwaway service container | Every CI job |
 | Cycles, undeclared imports | dependency-cruiser `no-unresolvable` (workspace) and `no-undeclared` (`error`); Turborepo refuses a cyclic workspace graph | As above |
@@ -134,7 +134,7 @@ Known gaps against the requirements, at the same revision:
 2. **Knip enforcement is hand-written (D1 partly built).** Typed lint, its CI prerequisite build and the dependency-rule roots select workspaces by family glob, so a new backend or tools workspace is covered without a tooling Change (MONO-COV-01). Knip still blocks only the workspaces named in `KNIP_ENFORCED` in `check-structure.mjs`: a new clean workspace is not enforced until a tooling Change adds it, and the workspaces with findings are not declared clean. Web packages stay with `lint:web` and tools workspaces stay outside typed lint by DEV-07 scope, not by omission.
 3. **A workspace devDependency imported by production source is not detected.** This is the review-owned limit in law 2 of [architecture boundaries](../../../.agents/rules/architecture-boundaries.md#the-prime-laws).
 4. **No maintained negative fixtures for dependency and web-lint rules.** The tooling cut `7516bab4a` deleted them. Under D2 this is accepted. Each future rule change records its own positive and negative proof.
-5. **Mechanical control protection is narrower than required (D3 not built).** The gate does not refuse changes to `eslint.config.mjs`, `.dependency-cruiser.cjs`, the `lint:deps` script, `code.yml`, `turbo.json` or the shared TypeScript configuration. Until a later design implements D3, review and commission protect them.
+5. **Mechanical control protection has review-owned limits (D3 built by MONO-CTL-01).** The gate does not judge a package's own test and task scripts, which files a compiler configuration includes, package-level task overrides or the transitive dependency closure. Review and commission protect them, and the protection is not a claim of complete adversarial bypass prevention.
 6. **MONO-D01 qualification is outstanding and CI is red on baseline failures.** [Design §10](../../../work/designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#10-qualification-still-outstanding-not-pass) still requires the following, which this page does not waive:
    - frozen pruned API and Web installs;
    - image builds and content checks;
