@@ -25,50 +25,55 @@ Let a small team and its coding agents change any part of the workspace concurre
 
 **Human-ownable engineering.** The engineering system itself (configuration, scripts, task graph, CI) passes the same [tired-engineer test](../../../.agents/rules/code-quality.md#the-tired-engineer-test-owner-direction-2026-12-08) as product code. It uses conventional tools in their conventional shape, so an engineer can find a check, run it and understand a failure without project-specific knowledge.
 
-**Native tools before custom machinery.** Each job has one maintained tool:
-
-- pnpm workspaces own dependencies;
-- Turborepo owns task ordering, caching and affected selection;
-- TypeScript owns type checking;
-- ESLint owns per-file rules;
-- dependency-cruiser owns the import-graph rules;
-- Knip owns unused code;
-- Prettier owns formatting.
-
-A repository script exists only when no maintained dependency or native feature can do the job, and its reason is stated. No second task orchestrator, graph checker or enforcement framework duplicates one of these tools. The owner chose a tool that does somewhat less over custom code ([repository tooling](../../../scripts/repo-tools/README.md)).
+**No unnecessary machinery.** A repository script exists only when no native feature or maintained dependency can do the job, and its reason is stated. No second task orchestrator, dependency-graph checker, coverage registry or enforcement framework duplicates a selected tool. A maintained tool that does somewhat less is preferred over custom code ([repository tooling](../../../scripts/repo-tools/README.md)). **Policy:** the selected tools (pnpm workspaces, Turborepo, TypeScript, ESLint, dependency-cruiser, Knip, Prettier) are recorded in the [engineering tour](../../../ENGINEERING.md#selected-monorepo-engineering-direction).
 
 **Declared, reproducible dependencies.** Each workspace declares every package it imports, in the package that imports it. Third-party versions are exact. Shared identical pins may use the pnpm catalog. One lockfile resolves the whole workspace, and installs in CI and release use it frozen. A release's pruned install, including the API's production-only install, resolves the same dependencies as the full workspace ([dependency rule](../../../.agents/rules/code-quality.md#dependencies)). The Node and pnpm versions are pinned, and installs refuse an unsupported Node version.
 
-**Correct tasks and outputs.**
+**Tasks run correctly under their documented prerequisites.**
 
-- A task runs after the tasks whose outputs it consumes.
-- A fresh run of any task, without the scheduler, produces exactly the outputs and the test set of the current source.
-- A cached result restored for any real consumer is indistinguishable from a fresh run. A task whose cache correctness is unproven is not cached.
-- Two tasks never write the same output concurrently. A test task does not rewrite a build output.
-- Generated output is current when it is consumed.
-- Tasks with live or write effects are never cached: development servers, database integration, migrations and operations.
+- The root commands (`build`, `typecheck`, `test`) run every task after the tasks whose outputs it consumes.
+- A direct package command is supported when its prerequisites are documented, for example a prior build of the package or its dependencies ([verification](../../../.agents/rules/verification.md#commands-and-environment)). A command never reports a result from output that is stale for the revision it claims.
+- Incremental development (incremental compilation, watch mode, the local cache) stays available.
+- Qualification uses outputs built from the stated revision; `build:clean` and a fresh CI checkout give that clean state.
 
 **Strict typing and semantic checks.** Every TypeScript workspace compiles under the shared strict baseline. The flags that [code quality](../../../.agents/rules/code-quality.md#typescript-conventions) names as a correctness boundary are never weakened. Backend production source is also checked by type-aware rules for promise handling, exhaustiveness, thrown values and unsafe assertions. Browser and React source is checked by the React, hooks, Next and TanStack Query rules.
 
-**Objective conventions.** Rules that a tool can decide (formatting, import style, braces, unused code, the structural limits) are enforced by the tool, not left to review. Rules that need judgment stay in [code quality](../../../.agents/rules/code-quality.md) and review.
+**Conventions by tier.** [Code quality](../../../.agents/rules/code-quality.md#convention-tiers) owns the tiers. A binding (B) convention that a tool can decide reliably is enforced by that tool where the cost is proportionate; the rest of it is held by review. Selected defaults (D) and advisory patterns (A) may be checked by a tool but are not required to be blocking rules, and a tool being able to express a rule does not make the rule binding. Formatting is enforced mechanically.
 
-**Architecture boundaries are enforced mechanically where a tool can decide them.** The checks cover:
+**Architecture laws are enforced within their accepted scope.** [Architecture boundaries](../../../.agents/rules/architecture-boundaries.md) owns the laws and what enforces each. This subsystem must keep these checks blocking:
 
 - package `exports` and restricted subpaths;
-- nothing importing an app, and runtime never importing tools;
+- nothing importing an app, and runtime never importing tools. The one accepted exception is that `tools/api-integration` may import the `@offscreen/api` `./app` and `./config` exports;
 - browser and server isolation, and safe `./schemas` entrypoints;
 - web peer isolation;
 - the database package as a leaf;
 - framework-free domain packages;
-- deterministic workflow import graphs;
+- workflow import graphs free of nondeterministic imports;
 - no workspace dependency cycle;
 - no import of an undeclared workspace or third-party package.
 
-[Architecture boundaries](../../../.agents/rules/architecture-boundaries.md) owns what those laws are. Anything a tool cannot see is review's job, and the gap is written down.
+Two limits are owned by review, not tools:
+
+- A production import of a workspace package declared only as a devDependency is not detected mechanically.
+- Graph and lint rules see direct imports. They do not prove transitive browser or workflow isolation; the Next production build, the Temporal workflow bundler and replay do, under their owners.
+
+A rule held at `warn` reports without blocking. It needs a named owner and a stated condition for moving it to `error` (recorded in `.dependency-cruiser.cjs`).
 
 **No new structural debt; inherited debt only shrinks.** New production source may not add a structural violation, and a file may not gain violations of a rule. Inherited violations are recorded per file and rule, may only be removed, and cannot be hidden by inline disables. A package with no unused production exports stays that way. Unused-code findings elsewhere are leads, never automatic permission to delete ([code quality](../../../.agents/rules/code-quality.md#structure-gate)).
 
 **Quality admission.** Before a candidate joins its target, its quality is judged by the target's own controls. That judgment cannot be changed by the candidate ([Git lifecycle](../../../.agents/rules/git-lifecycle.md#structure-gate-at-the-join)). CI reports the code checks for every code change and the structure gate for every push and pull request. One failing check does not hide the results of independent checks in the same run.
+
+**Quality controls are protected against unauthorized weakening.** Quality controls are the configurations and commands that decide admission: the structure gate and its thresholds, suppressions, lint and dependency rules and their scopes, compiler strictness and the CI checks. A product Change never changes them and never adds or raises a suppression ([AGENTS.md](../../../AGENTS.md#before-you-change-code-every-role)). Only a commissioned tooling Change changes them, bound to its reviewed revision.
+
+- **Mechanical protection, required:** every control that materially determines admission is refused mechanically when it changes without that authorization (owner decision D3, 2026-12-09). Which files and commands this covers, and how, is left to a later design.
+- **Built today:** the structure gate refuses changes only to its own controls, listed in [code quality](../../../.agents/rules/code-quality.md#structure-gate).
+- **Protected by review and commission until D3 is built:** all other controls.
+
+This protects the tools from silent change; it is not a supply-chain guarantee.
+
+**New workspaces are covered automatically.** Every applicable check covers a new workspace through path conventions and native workspace discovery (owner decision D1, 2026-12-09). Checks use globs, not hand-written lists of workspaces. Creating a package that follows the conventions needs no tooling Change and no registry entry. Where a check still lists workspaces by name, that is an implementation gap for a tooling Change to close. A product Change that creates a workspace reports the gap and does not edit the list.
+
+**Enforcement changes carry proportionate proof.** A consequential change to an enforcement mechanism (a rule added, tightened or moved, a gate change, a coverage change) shows a positive case that passes and a negative case that is refused. That proof is recorded with the Change. A durable automated witness is kept only where a material guarantee needs repeated proof. One example is the structure gate's control-authority witness, `check-structure.test.mjs`, which runs whenever the gate or its controls change (owner decision D2, 2026-12-09).
 
 **Truthful, correctly scoped verification.** A check reports PASS only when it ran and succeeded on the stated revision. Affected selection is a local optimization: an empty or incomplete plan is never acceptance evidence. When selection cannot establish the scope, the full commands run ([engineering tour](../../../ENGINEERING.md#local-commands-and-developer-checks)). Mandatory CI checks do not depend on affected selection. A check's report states what it does not cover.
 
@@ -76,27 +81,18 @@ A repository script exists only when no maintained dependency or native feature 
 
 **Discoverable developer commands.** Root `package.json` scripts are the entry point for every check a contributor is expected to run: build, typecheck, test, lint, dependency rules, formatting, documentation checks and the structure gate. Each script has a plain name and one stable meaning. It runs the same way locally and in CI, and states its prerequisite (for example `lint:deps` needs a prior build). Operator and development-stack commands keep their own owners.
 
-**Coverage keeps up with the workspace.** A new workspace is covered by every check that applies to its kind, as part of the Change that creates it. Checks that select workspaces by path convention cover it automatically. Where a check lists workspaces by name, adding the workspace to that list is part of the same Change.
-
-> **Wiki: Needs clarification.** Whether coverage of enumerated checks must be asserted mechanically or only checked in review. See [current gaps](#current-realization-and-gaps).
-
 ## Invariants
 
-- **Controls cannot weaken themselves.** A product Change never changes a quality control and never adds or raises a suppression ([AGENTS.md](../../../AGENTS.md#before-you-change-code-every-role)). Quality controls include the gate, thresholds, lint and dependency rules, typed-lint scope, compiler strictness and CI checks. Only a commissioned tooling Change changes them, bound to its reviewed revision. The structure gate refuses such a change mechanically for its own controls, listed in [code quality](../../../.agents/rules/code-quality.md#structure-gate); the remaining controls are protected by review and commission. This protects the tools from silent change; it is not a supply-chain guarantee.
+- **Every output has one owning task.** Each task declares the outputs it writes. Two tasks never write the same output concurrently, a task never reads an output another task is writing, and a test task does not rewrite a build output.
+- **A cached result is equivalent to a fresh run** for every real consumer. A task whose cache correctness is unproven is not cached. Tasks with external or live effects are never cached: development servers, database integration, migrations and operations.
 - **Ordinary lint never inherits structural debt.** The structure gate's inherited-debt baseline and ordinary lint suppressions are separate. Ordinary lint runs with no suppressions.
 - **Automated checks are provider-free.** No build, test, lint or CI check calls a paid provider, needs a production or personal credential, or changes live infrastructure ([verification](../../../.agents/rules/verification.md#evidence-receipt)). Database integration uses only a disposable PostgreSQL, under separate authorization.
-- **A cached result never differs from a fresh run** for any consumer, and a task never reads an output another task is writing.
 - **An empty affected plan is never evidence** that a change is safe.
-- **One owner per fact.** Each threshold, rule and list of covered workspaces has one configuration owner. Several tools may enforce the same law only when each serves a distinct purpose: ESLint gives direct-import feedback in the editor, and dependency-cruiser checks the resolved graph.
+- **One owner per fact.** Each threshold, rule and covered scope has one configuration owner. Several tools may enforce the same law only when each serves a distinct purpose: ESLint gives direct-import feedback in the editor, and dependency-cruiser checks the resolved graph.
 
 ## Bounds
 
-No quantitative limit or objective is set for check latency, CI duration or local resource use. Checks are expected to be proportionate: heavy repository-wide runs belong at qualification boundaries, not after each edit ([verification](../../../.agents/rules/verification.md#commands-and-environment)). CI cancels superseded pull-request runs.
-
-Selected policy values, owned where linked and changed only through those owners:
-
-- **Policy:** the structure gate limits complexity to 10, nesting depth to 3, a module to 300 lines, a function to 60 substantive lines and parameters to 4 ([code quality](../../../.agents/rules/code-quality.md#structure-gate)).
-- **Policy:** Node `>=24.19.0 <25` (`.node-version` pins the exact version), pnpm `11.19.0`, exact dependency versions.
+No quantitative limit or objective is set for check latency, CI duration or local resource use. Checks must be proportionate: heavy repository-wide runs belong at qualification boundaries, not after each edit ([verification](../../../.agents/rules/verification.md#commands-and-environment)). Structural thresholds are policy owned by [code quality](../../../.agents/rules/code-quality.md#structure-gate) and `eslint.quality.config.mjs`. Toolchain versions are policy owned by `package.json`, `.node-version` and the lockfile.
 
 ## Best effort
 
@@ -107,10 +103,10 @@ Selected policy values, owned where linked and changed only through those owners
 
 ## Not required
 
-- **Remote caching, a second task orchestrator or a custom dependency graph.** These are not used.
-- **Test suites for repository tooling** (owner direction, 2026-12-08), with one exception: a Change to the structure gate or its controls also runs its control-authority witness.
+- **Remote caching, a second task orchestrator or a custom dependency graph.**
+- **General test suites for repository tooling.** Scripts that only support developers are fixed when they break (owner direction 2026-12-08, confirmed by D2). This does not waive the proof that enforcement changes need, or the durable witnesses that material guarantees need (see above).
 - **Absolute bypass prevention.** Main has no branch protection; adding it is an owner decision.
-- **Proving the transitive browser bundle or workflow isolation through lint or graph rules.** That proof belongs to the Next production build, the Temporal workflow bundler and replay, under their owners.
+- **Making every mechanically expressible convention a blocking rule.**
 - **Code-review judgment.** Duplicated state, speculative abstractions and change amplification are judged in [review](../../../.agents/rules/review-policy.md), not by tools.
 
 ## Current realization and gaps
@@ -132,13 +128,21 @@ Inspected at `main` `19de59dea`, 2026-12-09. Configuration files and scripts hol
 | Credentials | CI jobs: `contents: read`, `persist-credentials: false`; no secrets in code checks; DB integration uses a throwaway service container | Every CI job |
 | Cycles, undeclared imports | dependency-cruiser `no-unresolvable` (workspace) and `no-undeclared` (`error`); Turborepo refuses a cyclic workspace graph | As above |
 
-Known gaps against the requirements:
+Known gaps against the requirements, at the same revision:
 
 1. **Ordinary lint is not admitted.** Whole-repository `pnpm lint` fails and no CI step runs it. The DEV-07 lint campaign owns the correction.
-2. **Typed-lint coverage is a hand-written list.** A new backend workspace is not type-lint checked until it is added to both `lint:typed` and the ESLint block. `lint:typed` is a protected control, so the addition needs a tooling Change. `lint:deps` lists its `tools/*` roots by name in the same way. Nothing checks either list since the dependency-rule coverage assertion was deleted with the tooling cut `7516bab4a`.
-3. **A workspace devDependency imported by production source is not detected.** pnpm still resolves it, and dependency-cruiser cannot classify it. Review covers it ([architecture boundaries](../../../.agents/rules/architecture-boundaries.md#the-prime-laws), law 2).
-4. **Dependency and web-lint rules have no maintained negative fixtures.** The fixtures were deleted in `7516bab4a`.
-5. **Mechanical control protection is narrower than the policy.** The gate refuses changes to its own controls only. It does not refuse changes to `eslint.config.mjs`, `.dependency-cruiser.cjs`, the `lint:deps` script, `code.yml`, `turbo.json` or the shared TypeScript configuration; review and commission protect those.
-6. **CI is red on baseline failures and qualification is outstanding.** The [MONO-D01 construction register](../../../work/changes/open/monorepo-engineering/README.md) records the failing steps and the outstanding joint acceptance.
+2. **Coverage is partly hand-written (D1 not built).** `lint:typed` and the `offscreen/backend-type-aware` block list the 19 backend scopes by name, and `lint:deps` lists its `tools/*` roots by name. A new backend workspace is therefore not type-lint checked. `lint:typed` is a gate control, so replacing the list with family globs needs a commissioned tooling Change.
+3. **A workspace devDependency imported by production source is not detected.** This is the review-owned limit in law 2 of [architecture boundaries](../../../.agents/rules/architecture-boundaries.md#the-prime-laws).
+4. **No maintained negative fixtures for dependency and web-lint rules.** The tooling cut `7516bab4a` deleted them. Under D2 this is accepted. Each future rule change records its own positive and negative proof.
+5. **Mechanical control protection is narrower than required (D3 not built).** The gate does not refuse changes to `eslint.config.mjs`, `.dependency-cruiser.cjs`, the `lint:deps` script, `code.yml`, `turbo.json` or the shared TypeScript configuration. Until a later design implements D3, review and commission protect them.
+6. **MONO-D01 qualification is outstanding and CI is red on baseline failures.** [Design §10](../../../work/designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#10-qualification-still-outstanding-not-pass) still requires the following, which this page does not waive:
+   - frozen pruned API and Web installs;
+   - image builds and content checks;
+   - the non-root runtime;
+   - migration CLI and journal closure;
+   - full CI;
+   - third-party browser closure and Next client chunks;
+   - workflow replay and Activity closure;
+   - current-revision full verification.
 
-> **Wiki: Needs clarification.** Gaps 2, 4 and 5 are owner decisions about how much enforcement to make mechanical. The options and recommendations are in the [requirements Change](../../../work/changes/open/monorepo-engineering/monorepo-engineering-requirements/CHANGE.md#owner-decisions).
+   §10 still names the retired `pnpm lint:deps:test`; the [construction register](../../../work/changes/open/monorepo-engineering/README.md) records that for the MONO custodian.
