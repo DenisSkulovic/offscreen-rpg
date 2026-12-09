@@ -9,7 +9,7 @@
 | Change | Status | Gate |
 | --- | --- | --- |
 | [2026-12-09 ratification record](2026-12-09--spg-d01-ratification/CHANGE.md) | Done (documentation) | Owner direction 2026-12-09 |
-| SPG-D01 implementation packets | Not created | Plan readiness review, then named commission; Usage `stepResultClearance` consent/coordination outstanding |
+| [SPG-01](spg-01-generation-step-replacement/CHANGE.md) | Proposed, focused readiness confirmation pending | Usage clearance and replay-only guard consent, canonical requirements promotion, READY verdict and named commission |
 
 ## TEMPORAL-OPS-01 supersession
 
