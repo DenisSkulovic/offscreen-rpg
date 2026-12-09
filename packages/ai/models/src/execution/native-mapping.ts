@@ -82,7 +82,7 @@ export function tokensFromUsage(
 export function costFromMetadata(
   metadata: ProviderMetadata | undefined,
 ): LaneCost {
-  const usage = metadata?.['openrouter']?.['usage'];
+  const usage = metadata?.openrouter?.usage;
   if (typeof usage !== 'object' || usage === null || Array.isArray(usage)) {
     return { state: 'absent' };
   }

@@ -41,7 +41,7 @@ import {
 /** Player events carry no id; the empty one stops Nest from numbering them. */
 const frame = (event: PlayerEvent): MessageEvent =>
   event.type === 'heartbeat'
-    ? ({ comment: 'heartbeat' } as unknown as MessageEvent)
+    ? { comment: 'heartbeat' }
     : { type: event.type, id: '', data: event };
 
 /**

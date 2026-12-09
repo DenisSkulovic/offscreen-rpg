@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import type { WriterPurpose } from '../writing/policy.js';
 import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
-import { canonicalIntentJson, sha256Hex, type JsonValue } from './intent.js';
+import { canonicalIntentJson, sha256Hex } from './intent.js';
 import {
   quotePayloadSchema,
   verifyQuote,
@@ -107,8 +107,8 @@ export async function requireLiveQuote(
   } = verified.payload;
   if (
     digest !== expected.selectionDigest ||
-    canonicalIntentJson({ phaseCaps, priceDigest, route } as JsonValue) !==
-      canonicalIntentJson(expected.terms as JsonValue)
+    canonicalIntentJson({ phaseCaps, priceDigest, route }) !==
+      canonicalIntentJson(expected.terms)
   ) {
     return refuse('quote_invalid');
   }

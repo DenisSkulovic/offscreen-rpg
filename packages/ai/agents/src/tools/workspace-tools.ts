@@ -211,11 +211,11 @@ function matchesToolsConfig(workspace: Workspace): boolean {
         | undefined
       >
     | undefined;
-  if (actual === undefined || actual['enabled'] !== false) {
+  if (actual === undefined || actual.enabled !== false) {
     return false;
   }
   // Code-owned tools run inline and unhooked: no lifecycle hooks and no background defaults.
-  if (actual['hooks'] !== undefined || actual['background'] !== undefined) {
+  if (actual.hooks !== undefined || actual.background !== undefined) {
     return false;
   }
   const expected = WORKSPACE_TOOLS_CONFIG as Record<

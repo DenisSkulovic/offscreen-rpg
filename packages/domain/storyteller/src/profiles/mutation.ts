@@ -102,7 +102,7 @@ export async function mutateExisting(
         replayed: false,
       };
     }),
-  ) as Promise<MutationResult>;
+  );
 }
 
 /**

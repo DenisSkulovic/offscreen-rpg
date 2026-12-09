@@ -95,7 +95,7 @@ export function resolveTurnLimits(
       return { ok: false, detail: `limits.${key}` };
     }
   }
-  const reserved = raw['submissionAttempts'];
+  const reserved = raw.submissionAttempts;
   if (
     toolTerminal &&
     (typeof reserved !== 'number' ||

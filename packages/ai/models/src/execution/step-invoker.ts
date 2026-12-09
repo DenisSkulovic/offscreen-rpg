@@ -280,12 +280,12 @@ export function invokeStepOnModel(
  * Fallbacks must be disabled, the provider allowlist non-empty, and zero data retention required.
  */
 function assertStrictRouting(routing: Readonly<Record<string, unknown>>): void {
-  const only = routing['only'];
+  const only = routing.only;
   const strict =
-    routing['allow_fallbacks'] === false &&
-    routing['require_parameters'] === true &&
-    routing['data_collection'] === 'deny' &&
-    routing['zdr'] === true &&
+    routing.allow_fallbacks === false &&
+    routing.require_parameters === true &&
+    routing.data_collection === 'deny' &&
+    routing.zdr === true &&
     Array.isArray(only) &&
     only.length > 0 &&
     only.every((item) => typeof item === 'string' && item.length > 0);

@@ -206,7 +206,7 @@ export function encodeCursor(binding: string, key: CursorKey): string {
     d: key.documentId,
   };
   if (key.score !== undefined) {
-    payload['s'] = key.score;
+    payload.s = key.score;
   }
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
