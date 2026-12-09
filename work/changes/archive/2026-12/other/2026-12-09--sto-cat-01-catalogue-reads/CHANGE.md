@@ -1,9 +1,9 @@
 # STO-CAT-01 | Snapshot catalogue reads, archived discovery and hardened cursors
 
-**State:** Built, awaiting independent built-result review. Not joined.
+**State:** Done at source scope (2026-12-09). Accepted ([review 01](review-pass-01.md)), M01 and L01 applied.
 **Kind:** implementation, compact direct route.
-**Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-LIFE-01 and simplify catalogue reads", part B). The owner approved the catalogue snapshot cutoff on 2026-12-09; it is recorded in the [package requirements](../../../../packages/domain/storyteller/README.md#invariants) ("Catalogue snapshot"). Carries STO-LIFE-01 review M01 (`reads.ts` size) and L01 (history cursor hardening).
-**Integration:** `main`, standalone squash, from `53090524f`. Branch `change/sto-cat-01-catalogue-reads`, worktree `../offscreen-rpg-sto-cat-01`.
+**Approval and owner:** ChatGPT direction of 2026-12-09 ("Close STO-LIFE-01 and simplify catalogue reads", part B). The owner approved the catalogue snapshot cutoff on 2026-12-09; it is recorded in the [package requirements](../../../../../../packages/domain/storyteller/README.md#invariants) ("Catalogue snapshot"). Carries STO-LIFE-01 review M01 (`reads.ts` size) and L01 (history cursor hardening).
+**Integration:** `main`, standalone squash, from `53090524f`, refreshed with `49f07e317` before join. Branch `change/sto-cat-01-catalogue-reads`, worktree `../offscreen-rpg-sto-cat-01`.
 
 ## Outcome
 
@@ -32,8 +32,8 @@ Footprint: `packages/domain/storyteller/src` 3,226 → 3,307 lines (archived mod
 | ESLint, `@offscreen/storyteller`                                                                               | PASS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `pnpm check:structure` (with `--prune`)                                                                        | PASS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
-Lock-holding tests (R01, visibility serialization) now release their lock in `finally`. The 400 ms pending check stays supplementary evidence (STO-LIFE-01 L02).
+Lock-holding tests (R01, visibility serialization) release their lock in `finally`; R01 bounds its catalogue wait at 5 s and drains started reads after release (review M01). Cursor decoding keeps a leading BOM so BOM-prefixed payloads are refused (review L01). The 400 ms pending check stays supplementary evidence (STO-LIFE-01 L02). After M01/L01 and merging `main` `49f07e317`: build and typecheck PASS (22 tasks), unit PASS 34/34, native PASS 39/39, ESLint PASS.
 
 ## Held
 
-Presentation shape; member-target verification at the caller boundary; operator archive/restore; publisher prepared-input integrity and unknown-commit diagnostics; management API/UI; portraits and exceptional data lifecycle.
+No HTTP catalogue-response witness (review M02, recorded in the package Known gaps). Presentation shape; member-target verification at the caller boundary; operator archive/restore; publisher prepared-input integrity and unknown-commit diagnostics; management API/UI; portraits and exceptional data lifecycle.
