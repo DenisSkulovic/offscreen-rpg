@@ -1,6 +1,6 @@
 # CP-SIMP-01 | Simplify and complete the starter release
 
-**State:** Done (2026-12-09); closes the Content Packages renewal. ChatGPT independent built-result [review](REVIEW.md) ACCEPT of candidate `92a85e15c0ceb88b2f5052ff512c73074deba3e8` (baseline `c359f5b92`, inspected main `5cbf03f2a`; no Critical or High findings; local execution not independently reproduced). Closure corrections 1 and 2 applied; 3 kept as stated below. Squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done (2026-12-09); closes the Content Packages renewal. ChatGPT independent built-result [review](REVIEW.md) ACCEPT of candidate `92a85e15c0ceb88b2f5052ff512c73074deba3e8` (baseline `c359f5b92`, inspected main `5cbf03f2a`; no Critical or High findings; local execution not independently reproduced). Closure corrections 1 and 2 applied; 3 kept as stated below. Squash-joined to `main` at `f9758239e` ([archive ledger](../../README.md)).
 **Kind:** implementation, compact direct route: one agent builds and tests; one independent review of the result before the join.
 **Authority:** the [Content Packages requirement set](../../../../../../packages/domain/content-packages/README.md#requirements). The ChatGPT planner released construction against proposal `b2761c3b6` (inspected main `3a7b49f53`) with the binding resolutions below. It follows CP-RET-01, landed at `d3175891b`. No new Design.
 **Integration:** `main`. Branch `change/cp-simp-01-starter-release-simplification`, refreshed from `main` `c359f5b92` by merge.
