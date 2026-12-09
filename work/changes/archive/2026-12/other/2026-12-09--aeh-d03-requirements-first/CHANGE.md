@@ -1,6 +1,6 @@
 # AEH-D03 | Requirements-first engineering
 
-**State: DONE at join — focused independent review SUPPORTED (0 blocking, M01–M04 applied); owner authorized the locked squash join 2026-12-09.** Compact documentation Change. It evolves the instruction set that AEH-D02 activated; it does not reopen the structure gate, add controls, or change product code.
+**State: DONE — joined to `main` as `568d6dbe8805e91c150cca73e167bfcc06c5af68`; focused independent review SUPPORTED (0 blocking, M01–M04 applied); owner authorized the locked squash join 2026-12-09.** Compact documentation Change. It evolves the instruction set that AEH-D02 activated; it does not reopen the structure gate, add controls, or change product code.
 
 ## Authority
 
@@ -115,4 +115,4 @@ The subsystem dispositions in the coverage table guide their existing owners; no
 
 ## Reconciliation ledger
 
-To complete at join: archive this Change, record the landed SHA in the [design catalog](../../../designs/README.md) only if a Design row is affected (none is), and update the `.agents/HARNESS.md` client disposition if the review changes loading behavior.
+Joined `568d6dbe8805e91c150cca73e167bfcc06c5af68` (squash of reviewed tip `9de6ce10c` with main `0b2ef8b09`). Archived here; open index entry removed; archive index updated. No Design row affected. `.agents/HARNESS.md` client disposition unchanged: Claude Code qualified, Cursor and Codex NOT RUN.

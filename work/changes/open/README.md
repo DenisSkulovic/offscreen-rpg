@@ -1,7 +1,5 @@
 # Open Changes | current sprint / execution horizon
 
-**AEH-D03:** [compact Change](aeh-d03-requirements-first/CHANGE.md), requirements-first engineering, from `main` `ab00555d5`. Candidate published for focused independent review; not joined or accepted.
-
 **DOM-D01 E3:** [parallel construction draft](story-play-reconstruction/README.md), prepared while focused H01/H02 confirmation runs; no ratification, plan Ready status, commission or selection.
 
 **Development pause (owner direction 2026-12-07):** all construction except this consolidation is paused while the owner and ChatGPT run the Story Play package-architecture review. `QUEUE.md` stays `Current work: none`. No new commissions follow from the frozen baseline alone.
