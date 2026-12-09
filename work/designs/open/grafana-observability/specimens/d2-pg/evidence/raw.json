@@ -1,0 +1,675 @@
+{
+  "variant": "raw",
+  "metricShapes": [
+    {
+      "scope": "@opentelemetry/instrumentation-pg",
+      "version": "0.76.0",
+      "name": "db.client.operation.duration",
+      "unit": "s",
+      "type": 0,
+      "boundaries": [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10]
+    }
+  ],
+  "attributeKeys": [
+    "db.namespace",
+    "db.operation.name",
+    "db.system.name",
+    "error.type",
+    "server.address",
+    "server.port"
+  ],
+  "errorTypes": ["23505", "57014", "57P01"],
+  "canariesInMetrics": ["CANARYCOMMENT", "canarydb_raw"],
+  "portInMetrics": true,
+  "otherMetrics": [
+    "@opentelemetry/instrumentation-pg db.client.connection.count",
+    "@opentelemetry/instrumentation-pg db.client.connection.max",
+    "@opentelemetry/instrumentation-pg db.client.connection.pending_requests",
+    "offscreen.db.pool db.client.connection.count"
+  ],
+  "spanScopes": {
+    "@opentelemetry/instrumentation-pg": 84,
+    "offscreen.api.operations": 1,
+    "offscreen.http": 1
+  },
+  "canariesInSpans": [
+    "CANARYCOMMENT",
+    "canarycolumn",
+    "canarycomment",
+    "canarydb_raw",
+    "canaryplan",
+    "canarysql",
+    "canaryuser"
+  ],
+  "cases": [
+    {
+      "case": "direct client connect",
+      "outcome": "ok",
+      "wallSeconds": 0.0176,
+      "observed": []
+    },
+    {
+      "case": "direct promise query ok",
+      "outcome": "ok",
+      "wallSeconds": 0.0025,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0021
+        }
+      ]
+    },
+    {
+      "case": "direct promise query unique violation",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.002,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "INSERT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0018
+        }
+      ]
+    },
+    {
+      "case": "direct callback query unique violation",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.0014,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "error.type": "23505",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "INSERT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0011
+        }
+      ]
+    },
+    {
+      "case": "pooled query ok",
+      "outcome": "ok",
+      "wallSeconds": 0.0087,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0014
+        }
+      ]
+    },
+    {
+      "case": "pooled query unique violation",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.0023,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "error.type": "23505",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "INSERT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0012
+        }
+      ]
+    },
+    {
+      "case": "prepared statement name",
+      "outcome": "ok",
+      "wallSeconds": 0.0073,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.001
+        }
+      ]
+    },
+    {
+      "case": "leading comment and newline",
+      "outcome": "ok",
+      "wallSeconds": 0.0013,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "/*CANARYCOMMENT*/\nSELECT\n1",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0008
+        }
+      ]
+    },
+    {
+      "case": "drizzle query ok",
+      "outcome": "ok",
+      "wallSeconds": 0.0023,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0009
+        }
+      ]
+    },
+    {
+      "case": "drizzle query unique violation",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.0022,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "error.type": "23505",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "INSERT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0012
+        }
+      ]
+    },
+    {
+      "case": "transaction commit (begin, insert, commit)",
+      "outcome": "ok",
+      "wallSeconds": 0.0121,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "BEGIN",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0006
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "INSERT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0009
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "COMMIT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0037
+        }
+      ]
+    },
+    {
+      "case": "transaction constraint violation (begin, insert, rollback)",
+      "outcome": "error",
+      "errorCode": "23505",
+      "wallSeconds": 0.003,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "BEGIN",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0007
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "INSERT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.001
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "ROLLBACK",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0004
+        }
+      ]
+    },
+    {
+      "case": "transaction thrown by application (begin, rollback)",
+      "outcome": "error",
+      "errorCode": "(no code: application)",
+      "wallSeconds": 0.0024,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "BEGIN",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0007
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "ROLLBACK",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0006
+        }
+      ]
+    },
+    {
+      "case": "deferred constraint fails at commit",
+      "outcome": "error",
+      "errorCode": "23503",
+      "wallSeconds": 0.0039,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "BEGIN",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0006
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "INSERT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.001
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "COMMIT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0013
+        }
+      ]
+    },
+    {
+      "case": "statement timeout, pooled",
+      "outcome": "error",
+      "errorCode": "57014",
+      "wallSeconds": 0.0585,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "error.type": "57014",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SET",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0515
+        }
+      ]
+    },
+    {
+      "case": "statement timeout, in transaction (begin, set, sleep, rollback)",
+      "outcome": "error",
+      "errorCode": "57014",
+      "wallSeconds": 0.0542,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "BEGIN",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0006
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SET",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0006
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.051
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "ROLLBACK",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0007
+        }
+      ]
+    },
+    {
+      "case": "client query_timeout, pooled",
+      "outcome": "error",
+      "errorCode": "(no code: Query read timeout)",
+      "wallSeconds": 0.0517,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.051
+        }
+      ]
+    },
+    {
+      "case": "server terminates the connection, pooled",
+      "outcome": "error",
+      "errorCode": "57P01",
+      "wallSeconds": 0.0075,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "error.type": "57P01",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0009
+        }
+      ]
+    },
+    {
+      "case": "server terminates the connection, direct promise",
+      "outcome": "error",
+      "errorCode": "57P01",
+      "wallSeconds": 0.0075,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0011
+        }
+      ]
+    },
+    {
+      "case": "connection refused, pooled",
+      "outcome": "error",
+      "errorCode": "ECONNREFUSED",
+      "wallSeconds": 0.0011,
+      "observed": []
+    },
+    {
+      "case": "wrong password, pooled",
+      "outcome": "error",
+      "errorCode": "28P01",
+      "wallSeconds": 0.0065,
+      "observed": []
+    },
+    {
+      "case": "pool acquisition timeout",
+      "outcome": "error",
+      "errorCode": "(no code: timeout exceeded when trying to connect)",
+      "wallSeconds": 0.1069,
+      "observed": []
+    },
+    {
+      "case": "wait for a pool connection is outside the duration",
+      "outcome": "ok",
+      "wallSeconds": 0.3104,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0011
+        }
+      ]
+    },
+    {
+      "case": "wait behind another query on one client is inside the duration",
+      "outcome": "ok",
+      "wallSeconds": 0.2036,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 2,
+          "seconds": 0.406
+        }
+      ]
+    },
+    {
+      "case": "two pools at once",
+      "outcome": "ok",
+      "wallSeconds": 0.0081,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 2,
+          "seconds": 0.0015
+        }
+      ]
+    },
+    {
+      "case": "queries inside request and operation spans",
+      "outcome": "ok",
+      "wallSeconds": 0.0149,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 4,
+          "seconds": 0.0025
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "BEGIN",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0003
+        },
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "COMMIT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0005
+        }
+      ]
+    },
+    {
+      "case": "query outside any request, on a connection opened inside one",
+      "outcome": "ok",
+      "wallSeconds": 0.0015,
+      "observed": [
+        {
+          "attributes": {
+            "db.namespace": "canarydb_raw",
+            "server.port": 55439,
+            "server.address": "127.0.0.1",
+            "db.operation.name": "SELECT",
+            "db.system.name": "postgresql"
+          },
+          "count": 1,
+          "seconds": 0.0008
+        }
+      ]
+    }
+  ],
+  "correlation": [
+    {
+      "at": "after first pooled query, new connection",
+      "logged": "4f8d95ce944b2adb87453eb9cc343dbe/1eccbfa9b60d1912",
+      "expected": "4f8d95ce944b2adb87453eb9cc343dbe/1eccbfa9b60d1912",
+      "activeSpan": "4f8d95ce944b2adb87453eb9cc343dbe/1eccbfa9b60d1912"
+    },
+    {
+      "at": "after drizzle query in operation",
+      "logged": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0",
+      "expected": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0",
+      "activeSpan": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0"
+    },
+    {
+      "at": "inside pooled query callback",
+      "logged": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0",
+      "expected": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0",
+      "activeSpan": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0"
+    },
+    {
+      "at": "inside transaction",
+      "logged": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0",
+      "expected": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0",
+      "activeSpan": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0"
+    },
+    {
+      "at": "after pool.connect",
+      "logged": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0",
+      "expected": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0",
+      "activeSpan": "4f8d95ce944b2adb87453eb9cc343dbe/7417ec2f3543b9e0"
+    },
+    {
+      "at": "outside a request",
+      "logged": null,
+      "expected": null,
+      "activeSpan": null
+    }
+  ],
+  "warnings": []
+}
