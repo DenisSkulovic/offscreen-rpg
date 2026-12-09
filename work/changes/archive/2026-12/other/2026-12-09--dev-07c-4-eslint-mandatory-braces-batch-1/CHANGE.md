@@ -1,10 +1,10 @@
 # DEV-07C-4 batch 1 | ESLint mandatory braces (scoped)
 
-**State: candidate ready for ChatGPT review.** Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. Candidate `3960644e83a92b52a4cc9118907f9b7d990ebda5`. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-4-eslint-mandatory-braces`. Base `main` after DEV-07C-3 join (`c4050851c`).
+Compact direct Change on `change/DEV-07C-4-eslint-mandatory-braces`. **Done at source scope.** Candidate `3960644e83a92b52a4cc9118907f9b7d990ebda5` independently accepted by ChatGPT on 2026-12-09. Worktree `/home/dskul/projects/offscreen-rpg-dev-07c-4-eslint-mandatory-braces`. Base `main` after DEV-07C-3 join (`c4050851c`).
 
 ## Outcome
 
-Mechanically apply native ESLint `curly: ['error', 'all']` fixes for scoped TypeScript sources, using a temporary rule-only config outside the tracked repository (parser-only `typescript-eslint` setup). No other lint rule fixes, suppression edits, config or dependency changes.
+Mechanically apply native ESLint `curly: ['error', 'all']` fixes for scoped TypeScript sources, using a temporary rule-only config outside the tracked repository (parser-only `typescript-eslint` setup, `reportUnusedDisableDirectives: false`). No other lint rule fixes, suppression edits, config or dependency changes.
 
 ## Scope
 
@@ -16,7 +16,7 @@ Batch **1** only (≤100 files): `apps/`, `packages/foundation/`, `packages/web/
 | Files with `curly` | **84** |
 | Fatal parse errors | **0** |
 
-Remaining scoped `curly` outside this batch (if any) deferred to batch 2; not started here.
+Remaining scoped `curly` outside this batch deferred to batch 2.
 
 ## Lint delta (scoped JSON)
 
