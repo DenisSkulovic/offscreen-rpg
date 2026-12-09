@@ -30,6 +30,10 @@ Native gates use a disposable PostgreSQL 18 (`DB_TEST_ADMIN_URL`) and a disposab
 - Bounded at 5 batches/s.
 - Audit unavailable means no disclosure, and the scripted step still completes.
 
+**Admission and publication metadata checkpoint (T03a/T03b, NOT RUN):**
+- Actual pinned configuration/profile/skill and reference metadata, historical selection after configuration change, missing and authored coverage, metadata-only projection, no content or raw reasoning, current authority and audit commit/failure.
+- Exact committed publication delta at its managed collection edition, additions/changes/moves/removals, earlier failed retry does not acquire later publication, scoped cursor, bounded pages, corrupt coverage and historical stability. Native runtime-role witnesses, guarded API and isolated Workbench browser through the existing W6-11 profile. No actual request-body, working-revision, diff, expense or preview case is released by these metadata witnesses. All new checks remain NOT RUN until a candidate-bound receipt.
+
 **Revisions:**
 - Concurrent working mutations.
 - Revisions A/B/C with discard, move and remove, read exactly.
