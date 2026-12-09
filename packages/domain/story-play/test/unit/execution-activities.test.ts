@@ -16,7 +16,21 @@ import {
   createActivities,
   type StoryPlayActivityDeps,
 } from '../../src/activities/create-activities.js';
-import type { ActivityReport } from '../../src/activities/types.js';
+import {
+  activityTraceFrom,
+  stepNumberFromId,
+} from '../../src/activities/trace.js';
+import type {
+  ActivityReport,
+  ActivityTrace,
+  GenerateStepActivityInput,
+  StoryPlayActivities,
+} from '../../src/activities/types.js';
+import {
+  createStepFacts,
+  tokenCount,
+  type StepFacts,
+} from '../../src/writing/steps/step-facts.js';
 import { recordNotInvoked } from '../../src/writing/tool-effects/not-invoked.js';
 import { installPreviewPublisher } from '../../src/inspection/live/preview.js';
 import type { PreviewPublisher } from '../../src/writing/preview.js';
@@ -51,6 +65,7 @@ async function runStep(
   tokens?: object,
   preview?: PreviewPublisher,
   invoker?: Partial<GenerateStepContext['invoker']>,
+  facts: StepFacts = createStepFacts(),
 ) {
   const sent: unknown[] = [];
   const order: string[] = [];
@@ -59,6 +74,8 @@ async function runStep(
   const fakes: Record<string, unknown> = {
     purposePolicyForStep: async () => ({
       maxOutputTokensPerStep: 65536,
+      modelId: 'test/model',
+      transport: 'scripted',
     }),
     captureBodies: async (
       _db: unknown,
@@ -156,8 +173,9 @@ async function runStep(
         },
       },
     },
+    facts,
   );
-  return { outcome, order, settled, sent };
+  return { outcome, order, settled, sent, facts };
 }
 
 test('a step captures, reserves, authorizes, sends once and settles in order', async () => {
@@ -268,7 +286,11 @@ test('the quoted output cap is on the checked wire and on the send', async () =>
 
 test('a lower route output ceiling applies on the wire, quote and send', async () => {
   const { outcome, sent } = await runStep({
-    purposePolicyForStep: async () => ({ maxOutputTokensPerStep: 3 }),
+    purposePolicyForStep: async () => ({
+      maxOutputTokensPerStep: 3,
+      modelId: 'test/model',
+      transport: 'scripted',
+    }),
   });
   await outcome;
   assert.deepEqual(
@@ -279,7 +301,11 @@ test('a lower route output ceiling applies on the wire, quote and send', async (
 
 test('the remaining turn output budget still wins when it is lower', async () => {
   const { outcome, sent } = await runStep({
-    purposePolicyForStep: async () => ({ maxOutputTokensPerStep: 100 }),
+    purposePolicyForStep: async () => ({
+      maxOutputTokensPerStep: 100,
+      modelId: 'test/model',
+      transport: 'scripted',
+    }),
   });
   await outcome;
   assert.deepEqual(
@@ -1049,4 +1075,397 @@ test('a result that cannot be read, or a failing reporter, changes nothing', asy
     (await completing('reconcile', { failed: 1 }, broken)).returned,
     undefined,
   );
+});
+
+const TIMES = { startedAtMs: 1_000, endedAtMs: 1_100 };
+
+/** Absent fields are left `undefined`, which the span writer omits. */
+const present = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value)) as unknown;
+
+test('step numbers come from step ids, not effect keys', () => {
+  assert.equal(stepNumberFromId('turn:s3'), 3);
+  assert.equal(stepNumberFromId('a:e0'), undefined);
+});
+
+test('each Activity maps to the metadata span contract', () => {
+  const cases: {
+    readonly activity: keyof StoryPlayActivities;
+    readonly input: object;
+    readonly result: object;
+    readonly expected: ActivityTrace;
+  }[] = [
+    {
+      activity: 'abandon',
+      input: { attemptId: 'a1', failureCode: 'x' },
+      result: undefined as never,
+      expected: {
+        span: 'story.abandon',
+        ...TIMES,
+        outcome: 'completed',
+        failed: false,
+        attemptId: 'a1',
+      },
+    },
+    {
+      activity: 'admitOpening',
+      input: { initializationAdmissionId: 'adm' },
+      result: {
+        status: 'exists',
+        storyId: 's',
+        admissionId: 'adm2',
+        attemptId: 'opening-attempt',
+      },
+      expected: {
+        span: 'story.opening',
+        ...TIMES,
+        outcome: 'completed',
+        failed: false,
+        attemptId: 'opening-attempt',
+      },
+    },
+    {
+      activity: 'reconcile',
+      input: undefined as never,
+      result: {
+        started: 0,
+        openingsAdmitted: 0,
+        holdsResolved: 0,
+        attemptsClosed: 0,
+        sealsPublished: 0,
+        executionsDeleted: 0,
+        failed: 2,
+      },
+      expected: {
+        span: 'story.reconcile',
+        ...TIMES,
+        outcome: 'failed',
+        failed: true,
+      },
+    },
+    {
+      activity: 'generateStep',
+      input: {
+        storyId: 's',
+        attemptId: 'a',
+        request: { stepId: 'a:s2' } as GenerateStepActivityInput['request'],
+        try: 1,
+      },
+      result: { kind: 'answer', text: 'secret', responseMessages: [] },
+      expected: {
+        span: 'story.generate',
+        ...TIMES,
+        outcome: 'answer',
+        failed: false,
+        attemptId: 'a',
+        step: 2,
+        try: 1,
+      },
+    },
+  ];
+  for (const { activity, input, result, expected } of cases) {
+    assert.deepEqual(
+      present(
+        activityTraceFrom(
+          activity,
+          input as never,
+          { kind: 'returned', result: result as never },
+          TIMES,
+        ),
+      ),
+      expected,
+    );
+  }
+  assert.equal(
+    activityTraceFrom(
+      'reconcile',
+      undefined as never,
+      {
+        kind: 'returned',
+        result: {
+          started: 0,
+          openingsAdmitted: 0,
+          holdsResolved: 0,
+          attemptsClosed: 0,
+          sealsPublished: 0,
+          executionsDeleted: 0,
+          failed: 0,
+        } as never,
+      },
+      TIMES,
+    ),
+    undefined,
+  );
+  assert.deepEqual(
+    present(
+      activityTraceFrom(
+        'publish',
+        { attemptId: 'a' },
+        { kind: 'thrown', error: new Error('secret publish failure') },
+        TIMES,
+      ),
+    ),
+    {
+      span: 'story.publish',
+      ...TIMES,
+      outcome: 'unknown',
+      failed: true,
+      attemptId: 'a',
+    },
+  );
+});
+
+test('step facts ride on generateStep traces', () => {
+  const facts = createStepFacts();
+  facts.modelName = 'm';
+  facts.dispatch = 'sent';
+  facts.settlement = 'compatible';
+  facts.costUsd = '0.01';
+  const merged = activityTraceFrom(
+    'generateStep',
+    {
+      storyId: 's',
+      attemptId: 'a',
+      request: { stepId: 'a:s1' } as GenerateStepActivityInput['request'],
+      try: 1,
+    },
+    {
+      kind: 'returned',
+      result: { kind: 'answer', text: 'x', responseMessages: [] } as never,
+    },
+    TIMES,
+    facts,
+  );
+  assert.deepEqual(present(merged), {
+    span: 'story.generate',
+    ...TIMES,
+    outcome: 'answer',
+    failed: false,
+    attemptId: 'a',
+    step: 1,
+    try: 1,
+    modelName: 'm',
+    dispatch: 'sent',
+    settlement: 'compatible',
+    costUsd: '0.01',
+  });
+});
+
+async function tracedStep(
+  custody: Partial<Record<keyof StepCustody, unknown>> = {},
+  cost: object = KNOWN,
+  invoker?: Partial<GenerateStepContext['invoker']>,
+) {
+  const { outcome, facts } = await runStep(
+    custody,
+    cost,
+    undefined,
+    undefined,
+    invoker,
+  );
+  await outcome;
+  return present(facts);
+}
+
+test('step facts follow custody branches', async () => {
+  assert.deepEqual(
+    await tracedStep({
+      reserveStep: async () => ({
+        status: 'committed',
+        value: { kind: 'refused', reason: 'x' },
+      }),
+    }),
+    { dispatch: 'unknown', modelName: 'test/model', transport: 'scripted' },
+  );
+  {
+    const { outcome, facts } = await runStep({
+      reserveStep: async () => ({ status: 'commitUnknown' }),
+    });
+    await assert.rejects(outcome, StepUnacknowledged);
+    assert.deepEqual(present(facts), {
+      dispatch: 'unknown',
+      modelName: 'test/model',
+      transport: 'scripted',
+      settlement: 'unacknowledged',
+    });
+  }
+  assert.deepEqual(
+    await tracedStep({
+      authorizeStep: async () => ({ kind: 'refused', reason: 'x' }),
+    }),
+    {
+      dispatch: 'not_sent',
+      modelName: 'test/model',
+      transport: 'scripted',
+    },
+  );
+  {
+    const { outcome, facts } = await runStep({
+      authorizeStep: async () => ({ kind: 'no_permit', reason: 'x' }),
+    });
+    await assert.rejects(outcome, StepUnacknowledged);
+    assert.deepEqual(present(facts), {
+      dispatch: 'unknown',
+      modelName: 'test/model',
+      transport: 'scripted',
+      settlement: 'unresolved',
+    });
+  }
+  {
+    const { outcome, facts } = await runStep({
+      authorizeStep: async () => ({ kind: 'commit_unknown' }),
+    });
+    await assert.rejects(outcome, StepUnacknowledged);
+    assert.deepEqual(present(facts), {
+      dispatch: 'unknown',
+      modelName: 'test/model',
+      transport: 'scripted',
+      settlement: 'unacknowledged',
+    });
+  }
+  {
+    const { outcome, facts } = await runStep({
+      settleStep: async () => ({ status: 'commitUnknown' }),
+    });
+    await assert.rejects(outcome, StepUnacknowledged);
+    assert.deepEqual(present(facts), {
+      dispatch: 'sent',
+      modelName: 'test/model',
+      transport: 'scripted',
+      settlement: 'unacknowledged',
+    });
+  }
+  assert.deepEqual(
+    await tracedStep({
+      settleStep: async () => ({
+        status: 'committed',
+        value: {
+          kind: 'settled',
+          financialDisposition: 'held',
+          status: 'failed',
+          reason: 'settled-held',
+        },
+      }),
+    }),
+    {
+      dispatch: 'sent',
+      modelName: 'test/model',
+      transport: 'scripted',
+      settlement: 'held',
+    },
+  );
+  {
+    const { outcome, facts } = await runStep({}, KNOWN, undefined, undefined, {
+      invokeNative: async (_request, ctx) => {
+        await ctx.onEffectId('a');
+        await ctx.onEffectId('b');
+        return { ...native(KNOWN) } as never;
+      },
+    });
+    assert.deepEqual(await outcome, {
+      kind: 'failed',
+      code: 'provider-identity-conflict',
+    });
+    assert.deepEqual(present(facts), {
+      dispatch: 'unknown',
+      dispatchConflict: true,
+      modelName: 'test/model',
+      transport: 'scripted',
+      // The settlement committed; the conflict is in the dispatch fact.
+      settlement: 'compatible',
+    });
+  }
+  {
+    // The lane still asks to release a try that authorization already released.
+    const { outcome, facts } = await runStep({
+      authorizeStep: async () => ({ kind: 'refused', reason: 'x' }),
+      releaseUnsentStep: async () => ({
+        status: 'committed',
+        value: { kind: 'dispatched' },
+      }),
+    });
+    await assert.rejects(outcome, StepUnacknowledged);
+    assert.deepEqual(present(facts), {
+      dispatch: 'not_sent',
+      modelName: 'test/model',
+      transport: 'scripted',
+    });
+  }
+});
+
+test('a token count is kept only when reported once, canonical and bounded', () => {
+  const known = (value: string) => ({
+    state: 'known',
+    name: 'input_tokens',
+    value,
+  });
+  assert.equal(tokenCount([known('0')], 'input_tokens'), 0);
+  assert.equal(tokenCount([known('2147483647')], 'input_tokens'), 2147483647);
+  for (const value of ['', '01', '1e3', '-1', '1.5', '2147483648']) {
+    assert.equal(tokenCount([known(value)], 'input_tokens'), undefined, value);
+  }
+  assert.equal(tokenCount([known('1'), known('1')], 'input_tokens'), undefined);
+  assert.equal(tokenCount([], 'input_tokens'), undefined);
+});
+
+test('a throwing trace callback does not change Activity results or reports', async () => {
+  const reports: ActivityReport[] = [];
+  const activities = createActivities({
+    db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
+    runtime: () => ({ run: RUN }),
+    reportActivity: (report: ActivityReport) => reports.push(report),
+    traceActivity: () => {
+      throw new Error('trace exploded');
+    },
+    operations: {
+      bindAttempt: async () => ({
+        status: 'committed',
+        value: {
+          kind: 'bound',
+          storyId: 's',
+          deadline: '2030-01-01T00:00:00Z',
+        },
+      }),
+      composeWriterMission: async () => ({
+        mission: 'secret mission',
+        definition: {},
+        direction: '',
+        tracker: new ReadObservationTracker({ resolve: async () => undefined }),
+        bindings: {
+          toolsFor: () => ({}),
+          invoke: async () => ({ outcome: { kind: 'ok', output: null } }),
+        },
+      }),
+    },
+  } as unknown as StoryPlayActivityDeps);
+  const bound = await activities.bind({ attemptId: 'a' });
+  assert.equal(bound.kind, 'bound');
+  assert.equal(reports[1]?.event, 'completed');
+  assert.doesNotMatch(JSON.stringify(reports), /secret/);
+});
+
+test('wrapped Activities emit traces without input, result or error text', async () => {
+  const traces: ActivityTrace[] = [];
+  const activities = createActivities({
+    db: ownedDb({ set_id: null }),
+    runtime: () => ({ run: RUN }),
+    traceActivity: (trace: ActivityTrace) => traces.push(trace),
+    operations: {
+      bindAttempt: async () => ({
+        status: 'committed',
+        value: { kind: 'refused', reason: 'secret-refusal-reason' },
+      }),
+    },
+  } as unknown as StoryPlayActivityDeps);
+  await activities.bind({ attemptId: 'a1' });
+  assert.equal(traces.length, 1);
+  assert.deepEqual(present(traces[0]), {
+    span: 'story.bind',
+    outcome: 'refused',
+    failed: false,
+    attemptId: 'a1',
+    startedAtMs: traces[0]!.startedAtMs,
+    endedAtMs: traces[0]!.endedAtMs,
+  });
+  assert.doesNotMatch(JSON.stringify(traces), /secret-refusal-reason/);
 });

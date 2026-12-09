@@ -21,8 +21,41 @@ export type AgentTracingDiagnostic =
   | 'agent_tracing_span_rejected'
   | 'agent_tracing_shutdown_failed';
 
+export type AgentSpanName =
+  | 'story.bind'
+  | 'story.generate'
+  | 'story.tool'
+  | 'story.seal'
+  | 'story.close'
+  | 'story.publish'
+  | 'story.recover'
+  | 'story.release'
+  | 'story.abandon'
+  | 'story.opening'
+  | 'story.reconcile';
+
+export interface AgentSpanRecord {
+  readonly span: AgentSpanName;
+  readonly startedAtMs: number;
+  readonly endedAtMs: number;
+  readonly outcome: string;
+  readonly failed: boolean;
+  readonly attemptId?: string | undefined;
+  readonly step?: number | undefined;
+  readonly try?: number | undefined;
+  readonly toolName?: string | undefined;
+  readonly holdReason?: string | undefined;
+  readonly transport?: string | undefined;
+  readonly dispatch?: string | undefined;
+  readonly settlement?: string | undefined;
+  readonly inputTokens?: number | undefined;
+  readonly outputTokens?: number | undefined;
+  readonly costUsd?: string | undefined;
+}
+
 export interface AgentTracing {
   readonly tracer: Tracer;
+  record(agentRecord: AgentSpanRecord): void;
   rejectedSpanCount(): number;
   shutdown(): Promise<void>;
 }
@@ -71,6 +104,44 @@ const OUTCOMES = new Set([
 ]);
 
 const COVERAGE_VALUES = new Set(['partial', 'observed']);
+
+const TOOL_NAMES = new Set([
+  'read_file',
+  'write_file',
+  'edit_file',
+  'list_files',
+  'delete',
+  'move_file',
+  'list_changes',
+  'discard_change',
+  'grep',
+  'search_documents',
+  'document_history',
+  'submit_proposal',
+  'skill',
+  'skill_read',
+]);
+
+const TRANSPORT_VALUES = new Set(['scripted', 'live']);
+
+const DISPATCH_VALUES = new Set(['not_sent', 'sent', 'unknown']);
+
+const SETTLEMENT_VALUES = new Set([
+  'compatible',
+  'held',
+  'unresolved',
+  'refused',
+  'unacknowledged',
+]);
+
+const HOLD_REASON_VALUES = new Set([
+  'unsettled_attempt',
+  'open_incident',
+  'finance_not_cleared',
+  'unresolved_tool_effect',
+]);
+
+const COST_USD_PATTERN = /^(0|[1-9]\d{0,8})(\.\d{1,18})?$/;
 
 const RESOURCE_ATTRS = {
   'service.name': 'game-worker',
@@ -244,6 +315,110 @@ function isValidNonnegativeTokenCount(value: unknown): boolean {
   );
 }
 
+function isValidToolName(value: unknown): boolean {
+  return typeof value === 'string' && TOOL_NAMES.has(value);
+}
+
+function isValidTransport(value: unknown): boolean {
+  return typeof value === 'string' && TRANSPORT_VALUES.has(value);
+}
+
+function isValidDispatch(value: unknown): boolean {
+  return typeof value === 'string' && DISPATCH_VALUES.has(value);
+}
+
+function isValidSettlement(value: unknown): boolean {
+  return typeof value === 'string' && SETTLEMENT_VALUES.has(value);
+}
+
+function isValidHoldReason(value: unknown): boolean {
+  return typeof value === 'string' && HOLD_REASON_VALUES.has(value);
+}
+
+function isValidCostUsd(value: unknown): boolean {
+  return typeof value === 'string' && COST_USD_PATTERN.test(value);
+}
+
+function isValidAttributeValue(
+  key: string,
+  value: unknown,
+  spanName: string,
+): boolean {
+  switch (key) {
+    case 'openinference.span.kind':
+      return isValidOpenInferenceKind(spanName, value);
+    case 'offscreen.attempt_id':
+    case 'session.id':
+      return isValidAttemptId(value);
+    case 'offscreen.step_ordinal':
+    case 'offscreen.try':
+      return isValidPositiveBoundedInt(value);
+    case 'offscreen.outcome':
+      return typeof value === 'string' && OUTCOMES.has(value);
+    case 'offscreen.coverage':
+      return typeof value === 'string' && COVERAGE_VALUES.has(value);
+    case 'tool.name':
+      return isValidToolName(value);
+    case 'offscreen.transport':
+      return isValidTransport(value);
+    case 'offscreen.dispatch':
+      return isValidDispatch(value);
+    case 'offscreen.settlement':
+      return isValidSettlement(value);
+    case 'offscreen.hold_reason':
+      return isValidHoldReason(value);
+    case 'offscreen.cost_usd':
+      return isValidCostUsd(value);
+    case 'llm.token_count.prompt':
+    case 'llm.token_count.completion':
+      return isValidNonnegativeTokenCount(value);
+    default:
+      return false;
+  }
+}
+
+function attributesFromRecord(
+  agentRecord: AgentSpanRecord,
+): Record<string, string | number> {
+  const name = agentRecord.span;
+  const openInferenceKind = SPAN_KIND_BY_NAME.get(name);
+  const attributes: Record<string, string | number> = {
+    'offscreen.outcome': agentRecord.outcome,
+  };
+  if (openInferenceKind !== undefined) {
+    attributes['openinference.span.kind'] = openInferenceKind;
+  }
+
+  const setIfValid = (key: string, value: unknown): void => {
+    if (value === undefined) {
+      return;
+    }
+    if (isValidAttributeValue(key, value, name)) {
+      attributes[key] = value as string | number;
+    }
+  };
+
+  setIfValid('offscreen.attempt_id', agentRecord.attemptId);
+  if (
+    agentRecord.attemptId !== undefined &&
+    isValidAttributeValue('session.id', agentRecord.attemptId, name)
+  ) {
+    attributes['session.id'] = agentRecord.attemptId;
+  }
+  setIfValid('offscreen.step_ordinal', agentRecord.step);
+  setIfValid('offscreen.try', agentRecord.try);
+  setIfValid('tool.name', agentRecord.toolName);
+  setIfValid('offscreen.hold_reason', agentRecord.holdReason);
+  setIfValid('offscreen.transport', agentRecord.transport);
+  setIfValid('offscreen.dispatch', agentRecord.dispatch);
+  setIfValid('offscreen.settlement', agentRecord.settlement);
+  setIfValid('llm.token_count.prompt', agentRecord.inputTokens);
+  setIfValid('llm.token_count.completion', agentRecord.outputTokens);
+  setIfValid('offscreen.cost_usd', agentRecord.costUsd);
+
+  return attributes;
+}
+
 function isValidAttributes(name: string, span: ReadableSpan): boolean {
   const attributes = span.attributes;
   const keys = Object.keys(attributes);
@@ -251,42 +426,8 @@ function isValidAttributes(name: string, span: ReadableSpan): boolean {
     return false;
   }
   for (const key of keys) {
-    const value = attributes[key];
-    switch (key) {
-      case 'openinference.span.kind':
-        if (!isValidOpenInferenceKind(name, value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.attempt_id':
-        if (!isValidAttemptId(value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.step_ordinal':
-      case 'offscreen.try':
-        if (!isValidPositiveBoundedInt(value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.outcome':
-        if (typeof value !== 'string' || !OUTCOMES.has(value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.coverage':
-        if (typeof value !== 'string' || !COVERAGE_VALUES.has(value)) {
-          return false;
-        }
-        break;
-      case 'offscreen.input_tokens':
-      case 'offscreen.output_tokens':
-        if (!isValidNonnegativeTokenCount(value)) {
-          return false;
-        }
-        break;
-      default:
-        return false;
+    if (!isValidAttributeValue(key, attributes[key], name)) {
+      return false;
     }
   }
   return true;
@@ -488,9 +629,26 @@ export function startAgentTracing(
   });
   const tracer = provider.getTracer(SCOPE_NAME);
 
+  const recordSpan = (agentRecord: AgentSpanRecord): void => {
+    try {
+      const span = tracer.startSpan(agentRecord.span, {
+        root: true,
+        startTime: agentRecord.startedAtMs,
+      });
+      span.setAttributes(attributesFromRecord(agentRecord));
+      if (agentRecord.failed) {
+        span.setStatus({ code: SpanStatusCode.ERROR });
+      }
+      span.end(agentRecord.endedAtMs);
+    } catch {
+      // recording must not affect callers
+    }
+  };
+
   let stopped: Promise<void> | undefined;
   return {
     tracer,
+    record: recordSpan,
     rejectedSpanCount() {
       return admissionProcessor.rejectedSpanCount();
     },

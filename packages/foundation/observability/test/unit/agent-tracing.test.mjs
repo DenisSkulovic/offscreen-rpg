@@ -36,8 +36,8 @@ function validAttributes(name = 'story.generate') {
     'offscreen.try': 1,
     'offscreen.outcome': 'ok',
     'offscreen.coverage': 'observed',
-    'offscreen.input_tokens': 0,
-    'offscreen.output_tokens': 0,
+    'llm.token_count.prompt': 0,
+    'llm.token_count.completion': 0,
   };
 }
 
@@ -598,6 +598,242 @@ test('startAgentTracing does not replace the global tracer provider', async () =
   assert.ok(tracing);
   assert.equal(trace.getTracerProvider(), before);
   await tracing.shutdown();
+});
+
+test('isAdmittedSpan rejects legacy token attribute keys', () => {
+  for (const legacyKey of [
+    'offscreen.input_tokens',
+    'offscreen.output_tokens',
+  ]) {
+    assert.equal(
+      isAdmittedSpan(
+        makeReadableSpan({
+          attributes: {
+            ...validAttributes(),
+            [legacyKey]: 1,
+          },
+        }),
+      ),
+      false,
+    );
+    assert.equal(
+      isAdmittedSpan(
+        makeReadableSpan({
+          attributes: {
+            ...validAttributes(),
+            'llm.token_count.prompt': 0,
+            'llm.token_count.completion': 0,
+            [legacyKey]: 1,
+          },
+        }),
+      ),
+      false,
+    );
+  }
+});
+
+test('isAdmittedSpan rejects invalid values for newly admitted attribute keys', () => {
+  const sentinel = 'ATTR_VAL_SENTINEL_7f3a';
+  const cases = [
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'session.id': 'not-a-uuid',
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'tool.name': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.transport': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.dispatch': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.settlement': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.hold_reason': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'offscreen.cost_usd': sentinel,
+        },
+      }),
+    () =>
+      makeReadableSpan({
+        attributes: {
+          ...validAttributes(),
+          'llm.token_count.prompt': -1,
+        },
+      }),
+  ];
+  for (const build of cases) {
+    assert.equal(isAdmittedSpan(build()), false, build.toString());
+  }
+});
+
+test('record exports an admitted span with error status and renamed token keys', async () => {
+  const exports = [];
+  const attemptId = '550e8400-e29b-41d4-a716-446655440000';
+  const collector = await listenLoopbackCollector((request, response) => {
+    if (request.method === 'POST' && request.url === '/v1/traces') {
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        exports.push(Buffer.concat(chunks));
+        response.writeHead(200);
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+
+  const tracing = startAgentTracing({
+    deployment: 'development-poc',
+    endpoint: collector.url,
+    apiKey: 'local-test-key',
+  });
+  assert.ok(tracing);
+
+  const endedAtMs = Date.now();
+  const startedAtMs = endedAtMs - 50;
+  tracing.record({
+    span: 'story.tool',
+    startedAtMs,
+    endedAtMs,
+    outcome: 'ok',
+    failed: true,
+    attemptId,
+    step: 2,
+    try: 1,
+    toolName: 'read_file',
+    transport: 'live',
+    dispatch: 'sent',
+    settlement: 'compatible',
+    inputTokens: 12,
+    outputTokens: 3,
+    costUsd: '0.25',
+  });
+
+  await tracing.shutdown();
+  await collector.close();
+
+  assert.equal(exports.length, 1);
+  assert.equal(tracing.rejectedSpanCount(), 0);
+  const body = exports[0].toString('latin1');
+  assert.ok(body.includes('story.tool'));
+  assert.ok(body.includes(attemptId));
+  assert.ok(body.includes('session.id'));
+  assert.ok(body.includes('read_file'));
+  assert.ok(body.includes('llm.token_count.prompt'));
+  assert.ok(body.includes('llm.token_count.completion'));
+  assert.ok(body.includes('0.25'));
+  assert.ok(!body.includes('offscreen.input_tokens'));
+  assert.ok(!body.includes('offscreen.output_tokens'));
+  const exportTail = exports[0].subarray(Math.max(0, exports[0].length - 40));
+  assert.ok(
+    exportTail.includes(Buffer.from([0x18, 0x02])),
+    'expected OTLP proto status code ERROR (2)',
+  );
+  assert.equal(body.includes('STATUS_MSG_SENTINEL'), false);
+});
+
+test('record omits invalid optional fields without leaking sentinels', async () => {
+  const exports = [];
+  const sentinel = 'RECORD_OPT_SENTINEL_7f3a';
+  const collector = await listenLoopbackCollector((request, response) => {
+    if (request.method === 'POST' && request.url === '/v1/traces') {
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        exports.push(Buffer.concat(chunks));
+        response.writeHead(200);
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+
+  const tracing = startAgentTracing({
+    deployment: 'development-poc',
+    endpoint: collector.url,
+    apiKey: 'local-test-key',
+  });
+  assert.ok(tracing);
+
+  const endedAtMs = Date.now();
+  tracing.record({
+    span: 'story.generate',
+    startedAtMs: endedAtMs - 10,
+    endedAtMs,
+    outcome: 'ok',
+    failed: false,
+    toolName: sentinel,
+    holdReason: sentinel,
+    transport: sentinel,
+    dispatch: sentinel,
+    settlement: sentinel,
+    costUsd: sentinel,
+  });
+
+  await tracing.shutdown();
+  await collector.close();
+
+  assert.equal(exports.length, 1);
+  assert.equal(tracing.rejectedSpanCount(), 0);
+  assert.equal(exportBodiesContain(exports, sentinel), false);
+});
+
+test('record does not throw after shutdown', async () => {
+  const collector = await listenLoopbackCollector((_request, response) => {
+    response.writeHead(200);
+    response.end();
+  });
+  const tracing = startAgentTracing({
+    deployment: 'development-poc',
+    endpoint: collector.url,
+    apiKey: 'local-test-key',
+  });
+  await tracing.shutdown();
+  assert.doesNotThrow(() => {
+    tracing.record({
+      span: 'story.bind',
+      startedAtMs: 1,
+      endedAtMs: 2,
+      outcome: 'bound',
+      failed: false,
+    });
+  });
+  await collector.close();
 });
 
 test('repeated shutdown on a hanging collector does not fail the caller', async () => {

@@ -68,8 +68,10 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
 ## Activity diagnostics
 
 `createActivities` takes an optional `reportActivity` callback and tells it when each Activity
-execution starts and ends. The package logs nothing itself; the Worker host writes each report
-as a record.
+execution starts and ends, and an optional `traceActivity` callback with one metadata-only span
+per Activity (plain field names, no story text). The package logs nothing itself; the Worker
+host writes each report as a record and may forward each trace to observability. A throwing
+trace callback is ignored and does not change the Activity result.
 
 | Record | When | Fields |
 | --- | --- | --- |

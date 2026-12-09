@@ -285,6 +285,8 @@ test('the real manifest has the writer tools and none of the retired or unsafe o
   for (const purpose of WRITER_PURPOSES) {
     const { manifest } = await composeWriter(parts(purpose));
     const names = manifest.tools.map((t) => t.name);
+    // Full admitted-span tool list for agent tracing (OBS-03 T01) includes `skill` and
+    // `skill_read` from workspace tool bindings; this manifest assertion is writer tools only.
     assert.deepEqual(names, [
       'read_file',
       'write_file',
