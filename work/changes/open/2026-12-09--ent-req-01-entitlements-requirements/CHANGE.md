@@ -1,6 +1,6 @@
 # ENT-REQ-01 | Entitlements requirement set
 
-**State:** candidate published for independent review on `change/ent-req-01-entitlements-requirements`; not joined.
+**State:** corrected candidate for focused review on `change/ent-req-01-entitlements-requirements`; not joined. Review 01 of `67c6920ad` returned REVISE (H01, H02, M01, M02 and a retirement receipt). It is recorded unchanged in [REVIEW.md](REVIEW.md), and the corrections are listed under [review 01 corrections](#review-01-corrections).
 **Kind:** documentation.
 **Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session as a bounded requirements-first consolidation. Executor: Claude Code (Sonnet). Base: `main` `69e2bc0e2`. The planner observed `9746cfb4b`; the intervening commits are CP-SIMP-01 records, outside every file touched here.
 **Planner admission:** compact direct work; this file alone. Pre-join review: ChatGPT's independent review.
@@ -37,8 +37,8 @@ One compact requirement set, in the standard headings, replaces the superseded c
      - archived build evidence.
 
 2. **Sponsorship behavior.** Story Play passes the constant `effective: { fundingMode: 'sponsored' }` (`usage.ts:156`) and `money.accountRules` from Usage's `discoverMonetaryPolicy` (`packages/commerce/usage/src/composition/admission.ts:70`).
-   - In effect, the check is: exactly one unselected lifetime `sponsored-lifetime` rule exists in the current account policy.
-   - No account grant or eligibility is read.
+   - That call checks only that exactly one unselected lifetime `sponsored-lifetime` rule exists in the current account policy. The rest of the admission checks the actor, participation, payer, the approved route and price, Usage policy and headroom, and operational safeguards. That is the current server-authorized composition (R3 owner direction, `e47f7bba9`).
+   - No account grant or account-grant eligibility is read.
    - The rule key is also defined in `usage/src/account-administration.ts:45` and `usage/src/composition/expense-read.ts:94`, and in local provisioning scripts.
 3. **Persistence.** No current migration defines an entitlement, grant or legacy Storyteller policy table. The allowance lives in Usage's `usage_policy_revision.rules`.
    - The legacy row parsers describe tables removed by the DB-RESET-01 baseline (`49ce74fce`, 2026-12-03).
@@ -78,17 +78,17 @@ One compact requirement set, in the standard headings, replaces the superseded c
 
 Each case below is forbidden by the stated text. These are reconciliation checks, not executable tests.
 
-| Case                                                        | Refused by                                                                                                            |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Missing or stale eligibility authority                      | Required behavior: failing closed and missing authority; Invariants: fail closed                                      |
-| Restriction widening permission                             | Required behavior: restrictions narrow; Invariants: narrowing only                                                    |
-| Wrong beneficiary or resource                               | Required behavior: eligible (exact grant) and failing closed (snapshot of another subject); Invariants: exact binding |
-| Expired or revoked authority admitting a new effect         | Required behavior: eligible (expiry at equality); Invariants: expiry and revocation                                   |
-| Operation-grant authority                                   | Required behavior: operation-bound grants are excluded                                                                |
-| Missing or ambiguous sponsored allowance                    | Required behavior: sponsored-allowance check (`sponsored_rule_missing`, `sponsored_rule_ambiguous`)                   |
-| Funding treated as permission, or the reverse               | Invariants: permission is not funding                                                                                 |
-| Usage reset or liability erased on a grant or policy change | Invariants: historical conservation, expiry and revocation                                                            |
-| Legacy retired without a consumer census or custody         | Invariants: legacy retirement                                                                                         |
+| Case                                                        | Refused by                                                                                                                                                                              |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Missing or stale eligibility authority                      | Required behavior: failing closed and missing authority; Invariants: fail closed                                                                                                        |
+| Restriction widening permission                             | Required behavior: restrictions narrow; Invariants: narrowing only                                                                                                                      |
+| Wrong beneficiary or resource                               | Required behavior: eligible (exact grant) and failing closed (snapshot of another subject); Invariants: exact binding                                                                   |
+| Expired or revoked authority admitting a new effect         | Required behavior: eligible (expiry at equality); Invariants: expiry and revocation (refused before new authorization; a committed authorization yields at most its one bounded effect) |
+| Operation-grant authority                                   | Required behavior: operation-bound grants are excluded                                                                                                                                  |
+| Missing or ambiguous sponsored allowance                    | Required behavior: sponsored-allowance check (`sponsored_rule_missing`, `sponsored_rule_ambiguous`)                                                                                     |
+| Funding treated as permission, or the reverse               | Invariants: permission is not funding                                                                                                                                                   |
+| Usage reset or liability erased on a grant or policy change | Invariants: historical conservation, expiry and revocation                                                                                                                              |
+| Legacy retired without a consumer census or custody         | Invariants: legacy retirement                                                                                                                                                           |
 
 ## Replaced code and footprint
 
@@ -102,7 +102,7 @@ Replaces nothing executable.
 ## Acceptance and handoff
 
 - **Verification:** prettier on the touched files PASS; `pnpm docs:orphans` PASS (90 reachable, 0 orphaned); `pnpm check:structure` PASS against `69e2bc0e2`; `pnpm docs:links` reports 9 warnings, all the pre-existing untracked `docs/Denis_stuff_dont_delete` target, none in a touched file; `@offscreen/entitlements` unit tests 102/102 as a behavior anchor for the restated eligibility and sponsorship semantics (source unchanged).
-- **Open owner decision:** whether sponsored gameplay must also require capability eligibility from persisted grants, and who issues them (CONTRACT Needs clarification).
+- **Unselected:** future production entitlement integration and its grant issuance model. Production use is not authorized; the G-ENT, G-AUTHZ and C01 gates are unchanged.
 - **Simplification lead (observation, not commissioned):** retire the three legacy subpaths and their 298 test lines once the retirement invariant's custody condition is settled. The sponsored predicate could also move to, or be shared with, Usage's existing rule-key owner, since its funding-mode argument is constant at the sole consumer.
 
 ## Reconciliation ledger
@@ -115,4 +115,34 @@ Replaces nothing executable.
 | `verification-programmes.md#authorization-and-eligibility-integration-obligations` | technical           | changed: built status, integration not proven                        | none                                   | reviewed             | gate rows unchanged         | anchor kept               |
 | `work/designs/open/entitlements/README.md`                                         | design record       | changed: standing, consumer statement, link                          | none                                   | reviewed             | ratification unchanged      | —                         |
 | `commercial-and-trust.md`                                                          | product             | unchanged                                                            | none                                   | reviewed             | —                           | —                         |
-| `packages/commerce/README.md` line 34                                              | family index        | unchanged (outside scope); omits the root export                     | none                                   | reported             | —                           | —                         |
+| `packages/commerce/README.md` line 34                                              | family index        | changed (M02): root export listed                                    | source @ `9746cfb4b`                   | source-observed      | —                           | —                         |
+
+## Review 01 corrections
+
+- **H01.** CONTRACT now states the current sponsored gameplay authorization separately from future persisted account-grant eligibility:
+  - authenticated actor as beneficiary;
+  - story participation;
+  - a unique enabled payer;
+  - the approved route and price;
+  - Usage policy, allowance and headroom;
+  - operational and financial safeguards.
+
+  The current path does not evaluate the pure grant component. No text says the path admits on the allowance check alone. Production use is not authorized, and the gates still apply. The spending contract's selected authority section says the same.
+
+- **H02.**
+  - Historical conservation now allows legitimate limit-only revisions and independent rule additions through the rule's owner, with a link to Usage's policy revisions. It forbids identity reuse, in-place reinterpretation and consumption reset.
+  - Expiry and revocation now refuse a new authorization. A committed, still-valid bounded authorization may have its one already-authorized effect under Usage's permit contract. The ordering is linked to the spending contract, not restated. No new authorization, retry or publication follows, and liability stays settleable.
+- **M01.** Durable grant ownership is conditional on selecting actual integration. Nothing is commissioned.
+- **M02.**
+  - `packages/commerce/README.md` lists the root export.
+  - The README census separates "no consumer outside this package, in production or test" from internal references (own unit tests and `sponsorship.ts`).
+- **Retirement receipt.** No recovery, historical-reconciliation, migration or operator tool imports or dynamically loads `policy`, `resolution` or `dispatch-authority`. Searched:
+  - `infra/development/*.mjs`;
+  - `tools/db-migrations`;
+  - `packages/commerce/usage/src/reconcile-held-generation.ts` and its recovery modules;
+  - Story Play's `execution/recovery`;
+  - all tracked `.mjs`/`.cjs`/`.json`/`.sh`/`.yml`, which match only as lint and module-graph scopes and suppression entries.
+
+  Usage's historical mission-bound operations rely on Usage's own columns and digests, not on these modules. Deleting the inactive exports therefore depends on none of the other three decisions: abandoning the compatibility semantics, changing historical records, or a financial cutover. Those three depend on the uninventoried deployed state and the historical liability gate. The README records the four decisions separately.
+
+- **Reconciliation.** Merged main `cb095cf35` (STO-META-01 and CP-SIMP-01 records, no overlap with these files).

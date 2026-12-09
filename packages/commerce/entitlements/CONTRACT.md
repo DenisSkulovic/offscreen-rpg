@@ -9,7 +9,6 @@
 Marker conventions:
 
 - `(not built)` marks a statement that is required but not realized.
-- **Needs clarification** marks a question that is still open; the current behavior stays until its owner settles it.
 - Values labelled **policy** are selected choices, not permanent product requirements.
 
 Money is not stated here: Usage's [requirement set](../usage/REQUIREMENTS.md) owns it. What is built and proven, and what is not, is recorded in the [README](README.md).
@@ -22,8 +21,8 @@ Entitlements answers whether a beneficiary's account is permitted to use a capab
 
 Consumers:
 
-- Story Play's launch admission, through the sponsored-allowance check;
-- the future trusted composer of capability eligibility. No production composer evaluates it yet.
+- Story Play's launch admission, through the sponsored-allowance check, as one part of the current server-authorized sponsored gameplay;
+- the future trusted composer of independently persisted account-grant eligibility, if production entitlement integration is selected. No composer evaluates it today.
 
 ## Required behavior
 
@@ -86,27 +85,39 @@ The evaluation behaves as follows:
 - An operation grant is never converted into an account grant, ignored, or used to satisfy another scope.
 - Supporting operation grants needs a separately selected, real, stable admitted task identity and its complete binding. Nothing selects that today.
 
-**Sponsored-allowance check (current funded path).** Before a sponsored launch admits, the account's current Usage policy must hold exactly one account rule that is the unselected lifetime `sponsored-lifetime` allowance.
+**Current sponsored gameplay authorization (selected composition).** In ordinary sponsored development gameplay, positive capability is authorized by the server under the current composition, not by an account grant. This follows the owner direction recorded with R3 (`e47f7bba9`): ordinary authenticated gameplay under database-backed access, allowance, route and operational controls. Within one finance transaction, Story Play's admission (`packages/domain/story-play/src/writing/usage.ts`) requires all of the following:
+
+- an authenticated actor who is the beneficiary;
+- current story participation with the capability, which is the domain's resource authorization;
+- a uniquely resolved, enabled payer account for that actor;
+- the server-approved route, version, provider, model and price for the purpose;
+- the current applicable Usage platform and account policy revisions, the account's sponsored allowance, and headroom under every rule;
+- Usage's operational restrictions and financial safeguards: lane state, holds, envelope and permit.
+
+This path does not evaluate the account-grant eligibility described above.
+
+The Entitlements part of it is the **sponsored-allowance check**: the account's current Usage policy must hold exactly one account rule that is the unselected lifetime `sponsored-lifetime` allowance.
 
 - No such rule refuses with `sponsored_rule_missing`; more than one refuses with `sponsored_rule_ambiguous`.
 - A funding mode other than `sponsored` refuses with `funding_mode_not_sponsored`.
-- This check establishes that a Usage-held allowance with the expected shape exists. It is not proof of an independently persisted capability entitlement, and no account grant is read on this path.
+- The check confirms only that a Usage-held allowance with the expected shape exists. It is not an independently persisted capability entitlement.
 - The allowance's amount, headroom and consumption belong to Usage.
 
-**Persisted account eligibility** `(not built)`. When a real consumer composes capability eligibility, Entitlements will own the current capability policy, the account grants, the restriction semantics and their durable writes:
+None of this authorizes production use. The production integration gates in [verification programmes](../../../docs/technical/platform/verification-programmes.md#authorization-and-eligibility-integration-obligations) still apply in full.
+
+**Persisted account eligibility** (not selected). This applies only if actual production entitlement integration is selected. In that case Entitlements would own the current capability policy, the account grants, the restriction semantics and their durable writes:
 
 - each grant is bound to a real account, beneficiary and capability, with any narrower purpose or resource;
 - each grant records its enabled state, revocation, expiry, issuing approval and revision;
 - writers serialize on the stable platform and account anchors;
 - resource restrictions stay owned by the resource's owner, and Entitlements interprets them without mirroring them.
 
-Nothing selects grant issuance, persistence or an operator route today.
+No persistence, issuance or operator route is commissioned.
 
-**Needs clarification: does the sponsored gameplay path also need capability eligibility?**
+**Not selected: production entitlement integration and its issuance model.** It is open whether production adds independently persisted account-grant eligibility to the current composition, and how grants would be issued.
 
-- The current sponsored path admits on the allowance check alone.
-- It is undecided whether it must also require positive account eligibility from persisted grants, and who would issue those grants.
-- Until the owner decides, the current path is neither extended with grant persistence nor stripped of the future eligibility model.
+- The current composition is not extended with grant persistence because of this question.
+- The accepted future eligibility model is not removed either.
 
 **Shared nonfinancial admission** `(not built)`.
 
@@ -144,11 +155,13 @@ Host-time availability and optional legacy restrictions in these modules are not
   - An allowance, balance, sponsored rule or captured policy snapshot never establishes capability permission.
   - A capability grant is never unlimited funding.
 - **Expiry and revocation.**
-  - Expired or revoked authority admits no new effect from the decision time on.
-  - Losing permission never erases incurred liability, outstanding exposure or original attribution. Settlement of already incurred expense follows Usage.
+  - Expiry or revocation committed before a new authorization (an admission, a reservation or a dispatch authorization) refuses it.
+  - An authorization committed first that is still valid and bounded may permit its one already-authorized physical effect, under Usage's one-use permit contract and the [spending contract's ordering of revocation against dispatch](../../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary). No new authorization, retry, replacement or publication follows from it.
+  - Losing permission never erases incurred liability, outstanding exposure or original attribution. Original liability remains settleable under Usage.
 - **Historical conservation.**
-  - A change of grant, policy, rule or revision never resets historical usage, frees outstanding exposure or rewrites original attribution. A stable rule's identity survives revision.
-  - A changed or incompatible definition is refused for further admission, never reinterpreted in place.
+  - Legitimate revisions are allowed through the rule's owner. For money, Usage's [policy revisions](../usage/REQUIREMENTS.md#required-behavior) may lower or raise a stable rule's limit and may add independent rules. A lowered limit refuses further admission and never erases consumption.
+  - Forbidden: reusing a rule identity with a different meaning, reinterpreting a changed selector, unit or window in place, or resetting consumption through a new grant, revision or identity.
+  - Changes never rewrite original attribution or free outstanding exposure.
   - Unknown quantities are never zero.
 - **Monetary scope.** Money is scoped to the platform and the account. A story carries resource restrictions and is where expense is attributed. It never has its own monetary allowance.
 - **Legacy retirement.** A legacy contract, export or persisted representation is retired only after all of the following:

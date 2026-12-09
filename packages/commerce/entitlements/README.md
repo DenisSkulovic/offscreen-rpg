@@ -35,9 +35,16 @@ Footprint at `9746cfb4b`:
 The census covers tracked `apps`, `packages`, `tools`, `scripts` and `infra`, including dynamic imports, fixtures and subpaths.
 
 - **Production:** `packages/domain/story-play/src/writing/usage.ts` imports `admitSponsoredFunding` in launch admission.
-  - It passes a fixed `fundingMode: 'sponsored'` and the account rules from Usage's `discoverMonetaryPolicy`. In practice it checks only the shape of the allowance rule.
+  - It passes a fixed `fundingMode: 'sponsored'` and the account rules from Usage's `discoverMonetaryPolicy`, so this call checks only the shape of the allowance rule.
+  - The admission's other checks (actor, participation, payer, route and price, Usage policy and headroom) belong to Story Play and Usage ([current composition](CONTRACT.md#required-behavior)).
   - Story Play's `package.json` is the only manifest that declares the workspace.
-- **No consumer:** `resolveEligibility`, `SPONSORED_RULE_KEY` and every export of the three legacy subpaths.
+- **No consumer outside this package, in production or test code:** `resolveEligibility`, `SPONSORED_RULE_KEY`, and every export of the three legacy subpaths.
+- **Internal references only:**
+  - `resolveEligibility` is used by `test/unit/eligibility.test.ts`;
+  - `SPONSORED_RULE_KEY` by `src/sponsorship.ts` and `src/index.ts`;
+  - the legacy `policy` and `resolution` exports by their own unit tests;
+  - the `EffectiveUsagePolicy` type by `src/sponsorship.ts`.
+- **Tools:** no recovery, historical-reconciliation, migration or operator tool imports or dynamically loads a legacy module. This covers `infra/development/*.mjs`, `tools/db-migrations`, Usage's reconcile and recovery modules, and Story Play's recovery.
 - **Non-import references:**
   - the lint scope in `eslint.config.mjs`;
   - the module graph's `sql-free` rule;
@@ -55,14 +62,17 @@ The census covers tracked `apps`, `packages`, `tools`, `scripts` and `infra`, in
 ## Known gaps
 
 - **Eligibility not integrated.** The evaluator is proven by offline component tests only. No composer supplies real authority, no account-grant persistence exists, and no native or funded proof has run ([G-ENT-01/02](../../../docs/technical/platform/verification-programmes.md#authorization-and-eligibility-integration-obligations)).
-- **Sponsored path versus eligibility.** It is undecided whether sponsored gameplay must also require capability eligibility; see [Needs clarification](CONTRACT.md#required-behavior).
+- **Production entitlement integration not selected.** Current sponsored gameplay is authorized by the server under the selected composition and does not evaluate account-grant eligibility. Whether production adds persisted account grants, and how they are issued, is unselected ([contract](CONTRACT.md#required-behavior)).
 - **Shared nonfinancial admission** is not built.
-- **Legacy retirement candidates.** The three legacy subpaths have no tracked consumer. Remaining obstacles:
-  1. `sponsorship.ts` depends on the `EffectiveUsagePolicy` type;
-  2. deployed state predating DB-RESET-01 is not inventoried;
-  3. the retirement invariant requires exclusive custody of any outstanding liability.
+- **Legacy retirement.** Four separate decisions are involved:
+  1. Deleting the inactive TypeScript exports.
+     - No current code, test outside the package, tool or record depends on them.
+     - Remaining local edits: the `EffectiveUsagePolicy` type import in `sponsorship.ts`, the legacy unit tests, the `package.json` exports, and the lint-suppression entries for `policy.ts` and `resolution.ts` (removed by `check:structure --prune`).
+  2. Abandoning the historical compatibility semantics.
+  3. Modifying or deleting historical records.
+  4. Authorizing a historical financial cutover.
 
-  Their semantic meaning is now carried by CONTRACT.md, so the source is no longer its only holder.
+  Decision 1 depends on none of the other three, because their meaning is carried by CONTRACT.md and the spending contract, not by this source. Decisions 2–4 depend on the uninventoried deployed state from before DB-RESET-01 and on the [historical liability gate](../../../docs/technical/platform/spending-and-entitlements.md#historical-liability-and-paid-activation). Deleting the source decides none of them.
 - **Sponsored check duplication.** At its only consumer the funding-mode argument is constant, and the rule key exists in three source owners.
 
 ## Commands
