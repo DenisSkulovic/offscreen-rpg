@@ -456,6 +456,54 @@ test('a built admission parses with the Usage admission schema', () => {
   );
 });
 
+test('database-backed live uses the operation deadline as validUntil', async () => {
+  const expiresAt = '2029-06-01T12:00:00.000Z';
+  const answer = await check(
+    { policy: LIVE_POLICY, funding: funding() },
+    world(),
+    buildAdmission({
+      purpose: 'opening',
+      attemptId: 'attempt-live',
+      accountId: ACCOUNT,
+      laneId: LANE,
+      actorId: ACTOR,
+      storyId: STORY,
+      scopeRevisions: SCOPE_REVISIONS,
+      expiresAt,
+      policy: LIVE_POLICY,
+    }),
+  );
+  assert.ok(answer.ok);
+  assert.equal((answer.current as Record<string, unknown>)['transport'], 'live');
+  assert.equal((answer.current as Record<string, unknown>)['validUntil'], expiresAt);
+});
+
+test('live admission with permission fields refuses without legacy authority', async () => {
+  const bound = usageSchemas.admissionSchema.parse({
+    ...admission(LIVE_POLICY),
+    livePermissionId: '44444444-4444-4444-8444-444444444444',
+    livePermissionDigest: 'a'.repeat(64),
+    liveMissionKey: 'mission',
+  }) as ReturnType<typeof admission>;
+  assert.deepEqual(
+    await check({ policy: LIVE_POLICY, funding: funding() }, world(), bound),
+    { ok: false, reason: 'live_permission_mismatch' },
+  );
+});
+
+test('scripted transport forbids live permission fields', async () => {
+  const bound = usageSchemas.admissionSchema.parse({
+    ...admission(),
+    livePermissionId: '44444444-4444-4444-8444-444444444444',
+    livePermissionDigest: 'a'.repeat(64),
+    liveMissionKey: 'mission',
+  }) as ReturnType<typeof admission>;
+  assert.deepEqual(await check({ policy: POLICY, funding: funding() }, world(), bound), {
+    ok: false,
+    reason: 'live_permission_forbidden',
+  });
+});
+
 test('current facts are answered under the lock', async () => {
   const answer = await check({ policy: POLICY, funding: funding() });
   assert.ok(answer.ok);

@@ -190,6 +190,8 @@ const UTC_INSTANT =
   /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?Z$/;
 const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
+/** Local Grafana login only (127.0.0.1): any short word is allowed; setup still generates a strong one. */
+const LOCAL_GRAFANA_PASSWORD = /^[A-Za-z0-9_-]+$/;
 /** Phoenix requires at least 32 characters with a lowercase letter and a digit. */
 const PHOENIX_SIGNING_SECRET = /^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{32,}$/;
 
@@ -1255,7 +1257,7 @@ function admitObservability(root) {
   ]);
   if (
     admin.GF_SECURITY_ADMIN_USER !== 'admin' ||
-    !SECRET.test(admin.GF_SECURITY_ADMIN_PASSWORD)
+    !LOCAL_GRAFANA_PASSWORD.test(admin.GF_SECURITY_ADMIN_PASSWORD)
   )
     throw new Error(`${GRAFANA_ADMIN_FILE} is malformed`);
   if (

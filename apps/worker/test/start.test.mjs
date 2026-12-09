@@ -331,7 +331,7 @@ test('live development transport parses without STORY_LIVE_AUTHORIZATION', () =>
   delete live.MODELS_SCRIPT_MODULE;
   const config = readWorkerConfig(live);
   assert.equal(config.liveAuthority, undefined);
-  assert.equal(config.funding, undefined);
+  assert.equal(typeof config.funding, 'function');
   assert.equal(config.MODELS_TRANSPORT, 'live');
 });
 

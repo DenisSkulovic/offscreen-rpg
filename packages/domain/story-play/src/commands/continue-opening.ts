@@ -19,9 +19,11 @@ import {
   readOpeningHold,
   slotTaken,
 } from './eligibility.js';
+import type { LivePermissionBinding } from '../execution/local-live-funding.js';
 import {
   isLiveAuthority,
-  liveBindingFromInitializationOperation,
+  isLiveTransport,
+  liveOpeningPermissionFromInitialization,
 } from './live-binding.js';
 import { openAttemptOperation } from './funding.js';
 import { createFundedAdmission } from './run-command.js';
@@ -218,23 +220,26 @@ export async function admitOpeningInTransaction(
     consent: consent as JsonValue,
   });
   try {
-    const admitted = isLiveAuthority(deps)
+    const admitted = isLiveTransport(deps)
       ? await (async () => {
-          const [initAttempt] = await tx
-            .select({
-              usageOperationId: storyPlayAttempt.usageOperationId,
-            })
-            .from(storyPlayAttempt)
-            .where(eq(storyPlayAttempt.id, beginAttemptId));
-          if (!initAttempt?.usageOperationId) {
-            return refuse('live_permission_missing');
+          let livePermission: LivePermissionBinding | undefined;
+          if (isLiveAuthority(deps)) {
+            const [initAttempt] = await tx
+              .select({
+                usageOperationId: storyPlayAttempt.usageOperationId,
+              })
+              .from(storyPlayAttempt)
+              .where(eq(storyPlayAttempt.id, beginAttemptId));
+            if (!initAttempt?.usageOperationId) {
+              return refuse('live_permission_missing');
+            }
+            livePermission = await liveOpeningPermissionFromInitialization(
+              tx,
+              fin,
+              deps.liveAuthority,
+              initAttempt.usageOperationId,
+            );
           }
-          const livePermission = await liveBindingFromInitializationOperation(
-            tx,
-            fin,
-            deps.liveAuthority,
-            initAttempt.usageOperationId,
-          );
           const attemptId = randomUUID();
           const usageOperationId = await openAttemptOperation(tx, fin, deps, {
             purpose: 'opening',

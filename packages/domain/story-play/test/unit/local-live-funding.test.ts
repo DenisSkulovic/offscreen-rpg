@@ -103,23 +103,20 @@ test('short-lived permission is valid while sponsorship expires later', () => {
   assert.ok(readLocalLiveAuthority(env, POLICY));
 });
 
-test('readLocalLiveAuthority loads sponsorship without spending permission', () => {
+test('readLocalLiveAuthority ignores sponsorship without spending permission', () => {
   const sponsorshipOnly = storyLiveAuthorizationSchema.parse({ sponsorship });
   const env = {
     ...liveEnv,
     STORY_LIVE_AUTHORIZATION: JSON.stringify(sponsorshipOnly),
   };
-  const loaded = readLocalLiveAuthority(env, POLICY);
-  assert.ok(loaded);
-  assert.equal(loaded.authority.permissionDigest, undefined);
-  assert.equal(loaded.authority.purposeAllowed('opening'), false);
+  assert.equal(readLocalLiveAuthority(env, POLICY), undefined);
 });
 
 test('readLocalLiveAuthority loads only under live development configuration', () => {
   const loaded = readLocalLiveAuthority(liveEnv, POLICY);
   assert.ok(loaded);
   assert.equal(
-    loaded.authority.permissionDigest,
+    loaded!.authority.permissionDigest,
     liveAuthorizationDigest(authorization),
   );
   assert.equal(readLocalLiveAuthority({}, POLICY), undefined);
@@ -135,29 +132,27 @@ test('readLocalLiveAuthority loads only under live development configuration', (
   }
 });
 
-test('funding answers only for the designated actor and account', async () => {
-  const { funding } = readLocalLiveAuthority(liveEnv, POLICY)!;
+test('composeStoryPlayAuthority supplies database funding for live without env designation', async () => {
+  const { funding } = composeStoryPlayAuthority(
+    {
+      OFFSCREEN_DEPLOYMENT: 'development-poc',
+      MODELS_TRANSPORT: 'live',
+      WRITER_ROUTE: JSON.stringify(LIVE_ROUTE),
+    },
+    POLICY,
+  );
+  assert.equal(typeof funding, 'function');
   const sponsored = await funding!(null as never, {
     accountId: ACCOUNT,
     actorId: 'user-1',
     storyId: 'story',
   });
-  assert.deepEqual(sponsored, {
-    fundingMode: 'sponsored',
-    validUntil: authorization.sponsorship.expiresAt,
-  });
-  assert.equal(
-    await funding!(null as never, {
-      accountId: ACCOUNT,
-      actorId: 'other',
-      storyId: 'story',
-    }),
-    undefined,
-  );
+  assert.equal(sponsored?.fundingMode, 'sponsored');
 });
 
 test('effective live caps narrow route limits to permission phase maxima', () => {
   const { authority } = readLocalLiveAuthority(liveEnv, POLICY)!;
+  assert.ok(authority);
   const narrowed = effectiveLiveCaps(authority, POLICY, 'opening');
   assert.equal(narrowed.capMicrousd, '250000');
   assert.equal(narrowed.maxPhysicalDispatches, 16);

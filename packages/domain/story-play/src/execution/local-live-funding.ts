@@ -7,11 +7,10 @@ import {
   type WriterAdmissionPolicy,
   type WriterRouteConfiguration,
 } from '../writing/route-policy.js';
-import type { FundingPolicyProvider } from '../writing/usage.js';
-
 /*
- * Local operator designation plus an optional single-use spending permission for
- * development live play. Read only from validated private configuration; never hot-reloaded.
+ * Legacy local spending permission for explicit mission caps. Ordinary live gameplay uses
+ * database-backed payer authority instead. Read only from validated private configuration;
+ * never hot-reloaded.
  */
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
@@ -211,7 +210,11 @@ function buildAuthority(
     },
     purposeAllowed(purpose) {
       if (spendingPermission === undefined) {
-        return false;
+        return (
+          purpose === 'initialization' ||
+          purpose === 'opening' ||
+          purpose === 'continuation'
+        );
       }
       switch (spendingPermission.missionKind) {
         case 'begin':
@@ -235,29 +238,14 @@ function buildAuthority(
   };
 }
 
-function sponsorshipFunding(
-  sponsorship: StoryLiveAuthorization['sponsorship'],
-): FundingPolicyProvider {
-  return async (_tx, facts) =>
-    facts.accountId === sponsorship.accountId &&
-    facts.actorId === sponsorship.actorId
-      ? {
-          fundingMode: 'sponsored',
-          validUntil: sponsorship.expiresAt,
-        }
-      : undefined;
-}
-
 /**
- * Parsed local live designation, or `undefined` when unset. Any incompatible setting throws,
- * naming variables only.
+ * Parsed legacy mission spending permission, or `undefined` when unset or sponsorship-only.
+ * Any incompatible setting throws, naming variables only.
  */
 export function readLocalLiveAuthority(
   env: Record<string, string | undefined>,
   policy: WriterAdmissionPolicy,
-):
-  | { funding: FundingPolicyProvider; authority: LocalLiveAuthority }
-  | undefined {
+): { authority: LocalLiveAuthority } | undefined {
   const parsed = envSchema.safeParse({
     ...env,
     WRITER_ROUTE: env.WRITER_ROUTE === undefined ? undefined : env.WRITER_ROUTE,
@@ -281,10 +269,11 @@ export function readLocalLiveAuthority(
   if (WRITER_ROUTE === undefined || WRITER_ROUTE.transport !== 'live') {
     throw new Error('Invalid live authorization: WRITER_ROUTE');
   }
-  const authority = buildAuthority(authorization.data, WRITER_ROUTE, policy);
+  if (authorization.data.spendingPermission === undefined) {
+    return undefined;
+  }
   return {
-    funding: sponsorshipFunding(authorization.data.sponsorship),
-    authority,
+    authority: buildAuthority(authorization.data, WRITER_ROUTE, policy),
   };
 }
 

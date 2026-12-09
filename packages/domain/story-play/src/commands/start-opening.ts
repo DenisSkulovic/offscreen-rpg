@@ -11,7 +11,7 @@ import {
   type CommandDeps,
   type CommandResult,
 } from './run-command.js';
-import { isLiveAuthority } from './live-binding.js';
+import { isLiveTransport } from './live-binding.js';
 import { eligibilityRefusalCode, refuse } from './refusals.js';
 
 export const openingStartInputSchema = z.strictObject({
@@ -34,7 +34,7 @@ export async function admitOpeningStart(
   if (!parsed.success) {
     return { status: 'refused', code: 'invalid_input' };
   }
-  if (isLiveAuthority(deps)) {
+  if (isLiveTransport(deps)) {
     return { status: 'refused', code: 'not_available' };
   }
   const { storyId, operationId, quoteToken, ...tuple } = parsed.data;

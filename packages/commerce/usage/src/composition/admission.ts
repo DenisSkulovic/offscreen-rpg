@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { sampleNow, type Tx } from '../db/queries.js';
+import { sampleNow, type LaneTransport, type Tx } from '../db/queries.js';
 import { usageAccount } from '../db/tables.js';
 import {
   checkRules,
@@ -100,6 +100,7 @@ export async function checkCombinedAffordability(
   fin: FinanceLock,
   facts: ScopeFacts & { readonly scopeRevisions: readonly ScopeRevision[] },
   proposals: readonly RuleProposal[],
+  transport: LaneTransport,
 ): Promise<AffordabilityResult> {
   assertActive(fin, tx);
   if (
@@ -109,7 +110,13 @@ export async function checkCombinedAffordability(
   ) {
     return { status: 'denied', reason: 'invalid_input' };
   }
-  const result = await checkRules(tx, facts, proposals, await sampleNow(tx));
+  const result = await checkRules(
+    tx,
+    facts,
+    proposals,
+    await sampleNow(tx),
+    transport,
+  );
   return 'refusal' in result
     ? { status: 'denied', reason: result.refusal }
     : { status: 'affordable' };

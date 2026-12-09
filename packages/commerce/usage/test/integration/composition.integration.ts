@@ -1149,7 +1149,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       // With the 1500000 operation held, 400000 fits alone but two of 600000 do not.
       assert.deepEqual(
         await financeTransaction(env.comp, (tx, fin) =>
-          checkCombinedAffordability(tx, fin, facts, [proposal(400000n)]),
+          checkCombinedAffordability(tx, fin, facts, [proposal(400000n)], 'scripted'),
         ),
         { status: 'committed', value: { status: 'affordable' } },
       );
@@ -1157,7 +1157,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         checkCombinedAffordability(tx, fin, facts, [
           proposal(600000n),
           proposal(600000n),
-        ]),
+        ], 'scripted'),
       );
       assert.deepEqual(combo, {
         status: 'committed',
@@ -1453,7 +1453,13 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       const before = await usageCounts(p);
       const affordability = (caps: bigint[]) =>
         financeTransaction(env.comp, (tx, fin) =>
-          checkCombinedAffordability(tx, fin, facts, caps.map(proposal)),
+          checkCombinedAffordability(
+            tx,
+            fin,
+            facts,
+            caps.map(proposal),
+            'scripted',
+          ),
         );
       assert.deepEqual(await affordability([200000n]), {
         status: 'committed',

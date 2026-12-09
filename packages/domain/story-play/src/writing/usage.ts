@@ -76,12 +76,9 @@ export interface BuildAdmissionInput {
 /** Mints the invocation id, so call it once per attempt. */
 export function buildAdmission(input: BuildAdmissionInput): Admission {
   const policy = input.policy[input.purpose];
-  if (
-    (input.livePermission === undefined) !==
-    (input.liveAuthority === undefined)
-  ) {
+  if (input.livePermission !== undefined && input.liveAuthority === undefined) {
     throw new Error(
-      'live admission requires permission and authority together',
+      'live admission requires authority when a mission permission is bound',
     );
   }
   const resolved =
@@ -145,7 +142,7 @@ export interface StoryPlayAuthorityDeps {
   readonly policy: WriterAdmissionPolicy;
   /** Without a provider every admission is refused. */
   readonly funding?: FundingPolicyProvider | undefined;
-  /** Local live spending permission; implied transport is `live` when set. */
+  /** Legacy env mission spending permission for explicit mission caps only. */
   readonly liveAuthority?: LocalLiveAuthority | undefined;
 }
 
@@ -245,74 +242,77 @@ export function storyPlayTrustedContext(
         return refused('scope_revision_stale');
       }
 
-      const transport = deps.liveAuthority === undefined ? 'scripted' : 'live';
-      const sponsorship = deps.liveAuthority?.authorization.sponsorship;
+      const routePhase = deps.policy[purpose];
+      const transport = routePhase.transport;
       const permission = deps.liveAuthority?.authorization.spendingPermission;
       const liveAuthority = deps.liveAuthority;
+      const association =
+        admission.livePermissionId === undefined
+          ? undefined
+          : {
+              livePermissionId: admission.livePermissionId,
+              livePermissionDigest: admission.livePermissionDigest!,
+              liveMissionKey: admission.liveMissionKey!,
+            };
       if (transport === 'live') {
-        if (
-          liveAuthority === undefined ||
-          sponsorship === undefined ||
-          permission === undefined
-        ) {
-          return refused('authority_unavailable');
-        }
-        if (
-          sponsorship.actorId !== actorId ||
-          sponsorship.accountId !== accountId ||
-          admission.laneId !== sponsorship.laneId ||
-          admission.routeId !== sponsorship.routeId ||
-          admission.routeVersion !== sponsorship.routeVersion ||
-          admission.priceDigest !== sponsorship.priceDigest
-        ) {
-          return refused('live_sponsorship_mismatch');
-        }
-        const association =
-          admission.livePermissionId === undefined
-            ? undefined
-            : {
-                livePermissionId: admission.livePermissionId,
-                livePermissionDigest: admission.livePermissionDigest!,
-                liveMissionKey: admission.liveMissionKey!,
-              };
-        if (
-          association === undefined ||
-          association.livePermissionId !== permission.permissionId ||
-          association.livePermissionDigest !== liveAuthority.permissionDigest
-        ) {
-          return refused('live_permission_mismatch');
-        }
-        if (!liveAuthority.purposeAllowed(purpose)) {
-          return refused('live_purpose_not_permitted');
-        }
-        const phaseCap = liveAuthority.phaseMaximum(purpose);
-        if (phaseCap === undefined) {
-          return refused('live_purpose_not_permitted');
-        }
-        if (BigInt(admission.capMicrousd) > BigInt(phaseCap.capMicrousd)) {
-          return refused('live_cap_exceeded');
-        }
-        if (
-          admission.maxPhysicalDispatches > phaseCap.maxPhysicalDispatches ||
-          admission.maxPhysicalDispatches >
-            deps.policy[purpose].maxPhysicalDispatches
-        ) {
-          return refused('live_dispatch_cap_exceeded');
-        }
-        const permissionExpiry = Date.parse(permission.expiresAt);
-        const sponsorshipExpiry = Date.parse(sponsorship.expiresAt);
-        const operationExpiry = Date.parse(admission.expiresAt);
-        const nowExpiry = Math.max(
-          sponsorshipExpiry,
-          permissionExpiry,
-          operationExpiry,
-        );
-        if (
-          permissionExpiry <= operationExpiry ||
-          sponsorshipExpiry <= operationExpiry ||
-          Number.isNaN(nowExpiry)
-        ) {
-          return refused('live_permission_expired');
+        if (permission !== undefined && liveAuthority !== undefined) {
+          const { sponsorship } = liveAuthority.authorization;
+          if (
+            sponsorship.actorId !== actorId ||
+            sponsorship.accountId !== accountId ||
+            admission.laneId !== sponsorship.laneId ||
+            admission.routeId !== sponsorship.routeId ||
+            admission.routeVersion !== sponsorship.routeVersion ||
+            admission.priceDigest !== sponsorship.priceDigest
+          ) {
+            return refused('live_sponsorship_mismatch');
+          }
+          if (
+            association === undefined ||
+            association.livePermissionId !== permission.permissionId ||
+            association.livePermissionDigest !== liveAuthority.permissionDigest
+          ) {
+            return refused('live_permission_mismatch');
+          }
+          if (!liveAuthority.purposeAllowed(purpose)) {
+            return refused('live_purpose_not_permitted');
+          }
+          const phaseCap = liveAuthority.phaseMaximum(purpose);
+          if (phaseCap === undefined) {
+            return refused('live_purpose_not_permitted');
+          }
+          if (BigInt(admission.capMicrousd) > BigInt(phaseCap.capMicrousd)) {
+            return refused('live_cap_exceeded');
+          }
+          if (
+            admission.maxPhysicalDispatches > phaseCap.maxPhysicalDispatches ||
+            admission.maxPhysicalDispatches > routePhase.maxPhysicalDispatches
+          ) {
+            return refused('live_dispatch_cap_exceeded');
+          }
+          const permissionExpiry = Date.parse(permission.expiresAt);
+          const sponsorshipExpiry = Date.parse(sponsorship.expiresAt);
+          const operationExpiry = Date.parse(admission.expiresAt);
+          if (
+            permissionExpiry <= operationExpiry ||
+            sponsorshipExpiry <= operationExpiry ||
+            Number.isNaN(permissionExpiry) ||
+            Number.isNaN(sponsorshipExpiry)
+          ) {
+            return refused('live_permission_expired');
+          }
+        } else {
+          if (association !== undefined) {
+            return refused('live_permission_mismatch');
+          }
+          if (BigInt(admission.capMicrousd) > BigInt(routePhase.capMicrousd)) {
+            return refused('live_cap_exceeded');
+          }
+          if (
+            admission.maxPhysicalDispatches > routePhase.maxPhysicalDispatches
+          ) {
+            return refused('live_dispatch_cap_exceeded');
+          }
         }
       } else if (
         admission.livePermissionId !== undefined ||
@@ -323,11 +323,13 @@ export function storyPlayTrustedContext(
       }
 
       const validUntil =
-        transport === 'live' && permission !== undefined
-          ? Date.parse(permission.expiresAt) <
-            Date.parse(sponsorship!.expiresAt)
-            ? permission.expiresAt
-            : sponsorship!.expiresAt
+        transport === 'live'
+          ? permission !== undefined && liveAuthority !== undefined
+            ? Date.parse(permission.expiresAt) <
+              Date.parse(liveAuthority.authorization.sponsorship.expiresAt)
+              ? permission.expiresAt
+              : liveAuthority.authorization.sponsorship.expiresAt
+            : admission.expiresAt
           : funding.validUntil;
 
       const livePermissionAssociation =

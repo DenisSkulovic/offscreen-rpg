@@ -2,6 +2,7 @@
 import type { FundingPolicyProvider } from '../writing/usage.js';
 import type { LocalLiveAuthority } from './local-live-funding.js';
 import { readLocalLiveAuthority } from './local-live-funding.js';
+import { databaseSponsoredFunding } from './database-sponsored-funding.js';
 import { readSyntheticFunding } from './synthetic-funding.js';
 
 export { startAdmitted } from './start.js';
@@ -38,11 +39,17 @@ export function composeStoryPlayAuthority(
     );
   }
   const synthetic = readSyntheticFunding(env);
-  const live = readLocalLiveAuthority(env, policy);
-  if (live !== undefined) {
-    return { funding: live.funding, liveAuthority: live.authority };
+  if (synthetic !== undefined) {
+    return { funding: synthetic, liveAuthority: undefined };
   }
-  return { funding: synthetic, liveAuthority: undefined };
+  const mission = readLocalLiveAuthority(env, policy);
+  if (policy.initialization.transport === 'live') {
+    return {
+      funding: databaseSponsoredFunding(),
+      liveAuthority: mission?.authority,
+    };
+  }
+  return { funding: undefined, liveAuthority: mission?.authority };
 }
 export { WRITER_EXECUTION } from '../writing/run.js';
 export {

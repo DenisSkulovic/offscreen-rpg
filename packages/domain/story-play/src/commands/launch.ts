@@ -29,7 +29,11 @@ import {
   type QuotedConsent,
 } from './consent.js';
 import { currentPlayer } from './eligibility.js';
-import { isLiveAuthority, rootLivePermissionBinding } from './live-binding.js';
+import {
+  isLiveAuthority,
+  isLiveTransport,
+  rootLivePermissionBinding,
+} from './live-binding.js';
 import { openAttemptOperation } from './funding.js';
 import {
   prepareIntent,
@@ -300,18 +304,22 @@ async function generatedLaunch(
     return refuse(payer.reason);
   }
   let livePermission: ReturnType<typeof rootLivePermissionBinding> | undefined;
-  if (isLiveAuthority(deps)) {
+  if (isLiveTransport(deps)) {
     if (input.openingPolicy !== 'continue') {
       return refuse('live_opening_policy_required');
     }
-    const permission = deps.liveAuthority.authorization.spendingPermission;
-    if (permission === undefined || permission.missionKind !== 'begin') {
-      return refuse('live_permission_mismatch');
+    if (isLiveAuthority(deps)) {
+      const permission = deps.liveAuthority.authorization.spendingPermission;
+      if (permission !== undefined) {
+        if (permission.missionKind !== 'begin') {
+          return refuse('live_permission_mismatch');
+        }
+        livePermission = rootLivePermissionBinding(deps, {
+          missionKey: input.launchId,
+          selectionDigest: selectionDigest(input.selection),
+        });
+      }
     }
-    livePermission = rootLivePermissionBinding(deps, {
-      missionKey: input.launchId,
-      selectionDigest: selectionDigest(input.selection),
-    });
   }
   if (
     input.openingPolicy === 'hold' &&

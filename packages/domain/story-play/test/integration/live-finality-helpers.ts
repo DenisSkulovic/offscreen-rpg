@@ -171,7 +171,7 @@ export async function closeLaunched(
 export async function launched(h: LiveActivateHarness) {
   const who = await h.player('5000000');
   const q = await h.quote(who);
-  const deps = h.liveDeps(who, q);
+  const deps = h.missionLiveDeps(who, q);
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(
     admitted.status,

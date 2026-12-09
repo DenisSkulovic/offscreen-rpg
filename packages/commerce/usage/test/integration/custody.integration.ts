@@ -1152,7 +1152,13 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
           [unit.attemptId, at],
         );
         const settled = await env.rtA.transaction((tx) =>
-          projectRule(tx, rule, { kind: 'account', key: wB.accountId }, now),
+          projectRule(
+            tx,
+            rule,
+            { kind: 'account', key: wB.accountId },
+            now,
+            'scripted',
+          ),
         );
         return settled.settledInWindow === 500000n;
       };
@@ -1256,6 +1262,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
           day,
           { kind: 'account', key: wB.accountId },
           '2026-06-01T12:00:00Z',
+          'scripted',
         ),
       );
       const h2 = await env.rtA.transaction((tx) =>
@@ -1264,6 +1271,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
           day,
           { kind: 'account', key: wB.accountId },
           '2031-01-01T12:00:00Z',
+          'scripted',
         ),
       );
       assert.equal(h1.held, h2.held);

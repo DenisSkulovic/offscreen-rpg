@@ -519,6 +519,7 @@ export async function checkRules(
   facts: ScopeFacts & { readonly scopeRevisions: readonly ScopeRevision[] },
   proposals: readonly RuleProposal[],
   now: string,
+  transport: LaneTransport,
 ): Promise<
   | { readonly refusal: DenyReason }
   | { readonly windows: readonly MoneyRule['window'][] }
@@ -537,7 +538,7 @@ export async function checkRules(
         continue;
       }
       const needed = matching.reduce((sum, p) => sum + p.capMicrousd, 0n);
-      const projection = await projectRule(tx, rule, scope, now);
+      const projection = await projectRule(tx, rule, scope, now, transport);
       const remaining = ruleRemaining({
         scope,
         key: rule.key,
@@ -658,18 +659,20 @@ export async function openIn(
   ) {
     return denied('lane_active_operation');
   }
+  const operationTransport = authority.current.transport;
   const rules = await checkRules(
     tx,
     admission,
     [{ ...admission, capMicrousd: BigInt(admission.capMicrousd) }],
     now,
+    operationTransport,
   );
   if ('refusal' in rules) {
     return denied(rules.refusal);
   }
 
   const permission = await checkLivePermissionAdmission(tx, fin, admission, {
-    transport: authority.current.transport,
+    transport: operationTransport,
     ...(authority.current.livePermissionAssociation === undefined
       ? {}
       : {
@@ -923,11 +926,13 @@ export async function reserveIn(
   if (gate !== undefined) {
     return denied(gate);
   }
+  const operationTransport = lane.transport as LaneTransport;
   const rules = await checkRules(
     tx,
     admission,
     [{ ...admission, capMicrousd: 0n }],
     now,
+    operationTransport,
   );
   if ('refusal' in rules) {
     return denied(rules.refusal);
