@@ -64,7 +64,7 @@
 
 **DEV-07C-2:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-2-eslint-import-const/CHANGE.md), owner source join 2026-12-09; accepted candidate `08e6a3705`; joined `main` at `bcb491a39`. ESLint JSON **123** errors; `pnpm lint:web` PASS.
 
-**DEV-07C-4 batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-1/CHANGE.md), owner source join pending on `main`; accepted candidate `3960644e8`; mandatory curly in `apps/`, `packages/foundation/`, `packages/web/` (**84** files, **235** fixes); scoped quality `curly` **0**; `pnpm lint:web` PASS. Batch 2 (`packages/ai/models/`, `packages/ai/agents/`) not started.
+**DEV-07C-4 batch 1:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-4-eslint-mandatory-braces-batch-1/CHANGE.md), owner source join 2026-12-09; accepted candidate `3960644e8`; joined `main` at `15376e99b`. Mandatory curly in `apps/`, `packages/foundation/`, `packages/web/` (**84** files, **235** fixes); scoped quality `curly` **0**; joined-tree ESLint JSON **84** errors; `pnpm lint:web` PASS. Batch 2 (`packages/ai/models/`, `packages/ai/agents/`) not started.
 
 **DEV-07C-3:** [archived compact Change](../archive/2026-12/other/2026-12-09--dev-07c-3-eslint-unused-imports/CHANGE.md), owner source join 2026-12-09; accepted candidate `971827029`; joined `main` at `57a934603`. Unused import specifiers and Usage type imports; ESLint JSON **84** errors; `pnpm lint:web` PASS; INFRA-REV-01 for `lifecycle.test.mjs` foreign-context refusal (not repaired).
 
