@@ -2,6 +2,8 @@
 
 **Standing (2026-12-09):** DONE. P01–P03 and N01–N03 PASS, H01 confirmed resolved, and the candidate requalified against current `main` for the join. Held cases belong to W6-10 and stay held. Disposable provider-free resources, synthetic sessions and stories, no owner's DB, real grant, supplier call or release deployment.
 
+**Join:** Design branch `3af26cb15`, published `main` `463fadfbff5b22730c6e203d5cced97c04cc4038`. Its code is identical to the tested candidate `1f552d45a` outside `work/`.
+
 ## Construction receipt
 
 | Check                                                                                                                                                                                                                                             | Result                                                                                             |
