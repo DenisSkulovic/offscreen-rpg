@@ -125,7 +125,7 @@ function measure(value: unknown): number {
 
 export function createStreamGuard(
   caps: StreamGuardCaps,
-  /** Called with each admitted part, before it reaches the SDK. It must not throw or block. */
+  /** Called with each part before admission, so a refused part still reports its effect id. It must not throw or block. */
   onPart?: (part: LanguageModelV4StreamPart) => void,
 ): StreamGuard {
   validateCaps(caps);
@@ -260,13 +260,13 @@ export function createStreamGuard(
               controller.close();
               return;
             }
+            onPart?.(next.value);
             try {
               admit(next.value);
             } catch (error) {
               controller.error(error);
               return;
             }
-            onPart?.(next.value);
             controller.enqueue(next.value);
           },
           cancel() {

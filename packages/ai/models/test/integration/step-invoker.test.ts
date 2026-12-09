@@ -935,12 +935,15 @@ test('abort while the send is still pending: the late body is cancelled before a
   const late = new Promise<void>((resolve) => (release = resolve));
   const { invoker, wires } = await makeInvoker(async () => {
     await late;
-    return sseBody(sseText(['x']), body) as Response;
+    const response = sseBody(sseText(['x']), body);
+    response.headers.set('x-generation-id', 'gen-late');
+    return response as Response;
   });
+  const ids: string[] = [];
   const controller = new AbortController();
   const run = invoker.invokeNative(
     request({ abortSignal: controller.signal }),
-    ctx(),
+    ctx({ onEffectId: (id) => void ids.push(id) }),
   );
   await tick();
   controller.abort();
@@ -951,7 +954,25 @@ test('abort while the send is still pending: the late body is cancelled before a
   }
   assert.equal(body.cancelled, true, 'the late body was cancelled');
   assert.equal(body.pulls, 0, 'the late body was never read');
+  assert.deepEqual(ids, ['gen-late'], 'its generation id is still reported');
   assert.equal(wires.length, 1, 'no second send');
+});
+
+test('a response-metadata id on a part the guard refuses is still reported', async () => {
+  const ids: string[] = [];
+  const source = v4([
+    { type: 'stream-start', warnings: [] },
+    { type: 'response-metadata', id: 'gen-refused' },
+    finish(),
+  ]);
+  const result = await invokeStepOnModel(
+    source.model,
+    { ...CAPS, events: 1 },
+    request(),
+    ctx({ onEffectId: (id) => void ids.push(id) }),
+  );
+  assert.equal(result.kind, 'error');
+  assert.deepEqual(ids, ['gen-refused']);
 });
 
 test('native stall bounds: first-chunk and chunk timeouts end the step as an error with the body cancelled and no resend', async () => {

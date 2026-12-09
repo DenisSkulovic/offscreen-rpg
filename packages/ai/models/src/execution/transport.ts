@@ -133,12 +133,6 @@ export async function createTransport(
         }
         const signal = AbortSignal.any([ctx.signal, request.signal]);
         const response = await send(wire, request, signal);
-        if (signal.aborted) {
-          if (response.body !== null) {
-            void response.body.cancel().catch(() => undefined);
-          }
-          throw signal.reason ?? new DOMException('aborted', 'AbortError');
-        }
         if (response.status >= 300 && response.status < 400) {
           const body = response.body;
           if (body !== null) {
@@ -165,6 +159,13 @@ export async function createTransport(
               // an effect-id port failure never reaches the consumer
             }
           });
+        }
+        // A response that arrives after the abort is reported above, then refused unread.
+        if (signal.aborted) {
+          if (response.body !== null) {
+            void response.body.cancel().catch(() => undefined);
+          }
+          throw signal.reason ?? new DOMException('aborted', 'AbortError');
         }
         if (response.body === null) {
           return response;

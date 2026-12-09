@@ -205,7 +205,8 @@ async function runStep(
   }
   request.abortSignal.removeEventListener('abort', stop);
 
-  // A source cancel that rejects is not an acknowledgement; only a resolved one confirms.
+  // Only a resolved source cancel confirms; a rejected one does not. The outer SDK reader's own cancel is read
+  // for completion only: it rejects on an already-errored stream, which says nothing about the source.
   const acknowledged = [
     cancelled?.then(() => true),
     guard.sourceCancellation()?.then(
