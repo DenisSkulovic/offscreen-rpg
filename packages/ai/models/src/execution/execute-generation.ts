@@ -1,6 +1,7 @@
 // Guarded generation lane: one physical send per authorized step (`stepOperation`). Provider-neutral: no SDK
 // import, no permit, no money arithmetic. Every external fact (financial disposition, reservation,
-// authorization) arrives through a port. The owner opens and closes the operation, not this lane.
+// authorization) arrives through a port. The owner opens and closes the operation, not this lane; admission,
+// fencing, attempt identity and every count or money cap belong to the ports' owners (Usage and the consumer).
 
 export type HoldReason =
   'overrun' | 'missing-metering' | 'route-anomaly' | 'incompatible';
@@ -20,31 +21,16 @@ export type FinancialDisposition =
   | { readonly kind: 'settled-held'; readonly reason: HoldReason }
   | { readonly kind: 'unresolved'; readonly reason: UnresolvedReason };
 
-/** Time source. `sleep` resolves true when elapsed and false when aborted; it never rejects. */
-export interface GenerationClock {
-  wallNow(): number;
-  monoNow(): number;
-  sleep(ms: number, signal: AbortSignal): Promise<boolean>;
-}
-
-/** Trusted, finite, never-reset limits. All counts are positive safe integers, times are ms. */
-export interface GenerationPolicy {
-  readonly deadlineAt: number;
-  readonly marginMs: number;
-  readonly attemptCapMs: number;
-  readonly maxLogicalAttempts: number;
-  readonly maxPhysicalOrdinals: number;
-  readonly quantityCeiling: number;
-  readonly quantityPerAttempt: number;
-  readonly cleanupMs: number;
-}
-
+/** The attempt a port is asked about: the operation and the consumer's unique logical attempt id. */
 export interface AttemptRef {
-  readonly taskId: string;
+  readonly operationId: string;
   readonly logicalAttemptId: string;
-  readonly logicalOrdinal: number;
-  readonly physicalOrdinal: number;
 }
+
+/** Time reserved after the deadline so the attempt can still be settled. */
+const SETTLE_MARGIN_MS = 1_000;
+/** How long an aborted native call may take to return before it is treated as hung. */
+const CLEANUP_MS = 10_000;
 
 export type SettlementResult =
   FinancialDisposition | { readonly kind: 'ack-unknown' };
@@ -52,28 +38,6 @@ export type SettlementResult =
 /** Counted only when finite, nonnegative and a safe integer; anything else is unresolved, never zero. */
 function observedQuantity(q: unknown): q is number {
   return typeof q === 'number' && Number.isSafeInteger(q) && q >= 0;
-}
-
-const NEVER: Promise<never> = new Promise<never>(() => undefined);
-
-function assertPolicy(policy: GenerationPolicy): void {
-  const counts = [
-    policy.maxLogicalAttempts,
-    policy.maxPhysicalOrdinals,
-    policy.quantityCeiling,
-    policy.quantityPerAttempt,
-  ];
-  const times = [policy.attemptCapMs, policy.cleanupMs];
-  const valid =
-    counts.every((n) => Number.isSafeInteger(n) && n > 0) &&
-    times.every((n) => Number.isFinite(n) && n > 0) &&
-    Number.isFinite(policy.deadlineAt) &&
-    Number.isFinite(policy.marginMs) &&
-    policy.marginMs >= 0 &&
-    policy.quantityPerAttempt <= policy.quantityCeiling;
-  if (!valid) {
-    throw new RangeError('invalid generation policy');
-  }
 }
 
 async function settled<R>(work: () => Promise<R>, fallback: R): Promise<R> {
@@ -98,13 +62,6 @@ export type LaneJson =
   | readonly LaneJson[]
   | { readonly [key: string]: LaneJson };
 
-/** Exact-Run executor identity, taken from trusted runtime metadata, never from request data. */
-export interface LaneExecutor {
-  readonly namespace?: string;
-  readonly workflowId?: string;
-  readonly runId?: string;
-}
-
 /** Structural match of record section 3.2 `StepRequest`, generic over the native message type. */
 export interface LaneStepRequest<Msg> {
   readonly operationRef?: string;
@@ -115,7 +72,8 @@ export interface LaneStepRequest<Msg> {
   readonly exposure: readonly string[];
   readonly finalOnly: boolean;
   readonly terminal: 'text' | 'object' | { readonly tool: string }; // a tool terminal (OD-3) runs as an ordinary tool step: no native output spec
-  readonly remaining?: {
+  /** `deadlineAt` is the step's absolute deadline (epoch ms); the caller folds any step cap into it. */
+  readonly remaining: {
     readonly deadlineAt: number;
     readonly inputTokens: number;
     readonly outputTokens: number;
@@ -200,29 +158,9 @@ export type LaneNativeResult<Msg, Obj> =
     })
   | (LaneNativeBase & { readonly kind: 'error'; readonly transient: boolean });
 
-/** Attempt identity passed to the ports; `lease` is the executor-bound token returned by `bindStep`. */
-export interface LaneAttempt extends AttemptRef {
-  readonly lease: string;
-}
-export type LaneDenial =
-  'executor' | 'sticky-stop' | 'in-flight' | 'duplicate' | 'limit' | 'closed';
-export type LaneBinding =
-  | {
-      readonly kind: 'bound';
-      /** Recorded at open; authoritative over any policy a later call passes. */
-      readonly policy: GenerationPolicy;
-      readonly logicalOrdinal: number;
-      readonly physicalOrdinal: number;
-      /** Cumulative counted quantity before this attempt. */
-      readonly quantity: number;
-      readonly lease: string;
-    }
-  | { readonly kind: 'denied'; readonly reason: LaneDenial }
-  | { readonly kind: 'unknown' };
-
 /** What the lane tells the disposition port about one attempt. Absent is never zero. */
 export interface LaneObservation {
-  /** False when `invokeNative` was never called for this bound attempt. */
+  /** False when `invokeNative` was never called for this attempt. */
   readonly sent: boolean;
   /** True when `authorizeDispatch` returned `authorized` before this settlement. */
   readonly authorized: boolean;
@@ -238,7 +176,7 @@ export interface LaneObservation {
 
 /** The ports one step uses. Opening and closing the operation belong to the owner, outside this lane. */
 export interface StepOperationPorts<Msg, Tools, Spec, Obj> {
-  readonly clock: GenerationClock;
+  /** Reserve the attempt's money; the port also fences the executor and refuses a duplicate or competing attempt. */
   reserveAttempt(
     attempt: AttemptRef,
   ): Promise<'reserved' | 'denied' | 'unknown'>;
@@ -249,38 +187,13 @@ export interface StepOperationPorts<Msg, Tools, Spec, Obj> {
   selectTools(exposure: readonly string[]): Tools | undefined;
   /** Native structured-output specification for `terminal: 'object'`. */
   readonly outputSpec?: Spec;
-  /** Atomic, serialized, executor-fenced transition; see the lane port contract. */
-  bindStep(
-    operationId: string,
-    executor: LaneExecutor,
-    logicalAttemptId: string,
-  ): Promise<LaneBinding>;
   settleAttempt(
-    attempt: LaneAttempt,
+    attempt: AttemptRef,
     observation: LaneObservation,
   ): Promise<SettlementResult>;
   invokeNative(
     request: LaneNativeRequest<Msg, Tools, Spec>,
-    context: {
-      readonly attempt: LaneAttempt;
-      readonly signal: AbortSignal;
-      readonly budgetMs: number;
-    },
   ): Promise<LaneNativeResult<Msg, Obj>>;
-}
-
-function isCompleteExecutor(executor: LaneExecutor | undefined): boolean {
-  const e = executor;
-  return (
-    e !== undefined &&
-    e !== null &&
-    typeof e.namespace === 'string' &&
-    e.namespace !== '' &&
-    typeof e.workflowId === 'string' &&
-    e.workflowId !== '' &&
-    typeof e.runId === 'string' &&
-    e.runId !== ''
-  );
 }
 
 function isLaneJson(value: unknown, depth = 0): value is LaneJson {
@@ -380,62 +293,12 @@ function responseCallIds(
   return calls;
 }
 
-/** Own enumerable data entries of a plain object (no accessors, symbols or exotic prototype). */
-function plainEntries(value: unknown): Record<string, unknown> | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return undefined;
-  }
-  const proto: unknown = Object.getPrototypeOf(value);
-  if (proto !== Object.prototype && proto !== null) {
-    return undefined;
-  }
-  if (Object.getOwnPropertySymbols(value).length > 0) {
-    return undefined;
-  }
-  const out: Record<string, unknown> = {};
-  for (const [k, d] of Object.entries(
-    Object.getOwnPropertyDescriptors(value),
-  )) {
-    if (!('value' in d) || d.enumerable !== true) {
-      return undefined;
-    }
-    out[k] = d.value;
-  }
-  return out;
-}
-function isEmptyPlainArray(value: unknown): boolean {
-  if (
-    !Array.isArray(value) ||
-    Object.getPrototypeOf(value) !== Array.prototype
-  ) {
-    return false;
-  }
-  const names = Object.getOwnPropertyNames(value);
-  return (
-    value.length === 0 &&
-    names.length === 1 &&
-    names[0] === 'length' &&
-    Object.getOwnPropertySymbols(value).length === 0
-  );
-}
-/** Exactly `{ openrouter: { reasoning_details: [] } }`: the only continuation state the lane qualifies. */
-function isContinuationMarker(value: unknown): boolean {
-  const top = plainEntries(value);
-  if (
-    top === undefined ||
-    Object.keys(top).length !== 1 ||
-    !('openrouter' in top)
-  ) {
-    return false;
-  }
-  const inner = plainEntries(top.openrouter);
-  return (
-    inner !== undefined &&
-    Object.keys(inner).length === 1 &&
-    'reasoning_details' in inner &&
-    isEmptyPlainArray(inner.reasoning_details)
-  );
-}
+/**
+ * Exactly `{ openrouter: { reasoning_details: [] } }`: the only continuation state the lane qualifies. Compared by
+ * its JSON form, because that is what is stored and replayed to the model; a throwing accessor rejects.
+ */
+const isContinuationMarker = (value: unknown): boolean =>
+  JSON.stringify(value) === '{"openrouter":{"reasoning_details":[]}}';
 const present = (o: object, k: string): unknown =>
   k in o ? (o as Record<string, unknown>)[k] : undefined;
 
@@ -513,6 +376,7 @@ function continuationQualified(
   }
 }
 
+/** What the lane made of one native result. `unknown` is an exposure the lane cannot classify. */
 type LaneVerdict<Msg, Obj> =
   | {
       readonly kind: 'accepted';
@@ -522,7 +386,9 @@ type LaneVerdict<Msg, Obj> =
       readonly kind: 'rejected';
       readonly outcome: 'failed' | 'refused';
       readonly code: string;
-    };
+    }
+  | { readonly kind: 'error'; readonly code: string }
+  | { readonly kind: 'unknown'; readonly code: string };
 
 function classifyNative<Msg, Obj>(
   request: LaneStepRequest<Msg>,
@@ -646,41 +512,55 @@ function classifyNative<Msg, Obj>(
   };
 }
 
+type Obs<Msg, Obj> = LaneStepObservation<Msg, Obj>;
+type Cause = 'caller-abort' | 'deadline-exhausted';
+type Sent<Msg, Obj> =
+  | { readonly threw: false; readonly native: LaneNativeResult<Msg, Obj> }
+  | { readonly threw: true };
+
+const stepFailure = (
+  kind: 'refused' | 'failed' | 'unknown' | 'cancelled',
+  code: string,
+): { readonly kind: typeof kind; readonly code: string } => ({ kind, code });
+
+/** The observation for a settlement that is not a plain acknowledgement; undefined when it is one. */
+function settlementFailure(settlement: SettlementResult) {
+  if (settlement.kind === 'ack-unknown') {
+    return stepFailure('unknown', 'settlement-ack-unknown');
+  }
+  if (settlement.kind === 'unresolved') {
+    return stepFailure('unknown', settlement.reason);
+  }
+  if (settlement.kind === 'settled-held') {
+    return stepFailure('failed', 'settled-held');
+  }
+  return undefined;
+}
+
 /**
- * Durable entry. Each call is one logical step: local validation, one atomic `bindStep`, then
- * reserve, authorize, exactly one `invokeNative`, `settleAttempt` and classification. A step never
- * resends and never regenerates. The policy and deadline recorded by `bindStep` are authoritative;
- * `request.remaining.deadlineAt` can only shorten the deadline.
+ * One logical step: local validation, reserve, authorize, exactly one `invokeNative`, `settleAttempt` and
+ * classification. A step never resends and never regenerates. `request.remaining.deadlineAt` is the one deadline:
+ * it is turned into a duration once, and a single timer then stands for it, so a later wall-clock jump cannot
+ * extend it. `SETTLE_MARGIN_MS` of it is kept for settlement.
  */
 export async function stepOperation<Msg, Tools, Spec, Obj>(
   operationId: string,
-  executor: LaneExecutor,
   request: LaneStepRequest<Msg>,
   ports: StepOperationPorts<Msg, Tools, Spec, Obj>,
   signal: AbortSignal,
 ): Promise<LaneStepObservation<Msg, Obj>> {
-  type Obs = LaneStepObservation<Msg, Obj>;
-  const obs = (
-    kind: 'refused' | 'failed' | 'unknown' | 'cancelled',
-    code: string,
-  ): Obs => ({
-    kind,
-    code,
-  });
-  // Local checks first: zero port calls.
-  if (!isCompleteExecutor(executor)) {
-    return obs('refused', 'executor-incomplete');
-  }
+  const { logicalAttemptId, remaining } = request;
   if (
     typeof operationId !== 'string' ||
     operationId === '' ||
-    typeof request.logicalAttemptId !== 'string' ||
-    request.logicalAttemptId === ''
+    typeof logicalAttemptId !== 'string' ||
+    logicalAttemptId === '' ||
+    !Number.isFinite(remaining.deadlineAt)
   ) {
-    return obs('refused', 'request-invalid');
+    return stepFailure('refused', 'request-invalid');
   }
   if (signal.aborted) {
-    return obs('cancelled', 'caller-abort');
+    return stepFailure('cancelled', 'caller-abort');
   }
   let tools: Tools | undefined;
   if (!request.finalOnly) {
@@ -689,383 +569,291 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       undefined,
     );
     if (tools === undefined) {
-      return obs('refused', 'exposure-unknown');
+      return stepFailure('refused', 'exposure-unknown');
     }
   }
   if (request.terminal === 'object' && ports.outputSpec === undefined) {
-    return obs('refused', 'output-spec-missing');
+    return stepFailure('refused', 'output-spec-missing');
   }
-
-  const bound = await settled<LaneBinding>(
-    () => ports.bindStep(operationId, executor, request.logicalAttemptId),
-    { kind: 'unknown' },
-  );
-  if (bound.kind === 'denied') {
-    return obs('refused', `bind-${bound.reason}`);
+  const budgetMs = remaining.deadlineAt - Date.now() - SETTLE_MARGIN_MS;
+  if (budgetMs <= 0) {
+    return stepFailure('refused', 'deadline-exhausted');
   }
-  if (
-    bound.kind !== 'bound' ||
-    !Number.isSafeInteger(bound.logicalOrdinal) ||
-    bound.logicalOrdinal < 1 ||
-    !Number.isSafeInteger(bound.physicalOrdinal) ||
-    bound.physicalOrdinal < 1 ||
-    !observedQuantity(bound.quantity) ||
-    typeof bound.lease !== 'string' ||
-    bound.lease === ''
-  ) {
-    return obs('unknown', 'bind-unknown');
-  }
-
-  const recorded = bound.policy;
-  const attempt: LaneAttempt = {
-    taskId: operationId,
-    logicalAttemptId: request.logicalAttemptId,
-    logicalOrdinal: bound.logicalOrdinal,
-    physicalOrdinal: bound.physicalOrdinal,
-    lease: bound.lease,
-  };
-  const { clock } = ports;
-  const hint = request.remaining?.deadlineAt;
-  let deadlineAt: number;
+  const expiry = new AbortController();
+  const timer = setTimeout(() => {
+    expiry.abort();
+  }, budgetMs);
   try {
-    assertPolicy(recorded);
-    deadlineAt =
-      typeof hint === 'number' && Number.isFinite(hint)
-        ? Math.min(recorded.deadlineAt, hint)
-        : recorded.deadlineAt;
-  } catch {
-    deadlineAt = Number.NaN;
+    return await runAttempt(
+      { operationId, logicalAttemptId },
+      request,
+      tools,
+      ports,
+      signal,
+      expiry.signal,
+    );
+  } finally {
+    clearTimeout(timer);
   }
-  const monoDeadline = clock.monoNow() + (deadlineAt - clock.wallNow());
-  const remaining = (): number =>
-    Math.min(deadlineAt - clock.wallNow(), monoDeadline - clock.monoNow());
+}
 
-  const unsent = (
-    authorized: boolean,
-    code: string,
-    stop?: string,
-  ): LaneObservation => ({
-    sent: false,
-    authorized,
-    result: 'not-sent',
-    code,
-    quantity: { state: 'absent' },
-    cost: { state: 'absent' },
-    cleanup: 'confirmed',
-    ...(stop === undefined ? {} : { stop }),
-  });
-  /** Settles a bound attempt that never reached `invokeNative`, then maps to a refusal. */
+/** Reserve, authorize, send once, settle. `expired` fires when the step's own time (less the margin) is used up. */
+async function runAttempt<Msg, Tools, Spec, Obj>(
+  attempt: AttemptRef,
+  request: LaneStepRequest<Msg>,
+  tools: Tools | undefined,
+  ports: StepOperationPorts<Msg, Tools, Spec, Obj>,
+  signal: AbortSignal,
+  expired: AbortSignal,
+): Promise<Obs<Msg, Obj>> {
+  const stop = AbortSignal.any([signal, expired]);
+  const causeNow = (): Cause | undefined => {
+    if (signal.aborted) {
+      return 'caller-abort';
+    }
+    return expired.aborted ? 'deadline-exhausted' : undefined;
+  };
+  /** Settles an attempt that never reached `invokeNative`, then maps to a refusal or cancellation. */
   const release = async (
     authorized: boolean,
     kind: 'refused' | 'cancelled',
     code: string,
-  ): Promise<Obs> => {
+  ): Promise<Obs<Msg, Obj>> => {
     const settlement = await settled<SettlementResult>(
       () =>
-        ports.settleAttempt(
-          attempt,
-          unsent(
-            authorized,
-            code,
-            authorized ? 'authorization-unreleased' : undefined,
-          ),
-        ),
+        ports.settleAttempt(attempt, {
+          sent: false,
+          authorized,
+          result: 'not-sent',
+          code,
+          quantity: { state: 'absent' },
+          cost: { state: 'absent' },
+          cleanup: 'confirmed',
+          ...(authorized ? { stop: 'authorization-unreleased' } : {}),
+        }),
       { kind: 'ack-unknown' },
     );
-    if (settlement.kind === 'ack-unknown') {
-      return obs('unknown', 'settlement-ack-unknown');
-    }
-    if (settlement.kind === 'unresolved') {
-      return obs('unknown', settlement.reason);
-    }
-    if (settlement.kind === 'settled-held') {
-      return obs('failed', 'settled-held');
-    }
     if (authorized && settlement.kind === 'not-sent') {
-      return obs('unknown', 'authorization-unreleased');
+      return stepFailure('unknown', 'authorization-unreleased');
     }
     if (settlement.kind === 'settled-compatible') {
-      return obs('unknown', 'contradictory-evidence');
+      return stepFailure('unknown', 'contradictory-evidence');
     }
-    return obs(kind, code);
+    return settlementFailure(settlement) ?? stepFailure(kind, code);
   };
-  const preSendBlock = ():
-    { kind: 'refused' | 'cancelled'; code: string } | undefined => {
-    if (signal.aborted) {
-      return { kind: 'cancelled', code: 'caller-abort' };
+  const blocked = (authorized: boolean): Promise<Obs<Msg, Obj>> | undefined => {
+    const cause = causeNow();
+    if (cause === undefined) {
+      return undefined;
     }
-    if (!Number.isFinite(deadlineAt)) {
-      return { kind: 'refused', code: 'policy-invalid' };
-    }
-    if (remaining() - recorded.marginMs <= 0) {
-      return { kind: 'refused', code: 'deadline-exhausted' };
-    }
-    return undefined;
+    return release(
+      authorized,
+      cause === 'caller-abort' ? 'cancelled' : 'refused',
+      cause,
+    );
   };
-
-  // Caps from the returned record only.
-  if (!Number.isFinite(deadlineAt)) {
-    return release(false, 'refused', 'policy-invalid');
-  }
-  if (attempt.logicalOrdinal > recorded.maxLogicalAttempts) {
-    return release(false, 'refused', 'logical-cap');
-  }
-  if (attempt.physicalOrdinal > recorded.maxPhysicalOrdinals) {
-    return release(false, 'refused', 'physical-cap');
-  }
-  if (bound.quantity + recorded.quantityPerAttempt > recorded.quantityCeiling) {
-    return release(false, 'refused', 'quantity-cap');
-  }
-  const early = preSendBlock();
-  if (early !== undefined) {
-    return release(false, early.kind, early.code);
-  }
 
   const reserved = await settled(
     () => ports.reserveAttempt(attempt),
     'unknown' as const,
   );
   if (reserved === 'unknown') {
-    return obs('unknown', 'reserve-unknown');
+    return stepFailure('unknown', 'reserve-unknown');
   }
   if (reserved === 'denied') {
     return release(false, 'refused', 'reservation-denied');
   }
-  const afterReserve = preSendBlock();
+  const afterReserve = blocked(false);
   if (afterReserve !== undefined) {
-    return release(false, afterReserve.kind, afterReserve.code);
+    return afterReserve;
   }
-
   const authorized = await settled(
     () => ports.authorizeDispatch(attempt),
     'unknown' as const,
   );
   if (authorized === 'unknown') {
-    return obs('unknown', 'authorization-unknown');
+    return stepFailure('unknown', 'authorization-unknown');
   }
   if (authorized === 'denied') {
     return release(false, 'refused', 'authorization-denied');
   }
-  const afterAuthorize = preSendBlock();
+  const afterAuthorize = blocked(true);
   if (afterAuthorize !== undefined) {
-    return release(true, afterAuthorize.kind, afterAuthorize.code);
+    return afterAuthorize;
   }
 
   // ---- exactly one native call ----
-  const ctl = new AbortController();
-  const budgetMs = Math.min(
-    recorded.attemptCapMs,
-    remaining() - recorded.marginMs,
+  const { sent, cause } = await sendOnce(
+    ports,
+    {
+      instructions: request.instructions,
+      messages: request.messages,
+      toolChoice: request.finalOnly ? 'none' : 'auto',
+      ...(tools === undefined ? {} : { tools }),
+      ...(request.terminal === 'object' && ports.outputSpec !== undefined
+        ? { output: ports.outputSpec }
+        : {}),
+      abortSignal: stop,
+    },
+    stop,
+    causeNow,
   );
-  const nativeRequest: LaneNativeRequest<Msg, Tools, Spec> = {
-    instructions: request.instructions,
-    messages: request.messages,
-    toolChoice: request.finalOnly ? 'none' : 'auto',
-    ...(tools === undefined ? {} : { tools }),
-    ...(request.terminal === 'object' && ports.outputSpec !== undefined
-      ? { output: ports.outputSpec }
-      : {}),
-    abortSignal: ctl.signal,
-  };
-  type Sent =
-    | { readonly threw: false; readonly native: LaneNativeResult<Msg, Obj> }
-    | { readonly threw: true };
-  const call: Promise<Sent> = (async () =>
-    ports.invokeNative(nativeRequest, {
-      attempt,
-      signal: ctl.signal,
-      budgetMs,
-    }))().then(
-    (native): Sent => ({ threw: false, native }),
-    (): Sent => ({ threw: true }),
-  );
-  let onCallerAbort: (() => void) | undefined;
-  const callerAbort = new Promise<'abort'>((resolve) => {
-    if (signal.aborted) {
-      resolve('abort');
-    } else {
-      onCallerAbort = () => {
-        resolve('abort');
-      };
-      signal.addEventListener('abort', onCallerAbort, { once: true });
-    }
-  });
-  const timer = new AbortController();
-  let cause:
-    'caller-abort' | 'attempt-timeout' | 'deadline-exhausted' | undefined;
-  let sent: Sent | 'hung';
-  try {
-    const first = await Promise.race([
-      call,
-      callerAbort,
-      clock
-        .sleep(budgetMs, timer.signal)
-        .then((fired) => (fired ? ('timeout' as const) : NEVER)),
-    ]);
-    timer.abort();
-    if (first === 'abort' || first === 'timeout') {
-      if (first === 'abort') {
-        cause = 'caller-abort';
-      } else if (remaining() - recorded.marginMs <= 0) {
-        cause = 'deadline-exhausted';
-      } else {
-        cause = 'attempt-timeout';
-      }
-      ctl.abort();
-      const cleanup = new AbortController();
-      const raced = await Promise.race([
-        call,
-        clock
-          .sleep(recorded.cleanupMs, cleanup.signal)
-          .then((fired) => (fired ? ('cap' as const) : NEVER)),
-      ]);
-      cleanup.abort();
-      sent = raced === 'cap' ? 'hung' : raced;
-    } else {
-      sent = first;
-    }
-  } finally {
-    if (onCallerAbort !== undefined) {
-      signal.removeEventListener('abort', onCallerAbort);
-    }
-  }
-
-  // Observed state. A throw or a hung call is an unresolved exposure, never zero.
-  let quantity: LaneQuantity = { state: 'unresolved' };
-  let cost: LaneCost = { state: 'unresolved' };
-  let cleanup: 'confirmed' | 'unconfirmed' = 'unconfirmed';
-  let verdict:
-    | LaneVerdict<Msg, Obj>
-    | { kind: 'error'; code: string }
-    | { kind: 'unknown'; code: string };
-  if (sent === 'hung') {
-    verdict = { kind: 'unknown', code: 'native-hung' };
-  } else if (sent.threw) {
-    verdict = { kind: 'unknown', code: 'native-threw' };
-  } else {
-    try {
-      const native = sent.native;
-      quantity = sanitizeQuantity(native.quantity);
-      cost = sanitizeCost(native.cost);
-      cleanup = native.cleanup === 'confirmed' ? 'confirmed' : 'unconfirmed';
-      if (native.kind === 'error') {
-        verdict = {
-          kind: 'error',
-          code: native.transient ? 'transient' : 'native-error',
-        };
-      } else if (
-        !Array.isArray(native.toolCalls) ||
-        !Array.isArray(native.content) ||
-        !Array.isArray(native.responseMessages)
-      ) {
-        throw new TypeError('malformed native result');
-      } else {
-        verdict = classifyNative(request, native);
-      }
-    } catch {
-      // A malformed result after a send is an unresolved exposure, never a rejected step.
-      quantity = { state: 'unresolved' };
-      cost = { state: 'unresolved' };
-      cleanup = 'unconfirmed';
-      verdict = { kind: 'unknown', code: 'native-malformed' };
-    }
-  }
+  const { verdict, quantity, cost, cleanup } = readResult(request, sent);
   const quantityValid = quantity.state === 'known';
-  const total =
-    quantity.state === 'known'
-      ? bound.quantity + quantity.value
-      : bound.quantity;
-  const overrun = quantityValid && total > recorded.quantityCeiling;
-  let stopCode: LaneObservation['stop'];
+  let stopCode: string | undefined;
   if (cause !== undefined) {
     stopCode = cause;
-  } else if (verdict.kind === 'unknown' || cleanup === 'unconfirmed') {
+  } else if (cleanup === 'unconfirmed') {
     stopCode = 'cleanup-unconfirmed';
   } else if (!quantityValid) {
     stopCode = 'quantity-invalid';
-  } else if (overrun) {
-    stopCode = 'quantity-overrun';
   }
-  let result: LaneObservation['result'];
+  let result: LaneObservation['result'] = 'rejected';
   if (cause !== undefined || verdict.kind === 'unknown') {
     result = 'interrupted';
   } else if (verdict.kind === 'accepted') {
     result = 'accepted';
   } else if (verdict.kind === 'error') {
     result = 'error';
-  } else {
-    result = 'rejected';
   }
-  let code: LaneObservation['code'];
-  if (cause !== undefined) {
-    code = cause;
-  } else if (verdict.kind === 'accepted') {
-    code = 'accepted';
-  } else if (
-    verdict.kind === 'rejected' ||
-    verdict.kind === 'error' ||
-    verdict.kind === 'unknown'
-  ) {
-    code = verdict.code;
-  } else {
-    code = 'unclassified';
-  }
-  const observation: LaneObservation = {
-    sent: true,
-    authorized: true,
-    result,
-    code,
-    quantity,
-    cost,
-    cleanup,
-    ...(stopCode === undefined ? {} : { stop: stopCode }),
-  };
-
   // Settlement always precedes any failure return.
   const settlement = await settled<SettlementResult>(
-    () => ports.settleAttempt(attempt, observation),
+    () =>
+      ports.settleAttempt(attempt, {
+        sent: true,
+        authorized: true,
+        result,
+        code:
+          cause ?? (verdict.kind === 'accepted' ? 'accepted' : verdict.code),
+        quantity,
+        cost,
+        cleanup,
+        ...(stopCode === undefined ? {} : { stop: stopCode }),
+      }),
     { kind: 'ack-unknown' },
   );
-  if (settlement.kind === 'ack-unknown') {
-    return obs('unknown', 'settlement-ack-unknown');
-  }
-  if (settlement.kind === 'unresolved') {
-    return obs('unknown', settlement.reason);
-  }
   if (settlement.kind === 'not-sent') {
-    return obs(
+    return stepFailure(
       'unknown',
       verdict.kind === 'accepted' || verdict.kind === 'rejected'
         ? 'contradictory-evidence'
         : 'authorization-unreleased',
     );
   }
-  if (settlement.kind === 'settled-held') {
-    return obs('failed', 'settled-held');
+  const unsettled = settlementFailure(settlement);
+  if (unsettled !== undefined) {
+    return unsettled;
   }
   if (verdict.kind === 'unknown') {
-    return obs('unknown', verdict.code);
+    return stepFailure('unknown', verdict.code);
   }
   if (!quantityValid) {
-    return obs('unknown', 'quantity-invalid');
+    return stepFailure('unknown', 'quantity-invalid');
   }
   if (cleanup === 'unconfirmed') {
-    return obs('unknown', 'cleanup-unconfirmed');
+    return stepFailure('unknown', 'cleanup-unconfirmed');
   }
   if (cause === 'caller-abort') {
-    return obs('cancelled', 'caller-abort');
+    return stepFailure('cancelled', cause);
   }
   if (cause !== undefined) {
-    return obs('failed', cause);
-  }
-  if (overrun) {
-    return obs('refused', 'quantity-overrun');
+    return stepFailure('failed', cause);
   }
   if (verdict.kind === 'error') {
-    return obs('failed', verdict.code);
+    return stepFailure('failed', verdict.code);
   }
   if (verdict.kind === 'rejected') {
-    return obs(verdict.outcome, verdict.code);
+    return stepFailure(verdict.outcome, verdict.code);
   }
   return verdict.observation;
+}
+
+/**
+ * Calls `invokeNative` once and waits for it. Once the step is told to stop, the call gets `CLEANUP_MS` to return;
+ * a call that ignores the abort is `hung`. Telling it to stop is not the same as it having finished.
+ */
+async function sendOnce<Msg, Tools, Spec, Obj>(
+  ports: StepOperationPorts<Msg, Tools, Spec, Obj>,
+  nativeRequest: LaneNativeRequest<Msg, Tools, Spec>,
+  stop: AbortSignal,
+  causeNow: () => Cause | undefined,
+): Promise<{ sent: Sent<Msg, Obj> | 'hung'; cause?: Cause }> {
+  const call: Promise<Sent<Msg, Obj>> = (async () =>
+    ports.invokeNative(nativeRequest))().then(
+    (native): Sent<Msg, Obj> => ({ threw: false, native }),
+    (): Sent<Msg, Obj> => ({ threw: true }),
+  );
+  const stopped = new Promise<'stopped'>((resolve) => {
+    stop.addEventListener(
+      'abort',
+      () => {
+        resolve('stopped');
+      },
+      { once: true },
+    );
+  });
+  const first = await Promise.race([call, stopped]);
+  if (first !== 'stopped') {
+    return { sent: first };
+  }
+  const cause = causeNow();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const hung = new Promise<'hung'>((resolve) => {
+    timer = setTimeout(() => {
+      resolve('hung');
+    }, CLEANUP_MS);
+  });
+  try {
+    return { sent: await Promise.race([call, hung]), ...(cause && { cause }) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Reads one native result into a verdict and the observed quantity, cost and cleanup. Absent is never zero. */
+function readResult<Msg, Obj>(
+  request: LaneStepRequest<Msg>,
+  sent: Sent<Msg, Obj> | 'hung',
+): {
+  verdict: LaneVerdict<Msg, Obj>;
+  quantity: LaneQuantity;
+  cost: LaneCost;
+  cleanup: 'confirmed' | 'unconfirmed';
+} {
+  // A throw, a hang or a malformed result after a send is an unresolved exposure, never a rejected step.
+  const unresolved = (code: string) =>
+    ({
+      verdict: { kind: 'unknown', code },
+      quantity: { state: 'unresolved' },
+      cost: { state: 'unresolved' },
+      cleanup: 'unconfirmed',
+    }) as const;
+  if (sent === 'hung') {
+    return unresolved('native-hung');
+  }
+  if (sent.threw) {
+    return unresolved('native-threw');
+  }
+  const native = sent.native;
+  try {
+    const observed = {
+      quantity: sanitizeQuantity(native.quantity),
+      cost: sanitizeCost(native.cost),
+      cleanup: native.cleanup === 'confirmed' ? 'confirmed' : 'unconfirmed',
+    } as const;
+    if (native.kind === 'error') {
+      const code = native.transient ? 'transient' : 'native-error';
+      return { ...observed, verdict: { kind: 'error', code } };
+    }
+    if (
+      !Array.isArray(native.toolCalls) ||
+      !Array.isArray(native.content) ||
+      !Array.isArray(native.responseMessages)
+    ) {
+      throw new TypeError('malformed native result');
+    }
+    return { ...observed, verdict: classifyNative(request, native) };
+  } catch {
+    return unresolved('native-malformed');
+  }
 }
