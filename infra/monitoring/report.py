@@ -10,12 +10,16 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from bisect import bisect_left
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
 from records import (
+    FAST_WINDOW_NS,
+    ROLLUP_HOUR_NS,
+    ROLLUP_MINUTE_NS,
     InjectableClock,
     MetricStats,
     SCHEMA_VERSION,
@@ -185,30 +189,188 @@ def load_records_in_window(
     return records, gaps
 
 
-def metric_stats_from_block(block: Mapping[str, Any]) -> MetricStats:
-    return MetricStats(
-        min=block.get("min"),
-        max=block.get("max"),
-        sum=int(block.get("sum", 0)),
-        count=int(block.get("count", 0)),
-    )
+def metric_stats_from_block(block: Mapping[str, Any]) -> Optional[MetricStats]:
+    """Stored min/max/sum/count block, or None when it carries no usable observation."""
+    count = block.get("count")
+    total = block.get("sum")
+    if type(count) is not int or type(total) is not int or count <= 0:
+        return None
+    if block.get("min") is None or block.get("max") is None:
+        return None
+    return MetricStats(min=block["min"], max=block["max"], sum=total, count=count)
+
+
+_HOST_TIER_LABELS = ("raw", "minute", "hour")
+_ROLLUP_WIDTH_NS = {"minute": ROLLUP_MINUTE_NS, "hour": ROLLUP_HOUR_NS}
+_INCOMPLETE_BUCKET_DETAIL_LIMIT = 20
+_HOST_SELECTION_NOTE = (
+    "raw windows, minute and hour rollups are resolutions of the same samples; each sample "
+    "counts once, finer evidence preferred. Records are chosen by emission observedAt, so a "
+    "rollup emitted inside the window may include samples from before its start. complete "
+    "describes this evidence selection, not continuous sampling across the requested interval."
+)
+
+
+@dataclass(frozen=True)
+class _HostEvidence:
+    """One host record placed on its session's monotonic window-start axis."""
+
+    record: Mapping[str, Any]
+    tier: int
+    start_ns: int
+    end_ns: int
+    windows: int
+
+
+def _decimal_ns(value: Any) -> Optional[int]:
+    """Non-negative monotonic nanoseconds (int or decimal string), else None."""
+    if type(value) is int:
+        return value if value >= 0 else None
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        return int(value)
+    return None
+
+
+def _host_evidence(record: Mapping[str, Any]) -> Optional[_HostEvidence]:
+    """Interval semantics of host.rollup_host_windows: a window belongs to the bucket holding its start."""
+    if record.get("kind") == "host_window":
+        window = record.get("window")
+        start = _decimal_ns(window.get("startMonotonicNs")) if isinstance(window, Mapping) else None
+        if start is None:
+            return None
+        return _HostEvidence(record=record, tier=0, start_ns=start, end_ns=start + 1, windows=1)
+    rollup = record.get("rollup")
+    if not isinstance(rollup, Mapping) or rollup.get("label") not in _HOST_TIER_LABELS[1:]:
+        return None
+    start = _decimal_ns(rollup.get("startMonotonicNs"))
+    width = _ROLLUP_WIDTH_NS[rollup["label"]]
+    windows = rollup.get("observedWindows")
+    if (
+        start is None
+        or _decimal_ns(rollup.get("widthNs")) != width
+        or start % width
+        or type(windows) is not int
+        or not 0 <= windows <= width // FAST_WINDOW_NS
+    ):
+        return None
+    tier = _HOST_TIER_LABELS.index(rollup["label"])
+    return _HostEvidence(record=record, tier=tier, start_ns=start, end_ns=start + width, windows=windows)
+
+
+class _SelectedTier:
+    """Sorted, non-overlapping selected intervals of one tier with prefix window counts."""
+
+    def __init__(self, items: Sequence[_HostEvidence]) -> None:
+        self.starts = [item.start_ns for item in items]
+        self.ends = [item.end_ns for item in items]
+        self.prefix = [0]
+        for item in items:
+            self.prefix.append(self.prefix[-1] + item.windows)
+
+    def overlap(self, start: int, end: int) -> tuple[bool, int, bool]:
+        """(overlaps, windows wholly inside [start, end), whether any interval straddles an edge)."""
+        lo = bisect_left(self.starts, start)
+        hi = bisect_left(self.starts, end)
+        left_straddle = lo > 0 and self.ends[lo - 1] > start
+        right_straddle = hi > lo and self.ends[hi - 1] > end
+        inside = self.prefix[hi] - self.prefix[lo]
+        if right_straddle:
+            inside -= self.prefix[hi] - self.prefix[hi - 1]
+        return hi > lo or left_straddle, inside, left_straddle or right_straddle
+
+
+def select_host_evidence(
+    records: Sequence[Mapping[str, Any]],
+) -> tuple[list[Mapping[str, Any]], dict[str, Any]]:
+    """Choose non-overlapping host windows/rollups per (scopeId, collectorSession), finest first."""
+    by_identity: dict[tuple[str, str], list[list[_HostEvidence]]] = {}
+    unusable = 0
+    for record in records:
+        if record.get("kind") not in ("host_window", "host_rollup"):
+            continue
+        scope, session = record.get("scopeId"), record.get("collectorSession")
+        evidence = _host_evidence(record)
+        if evidence is None or not isinstance(scope, str) or not scope or not isinstance(session, str) or not session:
+            unusable += 1
+            continue
+        tiers = by_identity.setdefault((scope, session), [[], [], []])
+        tiers[evidence.tier].append(evidence)
+
+    selected: list[Mapping[str, Any]] = []
+    counts = {label: 0 for label in _HOST_TIER_LABELS}
+    excluded = 0
+    ambiguous = 0
+    incomplete: list[dict[str, Any]] = []
+    for (scope, session), tiers in sorted(by_identity.items()):
+        finer: list[_SelectedTier] = []
+        for tier, candidates in enumerate(tiers):
+            kept: list[_HostEvidence] = []
+            for item in sorted(candidates, key=lambda entry: entry.start_ns):
+                occupied_end = kept[-1].start_ns + FAST_WINDOW_NS if tier == 0 and kept else 0
+                if kept and item.start_ns < max(kept[-1].end_ns, occupied_end):
+                    ambiguous += 1
+                    continue
+                overlaps = [index.overlap(item.start_ns, item.end_ns) for index in finer]
+                if not any(hit for hit, _, _ in overlaps):
+                    kept.append(item)
+                    continue
+                excluded += 1
+                covered = sum(inside for _, inside, _ in overlaps)
+                capacity = (item.end_ns - item.start_ns) // FAST_WINDOW_NS
+                # Matching counts do not prove the same windows: only a fully covered nominal bucket does.
+                if any(straddle for _, _, straddle in overlaps) or covered < capacity:
+                    incomplete.append(
+                        {
+                            "scopeId": scope,
+                            "collectorSession": session,
+                            "label": _HOST_TIER_LABELS[tier],
+                            "startMonotonicNs": str(item.start_ns),
+                            "widthNs": str(item.end_ns - item.start_ns),
+                            "observedWindows": item.windows,
+                            "nominalWindows": capacity,
+                            "windowsFromFinerEvidence": covered,
+                        }
+                    )
+            finer.append(_SelectedTier(kept))
+            counts[_HOST_TIER_LABELS[tier]] += len(kept)
+            selected.extend(item.record for item in kept)
+
+    coverage = {
+        "selectedRecords": counts,
+        "excludedOverlapping": excluded,
+        "unusableRecords": unusable,
+        "ambiguousRecords": ambiguous,
+        "incompleteBucketCount": len(incomplete),
+        "incompleteBuckets": incomplete[:_INCOMPLETE_BUCKET_DETAIL_LIMIT],
+        "complete": bool(selected) and not (unusable or ambiguous or incomplete),
+        "selectionNote": _HOST_SELECTION_NOTE,
+    }
+    return selected, coverage
 
 
 def merge_host_metric_stats(records: Sequence[Mapping[str, Any]], metric: str) -> dict[str, Any]:
-    """Weighted merge via sum/count; preserves spike max across windows."""
+    """Weighted sum/count merge over non-overlapping host evidence; absent metric stays null.
+
+    Selected records without samples of this metric keep coverage incomplete.
+    """
+    selected, coverage = select_host_evidence(records)
     merged = MetricStats(min=None, max=None, sum=0, count=0)
-    for record in records:
-        kind = record.get("kind")
-        if kind not in ("host_window", "host_rollup"):
-            continue
-        block = record.get("metrics", {}).get(metric)
-        if not isinstance(block, Mapping):
-            continue
-        merged = MetricStats.merge(merged, metric_stats_from_block(block))
+    without_metric = 0
+    for record in selected:
+        metrics = record.get("metrics")
+        block = metrics.get(metric) if isinstance(metrics, Mapping) else None
+        stats = metric_stats_from_block(block) if isinstance(block, Mapping) else None
+        if stats is None:
+            without_metric += 1
+        else:
+            merged = MetricStats.merge(merged, stats)
     result = merged.as_dict()
     result["coverage"] = {
         "sampleCount": merged.count,
         "absentIsNull": True,
+        **coverage,
+        "recordsWithoutMetric": without_metric,
+        "complete": coverage["complete"] and without_metric == 0 and merged.count > 0,
     }
     return result
 
@@ -216,7 +378,11 @@ def merge_host_metric_stats(records: Sequence[Mapping[str, Any]], metric: str) -
 def aggregate_fast_spike_max(
     records: Sequence[Mapping[str, Any]], metric: str = "MemAvailable"
 ) -> Optional[int]:
-    """Return retained observed max across fast windows (spike between samples may be missed)."""
+    """Highest observed sample in retained raw windows: an observed extreme, not a kernel peak.
+
+    A spike between samples may be missed. Not the minimum available memory, which is the
+    aggregate min.
+    """
     peak: Optional[int] = None
     for record in records:
         if record.get("kind") != "host_window":
@@ -448,19 +614,20 @@ def top_process_peaks(
     }
 
 
-def nested_runtime_attribution(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Separate pod/container/host layers; flag risky double-count if identical bytes in two layers."""
-    host_bytes: Optional[int] = None
+def nested_runtime_attribution(
+    records: Sequence[Mapping[str, Any]], *, host_mem_available_min: Optional[int]
+) -> dict[str, Any]:
+    """Separate pod/container/host layers; flag risky double-count if identical bytes in two layers.
+
+    host_mem_available_min is the minimum of the selected host MemAvailable aggregate.
+    """
+    host_bytes = host_mem_available_min
     docker: list[dict[str, Any]] = []
     pods: list[dict[str, Any]] = []
     cgroups: list[dict[str, Any]] = []
     for record in records:
         kind = record.get("kind")
-        if kind == "host_window":
-            block = record.get("metrics", {}).get("MemAvailable")
-            if isinstance(block, Mapping) and block.get("min") is not None:
-                host_bytes = int(block["min"])
-        elif kind == "docker_snapshot":
+        if kind == "docker_snapshot":
             container = record.get("container")
             if isinstance(container, Mapping):
                 mem = container.get("memoryBytes")
@@ -790,7 +957,7 @@ def build_report_payload(
         mem_available["spikeMaxRetained"] = spike_max
     counters = counter_deltas_same_identity(records)
     process = top_process_peaks(records)
-    nested = nested_runtime_attribution(records)
+    nested = nested_runtime_attribution(records, host_mem_available_min=mem_available["min"])
     operations = collect_operation_spans(
         [record for record in records if record.get("kind") == "operation" or record.get("source", "").startswith("operation")]
     )
@@ -827,7 +994,9 @@ def build_report_payload(
         "pidReuse": detect_pid_reuse_events(records),
         "clockJumps": collect_clock_jumps(records),
         "staleSources": detect_stale_summaries(records),
-        "partialRange": len(records) == 0 or bool(segment_gaps),
+        "partialRange": len(records) == 0
+        or bool(segment_gaps)
+        or not mem_available["coverage"]["complete"],
         "correlationNote": "temporal evidence only; no automatic causality",
     }
     netdata = netdata or NetdataClient()
@@ -852,7 +1021,8 @@ def format_report_table(payload: Mapping[str, Any]) -> str:
     lines = [
         f"window: {payload.get('window', {}).get('from')} .. {payload.get('window', {}).get('to')}",
         f"records: {payload.get('recordCount', 0)} companion: {payload.get('companion', {}).get('state')}",
-        f"MemAvailable mean: {host.get('mean')} count: {host.get('count')} max: {host.get('max')}",
+        f"MemAvailable mean: {host.get('mean')} count: {host.get('count')} min: {host.get('min')} max: {host.get('max')}",
+        f"MemAvailable coverage complete: {host.get('coverage', {}).get('complete')}",
         f"spikeMaxRetained: {host.get('spikeMaxRetained')}",
         f"netdata tier: {payload.get('netdata', {}).get('tier')} ambiguous: {payload.get('netdata', {}).get('tierAmbiguous')}",
         f"operations incomplete: {len(payload.get('operations', {}).get('incomplete', []))}",
