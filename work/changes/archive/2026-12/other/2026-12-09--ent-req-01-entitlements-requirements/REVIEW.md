@@ -74,3 +74,30 @@ Reviewer: ChatGPT (independent). Reviewed candidate: `67c6920add7d2f7d090e1804cd
 > Return the corrected SHA, exact correction summary, factual retirement receipt and verification limitations.
 >
 > No implementation, integration join, provider call or new persistence is authorized in this correction.
+
+## Focused confirmation — ACCEPTED
+
+Reviewer: ChatGPT (independent). Reviewed candidate: `4ef0506fc907400a336bef133c546c7597770473`. Observed main: `cb095cf359141744449c1108365df05ad4f7f2e2`. Persisted unchanged below.
+
+> ChatGPT's focused confirmation: ACCEPTED.
+>
+> Reviewed candidate: `4ef0506fc907400a336bef133c546c7597770473`.
+> Observed main: `cb095cf359141744449c1108365df05ad4f7f2e2`.
+>
+> H01, H02, M01 and M02 are resolved. No further broad review is required.
+>
+> Save this confirmation in the existing review record.
+>
+> The owner authorizes source-only retirement of the inactive legacy Entitlements modules, separately from historical financial cutover.
+>
+> Make the following precise normative reconciliation before closure:
+>
+> - Source-only retirement is permitted when tracked executable consumers, current recovery dependencies and supported compatibility dependencies have been eliminated or accounted for, with exact historical source and semantics retained as provenance.
+> - Historical data retirement, abandonment of applicable historical restrictions, financial cutover and release of outstanding liability remain separately gated. Source retirement establishes none of them.
+> - Unknown historical deployed state remains an explicit limitation, not an assertion that historical records do not exist.
+> - Preserve G-ENT-01/02 and all financial, native and funded activation gates.
+> - Qualify the spending contract's "explicit positive eligibility is required" statement by the applicable selected capability policy. Current sponsored gameplay uses its selected server authorization composition; independent account-grant evaluation remains a distinct future integration.
+>
+> Do not authorize production entitlement integration or modify any data.
+>
+> Reconcile current main, close/archive ENT-REQ-01 and join under the repository's normal lock and verification procedure.

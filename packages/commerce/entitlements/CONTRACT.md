@@ -141,7 +141,7 @@ No persistence, issuance or operator route is commissioned.
 - the Storyteller dispatch-route registry;
 - current-row parsing.
 
-Host-time availability and optional legacy restrictions in these modules are not current transactional authority. Retirement follows the [legacy invariant](#invariants).
+Host-time availability and optional legacy restrictions in these modules are not current transactional authority. Their source may be retired under the [legacy retirement invariant](#invariants); their historical semantics stay bound through provenance.
 
 ## Invariants
 
@@ -164,12 +164,20 @@ Host-time availability and optional legacy restrictions in these modules are not
   - Changes never rewrite original attribution or free outstanding exposure.
   - Unknown quantities are never zero.
 - **Monetary scope.** Money is scoped to the platform and the account. A story carries resource restrictions and is where expense is attributed. It never has its own monetary allowance.
-- **Legacy retirement.** A legacy contract, export or persisted representation is retired only after all of the following:
-  - a census of its tracked consumers and of any deployed ones;
-  - exclusive custody of any outstanding liability;
-  - an exact mapping of every applicable legacy restriction to current enforcement, with none dropped.
+- **Legacy retirement.** Source and data are retired separately.
+  - **Source-only retirement** of a legacy module or export is permitted (owner authorization, 2026-12-09) once all of the following hold:
+    - its tracked executable consumers, current recovery dependencies and supported compatibility dependencies have been eliminated or accounted for;
+    - its exact historical source and semantics are retained as provenance.
+  - **Separately gated, each in its own right:**
+    - retiring historical data;
+    - abandoning an applicable historical restriction (allowed only after every one is mapped exactly to current enforcement, with none dropped);
+    - a financial cutover;
+    - releasing outstanding liability (requires its exclusive custody).
 
-  Deleting source never deletes records or the obligations they carry.
+    Source retirement establishes none of these.
+
+  - Unknown historical deployed state remains an explicit limitation. Nothing here asserts that historical records do not exist.
+  - Deleting source never deletes records or the obligations they carry. G-ENT-01/02 and every financial, native and funded activation gate stay in force.
 
 - **Explicit inputs.** Evaluation reads no clock, database or network. Current authority and the decision time come from the trusted composer, which owns their completeness.
 

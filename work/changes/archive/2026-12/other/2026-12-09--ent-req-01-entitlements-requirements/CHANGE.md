@@ -1,12 +1,12 @@
 # ENT-REQ-01 | Entitlements requirement set
 
-**State:** corrected candidate for focused review on `change/ent-req-01-entitlements-requirements`; not joined. Review 01 of `67c6920ad` returned REVISE (H01, H02, M01, M02 and a retirement receipt). It is recorded unchanged in [REVIEW.md](REVIEW.md), and the corrections are listed under [review 01 corrections](#review-01-corrections).
+**State:** Done (2026-12-09). Review 01 of `67c6920ad` returned REVISE; the focused confirmation ACCEPTED `4ef0506fc` ([review record](REVIEW.md)). Before closure, the normative reconciliation the confirmation requested was applied: the legacy-retirement invariant now separates source-only retirement (owner-authorized) from data, restriction, cutover and liability gates, and the spending contract's positive-eligibility statement is qualified by the applicable selected capability policy. Squash-joined to `main` (landed SHA in the [archive ledger](../../README.md)).
 **Kind:** documentation.
 **Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session as a bounded requirements-first consolidation. Executor: Claude Code (Sonnet). Base: `main` `69e2bc0e2`. The planner observed `9746cfb4b`; the intervening commits are CP-SIMP-01 records, outside every file touched here.
 **Planner admission:** compact direct work; this file alone. Pre-join review: ChatGPT's independent review.
 
-> **Current-source map:** [Entitlements README](../../../../packages/commerce/entitlements/README.md).
-> **Primary governing heading:** [Entitlements requirements](../../../../packages/commerce/entitlements/CONTRACT.md). Cross-package owner: the [spending contract](../../../../docs/technical/platform/spending-and-entitlements.md).
+> **Current-source map:** [Entitlements README](../../../../../../packages/commerce/entitlements/README.md).
+> **Primary governing heading:** [Entitlements requirements](../../../../../../packages/commerce/entitlements/CONTRACT.md). Cross-package owner: the [spending contract](../../../../../../docs/technical/platform/spending-and-entitlements.md).
 > **Known trap:** reading `admitSponsoredFunding` as proof of capability entitlement. It checks the shape of a Usage rule.
 > **Scope/permission:** documentation only. No production source, schema, test, configuration or tooling change. No provider call.
 
@@ -43,7 +43,7 @@ One compact requirement set, in the standard headings, replaces the superseded c
 3. **Persistence.** No current migration defines an entitlement, grant or legacy Storyteller policy table. The allowance lives in Usage's `usage_policy_revision.rules`.
    - The legacy row parsers describe tables removed by the DB-RESET-01 baseline (`49ce74fce`, 2026-12-03).
    - Rows in databases deployed before that reset are uninventoried. That uncertainty belongs to the historical liability gate, not to a current dependency.
-4. **Sponsorship policy.** The latest authorized ordinary policy is the account-shared, nonrenewing `sponsored-lifetime` allowance (owner decision 2026-12-07; [Usage requirements](../../../../packages/commerce/usage/REQUIREMENTS.md)). Older story-scope budgets and live mission-permission spending are retired compatibility, owned by Usage's requirement set. This Change states only the Entitlements side: money belongs to the platform and the account, never to a story.
+4. **Sponsorship policy.** The latest authorized ordinary policy is the account-shared, nonrenewing `sponsored-lifetime` allowance (owner decision 2026-12-07; [Usage requirements](../../../../../../packages/commerce/usage/REQUIREMENTS.md)). Older story-scope budgets and live mission-permission spending are retired compatibility, owned by Usage's requirement set. This Change states only the Entitlements side: money belongs to the platform and the account, never to a story.
 5. **Collisions.**
    - No open Change, Design or worktree owns `packages/commerce/entitlements`.
    - Other branches touched the affected files, all already joined: DEV-05A, DEV-07F batches 2/3, DEV-WATCH-01, GAME-OBS-06B/07A, USG-REQ-01 and RH-03.
@@ -102,6 +102,7 @@ Replaces nothing executable.
 ## Acceptance and handoff
 
 - **Verification:** prettier on the touched files PASS; `pnpm docs:orphans` PASS (90 reachable, 0 orphaned); `pnpm check:structure` PASS against `69e2bc0e2`; `pnpm docs:links` reports 9 warnings, all the pre-existing untracked `docs/Denis_stuff_dont_delete` target, none in a touched file; `@offscreen/entitlements` unit tests 102/102 as a behavior anchor for the restated eligibility and sponsorship semantics (source unchanged).
+- **Successor:** ENT-SIMP-01, commissioned 2026-12-09: source-only retirement of the legacy modules and consolidation of the sponsored check under Usage.
 - **Unselected:** future production entitlement integration and its grant issuance model. Production use is not authorized; the G-ENT, G-AUTHZ and C01 gates are unchanged.
 - **Simplification lead (observation, not commissioned):** retire the three legacy subpaths and their 298 test lines once the retirement invariant's custody condition is settled. The sponsored predicate could also move to, or be shared with, Usage's existing rule-key owner, since its funding-mode argument is constant at the sole consumer.
 
