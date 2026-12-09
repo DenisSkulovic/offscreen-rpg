@@ -14,6 +14,8 @@ import {
   latestPolicy,
   lockFinance,
   projectRule,
+  readLaneHoldFacts,
+  readTrustedPolicy,
   sampleNow,
   type Db,
   type Tx,
@@ -324,30 +326,6 @@ function actionRow(
   };
 }
 
-/** Lane facts that block resume, read under the finance lock. */
-async function laneExposure(
-  tx: Tx,
-  laneId: string,
-): Promise<{ unresolved: boolean; unacked: boolean }> {
-  const result = await tx.execute<{
-    unresolved: boolean;
-    unacked: boolean;
-  }>(sql`
-    select
-      exists (select 1 from usage_attempt a
-        where a.lane_id = ${laneId}::uuid and a.state in ('dispatch_committed', 'uncertain')) as unresolved,
-      exists (select 1 from usage_observation b
-        join usage_attempt a on a.id = b.attempt_id
-        where a.lane_id = ${laneId}::uuid and b.requires_hold
-          and not exists (select 1 from usage_admin_action x
-            where x.kind = 'acknowledge_incident' and x.incident_id = b.id)) as unacked`);
-  const row = result.rows[0];
-  if (row === undefined) {
-    throw new Error('Lane exposure returned no row');
-  }
-  return row;
-}
-
 /**
  * Platform policy complete and every latest platform and account rule non-negative
  * against the exact sampled projection. Bounded: more than 1000 scopes is a refusal.
@@ -372,15 +350,16 @@ async function policyState(
   const projections: RuleProjectionFacts[] = [];
   for (const row of scopes.rows) {
     const scope: ScopeRef = { kind: row.scope_kind, key: row.scope_key };
-    const latest = await latestPolicy(tx, laneId, scope);
-    const rules = policyRulesSchema.safeParse(latest?.rules);
-    if (!rules.success) {
+    // Only a policy whose rules match their stored digest can authorize resume.
+    const policy = await readTrustedPolicy(tx, laneId, scope);
+    if (policy.status !== 'trusted') {
       return { platformComplete, headroomOk: false };
     }
     if (scope.kind === 'platform') {
-      platformComplete = mandatoryRuleGap('platform', rules.data) === undefined;
+      platformComplete =
+        mandatoryRuleGap('platform', policy.rules) === undefined;
     }
-    for (const rule of rules.data) {
+    for (const rule of policy.rules) {
       const projection = await projectRule(tx, rule, scope, now, transport);
       projections.push({
         scope,
@@ -951,13 +930,13 @@ export async function executeAdminCommand(
         if (approvalRefusal !== undefined) {
           return refuse(approvalRefusal);
         }
-        const exposure = await laneExposure(tx, lane.id);
+        const exposure = await readLaneHoldFacts(tx, lane.id);
         const policy = await policyState(tx, lane.id, now, laneTransport);
         const approvals = routeApprovalsSchema.safeParse(lane.routeApprovals);
         const refusal = resumeRefusal({
           revision: lane.revision,
-          unresolvedEffect: exposure.unresolved,
-          unacknowledgedHold: exposure.unacked,
+          unresolvedEffect: exposure.unresolvedEffect,
+          unacknowledgedHold: exposure.unacknowledgedHold,
           approvedRoutes: approvals.success ? approvals.data.length : 0,
           platformPolicyComplete: policy.platformComplete,
           headroomOk: policy.headroomOk,

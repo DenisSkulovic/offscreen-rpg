@@ -219,20 +219,10 @@ function fakeDb(world: World = {}) {
           ],
         };
       }
-      if (sql.includes('from usage_observation')) {
-        return {
-          rows: world.usage?.held
-            ? [
-                {
-                  attempt_id: SEND,
-                  id: SEND,
-                  kind: 'conflict',
-                  hold: '1',
-                  acked: false,
-                },
-              ]
-            : [],
-        };
+      // Usage's exact incident facts for each attempt of the operation.
+      if (sql.includes('as held')) {
+        const held = world.usage?.held ?? false;
+        return { rows: [{ id: SEND, held, conflict: held }] };
       }
       if (sql.includes('lock_timeout')) {
         log.push('lock timeout');

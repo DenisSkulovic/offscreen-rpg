@@ -3,12 +3,10 @@ import {
   findLane,
   findOperationById,
   listAttempts,
-  listIncidents,
+  readAttemptHolds,
   readTotals,
-  type IncidentRow,
   type Tx,
 } from '../db/queries.js';
-import { incidentUnresolved } from '../operations.js';
 import { assertActive, type FinanceLock } from './finance.js';
 
 /*
@@ -34,8 +32,8 @@ const IN_FLIGHT = new Set(['reserved', 'dispatch_committed', 'uncertain']);
 export interface ClearanceFacts {
   readonly closedToNew: boolean;
   readonly attemptStates: readonly string[];
-  readonly incidents: readonly IncidentRow[];
-  readonly lane: { readonly lastResumeRevision: bigint };
+  /** Some attempt has an unresolved hold observation, or lacks exact incident facts. */
+  readonly unresolvedIncident: boolean;
   readonly pendingMicrousd: bigint;
 }
 
@@ -47,7 +45,7 @@ export function clearanceOf(facts: ClearanceFacts): ClearanceResult {
   if (facts.attemptStates.some((state) => IN_FLIGHT.has(state))) {
     return { status: 'blocked', reason: 'attempt_in_flight' };
   }
-  if (facts.incidents.some((item) => incidentUnresolved(item, facts.lane))) {
+  if (facts.unresolvedIncident) {
     return { status: 'blocked', reason: 'open_incident' };
   }
   if (facts.pendingMicrousd !== 0n) {
@@ -79,12 +77,13 @@ export async function publicationClearance(
     return { status: 'blocked', reason: 'operation_missing' };
   }
   const attempts = await listAttempts(tx, operation.id);
-  const incidents = await listIncidents(tx, operation.id);
+  const holds = await readAttemptHolds(tx, operation.id);
   return clearanceOf({
     closedToNew: operation.closedToNewAt !== null,
     attemptStates: attempts.map((attempt) => attempt.state),
-    incidents,
-    lane,
+    unresolvedIncident: attempts.some(
+      (attempt) => holds.get(attempt.id)?.held !== false,
+    ),
     pendingMicrousd: totals.pending,
   });
 }

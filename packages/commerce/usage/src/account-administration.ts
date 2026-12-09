@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { publishPolicyInTransaction } from './admin.js';
-import { policyDigest, ruleRemaining, type ScopeRef } from './budgets.js';
+import { ruleRemaining, type ScopeRef } from './budgets.js';
 import {
   findOwnerAccounts,
   isAfter,
@@ -10,7 +10,7 @@ import {
   projectRule,
   type LaneTransport,
   readLaneHoldFacts,
-  latestPolicy,
+  readTrustedPolicy,
   sampleNow,
   toUtcIso,
   type Db,
@@ -22,7 +22,6 @@ import {
   canonicalDigest,
   digestSchema,
   nonNegativeBigint,
-  policyRulesSchema,
   type MoneyRule,
 } from './schemas.js';
 import {
@@ -231,26 +230,6 @@ function refuse(reason: string): never {
 
 const setTransactionTimeout = (tx: Tx) =>
   tx.execute(sql`set local transaction_timeout = '5s'`);
-
-/** The latest rules, only if they parse and match the digest stored with them. */
-async function readTrustedPolicy(tx: Tx, laneId: string, scope: ScopeRef) {
-  const row = await latestPolicy(tx, laneId, scope);
-  if (row === undefined) {
-    return { status: 'missing' } as const;
-  }
-  const rules = policyRulesSchema.safeParse(row.rules);
-  if (
-    !rules.success ||
-    policyDigest(scope.kind, scope.key, row.revision, rules.data) !== row.digest
-  ) {
-    return { status: 'untrusted' } as const;
-  }
-  return {
-    status: 'trusted',
-    revision: row.revision,
-    rules: rules.data,
-  } as const;
-}
 
 const isPlainLifetime = (rule: MoneyRule) =>
   rule.window.kind === 'lifetime' && rule.selector === undefined;

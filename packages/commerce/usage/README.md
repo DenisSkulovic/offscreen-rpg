@@ -30,12 +30,12 @@ Adjacent owners: [Entitlements](../entitlements/CONTRACT.md) (capability permiss
 | File | Responsibility |
 | --- | --- |
 | `src/composition/finance.ts` | The one transaction runner: opens the transaction, takes the finance lock, classifies refusal, conflict and commit-unknown |
-| `src/operations.ts` | Open (T0), reserve (T1), close, release, inspect; authority, lane, rule and snapshot checks |
+| `src/operations.ts` | Open (T0), reserve (T1), close, release, inspect; the one stored-admission reconstruction and authority check (also used by authorize), lane, rule and snapshot checks |
 | `src/dispatch.ts` | Authorize (T2), permit claim and synchronous consume |
 | `src/settlement.ts` | Observations, final charge, hold reasons and incidents |
 | `src/admin.ts` | Protected operator commands and policy publication |
 | `src/account-administration.ts` | Local allowance read and write |
-| `src/db/queries.ts` | Finance lock, rule sums, windows, lane eligibility, totals |
+| `src/db/queries.ts` | Finance lock, the shared A/P/U/H expressions for totals and rule sums, windows, the trusted latest-policy read, lane eligibility, and the exact unresolved-incident predicate |
 | `src/budgets.ts` | Pure rule, snapshot and continuity logic; `deriveTotals` is a test-only specification of the SQL totals |
 | `src/money.ts` | Exact decimal and micro-USD arithmetic |
 | `src/composition/*` | Admission helpers, clearance, durable run binding, expense read |
@@ -51,10 +51,10 @@ Starting symbols: `financeTransaction`, `openIn`, `authorizeDispatch`, `observeA
 - **Recovery gaps.** `ackRefusal` (`src/admin.ts`) always refuses `amount_conflict` (`invoice_correction_unresolved`), refuses `effect_conflict`, `route_anomaly` and `reported_conflict` whenever custody is incompatible or the attempt is unsettled, and refuses `state_mismatch` whenever custody is incompatible or the attempt is neither settled nor released without effect. Those cases have no recovery through the current commands, so their lane cannot be resumed. `reported_conflict` itself is acknowledgeable once settled with compatible custody.
 - **Caller-trusted inputs.** `reserveAttempt` trusts the composer's bound (Models must derive it as price × native maxima, rounded up); `observedAt` is caller time (not used in predicates); the account owner check depends on the composer's authority callback.
 - **Retired paths kept for compatibility.** Live-permission mission spending (`live_permission_*` columns, migration 0015) and story-scope policy are refused for new work and kept only while stored operations depend on them; both are eligible for safe retirement under [historical compatibility](REQUIREMENTS.md#invariants).
-- **Expense read.** The only caller is Story Play's local `development-poc` inspection, under the `play prepare` grant profile; the shipped `game_runtime` role is not qualified for it. Its unbounded incident `EXISTS` predicate must be reconciled whenever incident, disposition or totals semantics change.
+- **Expense read.** The only caller is Story Play's local `development-poc` inspection, under the `play prepare` grant profile; the shipped `game_runtime` role is not qualified for it.
 - **Administration lane binding (High, with Admin; source-derived, not native-reproduced).** `setAccountAllowance()` in `src/account-administration.ts` calls `pickAdministrativeLane()` again for a new publication instead of using the lane the operator read, so a live lane provisioned after a scripted read can receive the change. With an ambiguous lane set, `readUsageSnapshot()` reports zero totals and missing policies instead of `unavailable`. Both are recorded in [Admin limits](../../domain/admin/README.md#limits).
 - **Administration.** The allowance login cannot insert `usage_admin_action.attempt_id` or `incident_id`, so it cannot acknowledge or reconcile. With no free Admin connection for 2 s a write is reported unconfirmed although nothing was sent; resending is safe. Holding the allowance login's password still allows inserting any policy row, so it is for a trusted local host only.
-- **Tests.** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10. A finance-lock expiry test depends on a 600 ms sleep and can flake on WSL2. Five Story Play `usage-binding` unit fixtures fail because their fake transaction lacks `selectDistinctOn` (open since the 2026-12-09 checkpoint).
+- **Tests.** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10. A finance-lock expiry test depends on a 600 ms sleep and can flake on WSL2. Five Story Play `usage-binding` unit fixtures fail because their fake transaction lacks `selectDistinctOn` (open since the 2026-12-09 checkpoint). Story Play unit fakes answer Usage's private SQL by its text, so they must follow any change to it.
 
 Administration read, measured on one developer machine with synthetic history (2 attempts and 2 observations per operation, 2 account and 1 platform rule), PostgreSQL 18. Not a capacity claim.
 
@@ -85,4 +85,4 @@ USAGE_TEST_DISPOSABLE=1 USAGE_TEST_PG_MAJOR=<17|18> USAGE_TEST_ADMIN_URL=postgre
 
 It needs a separately authorized, owned, fresh loopback PostgreSQL (18 for development, 17 for compatibility) on its own port, plus `psql` and `bash`. The fixture refuses an ambient `DATABASE_URL`, URL options, role or database overrides, a non-`postgres` admin and any preexisting application or fixture role, and creates and removes only its own databases and roles. `USAGE_TEST_DISPOSABLE=1` is an operator assertion, not proof of ownership.
 
-Evidence, not acceptance: G03 14/14 on PostgreSQL 17.11 and 18.7 (2026-12-05); ADM-D01 A 97/97 on 18.7 at `08c1ce878`; the dual-mode checkpoint (2026-12-09) passed scripted-lane-provision 10, custody 14 and live-bootstrap 2 on 18. G03 and G04 are not accepted. Nothing here claims an actual supplier charge, privacy or funded activation.
+Evidence, not acceptance: G03 14/14 on PostgreSQL 17.11 and 18.7 (2026-12-05); ADM-D01 A 97/97 on 18.7 at `08c1ce878`; the dual-mode checkpoint (2026-12-09) passed scripted-lane-provision 10, custody 14 and live-bootstrap 2 on 18; USG-SIMP-01 passed the whole native suite, 129/129 including `financial-integrity` 4/4, on 18.7. G03 and G04 are not accepted. Nothing here claims an actual supplier charge, privacy or funded activation.
