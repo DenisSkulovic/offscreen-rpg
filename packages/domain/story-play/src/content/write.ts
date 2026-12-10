@@ -143,13 +143,49 @@ export const storedBase = async (
         liveDependents: await liveDependents(tx, storyId, row.digest),
       };
 
+/** The row's stored frame and chain columns: the prepared delta when the locked base still permits and keeps it, else the full frame. */
+async function placement(
+  prepared: PreparedContent,
+  base: StoredBase | undefined,
+  rowClass: ContentClass,
+) {
+  if (
+    prepared.base !== undefined &&
+    deltaPermitted(base, rowClass, prepared.byteLength)
+  ) {
+    const deltaBytes = prepared.base.delta.payload.length;
+    if (
+      deltaKept(
+        base,
+        prepared.byteLength,
+        deltaBytes,
+        prepared.full?.payload.length,
+      )
+    ) {
+      return {
+        ...prepared.base.delta,
+        baseDigest: base.digest,
+        depth: base.depth + 1,
+        chainBytes: base.chainBytes + deltaBytes,
+      };
+    }
+  }
+  return {
+    ...(prepared.full ?? (await encodeFull(prepared.text))),
+    baseDigest: null,
+    depth: 0,
+    chainBytes: 0,
+  };
+}
+
 /**
  * The single insert path of the story content store. The caller holds the shared content
  * scope lock. Locks the captured base and any existing target in one statement, in digest
  * order (`FOR NO KEY UPDATE`), refuses an erased target, re-applies the whole chain policy
  * to the stored values (any failed check inserts the full frame, so capture never fails for
  * physical reasons), inserts upgrade-only, and re-encodes an upgraded delta whose base is
- * optional as a full frame from the text in hand.
+ * optional as a full frame from the text in hand. An existing target that needs no class
+ * upgrade is returned as it is.
  */
 export async function putContent(
   tx: Tx,
@@ -171,35 +207,20 @@ export async function putContent(
   if (target?.erased) {
     throw new ContentErasedError(prepared.digest);
   }
-
-  let frame: Frame | undefined;
-  let baseDigest: string | null = null;
-  let depth = 0;
-  let chainBytes = 0;
-  if (prepared.base !== undefined) {
-    const base = await storedBase(
-      tx,
-      storyId,
-      locked.get(prepared.base.digest),
-    );
-    if (deltaPermitted(base, rowClass, prepared.byteLength)) {
-      const deltaBytes = prepared.base.delta.payload.length;
-      if (
-        deltaKept(
-          base,
-          prepared.byteLength,
-          deltaBytes,
-          prepared.full?.payload.length,
-        )
-      ) {
-        frame = prepared.base.delta;
-        baseDigest = base.digest;
-        depth = base.depth + 1;
-        chainBytes = base.chainBytes + deltaBytes;
-      }
-    }
+  // Reuse: the stored bytes stand and the class needs no upgrade. An authoritative row
+  // never deltas on an optional base, so there is nothing to re-encode.
+  if (
+    target !== undefined &&
+    (rowClass === 'optional' || target.class === 'authoritative')
+  ) {
+    return { digest: prepared.digest };
   }
-  frame ??= prepared.full ?? (await encodeFull(prepared.text));
+
+  const base =
+    prepared.base === undefined
+      ? undefined
+      : await storedBase(tx, storyId, locked.get(prepared.base.digest));
+  const stored = await placement(prepared, base, rowClass);
 
   await tx
     .insert(storyPlayContent)
@@ -208,11 +229,7 @@ export async function putContent(
       digest: prepared.digest,
       mediaType,
       byteLength: prepared.byteLength,
-      encoding: frame.encoding,
-      baseDigest,
-      depth,
-      chainBytes,
-      payload: frame.payload,
+      ...stored,
       class: rowClass,
     })
     .onConflictDoUpdate({

@@ -4,7 +4,7 @@ import { AuthorityDenied } from '@offscreen/stories';
 // (disposable PostgreSQL only); serial.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { after, before, mock, test } from 'node:test';
 import { Client } from 'pg';
 import {
   CHAIN_POLICY,
@@ -25,7 +25,7 @@ import {
   putContent,
   referenceContent,
 } from '../../src/content/write.js';
-import { readContentTexts } from '../../src/content/read.js';
+import { readContentTexts, readUnerasedTexts } from '../../src/content/read.js';
 import {
   ContentCorruptRefusal,
   ContentErasedRefusal,
@@ -135,6 +135,53 @@ test('a parentless capture is one full frame; replaying a write is idempotent', 
     )[0].n,
     1,
   );
+});
+
+test('reusing an existing digest that needs no upgrade locks once and writes nothing', async () => {
+  const { storyId } = await seedStory(fx);
+  const base = prose(200, 8);
+  const text = `${base}\nreused`;
+  await put(storyId, base, 'authoritative');
+  const digest = await put(storyId, text, 'authoritative', base);
+  const optional = await put(storyId, `${base}\nlight`, 'optional', base);
+  const prepared = await prepareContent({
+    text,
+    base: { digest: digestOf(base), text: base },
+  });
+  assert.ok(prepared.base, 'a delta was prepared');
+  const optionalPrepared = await prepareContent({
+    text: `${base}\nlight`,
+    base: { digest: digestOf(base), text: base },
+  });
+  const cases = [
+    { prepared, rowClass: 'authoritative' as const, digest },
+    { prepared, rowClass: 'optional' as const, digest },
+    {
+      prepared: optionalPrepared,
+      rowClass: 'optional' as const,
+      digest: optional,
+    },
+  ];
+  for (const c of cases) {
+    const before = await row(storyId, c.digest);
+    const result = await fx.runtime.transaction(async (tx) => {
+      await lockContentScopeShared(tx, storyId);
+      const insert = mock.method(tx, 'insert');
+      const execute = mock.method(tx, 'execute');
+      const out = await putContent(
+        tx,
+        storyId,
+        c.prepared,
+        'text/plain',
+        c.rowClass,
+      );
+      assert.equal(insert.mock.callCount(), 0, 'no insert');
+      assert.equal(execute.mock.callCount(), 1, 'only the lockRows statement');
+      return out;
+    });
+    assert.deepEqual(result, { digest: c.digest });
+    assert.deepEqual(await row(storyId, c.digest), before);
+  }
 });
 
 test('a delta records its base, depth and the chain bytes of its ancestors; the chain reads back exactly', async () => {
@@ -540,4 +587,71 @@ test('an erased digest stays erased: reads return content-erased, writes are ref
   assert.deepEqual(await eraseContent(fx.runtime, h.storyId, digest), {
     kind: 'already-erased',
   });
+});
+
+test('the tolerant read omits only erased targets, in one recursive statement per batch', async () => {
+  const { storyId } = await seedStory(fx);
+  const base = prose(200, 9);
+  const live = `${base}\nlive`;
+  const baseDigest = await put(storyId, base, 'authoritative');
+  const liveDigest = await put(storyId, live, 'authoritative', base);
+  const goneA = await put(storyId, 'erased a', 'authoritative');
+  const goneB = await put(storyId, 'erased b', 'authoritative');
+  for (const d of [goneA, goneB]) {
+    assert.equal((await eraseContent(fx.runtime, storyId, d)).kind, 'erased');
+  }
+  const readOnce = (digests: string[]) =>
+    fx.runtime.transaction(async (tx) => {
+      const execute = mock.method(tx, 'execute');
+      try {
+        return await readUnerasedTexts(tx, storyId, digests);
+      } finally {
+        assert.equal(
+          execute.mock.callCount(),
+          digests.length === 0 ? 0 : 1,
+          'one recursive statement',
+        );
+      }
+    });
+
+  // Mixed live and erased targets with duplicates.
+  const mixed = await readOnce([
+    liveDigest,
+    goneA,
+    liveDigest,
+    baseDigest,
+    goneA,
+    goneB,
+  ]);
+  assert.deepEqual(
+    [...mixed.entries()],
+    [
+      [liveDigest, live],
+      [baseDigest, base],
+    ],
+  );
+  assert.equal((await readOnce([goneA, goneB, goneA])).size, 0, 'all erased');
+  assert.equal((await readOnce([])).size, 0, 'empty input');
+
+  // A missing target is corrupt, not omitted.
+  await assert.rejects(
+    readOnce([liveDigest, goneA, sha256('absent')]),
+    CorruptContentError,
+  );
+
+  // A corrupted live target next to an erased sibling still fails closed.
+  const bad = await put(storyId, prose(120, 10), 'authoritative');
+  await rows(
+    'update story_play_content set payload = $3 where story_id = $1 and digest = $2',
+    [storyId, bad, Buffer.from('not a zstd frame')],
+  );
+  await assert.rejects(readOnce([goneA, bad]), CorruptContentError);
+
+  // The strict read still refuses an erased target.
+  await assert.rejects(
+    fx.runtime.transaction((tx) =>
+      readContentTexts(tx, storyId, [liveDigest, goneA]),
+    ),
+    ContentErasedError,
+  );
 });

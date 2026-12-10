@@ -14,20 +14,21 @@ export const textArray = (values: readonly string[]) =>
   sql`${sql.param([...values])}::text[]`;
 
 interface ChainRow {
-  readonly target: string;
   readonly digest: string;
   readonly baseDigest: string | null;
   readonly frame: Frame | undefined;
   readonly erased: boolean;
-  readonly level: number;
 }
 
-/** One recursive statement; carries its level, stops at 33 rows, never orders by stored depth. */
+/**
+ * One recursive statement; carries its level, stops at 33 rows, never orders by stored depth.
+ * Each requested digest maps to its chain, root first and the target last.
+ */
 async function chainRows(
   tx: Tx,
   storyId: string,
   digests: readonly string[],
-): Promise<ChainRow[]> {
+): Promise<Map<string, ChainRow[]>> {
   const { rows } = await tx.execute<{
     target: string;
     digest: string;
@@ -49,94 +50,91 @@ async function chainRows(
     )
     select target, digest, base_digest, encoding, payload, erased_at, lvl
     from c order by target, lvl desc`);
-  return rows.map((r) => ({
-    target: r.target,
-    digest: r.digest,
-    baseDigest: r.base_digest,
-    frame:
-      r.payload === null
-        ? undefined
-        : { encoding: r.encoding, payload: r.payload },
-    erased: r.erased_at !== null,
-    level: Number(r.lvl),
-  }));
+  const chains = new Map<string, ChainRow[]>();
+  for (const r of rows) {
+    const row: ChainRow = {
+      digest: r.digest,
+      baseDigest: r.base_digest,
+      frame:
+        r.payload === null
+          ? undefined
+          : { encoding: r.encoding, payload: r.payload },
+      erased: r.erased_at !== null,
+    };
+    const chain = chains.get(r.target);
+    if (chain) {
+      chain.push(row);
+    } else {
+      chains.set(r.target, [row]);
+    }
+  }
+  return chains;
+}
+
+/** The frames of a live target's chain, root first. A malformed chain fails closed. */
+function chainFrames(chain: readonly ChainRow[]): Frame[] {
+  if (chain.length > MAX_CHAIN_ROWS) {
+    throw new CorruptContentError('chain is too long');
+  }
+  if (chain[0]?.baseDigest !== null) {
+    throw new CorruptContentError('chain does not end in a full frame');
+  }
+  return chain.map((row) => {
+    if (row.erased || row.frame === undefined) {
+      throw new CorruptContentError('chain has an erased base');
+    }
+    return row.frame;
+  });
 }
 
 /**
- * Decoded text of each digest of the story. An erased target throws `ContentErasedError`;
- * a missing or erased base, an unbounded or malformed chain or a digest mismatch is
- * `CorruptContentError` (fail closed, nothing substituted); admission refusal is
- * `CodecBusyError`.
+ * Decoded text of each distinct digest, from one recursive statement. An erased target
+ * throws `ContentErasedError` or, with `erasedTarget: 'omit'`, is left out of the result;
+ * every other failure is the same for both.
  */
-export async function readContentTexts(
+async function reconstruct(
   tx: Tx,
   storyId: string,
   digests: readonly string[],
+  erasedTarget: 'throw' | 'omit',
 ): Promise<Map<string, string>> {
   const wanted = [...new Set(digests)];
   const texts = new Map<string, string>();
   if (wanted.length === 0) {
     return texts;
   }
-  const grouped = new Map<string, ChainRow[]>();
-  for (const row of await chainRows(tx, storyId, wanted)) {
-    const list = grouped.get(row.target);
-    if (list) {
-      list.push(row);
-    } else {
-      grouped.set(row.target, [row]);
-    }
-  }
+  const chains = await chainRows(tx, storyId, wanted);
   for (const digest of wanted) {
-    const chain = grouped.get(digest);
-    if (chain === undefined || chain[chain.length - 1]?.digest !== digest) {
+    const chain = chains.get(digest) ?? [];
+    const target = chain.at(-1);
+    if (target?.digest !== digest) {
       throw new CorruptContentError('content row is missing');
     }
-    if (chain[chain.length - 1]!.erased) {
+    if (target.erased) {
+      if (erasedTarget === 'omit') {
+        continue;
+      }
       throw new ContentErasedError(digest);
     }
-    if (chain.length > MAX_CHAIN_ROWS) {
-      throw new CorruptContentError('chain is too long');
-    }
-    if (chain[0]!.baseDigest !== null) {
-      throw new CorruptContentError('chain does not end in a full frame');
-    }
-    const frames: Frame[] = [];
-    for (const row of chain) {
-      if (row.erased || row.frame === undefined) {
-        throw new CorruptContentError('chain has an erased base');
-      }
-      frames.push(row.frame);
-    }
-    texts.set(digest, await decodeChain(frames, digest));
+    texts.set(digest, await decodeChain(chainFrames(chain), digest));
   }
   return texts;
 }
-
-/** As `readContentTexts`, but an erased target is left out: it is gone by design. */
-export async function readUnerasedTexts(
+/**
+ * Decoded text of each digest of the story. An erased target throws `ContentErasedError`;
+ * a missing or erased base, an unbounded or malformed chain or a digest mismatch is
+ * `CorruptContentError` (fail closed, nothing substituted); admission refusal is
+ * `CodecBusyError`.
+ */
+export const readContentTexts = (
   tx: Tx,
   storyId: string,
   digests: readonly string[],
-): Promise<Map<string, string>> {
-  try {
-    return await readContentTexts(tx, storyId, digests);
-  } catch (error) {
-    if (!(error instanceof ContentErasedError)) {
-      throw error;
-    }
-    const texts = new Map<string, string>();
-    for (const digest of new Set(digests)) {
-      try {
-        for (const [d, t] of await readContentTexts(tx, storyId, [digest])) {
-          texts.set(d, t);
-        }
-      } catch (inner) {
-        if (!(inner instanceof ContentErasedError)) {
-          throw inner;
-        }
-      }
-    }
-    return texts;
-  }
-}
+): Promise<Map<string, string>> => reconstruct(tx, storyId, digests, 'throw');
+
+/** As `readContentTexts`, but an erased target is left out: it is gone by design. */
+export const readUnerasedTexts = (
+  tx: Tx,
+  storyId: string,
+  digests: readonly string[],
+): Promise<Map<string, string>> => reconstruct(tx, storyId, digests, 'omit');
