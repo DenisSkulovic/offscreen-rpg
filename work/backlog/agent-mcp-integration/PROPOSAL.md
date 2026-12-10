@@ -1,8 +1,8 @@
 # Agent MCP integration | deferred design proposal
 
-**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../open/agent-foundation/reviews/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../.agents/rules/decision-rights.md) and the [design method](../../../.agents/rules/design.md).
+**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../archive/2026-12/other/2026-12-10--agent-foundation/reviews/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../.agents/rules/decision-rights.md) and the [design method](../../../.agents/rules/design.md).
 
-**Original Design and provenance:** [TOOL-D01 E1](../../open/agent-foundation/agent-tools/E1-DRAFT.md) §3 MCP client, §6 remote effects (blob `37d0a836c3e6086a49ee471bf56fdb62515bc451` at `cc7200fd7`); [CAP-D01 E1](../../open/agent-foundation/agent-capabilities/E1-DRAFT.md) §7 future change analysis (blob `4ecfe2c45b338507aba395b004b1722e14e6b928` at `cc7200fd7`); convergence record at the commit that publishes it.
+**Original Design and provenance:** [TOOL-D01 E1](../../archive/2026-12/other/2026-12-10--agent-foundation/agent-tools/E1-DRAFT.md) §3 MCP client, §6 remote effects (blob `37d0a836c3e6086a49ee471bf56fdb62515bc451` at `cc7200fd7`); [CAP-D01 E1](../../archive/2026-12/other/2026-12-10--agent-foundation/agent-capabilities/E1-DRAFT.md) §7 future change analysis (blob `4ecfe2c45b338507aba395b004b1722e14e6b928` at `cc7200fd7`); convergence record at the commit that publishes it.
 
 ## Intended capability
 

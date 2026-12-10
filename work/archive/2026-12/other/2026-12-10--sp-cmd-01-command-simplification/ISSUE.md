@@ -5,7 +5,7 @@
 **Approval and owner:** owner-authorized assignment given by the owner in the Claude Code session, 2026-12-10, from a brief prepared with the ChatGPT coordinator (which reviewed, not commissioned); compact direct route, one Sonnet implementation agent. Join directed by the owner with the accepted confirmation.
 **Planner admission:** compact direct work; this file alone carries impact and reconciliation.
 
-> **Governing requirements (unchanged):** [Story Play requirements](../../../../../packages/domain/story-play/REQUIREMENTS.md): Starting a story; Continuing a story; Commands, quotes and consent; Execution modes; Invariants (authorization, money and uncertainty, concurrency and durability). [CONVERGENCE §2.3](../../../../open/first-playable/CONVERGENCE.md) lock order and the current Usage boundary.
+> **Governing requirements (unchanged):** [Story Play requirements](../../../../../packages/domain/story-play/REQUIREMENTS.md): Starting a story; Continuing a story; Commands, quotes and consent; Execution modes; Invariants (authorization, money and uncertainty, concurrency and durability). [CONVERGENCE §2.3](../2026-12-10--first-playable/CONVERGENCE.md) lock order and the current Usage boundary.
 > **Scope/permission:** `packages/domain/story-play/src/commands/` (`run-command.ts`, `retry.ts`, `quotes.ts`, `index.ts`, and the receiving modules named under Design; `decision.ts` and `start-opening.ts` removed), the internal and test import sites, the unit tests `commands.test.ts` and `quote.test.ts`, the package README command source map, this record and its session entry. Excluded: `launch.ts`, automatic opening semantics, Usage, funding algorithms, financial clearance, receipt encoding, schema/migrations, other packages, SPG-01.
 
 ## Outcome

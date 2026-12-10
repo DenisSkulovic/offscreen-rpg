@@ -40,7 +40,7 @@ Meaning that must stay intact: exact environment-bound grants and authorized sel
 ## Authority
 
 - **Product:** [Admin product](../../../../../docs/product/admin/README.md); [authority and governance](../../../../../docs/product/admin/authority-and-governance.md) (local self-designation exception, unchanged).
-- **Design:** [E1-DRAFT](../../../../open/administration/E1-DRAFT.md) §§4–9, owner-ratified at `0735bfaf9`, accepted 2026-12-08 ([archived A Change](../2026-12-08--adm-d01-a-local-control/ISSUE.md)); lane meaning per the owner decision above.
+- **Design:** [E1-DRAFT](../../../../backlog/administration/E1-DRAFT.md) §§4–9, owner-ratified at `0735bfaf9`, accepted 2026-12-08 ([archived A Change](../2026-12-08--adm-d01-a-local-control/ISSUE.md)); lane meaning per the owner decision above.
 - **Technical:** [database exception](../../../../../docs/technical/platform/database-infrastructure.md#ratified-db-d01-native-runtime-target), [spending](../../../../../docs/technical/platform/spending-and-entitlements.md), [identities](../../../../../docs/technical/platform/identities-and-access.md), [Usage lane policy](../../../../../packages/commerce/usage/REQUIREMENTS.md#invariants); linked, not copied.
 - **Source:** Admin packages, Admin API module and bootstrap, `apps/web/app/(control)`, Usage `account-administration.ts` and `db/queries.ts`, inspected at `19de59dea` and unchanged through `d873ce268`, for realization and gaps only.
 

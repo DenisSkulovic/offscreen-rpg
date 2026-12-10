@@ -1,12 +1,12 @@
 # MONO-D01-07 | Retire `module-graph` and `host-domain-imports`
 
-**State: DONE at source scope, 2026-12-07; archived.** Branch B built, independently reviewed and confirmed at `0a1c477bf`, and joined to `implementation/monorepo-engineering`. Wave VI released the incumbent (T05); the owner approved retiring the obsolete Application import restriction (M01). On main as a non-final source checkpoint (owner approval 2026-12-07); joint qualification is outstanding under design §10. Commissioned 2026-12-07. [Group](../../../../open/monorepo-engineering/implementation/EPIC.md) · [Tasks](SUBTASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](VERIFICATION.md).
+**State: DONE at source scope, 2026-12-07; archived.** Branch B built, independently reviewed and confirmed at `0a1c477bf`, and joined to `implementation/monorepo-engineering`. Wave VI released the incumbent (T05); the owner approved retiring the obsolete Application import restriction (M01). On main as a non-final source checkpoint (owner approval 2026-12-07); joint qualification is outstanding under design §10. Commissioned 2026-12-07. [Group](../2026-12-10--mono-d01-monorepo-engineering/implementation/EPIC.md) · [Tasks](SUBTASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](VERIFICATION.md).
 
 **Predecessors:** [MONO-D01-06](../2026-12-07--mono-d01-06-rule-enforcement/ISSUE.md) joined (rules at final severity, ESLint computed-import refusal), hence D01-05. D01-04 and INFRA B1a/B1b are already on main. D01-07 and [D01-08](../2026-12-07--mono-d01-08-native-affected/ISSUE.md) are independent of each other after D01-06 but share root files, so they join serially through the root custodian; the later refreshes on the landed tip. The retirement join waits while a commissioned Change requires the incumbent. Wave VI released the incumbent at `cbef9aba0` on its target ([PROOF](VERIFICATION.md#p2--callers-and-custody-t05)).
 
 ## Authority
 
-[Wave VII design](../../../../open/monorepo-engineering/WAVE-VII-CANDIDATE.md) §6.1 (disposition), §6.3 (the 27-code parity table), §6.6 steps 4–5, §8 row D01-07, §11 (durable owners, required `architecture-boundaries` L12 rewrite). Owner-ratified 2026-12-06 including the §4.3 conditional fallback. "Existing enforcement retained until equivalent safeguards pass": nothing is deleted before the parity ledger is complete.
+[Wave VII design](../2026-12-10--mono-d01-monorepo-engineering/WAVE-VII-CANDIDATE.md) §6.1 (disposition), §6.3 (the 27-code parity table), §6.6 steps 4–5, §8 row D01-07, §11 (durable owners, required `architecture-boundaries` L12 rewrite). Owner-ratified 2026-12-06 including the §4.3 conditional fallback. "Existing enforcement retained until equivalent safeguards pass": nothing is deleted before the parity ledger is complete.
 
 ## Outcome
 

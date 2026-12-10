@@ -7,7 +7,7 @@
 | Item | Value |
 | --- | --- |
 | Owner commission | LIVE-ACTIVATE-01 integrated local activation under LOCAL-LIVE-CANDIDATE |
-| Ratified design | [LOCAL-LIVE-CANDIDATE.md](../../../../open/first-playable/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §§1–2 |
+| Ratified design | [LOCAL-LIVE-CANDIDATE.md](../2026-12-10--first-playable/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §§1–2 |
 | Integration target | `main` (squash-joined; merge commit recorded in [PROOF.md](VERIFICATION.md)) |
 
 ## Outcome

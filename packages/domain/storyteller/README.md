@@ -2,7 +2,7 @@
 
 Storyteller profiles: reusable creative instructions a story is written with, and the writing skills they pin. The package owns their tables, rules and transactions.
 
-[Requirements](#requirements) below are this package's requirement set. Player-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [selected resource authorization](../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). Design history: [STO-D01](../../../work/open/domain-capabilities/storyteller/PROPOSAL.md). The source is built and source-tested; that is not operational qualification or activation.
+[Requirements](#requirements) below are this package's requirement set. Player-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [selected resource authorization](../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). Design history: [STO-D01](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/storyteller/PROPOSAL.md). The source is built and source-tested; that is not operational qualification or activation.
 
 ## Requirements
 
@@ -113,7 +113,7 @@ Selected policy values. Changing one is a policy change through this package, wi
 | Built-in source sequence | Limit: 1 to 2³¹−2 |
 | Creative defaults | [Schema above](#creative-defaults-schema-writerfacingsettingsv1) |
 | Presentation metadata | Limit: an inert map of well-formed strings (no NUL), at most 1,024 UTF-8 bytes serialized as JSON, empty by default (owner policy, 2026-12-09). It carries no semantics and no consumer reads it. The bound applies to newly authored content (create, save, built-in publication). Copy and restore append a retained revision's content unchanged, so a revision written before the bound is neither rewritten nor revalidated. Create and save validate content before the receipt lookup, so an exact retry of a create or save request with oversized metadata authored before the bound would now be refused rather than replayed; no production code calls these operations and no legacy replay is provided |
-| Portrait | Proposed in [E1 §3](../../../work/open/domain-capabilities/storyteller/E1-PROFILES-CANDIDATE.md#portrait-ordinary-profile-owned-image-no-new-media-service), not selected |
+| Portrait | Proposed in [E1 §3](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/storyteller/E1-PROFILES-CANDIDATE.md#portrait-ordinary-profile-owned-image-no-new-media-service), not selected |
 
 ### Not required
 

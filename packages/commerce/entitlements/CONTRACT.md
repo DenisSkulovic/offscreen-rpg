@@ -2,7 +2,7 @@
 
 **Standing.** Requirements-first consolidation, prepared 2026-12-09 from `main` `9746cfb4b` (ENT-REQ-01). These statements restate accepted intent from the following sources:
 
-- ENT-D01 E1 pure account eligibility, owner-ratified 2026-12-04 ([corrected candidate](https://github.com/DenisSkulovic/offscreen-rpg/blob/26e18f5764376b597cae81880ed93b6fa8cc02ed/work/designs/open/entitlements/E1-DRAFT.md), [independent pass 02](../../../work/open/entitlements/reviews/design-review-02.md));
+- ENT-D01 E1 pure account eligibility, owner-ratified 2026-12-04 ([corrected candidate](https://github.com/DenisSkulovic/offscreen-rpg/blob/26e18f5764376b597cae81880ed93b6fa8cc02ed/work/designs/open/entitlements/E1-DRAFT.md), [independent pass 02](../../../work/archive/2026-12/other/2026-12-10--ent-d01-entitlements/reviews/design-review-02.md));
 - the AUTHZ/ENT boundary in the [spending contract](../../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary);
 - the owner decision of 2026-12-07 that the allowance belongs to the account.
 

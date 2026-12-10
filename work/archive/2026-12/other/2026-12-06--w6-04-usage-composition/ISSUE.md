@@ -1,7 +1,7 @@
 # W6-04 | Usage composition and sponsored funding
 
 **State: DONE at source scope (2026-12-07).** Joined on `implementation/wave-vi-first-playable` from `change/w6-04-usage-composition`. Native G02 passed 63/63 on disposable PostgreSQL 18.7. The independent diff review returned ACCEPT WITH CORRECTIONS; the corrections are applied and the residual Mediums and Lows are recorded in [PROOF](VERIFICATION.md#receipt-2026-12-07). Migration `0008_lying_union_jack` is joined.
-- [Group](../../../../open/first-playable/implementation/EPIC.md). Change branch `change/w6-04-usage-composition`, joined into `implementation/wave-vi-first-playable`.
+- [Group](../2026-12-10--first-playable/implementation/EPIC.md). Change branch `change/w6-04-usage-composition`, joined into `implementation/wave-vi-first-playable`.
 - **Kind:** implementation.
 
 **Outcome.** Story Play can run Usage's T0, T1, T2, transaction B, clearance and close **inside one Usage-opened transaction together with its own rows**, without gaining any power to mint a finance handle, permit or settlement outside Usage. The existing standalone operations keep their behavior. A user's sponsored allowance works with no new money concept.
@@ -20,13 +20,13 @@
 ## Authority and baseline
 
 - **Design:**
-  - [DUR §5](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition): composition boundary, handle, lock timeout, importers, capacity gate.
-  - [DUR §6](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#6-start-reconciliation-and-run-binding): the "Binding" bullets.
-  - [§7.1–7.2](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#71-generation-step): T1, T2 and transaction B, the failure windows, and `release_reserved`.
-  - [§8](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry): clearance.
-  - [§10](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment): the sponsored allowance.
-  - [§11](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#11-counterpart-obligations): the Usage and Entitlements rows.
-  - [CONVERGENCE §2.2](../../../../open/first-playable/CONVERGENCE.md#22-launch-transaction-t0): T0 order.
+  - [DUR §5](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition): composition boundary, handle, lock timeout, importers, capacity gate.
+  - [DUR §6](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#6-start-reconciliation-and-run-binding): the "Binding" bullets.
+  - [§7.1–7.2](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#71-generation-step): T1, T2 and transaction B, the failure windows, and `release_reserved`.
+  - [§8](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry): clearance.
+  - [§10](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment): the sponsored allowance.
+  - [§11](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#11-counterpart-obligations): the Usage and Entitlements rows.
+  - [CONVERGENCE §2.2](../2026-12-10--first-playable/CONVERGENCE.md#22-launch-transaction-t0): T0 order.
 - **Canon:** [spending and entitlements](../../../../../docs/technical/platform/spending-and-entitlements.md) L23, L27, L31, L39, L47.
 - **Baseline:** `main` `9ec1a05f4`.
   - `packages/commerce/{usage,entitlements}` are byte-identical on `implementation/domain-wave-v` `26a3e2d2f` (see [SOURCE-MAP](SOURCE-MAP.md)).
@@ -47,7 +47,7 @@
   - The two-stage Run transfer (DUR §9; v1 has none).
   - Admin commands, which stay unchanged.
   - Any production database, deployment, paid call or funded activation.
-  - Production role provisioning for the composed transactions. Migration `0001` revokes every Usage privilege from `game_runtime` and asserts it, and canon L43 selects no real role. The native suites here run under a **disposable fixture role** (the existing pattern in `test/fixtures/postgres.ts`, canon L43 "separately authorized disposable fixture roles") granted exactly the Story Play runtime grants plus the narrow Usage custody grants. The production per-column grant census for the runtime role is chosen by the Usage owner with a security review and is a **HELD funded-activation gate** ([group README](../../../../open/first-playable/implementation/EPIC.md#funded-activation-outside-construction)).
+  - Production role provisioning for the composed transactions. Migration `0001` revokes every Usage privilege from `game_runtime` and asserts it, and canon L43 selects no real role. The native suites here run under a **disposable fixture role** (the existing pattern in `test/fixtures/postgres.ts`, canon L43 "separately authorized disposable fixture roles") granted exactly the Story Play runtime grants plus the narrow Usage custody grants. The production per-column grant census for the runtime role is chosen by the Usage owner with a security review and is a **HELD funded-activation gate** ([group README](../2026-12-10--first-playable/implementation/EPIC.md#funded-activation-outside-construction)).
 
 ## Collisions and order
 

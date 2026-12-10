@@ -2,7 +2,7 @@
 
 - **Base:** `implementation/wave-vi-first-playable` with Wave V on main and W6-02 T01 joined. Anchors verified at `26a3e2d2f`; recheck at dispatch.
 - **State:** T01–T05 done and joined (2026-12-07); results in the [receipt](VERIFICATION.md#receipt-2026-12-07).
-- **Contract owners:** [CONVERGENCE §5.1](../../../../open/first-playable/CONVERGENCE.md#51-persisted-shape), [SCP §4](../../../../open/first-playable/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](ISSUE.md) "Interface selected by the planner".
+- **Contract owners:** [CONVERGENCE §5.1](../2026-12-10--first-playable/CONVERGENCE.md#51-persisted-shape), [SCP §4](../2026-12-10--first-playable/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](ISSUE.md) "Interface selected by the planner".
 - **Shared locks:** the migration stream belongs to T05.
 - **DAG:** T01 → T02 → T03 → T04 → T05, serial. All of them share the Stories `src/` and `dist/`.
 - **Paths below** are relative to `packages/domain/stories/` unless they start with `tools/` or `packages/`.

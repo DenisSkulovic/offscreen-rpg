@@ -1,4 +1,4 @@
-// W6-11 T06. NOT RUN. All three gates are blocked, so no result file exists yet. The lock sampler and
+// First-story measurement gates (Story Play README, open acceptance gaps). NOT RUN. All three gates are blocked, so no result file exists yet. The lock sampler and
 // summary of gate 1 are written; its launch is a custom launch and cannot be admitted without funding.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -6,10 +6,7 @@ import { FUNDING } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 import { loadFrom, openDatabase, REPO_ROOT } from '../support/workspace';
 
-const OUTPUT = join(
-  REPO_ROOT,
-  'work/open/first-playable/implementation/w6-11-joint-qualification/evidence',
-);
+const OUTPUT = join(REPO_ROOT, 'apps/web/test-results/measure');
 const SECONDS = 60;
 const SAMPLE_MS = 5;
 

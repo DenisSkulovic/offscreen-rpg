@@ -10,7 +10,7 @@ G01 and G02 PASSED (see the [receipt](#receipt-2026-12-07)); G03 is NOT RUN. Nat
 
 ## G02 cases
 
-Mapped to [SCP §11](../../../../open/first-playable/starter-content/E2-CANDIDATE.md#11-proof-all-not-run).
+Mapped to [SCP §11](../2026-12-10--first-playable/starter-content/E2-CANDIDATE.md#11-proof-all-not-run).
 
 - **First publication.** Publish `content/storyteller` into an empty database:
   - 4 roots, 4 revisions, 5 skill versions and 4 release rows;

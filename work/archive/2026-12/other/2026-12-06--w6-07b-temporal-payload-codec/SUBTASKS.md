@@ -2,7 +2,7 @@
 
 - **Base:** `main` `9ec1a05f4` or later; record the SHA at dispatch.
 - **State:** PLANNED — not commissioned. **Selected task:** none.
-- **Contract owner:** [DUR §9](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) and [CHANGE](ISSUE.md).
+- **Contract owner:** [DUR §9](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) and [CHANGE](ISSUE.md).
 - **Shared locks:** the new package's `package.json`, the catalog and the lockfile belong to the custodian.
 - **DAG:** T01 → T02 → T03, serial (one package `dist/`). T02's object-storage edit is a different package but its test consumes T01.
 

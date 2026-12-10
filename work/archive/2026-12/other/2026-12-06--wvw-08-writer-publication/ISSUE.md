@@ -1,6 +1,6 @@
 # WVW-08 | Writer composition, sealing, publication relations and internal publication bodies, drafts, at-hand, archive
 
-**State: DONE at source scope (2026-12-06).** Commissioned with WVW-07/09 as one batch (owner, 2026-12-06, packets `4cd7d4820`). Focused independent confirmation of T04, T05, T05a and the seal-correction round: ACCEPT, no Critical or High findings. G01 passed. Native publication proof is NOT RUN and is carried by WVW-09; it is not waived. Receipt in [PROOF](VERIFICATION.md#construction-receipt-2026-12-06). [Group](../../../../open/domain-capabilities/implementation/EPIC.md). Branch `change/wvw-08-writer-publication`. Depends on WVW-03, WVW-06, WVW-07 and WVW-10 (Collections `collection_content` through the managed commit path).
+**State: DONE at source scope (2026-12-06).** Commissioned with WVW-07/09 as one batch (owner, 2026-12-06, packets `4cd7d4820`). Focused independent confirmation of T04, T05, T05a and the seal-correction round: ACCEPT, no Critical or High findings. G01 passed. Native publication proof is NOT RUN and is carried by WVW-09; it is not waived. Receipt in [PROOF](VERIFICATION.md#construction-receipt-2026-12-06). [Group](../2026-12-10--domain-capabilities/implementation/EPIC.md). Branch `change/wvw-08-writer-publication`. Depends on WVW-03, WVW-06, WVW-07 and WVW-10 (Collections `collection_content` through the managed commit path).
 
 **Outcome.** The work lands in `@offscreen/story-play`. Everything is inactive and fixture-only. Neither publication body is exported (PD-2).
 
@@ -9,14 +9,14 @@
 | Relation | Contract |
 | --- | --- |
 | `story_publication` | **Columns:** id; story_id; `sequence`; `admission_id`; `attempt_id` (NULL exactly when `provenance = authored`); `kind` (`foundation \| passage`); `provenance` (`generated \| authored`); `passage_ordinal` (NULL exactly for `foundation`); `prior_publication_id`; `collection_edition`; the passage document and version; `offered_intentions jsonb`; `effective_configuration_revision`; `prepared_release_{key,version,digest}` (all-or-none, non-null exactly when `authored`); created_at. **Unique keys:** `UNIQUE(story_id, sequence)`, `UNIQUE(admission_id)`, `UNIQUE(story_id, passage_ordinal)`, and `UNIQUE(story_id, sequence, kind)`, which is the referenced uniqueness for the admission base FK. **Composite FKs:** `(admission_id, story_id, sequence, kind, provenance)` → `story_play_admission(id, story_id, publication_sequence, publication_kind, publication_provenance)`, so a publication sits in its admission's slot with the kind and provenance its purpose requires; `(attempt_id, admission_id)` → `story_play_attempt(id, admission_id)`. **CHECKs:** a foundation has NULL passage columns, intentions and ordinal; a passage has all of them; `(provenance = 'generated') = (attempt_id IS NOT NULL)`. `prior_publication_id` equals the publication at `sequence − 1` (asserted in tests; removal is raised as a simplification proposal, not adopted) |
-| `story_publication_document` | PK `(publication_id, document_id)`; `version_id`; `role` (`passage \| supporting`). It gives exact publication identity and immutable-passage protection. It has no `disclosure` column ([§6](../../../../open/first-playable/CONVERGENCE.md#6-developer-poc-scope-spoiler-deferral)) |
+| `story_publication_document` | PK `(publication_id, document_id)`; `version_id`; `role` (`passage \| supporting`). It gives exact publication identity and immutable-passage protection. It has no `disclosure` column ([§6](../2026-12-10--first-playable/CONVERGENCE.md#6-developer-poc-scope-spoiler-deferral)) |
 | `story_publication_at_hand` | PK `(publication_id, ordinal)`; `scope`; `document_id`; `version_id`. At most 20 immutable rows per publication. The latest publication's rows are the current set, and there is no mutable at-hand table |
 | `story_retained_draft` | id; story_id; `path`; `content_digest` (FK to `story_play_content`); `created_at_sequence`; `released_at_sequence` NULL. A draft belongs to publication *p* when created ≤ *p* < released |
 | Altered: `story_play_admission` (WVW-07) | Gains the FK `(story_id, base_sequence, base_kind)` → `story_publication(story_id, sequence, kind)`. Under MATCH SIMPLE it does not apply at base 0, where `base_kind` is NULL |
 
 ## Operations
 
-1. **`src/writer/`: `composeWriterMission(db, {attemptId, executorRef})`, purpose-specific ([§3.1](../../../../open/first-playable/CONVERGENCE.md#31-terminal-proposal-and-publication)).**
+1. **`src/writer/`: `composeWriterMission(db, {attemptId, executorRef})`, purpose-specific ([§3.1](../2026-12-10--first-playable/CONVERGENCE.md#31-terminal-proposal-and-publication)).**
    - **Mounts:**
      - `/story`: the candidate area over the working set's captured `base_edition`;
      - `/scratch`;
@@ -67,7 +67,7 @@
 
    Each failure is a recoverable refusal with `known-no-effect`. A lost acknowledgement is resolved by `resolveWorkingEffect`.
    - **Published-passage protection.** The working provider and `move` refuse changes to an earlier passage with `published-passage` (recoverable). This lives here because it needs `story_publication_document`.
-3. **`src/publication/commit.ts`: `commitPublication(tx, input)`.** One private body that follows the [§3.2 order](../../../../open/first-playable/CONVERGENCE.md#32-commitpublication-order):
+3. **`src/publication/commit.ts`: `commitPublication(tx, input)`.** One private body that follows the [§3.2 order](../2026-12-10--first-playable/CONVERGENCE.md#32-commitpublication-order):
    1. story root `FOR NO KEY UPDATE` (the Stories export `lockStoryRoot`, added by WVW-07 T02), `requireCurrentParticipant`, then the shared story content scope lock (drafts and class upgrades write story content). Collections takes no content scope lock (it has no erasure). This serializes publications per story, so the replay check, the stale-base check and the ordinal allocation all run with no concurrent publisher, and FK inserts referencing the story are not blocked;
    1b. under the shared scope lock, verify `erased_at IS NULL` for every sealed digest and the passage digest; any erased digest refuses `content-erased` with nothing written (an erasure that committed after `prepareManagedEdition` cannot reach `collection_content`, which has no erasure);
    2. replay by `admission_id`, which returns the existing publication before any stale-base check. A concurrent second publisher for the same admission waits at step 1 and then replays;
@@ -86,7 +86,7 @@
      - `release` is a verified `{key, version, digest, passage, documents, offeredIntentions: [{label, intent}] (1..4)}` value, validated with the same strict `offeredIntentions` schema as `submit_proposal` and stored in `offered_intentions`;
      - there is no Usage operation, and no fabricated Run, seal or settlement;
      - production byte verification against the published release belongs to SCP construction; tests pass a fixture release.
-3b. **Opening-start and decision admission (`src/admission/`).** WVW-08 adds the two branches of `admitInTransaction` that read `story_publication` ([§2.3](../../../../open/first-playable/CONVERGENCE.md#23-other-commands)), under the story root lock taken through `lockStoryRoot`:
+3b. **Opening-start and decision admission (`src/admission/`).** WVW-08 adds the two branches of `admitInTransaction` that read `story_publication` ([§2.3](../2026-12-10--first-playable/CONVERGENCE.md#23-other-commands)), under the story root lock taken through `lockStoryRoot`:
    - opening-start: the foundation is the head, the policy is `hold` or `opening_block` is set, and the slot is free; under `continue` with no block it is refused;
    - decision (continuation): `expectedPublicationId` is the playable head and the chosen option is in its `offered_intentions`.
 4. **At-hand.** Converted per R1-3:

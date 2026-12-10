@@ -11,14 +11,14 @@ A reader finds Storyteller profile requirements in their permanent homes instead
 
 - the player-facing profile lifecycle in [reusable profiles](../../../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles);
 - the package requirement set, selected policy values, consumers and known gaps in the [Storyteller package README](../../../../../packages/domain/storyteller/README.md#requirements);
-- a current standing in the [STO-D01 dossier](../../../../open/domain-capabilities/storyteller/PROPOSAL.md);
+- a current standing in the [STO-D01 dossier](../2026-12-10--domain-capabilities/storyteller/PROPOSAL.md);
 - the Storyteller row of [STATUS](../../../../../STATUS.md).
 
 Meaning that must stay intact: the eight creative controls, their precedence and the captured-settings semantics; copy-first reuse; full named history versus public head-only; frozen continued story use; Stories, Story Play, Agents, Models and Usage ownership.
 
 ## Authority
 
-- **Product:** E1-PROFILES-CANDIDATE §1, §4–§6 as carried by the owner-ratified [E2](../../../../open/domain-capabilities/storyteller/E2-CONSOLIDATED.md) ([ratification §10–11](../../../../open/domain-capabilities/E2-BASELINE-CANDIDATE.md#11-ratification-owner-decision-2026-12-05-reviewed-candidate-3904ba3c1)); [CONVERGENCE §5](../../../../open/first-playable/CONVERGENCE.md#5-creative-settings) (the `WriterFacingSettingsV1` contract, now owned by the package README); [SCP E2 §3](../../../../open/first-playable/starter-content/E2-CANDIDATE.md).
+- **Product:** E1-PROFILES-CANDIDATE §1, §4–§6 as carried by the owner-ratified [E2](../2026-12-10--domain-capabilities/storyteller/E2-CONSOLIDATED.md) ([ratification §10–11](../2026-12-10--domain-capabilities/E2-BASELINE-CANDIDATE.md#11-ratification-owner-decision-2026-12-05-reviewed-candidate-3904ba3c1)); [CONVERGENCE §5](../2026-12-10--first-playable/CONVERGENCE.md#5-creative-settings) (the `WriterFacingSettingsV1` contract, now owned by the package README); [SCP E2 §3](../2026-12-10--first-playable/starter-content/E2-CANDIDATE.md).
 - **Technical:** [selected resource authorization](../../../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1) already owns named roles, live public read, copy-first and frozen selection; unchanged and linked.
 - **Source:** `packages/domain/storyteller` and `tools/storyteller-publish` at `19de59dea`, inspected for realization and gaps only.
 

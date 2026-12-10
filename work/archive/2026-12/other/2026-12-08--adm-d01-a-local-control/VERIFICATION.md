@@ -102,7 +102,7 @@ The platform rule and the lane hold facts scan all history sequentially; account
 
 ## Open findings
 
-No Critical or High. None was corrected. Their current statement is kept in the [Usage](../../../../../packages/commerce/usage/README.md#local-account-administration) and [Admin](../../../../../packages/domain/admin/README.md#limits) READMEs; the read evidence is also with [USG-D01 E2](../../../../open/usage/E2-INVESTIGATION.md).
+No Critical or High. None was corrected. Their current statement is kept in the [Usage](../../../../../packages/commerce/usage/README.md#local-account-administration) and [Admin](../../../../../packages/domain/admin/README.md#limits) READMEs; the read evidence is also with [USG-D01 E2](../../../../backlog/usage/E2-INVESTIGATION.md).
 
 | Severity | Finding | Owner |
 | --- | --- | --- |

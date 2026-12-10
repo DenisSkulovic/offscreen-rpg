@@ -4,7 +4,7 @@
 
 **Owner input:** one independent architecture defense of the five converged Wave IV Designs. The owner wants neither unnecessary custom machinery nor artificially restricted implementations that need replacement for ordinary future capabilities. Conclude the design phase with one coherent verdict rather than five review cycles.
 
-Delivered [portfolio review 01](../../../open/agent-foundation/reviews/portfolio-review-01.md).
+Delivered [portfolio review 01](../../../archive/2026-12/other/2026-12-10--agent-foundation/reviews/portfolio-review-01.md).
 
 **Verdict:**
 

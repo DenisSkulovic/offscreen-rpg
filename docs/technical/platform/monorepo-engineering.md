@@ -119,7 +119,7 @@ Inspected at `main` `19de59dea`, 2026-12-09; typed-lint and dependency-rule cove
 | Tasks and cache | `turbo.json`: `^build` ordering, declared outputs, uncached Web build and serve tasks, toolchain `globalDependencies` | CI runs full `build`, `typecheck`, `test` |
 | Compiler | `@offscreen/config` `typescript/{base,node,web}.json` | `typecheck` in CI |
 | Formatting | Prettier | `format:check` in CI |
-| Ordinary lint | `eslint.config.mjs`, all rules `error`, `--max-warnings 0` | `pnpm lint` is not in CI and does not pass yet (84 errors, 5 warnings at `73457cbe2`; [DEV-07C-5](../../../work/open/monorepo-engineering/implementation/dev-07c-5-eslint-standard-remaining/ISSUE.md)) |
+| Ordinary lint | `eslint.config.mjs`, all rules `error`, `--max-warnings 0` | `pnpm lint` is not in CI and does not pass yet (84 errors, 5 warnings at `73457cbe2`; [DEV-07C-5](../../../work/archive/2026-12/other/2026-12-10--mono-d01-monorepo-engineering/implementation/dev-07c-5-eslint-standard-remaining/ISSUE.md)) |
 | Web lint | `lint:web`: `apps/web`, `packages/web/**`, `src/schemas` roots | Blocking step in CI |
 | Typed lint | `lint:typed` with the `offscreen/backend-type-aware` block, both on `packages/{ai,commerce,domain,foundation,platform}/*/src` and `apps/{api,worker}/src` (19 workspaces, 407 files at MONO-COV-01). The CI prerequisite build selects the same directories, and Turborepo adds their `^build` dependencies | Blocking step in CI |
 | Dependency rules | `.dependency-cruiser.cjs` via `lint:deps` after `build` on roots `apps/*`, `packages/*/*` and `tools/*/{src,test,scripts,runner,suites}`, plus a JSON error-count step on the same roots (the exit code wraps at 256) | Blocking steps in CI. `warn` only: non-workspace `no-unresolvable`, `no-cross-package-relative`, `no-cycle`, `schemas-pure`, each with a named owner |
@@ -135,7 +135,7 @@ Known gaps against the requirements, at the same revision:
 3. **A workspace devDependency imported by production source is not detected.** This is the review-owned limit in law 2 of [architecture boundaries](../../../.agents/rules/architecture-boundaries.md#the-prime-laws).
 4. **No maintained negative fixtures for dependency and web-lint rules.** The tooling cut `7516bab4a` deleted them. Under D2 this is accepted. Each future rule change records its own positive and negative proof.
 5. **Mechanical control protection has review-owned limits (D3 built by MONO-CTL-01).** The gate does not judge a package's own test and task scripts, which files a compiler configuration includes, package-level task overrides or the transitive dependency closure. Review and commission protect them, and the protection is not a claim of complete adversarial bypass prevention.
-6. **MONO-D01 qualification is outstanding and CI is red on baseline failures.** [Design §10](../../../work/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#10-qualification-still-outstanding-not-pass) still requires the following, which this page does not waive:
+6. **MONO-D01 qualification is outstanding and CI is red on baseline failures.** [Design §10](../../../work/archive/2026-12/other/2026-12-10--mono-d01-monorepo-engineering/WAVE-VII-CANDIDATE.md#10-qualification-still-outstanding-not-pass) still requires the following, which this page does not waive:
    - frozen pruned API and Web installs;
    - image builds and content checks;
    - the non-root runtime;
@@ -145,4 +145,5 @@ Known gaps against the requirements, at the same revision:
    - workflow replay and Activity closure;
    - current-revision full verification.
 
-   §10 still names the retired `pnpm lint:deps:test`; the [construction register](../../../work/open/monorepo-engineering/implementation/EPIC.md) records that for the MONO custodian.
+   §10 still names the retired `pnpm lint:deps:test`; its replacement is the proportionate positive and negative dependency-rule proof that D2 requires.
+7. **Tests that read the root `content/` folder can return a cached PASS.** Turborepo hashes only a package's own files for `test`, but the Content Packages, Story Play and Storyteller tests read starter and Storyteller content from `content/`. An edit only to `content/` does not invalidate those cached results.

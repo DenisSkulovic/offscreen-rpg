@@ -1,12 +1,12 @@
 # MONO-D01-04 | Native tasks with clean compiled-test outputs
 
-**State: Done at source scope, 2026-12-06.** Commissioned in Claude Code and finished in Cursor. Source `4b243fda2` refreshed onto main `9ebbd74a4`. Independent diff review PASS. CI, pruned install, image build, DB/Redis/Temporal integration and native qualification remain NOT RUN. Not final Design acceptance. MONO-D01-05–08 are not commissioned. One independent readiness review at `e4d959c46`: READY WITH CONDITIONS (no Critical/High); M1 (P5 grep false hits) and M2 (`build/` lint ignore) corrected in PROOF P5 and T01. Lows recorded for the executor: rebind the base at dispatch (scripts matched HEAD); optional s5 observing the accepted residual; package-level vs root `pkg#task` `cache:false` is equivalent; T07 confirms long-line callers. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../../../../open/monorepo-engineering/implementation/EPIC.md).
+**State: Done at source scope, 2026-12-06.** Commissioned in Claude Code and finished in Cursor. Source `4b243fda2` refreshed onto main `9ebbd74a4`. Independent diff review PASS. CI, pruned install, image build, DB/Redis/Temporal integration and native qualification remain NOT RUN. Not final Design acceptance. MONO-D01-05–08 are not commissioned. One independent readiness review at `e4d959c46`: READY WITH CONDITIONS (no Critical/High); M1 (P5 grep false hits) and M2 (`build/` lint ignore) corrected in PROOF P5 and T01. Lows recorded for the executor: rebind the base at dispatch (scripts matched HEAD); optional s5 observing the accepted residual; package-level vs root `pkg#task` `cache:false` is equivalent; T07 confirms long-line callers. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../2026-12-10--mono-d01-monorepo-engineering/implementation/EPIC.md).
 
 ## Authority
 
-- Accepted B2 scope: [owner acceptance](../../../../open/monorepo-engineering/BASELINE-APPROVAL.md) at `d8adcf42123276027dcb9caea51a6c7044465af8`, [A/B review](../../../../open/monorepo-engineering/AB-REVIEW.md) M03/M04.
+- Accepted B2 scope: [owner acceptance](../2026-12-10--mono-d01-monorepo-engineering/BASELINE-APPROVAL.md) at `d8adcf42123276027dcb9caea51a6c7044465af8`, [A/B review](../2026-12-10--mono-d01-monorepo-engineering/AB-REVIEW.md) M03/M04.
 - Owner decision D2, 2026-12-06: pnpm + Turborepo + dependency-cruiser, no Nx; clean compilation and test-output hygiene required; caching gated on output correctness.
-- Cure evidence: [discriminator §B](../../../../open/monorepo-engineering/WAVE-VII-DISCRIMINATOR-PROOF.md#b-output-correctness-same-cure-in-both) and [selected design §5 output and cache policy](../../../../open/monorepo-engineering/WAVE-VII-CANDIDATE.md#5-output-and-cache-policy), which awaits defense and ratification; this packet implements it and stays within ratified B2's "unproven caching off" rule.
+- Cure evidence: [discriminator §B](../2026-12-10--mono-d01-monorepo-engineering/WAVE-VII-DISCRIMINATOR-PROOF.md#b-output-correctness-same-cure-in-both) and [selected design §5 output and cache policy](../2026-12-10--mono-d01-monorepo-engineering/WAVE-VII-CANDIDATE.md#5-output-and-cache-policy), which awaits defense and ratification; this packet implements it and stays within ratified B2's "unproven caching off" rule.
 
 ## Outcome
 
@@ -50,7 +50,7 @@ See SOURCE-MAP §Cache. This Change adds no cleanup wrapper, custom cache or sch
 - A1 and B1: satisfied (archived).
 - A2: required only for joint acceptance.
 
-**Overlap with MONO-D01-08.** [Design §8](../../../../open/monorepo-engineering/WAVE-VII-CANDIDATE.md#8-construction-sequence-planned-not-commissioned) also lists `globalDependencies` under D01-08, which later retires `affected-check`. Ratified B2 assigns the `.node-version` input to this Change, so it stays here. T06 is limited to keeping `affected-check` consistent after `test:fast` is removed, plus the ratified dry-run validation. Design defense reconciles §8.
+**Overlap with MONO-D01-08.** [Design §8](../2026-12-10--mono-d01-monorepo-engineering/WAVE-VII-CANDIDATE.md#8-construction-sequence-planned-not-commissioned) also lists `globalDependencies` under D01-08, which later retires `affected-check`. Ratified B2 assigns the `.node-version` input to this Change, so it stays here. T06 is limited to keeping `affected-check` consistent after `test:fast` is removed, plus the ratified dry-run validation. Design defense reconciles §8.
 
 **Incoming construction.** Wave V and Wave VI each add or change workspace test scripts ([drift](SOURCE-MAP.md#incoming-construction-drift)). If either lands before dispatch, the planner refreshes the affected SOURCE-MAP rows. Dispatch stops until then.
 
@@ -81,4 +81,4 @@ CI, pruned image build, DB integration and native qualification are NOT RUN. The
 **Closure.**
 
 - T07 reconciles the current instructions. Within those instructions, the deferred-status sentence in `docs/technical/platform/verification-programmes.md` is the one this Change owns.
-- The planner updates the [group README](../../../../open/monorepo-engineering/implementation/EPIC.md) row.
+- The planner updates the [group README](../2026-12-10--mono-d01-monorepo-engineering/implementation/EPIC.md) row.

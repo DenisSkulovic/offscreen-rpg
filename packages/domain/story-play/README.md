@@ -54,10 +54,53 @@ admissions carry the new digest, so:
 - **Unbound attempts.** Ending an attempt that never bound, with a fenced no-effect proof, is
   not built.
 - **Database operating preconditions (owner: database).** Conclusive launch non-admission
-  ([CONVERGENCE §2.2](../../../work/open/first-playable/CONVERGENCE.md#22-launch-transaction-t0))
+  ([CONVERGENCE §2.2](../../../work/archive/2026-12/other/2026-12-10--first-playable/CONVERGENCE.md#22-launch-transaction-t0))
   depends on a single fenced writable primary, acknowledged durable commits and a primary clock
   that never steps back. The database owner must state these canonically; their implementation
   and qualification are outside Story Play.
+- **Derivative copies survive erasure.** A settled tool result is its own content row holding
+  what the tool returned, file bodies included. Erasing a source digest does not erase these
+  copies, and nothing links them to the source, so erasure does not yet remove the bytes
+  everywhere a story references them.
+
+**Findings carried from closed work items.** Recorded 2026-12-07/08 in the
+[Writer epic](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/implementation/EPIC.md),
+[WVW-R02](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/implementation/wvw-r02-retrieval-correction/ISSUE.md#open-findings)
+and the [Wave VI epic](../../../work/archive/2026-12/other/2026-12-10--first-playable/implementation/EPIC.md).
+Not rechecked against current source; confirm before acting on one.
+
+- **Lane blocking.** A step refused `unresolved_effect` fails with no further try, and one
+  unknown cost blocks the lane for every player. Any in-flight dispatch in a lane refuses other
+  accounts' new operations, and auto-advance records that as `funding_unavailable`.
+- **Duplicated parsing.** Route, codec-key and object-storage parsing is duplicated between the
+  API and the Worker and has no single package owner.
+- **No per-attempt commit order.** Steps and effects are numbered separately, so the
+  developer timeline has no single cursor.
+- **Story creator.** "The designated user is the story creator" has no database mechanism:
+  `story` records no creator.
+- **Archive reads** do not return the document list or `edition`.
+- **Working tools.** A long `read_file` result is cut by tokens, yet the read still permits
+  editing the whole document. Repeating an applied `edit_file` under the same effect key returns
+  Mastra's text unchanged while the row keeps its receipt; nothing is replayed. Each successful
+  read stores up to its output bound as content with no release path. A base item pushed off the
+  first metadata page by a working item is not on the base cursor's next page (the page reports
+  `incomplete`).
+
+**Open acceptance.** None of this has passed; each item needs its own selected work.
+
+- Independent review of the built E3 reconstruction, and its proof cases that have no test:
+  history size near the 8 MiB bound, the largest tool batch, preflight cost and old-history
+  replay.
+- Process-level faults (a killed Worker or API, Redis loss, reconnect) and the HTTP forms of
+  the durable fault cases, run on a full local stack. The composition fixture role has no AuthN
+  or Stories grants, so it cannot be the stack's runtime role as written.
+- Measurements: launch lock hold time (p50/p95/p99), evidence volume, and archive latency at
+  1,000 editions (`apps/web/e2e/measure/gates.measure.ts`, NOT RUN).
+- Development inspection: the full body, revision, diff and preview views stay held, as do
+  Redis ACL isolation proof for the preview stream and an independent review of the preview.
+- The Library and story-archive native suite (W6-10b T05) has never run.
+- The Collections saturation case depends on keeping real admission full; it passed in a
+  single run only.
 
 ## Dependency expectations and convergence
 
@@ -196,7 +239,7 @@ launch to allow a held opening and to mark a story inspectable (`inspection/desi
 record each access through `inspection/audit.ts`. `inspection/live/preview.ts` publishes live
 previews; the writer knows only the preview shape in `writing/preview.ts`.
 
-**Current coverage:** the embedded E3 shell and metadata replay are joined and qualified at their assigned scope. Exact body, context, revision, diff, expense and preview disclosure remain under W6-10's recorded gates. Do not equate captured evidence with permission to expose it.
+**Current coverage:** the embedded E3 shell and metadata replay are joined and qualified at their assigned scope. Exact body, context, revision, diff and preview disclosure stay held; see **Open acceptance** near the top of this README. Do not equate captured evidence with permission to expose it.
 
 **Known cost (E3 review M02, W6-10):** even an empty replay page writes one audit row. At the current 15-second heartbeat this implies roughly 4 page-audit rows/minute, or 240/hour per idle stream, before the authorized HTTP rereads; a full replay page also rechecks authority per private frame. This is a source-derived estimate, not a workload measurement. Measure actual reads, audit rows/bytes and loaded-page bounds in W6-10/W6-11 qualification before optimizing. Preserve audit-before-disclosure, fresh authorization and fail-closed behavior; no retention limit or weaker audit granularity is authorized.
 

@@ -1,6 +1,6 @@
 # DEV-D01 E2: registry evidence and source-level review candidate
 
-**Owner receipt:** main `c65aca2d6cf5fb8e7a5d1efd5a2b9bf90fe3e466`, x86_64, Docker Compose v5.7.0, Buildx v0.38.1, all three registry indexes resolved with amd64 children, AWS CLI absent. Exact digests in [candidate](../../../open/development-platform-services/E2-DRAFT.md). Owner-operated registry metadata only; no native service tests.
+**Owner receipt:** main `c65aca2d6cf5fb8e7a5d1efd5a2b9bf90fe3e466`, x86_64, Docker Compose v5.7.0, Buildx v0.38.1, all three registry indexes resolved with amd64 children, AWS CLI absent. Exact digests in [candidate](../../../archive/2026-12/other/2026-12-10--dev-d01-platform-services/E2-DRAFT.md). Owner-operated registry metadata only; no native service tests.
 
 **Decisions proposed for review:** static SeaweedFS 4.54 identity/policy config, read-only IAM, distinct admin and restricted runtime pairs, explicit signed CreateBucket using existing package SDK (no AWS CLI/dynamic IAM provisioning); Redis pinned UID/GID 999, private hash-only ACL and precise RESP2 handshake; Temporal pinned CLI persistent SQLite, namespace and UI flags. Existing default PostgreSQL loop and E1 remain unchanged. Review source-level candidate, not qualified runtime. No production/source, secret, resource or paid-provider operations.
 

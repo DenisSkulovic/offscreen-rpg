@@ -55,7 +55,7 @@ The owner also set these terms:
 - Multi-process write races
 - Skills execution
 
-**Artifacts:** [FINDINGS](../../../open/domain-capabilities/walkthroughs/prototypes/mastra-reuse/FINDINGS.md) and the receipt with its lockfile under `specimens/mastra-reuse/receipt/`.
+**Artifacts:** [FINDINGS](../../../archive/2026-12/other/2026-12-10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/FINDINGS.md) and the receipt with its lockfile under `specimens/mastra-reuse/receipt/`.
 
 ## Key observations
 

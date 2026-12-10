@@ -78,6 +78,11 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 7. To see an operation of the route in its trace, wrap the call in `traceOperation`. A new span name also goes into `OPERATION_NAMES` and the Collector's list; without that it does not compile or is dropped.
 7. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`).
 
+## Known gaps
+
+- **Origin refusal body.** The mutation Origin check in `src/bootstrap/configure-http.ts` answers 403 with `{ code: 'invalid_origin' }`, not an RFC 9457 Problem Details document like the other refusals.
+- **`first-story-http` integration test hangs.** It does not finish and is timed out ([Story Play](../../packages/domain/story-play/README.md)).
+
 ## Running and testing
 
 ```bash

@@ -27,7 +27,7 @@ G01 and G02 PASS ([T07 receipt](#receipt-t07-migration-and-gates-2026-12-07)); t
 - **Commit ambiguity:** a `financeTransaction` stub that fails after the body yields `commitUnknown` from T04 and a status read that answers from durable state, never a refusal (unit level; native commit loss is not reliably provokable and is covered by the conclusive-absence cases).
 - A Usage lock timeout (`lock_timeout = 1s`) while another connection holds the finance lock rolls back with no rows.
 
-**Conclusive absence** ([§2.2](../../../../open/first-playable/CONVERGENCE.md#22-launch-transaction-t0)), with a short test TTL:
+**Conclusive absence** ([§2.2](../2026-12-10--first-playable/CONVERGENCE.md#22-launch-transaction-t0)), with a short test TTL:
 - Unexpired quote: `launch_unknown`, `certainAfter = expiresAt`, and the read takes no advisory lock (asserted through `pg_locks`).
 - T0 paused by a test hook while holding the command-key lock, quote then expired: the status read waits; T0 commits → the read returns the admitted launch; T0 rolls back → `launch_not_admitted`.
 - The status read's lock wait exceeds 2 s: `launch_unknown`.

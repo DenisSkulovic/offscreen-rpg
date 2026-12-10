@@ -46,5 +46,5 @@ Follow the [steps for mounted files](../../../../../docs/runbooks/development-ob
 - An operation that starts after the request span has ended has no span. The case that matters: the client leaves during admission, and the start request then runs untraced.
 - A traced request now makes two to four spans instead of one, in the same export queue. Overhead, queue drops and Tempo growth were not measured.
 - The post-disconnect gap above is accepted as nonblocking; command execution is unchanged by it.
-- Unmeasured tracing cost is recorded with [GRAF-D01](../../../../open/grafana-observability/implementation/EPIC.md); the intermittent Helm tests as [INFRA-REV-02](../../../../open/operational-ownership/implementation/EPIC.md#infrastructure-review-backlog).
+- Unmeasured tracing cost is recorded with [GRAF-D01](../../../../open/grafana-observability/implementation/EPIC.md); the intermittent Helm tests as [INFRA-REV-02](../../application-deployment/2026-12-10--infra-d01-operational-ownership/implementation/EPIC.md#infrastructure-review-backlog).
 - Child spans cover the call only: validation, serialization and the owner-tag guard stay in the request span.

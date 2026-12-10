@@ -3,7 +3,7 @@
 //
 // Text is paragraphs of pseudo-words drawn from a seeded 20,000-word syllable vocabulary and no
 // paragraph is ever reused. The edit mix and size band are the lab's H1 history
-// (work/open/domain-capabilities/document-collections/prototypes/storage-lab/gen.mjs): 1,000 revisions growing from
+// (work/archive/2026-12/other/2026-12-10--domain-capabilities/document-collections/prototypes/storage-lab/gen.mjs): 1,000 revisions growing from
 // 20 KiB, capped near 160 KiB.
 
 export const TRACE_SEED = 20261206;

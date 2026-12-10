@@ -33,7 +33,7 @@ What did not move:
 **Contracts:**
 
 - [Story Play requirements](../../../packages/domain/story-play/REQUIREMENTS.md);
-- DUR-D01 [E2 candidate §7.1–7.2](../first-playable/durable-agent-execution/E2-CANDIDATE.md#71-generation-step);
+- DUR-D01 [E2 candidate §7.1–7.2](../../archive/2026-12/other/2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#71-generation-step);
 - the [Models contract](../../../packages/ai/models/CONTRACT.md);
 - the Usage package.
 

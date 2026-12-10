@@ -13,7 +13,7 @@
 
 ## Authority and baseline
 
-- **Design:** [DUR §9 table](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) (confidentiality, large payloads, payload ceiling, retention and erasure) and [§11 FND and object-storage rows](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#11-counterpart-obligations); [§12 E1, E4](../../../../open/first-playable/durable-agent-execution/E2-CANDIDATE.md#12-proof).
+- **Design:** [DUR §9 table](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) (confidentiality, large payloads, payload ceiling, retention and erasure) and [§11 FND and object-storage rows](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#11-counterpart-obligations); [§12 E1, E4](../2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#12-proof).
 - **Baseline:** `main` `9ec1a05f4` or later. No Wave V or W6 predecessor: this Change is eligible to start now, in parallel with W6-04 and W6-05.
 
 ## Scope

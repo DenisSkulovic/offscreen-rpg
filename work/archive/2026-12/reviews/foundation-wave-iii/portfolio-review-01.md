@@ -106,7 +106,7 @@ The only integration seam still to be built is C01, and it is explicitly held.
 
 | Design | Verdict | Reason |
 | --- | --- | --- |
-| **LLM-D01 E1** (unratified) | **DEFENDED for the narrowed E1: complete generation (text/object/array/choice), shared logical owner loop and isolated native harness. REVISE AND RE-DEFEND (focused) for streaming resource admission only (LLM-PF-H01).** Formal record: [LLM pass 05](../../../../open/llm-execution/reviews/design-review-05.md). | Complete generation is the ordinary native SDK composition plus a minimal justified loop, so independently defended. Streaming direction, single-projection discipline and the preview cutoff are sound. The bespoke R/W envelope is not. |
+| **LLM-D01 E1** (unratified) | **DEFENDED for the narrowed E1: complete generation (text/object/array/choice), shared logical owner loop and isolated native harness. REVISE AND RE-DEFEND (focused) for streaming resource admission only (LLM-PF-H01).** Formal record: [LLM pass 05](../../other/2026-12-10--llm-d01-llm-execution/reviews/design-review-05.md). | Complete generation is the ordinary native SDK composition plus a minimal justified loop, so independently defended. Streaming direction, single-projection discipline and the preview cutoff are sound. The bespoke R/W envelope is not. |
 | **USG-D01 E1** (ratified) | Preserved; no material defect | Anchors and census reproduced; canonical consistent. |
 | **AUTHZ-D01 E1** (ratified, source-free) | Preserved; **no contradiction** with any Wave III Change | Spending/security/ENT canon after `4808315a5` is compatible (§1). |
 | **ENT-D01 E1** (ratified) | Preserved | H01 correction is packet-local; the architecture is unchanged. |
@@ -285,7 +285,7 @@ Order 2–5 is a cost preference, not a dependency: ENT, DEV-04, USG and LLM tou
 ## 8. Completion state
 
 - Analysis completed.
-- Verdict delivered and persisted by this reviewer to `main`, together with [LLM pass 05](../../../../open/llm-execution/reviews/design-review-05.md) and one session entry.
+- Verdict delivered and persisted by this reviewer to `main`, together with [LLM pass 05](../../other/2026-12-10--llm-d01-llm-execution/reviews/design-review-05.md) and one session entry.
 - No candidate, packet or prior receipt was edited; prior receipts keep their original SHA identity.
 - Owner ratification and commissions remain separate.
 - No implementation commissioned.

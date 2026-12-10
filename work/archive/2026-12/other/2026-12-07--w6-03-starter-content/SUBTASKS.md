@@ -2,7 +2,7 @@
 
 - **Base:** T01–T03 from `implementation/wave-vi-first-playable` at current main; T04 after W6-02 T06; T05 after Wave V on main and W6-02 joined. Anchors verified on `main` `9ec1a05f4` (`content-packages`) and `26a3e2d2f` (Wave V); recheck at dispatch.
 - **State:** T01–T05 done and joined (2026-12-07); results in the [receipt](VERIFICATION.md#receipt-2026-12-07).
-- **Contract owners:** [SCP §4–§5](../../../../open/first-playable/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](ISSUE.md).
+- **Contract owners:** [SCP §4–§5](../2026-12-10--first-playable/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](ISSUE.md).
 - **DAG:** T01 → T02 → T03 → T04 → T05. T01–T03 share the `content-packages` `src/index.ts` and `dist/`; T04 consumes T03; T05 consumes all.
 - **Paths below** are relative to `packages/domain/content-packages/` unless they start with `content/` or `packages/`.
 
@@ -149,4 +149,4 @@
   - WVW-08's joined `release` value has no field for offered intentions;
   - the joined body needs a caller-supplied `authored` flag.
 
-  Return either one to the planner; do not change WVW-08's body here. The required WVW-08 correction (`release` carries `offeredIntentions: [{label, intent}]`, with a unit test that the non-null passage-intentions CHECK is met) is recorded as a Wave V packet dependency in the [group README](../../../../open/first-playable/implementation/EPIC.md#open-gaps-carried-to-readiness).
+  Return either one to the planner; do not change WVW-08's body here. The required WVW-08 correction (`release` carries `offeredIntentions: [{label, intent}]`, with a unit test that the non-null passage-intentions CHECK is met) is recorded as a Wave V packet dependency in the [group README](../2026-12-10--first-playable/implementation/EPIC.md#open-gaps-carried-to-readiness).

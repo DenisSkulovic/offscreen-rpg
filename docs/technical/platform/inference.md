@@ -62,12 +62,7 @@ Before funded execution, prove the actual source and protected SQL role/lock bou
 
 ## Deferred evolution
 
-**Agent proposal lane (Wave IV, ratified 2026-12-04; not constructed).** The owner-ratified [Agents foundation](agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04) selects one additive, private Models/LLM lane.
-
-- **Shape.** One logical complete step with a schema-only `ToolSet` that returns either a terminal answer or validated native tool proposals. Proposals are never executed.
-- **Policy.** The lane is reused for every step of one admitted task owner. It does not reopen the financial operation and does not add a second retry engine.
-- **Structured terminal.** It also offers a tool-free structured terminal step.
-- **Dependency.** It builds on LLM-D01-01. Construction is in [agent-foundation](../../../work/open/agent-foundation/implementation/EPIC.md). All C01/H01/H02 holds apply.
+**Agent step lane (Wave IV, ratified 2026-12-04; built).** The [Agents foundation](agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04) selected one additive, private Models lane. It was built and then reduced by RH08-05 (2026-12-09) to the guarded step `stepOperation`: one physical send per authorized step, called by Story Play, with no owner loop, regeneration or retry engine of its own. Its contract is in [Models](../../../packages/ai/models/CONTRACT.md#guarded-step-agf-01-source-scope). The step returns a terminal answer or validated tool proposals; Models never executes a proposal. All C01/H01/H02 holds apply.
 
 Streaming, general routing, additional modalities, production sizing and direct consumers need separately designed boundaries and proof. Asynchronous media needs separate submission, polling, result and artifact identities. Preserve actual metering units, versioned projections, one-expense conservation and safe recovery. No speculative package split or paid activation is commissioned.
 

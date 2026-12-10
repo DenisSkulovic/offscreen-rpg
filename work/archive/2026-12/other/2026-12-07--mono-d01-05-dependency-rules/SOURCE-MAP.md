@@ -26,7 +26,7 @@ Verified at `main` `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00` (clean). Pins: Nod
 
 The ratified command `depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/*/{src,test,scripts}"` does not match the repository:
 
-- `tools/verification` is a workspace with layout `runner/`, `resources/`, `suites/` and no `src|test|scripts`, yet the design's baseline expects 10 diagnostics there ([design §6.2](../../../../open/monorepo-engineering/WAVE-VII-CANDIDATE.md#62-known-baseline-violations)). The glob selects none of it.
+- `tools/verification` is a workspace with layout `runner/`, `resources/`, `suites/` and no `src|test|scripts`, yet the design's baseline expects 10 diagnostics there ([design §6.2](../2026-12-10--mono-d01-monorepo-engineering/WAVE-VII-CANDIDATE.md#62-known-baseline-violations)). The glob selects none of it.
 - `tools/dev-environments` has no `package.json` (not a workspace) but has `src/` and `test/` (119 tracked files, recovery-only legacy), which the glob would select against no manifest.
 
 Corrected command used by this packet (a superset for the named workspaces, workspace-only):

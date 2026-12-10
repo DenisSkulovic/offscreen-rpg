@@ -114,7 +114,13 @@ No objective is selected, and none is invented for discovery capacity.
 ## Not required
 
 - Admission, decisions, execution, publication, reader projections, execution fencing and recovery belong to Story Play; money to Usage; managed-collection contents and source access to Document Collections; profiles to Storyteller; sign-in to authentication.
-- Held as intended capabilities, not rejected (CAM-D01 user-story register): invitations and adding members, revocation generations, personal recency, search, sort and filter, a details view, title and metadata editing, and forks.
+- **Held as intended capabilities, not rejected.** From the owner's user-story register (CAM-D01, 2026-12-05); none is designed or built:
+  - **Home and recency.** One dominant Continue action for the most recently played eligible story, with bounded recent cards (HOM-01, HOM-02). Recency is per user, not the story's last update. It is set by an explicit authorized enter-play or accepted choice, never by a read, and another member's progress never changes it.
+  - **Finding and inspecting stories.** Search, sort and filter of accessible stories, and a details view that does not enter play (STR-02, STR-03).
+  - **Editing.** Title, synopsis, cover image and tags (STR-04). A cover image needs an approved asset owner; no paid image generation is implied.
+  - **Sharing and co-op.** Public reading or private sharing that never implies play; invitations and adding members, with revocation generations; seeing whose decision is required; catching up after an absence with no actions taken without consent (COP-01 to COP-05). Who pays for generated content in a shared story (COP-06) is an open business rule in [commercial and trust](../../../docs/product/admin/commercial-and-trust.md).
+  - **Forks** of a historical checkpoint (PLY-07).
+  - **Rulesets.** Stories governed by a supported RPG ruleset, with the governing rules visible and consequences narrated (MOD-02 to MOD-04), depend on a future Mechanics owner.
 - **Archive, finish and deletion.** These are intended capabilities ("STR-05, Later"), not yet designed. `archived` and `finished` are reserved values that nothing reaches. Discovery does not distinguish them.
 
   > **Needs clarification.** Their semantics, including what discovery and play do for such a story, belong to that later design. Ordinary story retirement requires an affirmative settled disposition of the story's operations ([AUTHZ](../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).

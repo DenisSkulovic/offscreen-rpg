@@ -14,7 +14,7 @@
 - **Workload study and failure analysis:** required, with measured and projected results kept apart.
 - **Authority:** "I do not authorize a predetermined replacement, production activation, paid provider calls, destructive operations or construction of an unratified solution." The owner also said not to be asked to choose a technology before the investigation was complete.
 
-**Investigation outcome (agent work, evidence at the links).** [STOR-INV-1](../../../open/domain-capabilities/document-collections/STORAGE-INVESTIGATION.md), lab in `designs/open/library/specimens/storage-lab/`.
+**Investigation outcome (agent work, evidence at the links).** [STOR-INV-1](../../../archive/2026-12/other/2026-12-10--domain-capabilities/document-collections/STORAGE-INVESTIGATION.md), lab in `designs/open/library/specimens/storage-lab/`.
 - **Measured on PostgreSQL 18.7 with identical, non-repeating traces:**
 
   | Design | Storage vs logical | WAL vs logical |
@@ -55,7 +55,7 @@
 - `068953106`:
   - the ratification recorded;
   - LIB, DOM, RET and Workspace E2 and the committee records reconciled;
-  - the [WVW-10](../../../open/domain-capabilities/implementation/wvw-10-text-storage/ISSUE.md) packet (T01–T07, PROOF G01–G04; wiki change-guard plan ok);
+  - the [WVW-10](../../../archive/2026-12/other/2026-12-10--domain-capabilities/implementation/wvw-10-text-storage/ISSUE.md) packet (T01–T07, PROOF G01–G04; wiki change-guard plan ok);
   - the historical search budget folded into the existing 64 MiB bounds, the 5 s grep deadline and the 10 s ranked-search budget, using the existing `incomplete` channels.
 - No product source changed. No native test ran for WVW-10.
 

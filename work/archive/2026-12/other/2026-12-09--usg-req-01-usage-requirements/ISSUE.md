@@ -2,7 +2,7 @@
 
 **State:** Done (2026-12-09). Review 01 of `dc706c8a9` returned F01–F06; review 02 ACCEPTED `f1bff1cb3` with two editorial corrections, applied ([review record](REVIEW.md)). Joined to main by squash under the main join lock; the landed SHA is recorded in the [archive ledger](../../README.md).
 **Kind:** documentation.
-**Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session as a requirements-first consolidation under AEH-D02/D03. On 2026-12-09 the owner ratified the target concurrency, failure-isolation and qualification requirements ([record](../../../../open/usage/BASELINE-APPROVAL.md#target-requirements-2026-12-09)). Executor: Claude Code (Sonnet), branch `change/usage-requirements-consolidation`, base `main` `19de59dea`.
+**Approval and owner:** commissioned 2026-12-09 by the owner through the coordinating ChatGPT session as a requirements-first consolidation under AEH-D02/D03. On 2026-12-09 the owner ratified the target concurrency, failure-isolation and qualification requirements ([record](../../../../backlog/usage/BASELINE-APPROVAL.md#target-requirements-2026-12-09)). Executor: Claude Code (Sonnet), branch `change/usage-requirements-consolidation`, base `main` `19de59dea`.
 **Planner admission:** compact direct work; this file alone. Pre-join review: coordinator's final focused review.
 
 > **Current-source map:** [Usage README](../../../../../packages/commerce/usage/README.md), inspected at `19de59dea` on 2026-12-09.

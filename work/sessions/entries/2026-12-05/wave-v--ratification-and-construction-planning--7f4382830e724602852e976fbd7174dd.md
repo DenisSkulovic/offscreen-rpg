@@ -4,7 +4,7 @@
 
 **Text Versioning census (source scope):** no dependents, no tables. Live buckets NOT RUN.
 
-**Construction planning.** The batch [WVW-01–09](../../../open/domain-capabilities/implementation/EPIC.md) was planned by a delegated planner agent and spot-reviewed by central custody (scope, links, publication safety). Status is PLANNED: not commissioned and not independently reviewed.
+**Construction planning.** The batch [WVW-01–09](../../../archive/2026-12/other/2026-12-10--domain-capabilities/implementation/EPIC.md) was planned by a delegated planner agent and spot-reviewed by central custody (scope, links, publication safety). Status is PLANNED: not commissioned and not independently reviewed.
 
 | Decision | Content |
 | --- | --- |

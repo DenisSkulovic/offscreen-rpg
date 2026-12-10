@@ -1,8 +1,8 @@
 # Agent skill management | deferred design proposal
 
-**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../open/agent-foundation/reviews/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../.agents/rules/decision-rights.md) and the [design method](../../../.agents/rules/design.md).
+**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../archive/2026-12/other/2026-12-10--agent-foundation/reviews/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../.agents/rules/decision-rights.md) and the [design method](../../../.agents/rules/design.md).
 
-**Original Design and provenance:** [SKL-D01 E1](../../open/agent-foundation/agent-skills/E1-DRAFT.md) §5 storage table, §9 (blob `49bdffe261ad218c4a86f185c4c2e6660e6ed015` at `cc7200fd7`); [CAP-D01 E1](../../open/agent-foundation/agent-capabilities/E1-DRAFT.md) §3 contributions (blob `4ecfe2c45b338507aba395b004b1722e14e6b928` at `cc7200fd7`); convergence record at the commit that publishes it.
+**Original Design and provenance:** [SKL-D01 E1](../../archive/2026-12/other/2026-12-10--agent-foundation/agent-skills/E1-DRAFT.md) §5 storage table, §9 (blob `49bdffe261ad218c4a86f185c4c2e6660e6ed015` at `cc7200fd7`); [CAP-D01 E1](../../archive/2026-12/other/2026-12-10--agent-foundation/agent-capabilities/E1-DRAFT.md) §3 contributions (blob `4ecfe2c45b338507aba395b004b1722e14e6b928` at `cc7200fd7`); convergence record at the commit that publishes it.
 
 ## Intended capability
 

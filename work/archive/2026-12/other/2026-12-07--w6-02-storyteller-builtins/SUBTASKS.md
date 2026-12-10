@@ -2,7 +2,7 @@
 
 - **Base:** `implementation/wave-vi-first-playable` containing main `c7ed34cd214d9c27a627269547825330f7cf24da`. T01 anchors rechecked at source `56c5a11a4`.
 - **State:** T01–T07 done (2026-12-07). **Selected task:** none.
-- **Contract owners:** [SCP E2 §3](../../../../open/first-playable/starter-content/E2-CANDIDATE.md#3-built-in-profiles-and-skills-operator-publisher), [CONVERGENCE §5.1](../../../../open/first-playable/CONVERGENCE.md#51-persisted-shape) and [CHANGE](ISSUE.md).
+- **Contract owners:** [SCP E2 §3](../2026-12-10--first-playable/starter-content/E2-CANDIDATE.md#3-built-in-profiles-and-skills-operator-publisher), [CONVERGENCE §5.1](../2026-12-10--first-playable/CONVERGENCE.md#51-persisted-shape) and [CHANGE](ISSUE.md).
 - **Shared locks:** the migration stream belongs to T02 (registry and identity list) and T07 (generation). The new tool manifest and the lockfile belong to the custodian.
 - **DAG:** T01 → T02 → T03 → T04 → T05 → T07; T06 after T01 and T04 (it calls the builtins module), before T07.
 - **Paths below** are relative to `packages/domain/storyteller/` unless they start with `tools/`, `content/` or `packages/`.

@@ -1,8 +1,8 @@
 # Agent memory and compaction | deferred design proposal
 
-**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../open/agent-foundation/reviews/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../.agents/rules/decision-rights.md) and the [design method](../../../.agents/rules/design.md).
+**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../archive/2026-12/other/2026-12-10--agent-foundation/reviews/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../.agents/rules/decision-rights.md) and the [design method](../../../.agents/rules/design.md).
 
-**Original Design and provenance:** [CTX-D01 E1](../../open/agent-foundation/agent-context/E1-DRAFT.md) §6 lifecycle/retention alternatives table (blob `d79a10d5b1f6dd3f8c3979e533065e7efb12c44a` at `cc7200fd7`); [AGT-D01 E1](../../open/agent-foundation/agent-execution/E1-DRAFT.md) §10 future change tests (blob `21cdcaab27aa6f96cc14363bc84e701076ed77e5` at `cc7200fd7`); convergence record at the commit that publishes it.
+**Original Design and provenance:** [CTX-D01 E1](../../archive/2026-12/other/2026-12-10--agent-foundation/agent-context/E1-DRAFT.md) §6 lifecycle/retention alternatives table (blob `d79a10d5b1f6dd3f8c3979e533065e7efb12c44a` at `cc7200fd7`); [AGT-D01 E1](../../archive/2026-12/other/2026-12-10--agent-foundation/agent-execution/E1-DRAFT.md) §10 future change tests (blob `21cdcaab27aa6f96cc14363bc84e701076ed77e5` at `cc7200fd7`); convergence record at the commit that publishes it.
 
 ## Intended capability
 
@@ -26,4 +26,4 @@ Summaries never become trusted authority; reauthorize source material; no fresh 
 
 ## Reactivation trigger
 
-Measured history overflow or recall failure in a real consumer that bounded history plus owner search cannot fix. Before reactivating, first consider simpler remedies: task decomposition, selective retrieval and fresh-context execution. Repeated exhaustion in ordinary work is evidence about those, not an automatic case for compaction ([record §13.2](../../open/agent-foundation/reviews/portfolio-convergence.md#132-context-engineering-and-product-clarifications), 2026-12-05).
+Measured history overflow or recall failure in a real consumer that bounded history plus owner search cannot fix. Before reactivating, first consider simpler remedies: task decomposition, selective retrieval and fresh-context execution. Repeated exhaustion in ordinary work is evidence about those, not an automatic case for compaction ([record §13.2](../../archive/2026-12/other/2026-12-10--agent-foundation/reviews/portfolio-convergence.md#132-context-engineering-and-product-clarifications), 2026-12-05).

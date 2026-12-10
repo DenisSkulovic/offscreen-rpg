@@ -25,5 +25,5 @@ Native suites ran on disposable PostgreSQL 18.7 containers. Both containers were
 - **Model policy:** the reviewer asked for a Sonnet coordinator; this session ran on Opus.
 
 **Next handoff:**
-- WVW-02 (search and history) and WVW-04 (Stories) are ready for owner commission. Then come WVW-07, WVW-08, and the WVW-09 joint proof. Group README: [wave-v-writer](../../../open/domain-capabilities/implementation/EPIC.md).
+- WVW-02 (search and history) and WVW-04 (Stories) are ready for owner commission. Then come WVW-07, WVW-08, and the WVW-09 joint proof. Group README: [wave-v-writer](../../../archive/2026-12/other/2026-12-10--domain-capabilities/implementation/EPIC.md).
 - Do not treat this merge as group acceptance. Do not commission downstream work without the owner.

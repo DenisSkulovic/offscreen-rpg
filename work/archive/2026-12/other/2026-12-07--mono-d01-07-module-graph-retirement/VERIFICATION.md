@@ -92,7 +92,7 @@ The focused dependency, command-surface, CI-reporter and `lint:deps` checks abov
 
 **Repeated before the join at `071a368dc`, main `f32d46b03` merged,** after a frozen offline install and build prerequisite: `lint:deps` 0 errors and 9 warnings with the reduced check at 0 errors; CI JSON gate 0 errors; `lint:deps:test` 33/33; command surface and CI scope 9/9; `lint:web` and its 200 negative cases PASS.
 
-Full current-revision build, typecheck, test, `format:check`, CI and release qualification are not part of this gate and are not claimed; [design §10](../../../../open/monorepo-engineering/WAVE-VII-CANDIDATE.md#10-qualification-still-outstanding-not-pass) owns them.
+Full current-revision build, typecheck, test, `format:check`, CI and release qualification are not part of this gate and are not claimed; [design §10](../2026-12-10--mono-d01-monorepo-engineering/WAVE-VII-CANDIDATE.md#10-qualification-still-outstanding-not-pass) owns them.
 
 ## Receipt shape
 

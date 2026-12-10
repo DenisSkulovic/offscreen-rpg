@@ -1,6 +1,6 @@
 # INFRA-E2-B1b | Close legacy stack activation at the CLI
 
-**State: Done at source scope, 2026-12-07.** Commissioned in Claude Code and constructed in Cursor. Source `cb2c62450` on the B1a join `e20825c08`. Independent diff review PASS. Source tests: stack suite 50 pass and 2 baseline layout failures; router and acceptance 27/0/0. The TTY refusal ran. Native down, Kind and kubectl remain NOT RUN. Not final operational acceptance. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../../../../open/operational-ownership/implementation/EPIC.md) · [Tasks](SUBTASKS.md) · [Proof](VERIFICATION.md).
+**State: Done at source scope, 2026-12-07.** Commissioned in Claude Code and constructed in Cursor. Source `cb2c62450` on the B1a join `e20825c08`. Independent diff review PASS. Source tests: stack suite 50 pass and 2 baseline layout failures; router and acceptance 27/0/0. The TTY refusal ran. Native down, Kind and kubectl remain NOT RUN. Not final operational acceptance. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../2026-12-10--infra-d01-operational-ownership/implementation/EPIC.md) · [Tasks](SUBTASKS.md) · [Proof](VERIFICATION.md).
 
 ## Outcome
 
@@ -18,7 +18,7 @@
 
 ## Authority
 
-[E2 §9 stack row](../../../../open/operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72) (reviewer M2) and [§4 stack-lifecycle row](../../../../open/operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#reverse-caller-evidence-and-exact-closure-scope). Owner ratification `5c717fa722b0f1c2d85061176409fb16c293b104`.
+[E2 §9 stack row](../2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72) (reviewer M2) and [§4 stack-lifecycle row](../2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#reverse-caller-evidence-and-exact-closure-scope). Owner ratification `5c717fa722b0f1c2d85061176409fb16c293b104`.
 
 ## Source map (verified at base)
 

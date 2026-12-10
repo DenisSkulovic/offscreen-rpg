@@ -1,6 +1,6 @@
 # INFRA-E2-A | Truthful operational entrance pages
 
-**State:** Done at source scope (documentation only), 2026-12-06. Commissioned in Claude Code (owner, against `0b05212e5`); built on `implementation/application-deployment` from `b00ebb9ed`; independent diff review found one High (Worker paragraph), corrected with the Mediums and Lows in `5f6210895`; native proof NOT RUN and not assigned. Documentation kind, DOC profile. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../../../../open/operational-ownership/implementation/EPIC.md) · [Tasks](SUBTASKS.md).
+**State:** Done at source scope (documentation only), 2026-12-06. Commissioned in Claude Code (owner, against `0b05212e5`); built on `implementation/application-deployment` from `b00ebb9ed`; independent diff review found one High (Worker paragraph), corrected with the Mediums and Lows in `5f6210895`; native proof NOT RUN and not assigned. Documentation kind, DOC profile. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../2026-12-10--infra-d01-operational-ownership/implementation/EPIC.md) · [Tasks](SUBTASKS.md).
 
 ## Outcome
 
@@ -8,7 +8,7 @@ A reader who opens any entrance page learns the current routes: host development
 
 ## Authority
 
-[E2 §9 A paragraph](../../../../open/operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72) (page list, DEV conditions), [§7 outline and table](../../../../open/operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#7-priority-findings-and-documentation-reconciliation), owner ratification at `5c717fa722b0f1c2d85061176409fb16c293b104`. A changes navigation and status claims only. It changes no accepted guarantee or intended capability.
+[E2 §9 A paragraph](../2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72) (page list, DEV conditions), [§7 outline and table](../2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#7-priority-findings-and-documentation-reconciliation), owner ratification at `5c717fa722b0f1c2d85061176409fb16c293b104`. A changes navigation and status claims only. It changes no accepted guarantee or intended capability.
 
 ## Scope
 

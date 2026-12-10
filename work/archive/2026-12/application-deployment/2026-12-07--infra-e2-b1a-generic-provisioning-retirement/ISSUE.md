@@ -1,6 +1,6 @@
 # INFRA-E2-B1a | Retire generic legacy provisioning
 
-**State: Done at source scope, 2026-12-07.** Commissioned in Claude Code and constructed in Cursor. Source `fac3e31aa` on the refreshed target `05d35ba74`. Independent diff review PASS. Source tests: proof 95/0/0, diagnostic and adapter 18/0/0, infra CLI and presentation 104/0/0, planner and selectors 48 pass with the 3 baseline layout failures, surface and offscreen 10/0/0. Native, cluster, Docker and Helm checks remain NOT RUN. Not final operational acceptance. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../../../../open/operational-ownership/implementation/EPIC.md) · [Tasks](SUBTASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](VERIFICATION.md).
+**State: Done at source scope, 2026-12-07.** Commissioned in Claude Code and constructed in Cursor. Source `fac3e31aa` on the refreshed target `05d35ba74`. Independent diff review PASS. Source tests: proof 95/0/0, diagnostic and adapter 18/0/0, infra CLI and presentation 104/0/0, planner and selectors 48 pass with the 3 baseline layout failures, surface and offscreen 10/0/0. Native, cluster, Docker and Helm checks remain NOT RUN. Not final operational acceptance. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../2026-12-10--infra-d01-operational-ownership/implementation/EPIC.md) · [Tasks](SUBTASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](VERIFICATION.md).
 
 ## Outcome
 
@@ -16,8 +16,8 @@ This is closure of the generic route only. Direct `node infra/platform/*/install
 
 ## Authority
 
-- Design: [E2 §9 B1 table and "B1 outcome, bounded"](../../../../open/operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72), [§4 closure](../../../../open/operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#reverse-caller-evidence-and-exact-closure-scope).
-- Counterparts: [§13](../../../../open/operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#13-decisions-review-record-and-next-gate). MONO accepted the root alias and selector edits. OBS accepted retirement of `partial-install`, the exact line list, and parser rejection before `createEvidenceDirectory`. DEV requires `dev-tilt.mjs` and `dev:legacy:*` to stay intact.
+- Design: [E2 §9 B1 table and "B1 outcome, bounded"](../2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72), [§4 closure](../2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#reverse-caller-evidence-and-exact-closure-scope).
+- Counterparts: [§13](../2026-12-10--infra-d01-operational-ownership/E2-OPERATIONAL-OWNERSHIP.md#13-decisions-review-record-and-next-gate). MONO accepted the root alias and selector edits. OBS accepted retirement of `partial-install`, the exact line list, and parser rejection before `createEvidenceDirectory`. DEV requires `dev-tilt.mjs` and `dev:legacy:*` to stay intact.
 - Owner ratification: `5c717fa722b0f1c2d85061176409fb16c293b104`.
 
 ## Ordering inside the Change (binding)

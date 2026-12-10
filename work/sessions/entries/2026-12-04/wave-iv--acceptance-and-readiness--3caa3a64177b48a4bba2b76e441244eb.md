@@ -12,7 +12,7 @@
 
 ## Delivered
 
-**Acceptance record** `e4157ef74`: [OWNER-ACCEPTANCE](../../../open/agent-foundation/BASELINE-APPROVAL.md#final-acceptance-of-e1-b-owner-2026-12-04), record §5/§12.3, `agent-core` promotion and AGT/backlog standing.
+**Acceptance record** `e4157ef74`: [OWNER-ACCEPTANCE](../../../archive/2026-12/other/2026-12-10--agent-foundation/BASELINE-APPROVAL.md#final-acceptance-of-e1-b-owner-2026-12-04), record §5/§12.3, `agent-core` promotion and AGT/backlog standing.
 
 **EG-2 holds:**
 
@@ -30,7 +30,7 @@
 
 **Packet custody** `d278c71ad`: lockfile collisions are removed from the Changes, and the LLM merge route is recorded (`main` merge only).
 
-**Combined readiness:** [readiness 01](../../../open/agent-foundation/implementation/reviews/plan-review-01.md), an independent fresh-context review.
+**Combined readiness:** [readiness 01](../../../archive/2026-12/other/2026-12-10--agent-foundation/implementation/reviews/plan-review-01.md), an independent fresh-context review.
 
 - Two Highs (F01 native-call injection, F02 durable step entry) were corrected in plan per record §2.3/§2.4, with a focused re-check at the AGF-01 EG-1 refresh.
 - Thirteen Medium/Low findings were corrected in packet text.

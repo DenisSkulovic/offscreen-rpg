@@ -16,7 +16,7 @@ An owner correction mid-course required:
 - accepted guarantees distinguished from predecessor mechanisms;
 - explicit size bounds.
 
-**Result:** one `E2-CONSOLIDATED.md` candidate per design (FND, LIB, WSP+DW, RET, Delegation, STO, AUTHZ, CAM, DOM), plus a walkthrough alignment and the central map and decision register in [TECHNOLOGY-CONSOLIDATION](../../../open/domain-capabilities/TECHNOLOGY-CONSOLIDATION.md). Each design README points to its candidate; E1 files remain history.
+**Result:** one `E2-CONSOLIDATED.md` candidate per design (FND, LIB, WSP+DW, RET, Delegation, STO, AUTHZ, CAM, DOM), plus a walkthrough alignment and the central map and decision register in [TECHNOLOGY-CONSOLIDATION](../../../archive/2026-12/other/2026-12-10--domain-capabilities/TECHNOLOGY-CONSOLIDATION.md). Each design README points to its candidate; E1 files remain history.
 
 **New upstream facts inspected at `@mastra/core@1.82.0`:**
 
