@@ -134,13 +134,6 @@
       "when": 1796836570445,
       "tag": "0018_usage_policy_lane",
       "breakpoints": true
-    },
-    {
-      "idx": 19,
-      "version": "7",
-      "when": 1796850029704,
-      "tag": "0019_storyteller_catalogue_order",
-      "breakpoints": true
     }
   ]
 }
