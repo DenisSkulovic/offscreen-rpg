@@ -129,8 +129,8 @@ const CONTROLS = [
   'turbo.json',
 ];
 
-// A tooling Change reviewed at `reviewed`, then squash-joined onto main as the work tree.
-function squashJoin(f, edit = () => f.suppress(2)) {
+// A tooling issue reviewed at `reviewed`, then squash-merged onto main as the work tree.
+function squashMerge(f, edit = () => f.suppress(2)) {
   f.git('checkout', '-qb', 'tooling');
   f.write('eslint.quality.config.mjs', 'export default [{ rules: {} }];\n');
   edit();
@@ -148,7 +148,7 @@ test('refuses an unauthorized control change before --prune writes', () => {
   const before = f.read('eslint-suppressions.json');
   assert.match(
     f.gate('--prune'),
-    /changed without an authorized tooling Change/,
+    /changed without an authorized tooling issue/,
   );
   assert.equal(f.read('eslint-suppressions.json'), before);
 });
@@ -199,7 +199,7 @@ test('refuses code-check, compiler, Turbo and CI script control changes', () => 
     f.write(control, '{"weakened":true}\n');
     assert.match(
       f.gate(),
-      new RegExp(`authorized tooling Change:[\\s\\S]*${control}`),
+      new RegExp(`authorized tooling issue:[\\s\\S]*${control}`),
     );
   }
   const g = fixture();
@@ -250,7 +250,7 @@ test('refuses changes to the ordinary lint suppression file and commands', () =>
   const before = f.read('eslint-suppressions.json');
   assert.match(
     f.gate('--prune'),
-    /changed without an authorized tooling Change[\s\S]*eslint\.code-suppressions\.json/,
+    /changed without an authorized tooling issue[\s\S]*eslint\.code-suppressions\.json/,
   );
   assert.equal(f.read('eslint-suppressions.json'), before);
   for (const name of ['lint', 'lint:typed', 'lint:web']) {
@@ -282,16 +282,16 @@ test('allows unrelated package.json edits and baseline shrinking', () => {
   assert.match(f.gate(), PAST_CONTROLS);
 });
 
-test('authorizes a squash join by the reviewed revision, not ancestry', () => {
+test('authorizes a squash merge by the reviewed revision, not ancestry', () => {
   const f = fixture();
-  const reviewed = squashJoin(f);
+  const reviewed = squashMerge(f);
   assert.notEqual(
     spawnSync('git', ['merge-base', '--is-ancestor', reviewed, 'HEAD'], {
       cwd: f.git('rev-parse', '--show-toplevel'),
     }).status,
     0,
   );
-  assert.match(f.gate(), /changed without an authorized tooling Change/);
+  assert.match(f.gate(), /changed without an authorized tooling issue/);
   assert.match(
     f.gate('--allow-control-change', reviewed),
     /Authorized control changes, as reviewed at[\s\S]*(New structural violations|Inherited debt was fixed)/,
@@ -302,7 +302,7 @@ test('authorizes a squash join by the reviewed revision, not ancestry', () => {
 
 test('refuses control edits beyond the reviewed revision', () => {
   const f = fixture();
-  const reviewed = squashJoin(f);
+  const reviewed = squashMerge(f);
   f.write('knip.json', '{"ignore":["**"]}\n');
   assert.match(
     f.gate('--allow-control-change', reviewed),
@@ -322,12 +322,12 @@ test('authorization never lets structural or ordinary suppressions grow', () => 
   assert.match(
     grows.gate(
       '--allow-control-change',
-      squashJoin(grows, () => grows.suppress(5)),
+      squashMerge(grows, () => grows.suppress(5)),
     ),
     /eslint-suppressions.json grew/,
   );
   const newRule = fixture();
-  const reviewed = squashJoin(newRule, () =>
+  const reviewed = squashMerge(newRule, () =>
     newRule.write(
       'eslint-suppressions.json',
       JSON.stringify({
@@ -341,7 +341,7 @@ test('authorization never lets structural or ordinary suppressions grow', () => 
   );
   // The target pruned after review; the reviewed count may not come back.
   const pruned = fixture();
-  const old = squashJoin(pruned, () => {});
+  const old = squashMerge(pruned, () => {});
   pruned.git('reset', '-q', '--hard');
   pruned.suppress(1);
   pruned.git('commit', '-qam', 'prune');
@@ -352,7 +352,7 @@ test('authorization never lets structural or ordinary suppressions grow', () => 
   assert.match(
     ordinary.gate(
       '--allow-control-change',
-      squashJoin(ordinary, () =>
+      squashMerge(ordinary, () =>
         ordinary.write('eslint.code-suppressions.json', '{"a.ts":{}}\n'),
       ),
     ),
@@ -377,7 +377,7 @@ test('admits a Knip allowance only from the exact reviewed migration', () => {
   assert.match(f.gate('--prune'), /may only shrink; not allowed: pkg\/a/);
   assert.equal(f.read('eslint-suppressions.json'), before);
   const g = fixture({ migrated: false });
-  const reviewed = squashJoin(g, () => inherit(g, ['pkg/a', 'pkg/b']));
+  const reviewed = squashMerge(g, () => inherit(g, ['pkg/a', 'pkg/b']));
   assert.match(g.gate('--allow-control-change', reviewed), PAST_CONTROLS);
   inherit(g, ['pkg/a', 'pkg/b', 'pkg/c']);
   assert.match(
@@ -386,7 +386,7 @@ test('admits a Knip allowance only from the exact reviewed migration', () => {
   );
   const h = fixture({ migrated: false });
   assert.match(
-    h.gate('--allow-control-change', squashJoin(h)),
+    h.gate('--allow-control-change', squashMerge(h)),
     /missing or malformed at the reviewed revision[\s\S]*knip-inherited.json is missing; an empty allowance is \[\]/,
   );
 });
@@ -425,7 +425,7 @@ test('lets the Knip allowance only shrink and refuses malformed or missing lists
 
 test('authorization never restores a retired Knip entry', () => {
   const f = migrated();
-  const reviewed = squashJoin(f, () => {});
+  const reviewed = squashMerge(f, () => {});
   f.git('reset', '-q', '--hard');
   inherit(f, ['pkg/a']);
   f.git('commit', '-qam', 'prune');

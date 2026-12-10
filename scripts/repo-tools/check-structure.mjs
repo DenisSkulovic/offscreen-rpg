@@ -8,9 +8,9 @@
 //   --target                compare with the merge base of <ref> and HEAD (default origin/main)
 //   --prune                 shrink eslint-suppressions.json and knip-inherited.json after
 //                           fixing inherited debt
-//   --allow-control-change  the reviewed revision of a commissioned tooling Change; controls
+//   --allow-control-change  the reviewed revision of a selected tooling issue; controls
 //                           must be exactly as they are there (works after a squash)
-// The locked join runs the target's copy of this script, not the candidate's:
+// The locked merge runs the target's copy of this script, not the candidate's:
 //   git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ const SOURCE_GLOBS = [
   'apps/*/{src,app}/**/*.{ts,tsx}',
   'packages/*/*/src/**/*.{ts,tsx}',
 ];
-// Files that decide what passes. Changing them needs an authorized tooling Change.
+// Files that decide what passes. Changing them needs an authorized tooling issue.
 const CONTROL_FILES = [
   CONFIG,
   'eslint.code-suppressions.json',
@@ -88,7 +88,7 @@ const changedSince = (revision, ...paths) => [
 ];
 
 // 1. Quality controls. Without authorization they must match the base. With it, they must
-// match the reviewed candidate revision exactly. Content, not ancestry: a squash join does not
+// match the reviewed candidate revision exactly. Content, not ancestry: a squash merge does not
 // descend from the reviewed revision, and any later control edit still differs from it.
 let reference = base;
 if (authorized !== undefined)
@@ -335,7 +335,7 @@ const ordinarySuppressions = JSON.parse(
 const refusals = [
   ...(controlChanges.length
     ? [
-        `Quality controls ${authorized ? `differ from the authorized revision ${authorized}` : 'changed without an authorized tooling Change'}:\n  ${controlChanges.join('\n  ')}`,
+        `Quality controls ${authorized ? `differ from the authorized revision ${authorized}` : 'changed without an authorized tooling issue'}:\n  ${controlChanges.join('\n  ')}`,
       ]
     : []),
   ...weakCompiler.map((problem) => `Compiler strictness: ${problem}`),

@@ -19,6 +19,6 @@ Anchors are matched against the current file. Each `old` must occur exactly once
 
 `python3 scripts/repo-tools/chatgpt-handoff.py --pack payload.json delivered.py` writes the standalone helper. ChatGPT can produce the same bundle by embedding the payload in place of `PAYLOAD = None  # PACK_PAYLOAD_V1`. Its checks cover text, Python/JSON syntax and the commit message, not behavior.
 
-## Change footprint
+## Footprint
 
 `pnpm repo:footprint --base <ref>` prints lines added, removed and net since the current branch left `<ref>`, split into code and config, tests, docs, work records and generated files. It includes uncommitted and new files. [Review policy](../../.agents/rules/review-policy.md#what-every-review-checks) says how reviewers read the numbers.
