@@ -26,6 +26,7 @@ import {
   replaceExecutor,
   sha256,
   withMigrator,
+  withSuperuser,
   type WorkingHarness,
 } from '../fixtures/rows.js';
 
@@ -357,4 +358,35 @@ test('metadata search finds new and renamed working documents, literally and cas
   assert.deepEqual(await paths('_100%'), ['lore/new_100%.md']);
   assert.deepEqual(await paths('NEW_'), []);
   assert.deepEqual(await paths('gone'), []);
+});
+
+test("metadata of a base document comes from the set's own base edition, never another collection", async () => {
+  const h = await openWorking(fx, { base: { 'lore/harbor.md': 'a' } });
+  const other = await openWorking(fx, { base: { 'secret-title.md': 'b' } });
+  await h.mount().fs.moveFile('lore/harbor.md', 'lore/port.md');
+  const search = searchOf(h);
+  const paths = async (query: string): Promise<string[]> => {
+    const { result } = await search(
+      { query, mode: 'metadata', limit: 20 },
+      new AbortController().signal,
+    );
+    assert.equal(result.kind, 'ok');
+    return result.kind === 'ok' ? result.items.map((i) => i.path) : [];
+  };
+  // The moved document keeps its pinned base title.
+  assert.deepEqual(await paths('lore/harbor'), ['lore/port.md']);
+  // Pointed at another story's version, the title is not read across collections.
+  await withSuperuser(fx, async (superuser) => {
+    await superuser.query("set session_replication_role = 'replica'");
+    const pointed = await superuser.query(
+      `update working_file
+          set base_version_id = (select version_id from collection_document_version
+                                  where document_id = $1 and to_edition is null)
+        where working_set_id = $2 and path = 'lore/port.md'`,
+      [other.base.documents.get('secret-title.md')!.documentId, h.setId],
+    );
+    assert.equal(pointed.rowCount, 1);
+  });
+  assert.deepEqual(await paths('secret-title'), []);
+  assert.deepEqual(await paths('lore/port'), ['lore/port.md']);
 });

@@ -24,7 +24,13 @@ export type { DocumentSummary, EditionRef } from './editions/read.js';
 export { previewDocument, previewDocuments } from './editions/preview.js';
 export { decodePathCursor, encodePathCursor } from './editions/path-cursor.js';
 export { MAX_WINDOW_UNITS, windowUtf16 } from './editions/range.js';
-export { listDocumentsAt, readDocumentAt } from './editions/read.js';
+export {
+  listDocumentsAt,
+  readDocumentAt,
+  readVersionMetadata,
+} from './editions/read.js';
+export { readEditionChanges } from './editions/changes.js';
+export type { EditionChange } from './editions/changes.js';
 export type { ExactAuthorize } from './editions/read.js';
 export type { Actor, GrantRole } from './operations.js';
 export { requireAdoptableEdition } from './adoption/require-adoptable-edition.js';

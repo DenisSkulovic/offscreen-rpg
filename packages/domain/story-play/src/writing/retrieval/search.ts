@@ -6,6 +6,7 @@ import {
   MAX_WORKING_BODIES,
   rankingPrefix,
   rankWorkingBodies,
+  readVersionMetadata,
   searchDocumentsAt,
   type EditionRef,
   type SearchItem,
@@ -292,7 +293,8 @@ export async function rankLiveWorking(
 /**
  * Live candidate documents whose path, title or a label contains the query, case-sensitively
  * and literally, as the base metadata search matches. A document of the base keeps its pinned
- * title and labels; a new one has the title publication would give it. No body is read.
+ * title and labels, read at the set's own base edition; a new one has the title publication
+ * would give it. No body is read.
  */
 export async function matchLiveMetadata(o: {
   readonly tx: Tx;
@@ -303,34 +305,59 @@ export async function matchLiveMetadata(o: {
   try {
     return await o.tx.transaction(async (tx: Tx): Promise<WorkingRank> => {
       await boundStatements(tx, o.deadlineAt);
-      const { rows } = await tx.execute<{
-        document_id: string;
-        path: string;
-        revision: string | number;
-        title: string | null;
-        labels: string[] | null;
-      }>(sql`
-        select f.document_id, f.path, f.revision, v.title, v.labels
-        from working_file f
-        left join collection_document_version v on v.version_id = f.base_version_id
-        where f.working_set_id = ${o.setId} and f.area = 'candidate' and f.state = 'live'`);
+      const [set] = await tx
+        .select({
+          collectionId: workingSet.collectionId,
+          baseEdition: workingSet.baseEdition,
+        })
+        .from(workingSet)
+        .where(eq(workingSet.id, o.setId));
+      if (set === undefined) {
+        throw new AuthorityDenied();
+      }
+      const files = await tx
+        .select({
+          documentId: workingFile.documentId,
+          path: workingFile.path,
+          revision: workingFile.revision,
+          baseVersionId: workingFile.baseVersionId,
+        })
+        .from(workingFile)
+        .where(
+          and(
+            eq(workingFile.workingSetId, o.setId),
+            eq(workingFile.area, 'candidate'),
+            eq(workingFile.state, 'live'),
+          ),
+        );
+      const pinned = await readVersionMetadata(
+        tx,
+        { collectionId: set.collectionId, edition: Number(set.baseEdition) },
+        files.flatMap((f) =>
+          f.baseVersionId === null ? [] : [f.baseVersionId],
+        ),
+      );
       return {
         incomplete: false,
-        items: rows
-          .filter((row) =>
-            [
-              row.path,
-              row.title ?? titleOf(row.path),
-              ...(row.labels ?? []),
-            ].some((text) => text.includes(o.query)),
-          )
-          .map((row) => ({
-            documentId: row.document_id,
-            versionId: `working:${row.revision}`,
-            path: row.path,
+        items: files
+          .filter((file) => {
+            const base =
+              file.baseVersionId === null
+                ? undefined
+                : pinned.get(file.baseVersionId);
+            return [
+              file.path,
+              base?.title ?? titleOf(file.path),
+              ...(base?.labels ?? []),
+            ].some((text) => text.includes(o.query));
+          })
+          .map((file) => ({
+            documentId: file.documentId,
+            versionId: `working:${file.revision}`,
+            path: file.path,
             line: null,
             score: 0,
-            source: { revision: Number(row.revision) },
+            source: { revision: Number(file.revision) },
           })),
       };
     });

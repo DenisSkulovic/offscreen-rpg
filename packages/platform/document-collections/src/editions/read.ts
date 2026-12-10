@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, lt, or, asc } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, or, asc } from 'drizzle-orm';
 import {
   collectionDocumentVersion,
   collectionEdition,
@@ -434,4 +434,46 @@ export function listDocumentHistory(
       ? { kind: 'ok', versions, nextBeforeEdition: last.fromEdition }
       : { kind: 'ok', versions };
   });
+}
+
+/** At most this many versions per metadata lookup (the overlay mask bound). */
+const MAX_METADATA_VERSIONS = 5000;
+
+/**
+ * Title and labels of the given versions that are live at `ref`, keyed by version id; a
+ * version not live at that exact edition of that collection is absent. Runs in the caller's
+ * transaction, which has authorized the read.
+ */
+export async function readVersionMetadata(
+  tx: Tx,
+  ref: EditionRef,
+  versionIds: readonly string[],
+): Promise<Map<string, { readonly title: string; readonly labels: string[] }>> {
+  if (versionIds.length > MAX_METADATA_VERSIONS) {
+    throw new RangeError(
+      `readVersionMetadata: more than ${MAX_METADATA_VERSIONS} versions`,
+    );
+  }
+  if (versionIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      versionId: collectionDocumentVersion.versionId,
+      title: collectionDocumentVersion.title,
+      labels: collectionDocumentVersion.labels,
+    })
+    .from(collectionDocumentVersion)
+    .where(
+      and(
+        liveAt(ref),
+        inArray(collectionDocumentVersion.versionId, [...new Set(versionIds)]),
+      ),
+    );
+  return new Map(
+    rows.map((row) => [
+      row.versionId,
+      { title: row.title, labels: row.labels },
+    ]),
+  );
 }
