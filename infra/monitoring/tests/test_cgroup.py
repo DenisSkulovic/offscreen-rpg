@@ -18,7 +18,7 @@ if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
 
 from records import InjectableClock, new_collector_session  # noqa: E402
-from runtime import CommandOutcome, RuntimeConfig  # noqa: E402
+from runtime import CommandOutcome, RuntimeConfig, run_bounded_command  # noqa: E402
 from kube import (  # noqa: E402
     CGROUP_PROBE_SCRIPT,
     CgroupCollectionState,
@@ -337,6 +337,85 @@ class CgroupPythonTest(unittest.TestCase):
         self.assertTrue(is_valid_cgroup_container_id(CONTAINER_ID))
         self.assertFalse(is_valid_cgroup_container_id("ABC"))
         self.assertFalse(is_valid_cgroup_container_id(CONTAINER_ID.upper()))
+
+
+_VALID_PROBE_LINE = json.dumps(
+    {
+        "containerId": CONTAINER_ID,
+        "state": "ok",
+        "cgroupPath": f"/kubepods/cri-containerd-{CONTAINER_ID}.scope",
+        "memory": {"current": 10, "peak": 50},
+        "processes": [],
+        "processTruncated": False,
+    }
+)
+
+
+def _local_probe(code: str, *, max_output_bytes: int = 4 * 1024 * 1024):
+    """A cgroup stdin runner that runs a local Python child through the real bounded runner."""
+
+    def run_stdin(command: str, args: list[str], *, timeout_s: float, stdin_text: str):
+        return run_bounded_command(
+            [sys.executable, "-c", code],
+            timeout_s=timeout_s,
+            stdin_bytes=stdin_text.encode(),
+            max_output_bytes=max_output_bytes,
+        )
+
+    return run_stdin
+
+
+class CgroupIncompleteOutputTest(unittest.TestCase):
+    """Valid NDJSON from a failed, timed-out or overflowing probe is never a sample."""
+
+    @unittest.mock.patch("kube.refuse_cross_target", return_value=(True, ""))
+    def _cycle(self, run_stdin, _mock_refuse: object):
+        config = RuntimeConfig(
+            docker_context="default",
+            kubeconfig_path="/tmp/kube.json",
+            kube_context="kind-offscreen-release",
+            installation_id="install",
+        )
+        records, access = CgroupCollector(config, run_stdin=run_stdin).collect_cycle(
+            clock=InjectableClock(boot_id="boot-cgroup", monotonic_ns=lambda: 1_000_000),
+            collector_session=new_collector_session(),
+            kind_nodes=[NODE],
+            container_ids_by_node={NODE: [CONTAINER_ID]},
+            state=CgroupCollectionState(),
+            now_mono_s=100.0,
+            kube_probes_permitted=True,
+        )
+        return records, access
+
+    def _assert_no_sample(self, run_stdin, access_state: str) -> None:
+        records, access = self._cycle(run_stdin)
+        self.assertNotIn("cgroup_snapshot", [record["kind"] for record in records])
+        self.assertEqual(access.value, access_state)
+        coverage = [record["coverage"] for record in records if record["kind"] == "coverage"]
+        self.assertTrue(coverage)
+        self.assertNotIn(CONTAINER_ID, json.dumps(coverage))  # no raw probe output persisted
+
+    def test_complete_probe_output_is_a_sample(self) -> None:
+        code = f"import sys; sys.stdin.read(); print({_VALID_PROBE_LINE!r})"
+        records, access = self._cycle(_local_probe(code))
+        self.assertEqual(access.value, "ok")
+        self.assertIn("cgroup_snapshot", [record["kind"] for record in records])
+
+    def test_nonzero_exit_with_valid_ndjson_is_not_a_sample(self) -> None:
+        code = f"import sys; sys.stdin.read(); print({_VALID_PROBE_LINE!r}); sys.exit(1)"
+        self._assert_no_sample(_local_probe(code), "unreadable")
+
+    def test_overflowing_output_with_valid_ndjson_is_not_a_sample(self) -> None:
+        code = f"import sys; sys.stdin.read(); print({_VALID_PROBE_LINE!r}); print('x' * 4096)"
+        self._assert_no_sample(_local_probe(code, max_output_bytes=1024), "unreadable")
+
+    def test_timed_out_probe_after_valid_ndjson_is_not_a_sample(self) -> None:
+        code = (
+            f"import sys, time; sys.stdin.read(); print({_VALID_PROBE_LINE!r}, flush=True); "
+            "time.sleep(60)"
+        )
+        with unittest.mock.patch("kube.CGROUP_PROBE_TIMEOUT_S", 0.5):
+            self._assert_no_sample(_local_probe(code), "timeout")
 
 
 class ParseProbeTest(unittest.TestCase):
