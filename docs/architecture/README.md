@@ -29,7 +29,7 @@ Reusable [packages](../../packages/README.md) supply foundations, agents, models
 - [Technical documentation](../technical/README.md): surviving engineering constraints and contracts. Some documents are still being reconciled.
 - [Decisions](../decisions/README.md): dated decisions and their current standing.
 - [Runbooks](../runbooks/README.md): operating procedures, subject to current source and explicit authorization.
-- [Open designs](../../work/designs/README.md): future architecture decisions, not automatically approved implementation.
+- [Open designs](../../work/README.md): future architecture decisions, not automatically approved implementation.
 
 ## Constraints that survive the reset
 

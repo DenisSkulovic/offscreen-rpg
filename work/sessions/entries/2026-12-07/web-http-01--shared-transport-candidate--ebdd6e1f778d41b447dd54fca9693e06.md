@@ -10,7 +10,7 @@ Decision state: Owner direction. The planner's selected architecture was impleme
 
 Excluded: backend contract changes, AuthN `/api/me`, Better Auth, the Workbench capabilities gate, SSE, and a new client framework. Axios, Ky, ofetch and an API generator were not introduced.
 
-Branch `change/web-http-01-shared-transport` from `c0cb526245618ad8d4ec00af9dca0a3abedb0af1`, worktree `/home/dskul/projects/offscreen-rpg-web-http-01`. Record: [CHANGE.md](../../../changes/open/web-http-01/CHANGE.md). Focused package, feature, dependency and web-lint checks passed, as recorded there. Next production build NOT RUN. Construction ran in one Grok 4.7 context; the Cursor budget policy prefers Composer 2.5 Standard.
+Branch `change/web-http-01-shared-transport` from `c0cb526245618ad8d4ec00af9dca0a3abedb0af1`, worktree `/home/dskul/projects/offscreen-rpg-web-http-01`. Record: [CHANGE.md](../../../open/web-http-01/ISSUE.md). Focused package, feature, dependency and web-lint checks passed, as recorded there. Next production build NOT RUN. Construction ran in one Grok 4.7 context; the Cursor budget policy prefers Composer 2.5 Standard.
 
 WEB-CRAFT-02 also edits `use-command.ts`, `now-screen.test.tsx`, `new-story-screen.tsx` and `stack-web.md` and is not on `main`. This candidate keeps that branch's paid-mutation reconnect behavior. App routes owned there were not edited. A later join must keep both changes.
 

@@ -112,21 +112,24 @@ Artifacts fall into three classes with different lifetimes. Confusing them is th
 
 **Work artifacts** exist to get one piece of work done. They are retired when it is done; their lasting results move into maintained specifications and records.
 
-| Artifact         | Holds                                                                            | Location                                                                                                            |
-| ---------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Initiative brief | The outcome, scope, constituent epics and progress of an initiative              | `work/undertakings/<state>/<slug>/` (`OVERVIEW.md`, `UNDERTAKING.md`)                                               |
-| Design proposal  | Problem, target requirements, alternatives, selected design, prototypes, reviews | `work/designs/<state>/<slug>/`                                                                                      |
-| Issue record     | One issue's outcome, scope, plan, subtasks, verification plan and closure        | `work/changes/<state>/<leaf>/CHANGE.md` with optional `TASKS.md`; operations in `work/tasks/<state>/<leaf>/TASK.md` |
-| Review record    | A review verdict bound to the exact revision reviewed                            | Beside the reviewed artifact                                                                                        |
+| Artifact         | Holds                                                                            | Location                                |
+| ---------------- | -------------------------------------------------------------------------------- | --------------------------------------- |
+| Initiative brief | The outcome, scope, constituent design proposals and epics, and progress         | `INITIATIVE.md`                         |
+| Design proposal  | Problem, target requirements, alternatives, selected design, prototypes, reviews | `PROPOSAL.md` and its revisions         |
+| Epic plan        | The epic's issues, their order and dependencies, and the increment's acceptance  | `EPIC.md`                               |
+| Issue record     | One issue's outcome, scope, plan, subtasks, verification plan and closure        | `ISSUE.md`, with optional `SUBTASKS.md` |
+| Review record    | A review verdict bound to the exact revision reviewed                            | `reviews/` beside the reviewed artifact |
+
+Each work item has its own folder inside its parent's folder; top-level items sit under `work/open/`, `work/backlog/` or `work/archive/`. [Work](work/README.md) owns the layout.
 
 **Records** say what happened. They are not edited to look current.
 
-| Record               | Holds                                                        | Location                                                                    |
-| -------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Verification records | What ran, at which revision, with which result and limits    | The issue record or design proposal that owns the verification              |
-| Closure ledgers      | The disposition of each closed work item and its Git locator | `work/changes/ledger/`, `work/designs/ledger/`, `work/undertakings/ledger/` |
-| Session logs         | Handoff state for resuming work                              | `work/sessions/`                                                            |
-| Source history       | Every version of every artifact                              | Git                                                                         |
+| Record               | Holds                                                        | Location                                                       |
+| -------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
+| Verification records | What ran, at which revision, with which result and limits    | The issue record or design proposal that owns the verification |
+| Closure ledger       | The disposition of each closed work item and its Git locator | `work/ledger/`                                                 |
+| Session logs         | Handoff state for resuming work                              | `work/sessions/`                                               |
+| Source history       | Every version of every artifact                              | Git                                                            |
 
 ## Work items
 
@@ -173,7 +176,7 @@ Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a
 
 **Selection.** [work/QUEUE.md](work/QUEUE.md) names the currently selected work; the owner may also select a named issue or batch directly. Catalogs, Ready status and roadmap position never select anything, and selection never grants a permission that needs separate authority: spending, live systems, destructive operations.
 
-**Retiring work artifacts.** Open work lives under `open/`. Deferred work lives under `backlog/` with a reason and a trigger to revisit. Finished work moves to `archive/` until its results are reconciled, then it is pruned with a ledger entry. Age is a prompt to look, never permission to delete. [Repository structure](REPOSITORY-STRUCTURE.md) owns retention.
+**Retiring work artifacts.** A top-level item lives under `work/open/` while current and under `work/backlog/` while deferred, with a reason and a trigger to revisit. Nested items stay inside their parent and record their own state. When a top-level item closes, its folder moves to `work/archive/` until its results are reconciled, then it is deleted with a ledger entry. Age is a prompt to look, never permission to delete. [Repository structure](REPOSITORY-STRUCTURE.md) owns retention.
 
 ## Roles and decision rights
 

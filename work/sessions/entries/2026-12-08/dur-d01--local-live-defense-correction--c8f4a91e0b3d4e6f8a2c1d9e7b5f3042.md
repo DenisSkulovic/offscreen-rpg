@@ -11,7 +11,7 @@
 
 **Landed source acknowledged (acceptance/qualification still outstanding per Change receipts):** DEV-LIVE-01 `6afc974854`, LIVE-WIRE-01 `bcf538859`, LIVE-SETTLE-01 `30065de17`.
 
-**Artifact:** [LOCAL-LIVE-CANDIDATE.md](../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) corrected; standing explicitly not defended or ratified as a whole.
+**Artifact:** [LOCAL-LIVE-CANDIDATE.md](../../../open/first-playable/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) corrected; standing explicitly not defended or ratified as a whole.
 
 **Scoped follow-on (same assignment):** provider-free receipt discriminator using `packages/ai/models/test/integration/*` infrastructure; no live requests or production behavior changes.
 

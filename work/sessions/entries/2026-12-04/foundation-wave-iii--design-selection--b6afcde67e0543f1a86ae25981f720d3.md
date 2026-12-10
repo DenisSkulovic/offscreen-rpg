@@ -4,11 +4,11 @@
 
 | Assignment | Dossier(s) | Responsibility |
 | --- | --- | --- |
-| LLM-D01 | [LLM execution](../../../designs/open/llm-execution/README.md) | Dependable result policy above native AI integration |
-| USG-D01 | [Usage](../../../designs/open/usage/README.md) | Modality-neutral provider expense custody |
-| AUTHZ-D01 + ENT-D01 | [Authorization](../../../designs/archive/authz/README.md), [Entitlements](../../../designs/open/entitlements/README.md) | One coordinated designer; distinct authority questions |
-| DEV-D01 E2 | [Optional local platform services](../../../designs/open/development-platform-services/README.md) | Native optional Redis/S3/Temporal, checkout isolation, credential boundaries |
-| UI-D01 | [Frontend foundation](../../../designs/open/ui-foundation/README.md) | Existing mainstream Web stack, real initial consumer, reusable UI/state conventions |
+| LLM-D01 | [LLM execution](../../../open/llm-execution/PROPOSAL.md) | Dependable result policy above native AI integration |
+| USG-D01 | [Usage](../../../open/usage/PROPOSAL.md) | Modality-neutral provider expense custody |
+| AUTHZ-D01 + ENT-D01 | [Authorization](../../../designs/archive/authz/README.md), [Entitlements](../../../open/entitlements/PROPOSAL.md) | One coordinated designer; distinct authority questions |
+| DEV-D01 E2 | [Optional local platform services](../../../open/development-platform-services/PROPOSAL.md) | Native optional Redis/S3/Temporal, checkout isolation, credential boundaries |
+| UI-D01 | [Frontend foundation](../../../open/ui-foundation/PROPOSAL.md) | Existing mainstream Web stack, real initial consumer, reusable UI/state conventions |
 
 Use the existing LLM/USG/AUTHZ/ENT dossiers rather than duplicate their assignments; preserve separate authority records for AUTHZ and ENT. DEV-D01 E1 remains archived and terminal; its successor owns the next bounded evolution. No domain construction, provider activation or new commercial policy is selected. Provider-expense custody is distinct from billing/payment; avoid text-only assumptions. Credible future changes are design pressures, not speculative implementation requirements. The portfolio recommendations remain input for the respective owners and any needed explicit decisions; no blanket ratification or weakening of C01/H01/H02, storage/native or authorization gates. Wave II construction is separately commissioned and retains custody of shared source, manifests, CI and lockfile. New assignments must refresh actual main and coordinate contract seams without rewriting concurrent packets.
 

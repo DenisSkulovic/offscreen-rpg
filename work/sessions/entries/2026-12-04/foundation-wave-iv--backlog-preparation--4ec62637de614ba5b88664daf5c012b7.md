@@ -6,4 +6,4 @@
 
 **Evidence:** read-only published main `e2c486663b9851994646084d1a98e1754b3747f6`; repository lifecycle/authority/transport rules, backlog index, canonical agent contract and current design standing inspected. Actual local worktree, runtime, native proof and provider state unobserved. No source or runtime tests run (backlog documentation only). Five backlog READMEs and index update prepared through guarded handoff; application/publication are separate owner actions.
 
-**Next:** continue Wave III independently. No launch, selection pointer change, branch creation, installation, paid work or activation. Recheck all current Designs at the explicit future launch; preserve separately held scopes. See [Wave IV backlog](../../../designs/backlog/README.md#wave-iv-agent-engineering-foundation).
+**Next:** continue Wave III independently. No launch, selection pointer change, branch creation, installation, paid work or activation. Recheck all current Designs at the explicit future launch; preserve separately held scopes. See [Wave IV backlog](../../../backlog/README.md).

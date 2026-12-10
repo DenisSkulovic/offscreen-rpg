@@ -15,7 +15,7 @@ Install missing tools using their official instructions; retain compatible exist
 | Helm | 3.22.1 | https://helm.sh/docs/intro/install/ |
 | Docker Desktop | 29.9.3 | https://docs.docker.com/desktop/features/wsl/ |
 
-**Optional: Temporal CLI 1.10.1, only for the agent durable test specimen** ([agent-foundation](../../../work/changes/open/agent-foundation/README.md), E1-B). It is not needed for normal development; DEV-D01-07's containerized dev server is a different artifact.
+**Optional: Temporal CLI 1.10.1, only for the agent durable test specimen** ([agent-foundation](../../../work/open/agent-foundation/implementation/EPIC.md), E1-B). It is not needed for normal development; DEV-D01-07's containerized dev server is a different artifact.
 
 1. Download the release asset `temporal_cli_1.10.1_linux_amd64.tar.gz` from https://github.com/temporalio/cli/releases/tag/v1.10.1.
 2. Verify `sha256:4c1500e2ce2d4de136e5fe8852d9b7f82eb62f19b6b383b3e0c040519a9d20b1` with `sha256sum` before extracting. The release `checksums.txt` asset has digest `sha256:97a1738fb22375f2a5098a67765dd1015ca7dff9b58f6d50d076bdf50558bf21`.

@@ -41,7 +41,7 @@ A documentation issue also names each file operation it performs (create, split,
 
 ## Plan
 
-<Approach and order of work. Subtasks, if any, are in `TASKS.md` per [planning](../../../references/planning.md#subtasks).>
+<Approach and order of work. Subtasks, if any, are in `SUBTASKS.md` per [planning](../../../references/planning.md#subtasks).>
 
 ## Verification plan
 

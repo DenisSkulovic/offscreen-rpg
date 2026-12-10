@@ -13,7 +13,7 @@ One issue is one independently mergeable, verifiable outcome ([work items](../..
    - Classify it under the [two kinds of change](../../../WORKFLOW.md#two-kinds-of-change). A requirements change needs its baseline written into the maintained specifications first. Architecturally significant work goes through the [design rule](../../rules/design.md) before it becomes an issue.
 
 2. **Write the issue record.**
-   - Copy the [issue record template](assets/issue-record.md) to the issue-record location in [artifacts](../../../WORKFLOW.md#artifacts). An issue in an epic sits inside that epic's folder.
+   - Copy the [issue record template](assets/issue-record.md) to `ISSUE.md` in the issue's own folder ([layout](../../../work/README.md#layout)): inside its epic or other parent, or directly under `work/open/` when it stands alone.
    - For delegated or multi-part work, follow [planning](../../references/planning.md): source investigation, mechanism map, dependencies, verification plan, [subtasks](../../references/planning.md#subtasks).
    - Get a [plan review](../../rules/review-policy.md#plan-review) when the rigor level requires one. The issue is Ready when it meets the [Definition of Ready](../../../WORKFLOW.md#work-items).
 

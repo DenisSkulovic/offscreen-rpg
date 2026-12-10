@@ -15,8 +15,8 @@ Some of these cuts were accepted from independent review findings. **The owner r
 
 **Genuine owner decisions made in that session, still valid:** O1 live public access, never editable; O2 Try again retries the same choice; O3 per-document sharing later. **Still open:** continued use of an adopted Storyteller revision after unsharing (favored, not ratified; would amend AUTHZ-D01).
 
-**Recovery (owner-directed):** [recovered findings](../../../designs/committee/domain-wave-v/recovered-findings.md) records the valuable mechanisms as inputs for each designer, with an assignment matrix and the explicitly rejected material. Also added:
-- three prepared investigations, each with designer assignment pending: [RET-D01 Retrieval](../../../designs/open/retrieval/README.md), [AUTHZ-D02 Collaborative Access](../../../designs/open/collaborative-access/README.md) and [PLIB-D01 Product Library](../../../designs/open/product-library/README.md);
+**Recovery (owner-directed):** [recovered findings](../../../open/domain-capabilities/recovered-findings.md) records the valuable mechanisms as inputs for each designer, with an assignment matrix and the explicitly rejected material. Also added:
+- three prepared investigations, each with designer assignment pending: [RET-D01 Retrieval](../../../open/domain-capabilities/retrieval/PROPOSAL.md), [AUTHZ-D02 Collaborative Access](../../../open/domain-capabilities/collaborative-access/PROPOSAL.md) and [PLIB-D01 Product Library](../../../open/first-playable/product-library/PROPOSAL.md);
 - Wave V backlog candidates with activation conditions;
 - a "Recovered inputs" pointer in the LIB, WSP, STO, CAM, FND and DOM dossiers.
 

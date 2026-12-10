@@ -3,7 +3,7 @@
 **Provisional local development use** (owner authorized 2026-12-08). Not a release or production route, and not fully qualified.
 
 - **Seen working** (2026-12-08, scripted model): a story played in the browser, the Worker's activity records in Loki, and runtime metrics for API, Web and Worker in Grafana. Group start, stop, restart, several recovery cases and the client certificate checks ran on real Docker.
-- **Not yet qualified:** shutdown ordering, backend outages with the Worker, the remaining dashboard checks, resource measurements over time, and any run with a live model. Joint G1-G4 has not passed ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07), [results](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md)).
+- **Not yet qualified:** shutdown ordering, backend outages with the Worker, the remaining dashboard checks, resource measurements over time, and any run with a live model. Joint G1-G4 has not passed ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07), [results](../../work/open/grafana-observability/implementation/graf-d01-04-qualification/VERIFICATION.md)).
 - **Known quirks:** the launcher may occasionally refuse with `docker-command` (a WSL to Docker connection fault; run the command again). On a busy machine an application may start with export off even though the group is healthy (restart that application). The Worker's last `worker stopped` record may not arrive.
 
 The platform guarantees are owned by [native local observability](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API, Web and Worker stay on the host. Nothing here starts or needs Kubernetes.
@@ -255,7 +255,7 @@ What identifies a mounted file depends on how Docker reports it; see [bind-sourc
 
 ## Optional Phoenix trace UI (OBS-01)
 
-**Provisional local development use**; native container qualification is NOT RUN ([proof](../../work/changes/archive/2026-12/agent-observability/2026-12-09--obs-01-phoenix-service/PROOF.md)).
+**Provisional local development use**; native container qualification is NOT RUN ([proof](../../work/archive/2026-12/agent-observability/2026-12-09--obs-01-phoenix-service/VERIFICATION.md)).
 
 Phoenix is an optional authenticated trace UI for agent development. It is **not** part of the Grafana observability group above: separate Compose project, credentials, and launcher path. `pnpm dev` does not start Phoenix. When agent ingest is configured and the owned pair is running, the story Worker alone may receive optional agent metadata tracing (see below).
 

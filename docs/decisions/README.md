@@ -9,4 +9,4 @@ ADRs record consequential choices, their rationale and when to revisit them. A d
 
 The December 2026 reset retired the previous game architecture. These records preserve its rationale without reinstating its implementation decisions. No successor architecture is ratified here.
 
-Current requirements and ownership belong to [product](../product/README.md), [technical contracts](../technical/README.md), and explicitly accepted [designs](../../work/designs/README.md). Source and revision-bound evidence establish implementation and proof. Future material choices should record the actual decision, alternatives, trade-offs and limits without duplicating whole contracts.
+Current requirements and ownership belong to [product](../product/README.md), [technical contracts](../technical/README.md), and explicitly accepted [designs](../../work/README.md). Source and revision-bound evidence establish implementation and proof. Future material choices should record the actual decision, alternatives, trade-offs and limits without duplicating whole contracts.

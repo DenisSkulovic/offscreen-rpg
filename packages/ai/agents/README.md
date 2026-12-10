@@ -40,7 +40,7 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 | --- | --- | --- |
 | [Story Play](../../domain/story-play/README.md) writer | Production source and tests | `runTurn` inside `attemptWorkflow` (`src/workflows/attempt.workflow.ts`, `src/writing/run.ts`); `composeAgent`, `bindLocalTool`, `settleInvocation`, the Mastra bindings and `LocalToolRefusal` in `src/writing/`; `assembleModelContext`, `CONTEXT_CAPS` in `src/writing/policy.ts`. Tool terminal `submit_proposal` only; it drops the Mastra `grep` for its own. From the turn outcome it reads only `code` and `notInvoked`; its file-tool wrappers read `InvocationResult.custody`. Its composition-integrity tests derive descriptors through `composeAgent`. |
 | Models | Test specimens | `test/integration/agent-turn*`, `test/integration/durable/`: text and object terminals, `composeAgent`, `bindLocalTool`, `fixtureTurnLimits`, durable Workflow specimen |
-| Agent delegation design | Design specimen | `work/designs/open/agent-delegation/specimens/` (not run by the package gate) |
+| Agent delegation design | Design prototype | `work/open/domain-capabilities/agent-delegation/prototypes/` (not run by the package gate) |
 
 No API, Web or Worker source imports Agents directly; the Worker reaches it through Story Play.
 

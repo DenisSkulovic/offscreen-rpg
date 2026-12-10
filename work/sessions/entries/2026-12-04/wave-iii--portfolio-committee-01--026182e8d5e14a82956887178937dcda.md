@@ -2,7 +2,7 @@
 
 **Standing:** independent committee verdict, 2026-12-04, at `main` `b0b8c098713125778bc1779a51ef9df433914aed`. Not owner ratification or commission.
 
-Delivered [portfolio review 01](../../../designs/committee/foundation-wave-iii/portfolio-review-01.md) and [LLM pass 05](../../../designs/open/llm-execution/committee/pass-05.md).
+Delivered [portfolio review 01](../../../archive/2026-12/reviews/foundation-wave-iii/portfolio-review-01.md) and [LLM pass 05](../../../open/llm-execution/reviews/design-review-05.md).
 
 **Readiness verdicts:**
 

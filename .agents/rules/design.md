@@ -114,7 +114,7 @@ Choose the approach at kickoff and revise it with evidence.
 
 ### The design proposal and prototypes
 
-A significant design has one design proposal folder under `work/designs/open/<slug>/`: a short current entry document plus research, decisions, prototypes, experiments and reviews, kept current-state under [documentation](documentation.md). Consolidate or split genuinely distinct problems instead of accumulating amendments.
+A significant design has one design proposal folder ([layout](../../work/README.md#layout)): a short current entry document, `PROPOSAL.md`, plus research, decisions, prototypes, experiments and reviews, kept current-state under [documentation](documentation.md). Consolidate or split genuinely distinct problems instead of accumulating amendments.
 
 When a consequential decision depends on uncertain behavior of an SDK, database, infrastructure or runtime, build a **prototype** of the actual pinned mechanism, including representative adverse behavior, before elaborating the design. Fixtures do not prove vendor behavior. A prototype answers a named question and is labelled illustrative, executable or observed; it lives in the proposal or an isolated sandbox, never as a shadow production subsystem. Keep a compact decision log: question, alternatives, discriminating observation, decision, remaining uncertainty, with revision, command and actual result. Prefer tests that could disprove the favored approach. Distinguish a failed experiment from an unavailable one. For experiments only the owner can run, batch them with expected results, bounds and stop conditions.
 

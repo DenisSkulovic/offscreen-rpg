@@ -23,7 +23,7 @@ If blocked, name the exact decision, verification or permission, its owner and r
 
 An issue needs an exact intended outcome that can be shown false: "improve memory" is an initiative; "distinguish published revisions in the report" is an issue. A **documentation** issue edits maintained specifications or standards and never silently expands into executable edits ([documentation issues](../rules/documentation.md#documentation-issues)). Prefer one measurable outcome per issue. Issue types and states are defined in the [process model](../../WORKFLOW.md#work-items).
 
-An epic with several current issues uses one group folder, `work/changes/open/<epic-slug>/<leaf>/`. The group has a README and no issue record of its own; the README is the epic plan: issue list, dependencies, collisions and the epic branch. No separate tracker, ledger or schedule file.
+An epic with several issues has its own folder inside its parent, holding `EPIC.md` and one folder per issue ([layout](../../work/README.md#layout)). `EPIC.md` is the epic plan: issue list, dependencies, collisions and the epic branch. No separate tracker, ledger or schedule file.
 
 ## Source investigation
 
@@ -68,15 +68,15 @@ Plan verification by guarantee, using the [retirement table](../rules/verificati
 
 ## Issue record files and scale
 
-A routine issue normally fits in `CHANGE.md` alone. A significant multi-subtask issue uses these files, and never empty ones:
+A routine issue normally fits in `ISSUE.md` alone. A significant multi-subtask issue uses these files, and never empty ones:
 
 | File                             | Contents                                                                                                                                      |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CHANGE.md`                      | The issue record: outcome, authority, baseline, scope and exclusions, permissions, mechanism map, route to subtasks and verification, closure |
-| `TASKS.md`                       | The subtask index and [subtasks](#subtasks)                                                                                                   |
+| `ISSUE.md`                       | The issue record: outcome, authority, baseline, scope and exclusions, permissions, mechanism map, route to subtasks and verification, closure |
+| `SUBTASKS.md`                    | The subtask index and [subtasks](#subtasks)                                                                                                   |
 | `SOURCE-MAP.md`                  | Verified SHA, caller and data graph, source facts, named gaps; no dumps or chronology                                                         |
 | `EXECUTION.md` / `INTERFACES.md` | Only when consequential algorithms or interfaces do not fit the subtasks or a specification                                                   |
-| `PROOF.md`                       | The verification plan: commands, fixtures, negatives, owners and cleanup                                                                      |
+| `VERIFICATION.md`                | The verification plan: commands, fixtures, negatives, owners and cleanup                                                                      |
 | `PLAN.md`                        | Only a single current checkpoint: phase, blocker, next step, revision                                                                         |
 
 **Seven subtasks per issue is a strong default.** Exceed it only when splitting would add coordination, break an atomic boundary or raise integration risk. A subtask is about 150 words. These are signals, not gates:
@@ -105,7 +105,7 @@ A subtask is **Ready** when it states:
 8. **Gate:** `pnpm check:structure`.
 9. **Stop conditions:** the contradictions or unsafe states that end the work.
 
-`TASKS.md` format:
+`SUBTASKS.md` format:
 
 ```text
 # <issue ID> | subtasks

@@ -1,0 +1,7 @@
+# DOM-E3-05 | Proof
+
+**State:** NOT RUN. Source gates and qualification are distinct. [Joint proof](../VERIFICATION.md) owns commands, disposable resource discipline, source-candidate assembly, shared final checks and acceptance. No provider or live data.
+
+Essential early G-P actual native DB + native Activity discriminator: valid empty foundation/corrected selection and rename swap, rename/create subset collision, colon/NUL/path/direct passage collision and aggregate bound, stale/erase/revocation, codec busy. Controlled read-only stall/cancel, short injected preparation budget, attempt/Activity deadline, lock wait and after-first-write pre-COMMIT abort, matching/conflicting prior receipt, lost commit ACK and cancel-after-commit, next unrelated connection query. Assert exact rollback or applied/unknown classification, no fresh effect/receipt on confirmed cancellation, no false clearance, no late backend cancel. Measure metadata/page/decoded selected bytes, worst supported workload and lock duration. Existing commit/prepared/archive/writer-joint G-P/G-R after assembly; permanent refusal handling and recovery capacity stay separate activation gates. 198 gross archive deletion, wrapper fold not net 25-line saving.
+
+Record exact tested SHA, command/cwd, environment ownership, normal/negative observations, PASS/FAIL/NOT RUN and cleanup. An essential failed discriminator stops the affected repair; no reinterpretation of a green mock as native proof. Do not run redundant package-wide checks on each child.

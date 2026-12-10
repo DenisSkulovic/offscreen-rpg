@@ -1,0 +1,7 @@
+# DOM-E3-03 | Proof
+
+**State:** NOT RUN. Source gates and qualification are distinct. [Joint proof](../VERIFICATION.md) owns commands, disposable resource discipline, source-candidate assembly, shared final checks and acceptance. No provider or live data.
+
+Essential early G-E native discriminator on combined original-path repair (02/04 gates included) before affected source acceptance. In step-custody real DB tests: erasure before T1, between T1/T2, before result storage and between store and B; existing authorized send settles exact charge or remains held with actual unknown, no duplicate; recoverStep marked terminal returns no body. Reconcile marker cannot clear running absent/closed; verified terminal/closed/absent, held-open and stale marker. Actual marker-only erasure serialized with readback. Native Mastra/Temporal warm/cold and result-only erase same revision in 04 proof. Run Models `typecheck:proposal` and network-isolated `test:proposal` plus actual step/adapter native regression in G-M. No caller discovery delegated beyond exact preflight census; unresolved live signature caller is planner-blocked.
+
+Record exact tested SHA, command/cwd, environment ownership, normal/negative observations, PASS/FAIL/NOT RUN and cleanup. An essential failed discriminator stops the affected repair; no reinterpretation of a green mock as native proof. Do not run redundant package-wide checks on each child.

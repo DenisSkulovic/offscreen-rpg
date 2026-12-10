@@ -10,17 +10,17 @@
 
 ## State on main
 
-- GAME-OBS-05A to 09A are integrated and archived. **09B is squash-joined at `252531711`** and archived ([archive index](../../../changes/archive/2026-12/README.md) has each join).
+- GAME-OBS-05A to 09A are integrated and archived. **09B is squash-joined at `252531711`** and archived ([archive index](../../../archive/2026-12/README.md) has each join).
 - Delivered in source: API and Worker logs, gameplay diagnostics, HTTP metrics and route panels, Tempo request and operation spans, PostgreSQL pool measurements and query duration instrumentation. What each signal contains is in the [platform contract](../../../../docs/technical/platform/observability-native-infrastructure.md).
 - **Checks of the 09B joined tree** (with `main` `396ed9dc4`): build, typecheck, API 123/123, Worker 25/25, observability package 31/31 and 2/2 on a disposable PostgreSQL, observability infrastructure 280/280, ESLint on changed files: PASS. The probe of the built applications with a throwaway Collector and Prometheus ran on the candidate, before that merge.
 - **NOT RUN:** the owner's development installation, Grafana rendering, log-to-trace navigation in a running Grafana, real gameplay with these signals, telemetry resource consumption.
 
 ## Open
 
-- **Database failure metrics are still required.** `@opentelemetry/instrumentation-pg` 0.76.0 records a failed statement inside a transaction or on a held connection like a successful one ([specimen](../../../designs/open/grafana-observability/specimens/d2-pg/README.md)). The [group register](../../../changes/open/grafana-observability/README.md) holds the requirement and the missing cases.
+- **Database failure metrics are still required.** `@opentelemetry/instrumentation-pg` 0.76.0 records a failed statement inside a transaction or on a held connection like a successful one ([specimen](../../../open/grafana-observability/prototypes/d2-pg/README.md)). The [group register](../../../open/grafana-observability/implementation/EPIC.md) holds the requirement and the missing cases.
 - **Operational work:** update the actual development installation, verify Grafana dashboards and log-to-trace navigation, exercise real gameplay, measure telemetry resource consumption.
 - **Deferred, not commissioned:** Temporal native metrics, PostgreSQL server monitoring, Redis and object storage monitoring.
-- [GRAF-D01-04 qualification](../../../changes/open/grafana-observability/graf-d01-04-qualification/CHANGE.md) stays unfinished; joint G1–G4 are not passed. The limitations recorded in each archived Change stand.
+- [GRAF-D01-04 qualification](../../../open/grafana-observability/implementation/graf-d01-04-qualification/ISSUE.md) stays unfinished; joint G1–G4 are not passed. The limitations recorded in each archived Change stand.
 
 ## Next
 

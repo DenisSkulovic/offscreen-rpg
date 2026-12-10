@@ -31,24 +31,22 @@ playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 # Private runtime data and scratch work
-# DOC01: track durable work queue/designs; ignore local regenerable inventory dumps & session prose bulk
+# Track work records; keep local scratch under work/ and session prose bulk ignored.
 work/*
 !work/README.md
-!work/changes/
-!work/changes/**
-!work/undertakings/
-!work/undertakings/**
-!work/designs/
-!work/designs/**
-!work/tasks/
-!work/tasks/**
+!work/QUEUE.md
+!work/open/
+!work/open/**
+!work/backlog/
+!work/backlog/**
+!work/archive/
+!work/archive/**
+!work/ledger/
+!work/ledger/**
 !work/sessions/
-!work/sessions/README.md
 work/sessions/*
 !work/sessions/README.md
-!work/sessions/legacy-minutes/
-!work/sessions/legacy-minutes/**
-# Track partitioned session entries; keep legacy daily scratch and other payloads ignored.
+# Track dated session entries; keep other session payloads ignored.
 !/work/sessions/entries/
 /work/sessions/entries/*
 !/work/sessions/entries/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/

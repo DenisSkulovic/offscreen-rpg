@@ -1,18 +1,18 @@
 # Roadmap
 
-**Owner strategy, not a work selector.** The active development programme is [First Playable Campaign](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/undertakings/open/first-playable-campaign/OVERVIEW.md). The [implementation roadmap](work/IMPLEMENTATION-ROADMAP.md) owns the bounded sequence, [QUEUE](work/QUEUE.md) the default selection, and [Change catalog](work/changes/README.md) the exact explicit commissions, dependencies and receipts. [STATUS](STATUS.md) distinguishes demonstrated maturity from this direction.
+**Owner strategy, not a work selector.** [QUEUE](work/QUEUE.md) holds the selection, and the [open work](work/README.md) records hold each item's plan, dependencies and evidence. [STATUS](STATUS.md) distinguishes demonstrated maturity from this direction.
 
 ## Current direction | first playable campaign
 
 Build a continuing fictional life, not another disconnected infrastructure demo. A single authenticated player can enter a narrative-only campaign, choose an offered decision, read the next committed scene and reopen the same history after reload. The target uses the renewed distributed application and supported local kind platform. The accepted programme is the [Undertaking](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/undertakings/open/first-playable-campaign/UNDERTAKING.md); its scope and proof gates govern, not a second schedule here.
 
-| Converging capability | What must become real |
-| --- | --- |
+| Converging capability        | What must become real                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Local platform and execution | Adopt bounded native infrastructure, Temporal and Agent Core; resolve Worker recovery/custody and qualify the real consumers |
-| Browser and API | Compose renewed hosts with authenticated, durable product operations; synthetic private endpoints are not gameplay |
-| Knowledge and preparation | Versioned documents, authorized pinned Library views and mission-private work; publication selects authoritative roots |
-| Intelligence | Bounded Storyteller mission and guarded model inference, usage and uncertainty custody |
-| Campaign authority | Admit decisions, validate proposals and commit coherent scenes; recover the same committed history on reload |
+| Browser and API              | Compose renewed hosts with authenticated, durable product operations; synthetic private endpoints are not gameplay           |
+| Knowledge and preparation    | Versioned documents, authorized pinned Library views and mission-private work; publication selects authoritative roots       |
+| Intelligence                 | Bounded Storyteller mission and guarded model inference, usage and uncertainty custody                                       |
+| Campaign authority           | Admit decisions, validate proposals and commit coherent scenes; recover the same committed history on reload                 |
 
 The programme proceeds through a provider-free integrated path, an explicitly authorized guarded real scene, and a continuing campaign with at least five model-authored scenes (aim ten), subject to its actual proof criteria. These are targets, not completed stages. Read the [programme overview](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/undertakings/open/first-playable-campaign/OVERVIEW.md) for the latest recorded estimates and evidence; do not infer progress from the number of Designs or packets.
 

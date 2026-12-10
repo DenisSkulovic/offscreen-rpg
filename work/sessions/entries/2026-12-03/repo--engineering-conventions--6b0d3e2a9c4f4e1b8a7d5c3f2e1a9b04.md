@@ -1,6 +1,6 @@
 # Repository engineering | Professional engineering conventions renewal
 
-2026-12-03 Europe/Vilnius. Claude Code (Opus 5.5), documentation/policy only. Baseline `main` `48c8ff1b5a7a2d82f33fd2b0882b82c9b93b8b5c`, clean primary checkout; other worktrees untouched. Published after the frozen independent foundation review ([pass 04](../../../designs/committee/foundation-renewal/pass-04.md), bound to `fd15ceb61`) had completed and been persisted; no design dossier, committee record or source file was edited.
+2026-12-03 Europe/Vilnius. Claude Code (Opus 5.5), documentation/policy only. Baseline `main` `48c8ff1b5a7a2d82f33fd2b0882b82c9b93b8b5c`, clean primary checkout; other worktrees untouched. Published after the frozen independent foundation review ([pass 04](../../../archive/2026-12/reviews/foundation-renewal/pass-04.md), bound to `fd15ceb61`) had completed and been persisted; no design dossier, committee record or source file was edited.
 
 ## Owner input
 

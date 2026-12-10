@@ -2,7 +2,7 @@
 
 2026-12-09, late evening (Europe/Vilnius). Claude Code session. This is a historical record, not a further commission.
 
-ENG-01 was squash-joined to `main` at `97317e0dab661b187b75613bf9565af69b63ed25`, and its landed SHA was recorded at `66cc01cbfd029e9812cdae63d434a3699c5bbf89` ([packet](../../../changes/archive/2026-12/other/2026-12-09--eng-01-software-engineering-discipline/CHANGE.md)). The owner asked for the existing HARNESS activation check, with one consequential owner-judgment scenario and the small-edit negative control. No separate evaluation programme.
+ENG-01 was squash-joined to `main` at `97317e0dab661b187b75613bf9565af69b63ed25`, and its landed SHA was recorded at `66cc01cbfd029e9812cdae63d434a3699c5bbf89` ([packet](../../../archive/2026-12/other/2026-12-09--eng-01-software-engineering-discipline/ISSUE.md)). The owner asked for the existing HARNESS activation check, with one consequential owner-judgment scenario and the small-edit negative control. No separate evaluation programme.
 
 ## Results
 

@@ -6,4 +6,4 @@
 
 **E2 parking.** The committee pass-04 verdict was not supplied in the commission or found in the repository, so it is not persisted yet. The E2 design branch `design/usg-d01-e2-simplified` (reviewed candidate `8612861fa`), earlier candidates and evidence are preserved unchanged.
 
-**USG-SIMP-03.** The [Change record](../../../changes/archive/2026-12/other/2026-12-10--usg-simp-03-e1-simplification/CHANGE.md) is a candidate for independent built-result review, not joined. Unit 101/101, native 132/132 (PostgreSQL 18.7), dependent typecheck 31/31 and the structure gate pass.
+**USG-SIMP-03.** The [Change record](../../../archive/2026-12/other/2026-12-10--usg-simp-03-e1-simplification/ISSUE.md) is a candidate for independent built-result review, not joined. Unit 101/101, native 132/132 (PostgreSQL 18.7), dependent typecheck 31/31 and the structure gate pass.

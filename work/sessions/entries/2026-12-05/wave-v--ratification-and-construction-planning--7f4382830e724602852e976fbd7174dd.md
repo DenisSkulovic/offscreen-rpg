@@ -4,7 +4,7 @@
 
 **Text Versioning census (source scope):** no dependents, no tables. Live buckets NOT RUN.
 
-**Construction planning.** The batch [WVW-01–09](../../../changes/open/wave-v-writer/README.md) was planned by a delegated planner agent and spot-reviewed by central custody (scope, links, publication safety). Status is PLANNED: not commissioned and not independently reviewed.
+**Construction planning.** The batch [WVW-01–09](../../../open/domain-capabilities/implementation/EPIC.md) was planned by a delegated planner agent and spot-reviewed by central custody (scope, links, publication safety). Status is PLANNED: not commissioned and not independently reviewed.
 
 | Decision | Content |
 | --- | --- |

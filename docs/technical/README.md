@@ -4,7 +4,7 @@ System-wide and cross-package engineering requirements and reusable foundations 
 
 ## Start with the current architecture
 
-[Architecture overview](../architecture/README.md) explains the retained application and platform boundaries. The [binding architecture laws](../../.agents/rules/architecture-boundaries.md) govern new code: conventional thin applications, package-owned product logic, native framework/SDK mechanisms, intentional public surfaces, no speculative abstractions. The [open designs](../../work/designs/README.md) own proposed renewals.
+[Architecture overview](../architecture/README.md) explains the retained application and platform boundaries. The [binding architecture laws](../../.agents/rules/architecture-boundaries.md) govern new code: conventional thin applications, package-owned product logic, native framework/SDK mechanisms, intentional public surfaces, no speculative abstractions. The [open designs](../../work/README.md) own proposed renewals.
 
 | Application | Current source entry |
 | --- | --- |

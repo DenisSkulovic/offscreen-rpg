@@ -2,7 +2,7 @@
 
 Date: 2026-12-03 (Europe/Vilnius), around 18:47. Scope: joint independent architecture review of WEB-D01, API-D01, WRK-D01, TMP-D01, AUTHN-D01, OBS-D01, DB-D01 and INFRA-D01 as one proposal. Reviewed baseline `cde94792fe230ef98a98a73919fa576a9990454a`. Role: independent reviewer (non-author), read-only during review.
 
-Verdict, unchanged: [committee pass 01](../../../designs/committee/foundation-renewal/pass-01.md). It finds the direction sound and mainstream, but the designs add a second generation of bespoke defensive mechanisms and leave the dev/verification tooling estate without an owner.
+Verdict, unchanged: [committee pass 01](../../../archive/2026-12/reviews/foundation-renewal/pass-01.md). It finds the direction sound and mainstream, but the designs add a second generation of bespoke defensive mechanisms and leave the dev/verification tooling estate without an owner.
 
 | Severity | Findings |
 | --- | --- |

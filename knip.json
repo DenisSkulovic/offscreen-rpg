@@ -7,11 +7,11 @@
         "{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
         "src/{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
         "infra/development/activate-live-lane.mjs",
-        "!work/designs/**"
+        "!work/**/prototypes/**"
       ],
       "project": [
         "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "!work/designs/**"
+        "!work/**/prototypes/**"
       ]
     },
     "apps/api": {

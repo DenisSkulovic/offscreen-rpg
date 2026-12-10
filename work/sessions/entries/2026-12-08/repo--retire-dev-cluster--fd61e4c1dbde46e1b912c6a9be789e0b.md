@@ -4,7 +4,7 @@ Owner direction: delete the `kind-offscreen-dev` cluster and everything related 
 
 - Removed the `dev` environment from the cluster manager, platform installers, operator commands, tests and docs. `release` is the only accepted environment.
 - Release renders of six platform services are byte-identical to before. No new infra test failures; 8 were failing already. Nothing was run against a live cluster.
-- The dashboards and fuller metrics collection existed only on dev. Links to them are in the [release environment backlog](../../../designs/backlog/release-environment/README.md).
+- The dashboards and fuller metrics collection existed only on dev. Links to them are in the [release environment backlog](../../../backlog/release-environment/PROPOSAL.md).
 
 Open:
 

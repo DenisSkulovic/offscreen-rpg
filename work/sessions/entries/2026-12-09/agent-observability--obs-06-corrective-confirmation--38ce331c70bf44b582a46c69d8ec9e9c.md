@@ -1,5 +1,5 @@
 # OBS-06 focused corrective readiness confirmation
 
-Date: 2026-12-09. Independent reviewer inspected published `main` at `cf5822108490a7d6f3b2ce5c8dae267ce176c673` against original `400ccefe8ff0d69314adf2682ccc45d2c7ad2a4a`. See [candidate-bound confirmation](../../../changes/open/agent-observability/obs-06-local-acceptance/READINESS-CONFIRMATION.md).
+Date: 2026-12-09. Independent reviewer inspected published `main` at `cf5822108490a7d6f3b2ce5c8dae267ce176c673` against original `400ccefe8ff0d69314adf2682ccc45d2c7ad2a4a`. See [candidate-bound confirmation](../../../open/agent-observability/obs-06-local-acceptance/reviews/plan-review-02.md).
 
 REVISE, one residual High in H03: T03d does not bind the actual observable interruption/retry/replay trigger; existing real Worker restart alone and coldWriter fixture do not establish it. H01, H04, H05 closed at plan level; H03 independent domains and native overlap closed; H02 preserved. Bind T03b/d only, including the existing ordinary fixture build preparation before `build:false`; no broad review repetition. Affected executable baseline 4,898 lines; forecast +658/-65 = +593 net, 5,491 final; actual closure measurement still required. No runtime proof run, no commission, Boundary B held. Published-source review only, local preflight unobserved.

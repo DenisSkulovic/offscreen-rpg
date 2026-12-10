@@ -34,7 +34,7 @@ It is an owner-requested investigation. It is not a CI gate, a quota, a standing
    - Show retained size, lines added, removed and net, the largest subtrees and files, and trends relative to actual functionality. Line counts include blanks and do not measure complexity.
    - Reuse `pnpm repo:footprint` and the size report from `pnpm check:structure` ([structure gate](../rules/code-quality.md#structure-gate)).
 3. **Keep archives out of the health figures.**
-   - Report the `archive/` folders of the work-item locations in [artifacts](../../WORKFLOW.md#artifacts) separately, as retained historical volume, and exclude them consistently on both sides of every comparison. Example: append `-- . ':(exclude)work/designs/archive/**' ':(exclude)work/changes/archive/**' ':(exclude)work/tasks/archive/**' ':(exclude)work/undertakings/archive/**'`.
+   - Report [`work/archive/`](../../work/archive/README.md) separately, as retained historical volume, and exclude it consistently on both sides of every comparison. Example: append `-- . ':(exclude)work/archive/**'`.
    - Account for any other archive paths you discover rather than hiding current source.
    - Moving to an archive retires coordination material; it does not prove a capability is retired.
    - Archives are a temporary review cache, not current specifications. Review pruning every few working days under the [retention rules](../../REPOSITORY-STRUCTURE.md). Never delete needed evidence or applied migration history to improve a metric.

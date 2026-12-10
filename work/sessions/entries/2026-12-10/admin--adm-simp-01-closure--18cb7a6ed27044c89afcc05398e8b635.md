@@ -8,6 +8,6 @@
 
 **Engineering substance:** maintained native permission scenarios in the existing local Admin journey (`infra/development/local-admin.e2e.mjs`) grew from four to fourteen, with no new harness. The grant-file reader accepts LF and CRLF and refuses other control characters before privileged psql. Setup's role lookup moved to Admin's permission-query module. The remaining Drizzle type conversion stays assigned to the Foundation DB/AuthN boundary; no module-format migration is commissioned.
 
-**Action and evidence:** corrected local Admin journey PASS 19/19 on `dfad7142a` (own Compose project, removed afterwards); Admin unit 39/39; setup and launcher 127/127; typecheck, ESLint, Prettier and structure gate PASS. Squash-joined to `main`; the landed SHA is in the [archived Change](../../../changes/archive/2026-12/other/2026-12-09--adm-simp-01-admin-renewal/CHANGE.md).
+**Action and evidence:** corrected local Admin journey PASS 19/19 on `dfad7142a` (own Compose project, removed afterwards); Admin unit 39/39; setup and launcher 127/127; typecheck, ESLint, Prettier and structure gate PASS. Squash-joined to `main`; the landed SHA is in the [archived Change](../../../archive/2026-12/other/2026-12-09--adm-simp-01-admin-renewal/ISSUE.md).
 
 **Next handoff:** nothing open in this Change. Docker Desktop was left running.

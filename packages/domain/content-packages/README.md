@@ -4,7 +4,7 @@
 
 ## Requirements
 
-The requirement set of this package, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). Product intent stays with its product owners ([entry and onboarding](../../../docs/product/experience/entry-and-onboarding.md), [Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). The starter release model was selected in [SCP-D01 §4–§5](../../../work/designs/open/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and built by [W6-03](../../../work/changes/archive/2026-12/other/2026-12-07--w6-03-starter-content/CHANGE.md).
+The requirement set of this package, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). Product intent stays with its product owners ([entry and onboarding](../../../docs/product/experience/entry-and-onboarding.md), [Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). The starter release model was selected in [SCP-D01 §4–§5](../../../work/open/first-playable/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and built by [W6-03](../../../work/archive/2026-12/other/2026-12-07--w6-03-starter-content/ISSUE.md).
 
 `(not built)` marks selected intent without an implementation. **Needs clarification** marks an unresolved matter; the current behavior stays until its owner settles it. **Policy** marks a selected value that stays until it is changed with evidence through its owner.
 
@@ -80,7 +80,7 @@ These belong to other owners:
 - Resolving and checking a profile release: [Storyteller](../storyteller/README.md) (`resolveBuiltinRelease`).
 - Catalogue HTTP reads and the `STARTER_CONTENT_DIR` setting: the API. Shipping `content/starter` in the image: the deployment owner.
 - Actor authorization, funding and entitlement: Stories, Usage and Entitlements. This package has no actor.
-- Editorial, IP and rights acceptance of authored content ([SCP §6](../../../work/designs/open/starter-content/E2-CANDIDATE.md#6-engineering-fixtures-and-licensing)). A passing read is not legal clearance.
+- Editorial, IP and rights acceptance of authored content ([SCP §6](../../../work/open/first-playable/starter-content/E2-CANDIDATE.md#6-engineering-fixtures-and-licensing)). A passing read is not legal clearance.
 - Reusable worlds, optional rule packages, authored starting situations and world invention ceilings remain intended product capabilities, owned by their product pages ([Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md#library-sources-and-authored-experiences), [rules](../../../docs/product/gameplay/rules.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). Their future implementation is designed against the renewed Library and gameplay architecture, not the retired importer schemas.
 
 Not required at all: a CMS, a database-backed catalogue, user-authored templates, a plugin system, a cache, hot reload, a publication path, instant global withdrawal (delisting takes effect when rollout finishes and is not an emergency legal withdrawal route), and a hostile-filesystem sandbox.

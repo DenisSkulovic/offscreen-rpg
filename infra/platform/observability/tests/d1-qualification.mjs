@@ -1793,7 +1793,7 @@ const wireCase = (id, server, client, trust, ambient, control) =>
     control,
   });
 
-/** PROOF.md G1-W table; `control` names the positive a negative depends on. Controls come first. */
+/** GRAF-D01-04 VERIFICATION.md G1-W table; `control` names the positive a negative depends on. Controls come first. */
 export const WIRE_CASES = Object.freeze([
   wireCase('W-A+', 'a', 'a', 'a', null, null),
   wireCase('W-B+', 'b', 'a', 'b', null, null),

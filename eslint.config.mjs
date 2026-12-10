@@ -219,7 +219,7 @@ export default ts.config(
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
-    ignores: ['work/designs/**'],
+    ignores: ['work/**/prototypes/**'],
     rules: {
       curly: ['error', 'all'],
     },

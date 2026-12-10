@@ -9,7 +9,7 @@ The December 2026 repository reset retired the previous game implementation and 
 | What decisions still constrain us? | [Decision records](decisions/README.md), [architecture laws](../.agents/rules/architecture-boundaries.md) |
 | Where is the code? | [Web](../apps/web/README.md), [API](../apps/api/README.md), [Worker](../apps/worker/README.md), [packages](../packages/README.md) |
 | How do I work locally? | [Infrastructure](../infra/README.md), [runbooks](runbooks/README.md) (under reconciliation) |
-| What is being designed next? | [Human Ownership Renewal](../work/undertakings/open/human-ownership-renewal/OVERVIEW.md), [designs](../work/designs/README.md), [work selection](../work/QUEUE.md) |
+| What is being designed next? | [open work](../work/README.md), [selection](../work/QUEUE.md) |
 | What rules apply to engineering work? | [AGENTS](../AGENTS.md), [workflow](../WORKFLOW.md) |
 
 ## Reading boundaries
@@ -19,4 +19,4 @@ The December 2026 repository reset retired the previous game implementation and 
 - The current designs are proposals unless separately ratified. Documentation and historical evidence do not authorize deployment, migration, paid model calls, data mutation or new construction.
 - The retained infrastructure and runbooks are undergoing concurrent renewal. Use the actual checkout's commands, verify ownership, and respect refusal gates. A historical successful run is not proof of current readiness.
 
-The [reset record](../work/undertakings/open/human-ownership-renewal/RESET-RECORD.md) explains the earlier source and work-corpus retirement. The [pre-documentation-reset tree](https://github.com/DenisSkulovic/offscreen-rpg/tree/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs) preserves the removed documentation and its original context. The historical material is reference, not a second active specification.
+The [reset record](https://github.com/DenisSkulovic/offscreen-rpg/blob/19ffdc5b582d09126b9a091a15eb48aa176fd39d/work/undertakings/open/human-ownership-renewal/RESET-RECORD.md) explains the earlier source and work-corpus retirement. The [pre-documentation-reset tree](https://github.com/DenisSkulovic/offscreen-rpg/tree/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs) preserves the removed documentation and its original context. The historical material is reference, not a second active specification.

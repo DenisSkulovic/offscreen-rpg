@@ -6,6 +6,6 @@ Repository refresh at assignment: integration `main` `d451115475a97449c3948ff8f6
 
 **Deferred:** Usage-owner consent and usage coordination for narrow `stepResultClearance` (H01) unless an actual agreement exists. Committee pass 01–03 verdict files stay byte-preserved.
 
-**Persisted:** [dossier](../../../designs/open/story-play-generation-step/README.md) standing/transition/ownership updates; [SPG-D01 group](../../../changes/open/story-play-generation-step/README.md) and [ratification CHANGE](../../../changes/open/story-play-generation-step/2026-12-09--spg-d01-ratification/CHANGE.md); TEMPORAL-OPS-01 CHANGE supersession on its branch. No source construction, design reinvestigation or paid operations in this pass.
+**Persisted:** [dossier](../../../open/story-play-generation-step/PROPOSAL.md) standing/transition/ownership updates; [SPG-D01 group](../../../open/story-play-generation-step/implementation/EPIC.md) and [ratification CHANGE](../../../open/story-play-generation-step/implementation/spg-d01-ratification/ISSUE.md); TEMPORAL-OPS-01 CHANGE supersession on its branch. No source construction, design reinvestigation or paid operations in this pass.
 
 **Next handoff:** planners may draft SPG-D01 implementation packets against ratified `8b7208fd` and refreshed `main`, pending Usage `stepResultClearance` coordination and later named commission; TEMPORAL-OPS non-overlapping capabilities rebaseline separately without deleting branch evidence.

@@ -67,7 +67,7 @@ Before funded execution, prove the actual source and protected SQL role/lock bou
 - **Shape.** One logical complete step with a schema-only `ToolSet` that returns either a terminal answer or validated native tool proposals. Proposals are never executed.
 - **Policy.** The lane is reused for every step of one admitted task owner. It does not reopen the financial operation and does not add a second retry engine.
 - **Structured terminal.** It also offers a tool-free structured terminal step.
-- **Dependency.** It builds on LLM-D01-01. Construction is in [agent-foundation](../../../work/changes/open/agent-foundation/README.md). All C01/H01/H02 holds apply.
+- **Dependency.** It builds on LLM-D01-01. Construction is in [agent-foundation](../../../work/open/agent-foundation/implementation/EPIC.md). All C01/H01/H02 holds apply.
 
 Streaming, general routing, additional modalities, production sizing and direct consumers need separately designed boundaries and proof. Asynchronous media needs separate submission, polling, result and artifact identities. Preserve actual metering units, versioned projections, one-expense conservation and safe recovery. No speculative package split or paid activation is commissioned.
 

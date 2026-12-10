@@ -1,6 +1,4 @@
 # Closed work records are history; their links are not maintained.
-work/changes/archive/
-work/changes/ledger/
-work/designs/archive/
-work/designs/ledger/
+work/archive/
+work/ledger/
 work/sessions/

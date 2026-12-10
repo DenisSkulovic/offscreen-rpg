@@ -13,6 +13,6 @@ The owner selected a modular monolith with PostgreSQL story authority, pure rule
 
 The working topology was to be revisited for a specific shared-world simulation or measured independently hot domains with stable event semantics, not for technology fashion. A later selection allowed an educational Kubernetes and message-broker laboratory without moving mechanical authority or certifying a production architecture.
 
-These are historical reasons to consult when selecting the next design, not instructions to recreate deleted packages or services. The product intent remains in [product](../product/README.md); current design decisions belong in [work/designs](../../work/designs/README.md).
+These are historical reasons to consult when selecting the next design, not instructions to recreate deleted packages or services. The product intent remains in [product](../product/README.md); current design decisions belong in [work/designs](../../work/README.md).
 
 [Original full ADR and continuity note](https://github.com/DenisSkulovic/offscreen-rpg/blob/43cc44b0643e629ea0c7960208b66249b8ea428d/docs/decisions/D-0001--modular-engine.md).

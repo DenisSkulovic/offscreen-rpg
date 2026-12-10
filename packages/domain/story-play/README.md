@@ -54,14 +54,14 @@ admissions carry the new digest, so:
 - **Unbound attempts.** Ending an attempt that never bound, with a fenced no-effect proof, is
   not built.
 - **Database operating preconditions (owner: database).** Conclusive launch non-admission
-  ([CONVERGENCE §2.2](../../../work/designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0))
+  ([CONVERGENCE §2.2](../../../work/open/first-playable/CONVERGENCE.md#22-launch-transaction-t0))
   depends on a single fenced writable primary, acknowledged durable commits and a primary clock
   that never steps back. The database owner must state these canonically; their implementation
   and qualification are outside Story Play.
 
 ## Dependency expectations and convergence
 
-Story Play is assessed against its own requirements and the selected domain responsibility boundaries. Owner direction 2026-12-10: record missing counterpart interfaces here and continue independent package improvements; do not make separate conversations or their approval receipts prerequisites. Expectations below are the selected consumer target, not a claim that the counterpart implementation or its canonical requirements have converged. The [SPG-01 packet](../../../work/changes/open/story-play-generation-step/spg-01-generation-step-replacement/CHANGE.md) owns the exact proposed signatures and integration proof while it is active.
+Story Play is assessed against its own requirements and the selected domain responsibility boundaries. Owner direction 2026-12-10: record missing counterpart interfaces here and continue independent package improvements; do not make separate conversations or their approval receipts prerequisites. Expectations below are the selected consumer target, not a claim that the counterpart implementation or its canonical requirements have converged. The [SPG-01 packet](../../../work/open/story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) owns the exact proposed signatures and integration proof while it is active.
 
 | Counterpart | Expected interface and guarantee | Realization / convergence |
 | --- | --- | --- |

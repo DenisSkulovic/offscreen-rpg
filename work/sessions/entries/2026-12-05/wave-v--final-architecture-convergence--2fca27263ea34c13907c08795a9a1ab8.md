@@ -10,7 +10,7 @@ The owner selected the Wave V architecture direction:
 - no Campaign, Workspace, Workbench or Retrieval packages;
 - Text Versioning retirement after a census.
 
-Central custody recorded every decision's standing in the E2 candidates and produced [E2-RATIFICATION-CANDIDATE](../../../designs/committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md).
+Central custody recorded every decision's standing in the E2 candidates and produced [E2-RATIFICATION-CANDIDATE](../../../open/domain-capabilities/E2-BASELINE-CANDIDATE.md).
 
 **Changes beyond recording:**
 

@@ -120,7 +120,7 @@ Product prose explains the player or operator promise, agency, consequences and 
 | Repeated operating mistake               | The existing agent rule or skill; one policy owner                |
 | Human decision, alternatives and handoff | Session history; promote lasting meaning separately               |
 
-Find the existing owner before creating one. An initiative needs its brief (`OVERVIEW.md`); the [process model](../../WORKFLOW.md#work-items) defines it.
+Find the existing owner before creating one. An initiative needs its brief (`INITIATIVE.md`); the [process model](../../WORKFLOW.md#work-items) defines it.
 
 ## Keep the entry cheap
 

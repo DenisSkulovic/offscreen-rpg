@@ -8,7 +8,7 @@ import { loadFrom, openDatabase, REPO_ROOT } from '../support/workspace';
 
 const OUTPUT = join(
   REPO_ROOT,
-  'work/changes/open/wave-vi-first-playable/w6-11-joint-qualification/evidence',
+  'work/open/first-playable/implementation/w6-11-joint-qualification/evidence',
 );
 const SECONDS = 60;
 const SAMPLE_MS = 5;

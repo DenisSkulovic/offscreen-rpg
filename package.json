@@ -22,7 +22,7 @@
     "test:admin:e2e": "node --test --test-force-exit infra/development/local-admin.e2e.mjs",
     "test:db": "pnpm --filter @offscreen/db test:integration",
     "test:auth": "turbo run build --filter=@offscreen/api-integration^... && pnpm --filter @offscreen/api-integration test:integration",
-    "repo:snapshot": "mkdir -p out && git archive --format=zip -o out/offscreen-snapshot.zip HEAD . \":(exclude)work/changes/archive\" \":(exclude)work/sessions\"",
+    "repo:snapshot": "mkdir -p out && git archive --format=zip -o out/offscreen-snapshot.zip HEAD . \":(exclude)work/archive\" \":(exclude)work/sessions\"",
     "docs:links": "remark . --frail --quiet --no-stdout",
     "docs:orphans": "node scripts/repo-tools/orphan-docs.mjs",
     "docs:check": "pnpm docs:links && pnpm docs:orphans",

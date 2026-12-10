@@ -4,7 +4,7 @@
 
 ## Delivered
 
-- D1–D4 recorded in [OWNER-ACCEPTANCE](../../../designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md#owner-decisions-d1d4-2026-12-05), with record §13.4 ordering corrected (AGF-00 after AGF-02 joined) and §13.5 marked decided.
+- D1–D4 recorded in [OWNER-ACCEPTANCE](../../../open/agent-foundation/BASELINE-APPROVAL.md#owner-decisions-d1d4-2026-12-05), with record §13.4 ordering corrected (AGF-00 after AGF-02 joined) and §13.5 marked decided.
 - [Inference](../../../../docs/technical/platform/inference.md#c01-obligations-carried-from-the-retired-pre-sdk-utilities-owner-d2-2026-12-05): the five C01 obligations of the retired Models utilities, with pinned regression cases at `411babf41`.
 - AGF-00 updated with the D3 corrections:
   - usage checks across surviving source, tests, configuration and tooling;

@@ -26,11 +26,11 @@ The owner relayed a ChatGPT review and approved its reply. Its points:
 | Selective reuse | Credible |
 | Simplified direct AI SDK | Credible |
 
-**Proposed, pending owner scope selection:** [INTEGRATED-SPECIMEN-BRIEF](../../../designs/committee/domain-wave-v/walkthroughs/specimens/mastra-reuse/INTEGRATED-SPECIMEN-BRIEF.md).
+**Proposed, pending owner scope selection:** [INTEGRATED-SPECIMEN-BRIEF](../../../open/domain-capabilities/walkthroughs/prototypes/mastra-reuse/INTEGRATED-SPECIMEN-BRIEF.md).
 
 ## Actions
 
-[FINDINGS](../../../designs/committee/domain-wave-v/walkthroughs/specimens/mastra-reuse/FINDINGS.md) now carries:
+[FINDINGS](../../../open/domain-capabilities/walkthroughs/prototypes/mastra-reuse/FINDINGS.md) now carries:
 
 - A correction banner.
 - Revised §3 verdicts for the loop, durability, tool outcome, delegation and context rows.

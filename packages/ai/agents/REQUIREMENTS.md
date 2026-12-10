@@ -124,4 +124,4 @@ Configured values belong to consumers and to the technical contract's selected p
 - Telemetry: Agents emits none; consumers trace port calls.
 - Generic previous-turn conversation history ([A02](../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)): not provided until a real consumer requires it.
 - Generic attachment, contribution and manifest reconstruction machinery (A01): composition verification belongs to the consumer.
-- Streaming, parallel or asynchronous tools, conversations, compaction, delegation, approval, tool discovery, MCP and code mode: deferred with owners and triggers in the [Wave IV backlog](../../../work/designs/backlog/README.md#wave-iv-deferred-agent-capabilities). They are deferred, not withdrawn.
+- Streaming, parallel or asynchronous tools, conversations, compaction, delegation, approval, tool discovery, MCP and code mode: deferred with owners and triggers in the [Wave IV backlog](../../../work/backlog/README.md). They are deferred, not withdrawn.

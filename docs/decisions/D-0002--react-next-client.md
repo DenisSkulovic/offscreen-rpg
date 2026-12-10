@@ -9,6 +9,6 @@ Next.js App Router with server-rendered private reads, TanStack Query as the sol
 
 Rejected: duplicate client stores for the same story, persisted private query caches, WebSockets or Redis pub/sub as the player update bus, and optimistic committed game outcomes. Those technology choices require deliberate review when the client grows again. The underlying safety requirements remain: private data must be scoped and protected; browser state cannot confer permissions or turn a speculative outcome into committed truth.
 
-The old stack selection is not a commission to reinstall its libraries or build its transport before the actual product need. A new client design must justify any changes and preserve authentication, privacy and authoritative-state boundaries. See [current web source](../../apps/web/README.md) and [open designs](../../work/designs/README.md).
+The old stack selection is not a commission to reinstall its libraries or build its transport before the actual product need. A new client design must justify any changes and preserve authentication, privacy and authoritative-state boundaries. See [current web source](../../apps/web/README.md) and [open designs](../../work/README.md).
 
 [Original full ADR](https://github.com/DenisSkulovic/offscreen-rpg/blob/43cc44b0643e629ea0c7960208b66249b8ea428d/docs/decisions/D-0002--react-next-client.md).

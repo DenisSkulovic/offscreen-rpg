@@ -23,7 +23,7 @@ Start with the [fresh-clone bootstrap runbook](docs/runbooks/fresh-clone-bootstr
 | The storytelling platform | The engineering ecosystem |
 | --- | --- |
 | Persistent stories, characters and worlds | Product and technical documentation as explicit design authority |
-| Optional deterministic rules, state and time when a story enables them | Undertaking → Design → Change → small implementation tasks → proof |
+| Optional deterministic rules, state and time when a story enables them | Initiative → design proposal → epic → issue → subtasks → verification |
 | AI Storyteller proposing narrative continuations | A planner prepares source-grounded work; an implementation agent executes bounded tasks. ChatGPT, Claude Code and Cursor are clients, not roles |
 | Durable Library, branch/fork and source identity | A navigable wiki with retrieval, link/claim-health checks and lifecycle rules |
 | Controlled publication, retries and provider costs | Reproducible evidence, negative tests, cost-aware agent orchestration |
@@ -48,7 +48,7 @@ flowchart LR
 The current method emphasizes:
 
 - **Documentation before new contracts:** Selected product behavior and architectural guarantees are established in the owning wiki before implementation is commissioned. Code and tests show *realization*, not product authority.
-- **Explicit work lifecycles:** Undertakings coordinate multi-Change efforts; Designs resolve questions; Changes own lasting code or substantive documentation outcomes; standalone Tasks record independent actions; temporary packets retire after their results are promoted.
+- **Explicit work items:** initiatives group design proposals and epics toward one outcome; design proposals settle requirements and design; epics group the issues that build one approved increment; each issue is one verifiable outcome. Work records retire once their results are in the maintained specifications.
 - **Planner-first, executor-cheap:** The planner inspects source, interfaces, data schemas, failure paths and tests, decides the algorithm and prepares small execution-ready tasks. The implementation coordinator and its workers implement bounded edits and return factual receipts. They do not repeat the investigation. The client may be ChatGPT, Claude Code, Cursor or another authorized environment.
 - **Parallelism without shared-checkout chaos:** Independently commissioned Changes get separate branches **and linked Git worktrees**. One integration custodian serializes shared files, reconciliations and final joins.
 - **Discoverability and evidence:** The wiki has heading-level lookup and health checks. Change outcomes are reconciled with product/technical claims, tests, status and dated evidence. A selected design, an inspected implementation, a passing fixture and a live operational proof are not interchangeable.
@@ -59,11 +59,11 @@ The current method emphasizes:
 | Start here | What it explains |
 | --- | --- |
 | [Engineering System Tour](ENGINEERING.md) | Why the method exists, concrete examples, trade-offs and limitations |
-| [How We Work](WORKFLOW.md) | End-to-end Undertaking, Design, Change, Task, review and Git lifecycle |
+| [How We Work](WORKFLOW.md) | Work items, roles, approvals, review, verification and the Git lifecycle |
 | [Repository Structure](REPOSITORY-STRUCTURE.md) | What belongs where; permanent knowledge versus temporary dossiers and retirement |
 | [Documentation wiki](docs/README.md) | Product/technical authority and discoverable topic maps |
 | [Agent entrypoint](AGENTS.md) · [ChatGPT](CHATGPT.md) · [Claude Code](CLAUDE.md) | How a coding agent loads shared rules. Client adapters do not own the roles |
-| [Work selection](work/QUEUE.md) · [Change catalog](work/changes/README.md) | Current default assignment, proposed work and execution receipts |
+| [Work selection](work/QUEUE.md) · [Change catalog](work/README.md) | Current default assignment, proposed work and execution receipts |
 | [Realization status](STATUS.md) | What actually ran, what exists and what remains unproven |
 
 ### Try the repository navigation

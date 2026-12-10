@@ -1,6 +1,6 @@
 # Application foundation batch | construction checkpoint
 
-**Owner direction:** Ratified WEB, API, WRK, TMP, AUTHN, DB and OBS application architecture and commissioned bounded source construction as one multi-Design batch (see [open Changes](../../../changes/open/README.md)). INFRA-D01/DEV-D01 belong to another agent and were not touched.
+**Owner direction:** Ratified WEB, API, WRK, TMP, AUTHN, DB and OBS application architecture and commissioned bounded source construction as one multi-Design batch (see [open Changes](../../../README.md)). INFRA-D01/DEV-D01 belong to another agent and were not touched.
 
 **Done (all joined to Design branches, none on main; pushed):**
 

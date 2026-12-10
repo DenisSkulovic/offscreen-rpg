@@ -72,7 +72,7 @@ When tracing is active, `AgentTracing.record` admits one finished root span from
 
 ## Known gaps
 
-- **Database failure metrics** are required and not built (owner, 2026-12-09): failed statements inside transactions and on held connections, errors without a code, and connections refused or never acquired. See [open work](../../../work/changes/open/grafana-observability/README.md).
+- **Database failure metrics** are required and not built (owner, 2026-12-09): failed statements inside transactions and on held connections, errors without a code, and connections refused or never acquired. See [open work](../../../work/open/grafana-observability/implementation/EPIC.md).
 - Mutual TLS trust and the real application lifecycle are not qualified (GRAF-D01-04 G1).
 - Effective queue, drop, byte and headroom behavior of both providers is not measured (M01; OBS-06 and GRAF-D01-04 G4).
 - Agent tracer resource and export proof on real Phoenix is NOT RUN (OBS-06).
