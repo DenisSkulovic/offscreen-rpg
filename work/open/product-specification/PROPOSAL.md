@@ -82,6 +82,10 @@ scenarios/
 
 The tree may change as documents are harvested; a change is recorded here and in the ledger.
 
+## Content for other owners at cutover
+
+- **ROADMAP:** the first iteration allows one participant per story (the specification states several, with more than one `(not built)`).
+
 ## Progress
 
 | Step | Document | State |
@@ -90,4 +94,4 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 1 | `foundations/vision.md` | Accepted by the owner; product name Storyhand |
 | 2 | `foundations/stakeholders.md` | Accepted by the owner; desktop browser first, phones and tablets later |
 | 3 | `foundations/glossary.md` | Accepted by the owner; passages decoupled from options |
-| 4 | `story/participation.md` | Next |
+| 4 | `story/participation.md` | Draft for owner review |
