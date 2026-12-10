@@ -31,6 +31,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [git-commits](rules/git-commits.md)                        | Commit message format and evidence                                                |
 | [documentation](rules/documentation.md)                    | Requirement sets, current-state editing, page structure, retrieval, reconciliation |
 | [product-documentation](rules/product-documentation.md)    | Product document types, boundaries and the compliance audit                        |
+| [technical-documentation](rules/technical-documentation.md) | Technical document types, layers, boundaries and the compliance audit |
 | [session-minutes](rules/session-minutes.md)                | Continuity of owner intent and decisions across sessions                          |
 | [domain-design](rules/domain-design.md)                    | Shared domain invariants and the benchmark corpus                                 |
 | [storyteller](rules/storyteller.md)                        | Tuning the in-game Storyteller                                                    |

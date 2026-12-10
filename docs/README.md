@@ -9,7 +9,7 @@ These are normative. Code and tests are judged against them, and code cannot ove
 | Folder | Standard name | Holds |
 | --- | --- | --- |
 | [product/](product/README.md) | Product requirements (PRD; ISO/IEC/IEEE 29148 StRS) | What the product does for its users: capabilities, rules and experience, in the [product document types](../.agents/rules/product-documentation.md). Start with the [vision](product/foundations/vision.md). |
-| [system/](system/README.md) | System requirements (29148 SyRS / SRS) | System-wide and cross-package guarantees: authority, identity, transactions, failure, security, performance. |
+| [system/](system/README.md) | System requirements (29148 SyRS / SRS) | System-wide guarantees, one document per concern, in the [technical document types](../.agents/rules/technical-documentation.md). |
 
 Component requirements live beside each package, in its `REQUIREMENTS.md` or the `## Requirements` section of its README ([where requirements live](../REPOSITORY-STRUCTURE.md#where-requirements-live)).
 
@@ -18,7 +18,7 @@ Component requirements live beside each package, in its `REQUIREMENTS.md` or the
 | Folder | Standard name | Holds |
 | --- | --- | --- |
 | [architecture/](architecture/README.md) | Architecture description (ISO/IEC/IEEE 42010) | Structure and views of the system, labelled current or target. |
-| [decisions/](decisions/README.md) | Architecture decision records (ADRs) | One selected trade-off each: rationale, consequences and revisit trigger. Numbered and superseded, not rewritten. |
+| [decisions/](decisions/README.md) | Decision records (ADRs) | One selected architecture or product trade-off each: rationale, consequences and revisit trigger. Numbered and superseded, not rewritten. |
 | [guides/](guides/README.md) | How-to guides | Workstation setup, local development and testing, content authoring. |
 | [runbooks/](runbooks/README.md) | Runbooks | Operating procedures for clusters, deployment and recovery: exact commands, preconditions, expected results and safety. |
 
