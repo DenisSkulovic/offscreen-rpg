@@ -369,6 +369,8 @@ test('working metadata: a moved document keeps its pinned title; a base that is 
   const foreign = await openWorking(fx, { base: { 'secret-title.md': 'c' } });
   await h.mount().fs.moveFile('lore/harbor.md', 'lore/port.md');
   await h.mount().fs.writeFile('lore/new.md', 'd');
+  // lore/other.md is live too, validly pinned to its own base version.
+  await h.mount().fs.writeFile('lore/other.md', 'b2');
   const metadata = (query: string) =>
     searchOf(h)(
       { query, mode: 'metadata', limit: 20 },
@@ -420,7 +422,8 @@ test('working metadata: a moved document keeps its pinned title; a base that is 
   });
   assert.equal(later.kind, 'committed');
   const invalid = {
-    'another document of the same edition': await versionOf(
+    // The version lore/other.md, also live, validly owns: the whole read is refused.
+    'another live document of the same edition': await versionOf(
       h.base.documents.get('lore/other.md')!.documentId,
     ),
     'another collection': await versionOf(

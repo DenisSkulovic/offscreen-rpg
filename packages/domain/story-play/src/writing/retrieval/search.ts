@@ -355,10 +355,10 @@ async function liveMetadata(tx: Tx, setId: string) {
     if (file.baseVersionId === null) {
       return { ...file, fields: [file.path, titleOf(file.path)] };
     }
-    const base = pinned.get(file.baseVersionId);
+    const base = pinned.get(file.documentId);
     // A recorded base that is not this document's version at the set's own base edition is
     // an integrity failure: nothing is derived in its place.
-    if (base === undefined) {
+    if (base?.versionId !== file.baseVersionId) {
       throw new LocalToolRefusal('failed', 'corrupt');
     }
     return { ...file, fields: [file.path, base.title, ...base.labels] };

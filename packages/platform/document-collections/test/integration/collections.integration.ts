@@ -1340,13 +1340,32 @@ test('Q2 version metadata: only exact document versions live at that edition of 
       pair(b!, a!),
       { documentId: a!.documentId, versionId: randomUUID() },
     ]),
-    new Map([[a!.versionId, { title: 'Alpha', labels: ['lore'] }]]),
+    new Map([
+      [
+        a!.documentId,
+        { versionId: a!.versionId, title: 'Alpha', labels: ['lore'] },
+      ],
+    ]),
   );
+  // A valid and an invalid pair sharing one version id: only the valid pair resolves.
+  assert.deepEqual(
+    await lookup(1, [pair(b!, a!), pair(a!, a!)]),
+    new Map([
+      [
+        a!.documentId,
+        { versionId: a!.versionId, title: 'Alpha', labels: ['lore'] },
+      ],
+    ]),
+  );
+  assert.deepEqual(await lookup(1, [pair(b!, a!)]), new Map());
   assert.deepEqual(
     await lookup(2, [pair(a!, a!), pair(a!, a1!), pair(b!, b!)]),
     new Map([
-      [a1!.versionId, { title: 'Alpha two', labels: ['lore'] }],
-      [b!.versionId, { title: 'Bravo', labels: [] }],
+      [
+        a!.documentId,
+        { versionId: a1!.versionId, title: 'Alpha two', labels: ['lore'] },
+      ],
+      [b!.documentId, { versionId: b!.versionId, title: 'Bravo', labels: [] }],
     ]),
   );
   assert.deepEqual(await lookup(2, []), new Map());

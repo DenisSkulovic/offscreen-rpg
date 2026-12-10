@@ -2,7 +2,7 @@
 
 **State:** corrected candidate after independent review 01 (CORRECTIONS REQUIRED), awaiting focused confirmation. Not joined.
 **Kind:** `implementation` (correction and simplification). T01 and H02 realize existing mutation requirements; the README wording was clarified in place, not changed.
-**Approval and owner:** owner-commissioned compact direct Change, 2026-12-10, executor Claude Code. Baseline `6aa96e450`; branch `change/dc-simp-01-collections-simplification`, rebased on `main` `9532c7434`.
+**Approval and owner:** owner-commissioned compact direct Change, 2026-12-10, executor Claude Code. Baseline `6aa96e450`; branch `change/dc-simp-01-collections-simplification-r1` (the reviewed `952b6f09e` stays on `change/dc-simp-01-collections-simplification`), rebased on `main` `9532c7434`.
 **Planner admission:** compact direct work; this file carries impact and reconciliation.
 
 > **Governing requirements:** [Document Collections requirements](../../../../packages/platform/document-collections/README.md#requirements) (ordinary edit, no-op, managed publication, retrieval, bounds, incomplete retrieval, snapshots). LIB E1 §4 (exact base). [RET E2](../../../designs/open/retrieval/E2-CONSOLIDATED.md) RET-E2-D1/Q1. STOR-INV-1 §7.1 bounds. [Story Play requirements](../../../../packages/domain/story-play/REQUIREMENTS.md) (inspection, privacy, settlement). [Data stack](../../../../.agents/rules/stack-data.md) ownership rule (B).
@@ -17,7 +17,7 @@
 | Grep route (RET-E2-D1/Q1) | Selection updated in place: the direct `grepEdition` route is the only grep; the filesystem view has no `grep`. Dialect, narrowing, matching and scan limits unchanged. |
 | Ranking bounds (STOR-INV-1 §7.1) | Unchanged bounds (500 bodies, 64 MiB, per-body, deadline); the prefix is now chosen from stored sizes before decoding. Missing or corrupt content fails closed. |
 | Persistence ownership (stack-data B) | Publication delta and pinned metadata read through Collections operations. Remaining foreign reads recorded (M04). |
-| Working metadata integrity | H01: a recorded base must resolve to that document's exact version at the set's base edition, or the read fails (`failed`/`corrupt`); a new document derives its title. |
+| Working metadata integrity | H01: a recorded base must resolve to that document's exact version at the set's base edition (the lookup is keyed by document and carries the resolved version, so no file borrows another's resolution), or the read fails (`failed`/`corrupt`); a new document derives its title. |
 
 ## Mechanisms
 
@@ -47,6 +47,10 @@ T02 accepted; T03 substantially accepted; single-create base rule accepted. H01 
 - **M03** the publication delta is translated from `EditionChange` into Story Play's `DeltaRow` shape before page building: Story Play inspection.
 - **M04** remaining foreign persistence reads (Story Play workspace, references, attempts, context; Stories `configuration/references.ts`): each owner, listed in the Collections README.
 
+## Focused confirmation 02 (of `e29dd73d8`): H02 resolved; H01 residual High
+
+`readVersionMetadata` filtered by exact pair but returned a map keyed by version id, so a working file recording another live file's valid version read that file's metadata. Corrected: the map is keyed by document id and carries the version it resolved; Story Play accepts a base only when that document's entry carries the recorded version. Same batched query and snapshot. Proof: a valid and an invalid pair sharing one version id resolve only the valid pair, the invalid pair alone resolves nothing (native); with `lore/other.md` live and validly pinned, a file recording its version refuses the whole metadata read for three queries (native); a unit case where another live file owns the version is refused. Collections unit 184/184, `collections.integration` 23/23; Story Play unit 418/418, `search-overlay` and `grep-native` 25/25; Collections and Story Play typechecks and `check:structure` pass. The inherited STOR-Q3 failure, the flaky content record and NOT RUN qualification above are unchanged; no full qualification was repeated.
+
 ## Remaining obligations
 
-Focused confirmation of H01/H02; then archive this record and reconcile the open-Changes catalog at the join.
+Narrow H01 confirmation; then archive this record and reconcile the open-Changes catalog at the join.

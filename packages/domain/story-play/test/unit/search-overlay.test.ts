@@ -200,12 +200,27 @@ test('working metadata matches path, pinned title and labels literally, with the
 });
 
 test("working metadata refuses a recorded base that is not the document's own pinned version", async () => {
-  for (const pinned of [[], [['9', 'v2', 'Other document', []]]]) {
+  // Missing; another document's; and a version another live file validly owns.
+  const cases = [
+    { files: [['2', 'moved.md', '7', 'v2']], pinned: [] },
+    {
+      files: [['2', 'moved.md', '7', 'v2']],
+      pinned: [['9', 'v2', 'Other document', []]],
+    },
+    {
+      files: [
+        ['9', 'owner.md', '7', 'v2'],
+        ['2', 'moved.md', '7', 'v2'],
+      ],
+      pinned: [['9', 'v2', 'Other document', []]],
+    },
+  ];
+  for (const { files, pinned } of cases) {
     const sp = drizzle(async (text) => ({
       rows: text.includes('"working_set"')
         ? [['c', 3]]
         : text.includes('"working_file"')
-          ? [['2', 'moved.md', '7', 'v2']]
+          ? files
           : text.includes('"collection_document_version"')
             ? pinned
             : [],

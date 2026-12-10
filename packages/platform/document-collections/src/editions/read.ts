@@ -445,9 +445,17 @@ export interface VersionOfDocument {
   readonly versionId: string;
 }
 
+/** The metadata of one exact document version. */
+export interface PinnedMetadata {
+  readonly versionId: string;
+  readonly title: string;
+  readonly labels: string[];
+}
+
 /**
- * Title and labels of each given document version that is live at `ref`, keyed by version
- * id. A pair whose version is missing, belongs to another document or is not live at that
+ * Title and labels of each given document version that is live at `ref`, keyed by document
+ * id and carrying the version id it resolved, so a caller confirms the exact pair it asked
+ * for. A pair whose version is missing, belongs to another document or is not live at that
  * exact edition of that collection is absent: the caller decides what an absent pair means.
  * Nothing outside `ref` is read. Runs in the caller's transaction, which has authorized it.
  */
@@ -455,7 +463,7 @@ export async function readVersionMetadata(
   tx: Tx,
   ref: EditionRef,
   pairs: readonly VersionOfDocument[],
-): Promise<Map<string, { readonly title: string; readonly labels: string[] }>> {
+): Promise<Map<string, PinnedMetadata>> {
   if (pairs.length > MAX_METADATA_VERSIONS) {
     throw new RangeError(
       `readVersionMetadata: more than ${MAX_METADATA_VERSIONS} versions`,
@@ -485,6 +493,9 @@ export async function readVersionMetadata(
   return new Map(
     rows
       .filter((row) => wanted.has(key(row)))
-      .map((row) => [row.versionId, { title: row.title, labels: row.labels }]),
+      .map((row) => [
+        row.documentId,
+        { versionId: row.versionId, title: row.title, labels: row.labels },
+      ]),
   );
 }
