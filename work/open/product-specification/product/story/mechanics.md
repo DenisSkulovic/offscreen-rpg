@@ -19,6 +19,7 @@ A story may be told without any mechanics, or it may enable a rules family such 
 - Where a rules family governs something, such as whether an attempt succeeds, what a character can do, or what they hold and how much, its result stands. The Storyteller narrates that result; it never overrides, rerolls or quietly ignores it.
 - Some attempts need no check: an ordinary action may simply succeed, and an impossible one never becomes possible through a lucky roll. A check is used where the outcome is uncertain and matters.
 - What a character holds, and how much of a counted resource, is what the rules have settled. If a character with five coins pays three, they have two, whatever a later passage or recap says.
+- An exchange settles both sides together: what one side gives, the other receives. It settles once, however often it is retried.
 
 ### What participants see
 

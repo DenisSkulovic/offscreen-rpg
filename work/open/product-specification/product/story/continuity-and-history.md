@@ -21,6 +21,7 @@ _Example (not normative):_ the Storyteller planned for a wizard to arrive at the
 - A story's history is every passage it has published, in the order published, each exactly as it was published.
 - The order of publication is not the order of events in the fiction. A passage may tell of the distant past or leap ahead; that is narration and does not change what is true now ([vision](../foundations/vision.md#narration-belongs-to-the-writer)).
 - A participant can revisit any passage of a story's history and see it as it was published.
+- A passage is kept with what it was published with, including its media and the Storyteller profile and settings it was written under, so revisiting it stays faithful after later adjustments.
 
 ### Forks
 

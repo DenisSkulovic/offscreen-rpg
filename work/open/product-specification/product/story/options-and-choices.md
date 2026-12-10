@@ -13,6 +13,7 @@ A story moves forward one passage at a time. After each passage the Storyteller 
 - After a passage, a participant can continue the story by choosing one of the options offered or, when the passage offers none, by reading on.
 - The Storyteller writes the next passage in response. A choice expresses what the participant wants to attempt; the next passage tells what came of it. Where the story enables a rules family, those rules decide what they govern (`mechanics.md`).
 - When a continuation fails before its passage is published, the story stays as it was, and the participant can try the same choice again.
+- When a story's first passage fails before it is published, the participant can try again. The Storyteller continues from the preparation it already made for the story rather than starting over.
 
 ### Options
 

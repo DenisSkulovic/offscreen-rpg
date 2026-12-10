@@ -30,6 +30,7 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 ### Changing the configuration
 
 - What a story is stays fixed once it begins: its Story Prompt or prepared experience, its world material and its rules family. A participant cannot rewrite them during the story.
+- A story keeps its rules family as it was when the story began. A later change to that rules family never changes a story already begun.
 - A participant can make a small set of adjustments during the story, as in a game that lets you switch its storyteller but little else. Switching the Storyteller profile is one of them. The full set is defined with the profiles (`../storyteller/profiles-and-settings.md`).
 - An adjustment governs the passages written after it. It never changes a published passage, and a continuation already being written is not discarded or redone because of it.
 
