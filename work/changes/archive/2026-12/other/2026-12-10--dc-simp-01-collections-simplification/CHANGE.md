@@ -1,6 +1,6 @@
 # Change: Document Collections simplification and integrity (DC-SIMP-01)
 
-**State:** Done at source scope (2026-12-10). Final focused confirmation of `25af2cad570c161b5e016f07a912288b000a137e` (main `9532c7434`): **ACCEPT**, no Critical or High in the commissioned scope. Squash-joined to `main` at `JOINSHA` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-10). Final focused confirmation of `25af2cad570c161b5e016f07a912288b000a137e` (main `9532c7434`): **ACCEPT**, no Critical or High in the commissioned scope. Squash-joined to `main` at `c70fd3c7d` ([archive ledger](../../README.md)).
 **Kind:** `implementation` (correction and simplification). T01 and H02 realize existing mutation requirements; the README wording was clarified in place, not changed.
 **Approval and owner:** owner-commissioned compact direct Change, 2026-12-10, executor Claude Code. Baseline `6aa96e450`; branch `change/dc-simp-01-collections-simplification-r1` (the reviewed `952b6f09e` stays on `change/dc-simp-01-collections-simplification`), rebased on `main` `9532c7434`, and for the join on `57ca5759e` (MON-CMD-01 only; no overlap). Join directed by the owner with the accepted confirmation.
 **Planner admission:** compact direct work; this file carries impact and reconciliation.
@@ -57,7 +57,7 @@ H01 resolved: the document-keyed lookup keeps the resolved version, and Story Pl
 
 ## Join
 
-Squash join to `main` at `JOINSHA` from candidate tree `25af2cad5` rebased on `57ca5759e`. Merged tree: target `check:structure` PASS; Collections and Story Play typecheck and unit PASS; `collections.integration`, Story Play `search-overlay` and `grep-native` native PASS.
+Squash join to `main` at `c70fd3c7d` from candidate tree `25af2cad5` rebased on `57ca5759e`. Merged tree: target `check:structure` PASS; Collections and Story Play typecheck and unit PASS; `collections.integration`, Story Play `search-overlay` and `grep-native` native PASS.
 
 Join receipt (merged tree, disposable `postgres:18.7-trixie`): Collections unit 184/184, `collections.integration` 23/23; Story Play unit 418/418, `search-overlay` + `grep-native` + `inspection-publication-changes` 35/35; Collections and Story Play typechecks PASS. The Stories, API and web typechecks were last run on `e29dd73d8`; the only later source change is the `readVersionMetadata` return shape, whose sole consumer is Story Play.
 
