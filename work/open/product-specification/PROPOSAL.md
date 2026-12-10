@@ -106,4 +106,5 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 8 | `story/continuity-and-history.md` | Accepted by the owner |
 | 9 | `story/mechanics.md` | Accepted by the owner |
 | 10 | `story/configuration.md` | Accepted by the owner; what a story is stays fixed, a few adjustments such as switching the Storyteller are allowed |
-| 11 | `storyteller/role-and-authority.md` | Drafted; awaiting owner review |
+| 11 | `storyteller/role-and-authority.md` | Accepted by the owner |
+| 12 | `storyteller/creative-behavior.md` | Drafted; awaiting owner review |
