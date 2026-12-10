@@ -3,7 +3,7 @@
 **State:** Corrected after the independent review of `1b1637817` (REVISE, A5 only; A1–A4 accepted); awaiting focused confirmation. Not joined.
 **Kind:** implementation, compact direct route, plus a bounded evidence specimen (Part B).
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Storyteller | Architecture-first simplification"). The owner reopened Storyteller's architectural necessity assessment: the earlier renewal improved correctness and completeness but did not challenge retained machinery enough. The completed Changes and their guarantees stay; machinery that the requirements do not need goes.
-**Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d45111547` and `5719cd85b` (no Storyteller, database or migration files changed by any merge). Branch `change/sto-simp-02-architecture`, worktree `../offscreen-rpg-sto-simp-02`.
+**Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d45111547`, `5719cd85b` and `dfad7142a` (no Storyteller, database or migration files changed by any merge). Branch `change/sto-simp-02-architecture`, worktree `../offscreen-rpg-sto-simp-02`.
 
 ## Outcome (Part A)
 
@@ -48,6 +48,8 @@ Evidence is in [SKILL-STORAGE-EVIDENCE.md](SKILL-STORAGE-EVIDENCE.md); the speci
 The conclusion is also in the package README's storage explanation.
 
 ## Proof (candidate-bound)
+
+Rows below were measured on `1b1637817`. After the A5 revert and the merge with `dfad7142a`: build and typecheck of Storyteller and every dependent PASS (35 tasks); Storyteller unit 34/34; publisher 23/23; `check:history` and `check:schema` PASS at `0018_snapshot.json`; db-migrations 11/13 with the same two inherited failures; ESLint and `check:structure` PASS; no file under `packages/foundation/db` or `tools/db-migrations` differs from `main`. Native integration was **NOT RUN** on the corrected candidate: no disposable PostgreSQL was available (Docker Desktop stopped). The only source change since `1b1637817` is the revert of the index declaration.
 
 | Check                                                                                | Result                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
