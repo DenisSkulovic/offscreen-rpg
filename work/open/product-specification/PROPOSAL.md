@@ -104,4 +104,5 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 6 | `story/knowledge-and-perspective.md` | Accepted by the owner; stance belongs to each option |
 | 7 | `story/worlds-and-entities.md` | Accepted by the owner |
 | 8 | `story/continuity-and-history.md` | Accepted by the owner |
-| 9 | `story/mechanics.md` | Draft for owner review |
+| 9 | `story/mechanics.md` | Accepted by the owner |
+| 10 | `story/configuration.md` | Draft for owner review |

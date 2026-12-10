@@ -24,7 +24,8 @@
 | --- | --- | --- |
 | **Prepared experience** | A ready-made story start: its world material, starting situation, Storyteller style and the customization it exposes | A blank template or a setup wizard |
 | **Story Prompt** | A participant's own description of the story they want, in their words, kept verbatim as their intent | A fact of the story; the Storyteller interprets it |
-| **Configuration** | The choices that shape one story: prepared experience or Story Prompt, rules family or narrative-only, narrative form, Storyteller style, and which of these are locked | A participant's account settings |
+| **Configuration** | What shapes one story: its direction, whether a rules family is enabled, and which Storyteller profile writes it | A participant's account settings |
+| **Direction** | A story's participants' wishes about the experience, in their own words: the Story Prompt or prepared guidance, customization and later guidance. The Storyteller writes from it | A fact of the story, or a fixed setting |
 | **Rules family** | An optional set of mechanics a story can enable, such as D&D | Narrative conventions or genre |
 | **Mechanics** | The checks, chance, abilities and possessions a rules family governs | Narration that describes them |
 
