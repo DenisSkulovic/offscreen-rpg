@@ -35,7 +35,7 @@ The owner's direction for this consolidation also settles the following. Protect
 
 ## E2 planner clarifications (2026-12-10)
 
-**Attribution correction.** An earlier version of this section, at `e2b6a2fdb4223b83d8260fafadf456d6be8fcaba`, recorded the six items below as owner decisions. They are **planner clarifications from the coordinating ChatGPT session**, not direct owner ratification. They guide the E2 candidate; owner ratification is pending.
+**Attribution correction.** An earlier version of this section, at `e2b6a2fdb4223b83d8260fafadf456d6be8fcaba`, recorded the six items below as owner decisions. They are **planner clarifications from the coordinating ChatGPT session**, not direct owner ratification. They guide the E2 candidate. Items 2 and 4 restate existing selected behavior and are retained as such in the requirements (2026-12-10 reconciliation); they are not separately spoken owner decisions.
 
 1. **Ordinary allowance change** stays immediate. A first-time `sponsored-lifetime` rule needs initialization. Lane-bound Admin authorization, receipt identity, revision and historical replay are preserved.
 2. **Administrative lifetime read.** `readLifetimeUsage`'s exact raw-fact fallback is kept when no rule exists. It is read-only, never an admission authority, and never used for a missing or faulted projection of an existing rule.
@@ -53,17 +53,19 @@ The single-transaction reconstruction those clarifications accompanied was measu
 **Engineering proposals (ChatGPT, for independent defense; not owner-ratified).**
 
 - Protected snapshot maintenance: off-lock REPEATABLE READ reconstruction into inactive rows of the same two relations, fenced by durable lane and account fact epochs, with a short separately locked activation.
-- Allowance initialization through that mechanism, or atomically for an empty history.
-- The incident reconciliation: operation-scoped unknown, payer or systemic escalation, no unknown thresholds, no separate local-clear command.
-- The growth direction: keep all raw financial facts with no automatic expiry; qualify the ratified envelope plus the 100k-operation account stress case; monitor growth without ever denying settlement.
+- The incident hold classes (`operation`, `payer`, `systemic`) and the reuse of `acknowledge_incident` without a separate local-clear command.
 
-Their realization is [E2-CANDIDATE](E2-CANDIDATE.md).
+Their realization is [E2-CANDIDATE](E2-CANDIDATE.md). The policy questions this section left open were settled by the owner below.
 
-**Open for the owner.**
+## E2 target policy decisions (2026-12-10)
 
-- Ratify or change the incident restriction policy (M02).
-- Ratify or change the growth direction (M01).
-- Decide the external Admin and Usage outcome for preparing a first-time allowance on an account with history. Today `toAllowanceResult` has no truthful outcome for it.
-- Decide liveness under steady settlement traffic if qualification shows that rebuilds keep going stale.
+**Owner decisions (explicitly ratified 2026-12-10, relayed by the coordinating ChatGPT commission).** These are required outcomes. The mechanisms that realize them in [E2-CANDIDATE](E2-CANDIDATE.md) (hold classes, epochs, staged relations, functions, receipt constraints, grants) remain unratified engineering proposals for independent defense.
+
+1. **Incident isolation (M02).** Operation-local by default. Escalate to the payer or the supplier lane only when evidence requires it. No unknown-count or unknown-money thresholds.
+2. **Growth and retention (M01).** Retain authoritative financial facts with no automatic expiry. Qualify at 1M historical operations including a 100k-operation account. Monitor growth, and never deny settlement merely because qualified capacity was exceeded.
+3. **Maintenance availability (M04, liveness).** Variable-duration suspension of fresh funded work during protected maintenance is accepted. Liability recovery is preserved, and activation is exact after relevant monetary mutations subside. This extends the direct decision above and settles the liveness question as an accepted trade-off.
+4. **First-time historical allowance.** An explicit preparation-required refusal and protected zero-limit initialization. No asynchronous Admin workflow and no wider allowance-login permissions.
+
+Canonical owners: [Usage](../../../../packages/commerce/usage/REQUIREMENTS.md), [Admin](../../../../packages/domain/admin/REQUIREMENTS.md), [Admin Web](../../../../packages/web/admin/REQUIREMENTS.md) and the [spending contract](../../../../docs/technical/platform/spending-and-entitlements.md). The binding E1 restrictions remain until a successor is implemented, independently qualified and explicitly authorized for activation.
 
 Every gate above (C01, H01, H02, DBF-H03/G2, G03, G04) and the 2026-12-09 target requirements are unchanged. No construction, migration, grant, paid call or activation is authorized.
