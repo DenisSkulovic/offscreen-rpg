@@ -1,6 +1,6 @@
 # ENT-PRD-01 | Entitlements: what an account may use
 
-**Type:** product-level requirements proposal for the owner. **Standing:** draft, awaiting the owner's decisions below. Written 2026-12-10 against `main` f9f7541ab. Nothing here is a requirement until the owner approves it; approved items are written into the product pages named below, then into the Entitlements requirement set ([component requirements epic](../component-requirements/EPIC.md)).
+**Type:** product-level requirements proposal. **Standing:** decided 2026-12-10 by the tech lead under the owner's delegation ("refer to industry standards and make your own judgement"), against `main` f9f7541ab. Next: write the decisions into the product pages and the Entitlements requirement set ([component requirements epic](../component-requirements/EPIC.md)), then build.
 
 ## Problem
 
@@ -12,92 +12,79 @@ Storyhand needs one place that answers *"is this account entitled to use this, r
   - Whether an account may write with real models is expressed as *whether it has a `live` lifetime limit*: without one, opening refuses with `limit_missing` (USG-10). Permission is encoded as money configuration, which the system rules forbid: an allowance never establishes capability permission ([identity and access](../../../docs/system/identity-and-access.md#authorization), [financial integrity](../../../docs/system/financial-integrity.md)).
 - There is no operator restriction (the [admin stakeholders](../../../docs/product/admin/stakeholders.md) need to "tell apart an account restriction" from an exhausted allowance), and no non-money usage limit.
 
+## Industry practice
+
+| Practice                                                                                                                                                                                                                                                         | What it establishes here                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [Stripe Entitlements](https://docs.stripe.com/billing/entitlements): a catalog of **features**; a customer's **active entitlements** are the features they currently hold; the application checks them for authorization and stores them locally for fast resolution | A feature catalog and a per-account set of held features, checked by the application, owned in our own store |
+| [Stigg](https://www.stigg.io/blog-posts/the-engineers-guide-to-entitlements-what-they-are-and-why-your-current-setup-isnt-enough), [Schematic](https://schematichq.com/pricing-resources/entitlements-api), [Ordway](https://ordwaylabs.com/blog/saas-entitlements/): entitlements are a service separate from billing and from metering; features are **boolean** (access) or **metered** (a limit compared against consumption that metering records); feature flags are a different tool for rollout | Entitlements separate from Usage; metered limits read Usage's facts instead of keeping a second counter; rollout flags are not entitlements |
+| [OpenAI rate limits and usage tiers](https://developers.openai.com/api/docs/guides/rate-limits): per-organization request and token limits per window, separate from and in addition to spend limits                                                             | A per-account limit on Storyteller steps per window is an entitlement, independent of the allowance           |
+| Identity providers (Auth0 *blocked* users, Okta *suspended* users): a ban that stops sign-in is an identity state, not a feature                                                                                                                                 | Stopping sign-in belongs to AuthN, not Entitlements                                                          |
+| GDPR Articles 15 and 20: a person's right to access and port their data is not conditional on their account standing                                                                                                                                             | Reading, exporting and deleting one's own data are never entitlements and cannot be restricted               |
+
 ## The boundary
 
-| Question                                                                        | Owner            | Basis                                                                                                                        |
-| ------------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Is this account entitled to this capability now, and is it restricted?         | **Entitlements** | Conventional SaaS entitlements boundary: separate from billing and from metering                                             |
-| May this user act on this story, collection or profile?                         | The owning domain | [Resource authorization](../../../docs/system/identity-and-access.md#authorization) stays with the resource owner           |
-| Can this account afford it, and what did it cost?                               | Usage            | [Usage requirements](../../../packages/commerce/usage/REQUIREMENTS.md)                                                       |
-| Who is this?                                                                    | AuthN            | [AuthN](../../../packages/platform/authn/README.md)                                                                          |
-| What may this operator see or change?                                           | Admin            | [Operator authority](../../../docs/product/admin/authority.md)                                                               |
+| Question                                                                | Owner            | Basis                                                                                                              |
+| ----------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Does this account currently hold this feature, and within what limit? | **Entitlements** | The practice above                                                                                                 |
+| May this user act on this story, collection or profile?                 | The owning domain | [Resource authorization](../../../docs/system/identity-and-access.md#authorization) stays with the resource owner |
+| Can this account afford it, and what did it cost?                       | Usage            | [Usage requirements](../../../packages/commerce/usage/REQUIREMENTS.md)                                             |
+| Who is this, and may they sign in at all?                               | AuthN            | [AuthN](../../../packages/platform/authn/README.md)                                                                |
+| What may this operator see or change?                                   | Admin            | [Operator authority](../../../docs/product/admin/authority.md)                                                     |
 
-A paid step is admitted only when all three independent answers say yes: the domain authorizes the resource, Entitlements permits the capability, and Usage has headroom. None substitutes for another.
+A paid step is admitted only when the domain authorizes the resource, Entitlements finds the feature held and within its limit, and Usage has headroom. None substitutes for another.
 
-## Proposed product requirements
+## Decisions
 
-Each item gives a recommendation. **Adopt** means: write it into the product pages and build it. **Defer** means: record it with the trigger that would bring it back.
+### D1. Features held per account, granted and revoked by operators — adopted
 
-### P1. Account standing — recommend **adopt**
+- Entitlements keeps a catalog of named features. A feature is **boolean** (held or not) or **metered** (held up to a limit per window).
+- An account holds a feature when an operator granted it to that account, or when the feature is held by every account by default. An operator can revoke a feature from one account, which overrides the default.
+- Every grant, revocation and limit change is recorded with the operator, the time and the reason, and never rewrites past spending or attribution.
+- A feature is added to the catalog only with a real consumer that checks it. There are no plans or tiers; if payments arrive, a plan becomes one more source of the same grants ([charges and spending](../../../docs/product/policies/charges-and-spending.md#not-required)).
 
-- Every account has a standing: **active**, **restricted** (no new paid Storyteller work) or **suspended** (no new story activity at all).
-- An operator changes an account's standing as a recorded change with its reason. Lifting a restriction is a recorded change too.
-- A participant whose account is restricted or suspended is told so, distinctly from an exhausted allowance or a failure.
-- An operator sees the standing, who set it, when and why, distinctly from allowance and spending.
-- Replaces Usage's `enabled` flag as the permission fact; Usage keeps only whether the account can pay.
+*Changed from the draft:* the draft's three-state account standing (active, restricted, suspended) is dropped. Restricting an account is revoking its features, which is the conventional model and needs no second concept. A ban that stops sign-in belongs to AuthN and is not selected now.
 
-Pages: [accounts and spending](../../../docs/product/admin/accounts-and-spending.md) (operator action), [reading and choosing states](../../../docs/product/experience/reading-and-choosing.md#states) (what the participant sees), a new policy page *Access and entitlements* in `docs/product/policies/`.
+### D2. Live writing is the first boolean feature, granted by an operator — adopted
 
-### P2. Live writing access — recommend **adopt**
+- Writing with real models requires the account to hold *live writing*. It is not held by default: an operator grants it. This is the usual arrangement for a product in closed access whose model costs the platform pays, and it keeps today's fail-closed behavior (Usage accounts are created disabled).
+- Scripted test play spends no real money and is not gated by an entitlement; Usage's scripted limits bound it.
+- The spending limit stays Usage's. Holding live writing never sets a limit, and a limit never grants live writing.
+- `usage_account.enabled` and `payer_disabled` leave Usage: Usage answers only whether the account can pay.
+- Revisit the default when participants can pay or a free allowance becomes a product policy.
 
-- Writing with real models (live) is an entitlement an operator grants to an account. Scripted test play does not need it.
-- A new account starts without live access (fail closed, as Usage accounts are created disabled today). Owner question Q1 below decides whether that stays the default.
-- The amount an account may spend stays a Usage limit. A live limit no longer implies permission, and permission no longer needs a limit to be set first.
+### D3. Storyteller steps per day is the first metered feature — adopted
 
-Pages: the new policy page; [accounts and spending](../../../docs/product/admin/accounts-and-spending.md).
+- Each account may start at most a limited number of Storyteller steps per rolling 24 hours, whatever its allowance. Reaching it refuses the next step and tells the participant when they can continue; nothing is charged and the participant's choice is not lost.
+- A platform default applies to every account; an operator may set a different limit for one account.
+- The count is read from the operations Usage already records for the account; there is no second counter ledger.
+- The default value is **policy**: the build proposes it from the step counts of real sessions, and it is recorded beside the requirement.
+- A per-account bound on steps in flight at once is not adopted now: Usage already allows at most one live operation at a time across the platform ([USG-50](../../../packages/commerce/usage/REQUIREMENTS.md)). Revisit when USG-50 is lifted.
 
-### P3. Non-money usage limits — recommend **adopt, with policy values chosen at build**
+### D4. Deferred — no feature without a consumer
 
-- Per account, a bound on Storyteller steps over a rolling window, and on steps in flight at once, independent of the allowance. It protects the platform and the provider account from runaway or abusive use even when money remains.
-- Reaching such a limit refuses the next step and says when it can continue; it never charges and never loses the participant's choice.
-- Platform-wide default values, overridable per account by an operator. The numbers are policy (owner question Q3).
-- Counts come from facts Usage and Story Play already record; no second counter ledger.
+- **Releasing a product feature to some accounts only** (early access, operator-only tools): D1 already covers it as a boolean feature. Added when the first such feature exists.
+- **A different Storyteller model per account:** one route serves all writing today ([route policy](../../../packages/domain/story-play/src/writing/route-policy.ts)). Added when a second route is offered.
 
-Every hosted LLM product carries request and concurrency limits separate from billing; today the only concurrency bound is Usage's global one-live-operation restriction ([USG-50](../../../packages/commerce/usage/REQUIREMENTS.md)), which is a temporary safety measure, not a product limit.
+## Invariants (for the product policy page)
 
-### P4. Feature availability per account — recommend **defer**
-
-Turning a product feature on for some accounts (early access, operator-only tools). Trigger: the first feature the owner wants to release to some accounts only. The P1–P3 model (a capability per account, set by an operator) extends to it without redesign.
-
-### P5. Model or quality level per account — recommend **defer**
-
-Letting some accounts use a different Storyteller model. Today one route is configured for all writing ([Story Play route policy](../../../packages/domain/story-play/src/writing/route-policy.ts)). Trigger: a second route offered to participants.
-
-### P6. Plans, tiers, subscriptions, purchased access — **out of scope**
-
-Already excluded by [charges and spending](../../../docs/product/policies/charges-and-spending.md#not-required). Entitlements are set by operators, not bought. If payments come later, a plan becomes one more source of the same entitlements.
-
-## Invariants (proposed for the policy page)
-
-- **Entitlement is not funding, and funding is not entitlement.** Being entitled never pays for anything; an allowance or limit never entitles. (Already a system rule; the policy page states it for participants and operators.)
-- **Entitlement never grants access to a story or document.** The resource's owner decides that.
+- **Holding a feature is not funding, and funding is not a feature.** Being entitled never pays for anything; an allowance or limit never entitles.
+- **A feature never grants access to a story or document.** The resource's owner decides that.
 - **Fail closed.** If an account's entitlements cannot be read, the step is refused, never admitted.
-- **A restriction never takes away a participant's own data.** Reading published stories, exporting and deleting one's data stay available under any standing ([privacy and data](../../../docs/product/policies/privacy-and-data.md)).
-- **Losing an entitlement stops new work, not accounting.** A step already sent to the provider when the restriction lands is settled and recorded as usual; no new step, retry or publication follows ([financial integrity](../../../docs/system/financial-integrity.md#required-behavior)).
-- **Every change is recorded** with the operator, the time and the reason, and never rewrites past spending or attribution.
+- **Own data is never an entitlement.** Reading one's published stories, exporting and deleting one's data stay available whatever features an account holds ([privacy and data](../../../docs/product/policies/privacy-and-data.md)).
+- **Losing a feature stops new work, not accounting.** A step already sent to the provider when the feature is revoked is settled and recorded as usual; no new step, retry or publication follows ([financial integrity](../../../docs/system/financial-integrity.md#required-behavior)).
+- **The participant is told which reason applies:** no live writing, daily step limit reached, or allowance used up, each distinct from a failure.
 
-## What this would change (estimate, not a plan)
+## What this changes
 
-| Area                                     | Change                                                                                                   |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `docs/product/policies/`                 | New *Access and entitlements* page; edits to accounts-and-spending and reading-and-choosing states       |
-| `packages/commerce/entitlements`         | Rewritten: owns account standing, live access and non-money limits (tables via migrations), one check called inside the consumer's transaction, operator writes. The current pure evaluator and its tests are replaced, since no consumer can supply its grants |
-| `packages/commerce/usage`                | `enabled` and `payer_disabled` leave Usage (a requirements change to USG-1, USG-2, USG-13, USG-20); limits stay |
-| `packages/domain/story-play`             | Step admission calls the Entitlements check beside Usage's headroom check                                |
-| `packages/domain/admin`, `packages/web/admin` | Operator view and change of standing, live access and limit overrides                              |
-| `docs/system`                            | Identity and access names Entitlements as the owner of capability permission                             |
+| Area                                          | Change                                                                                                                                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/product/policies/`                      | New *Access and entitlements* policy page; edits to [accounts and spending](../../../docs/product/admin/accounts-and-spending.md) and the [reading and choosing states](../../../docs/product/experience/reading-and-choosing.md#states) |
+| `docs/system/identity-and-access.md`          | Names Entitlements as the owner of feature permission                                                                                                                                        |
+| `packages/commerce/entitlements`              | Rewritten: owns the catalog, grants, revocations, limits and their change record (tables via migrations); one check called inside the consumer's transaction; operator writes. The pure evaluator and its tests are replaced: no consumer can supply its grants, and its model (grants carried in each request) is not this one |
+| `packages/commerce/usage`                     | Requirements change: `enabled` and `payer_disabled` removed from USG-1, USG-2, USG-13 and USG-20; a read of an account's operation count per window for D3                                   |
+| `packages/domain/story-play`                  | Step admission checks live writing and the daily step limit beside Usage's headroom                                                                                                         |
+| `packages/domain/admin`, `packages/web/admin` | Operators see and change an account's features and limits, with reasons                                                                                                                     |
+| Provisioning and fixtures                     | Wherever accounts are enabled today, live writing is granted instead                                                                                                                         |
 
-Order: product pages → Entitlements requirement set and failing specification tests → Usage requirements change → build → consumers. Collides with the open Usage, Story Play and Admin requirement issues in the [epic](../component-requirements/EPIC.md); Entitlements goes first among them, because the others need to link to it.
-
-## Owner decisions
-
-- **D1.** Adopt P1 (account standing: active, restricted, suspended)?
-- **D2.** Adopt P2 (live writing as an operator-granted entitlement)?
-- **D3.** Adopt P3 (per-account step-rate and in-flight limits)?
-- **D4.** Defer P4 and P5 with the triggers above?
-
-Questions only the owner can answer:
-
-- **Q1.** Does a new account get live writing automatically, or only when an operator grants it? Recommendation: only when granted, while payments are not a product feature.
-- **Q2.** Does *suspended* also block reading the account's own stories? Recommendation: no; it blocks new activity only (invariant above).
-- **Q3.** Starting values for P3, or should the build propose them from measured use? Recommendation: build proposes, owner approves.
+Order: product pages → Entitlements requirement set and failing specification tests → Usage requirements change → build Entitlements → Story Play and Admin consume it → remove `enabled` from Usage. Entitlements goes first among the open Usage, Story Play and Admin requirement issues, because they link to it.
