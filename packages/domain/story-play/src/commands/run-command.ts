@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Actor } from '@offscreen/document-collections';
 import {
   financeTransaction,
-  lockActorAndPayer,
+  lockPayer,
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import type { Db, Tx } from '@offscreen/db';
@@ -177,7 +177,7 @@ async function acceptStoryCommand(
     async (tx, fin): Promise<CommandResult> => {
       await requireReadCommitted(tx);
       // A refused payer is acted on only after the replay.
-      const payer = await lockActorAndPayer(tx, fin, userId);
+      const payer = await lockPayer(tx, fin, userId);
       await lockCommandKey(tx, userId, operationId);
       if (!(await lockStoryAndCheckReadAccess(tx, storyId, userId))) {
         return refuse('not_available');
@@ -212,7 +212,7 @@ async function admitNewCommand(
   held: {
     readonly tx: Tx;
     readonly fin: FinanceLock;
-    readonly payer: Awaited<ReturnType<typeof lockActorAndPayer>>;
+    readonly payer: Awaited<ReturnType<typeof lockPayer>>;
     readonly intent: PreparedIntent;
   },
   deps: CommandDeps,

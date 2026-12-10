@@ -26,12 +26,6 @@ pnpm --filter @offscreen/models exec node --test test/integration/openrouter-gen
 echo "=== Story Play live-finality qualification ==="
 pnpm --filter @offscreen/story-play exec sh -c \
   'rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 \
-    build/test/integration/live-finality-qualification.integration.js \
-    build/test/integration/live-finality-reconcile.integration.js'
-
-echo "=== Usage reconcile-held-generation qualification ==="
-pnpm --filter @offscreen/usage exec sh -c \
-  'rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 \
-    build/test/integration/reconcile-held-generation.integration.js'
+    build/test/integration/live-finality-qualification.integration.js'
 
 echo "LIVE-FINALITY-01 qualification PASS"

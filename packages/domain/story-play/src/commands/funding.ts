@@ -2,18 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
-  checkCombinedAffordability,
-  discoverMonetaryPolicy,
-  findUsageLane,
+  checkHeadroom,
   openOperation,
   type FinanceLock,
-  type RuleProposal,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
 import type { WriterPurpose } from '../writing/policy.js';
 import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
-import { buildAdmission, storyPlayTrustedContext } from '../writing/usage.js';
+import { taskKeyOf } from '../writing/usage.js';
 import {
   insertFundedAttempt,
   persistAdmission,
@@ -36,8 +33,8 @@ async function attemptDeadline(tx: Tx): Promise<string> {
 }
 
 /**
- * Step 6: affordability of `affordable` (one or two phases), then the whole-task envelope of
- * this attempt. No physical reservation. Refusals throw `AdmissionRefused`.
+ * Step 6: the caps of `affordable` (one or two phases) must fit together, then this
+ * attempt's operation holds its own cap. Refusals throw `AdmissionRefused`.
  */
 export async function openAttemptOperation(
   tx: Tx,
@@ -48,64 +45,35 @@ export async function openAttemptOperation(
     readonly affordable: readonly WriterPurpose[];
     readonly attemptId: string;
     readonly actorId: string;
-    /** From `lockActorAndPayer`. */
+    /** From `lockPayer`. */
     readonly accountId: string;
     readonly storyId: string;
   },
 ): Promise<string> {
-  const { accountId, storyId } = input;
-  const lane = await findUsageLane(tx, policy[input.purpose]);
-  if (lane.status === 'denied') {
-    return refuse(lane.reason);
-  }
-  const { laneId } = lane;
-  const money = await discoverMonetaryPolicy(tx, fin, {
+  const { accountId, storyId, purpose } = input;
+  const mode = policy[purpose].transport;
+  const headroom = await checkHeadroom(tx, fin, {
     accountId,
-    laneId,
+    mode,
+    amountMicrousd: input.affordable.reduce(
+      (sum, phase) => sum + BigInt(policy[phase].capMicrousd),
+      0n,
+    ),
+  });
+  if (headroom.status === 'denied') {
+    return refuse(fundingRefusalCode(headroom.reason));
+  }
+  const opened = await openOperation(tx, fin, {
+    taskKey: taskKeyOf(input.attemptId),
+    mode,
+    accountId,
+    capMicrousd: BigInt(policy[purpose].capMicrousd),
+    maxAttempts: policy[purpose].maxPhysicalDispatches,
+    deadline: await attemptDeadline(tx),
+    actorId: input.actorId,
+    purpose,
     storyId,
   });
-  if (money.status === 'denied') {
-    return refuse(fundingRefusalCode(money.reason));
-  }
-  const { scopeRevisions } = money;
-  const proposals: RuleProposal[] = input.affordable.map((purpose) => {
-    const { routeId, providerId, modelId, capMicrousd } = policy[purpose];
-    return {
-      capability: 'play',
-      routeId,
-      providerId,
-      modelId,
-      purpose,
-      capMicrousd: BigInt(capMicrousd),
-    };
-  });
-  const transport = policy[input.purpose].transport;
-  const affordability = await checkCombinedAffordability(
-    tx,
-    fin,
-    { accountId, laneId, storyId, scopeRevisions },
-    proposals,
-    transport,
-  );
-  if (affordability.status === 'denied') {
-    return refuse(fundingRefusalCode(affordability.reason));
-  }
-  const opened = await openOperation(
-    tx,
-    fin,
-    storyPlayTrustedContext(policy, fin),
-    buildAdmission({
-      purpose: input.purpose,
-      attemptId: input.attemptId,
-      accountId,
-      laneId,
-      actorId: input.actorId,
-      storyId,
-      scopeRevisions,
-      expiresAt: await attemptDeadline(tx),
-      policy,
-    }),
-  );
   if (opened.status === 'denied') {
     return refuse(fundingRefusalCode(opened.reason));
   }

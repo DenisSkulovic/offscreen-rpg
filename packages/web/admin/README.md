@@ -11,15 +11,15 @@ Screens of Offscreen Control, the local development administration area at `/con
 | `src/server/index.ts` | `loadAdminEntry`: the server-side admission check every Control page makes |
 | `src/queries.ts` | Read options (on request only), the allowance request, and which failures are definitely "not saved" |
 | `src/money.ts` | Exact USD ↔ microdollar text |
-| `src/components/usage-view.tsx` | Account, rules, expenditure and lane state |
-| `src/components/allowance-form.tsx` | One account's change in flight and its outcome, the per-lane draft, frozen-command retry and leave warning |
+| `src/components/usage-view.tsx` | The account, and per mode its account and platform limits and settled cost by source |
+| `src/components/allowance-form.tsx` | One account's change in flight and its outcome, the mode choice, the draft reset on a new limit version, frozen-command retry and leave warning |
 | `src/screens/` | Account list and account detail screens |
 
 Routes: `apps/web/app/(control)/control/`.
 
 ## Known gaps
 
-- The lane states, the per-account and per-lane draft reset and the frozen retry across a lane or account change are proven by component tests. The local Admin journey drives the browser on the scripted lane only; the independent live lane is exercised through the API.
+- The account and mode states, the per-account and per-version draft reset and the frozen retry across a refresh or account change are proven by component tests only; no browser journey drives the mode choice.
 
 ```bash
 pnpm --filter @offscreen/admin-web test

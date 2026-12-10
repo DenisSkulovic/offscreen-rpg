@@ -1,0 +1,186 @@
+// Helpers for the specification tests: each runs one Usage call in its own transaction.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import type { Client } from 'pg';
+import type { Db, Tx } from '@offscreen/db';
+import {
+  createAccount,
+  setAccountEnabled,
+  setLimit,
+} from '../../src/account-administration.js';
+import {
+  authorizeAttempt,
+  bindExecution,
+  financeTransaction,
+  openOperation,
+  reserveAttempt,
+  type FinanceLock,
+  type Mode,
+} from '../../src/composition/index.js';
+
+export const show = (value: unknown): string =>
+  JSON.stringify(value, (_key, v) => (typeof v === 'bigint' ? `${v}n` : v));
+
+/** The body's value; fails the test unless the transaction committed. */
+export async function run<T>(
+  db: Db,
+  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+): Promise<T> {
+  const result = await financeTransaction(db, body);
+  assert.equal(result.status, 'committed', show(result));
+  return (result as { value: T }).value;
+}
+
+export const DAY = 86_400_000;
+export const tomorrow = () => new Date(Date.now() + DAY).toISOString();
+
+export interface Funding {
+  readonly mode?: Mode;
+  readonly account?: bigint;
+  readonly platformLifetime?: bigint;
+  readonly platformDay?: bigint;
+}
+
+/** Sets the platform's `window` limit in `mode` to `amount`, whatever its version. */
+export async function setPlatformLimit(
+  { owner, admin }: { readonly owner: Db; readonly admin: Client },
+  mode: Mode,
+  window: 'lifetime' | 'day',
+  amountMicrousd: bigint,
+): Promise<void> {
+  const { rows } = await admin.query<{ version: number }>(
+    'select version from usage_limit where mode = $1 and account_id is null and "window" = $2',
+    [mode, window],
+  );
+  const result = await run(owner, (tx, fin) =>
+    setLimit(tx, fin, {
+      changeId: randomUUID(),
+      mode,
+      accountId: null,
+      window,
+      amountMicrousd,
+      expectedVersion: rows[0]?.version ?? null,
+      operatorId: 'operator',
+      reason: 'test',
+    }),
+  );
+  assert.equal(result.status, 'set', show(result));
+}
+
+/** A new user with an enabled account and the three required limits in `mode`. */
+export async function fundedAccount(
+  { db, owner }: { readonly db: Db; readonly owner: Db },
+  funding: Funding = {},
+): Promise<{ userId: string; accountId: string }> {
+  const mode = funding.mode ?? 'scripted';
+  const userId = `user-${randomUUID()}`;
+  const account = await run(db, (tx, fin) => createAccount(tx, fin, userId));
+  assert.equal(account.status, 'account');
+  const { accountId } = account as { accountId: string };
+  await run(db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: true }));
+  for (const [window, amount] of [
+    ['lifetime', funding.platformLifetime ?? 1_000_000_000n],
+    ['day', funding.platformDay ?? 1_000_000_000n],
+  ] as const) {
+    const set = await financeTransaction(owner, (tx, fin) =>
+      setLimit(tx, fin, {
+        changeId: randomUUID(),
+        mode,
+        accountId: null,
+        window,
+        amountMicrousd: amount,
+        expectedVersion: null,
+        operatorId: 'operator',
+        reason: 'test',
+      }),
+    );
+    assert.ok(set.status === 'committed', show(set));
+  }
+  await run(owner, (tx, fin) =>
+    setLimit(tx, fin, {
+      changeId: randomUUID(),
+      mode,
+      accountId,
+      window: 'lifetime',
+      amountMicrousd: funding.account ?? 1_000_000n,
+      expectedVersion: null,
+      operatorId: 'operator',
+      reason: 'test',
+    }),
+  );
+  return { userId, accountId };
+}
+
+export interface OpenOptions {
+  readonly mode?: Mode;
+  readonly cap?: bigint;
+  readonly maxAttempts?: number;
+  readonly deadline?: string;
+  readonly execution?: string;
+}
+
+/** An open operation bound to `execution` (default `exec-1`). */
+export async function openBound(
+  db: Db,
+  accountId: string,
+  options: OpenOptions = {},
+): Promise<string> {
+  const opened = await run(db, (tx, fin) =>
+    openOperation(tx, fin, {
+      taskKey: `task/${randomUUID()}`,
+      mode: options.mode ?? 'scripted',
+      accountId,
+      capMicrousd: options.cap ?? 1_000n,
+      maxAttempts: options.maxAttempts ?? 3,
+      deadline: options.deadline ?? tomorrow(),
+      actorId: 'actor',
+      purpose: 'opening',
+      storyId: 'story-1',
+    }),
+  );
+  assert.equal(opened.status, 'opened', show(opened));
+  const { operationId } = opened as { operationId: string };
+  const bound = await run(db, (tx, fin) =>
+    bindExecution(tx, fin, { operationId, execution: options.execution ?? 'exec-1' }),
+  );
+  assert.equal(bound.status, 'bound');
+  return operationId;
+}
+
+/** A reserved attempt of `amount` under `key`. */
+export async function reserved(
+  db: Db,
+  operationId: string,
+  amountMicrousd: bigint,
+  attemptKey = `call-${randomUUID()}`,
+  source = 'llm',
+): Promise<string> {
+  const result = await run(db, (tx, fin) =>
+    reserveAttempt(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      attemptKey,
+      source,
+      provider: 'openrouter',
+      item: 'model-a',
+      amountMicrousd,
+    }),
+  );
+  assert.equal(result.status, 'reserved', show(result));
+  return (result as { attemptId: string }).attemptId;
+}
+
+/** A reserved attempt, authorized. */
+export async function authorized(
+  db: Db,
+  operationId: string,
+  amountMicrousd: bigint,
+  source = 'llm',
+): Promise<string> {
+  const attemptId = await reserved(db, operationId, amountMicrousd, undefined, source);
+  const result = await run(db, (tx, fin) =>
+    authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
+  );
+  assert.equal(result.status, 'authorized', show(result));
+  return attemptId;
+}

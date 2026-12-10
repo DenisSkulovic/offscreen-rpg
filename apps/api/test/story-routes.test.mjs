@@ -183,7 +183,8 @@ test('a command delegates once, starts once and a failed start keeps the 202', a
           503,
           'outcome_unknown',
         ],
-        [{ status: 'refused', code: 'lane_missing' }, 403, 'forbidden'],
+        [{ status: 'refused', code: 'live_busy' }, 403, 'forbidden'],
+        [{ status: 'refused', code: 'busy' }, 503, 'unavailable'],
         [{ status: 'commitUnknown' }, 503, 'outcome_unknown'],
         [
           { status: 'refused', code: 'live_opening_policy_required' },
@@ -200,7 +201,7 @@ test('a command delegates once, starts once and a failed start keeps the 202', a
 
       const consent = await call('PUT', COMMAND, { ...decision, consent: 1 });
       assert.equal(consent.status, 400);
-      assert.equal(seen.length, 7);
+      assert.equal(seen.length, 8);
     },
   );
 });

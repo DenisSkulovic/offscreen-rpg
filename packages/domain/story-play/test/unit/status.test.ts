@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import type { AttemptView } from '@offscreen/usage/composition';
 import {
   readLaunchStatus,
   readOperationStatus,
@@ -11,6 +12,7 @@ import {
   signQuote,
   type QuoteKeyRing,
 } from '../../src/commands/quote-token.js';
+import { attemptRow, operationRow } from '../fixtures/usage-rows.js';
 
 const ACTOR = { userId: 'user-1' };
 const LAUNCH = '11111111-1111-4111-8111-111111111111';
@@ -99,9 +101,9 @@ interface World {
     actorId?: string;
     purpose?: string;
     open?: boolean;
-    attemptState?: string;
+    attemptState?: AttemptView['state'];
+    /** The attempt has an open flag. */
     held?: boolean;
-    pending?: string;
   };
 }
 
@@ -127,33 +129,33 @@ function fakeDb(world: World = {}) {
           : [];
       case 'usage_account':
         return [
-          { id: ACCOUNT, enabled: world.payerEnabled ?? true, revision: 1n },
+          {
+            id: ACCOUNT,
+            userId: ACTOR.userId,
+            enabled: world.payerEnabled ?? true,
+          },
         ];
       case 'usage_operation':
         return [
-          {
+          operationRow({
             id: OPENING,
-            taskNamespace: 'story-play',
-            taskId: ATTEMPT,
-            laneId: STORY,
             accountId: ACCOUNT,
             actorId: world.usage?.actorId ?? ACTOR.userId,
             purpose: world.usage?.purpose ?? 'initialization',
-            closedToNewAt: world.usage?.open ? null : AT,
-          },
+            closedAt: world.usage?.open ? null : AT,
+          }),
         ];
-      case 'usage_lane':
-        return [{ id: STORY, lastResumeRevision: 0n }];
       case 'usage_attempt':
-        return [
-          {
-            id: SEND,
-            physicalDispatchKey: 'a'.repeat(64),
-            ordinal: 1,
-            state: world.usage?.attemptState ?? 'settled',
-            reservedMicrousd: 5n,
-          },
-        ];
+        // Usage's sum of settled costs reads one total row.
+        return fields.includes('total')
+          ? [{ total: '0' }]
+          : [attemptRow(SEND, world.usage?.attemptState ?? 'settled')];
+      case 'usage_flag':
+        return world.usage?.held
+          ? [{ attemptId: SEND, kind: 'amount_conflict' }]
+          : [];
+      case 'usage_settlement':
+        return [];
       case 'story':
         return [{ managedCollectionId: STORY }];
       case 'story_member':
@@ -199,6 +201,7 @@ function fakeDb(world: World = {}) {
             for: () => chain,
             orderBy: () => chain,
             limit: () => chain,
+            innerJoin: () => chain,
           },
         );
         return chain;
@@ -206,26 +209,10 @@ function fakeDb(world: World = {}) {
     }),
     execute: async (statement: SQL) => {
       const { sql } = new PgDialect().sqlToQuery(statement);
-      if (sql.includes('from usage_operation o')) {
-        return {
-          rows: [
-            {
-              cap: '10',
-              open: world.usage?.open ?? false,
-              a: '5',
-              p: world.usage?.pending ?? '0',
-              u: '0',
-            },
-          ],
-        };
-      }
-      // Usage's exact incident facts for each attempt of the operation.
-      if (sql.includes('as held')) {
-        const held = world.usage?.held ?? false;
-        return { rows: [{ id: SEND, held, conflict: held }] };
-      }
       if (sql.includes('lock_timeout')) {
         log.push('lock timeout');
+        // The finance transaction restores the lock timeout it read.
+        return { rows: [{ previous: '0' }] };
       } else if (sql.includes('clock_timestamp')) {
         log.push('clock');
         return { rows: [{ past: past.shift() }] };
@@ -243,6 +230,10 @@ function fakeDb(world: World = {}) {
       return { rows: [] };
     },
   };
+  Object.assign(tx, {
+    selectDistinctOn: (_on: unknown, selection?: Record<string, unknown>) =>
+      tx.select(selection),
+  });
   const db = {
     ...tx,
     transaction: async (run: (handle: unknown) => Promise<unknown>) => run(tx),
@@ -427,8 +418,8 @@ test('retry is offered only to a player whose own operation is cleared', async (
     // A held operation, then one still open, in flight or pending.
     { ...failed, usage: { held: true } },
     { ...failed, usage: { open: true } },
-    { ...failed, usage: { attemptState: 'uncertain' } },
-    { ...failed, usage: { pending: '5' } },
+    { ...failed, usage: { attemptState: 'authorized' } },
+    { ...failed, usage: { attemptState: 'reserved' } },
   ];
   for (const world of refusals) {
     assert.equal((await launchOf(world)).actions.retry, undefined);

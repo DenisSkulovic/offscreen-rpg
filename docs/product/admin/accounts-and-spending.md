@@ -21,7 +21,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 ### Setting the limit
 
 - An operator can set an account's spending limit, as a recorded change with its reason.
-- A limit cannot be set where the account's accounting is not ready for one, for example where spending exists but no allowance has been established yet. The change is refused and says so; nothing is saved. Once the account is ready, the operator sets the limit as a new change.
+- A first limit on an account that has already spent counts that spending from the moment it is set; nothing has to be prepared first.
 - A change shows its outcome as it actually is: saved, refused or unknown.
 
 ## Invariants

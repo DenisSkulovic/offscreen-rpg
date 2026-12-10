@@ -1,6 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import { readAdminAccount } from '@offscreen/authn';
-import type { SetAccountAllowanceResult } from '@offscreen/usage/administration';
+import {
+  financeTransaction,
+  readAccountUsage,
+  setLimit,
+} from '@offscreen/usage/administration';
 import {
   checkTarget,
   ENTER_CONTROL,
@@ -12,7 +15,7 @@ import {
   type AdminRefusalCode,
   type AdminResult,
 } from './authorization.js';
-import { writeAccessAudit } from './db/queries.js';
+import { boundTransaction, writeAccessAudit } from './db/queries.js';
 import { inStep, type ReportFailure } from './failures.js';
 import {
   allowanceReceiptSchema,
@@ -23,7 +26,7 @@ import {
 } from './schemas.js';
 
 /*
- * Setting one account's sponsored lifetime allowance. Before Usage is called, a refusal
+ * Setting one account's lifetime limit in one mode. Before Usage is called, a refusal
  * means nothing was saved. Once Usage may have written, no answer may say that: anything
  * unexpected from then on is `outcome_unknown`.
  */
@@ -33,56 +36,20 @@ export type SetAllowanceCommand = SetAllowance &
 
 const ACTION = 'account.allowance.set';
 
-/* What each Usage refusal means to the operator. Any other reason: outcome unknown. */
+/* What each Usage refusal means to the operator; Usage wrote nothing for any of them. */
 const REFUSAL_FOR_REASON = new Map<string, AdminRefusalCode>([
-  // The account cannot take an allowance as it stands.
+  ['version_mismatch', 'allowance_revision_mismatch'],
   ['account_missing', 'allowance_unavailable'],
-  ['account_ambiguous', 'allowance_unavailable'],
-  ['account_mismatch', 'allowance_unavailable'],
-  ['lane_binding_required', 'allowance_unavailable'],
-  ['lane_missing', 'allowance_unavailable'],
-  ['lane_ambiguous', 'allowance_unavailable'],
-  ['lane_mismatch', 'allowance_unavailable'],
-  ['allowance_rule_incompatible', 'allowance_unavailable'],
-  ['rule_limit_reached', 'allowance_unavailable'],
-  ['revision_exhausted', 'allowance_unavailable'],
-  ['mandatory_rule_missing', 'allowance_unavailable'],
-  ['rule_removed', 'allowance_unavailable'],
-  ['selector_changed', 'allowance_unavailable'],
-  ['window_changed', 'allowance_unavailable'],
-  ['revision_mismatch', 'allowance_revision_mismatch'],
   ['invalid_input', 'invalid_request'],
-  ['not_authorized', 'not_available'],
-  // Both are rolled back by Usage before anything is saved.
-  ['policy_integrity', 'unavailable'],
+  ['busy', 'unavailable'],
   ['transaction_failed', 'unavailable'],
 ]);
 
 /* Refusals a person can act on are not failures; these are. */
-const FAILURE_REASONS = new Set(['policy_integrity', 'transaction_failed']);
+const FAILURE_REASONS = new Set(['busy', 'transaction_failed']);
 
-function toAllowanceResult(
-  result: SetAccountAllowanceResult,
-): AdminResult<AllowanceReceipt> {
-  switch (result.status) {
-    case 'applied':
-    case 'sameCommand': {
-      const receipt = allowanceReceiptSchema.safeParse(result);
-      return receipt.success
-        ? succeeded(receipt.data)
-        : refused('outcome_unknown');
-    }
-    case 'denied':
-      return refused(
-        REFUSAL_FOR_REASON.get(result.reason) ?? 'outcome_unknown',
-      );
-    case 'conflict':
-      return refused('allowance_command_conflict');
-    case 'commitUnknown':
-    default:
-      return refused('outcome_unknown');
-  }
-}
+/** Thrown inside Usage's transaction to roll the change back. */
+class GrantExpired extends Error {}
 
 /**
  * Everything before Usage is called: grants, input, the target's existence, the durable
@@ -106,10 +73,8 @@ async function admitChange(
   if (!(await inStep('account-lookup', readAdminAccount(db, targetUserId)))) {
     return refuseTarget(dependencies, caller, ACTION, allowed.shell);
   }
-  const auditId = randomUUID();
   await writeAccessAudit(db, environment, [
     {
-      id: auditId,
       actorUserId: caller.actorId,
       action: ACTION,
       outcome: 'mutation-authorized',
@@ -124,8 +89,13 @@ async function admitChange(
   if (refusal) {
     return refused(refusal);
   }
-  const input = { ...body.data, targetUserId, commandId, auditId };
-  return { ok: true as const, input, permissions };
+  const input = { ...body.data, targetUserId, commandId };
+  return {
+    ok: true as const,
+    input,
+    permission: allowed.permission,
+    permissions,
+  };
 }
 
 type AdmittedChange = Extract<
@@ -133,20 +103,95 @@ type AdmittedChange = Extract<
   { ok: true }
 >;
 
+/**
+ * The exact account ID must be the target user's Usage account. Accounts are never
+ * deleted or moved to another user, so this read stays true for the change.
+ */
+async function ownsAccount(
+  { usageDb }: AdminDependencies,
+  { input }: AdmittedChange,
+): Promise<boolean> {
+  const usage = await inStep(
+    'account-lookup',
+    readAccountUsage(usageDb, { userId: input.targetUserId, mode: input.mode }),
+  );
+  return usage.status === 'account' && usage.accountId === input.accountId;
+}
+
+/**
+ * Usage's write, with the grants checked by the database clock before the change and
+ * again right before commit; an expired grant rolls the change back.
+ */
+async function writeLimit(
+  { usageDb, access }: AdminDependencies,
+  caller: AdminCaller,
+  { input, permission }: AdmittedChange,
+) {
+  const authorize = async (tx: Parameters<typeof access.currentAtDatabase>[0]) => {
+    if (!(await access.currentAtDatabase(tx, caller.actorId, permission))) {
+      throw new GrantExpired();
+    }
+  };
+  return financeTransaction(usageDb, async (tx, fin) => {
+    await boundTransaction(tx);
+    await authorize(tx);
+    const result = await setLimit(tx, fin, {
+      changeId: input.commandId,
+      mode: input.mode,
+      accountId: input.accountId,
+      window: 'lifetime',
+      amountMicrousd: BigInt(input.limitMicrousd),
+      expectedVersion:
+        input.expectedVersion === null ? null : Number(input.expectedVersion),
+      operatorId: caller.actorId,
+      reason: input.reason,
+    });
+    await authorize(tx);
+    return result;
+  });
+}
+
+type WriteResult = Awaited<ReturnType<typeof writeLimit>>;
+
+/** What one Usage answer, from inside or around its transaction, means to the operator. */
+function answerOf(
+  answer: WriteResult | Extract<WriteResult, { status: 'committed' }>['value'],
+): AdminResult<AllowanceReceipt> {
+  switch (answer.status) {
+    case 'committed':
+      return answerOf(answer.value);
+    case 'set':
+    case 'existing': {
+      const receipt = allowanceReceiptSchema.safeParse({
+        status: answer.status === 'set' ? 'applied' : 'sameCommand',
+        version: String(answer.version),
+      });
+      return receipt.success ? succeeded(receipt.data) : refused('outcome_unknown');
+    }
+    case 'denied':
+      return refused(REFUSAL_FOR_REASON.get(answer.reason) ?? 'outcome_unknown');
+    case 'conflict':
+      return refused('allowance_command_conflict');
+    case 'commitUnknown':
+      return refused('outcome_unknown');
+  }
+}
+
 /** Usage's write and the receipt's release. Usage may have saved the change. */
 async function applyChange(
-  { accountAdministration, access }: AdminDependencies,
+  dependencies: AdminDependencies,
   caller: AdminCaller,
-  { input, permissions }: AdmittedChange,
+  admitted: AdmittedChange,
   reportFailure: ReportFailure,
 ): Promise<AdminResult<AllowanceReceipt>> {
-  let result: SetAccountAllowanceResult;
+  let result: WriteResult;
   try {
-    result = await accountAdministration.setAccountAllowance({
-      ...input,
-      actorId: caller.actorId,
-    });
+    result = await writeLimit(dependencies, caller, admitted);
   } catch (error) {
+    if (error instanceof GrantExpired) {
+      // Rolled back before commit: nothing was saved.
+      return refused('not_available');
+    }
     reportFailure('allowance-write', error);
     result = { status: 'commitUnknown' };
   }
@@ -155,11 +200,14 @@ async function applyChange(
   } else if (result.status === 'denied' && FAILURE_REASONS.has(result.reason)) {
     reportFailure('allowance-write', { code: result.reason });
   }
-  const refusal = await access.whyNoLongerAllowed(caller, permissions);
+  const refusal = await dependencies.access.whyNoLongerAllowed(
+    caller,
+    admitted.permissions,
+  );
   if (refusal === 'unauthenticated' || refusal === 'web_owner_changed') {
     return refused(refusal);
   }
-  return refusal ? refused('outcome_unknown') : toAllowanceResult(result);
+  return refusal ? refused('outcome_unknown') : answerOf(result);
 }
 
 export async function setAllowance(
@@ -171,6 +219,10 @@ export async function setAllowance(
   const admitted = await admitChange(dependencies, caller, command);
   if (!admitted.ok) {
     return admitted;
+  }
+  // Still before Usage is called: a refusal or failure here saved nothing.
+  if (!(await ownsAccount(dependencies, admitted))) {
+    return refused('allowance_unavailable');
   }
   try {
     return await applyChange(dependencies, caller, admitted, reportFailure);

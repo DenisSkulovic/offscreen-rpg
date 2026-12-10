@@ -1,20 +1,11 @@
-import { sql } from 'drizzle-orm';
 import {
-  runtimeObservationAuthentic,
   type LiveExchangeBinding,
   type LiveExchangeReceipt,
   type LiveExchangeReceiptBuilder,
   type LiveReceiptMeasurement,
   type PreparedWire,
 } from '@offscreen/models/execution';
-import type {
-  AttemptBinding,
-  Correlation,
-  Observation,
-  Quote,
-  TrustedClose,
-  TrustedEvidenceSource,
-} from '@offscreen/usage/composition';
+import type { Outcome } from '@offscreen/usage/composition';
 import { sha256Hex } from '../../commands/intent.js';
 import {
   quoteInputTokenCeiling,
@@ -22,10 +13,71 @@ import {
 } from '../route-policy.js';
 
 /*
- * Pure builders of the Usage step inputs; every field comes from a named source. Usage
- * compares the quote, close-binding and correlation digests with its own, so the digest
- * here must equal Usage's canonical digest: sorted keys, no ASCII escaping.
+ * Pure builders of what Story Play records about one paid step: the quote it reserved,
+ * the binding of the step to that quote and wire, and the outcome it reports to Usage.
+ * Every field comes from a named source; digests use sorted keys, no ASCII escaping.
  */
+
+/** The request a quote covers: the exact wire, for the operation it is sent under. */
+export interface ExecutionBinding {
+  /** The Usage operation id. */
+  readonly executionInvocationId: string;
+  readonly method: string;
+  readonly endpoint: string;
+  readonly headerDigest: string;
+  readonly bytesDigest: string;
+}
+
+export type NativeUnitMaximum =
+  | { readonly state: 'known'; readonly unit: string; readonly maximum: string }
+  | { readonly state: 'unavailable'; readonly unit: string };
+
+/** The conservative cost of one step: price times the route's native maxima, rounded up. */
+export interface Quote {
+  readonly version: 1;
+  readonly currency: 'USD';
+  readonly priceDigest: string;
+  readonly routeId: string;
+  readonly routeVersion: string;
+  readonly issuer: string;
+  readonly billingNamespace: string;
+  readonly boundMicrousd: string;
+  readonly expiresAt: string;
+  readonly nativeUnitMaxima: readonly NativeUnitMaximum[];
+  readonly wireDigest: string;
+  readonly executionBinding: ExecutionBinding;
+}
+
+/** The step's reservation: stored in its input manifest and checked before the send. */
+export interface AttemptBinding {
+  readonly taskNamespace: string;
+  readonly taskId: string;
+  readonly operationId: string;
+  readonly logicalAttemptId: string;
+  readonly physicalDispatchKey: string;
+  readonly execution: ExecutionBinding;
+  readonly routeId: string;
+  readonly routeVersion: string;
+  readonly priceDigest: string;
+  readonly issuer: string;
+  readonly billingNamespace: string;
+  readonly quoteDigest: string;
+  readonly deadline: string;
+}
+
+export interface Correlation {
+  readonly operationId: string;
+  readonly physicalDispatchKey: string;
+  readonly logicalAttemptId: string;
+  readonly executionInvocationId: string;
+  readonly routeId: string;
+  readonly issuer: string;
+  readonly billingNamespace: string;
+}
+
+export type EvidenceMeasurement =
+  | { readonly state: 'known'; readonly name: string; readonly value: string }
+  | { readonly state: 'unavailable'; readonly name: string };
 
 const sortKeys = (_key: string, value: unknown): unknown =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -39,7 +91,7 @@ const sortKeys = (_key: string, value: unknown): unknown =>
       )
     : value;
 
-export const usageDigest = (value: unknown): string =>
+export const canonicalDigest = (value: unknown): string =>
   sha256Hex(JSON.stringify(value, sortKeys));
 
 /** The fixed, secret-free headers of the one provider request. */
@@ -88,7 +140,7 @@ export function buildStepQuote(input: StepQuoteInput): Quote {
       executionInvocationId: input.executionInvocationId,
       method: 'POST',
       endpoint: policy.endpoint,
-      headerDigest: usageDigest(FIXED_HEADERS),
+      headerDigest: canonicalDigest(FIXED_HEADERS),
       bytesDigest: wire.sha256,
     },
   };
@@ -139,7 +191,7 @@ export function buildAttemptBinding(
     priceDigest: quote.priceDigest,
     issuer: quote.issuer,
     billingNamespace: quote.billingNamespace,
-    quoteDigest: usageDigest(quote),
+    quoteDigest: canonicalDigest(quote),
     deadline: new Date(deadline).toISOString(),
   };
 }
@@ -155,22 +207,48 @@ export const correlationOf = (binding: AttemptBinding): Correlation => ({
 });
 
 /** Correlation facts and measurements only; never a payload. */
-export type StepEvidence = Pick<
-  Observation['evidence'],
-  'providerEffectId' | 'amountLexeme' | 'measurements'
->;
+export interface StepEvidence {
+  readonly providerEffectId: string | null;
+  readonly amountLexeme: string | null;
+  readonly measurements: readonly EvidenceMeasurement[];
+}
 
 export interface ObservationInput {
   readonly kind: 'final_charge' | 'uncertain';
   readonly binding: AttemptBinding;
   readonly evidence: StepEvidence;
-  /** The operation's actor, as Usage records on its own runtime observations. */
-  readonly actorId: string;
-  readonly source: 'runtime';
-  readonly observedAt: string;
 }
 
-/** Never requests a hold: Usage decides holds from the kind and the evidence. */
+/** The known measurements, by name, as Usage records them. */
+const measurementsOf = (evidence: StepEvidence): Record<string, number> =>
+  Object.fromEntries(
+    evidence.measurements.flatMap((m) =>
+      m.state === 'known' && /^[0-9]{1,15}$/.test(m.value)
+        ? [[m.name, Number(m.value)]]
+        : [],
+    ),
+  );
+
+/**
+ * What Story Play reports to Usage about one sent step. A final charge needs the
+ * provider's effect identity; anything less is unknown and stays held.
+ */
+export function outcomeOf(
+  kind: 'final_charge' | 'uncertain',
+  evidence: StepEvidence,
+): Outcome {
+  const { providerEffectId, amountLexeme } = evidence;
+  if (kind !== 'final_charge' || providerEffectId === null || amountLexeme === null) {
+    return { kind: 'unknown', effectId: providerEffectId };
+  }
+  return {
+    kind: 'charged',
+    costUsd: amountLexeme,
+    effectId: providerEffectId,
+    measurements: measurementsOf(evidence),
+  };
+}
+
 export function liveExchangeBindingOf(
   binding: AttemptBinding,
   wire: Pick<PreparedWire, 'sha256' | 'size'>,
@@ -216,138 +294,15 @@ export function settlementObservationKind(
 export function registerObservationOnReceipt(
   receipt: LiveExchangeReceiptBuilder,
   input: ObservationInput,
-): Observation {
-  const observation = buildObservation(input);
+): void {
   receipt.commitRuntimeObservation({
     kind: input.kind,
     correlation: correlationOf(input.binding),
     providerEffectId: input.evidence.providerEffectId,
     amountLexeme: input.evidence.amountLexeme,
-    measurements: observation.evidence.measurements.filter(
+    measurements: input.evidence.measurements.filter(
       (measurement): measurement is LiveReceiptMeasurement =>
         measurement.state === 'known',
     ),
   });
-  return observation;
-}
-
-export function buildObservation(input: ObservationInput): Observation {
-  const { providerEffectId, amountLexeme, measurements } = input.evidence;
-  const evidence = {
-    version: 1 as const,
-    ...correlationOf(input.binding),
-    providerEffectId,
-    amountLexeme,
-    final: input.kind === 'final_charge',
-    measurements,
-  };
-  return {
-    kind: input.kind,
-    evidence: { ...evidence, evidenceDigest: usageDigest(evidence) },
-    actorId: input.actorId,
-    source: input.source,
-    observedAt: input.observedAt,
-    requiresHold: false,
-    holdLaneRevision: null,
-  };
-}
-
-/**
- * Authenticates a runtime observation only when its correlation equals the binding T1
- * stored for that Usage attempt. The caller holds the attempt lock. The live source is
- * the provider adapter's evidence and is not built.
- */
-async function storedAttemptBinding(
-  tx: Parameters<TrustedEvidenceSource['authenticate']>[0],
-  attemptId: string,
-): Promise<AttemptBinding | undefined> {
-  const { rows } = await tx.execute<{ binding: AttemptBinding | null }>(sql`
-    select input_manifest -> 'binding' as binding from story_play_step
-    where usage_attempt_id = ${attemptId}`);
-  const binding = rows[0]?.binding;
-  return binding ?? undefined;
-}
-
-const bindingMatchesReceipt = (
-  stored: AttemptBinding,
-  receipt: LiveExchangeBinding,
-): boolean =>
-  stored.operationId === receipt.operationId &&
-  stored.physicalDispatchKey === receipt.physicalDispatchKey &&
-  stored.logicalAttemptId === receipt.logicalAttemptId &&
-  stored.execution.executionInvocationId === receipt.executionInvocationId &&
-  stored.routeId === receipt.routeId &&
-  stored.routeVersion === receipt.routeVersion &&
-  stored.priceDigest === receipt.priceDigest &&
-  stored.issuer === receipt.issuer &&
-  stored.billingNamespace === receipt.billingNamespace &&
-  stored.execution.bytesDigest === receipt.wireSha256;
-
-/** Script-only correlation check; never authenticates live final charges. */
-export function scriptedEvidenceSource(): TrustedEvidenceSource {
-  return {
-    async authenticate(tx, request) {
-      if (request.source !== 'runtime') {
-        return { ok: false };
-      }
-      const stored = await storedAttemptBinding(tx, request.attemptId);
-      return stored &&
-        usageDigest(correlationOf(stored)) === usageDigest(request.correlation)
-        ? { ok: true }
-        : { ok: false };
-    },
-  };
-}
-
-/** Exchange-bound receipt for one live send. Caller-observed digests never authenticate themselves. */
-export function liveEvidenceSource(
-  receipt: LiveExchangeReceipt,
-): TrustedEvidenceSource {
-  return {
-    async authenticate(tx, request) {
-      if (request.source !== 'runtime') {
-        return { ok: false };
-      }
-      const stored = await storedAttemptBinding(tx, request.attemptId);
-      if (
-        stored === undefined ||
-        usageDigest(correlationOf(stored)) !==
-          usageDigest(request.correlation) ||
-        !bindingMatchesReceipt(stored, receipt.binding)
-      ) {
-        return { ok: false };
-      }
-      return runtimeObservationAuthentic(
-        receipt,
-        request.correlation,
-        request.evidenceDigest,
-      )
-        ? { ok: true }
-        : { ok: false };
-    },
-  };
-}
-
-export function evidenceSourceForTransport(
-  policy: Pick<WriterPurposePolicy, 'transport'>,
-  receipt?: LiveExchangeReceipt,
-): TrustedEvidenceSource {
-  if (policy.transport === 'scripted') {
-    return scriptedEvidenceSource();
-  }
-  if (receipt === undefined) {
-    throw new Error('live step requires an exchange-bound receipt');
-  }
-  return liveEvidenceSource(receipt);
-}
-
-export function buildTrustedClose(operation: {
-  readonly executionInvocationId: string;
-}): TrustedClose {
-  const { executionInvocationId } = operation;
-  return {
-    executionInvocationId,
-    // Usage stores exactly this object as the operation's execution binding.
-    expectedBindingDigest: usageDigest({ executionInvocationId }),
-  };
 }

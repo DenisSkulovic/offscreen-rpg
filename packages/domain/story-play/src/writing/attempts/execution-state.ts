@@ -3,12 +3,9 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import { AuthorityDenied } from '@offscreen/stories';
-import {
-  readOperationIdentity,
-  type RunRef,
-} from '@offscreen/usage/composition';
+import { readOperation } from '@offscreen/usage/composition';
 import type { WriterPurpose } from '../policy.js';
-import { executorRefOf } from './bind.js';
+import { executorRefOf, type RunRef } from './bind.js';
 
 /** The attempt as stored, for the Run that is calling. */
 export async function loadAttemptForRun(
@@ -55,7 +52,7 @@ export async function requireOwnedAttempt(
   if (found.bound !== found.executorRef || operationId === null) {
     throw new AuthorityDenied();
   }
-  const operation = await readOperationIdentity(db, operationId);
+  const operation = await readOperation(db, { operationId });
   if (!operation) {
     throw new AuthorityDenied();
   }
@@ -64,9 +61,6 @@ export async function requireOwnedAttempt(
     storyId: found.story_id,
     operationId,
     userId: operation.actorId,
-    transport: operation.transport,
-    routeId: operation.routeId,
-    routeVersion: operation.routeVersion,
-    priceDigest: operation.priceDigest,
+    transport: operation.mode,
   };
 }

@@ -36,7 +36,7 @@ test('equivalent spellings normalize to one value and keep the original lexeme',
   }
 });
 
-test('micro-USD rounds up exactly once, including submicro and exponent forms', () => {
+test('USG-41 micro-USD rounds up exactly once, including submicro and exponent forms', () => {
   assert.equal(micro('1'), 1_000_000n);
   assert.equal(micro('0.000001'), 1n);
   assert.equal(micro('0.0000010'), 1n);
@@ -50,7 +50,7 @@ test('micro-USD rounds up exactly once, including submicro and exponent forms', 
   assert.equal(micro('0.0000001') + micro('0.0000001'), 2n);
 });
 
-test('amounts beyond the bigint reservation domain are exact, not clipped', () => {
+test('USG-41 amounts beyond the bigint reservation domain are exact, not clipped', () => {
   const edge = micro('9223372036854.775807');
   assert.equal(edge, MAX_BIGINT);
   assert.equal(fitsBigint(edge), true);

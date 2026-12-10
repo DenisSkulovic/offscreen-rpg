@@ -85,18 +85,16 @@ export function AccountDetailScreen({
                   </p>
                 )}
                 <UsageView usage={usage.data} />
-                {canSetAllowance &&
-                  (usage.data.status === 'account' ||
-                    usage.data.status === 'accountWithoutLane') && (
-                    // One account's change state: another account, or none, starts empty.
-                    <AllowanceForm
-                      key={usage.data.accountId}
-                      ownerTag={ownerTag}
-                      targetUserId={targetUserId}
-                      usage={usage.data}
-                      figuresAreCurrent={!usage.isError && !usage.isFetching}
-                    />
-                  )}
+                {canSetAllowance && usage.data.status === 'account' && (
+                  // One account's change state: another account, or none, starts empty.
+                  <AllowanceForm
+                    key={usage.data.accountId}
+                    ownerTag={ownerTag}
+                    targetUserId={targetUserId}
+                    usage={usage.data}
+                    figuresAreCurrent={!usage.isError && !usage.isFetching}
+                  />
+                )}
               </>
             ) : (
               !usage.isError && (

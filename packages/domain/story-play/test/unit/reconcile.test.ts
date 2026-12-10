@@ -479,7 +479,7 @@ test('only an ended Run is closed out; a seal is published unless blocked', asyn
       publishAttempt: async () => {
         calls.push('publish');
         return options.blocked
-          ? { kind: 'blocked', reason: 'pending' as never }
+          ? { kind: 'blocked', reasons: [] }
           : {
               kind: 'published',
               publicationId: 'p',

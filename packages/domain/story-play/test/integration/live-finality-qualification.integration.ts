@@ -8,13 +8,13 @@ import {
   type OpenRouterGenerationReceipt,
 } from '@offscreen/models/execution';
 import {
-  createLiveActivateHarness,
+  closeAttemptOperation,
+  createHarness,
   LIVE_ROUTE,
-} from './live-activate.harness.js';
+} from './launch-admission.harness.js';
 import {
   COST,
   assertLiveLaneAuthority,
-  closeLaunched,
   createTestInvoker,
   generationId,
   heldGenerateStep,
@@ -32,7 +32,7 @@ import { createStepFacts } from '../../src/writing/steps/step-facts.js';
 import { z } from 'zod';
 
 test('live lane authority uses exchange-bound evidence, not scripted final settlement', async (t) => {
-  const h = await createLiveActivateHarness();
+  const h = await createHarness('live');
   t.after(async () => h.close());
   const id = generationId();
   const lane = await launched(h);
@@ -81,9 +81,9 @@ test('live lane authority uses exchange-bound evidence, not scripted final settl
     },
   );
   const finals = await h.rows<{ n: number }>(
-    `select count(*)::int as n from usage_observation o
-       join usage_attempt a on a.id = o.attempt_id
-      where a.operation_id = $1 and o.kind = 'final_charge'`,
+    `select count(*)::int as n from usage_settlement s
+       join usage_attempt a on a.id = s.attempt_id
+      where a.operation_id = $1 and s.kind = 'charged'`,
     [lane.operationId],
   );
   assert.equal(
@@ -91,11 +91,11 @@ test('live lane authority uses exchange-bound evidence, not scripted final settl
     0,
     'unqualified live evidence must not final-charge',
   );
-  await closeLaunched(h, lane.attemptId);
+  await closeAttemptOperation(h, lane.attemptId);
 });
 
 test('qualified supplier metadata settles exactly once through generateStep', async (t) => {
-  const h = await createLiveActivateHarness();
+  const h = await createHarness('live');
   t.after(async () => h.close());
   const id = generationId();
   const lane = await launched(h);
@@ -108,7 +108,7 @@ test('qualified supplier metadata settles exactly once through generateStep', as
     actual: string | null;
     effect: string;
   }>(
-    `select state, actual_usd::text as actual, provider_effect_id as effect
+    `select state, cost_usd::text as actual, effect_id as effect
        from usage_attempt where operation_id = $1`,
     [lane.operationId],
   );
@@ -123,17 +123,17 @@ test('qualified supplier metadata settles exactly once through generateStep', as
   assert.equal(facts.inputTokens, 3031);
   assert.equal(facts.outputTokens, 15);
   const finals = await h.rows<{ n: number }>(
-    `select count(*)::int as n from usage_observation o
-       join usage_attempt a on a.id = o.attempt_id
-      where a.operation_id = $1 and o.kind = 'final_charge'`,
+    `select count(*)::int as n from usage_settlement s
+       join usage_attempt a on a.id = s.attempt_id
+      where a.operation_id = $1 and s.kind = 'charged'`,
     [lane.operationId],
   );
   assert.equal(finals[0]!.n, 1);
-  await closeLaunched(h, lane.attemptId);
+  await closeAttemptOperation(h, lane.attemptId);
 });
 
 test('unqualified supplier metadata keeps the reservation held', async (t) => {
-  const h = await createLiveActivateHarness();
+  const h = await createHarness('live');
   t.after(async () => h.close());
   const id = generationId();
   const facts = createStepFacts();
@@ -142,18 +142,18 @@ test('unqualified supplier metadata keeps the reservation held', async (t) => {
   assert.notEqual(facts.settlement, 'compatible');
   assert.equal(facts.costUsd, undefined);
   const booked = await h.rows<{ actual: string | null }>(
-    `select actual_usd::text as actual from usage_attempt where operation_id = $1`,
+    `select cost_usd::text as actual from usage_attempt where operation_id = $1`,
     [lane.operationId],
   );
   assert.deepEqual(
     booked.map((row) => row.actual),
     [null],
   );
-  await closeLaunched(h, lane.attemptId);
+  await closeAttemptOperation(h, lane.attemptId);
 });
 
 test('contradictory stream measurements block qualified final settlement', async (t) => {
-  const h = await createLiveActivateHarness();
+  const h = await createHarness('live');
   t.after(async () => h.close());
   const id = generationId();
   const lane = await launched(h);
@@ -211,15 +211,13 @@ test('contradictory stream measurements block qualified final settlement', async
     `select state from usage_attempt where operation_id = $1`,
     [lane.operationId],
   );
-  assert.ok(
-    row!.state === 'dispatch_committed' || row!.state === 'uncertain',
-    row!.state,
-  );
-  await closeLaunched(h, lane.attemptId);
+  // Sent and not settled: the reservation stays held.
+  assert.equal(row!.state, 'authorized');
+  await closeAttemptOperation(h, lane.attemptId);
 });
 
 test('explicit zero cost remains distinct from missing cost', async (t) => {
-  const h = await createLiveActivateHarness();
+  const h = await createHarness('live');
   t.after(async () => h.close());
   const id = generationId();
   const lane = await launched(h);
@@ -271,11 +269,11 @@ test('explicit zero cost remains distinct from missing cost', async (t) => {
     },
   );
   const [row] = await h.rows<{ actual: string | null }>(
-    `select actual_usd::text as actual from usage_attempt where operation_id = $1`,
+    `select cost_usd::text as actual from usage_attempt where operation_id = $1`,
     [lane.operationId],
   );
   assert.equal(row!.actual, '0');
-  await closeLaunched(h, lane.attemptId);
+  await closeAttemptOperation(h, lane.attemptId);
 });
 
 function qualifiedMetadataBody(
@@ -299,7 +297,7 @@ function qualifiedMetadataBody(
 }
 
 test('generateStep settles after bounded lookup survives transient metadata gaps', async (t) => {
-  const h = await createLiveActivateHarness();
+  const h = await createHarness('live');
   t.after(async () => h.close());
   const id = generationId();
   const lane = await launched(h);
@@ -399,16 +397,16 @@ test('generateStep settles after bounded lookup survives transient metadata gaps
   assert.equal(lookupCalls, 3);
   assert.equal((await observation).kind, 'proposals');
   const [row] = await h.rows<{ actual: string | null; state: string }>(
-    `select actual_usd::text as actual, state from usage_attempt where operation_id = $1`,
+    `select cost_usd::text as actual, state from usage_attempt where operation_id = $1`,
     [lane.operationId],
   );
   assert.equal(row!.state, 'settled');
   assert.equal(row!.actual, COST);
-  await closeLaunched(h, lane.attemptId);
+  await closeAttemptOperation(h, lane.attemptId);
 });
 
 test('equivalent decimal stream and metadata amounts allow qualified settlement', async (t) => {
-  const h = await createLiveActivateHarness();
+  const h = await createHarness('live');
   t.after(async () => h.close());
   const id = generationId();
   const lane = await launched(h);
@@ -459,10 +457,10 @@ test('equivalent decimal stream and metadata amounts allow qualified settlement'
     },
   );
   const [row] = await h.rows<{ actual: string | null; state: string }>(
-    `select actual_usd::text as actual, state from usage_attempt where operation_id = $1`,
+    `select cost_usd::text as actual, state from usage_attempt where operation_id = $1`,
     [lane.operationId],
   );
   assert.equal(row!.state, 'settled');
   assert.equal(row!.actual, COST);
-  await closeLaunched(h, lane.attemptId);
+  await closeAttemptOperation(h, lane.attemptId);
 });

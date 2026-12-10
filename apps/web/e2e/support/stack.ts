@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSessions, type TestUser } from '../fixtures/auth';
 import { createStackDatabase, type StackDatabase } from './database';
-import { createFundingLane, fundUser, type FundingState } from './funding';
+import { fundUser, provisionScriptedLimits, type FundingState } from './funding';
 import { startGateway } from './gateway';
 import type { Preconditions } from './preconditions';
 import { freePort, httpOk, ManagedProcess, run } from './processes';
@@ -22,7 +22,6 @@ import {
   DEPLOYMENT_NAME,
   newSecret,
   serviceEnvs,
-  SCRIPTED_WRITER_ROUTE,
 } from './producer-env';
 import { publishBuiltinStorytellers } from './storytellers';
 import {
@@ -257,13 +256,8 @@ export async function startStack(
 
   try {
     database = await createStackDatabase(pre.adminUrl);
-    const funding: FundingState = {
-      migratorUrl: database.migratorUrl,
-      laneId: await createFundingLane(
-        database.migratorUrl,
-        SCRIPTED_WRITER_ROUTE,
-      ),
-    };
+    await provisionScriptedLimits(database.migratorUrl);
+    const funding: FundingState = { migratorUrl: database.migratorUrl };
     await publishBuiltinStorytellers(database.fixtureUrl);
     const certificate = workbench
       ? createApiCertificate(workDir, namespace)

@@ -109,9 +109,9 @@ test('me and account responses carry no extra facts', () => {
 });
 
 const change = {
-  laneId: ID,
+  mode: 'live',
   accountId: ID,
-  expectedRevision: '0',
+  expectedVersion: null,
   limitMicrousd: '0',
   reason: 'local development',
 };
@@ -145,85 +145,93 @@ test('an allowance change needs a plain reason and nothing extra', () => {
   for (const reason of ['', '   ', 'two\nlines', 'a'.repeat(1025)]) {
     assert.ok(!accepts(setAllowanceSchema, { ...change, reason }));
   }
-  assert.ok(!accepts(setAllowanceSchema, { ...change, transport: 'live' }));
+  assert.ok(!accepts(setAllowanceSchema, { ...change, window: 'day' }));
+  assert.ok(!accepts(setAllowanceSchema, { ...change, scope: 'platform' }));
 });
 
-test('a new change names its lane; only legacy replay omits it', () => {
-  const { laneId, ...legacy } = change;
-  assert.ok(accepts(setAllowanceSchema, legacy));
-  for (const wrong of [laneId.toUpperCase(), 'lane-1', '', null]) {
-    assert.ok(!accepts(setAllowanceSchema, { ...change, laneId: wrong }));
+test('a change names exactly one mode and the expected limit version', () => {
+  assert.ok(accepts(setAllowanceSchema, { ...change, mode: 'scripted' }));
+  assert.ok(accepts(setAllowanceSchema, { ...change, expectedVersion: '3' }));
+  for (const mode of ['both', '', undefined, 'LIVE']) {
+    assert.ok(!accepts(setAllowanceSchema, { ...change, mode }), String(mode));
+  }
+  // No limit yet is null, never version 0.
+  for (const expectedVersion of ['0', '-1', '01', undefined, 1]) {
+    assert.ok(
+      !accepts(setAllowanceSchema, { ...change, expectedVersion }),
+      String(expectedVersion),
+    );
+  }
+  for (const accountId of [ID.toUpperCase(), 'account-1', '']) {
+    assert.ok(!accepts(setAllowanceSchema, { ...change, accountId }));
   }
 });
 
-const presentLane = {
-  status: 'present',
-  mode: 'synthetic_only',
-  revision: '3',
-  unresolvedEffect: false,
-  unacknowledgedHold: false,
-  resumeRequired: false,
+const limit = {
+  scope: 'account',
+  window: 'lifetime',
+  limitMicrousd: '0',
+  version: '2',
+  countedMicrousd: '99999999999999999999999',
+  settledMicrousd: '99999999999999999999999',
+  heldMicrousd: '0',
+  remainingMicrousd: '-99999999999999999999999',
 };
-
+const modeUsage = (limits: readonly object[]) => ({
+  limits,
+  settledBySource: { llm: '99999999999999999999999' },
+});
 const usage = {
   status: 'account',
   accountId: ID,
   enabled: false,
-  accountRevision: '1',
   observedAt: AT,
-  laneId: ID,
-  transport: 'scripted',
-  accountPolicy: {
-    status: 'effective',
-    revision: '2',
-    rules: [
-      {
-        key: 'sponsored-lifetime',
-        window: { kind: 'lifetime' },
-        limitMicrousd: '0',
-        settledMicrousd: '99999999999999999999999',
-        heldMicrousd: '0',
-        remainingMicrousd: '-99999999999999999999999',
-      },
-    ],
+  modes: {
+    scripted: modeUsage([]),
+    live: modeUsage([limit, { ...limit, scope: 'platform', window: 'day' }]),
   },
-  platformPolicy: { status: 'missing' },
-  allowance: { status: 'effective', limitMicrousd: '0', revision: '2' },
-  lifetimeUsage: {
-    settledMicrousd: '99999999999999999999999',
-    heldMicrousd: '0',
-  },
-  administrativeContext: presentLane,
-  funding: 'unknown',
 };
+const withLiveLimit = (changed: object) => ({
+  ...usage,
+  modes: { ...usage.modes, live: modeUsage([{ ...limit, ...changed }]) },
+});
 
 test('usage totals may exceed bigint and remaining may be negative', () => {
   assert.ok(accepts(accountUsageSchema, usage));
   for (const remainingMicrousd of ['-0', '+1', '1.0']) {
-    const [rule] = usage.accountPolicy.rules;
     assert.ok(
-      !accepts(accountUsageSchema, {
-        ...usage,
-        accountPolicy: {
-          ...usage.accountPolicy,
-          rules: [{ ...rule, remainingMicrousd }],
-        },
-      }),
+      !accepts(accountUsageSchema, withLiveLimit({ remainingMicrousd })),
       remainingMicrousd,
     );
   }
+  assert.ok(
+    !accepts(accountUsageSchema, withLiveLimit({ settledMicrousd: '1'.repeat(101) })),
+  );
 });
 
-test('a missing allowance is not the same as a zero allowance', () => {
-  assert.ok(
-    accepts(accountUsageSchema, { ...usage, allowance: { status: 'missing' } }),
-  );
+test('every figure belongs to one mode, scope and window', () => {
+  for (const changed of [
+    { scope: 'story' },
+    { window: 'rolling' },
+    { version: '0' },
+    { selector: {} },
+  ]) {
+    assert.ok(
+      !accepts(accountUsageSchema, withLiveLimit(changed)),
+      JSON.stringify(changed),
+    );
+  }
+  const { live: _live, ...onlyScripted } = usage.modes;
+  assert.ok(!accepts(accountUsageSchema, { ...usage, modes: onlyScripted }));
   assert.ok(
     !accepts(accountUsageSchema, {
       ...usage,
-      allowance: { status: 'missing', limitMicrousd: '0' },
+      modes: { ...usage.modes, both: modeUsage([]) },
     }),
   );
+});
+
+test('a missing account is not an account with no limits', () => {
   assert.ok(
     accepts(accountUsageSchema, { status: 'missingAccount', observedAt: AT }),
   );
@@ -231,67 +239,21 @@ test('a missing allowance is not the same as a zero allowance', () => {
     !accepts(accountUsageSchema, {
       status: 'missingAccount',
       observedAt: AT,
-      lifetimeUsage: usage.lifetimeUsage,
-    }),
-  );
-});
-
-test('usage accepts the live lane facts and refuses raw evidence', () => {
-  assert.ok(
-    accepts(accountUsageSchema, {
-      ...usage,
-      transport: 'live',
-      administrativeContext: { ...presentLane, mode: 'live_enabled' },
+      modes: usage.modes,
     }),
   );
   assert.ok(!accepts(accountUsageSchema, { ...usage, routeApprovals: [] }));
 });
 
-test('figures always name one selected lane and transport', () => {
-  for (const wrong of [
-    Object.fromEntries(Object.entries(usage).filter(([k]) => k !== 'laneId')),
-    { ...usage, transport: 'unknown' },
-    { ...usage, administrativeContext: { status: 'missing' } },
-  ]) {
-    assert.ok(!accepts(accountUsageSchema, wrong));
-  }
-});
-
-test('an account without a single lane carries no policy or money', () => {
-  const withoutLane = {
-    status: 'accountWithoutLane',
-    accountId: ID,
-    enabled: true,
-    accountRevision: '1',
-    observedAt: AT,
-    administrativeContext: { status: 'ambiguous' },
-  };
-  assert.ok(accepts(accountUsageSchema, withoutLane));
-  for (const extra of [
-    { lifetimeUsage: usage.lifetimeUsage },
-    { allowance: { status: 'missing' } },
-    { accountPolicy: { status: 'missing' } },
-    { transport: 'unknown' },
-    { laneId: ID },
-    { administrativeContext: presentLane },
-    { administrativeContext: { status: 'unavailable' } },
-  ]) {
-    assert.ok(
-      !accepts(accountUsageSchema, { ...withoutLane, ...extra }),
-      JSON.stringify(extra),
-    );
-  }
-});
-
-test('a receipt says what was applied and at which revision', () => {
-  const receipt = { status: 'applied', actionId: ID, resultRevision: '1' };
+test('a receipt says what was applied and at which version', () => {
+  const receipt = { status: 'applied', version: '1' };
   assert.ok(accepts(allowanceReceiptSchema, receipt));
   assert.ok(
     accepts(allowanceReceiptSchema, { ...receipt, status: 'sameCommand' }),
   );
   for (const wrong of [
     { status: 'pending' },
-    { resultRevision: '0' },
+    { version: '0' },
     { limitMicrousd: '1' },
   ]) {
     assert.ok(!accepts(allowanceReceiptSchema, { ...receipt, ...wrong }));

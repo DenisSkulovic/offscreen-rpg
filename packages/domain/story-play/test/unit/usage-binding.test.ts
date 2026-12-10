@@ -1,18 +1,8 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import type { SQL } from 'drizzle-orm';
 import { getTableName, type Table } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import {
-  financeTransaction,
-  findUsageLane,
-} from '@offscreen/usage/composition';
-import {
-  buildAdmission,
-  storyPlayTrustedContext,
-} from '../../src/writing/usage.js';
+import { financeTransaction } from '@offscreen/usage/composition';
+import { spendingRefusal } from '../../src/writing/usage.js';
 import { canonicalIntentJson, sha256Hex } from '../../src/commands/intent.js';
 import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
@@ -23,23 +13,9 @@ import {
   writerAdmissionPolicy,
   type LiveWriterRouteConfiguration,
   type ScriptedWriterRouteConfiguration,
-  type WriterAdmissionPolicy,
   type WriterRouteConfiguration,
 } from '../../src/writing/route-policy.js';
 import { buildStepQuote } from '../../src/writing/steps/binding.js';
-
-// Usage exports no schema subpath; load its built module beside the composition entry.
-const load = createRequire(__filename);
-const usageSchemas = load(
-  join(
-    dirname(load.resolve('@offscreen/usage/composition')),
-    '..',
-    'schemas.js',
-  ),
-) as {
-  admissionSchema: { parse(value: unknown): unknown };
-  canonicalDigest(value: unknown): string;
-};
 
 const ROUTE: WriterRouteConfiguration = {
   transport: 'scripted',
@@ -88,109 +64,49 @@ const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
 
 const STORY = '11111111-1111-4111-8111-111111111111';
 const ACCOUNT = '22222222-2222-4222-8222-222222222222';
-const LANE = '33333333-3333-4333-8333-333333333333';
 const ACTOR = 'user-1';
 const VALID_UNTIL = '2030-01-01T00:00:00.000Z';
 
-const policyRow = (kind: string, key: string, rules: unknown) => ({
-  rules,
-  revision: 1n,
-  digest: usageSchemas.canonicalDigest({
-    scopeKind: kind,
-    scopeKey: key,
-    revision: '1',
-    rules,
-  }),
-});
-const lifetime = (key: string) => ({
-  key,
-  limitMicrousd: '1000',
-  window: { kind: 'lifetime' },
-});
-const PLATFORM = policyRow('platform', 'platform', [
-  lifetime('p-life'),
-  {
-    key: 'p-day',
-    limitMicrousd: '1000',
-    window: { kind: 'local_day', zone: 'Europe/Vilnius' },
-  },
-]);
-const ACCOUNT_POLICY = policyRow('account', ACCOUNT, [
-  lifetime('sponsored-lifetime'),
-]);
-const SCOPE_REVISIONS = [
-  {
-    scopeKind: 'platform' as const,
-    scopeKey: 'platform',
-    revision: '1',
-    digest: PLATFORM.digest,
-  },
-  {
-    scopeKind: 'account' as const,
-    scopeKey: ACCOUNT,
-    revision: '1',
-    digest: ACCOUNT_POLICY.digest,
-  },
-];
-
 interface World {
   canPlay: boolean;
-  payerEnabled: boolean;
-  lanes: readonly { id: string }[];
-  /** Replaces the account's published rules. */
-  accountRules?: typeof ACCOUNT_POLICY;
+  /** The actor's paying account; none when absent. */
+  account: { id: string; enabled: boolean } | undefined;
 }
 
-/** Answers only the named reads, so the real Usage and Stories functions run. */
+/** Answers only the payer and member reads, so the real Usage and Stories functions run. */
 function fakeDb(world: World) {
-  const rowsOf = (table: string, condition: SQL): readonly unknown[] => {
+  const rowsOf = (table: string): readonly unknown[] => {
     switch (table) {
       case 'story_member':
         return [
           {
             id: 'member-1',
+            userId: ACTOR,
             canAdmin: false,
             canRead: true,
             canPlay: world.canPlay,
           },
         ];
       case 'usage_account':
-        return [{ id: ACCOUNT, revision: 3n, enabled: world.payerEnabled }];
-      case 'usage_policy_revision': {
-        const kind = new PgDialect()
-          .sqlToQuery(condition)
-          .params.find((v) =>
-            ['platform', 'account', 'story'].includes(String(v)),
-          );
-        if (kind === 'platform') {
-          return [PLATFORM];
-        }
-        return kind === 'account' ? [world.accountRules ?? ACCOUNT_POLICY] : [];
-      }
-      case 'usage_lane':
-        return world.lanes;
+        return world.account === undefined
+          ? []
+          : [{ ...world.account, userId: ACTOR }];
       default:
         throw new Error(`unexpected read of ${table}`);
     }
   };
   const select = () => ({
     from: (table: Table) => ({
-      where: (condition: SQL) => {
-        const rows = Promise.resolve(rowsOf(getTableName(table), condition));
-        const chain = Object.assign(rows, {
-          for: () => chain,
-          limit: () => chain,
-          orderBy: () => chain,
-        });
-        return chain;
+      where: () => {
+        const rows = Promise.resolve(rowsOf(getTableName(table)));
+        return Object.assign(rows, { for: () => rows });
       },
     }),
   });
-  // `selectDistinctOn` reads retired story policies; the ordinary world has none.
   const tx = {
-    execute: async () => ({ rows: [] }),
+    // The finance transaction restores the lock timeout it read.
+    execute: async () => ({ rows: [{ previous: '0' }] }),
     select,
-    selectDistinctOn: select,
   };
   return {
     transaction: (body: (handle: unknown) => Promise<unknown>) => body(tx),
@@ -199,31 +115,13 @@ function fakeDb(world: World) {
 
 const world = (over: Partial<World> = {}): World => ({
   canPlay: true,
-  payerEnabled: true,
-  lanes: [{ id: LANE }],
+  account: { id: ACCOUNT, enabled: true },
   ...over,
 });
 
-const admission = (policy = POLICY, scopeRevisions = SCOPE_REVISIONS) =>
-  buildAdmission({
-    purpose: 'opening',
-    attemptId: 'attempt-1',
-    accountId: ACCOUNT,
-    laneId: LANE,
-    actorId: ACTOR,
-    storyId: STORY,
-    scopeRevisions,
-    expiresAt: '2029-01-01T00:00:00.000Z',
-    policy,
-  });
-
-async function check(
-  policy: WriterAdmissionPolicy,
-  state: World = world(),
-  wanted = admission(),
-) {
+async function refusal(state: World, accountId = ACCOUNT) {
   const result = await financeTransaction(fakeDb(state), (tx, fin) =>
-    storyPlayTrustedContext(policy, fin).checkCurrentAdmission(tx, wanted),
+    spendingRefusal(tx, fin, { userId: ACTOR, storyId: STORY, accountId }),
   );
   assert.equal(result.status, 'committed');
   return (result as Extract<typeof result, { status: 'committed' }>).value;
@@ -444,155 +342,21 @@ test('the route configuration is strict and has no default', () => {
   }
 });
 
-test('a built admission parses with the Usage admission schema', () => {
-  const built = admission();
-  assert.deepEqual(usageSchemas.admissionSchema.parse(built), built);
-  assert.equal(built.capMicrousd, '20');
-  assert.equal(built.taskNamespace, 'story-play');
-  assert.equal(built.beneficiaryUserId, ACTOR);
-  assert.deepEqual(built.scopeRevisions, SCOPE_REVISIONS);
-  assert.notEqual(
-    admission().executionInvocationId,
-    built.executionInvocationId,
-  );
-});
-
-test('database-backed live uses the operation deadline as validUntil', async () => {
-  const expiresAt = '2029-06-01T12:00:00.000Z';
-  const answer = await check(
-    LIVE_POLICY,
-    world(),
-    buildAdmission({
-      purpose: 'opening',
-      attemptId: 'attempt-live',
-      accountId: ACCOUNT,
-      laneId: LANE,
-      actorId: ACTOR,
-      storyId: STORY,
-      scopeRevisions: SCOPE_REVISIONS,
-      expiresAt,
-      policy: LIVE_POLICY,
-    }),
-  );
-  assert.ok(answer.ok);
-  assert.equal(
-    (answer.current as Record<string, unknown>)['transport'],
-    'live',
-  );
-  assert.equal(
-    (answer.current as Record<string, unknown>)['validUntil'],
-    expiresAt,
-  );
-});
-
-test('a live admission above the route cap or dispatch bound is refused', async () => {
-  const live = admission(LIVE_POLICY);
-  assert.deepEqual(
-    await check(LIVE_POLICY, world(), {
-      ...live,
-      capMicrousd: (BigInt(live.capMicrousd) + 1n).toString(),
-    }),
-    { ok: false, reason: 'live_cap_exceeded' },
-  );
-  assert.deepEqual(
-    await check(LIVE_POLICY, world(), {
-      ...live,
-      maxPhysicalDispatches: live.maxPhysicalDispatches + 1,
-    }),
-    { ok: false, reason: 'live_dispatch_cap_exceeded' },
-  );
-});
-
-test('current facts are answered under the lock', async () => {
-  const answer = await check(POLICY);
-  assert.ok(answer.ok);
-  const current = answer.current as Record<string, unknown>;
-  assert.equal(current['accountId'], ACCOUNT);
-  assert.equal(current['validUntil'], admission().expiresAt);
-  assert.equal(current['priceDigest'], POLICY.opening.priceDigest);
-  assert.deepEqual(current['scopeRevisions'], SCOPE_REVISIONS);
-  assert.match(current['evidenceDigest'] as string, /^[0-9a-f]{64}$/);
-});
-
-test('each lost authority is refused with its reason', async () => {
-  const repriced = writerAdmissionPolicy({ ...ROUTE, priceVersion: 'p2' });
-  const rerouted = writerAdmissionPolicy({ ...ROUTE, modelId: 'model-b' });
+test('only the same enabled payer and a current player may still spend', async () => {
+  assert.equal(await refusal(world()), undefined);
   const cases = [
-    ['participant_revoked', check(POLICY, world({ canPlay: false }))],
-    ['account_unavailable', check(POLICY, world({ payerEnabled: false }))],
-    ['price_changed', check(repriced)],
-    ['route_changed', check(rerouted)],
+    ['participant_revoked', refusal(world({ canPlay: false }))],
     [
-      'scope_revision_stale',
-      check(
-        POLICY,
-        world(),
-        admission(POLICY, [
-          SCOPE_REVISIONS[0]!,
-          { ...SCOPE_REVISIONS[1]!, revision: '2' },
-        ]),
-      ),
+      'payer_disabled',
+      refusal(world({ account: { id: ACCOUNT, enabled: false } })),
+    ],
+    ['payer_missing', refusal(world({ account: undefined }))],
+    [
+      'payer_changed',
+      refusal(world(), '44444444-4444-4444-8444-444444444444'),
     ],
   ] as const;
   for (const [reason, answer] of cases) {
-    assert.deepEqual(await answer, { ok: false, reason });
+    assert.equal(await answer, reason);
   }
-});
-
-test('a route without a Usage lane is refused', async () => {
-  const find = async (lanes: World['lanes']) => {
-    const result = await financeTransaction(fakeDb(world({ lanes })), (tx) =>
-      findUsageLane(tx, POLICY.opening),
-    );
-    return result.status === 'committed' ? result.value : result;
-  };
-  assert.deepEqual(await find([{ id: LANE }]), {
-    status: 'found',
-    laneId: LANE,
-  });
-  assert.deepEqual(await find([]), {
-    status: 'denied',
-    reason: 'lane_missing',
-  });
-});
-
-test('sponsored authority still needs an enabled payer, a sponsorship rule and current revisions', async () => {
-  assert.deepEqual(await check(POLICY, world({ payerEnabled: false })), {
-    ok: false,
-    reason: 'account_unavailable',
-  });
-  const unsponsored = policyRow('account', ACCOUNT, [lifetime('other')]);
-  assert.deepEqual(await check(POLICY, world({ accountRules: unsponsored })), {
-    ok: false,
-    reason: 'sponsored_rule_missing',
-  });
-  assert.deepEqual(await check(POLICY, world(), admission(POLICY, [])), {
-    ok: false,
-    reason: 'scope_revision_stale',
-  });
-});
-
-test('Usage refuses a scripted lane that is not synthetic_only', () => {
-  const { decideLane } = load(
-    join(
-      dirname(load.resolve('@offscreen/usage/composition')),
-      '..',
-      'db',
-      'queries.js',
-    ),
-  ) as {
-    decideLane(facts: object, context: object): string | undefined;
-  };
-  const ctx = {
-    ...ROUTE,
-    priceDigest: 'a'.repeat(64),
-  };
-  assert.equal(
-    decideLane({ transport: 'scripted', mode: 'disabled' }, ctx),
-    'lane_not_synthetic',
-  );
-  assert.equal(
-    decideLane({ transport: 'scripted', mode: 'live_enabled' }, ctx),
-    'lane_not_synthetic',
-  );
 });

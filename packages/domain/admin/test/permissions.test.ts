@@ -19,17 +19,22 @@ const grantFile = readFileSync(
 const answering = (rows: Record<string, unknown>[]) =>
   ({ execute: async () => ({ rows }) }) as unknown as Db;
 
-test('the expected rights never include the incident reference columns on insert', () => {
+test('the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);
-  assert.ok(expected.includes('column public.usage_lane.transport SELECT'));
+  assert.ok(expected.includes('column public.usage_limit.window INSERT'));
+  assert.ok(expected.includes('column public.usage_limit.amount_microusd UPDATE'));
+  assert.ok(expected.includes('column public.usage_limit_change.reason INSERT'));
   assert.ok(expected.includes('database game CONNECT'));
   assert.ok(expected.includes('schema public USAGE'));
+  // No write to operations, attempts, settlements, flags, totals or accounts.
+  const writes = expected.filter((line) => / (INSERT|UPDATE)$/.test(line));
   assert.ok(
-    !expected.includes('column public.usage_admin_action.attempt_id INSERT'),
+    writes.every((line) =>
+      /^column public\.(usage_limit|usage_limit_change)\./.test(line),
+    ),
+    writes.join('; '),
   );
-  assert.ok(
-    !expected.includes('column public.usage_admin_action.incident_id INSERT'),
-  );
+  assert.ok(!expected.includes('column public.usage_limit.id UPDATE'));
   assert.ok(!expected.some((line) => line.startsWith('table ')));
 });
 
@@ -45,8 +50,9 @@ test('a grant file with anything the check cannot read is refused', () => {
     'table-wide grant': `${base}GRANT SELECT ON usage_account TO ${role};\n`,
     'another role': `${base}GRANT SELECT (id) ON usage_account TO game_runtime;\n`,
     'grant option': `${base}${column.slice(0, -1)} WITH GRANT OPTION;\n`,
-    'another privilege': `${base}GRANT UPDATE (id) ON usage_account TO ${role};\n`,
-    'quoted identifier': `${base}GRANT SELECT ("id") ON usage_account TO ${role};\n`,
+    'another privilege': `${base}GRANT REFERENCES (id) ON usage_account TO ${role};\n`,
+    'mixed-case quoted identifier': `${base}GRANT SELECT ("Id") ON usage_account TO ${role};\n`,
+    'unbalanced quote': `${base}GRANT SELECT ("id) ON usage_account TO ${role};\n`,
     'qualified table': `${base}GRANT SELECT (id) ON other.usage_account TO ${role};\n`,
     'trailing comment': `${base}${column} -- why\n`,
     'block comment': `${base}/* ${column} */\n`,
@@ -122,8 +128,8 @@ test('the runtime check returns each problem the database reports', async () => 
   assert.deepEqual(await checkRuntimeDatabaseRole(answering([])), []);
   assert.deepEqual(
     await checkRuntimeDatabaseRole(
-      answering([{ problem: 'public.usage_admin_action can be written' }]),
+      answering([{ problem: 'public.usage_limit can be written' }]),
     ),
-    ['public.usage_admin_action can be written'],
+    ['public.usage_limit can be written'],
   );
 });

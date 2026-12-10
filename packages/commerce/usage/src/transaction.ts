@@ -1,0 +1,146 @@
+import { sql } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
+
+/*
+ * The one transaction runner for every change to money. It takes Usage's lock first, so
+ * changes are serialized and a total read under the lock stays true until commit. The
+ * `FinanceLock` handle proves to every Usage function that it runs inside that body.
+ */
+
+/** Usage's advisory lock key; one lock for all of Usage's changes. */
+const LOCK_KEY = 714092631;
+/** How long to wait for the lock before refusing with `busy`. */
+export const LOCK_WAIT = '1s';
+
+/** Every reason a Usage call refuses with. */
+export const DENY_REASONS = [
+  'invalid_input',
+  'busy',
+  'transaction_failed',
+  'payer_missing',
+  'payer_disabled',
+  'account_missing',
+  'version_mismatch',
+  'limit_missing',
+  'account_limit_exceeded',
+  'platform_limit_exceeded',
+  'live_busy',
+  'operation_missing',
+  'operation_closed',
+  'operation_expired',
+  'execution_mismatch',
+  'envelope_exceeded',
+  'attempts_exhausted',
+  'attempt_missing',
+  'not_authorized',
+  'evidence_required',
+  'flag_missing',
+] as const;
+export type DenyReason = (typeof DENY_REASONS)[number];
+
+/** A refusal; nothing was written. */
+export interface Refusal {
+  readonly status: 'denied';
+  readonly reason: DenyReason;
+}
+export interface Conflict {
+  readonly status: 'conflict';
+}
+/** The body finished but the commit was not acknowledged: read back, never guess. */
+export interface CommitUnknown {
+  readonly status: 'commitUnknown';
+}
+
+export const denied = (reason: DenyReason): Refusal => ({ status: 'denied', reason });
+export const conflict: Conflict = { status: 'conflict' };
+
+const handles = new WeakMap<FinanceLock, Tx>();
+
+/** Proof of running inside one `financeTransaction` body. Not constructible elsewhere. */
+export class FinanceLock {
+  private constructor() {}
+
+  static open(tx: Tx): FinanceLock {
+    const fin = new FinanceLock();
+    handles.set(fin, tx);
+    return fin;
+  }
+
+  static close(fin: FinanceLock): void {
+    handles.delete(fin);
+  }
+}
+
+/** Throws unless `fin` is the live handle of exactly `tx`. */
+export function assertActive(fin: FinanceLock, tx: Tx): void {
+  if (handles.get(fin) !== tx) {
+    throw new Error('Usage call outside its financeTransaction');
+  }
+}
+
+export type FinanceResult<T> =
+  | { readonly status: 'committed'; readonly value: T }
+  | Refusal
+  | Conflict
+  | CommitUnknown;
+
+const databaseCode = (error: unknown): string | undefined => {
+  for (let layer = error, depth = 0; depth < 4; depth += 1) {
+    if (typeof layer !== 'object' || layer === null) {
+      return undefined;
+    }
+    const { code, cause } = layer as { code?: unknown; cause?: unknown };
+    if (typeof code === 'string') {
+      return code;
+    }
+    layer = cause;
+  }
+  return undefined;
+};
+
+/**
+ * Runs `body` in one transaction under Usage's lock. A
+ * lock wait over `LOCK_WAIT` is `busy`; another database error before the body finished
+ * is `transaction_failed`; any failure after it finished is `commitUnknown`. Anything else
+ * is a defect and propagates.
+ */
+export async function financeTransaction<T>(
+  db: Db,
+  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+): Promise<FinanceResult<T>> {
+  let finished = false;
+  try {
+    const value = await db.transaction(async (tx) => {
+      const { rows } = await tx.execute<{ previous: string }>(
+        sql`select current_setting('lock_timeout') as previous, set_config('lock_timeout', ${LOCK_WAIT}, true)`,
+      );
+      const previous = rows[0]?.previous;
+      if (previous === undefined) {
+        throw new Error('the lock timeout setting was not read');
+      }
+      await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_KEY})`);
+      await tx.execute(sql`select set_config('lock_timeout', ${previous}, true)`);
+      const fin = FinanceLock.open(tx);
+      try {
+        const result = await body(tx, fin);
+        finished = true;
+        return result;
+      } finally {
+        FinanceLock.close(fin);
+      }
+    });
+    return { status: 'committed', value };
+  } catch (error) {
+    if (finished) {
+      return { status: 'commitUnknown' };
+    }
+    const code = databaseCode(error);
+    if (code === '55P03') {
+      return denied('busy');
+    }
+    if (code !== undefined) {
+      return denied('transaction_failed');
+    }
+    throw error;
+  }
+}

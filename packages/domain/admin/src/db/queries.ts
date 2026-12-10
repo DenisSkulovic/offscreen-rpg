@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Executor } from '@offscreen/db';
+import { sql } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import type { NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
 import { inStep } from '../failures.js';
@@ -51,4 +52,26 @@ export async function writeAccessAudit(
         ),
     ),
   );
+}
+
+/**
+ * Whether every expiry is still ahead of the database clock at this statement
+ * (`clock_timestamp()`, not the transaction start). An expiry equal to it has passed.
+ */
+export async function unexpiredAtDatabase(
+  db: Executor,
+  expiries: readonly string[],
+): Promise<boolean> {
+  const ahead = expiries.map(
+    (expiry) => sql`clock_timestamp() < ${expiry}::timestamptz`,
+  );
+  const { rows } = await drizzleOf(db).execute<{ current: boolean }>(
+    sql`select ${sql.join(ahead, sql` and `)} as current`,
+  );
+  return rows[0]?.current === true;
+}
+
+/** Bounds the rest of this transaction (Admin's 5 s Usage transaction). */
+export async function boundTransaction(tx: Executor): Promise<void> {
+  await drizzleOf(tx).execute(sql`set local transaction_timeout = '5s'`);
 }

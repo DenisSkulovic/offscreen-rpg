@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SQL } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
+import type { AttemptView } from '@offscreen/usage/composition';
 import { prepareContent } from '../../src/content/write.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
-import { authorizeStep } from '../../src/writing/steps/authorize.js';
+import {
+  authorizeStep,
+  consumePermit,
+} from '../../src/writing/steps/authorize.js';
 import { captureBodies, inputsLive } from '../../src/writing/steps/capture.js';
 import { recoverStep } from '../../src/writing/steps/recover.js';
 import { releaseUnsentStep } from '../../src/writing/steps/release.js';
@@ -21,6 +26,13 @@ import {
   settleStep,
   storeResult,
 } from '../../src/writing/steps/settle.js';
+import {
+  attemptRow,
+  operationRow,
+  selectedRows,
+  USAGE_ACCOUNT,
+  USAGE_OPERATION,
+} from '../fixtures/usage-rows.js';
 
 type Rows = Record<string, unknown>[];
 
@@ -32,6 +44,10 @@ function fakeDb(answer: (text: string, params: unknown[]) => Rows) {
     execute: async (query: SQL) => {
       const built = new PgDialect().sqlToQuery(query);
       statements.push(built.sql);
+      // The finance transaction restores the lock timeout it read.
+      if (built.sql.includes("current_setting('lock_timeout')")) {
+        return { rows: [{ previous: '0' }] };
+      }
       return { rows: answer(built.sql, built.params) };
     },
     insert: () => ({
@@ -330,19 +346,15 @@ test('recoverStep refuses a foreign executor', async () => {
 
 const run = { namespace: 'n', workflowId: 'w', runId: 'r' };
 const usageAttemptId = '00000000-0000-4000-8000-000000000001';
-const operationId = '00000000-0000-4000-8000-000000000002';
 
-/** Answers the Usage release core's reads and records its writes. */
+/** Answers the real Usage release's reads and records its writes. */
 function releaseFake(
   step: Record<string, unknown>,
-  usage: { state?: string; runId?: string; executor?: string } = {},
+  usage: { state?: AttemptView['state']; execution?: string; executor?: string } = {},
 ) {
   const fake = fakeDb((text) => {
     if (text.includes('executor_ref')) {
       return [{ executor_ref: usage.executor ?? 'run-1' }];
-    }
-    if (text.includes('clock_timestamp')) {
-      return [{ now: '2026-01-01T00:00:00Z' }];
     }
     if (text.includes('select status, reason, usage_attempt_id')) {
       return [{ reason: null, usage_attempt_id: usageAttemptId, ...step }];
@@ -350,34 +362,27 @@ function releaseFake(
     return [];
   });
   const moves: unknown[] = [];
+  const operation = operationRow({
+    execution: usage.execution ?? 'run-1',
+    reservedMicrousd: 1n,
+    expired: false,
+  });
   const reads = [
-    {
-      id: usageAttemptId,
-      state: usage.state ?? 'reserved',
-      operationId,
-      physicalDispatchKey: 'k',
-      logicalAttemptId: '1',
-    },
-    {
-      id: operationId,
-      actorId: usageAttemptId,
-      laneId: 'lane',
-      transport: 'scripted',
-      routeId: 'route',
-      executionBinding: { executionInvocationId: operationId },
-      runNamespace: run.namespace,
-      runWorkflowId: run.workflowId,
-      runId: usage.runId ?? run.runId,
-    },
-    { issuer: 'issuer', billingNamespace: 'billing' },
+    attemptRow(usageAttemptId, usage.state ?? 'reserved'),
+    operation,
   ];
   Object.assign(fake.tx, {
     select: () => chain([reads.shift()]),
-    insert: () => ({ values: async (row: unknown) => void moves.push(row) }),
+    insert: () => ({
+      values: (row: unknown) => {
+        moves.push(row);
+        return chain([]);
+      },
+    }),
     update: () => ({
       set: (row: unknown) => {
         moves.push(row);
-        return chain([{ id: usageAttemptId }]);
+        return chain([{ ...operation, ...(row as object) }]);
       },
     }),
   });
@@ -402,10 +407,10 @@ const unsent = {
   storyId: 's',
   attemptId: 'a',
   executorRef: 'run-1',
-  run,
   stepId: 'step-1',
   try: 1,
 };
+const paidStep = { ...unsent, run };
 
 test('releaseUnsentStep releases in lock order and fails the try', async () => {
   const fake = releaseFake({ status: 'reserved' });
@@ -425,15 +430,17 @@ test('releaseUnsentStep releases in lock order and fails the try', async () => {
     order,
     [...order].sort((a, b) => a - b),
   );
-  assert.equal((fake.moves[0] as { kind: string }).kind, 'release_reserved');
-  assert.equal((fake.moves[1] as { state: string }).state, 'released');
+  assert.equal((fake.moves[0] as { state: string }).state, 'released');
+  assert.deepEqual(fake.moves[1], { reservedMicrousd: 0n });
 });
 
 test('releaseUnsentStep writes nothing when T2 won or Usage refuses', async () => {
   for (const [step, usage] of [
     [{ status: 'dispatched' }, {}],
-    [{ status: 'reserved' }, { state: 'dispatch_committed' }],
-    [{ status: 'reserved' }, { runId: 'other' }],
+    // Authorized: possibly sent, so never released.
+    [{ status: 'reserved' }, { state: 'authorized' }],
+    // Bound to another execution.
+    [{ status: 'reserved' }, { execution: 'run-other' }],
   ] as const) {
     const fake = releaseFake(step, usage);
     assert.deepEqual(await releaseUnsentStep(fake.db, unsent), {
@@ -521,6 +528,8 @@ interface Money {
   /** An erasure is pending for the attempt. */
   marked?: boolean;
   member?: boolean;
+  /** The actor's paying account is enabled. */
+  payerEnabled?: boolean;
   moved?: boolean;
   loseCommits?: number;
 }
@@ -533,7 +542,7 @@ function moneyFake(world: Money = {}) {
         {
           executor_ref: 'run-1',
           status: 'running',
-          usage_operation_id: operationId,
+          usage_operation_id: USAGE_OPERATION,
           purpose: 'initialization',
           erasure_pending: world.marked ?? false,
         },
@@ -561,33 +570,47 @@ function moneyFake(world: Money = {}) {
     }
     return [];
   });
-  const selects = (): unknown[] => {
-    // T1 reads: fence member, fence attempt, Usage operation.
-    const reads: unknown[] = [
-      [{ id: 'm', canRead: true, canPlay: world.member ?? true }],
-      [
-        {
-          id: 'a',
-          status: 'running',
-          executorRef: 'run-1',
-          erasurePendingAt: world.marked ? '2026-01-01' : null,
-        },
-      ],
-      [
-        {
-          executionBinding: { executionInvocationId: operationId },
-          expiresAt: '2030-01-01 00:00:00+00',
-        },
-      ],
-    ];
-    return reads;
+  // Rows by table: the fence's member and attempt, Usage's operation and the payer.
+  const tables: Record<string, unknown[]> = {
+    story_member: [
+      {
+        id: 'm',
+        userId: wireStep.userId,
+        canAdmin: false,
+        canRead: true,
+        canPlay: world.member ?? true,
+      },
+    ],
+    story_play_attempt: [
+      {
+        id: 'a',
+        status: 'running',
+        executorRef: 'run-1',
+        erasurePendingAt: world.marked ? '2026-01-01' : null,
+      },
+    ],
+    usage_operation: [
+      operationRow({ deadline: '2030-01-01T00:00:00.000Z', execution: 'run-1' }),
+    ],
+    usage_account: [
+      {
+        id: USAGE_ACCOUNT,
+        userId: wireStep.userId,
+        enabled: world.payerEnabled ?? true,
+      },
+    ],
   };
-  let reads = selects();
-  Object.assign(fake.tx, { select: () => chain(reads.shift() as unknown[]) });
+  const select = (projection?: object) => ({
+    from: (table: Table) =>
+      chain([...selectedRows(projection, tables[getTableName(table)] ?? [])]),
+  });
+  Object.assign(fake.tx, {
+    select,
+    selectDistinctOn: (_on: unknown, projection?: object) => select(projection),
+  });
   let lost = world.loseCommits ?? 0;
   const db = {
     transaction: async <T>(run: (t: Tx) => Promise<T>) => {
-      reads = selects();
       const value = await run(fake.tx);
       log.push('commit');
       if (lost > 0) {
@@ -597,15 +620,17 @@ function moneyFake(world: Money = {}) {
       return value;
     },
   } as unknown as Db;
+  const calls: unknown[] = [];
   const call =
     <T>(name: string, result: T) =>
-    async () => {
+    async (_tx: unknown, _fin: unknown, input: unknown) => {
       log.push(name);
+      calls.push(input);
       return result;
     };
   const find = (pattern: RegExp) =>
     fake.statements.filter((s) => pattern.test(s));
-  return { ...fake, db, log, call, find };
+  return { ...fake, db, log, call, calls, find };
 }
 
 const policy = writerAdmissionPolicy({
@@ -627,7 +652,7 @@ const policy = writerAdmissionPolicy({
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 });
 const paid = {
-  ...unsent,
+  ...paidStep,
   storyId: wireStep.storyId,
   userId: wireStep.userId,
 };
@@ -645,7 +670,7 @@ function t1(fake: ReturnType<typeof moneyFake>, result: object, input = {}) {
     fake.db,
     {
       policy,
-      lockActorAndPayer: fake.call('payer', {}) as never,
+      lockPayer: fake.call('payer', {}) as never,
       reserveAttempt: fake.call('reserve', result) as never,
     },
     { ...t1Input, ...input },
@@ -653,11 +678,22 @@ function t1(fake: ReturnType<typeof moneyFake>, result: object, input = {}) {
 }
 const reservedByUsage = { status: 'reserved', attemptId: usageAttemptId };
 
-test('T1 reserves under the locks and stores the binding with the step', async () => {
+test('T1 reserves the quote under the locks and stores the binding with the step', async () => {
   const fake = moneyFake();
   const result = await t1(fake, reservedByUsage);
-  assert.equal(result.status === 'committed' && result.value.kind, 'reserved');
+  assert.ok(result.status === 'committed' && result.value.kind === 'reserved');
   assert.deepEqual(fake.log, ['payer', 'reserve', 'commit']);
+  // Usage reserves the quoted amount for the binding's dispatch key, under the executor.
+  const { binding, quote } = result.value;
+  assert.deepEqual(fake.calls[1], {
+    operationId: USAGE_OPERATION,
+    execution: 'run-1',
+    attemptKey: binding.physicalDispatchKey,
+    source: 'llm',
+    provider: 'provider',
+    item: 'model',
+    amountMicrousd: BigInt(quote.boundMicrousd),
+  });
   const order = [
     /pg_advisory_xact_lock\(/,
     /pg_advisory_xact_lock_shared/,
@@ -665,6 +701,8 @@ test('T1 reserves under the locks and stores the binding with the step', async (
     /insert into story_play_step/,
   ].map((p) => fake.statements.findIndex((s) => p.test(s)));
   assert.ok(order.every((at, i) => at > (order[i - 1] ?? -1)));
+  const [insert] = fake.find(/insert into story_play_step/);
+  assert.match(insert!, /'reserved'/);
 });
 
 test('T1 reserves nothing for an erased input, a refusal or a disallowed new try', async () => {
@@ -677,13 +715,22 @@ test('T1 reserves nothing for an erased input, a refusal or a disallowed new try
 
   const refused = moneyFake();
   assert.deepEqual(
-    await t1(refused, { status: 'denied', reason: 'cap_exceeded' }),
+    await t1(refused, { status: 'denied', reason: 'envelope_exceeded' }),
     {
       status: 'committed',
-      value: { kind: 'refused', reason: 'cap_exceeded' },
+      value: { kind: 'refused', reason: 'envelope_exceeded' },
     },
   );
   assert.deepEqual(writes(refused.statements), []);
+
+  // Story Play's own authority check: the payer can no longer spend.
+  const disabled = moneyFake({ payerEnabled: false });
+  assert.deepEqual(await t1(disabled, reservedByUsage), {
+    status: 'committed',
+    value: { kind: 'refused', reason: 'payer_disabled' },
+  });
+  assert.ok(!disabled.log.includes('reserve'));
+  assert.deepEqual(writes(disabled.statements), []);
 
   for (const previous of [
     { status: 'dispatched', reason: null },
@@ -707,7 +754,7 @@ test('T1 reruns an unknown commit once and replays the stored try without insert
     tries: [{ logical_attempt_id: '1', status: 'reserved', reason: null }],
   });
   const result = await t1(fake, {
-    status: 'sameReservation',
+    status: 'existing',
     attemptId: usageAttemptId,
   });
   assert.equal(result.status, 'committed');
@@ -727,41 +774,62 @@ const reservedRow = {
   usage_attempt_id: usageAttemptId,
   input_manifest: { inputDigests: ['d'] },
 };
+const SENT_BYTES = new TextEncoder().encode('the bound request');
 
 function t2(fake: ReturnType<typeof moneyFake>, decision: object) {
   return authorizeStep(
     fake.db,
     {
-      policy,
       usage: {
-        lockActorAndPayer: fake.call('payer', {}) as never,
-        authorizeDispatch: fake.call('authorize', decision) as never,
-        releaseReserved: fake.call('release', { status: 'released' }) as never,
-        claimPermit: (() => {
-          fake.log.push('claim');
-          return { status: 'authorized', permit: 'permit' };
-        }) as never,
+        lockPayer: fake.call('payer', {}) as never,
+        authorizeAttempt: fake.call('authorize', decision) as never,
+        releaseAttempt: fake.call('release', { status: 'released' }) as never,
       },
     },
     {
       ...paid,
-      binding: { deadline: '2029-01-01T00:00:00.000Z' } as never,
+      binding: {
+        operationId: USAGE_OPERATION,
+        deadline: '2029-01-01T00:00:00.000Z',
+        execution: {
+          bytesDigest: createHash('sha256').update(SENT_BYTES).digest('hex'),
+        },
+      } as never,
       signal: new AbortController().signal,
     },
   );
 }
-const committed = { status: 'dispatchCommitted', pending: {} };
+const authorized = { status: 'authorized' };
 
-test('T2 claims the permit only after the commit', async () => {
+test('T2 makes a one-use send permit only after the commit', async () => {
   const fake = moneyFake({ step: reservedRow });
-  assert.equal((await t2(fake, committed)).kind, 'authorized');
-  assert.deepEqual(fake.log, ['payer', 'authorize', 'commit', 'claim']);
+  const result = await t2(fake, authorized);
+  assert.ok(result.kind === 'authorized');
+  assert.deepEqual(fake.log, ['payer', 'authorize', 'commit']);
   assert.equal(fake.find(/status = 'dispatched'/).length, 1);
+  const signal = new AbortController().signal;
+  // One send per authorization: the bound bytes once, then never again.
+  assert.deepEqual(consumePermit(result.permit, signal, SENT_BYTES), {
+    status: 'consumed',
+  });
+  assert.deepEqual(consumePermit(result.permit, signal, SENT_BYTES), {
+    status: 'denied',
+  });
+  // Other bytes spend the permit and are refused.
+  const other = await t2(moneyFake({ step: reservedRow }), authorized);
+  assert.ok(other.kind === 'authorized');
+  const altered = new TextEncoder().encode('other bytes');
+  assert.deepEqual(consumePermit(other.permit, signal, altered), {
+    status: 'denied',
+  });
+  assert.deepEqual(consumePermit(other.permit, signal, SENT_BYTES), {
+    status: 'denied',
+  });
 });
 
-test('T2 releases without a permit on an erased input or any Usage refusal', async () => {
+test('T2 releases without a permit on an erased input, a lost authority or any Usage refusal', async () => {
   const erased = moneyFake({ step: reservedRow, erased: true });
-  assert.deepEqual(await t2(erased, committed), {
+  assert.deepEqual(await t2(erased, authorized), {
     kind: 'refused',
     reason: 'content-erased',
   });
@@ -769,36 +837,45 @@ test('T2 releases without a permit on an erased input or any Usage refusal', asy
 
   // Marked with every input still live: the same release, and no new dispatch.
   const marked = moneyFake({ step: reservedRow, marked: true });
-  assert.deepEqual(await t2(marked, committed), {
+  assert.deepEqual(await t2(marked, authorized), {
     kind: 'refused',
     reason: 'content-erased',
   });
   assert.deepEqual(marked.log, ['payer', 'release', 'commit']);
 
-  // A revoked participant still reaches Usage, which refuses; nothing stays reserved.
-  const revoked = moneyFake({ step: reservedRow, member: false });
+  // A revoked participant or a disabled payer is refused by Story Play before Usage.
+  for (const [world, reason] of [
+    [{ member: false }, 'participant_revoked'],
+    [{ payerEnabled: false }, 'payer_disabled'],
+  ] as const) {
+    const lost = moneyFake({ step: reservedRow, ...world });
+    assert.deepEqual(await t2(lost, authorized), { kind: 'refused', reason });
+    assert.deepEqual(lost.log, ['payer', 'release', 'commit']);
+  }
+
+  // Usage refuses; nothing stays reserved.
+  const busy = moneyFake({ step: reservedRow });
   assert.deepEqual(
-    await t2(revoked, { status: 'denied', reason: 'authority_refused' }),
-    { kind: 'refused', reason: 'authority_refused' },
+    await t2(busy, { status: 'denied', reason: 'live_busy' }),
+    { kind: 'refused', reason: 'live_busy' },
   );
-  assert.deepEqual(revoked.log, ['payer', 'authorize', 'release', 'commit']);
+  assert.deepEqual(busy.log, ['payer', 'authorize', 'release', 'commit']);
 });
 
 test('T2 gives no permit when the step cannot follow or the commit is unknown', async () => {
   const stuck = moneyFake({ step: reservedRow, moved: false });
-  assert.deepEqual(await t2(stuck, committed), { kind: 'not_reserved' });
-  assert.ok(!stuck.log.includes('commit') && !stuck.log.includes('claim'));
+  assert.deepEqual(await t2(stuck, authorized), { kind: 'not_reserved' });
+  assert.ok(!stuck.log.includes('commit'));
 
   const lost = moneyFake({ step: reservedRow, loseCommits: 1 });
-  assert.deepEqual(await t2(lost, committed), { kind: 'commit_unknown' });
-  assert.ok(!lost.log.includes('claim'));
+  assert.deepEqual(await t2(lost, authorized), { kind: 'commit_unknown' });
 
   const sent = moneyFake({ step: { ...reservedRow, status: 'dispatched' } });
-  assert.deepEqual(await t2(sent, committed), { kind: 'not_reserved' });
+  assert.deepEqual(await t2(sent, authorized), { kind: 'not_reserved' });
   assert.ok(!sent.log.includes('authorize'));
 });
 
-function b(fake: ReturnType<typeof moneyFake>, observed: object) {
+function b(fake: ReturnType<typeof moneyFake>, settled: object) {
   return settleStep(
     fake.db,
     {
@@ -808,11 +885,11 @@ function b(fake: ReturnType<typeof moneyFake>, observed: object) {
       evidence: {
         providerEffectId: 'gen',
         amountLexeme: '0.001',
-        measurements: [],
+        measurements: [{ state: 'known', name: 'input_tokens', value: '3' }],
       },
       outcome: { status: 'answer', resultDigest: 'd' },
     },
-    { observeAttempt: fake.call('observe', observed) as never },
+    { settleAttempt: fake.call('settle', settled) as never },
   );
 }
 const dispatchedRow = {
@@ -820,14 +897,7 @@ const dispatchedRow = {
   reason: null,
   usage_attempt_id: usageAttemptId,
 };
-const applied = {
-  status: 'applied',
-  state: 'settled',
-  held: false,
-  attemptId: usageAttemptId,
-  observationId: 'o1',
-  replay: false,
-};
+const applied = { status: 'settled', flags: [] };
 const stored = (
   status: string,
   reason: string | null,
@@ -841,13 +911,25 @@ test('B settles, promotes the result and records the step; an erased result stil
   const live = moneyFake({ step: dispatchedRow });
   assert.deepEqual(await b(live, applied), stored('answer', null));
   assert.equal(live.find(/set class = 'authoritative'/).length, 1);
+  // A scripted known amount with the effect identity is a charge.
+  assert.deepEqual(live.calls, [
+    {
+      attemptId: usageAttemptId,
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.001',
+        effectId: 'gen',
+        measurements: { input_tokens: 3 },
+      },
+    },
+  ]);
 
   const erased = moneyFake({ step: dispatchedRow, erased: true });
   assert.deepEqual(
     await b(erased, applied),
     stored('failed', 'content-erased'),
   );
-  assert.ok(erased.log.includes('observe'));
+  assert.ok(erased.log.includes('settle'));
   assert.equal(erased.find(/set class = 'authoritative'/).length, 0);
 });
 
@@ -857,7 +939,7 @@ test('B on a marked attempt books the charge and promotes nothing', async () => 
     await b(marked, applied),
     stored('failed', 'content-erased'),
   );
-  assert.ok(marked.log.includes('observe'));
+  assert.ok(marked.log.includes('settle'));
   assert.equal(marked.find(/set class = 'authoritative'/).length, 0);
 
   const done = moneyFake({
@@ -871,61 +953,58 @@ test('B on a marked attempt books the charge and promotes nothing', async () => 
 test('B leaves a terminal step, writes nothing on refusal and reruns an unknown commit', async () => {
   const done = moneyFake({ step: { ...dispatchedRow, status: 'answer' } });
   assert.deepEqual(
-    await b(done, { status: 'conflict', observationId: 'o', held: true }),
+    await b(done, { status: 'settled', flags: ['amount_conflict'] }),
     stored('answer', null, 'held'),
   );
   assert.deepEqual(writes(done.statements), []);
 
   const refused = moneyFake({ step: dispatchedRow });
   assert.deepEqual(
-    await b(refused, { status: 'denied', reason: 'run_mismatch' }),
+    await b(refused, { status: 'denied', reason: 'not_authorized' }),
     {
       status: 'committed',
-      value: { kind: 'refused', reason: 'run_mismatch' },
+      value: { kind: 'refused', reason: 'not_authorized' },
     },
   );
   assert.deepEqual(writes(refused.statements), []);
 
   const lost = moneyFake({ step: dispatchedRow, loseCommits: 2 });
   assert.deepEqual(await b(lost, applied), { status: 'commitUnknown' });
-  assert.equal(lost.log.filter((c) => c === 'observe').length, 2);
+  assert.equal(lost.log.filter((c) => c === 'settle').length, 2);
 });
 
 test('B records held and unresolved financial dispositions without promoting a result', async () => {
-  const held = moneyFake({ step: dispatchedRow });
-  assert.deepEqual(
-    await b(held, { ...applied, held: true }),
-    stored('failed', 'settled-held', 'held'),
-  );
-  assert.equal(held.find(/set class = 'authoritative'/).length, 0);
+  for (const flag of ['amount_conflict', 'effect_conflict']) {
+    const held = moneyFake({ step: dispatchedRow });
+    assert.deepEqual(
+      await b(held, { status: 'settled', flags: [flag] }),
+      stored('failed', 'settled-held', 'held'),
+    );
+    assert.equal(held.find(/set class = 'authoritative'/).length, 0);
+  }
 
-  const conflict = moneyFake({ step: dispatchedRow });
+  // An overrun is booked in full, so it is consistent.
+  const overrun = moneyFake({ step: dispatchedRow });
   assert.deepEqual(
-    await b(conflict, {
-      status: 'conflict',
-      observationId: 'o',
-      held: true,
-      attemptId: usageAttemptId,
-    }),
-    stored('failed', 'settled-held', 'held'),
+    await b(overrun, { status: 'settled', flags: ['overrun'] }),
+    stored('answer', null),
   );
 
   const uncertain = moneyFake({ step: dispatchedRow });
   assert.deepEqual(
-    await b(uncertain, { ...applied, state: 'uncertain' }),
+    await b(uncertain, { status: 'held', flags: ['unknown_outcome'] }),
     stored('unknown', 'financial-settlement-unresolved', 'unresolved'),
   );
   assert.equal(uncertain.find(/set class = 'authoritative'/).length, 0);
 });
 
-test('early effect-id observation records Usage but leaves the step dispatched', async () => {
+test('an early effect id is reported as unknown and leaves the step dispatched', async () => {
   const fake = moneyFake({ step: dispatchedRow });
   assert.deepEqual(
     await recordEffectId(
       fake.db,
       {
         ...paid,
-        run,
         stepId: 'step-1',
         try: 1,
         binding: { execution: {} } as never,
@@ -933,9 +1012,9 @@ test('early effect-id observation records Usage but leaves the step dispatched',
         providerEffectId: 'gen',
       },
       {
-        observeAttempt: fake.call('observe', {
-          ...applied,
-          state: 'uncertain',
+        settleAttempt: fake.call('settle', {
+          status: 'held',
+          flags: ['unknown_outcome'],
         }) as never,
       },
     ),
@@ -949,6 +1028,12 @@ test('early effect-id observation records Usage but leaves the step dispatched',
       },
     },
   );
+  assert.deepEqual(fake.calls, [
+    {
+      attemptId: usageAttemptId,
+      outcome: { kind: 'unknown', effectId: 'gen' },
+    },
+  ]);
   assert.deepEqual(writes(fake.statements), []);
 });
 

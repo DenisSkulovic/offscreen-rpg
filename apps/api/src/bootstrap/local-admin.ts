@@ -6,7 +6,6 @@ import { parseArgs } from 'node:util';
 import {
   checkAllowanceDatabaseRole,
   checkRuntimeDatabaseRole,
-  createAccountAdministration,
   createAdminOperations,
   errorCode,
   readLocalAdminProfile,
@@ -144,11 +143,7 @@ export async function openLocalAdmin(
     return {
       operations: createAdminOperations({
         db: runtimeDb,
-        accountAdministration: createAccountAdministration(
-          pool.db,
-          { environment, grants },
-          reportFailure,
-        ),
+        usageDb: pool.db,
         environment,
         grants,
         reportFailure,

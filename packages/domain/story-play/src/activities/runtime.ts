@@ -1,7 +1,7 @@
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure, CancelledFailure } from '@temporalio/common';
 import { AuthorityDenied } from '@offscreen/stories';
-import type { RunRef } from '@offscreen/usage/composition';
+import type { RunRef } from '../writing/attempts/bind.js';
 import type { ActivityFailureCode } from './types.js';
 
 export interface ActivityRuntime {

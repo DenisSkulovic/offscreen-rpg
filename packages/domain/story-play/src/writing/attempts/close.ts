@@ -3,19 +3,13 @@ import { AuthorityDenied } from '@offscreen/stories';
 import {
   closeOperation,
   financeTransaction,
-  inspectOperation,
-  readOperationIdentity,
+  readOperation,
   type FinanceResult,
+  type OperationView,
 } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
 import { isClearedForRetry } from '../../commands/retry.js';
-import { buildTrustedClose } from '../steps/binding.js';
-
-/** One constant, so that a repeated close is `sameClose` and not a conflict. */
-const CLOSE_REASON = 'story-play attempt closed';
-
-type Inspection = NonNullable<Awaited<ReturnType<typeof inspectOperation>>>;
 
 export type HeldReason =
   | 'unsettled_attempt'
@@ -31,17 +25,11 @@ const held = (reason: HeldReason): CloseVerdict => ({ status: 'held', reason });
 
 /**
  * The `failed_known` predicate (DUR §7.2, §8; H-DUR-05): every physical attempt is
- * `settled` or `released`, the closed operation has no open incident and no pending money,
- * and no tool effect is unresolved. A core outcome or a cleanup claim is never an input.
+ * `settled` or `released`, the closed operation has no open flag, and no tool effect is
+ * unresolved. A core outcome or a cleanup claim is never an input.
  */
 export function closeVerdict(
-  operation: Pick<Inspection, 'closedToNew' | 'held'> & {
-    readonly totals: Pick<Inspection['totals'], 'pendingMicrousd'>;
-    readonly attempts: readonly Pick<
-      Inspection['attempts'][number],
-      'state' | 'disposition'
-    >[];
-  },
+  operation: Pick<OperationView, 'closedAt' | 'attempts'>,
   unresolvedToolEffect: boolean,
 ): CloseVerdict {
   if (
@@ -51,7 +39,7 @@ export function closeVerdict(
   ) {
     return held('unsettled_attempt');
   }
-  if (operation.held) {
+  if (operation.attempts.some(({ flags }) => flags.length > 0)) {
     return held('open_incident');
   }
   if (!isClearedForRetry(operation)) {
@@ -74,7 +62,6 @@ export interface CloseAttemptInput {
 export interface CloseAttemptDeps {
   /** Usage operations; replaced only by unit tests. */
   readonly closeOperation?: typeof closeOperation;
-  readonly inspectOperation?: typeof inspectOperation;
 }
 
 export type ClosedAttempt =
@@ -120,7 +107,6 @@ async function close_(
   deps: CloseAttemptDeps,
 ): Promise<FinanceResult<ClosedAttempt>> {
   const close = deps.closeOperation ?? closeOperation;
-  const inspect = deps.inspectOperation ?? inspectOperation;
   const run = () =>
     financeTransaction(db, async (tx, fin): Promise<ClosedAttempt> => {
       const owner = await tx.execute<{ story_id: string }>(sql`
@@ -156,40 +142,22 @@ async function close_(
       if (operationId === null) {
         throw new Error('story play attempt has no funded operation');
       }
-      const operation = await readOperationIdentity(tx, operationId);
-      if (operation?.executionInvocationId === undefined) {
-        throw new Error('story play operation is missing');
-      }
-
-      const closed = await close(
-        tx,
-        fin,
-        buildTrustedClose({
-          executionInvocationId: operation.executionInvocationId,
-        }),
+      // A sealed attempt is delivered; every other close is a failure, which the account
+      // does not pay for.
+      const closed = await close(tx, fin, {
         operationId,
-        CLOSE_REASON,
-      );
-      if (closed.status !== 'closed' && closed.status !== 'sameClose') {
+        execution: input.executorRef,
+        outcome: attempt.status === 'sealed' ? 'delivered' : 'failed',
+      });
+      if (closed.status !== 'closed') {
         return {
           kind: 'close_refused',
           reason: closed.status === 'denied' ? closed.reason : closed.status,
         };
       }
-
-      const inspected = await inspect(
-        tx,
-        fin,
-        { by: 'id', operationId },
-        {
-          actorId: operation.actorId,
-          accountId: operation.accountId,
-          purpose: operation.purpose,
-        },
-      );
-      // Thrown, so the close rolls back with it.
-      if (inspected === null) {
-        throw new Error('story play operation cannot be inspected');
+      const inspected = await readOperation(tx, { operationId });
+      if (inspected === undefined) {
+        throw new Error('story play operation is missing');
       }
 
       // Usage released its reserved tries without knowing the step rows.

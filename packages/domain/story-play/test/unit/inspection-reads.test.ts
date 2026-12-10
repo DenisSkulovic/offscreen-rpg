@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import type { Db } from '@offscreen/db';
+import type { AttemptView, OperationView } from '@offscreen/usage/composition';
 import * as tables from '../../src/db/tables/index.js';
 import { AuditUnavailable } from '../../src/inspection/audit.js';
 import { inspectionConfigSchema } from '../../src/inspection/config.js';
@@ -14,7 +15,7 @@ import {
   decodeExpenseCursor,
   encodeExpenseCursor,
   expensePageOf,
-} from '../../src/inspection/attempt-expense.js';
+} from '../../src/inspection/expense-page.js';
 import {
   decodeChangesCursor,
   encodeChangesCursor,
@@ -23,6 +24,7 @@ import {
 } from '../../src/inspection/publication-changes.js';
 import { readWorkbench } from '../../src/inspection/workbench.js';
 import * as schemas from '../../src/schemas/index.js';
+import { attemptView } from '../fixtures/usage-rows.js';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -665,43 +667,42 @@ test('expense cursor accepts only its own canonical encoding for this attempt', 
   }
 });
 
-const summary = {
-  transport: 'scripted' as const,
-  closedToNew: false,
-  disposition: 'pending' as const,
-  held: false,
-  capMicrousd: '1000',
-  bookedUsd: '0.000123',
-  settledMicrousd: '1',
-  pendingMicrousd: '500',
-  unreservedMicrousd: '499',
-  holdMicrousd: '0',
-  attemptCount: 2,
-  states: {
-    reserved: 1,
-    dispatch_committed: 0,
-    uncertain: 0,
-    settled: 1,
-    released: 0,
-  },
-  inputTokens: { measured: 5, known: 1, unknown: 0, notFinal: 1 },
-  outputTokens: { measured: 6, known: 1, unknown: 0, notFinal: 1 },
-  allowance: { status: 'not-recorded' as const },
-};
-const usageRow = (n: number) => ({
-  usageAttemptId: id(100 + n),
-  ordinal: n,
-  logicalAttemptId: `logical-${n}`,
-  physicalDispatchKey: `dispatch-${n}`,
-  state: n === 1 ? 'settled' : 'reserved',
-  disposition: n === 1 ? ('settled' as const) : ('pending' as const),
-  held: false,
-  reservedMicrousd: '500',
-  actualUsd: n === 1 ? '0.000123' : null,
-  final:
-    n === 1
-      ? { source: 'runtime' as const, inputTokens: 5, outputTokens: null }
-      : null,
+/** Usage's view of the attempt's operation: one settled call and one still reserved. */
+const usageAttempt = (n: number): AttemptView => ({
+  ...attemptView(n === 1 ? 'settled' : 'reserved'),
+  attemptId: id(100 + n),
+  attemptKey: `dispatch-${n}`,
+  amountMicrousd: 500n,
+  costUsd: n === 1 ? '0.000123' : null,
+  costMicrousd: n === 1 ? 124n : null,
+  measurements: n === 1 ? { input_tokens: 5, output_tokens: 6 } : null,
+  settledBy: n === 1 ? 'runtime' : null,
+});
+const usageOperation = (
+  attempts: readonly AttemptView[],
+  over: Partial<OperationView> = {},
+): OperationView => ({
+  operationId: id(99),
+  taskKey: `story-play/${ATTEMPT}`,
+  mode: 'scripted',
+  accountId: id(98),
+  actorId: 'user',
+  purpose: 'opening',
+  storyId: STORY,
+  execution: null,
+  capMicrousd: 1000n,
+  maxAttempts: 60,
+  deadline: NOW,
+  openedAt: NOW,
+  closedAt: null,
+  outcome: null,
+  settledUsd: '0.000123',
+  settledMicrousd: 124n,
+  reservedMicrousd: 500n,
+  unreservedMicrousd: 376n,
+  heldMicrousd: 500n,
+  attempts,
+  ...over,
 });
 const stepFor = (n: number, key = `dispatch-${n}`) => ({
   stepId: id(200 + n),
@@ -718,25 +719,104 @@ const expenseScope = {
 test('expense page maps Usage facts and shows no step as null', () => {
   const page = expensePageOf(
     expenseScope,
-    { summary, rows: [usageRow(1), usageRow(2)], next: 2 },
+    usageOperation([usageAttempt(1), usageAttempt(2)]),
+    0,
     new Map([[id(101), stepFor(1)]]),
   );
-  assert.equal(page.state, 'available');
   assert.ok(page.state === 'available');
-  assert.deepEqual(page.states, summary.states);
+  assert.equal(page.disposition, 'pending');
+  assert.equal(page.closedToNew, false);
+  assert.equal(page.bookedUsd, '0.000123');
+  assert.equal(page.capMicrousd, '1000');
+  assert.deepEqual(page.states, {
+    reserved: 1,
+    dispatch_committed: 0,
+    uncertain: 0,
+    settled: 1,
+    released: 0,
+  });
+  assert.deepEqual(page.inputTokens, {
+    measured: 5,
+    known: 1,
+    unknown: 0,
+    notFinal: 1,
+  });
+  assert.deepEqual(page.outputTokens, {
+    measured: 6,
+    known: 1,
+    unknown: 0,
+    notFinal: 1,
+  });
+  assert.deepEqual(page.allowance, { status: 'not-recorded' });
   assert.deepEqual(page.rows[0]?.step, {
     stepId: id(201),
     logicalAttemptId: 'logical-1',
     ordinal: 1,
   });
+  assert.deepEqual(page.rows[0]?.final, {
+    source: 'runtime',
+    inputTokens: 5,
+    outputTokens: 6,
+  });
   assert.equal(page.rows[1]?.step, null);
+  assert.equal(page.rows[1]?.final, null);
   assert.equal(page.rows[0]?.usageOrdinal, 1);
-  assert.equal(decodeExpenseCursor(STORY, ATTEMPT, page.nextCursor ?? ''), 2);
+  assert.equal(page.nextCursor, null);
   assert.ok(!JSON.stringify(page).includes(id(101)));
   assert.ok(!JSON.stringify(page).includes('dispatch-1'));
 });
 
-test('expense page is corrupt for a mismatched step, an unknown state, a hidden disposition or too many rows', () => {
+test('expense page shows an authorized call as possibly sent and an unknown outcome as uncertain', () => {
+  const page = expensePageOf(
+    expenseScope,
+    usageOperation([
+      attemptView('authorized'),
+      attemptView('authorized', ['unknown_outcome']),
+      attemptView('settled', ['amount_conflict']),
+    ]),
+    0,
+    new Map(),
+  );
+  assert.ok(page.state === 'available');
+  assert.deepEqual(
+    page.rows.map((row) => [row.state, row.disposition, row.held]),
+    [
+      ['dispatch_committed', 'pending', false],
+      ['uncertain', 'uncertain', true],
+      ['settled', 'conflict', true],
+    ],
+  );
+  assert.equal(page.disposition, 'conflict');
+  assert.equal(page.held, true);
+});
+
+test('expense page pages by Usage ordinal and is corrupt for a mismatched step or an unknown state', () => {
+  const many = Array.from({ length: 51 }, (_, i) => usageAttempt(i + 1));
+  const first = expensePageOf(
+    expenseScope,
+    usageOperation(many),
+    0,
+    new Map(),
+  );
+  assert.ok(first.state === 'available');
+  assert.equal(first.rows.length, 50);
+  assert.equal(
+    decodeExpenseCursor(STORY, ATTEMPT, first.nextCursor ?? ''),
+    50,
+  );
+  const second = expensePageOf(
+    expenseScope,
+    usageOperation(many),
+    50,
+    new Map(),
+  );
+  assert.ok(second.state === 'available');
+  assert.deepEqual(
+    second.rows.map((row) => row.usageOrdinal),
+    [51],
+  );
+  assert.equal(second.nextCursor, null);
+
   const corrupt = (page: { state: string; coverage?: string }) => {
     assert.equal(page.state, 'unavailable');
     assert.equal(page.coverage, 'corrupt');
@@ -744,51 +824,18 @@ test('expense page is corrupt for a mismatched step, an unknown state, a hidden 
   corrupt(
     expensePageOf(
       expenseScope,
-      { summary, rows: [usageRow(1)], next: null },
+      usageOperation([usageAttempt(1)]),
+      0,
       new Map([[id(101), stepFor(1, 'other')]]),
     ),
   );
   corrupt(
     expensePageOf(
       expenseScope,
-      {
-        summary: { ...summary, states: { ...summary.states, odd: 1 } as never },
-        rows: [],
-        next: null,
-      },
-      new Map(),
-    ),
-  );
-  corrupt(
-    expensePageOf(
-      expenseScope,
-      {
-        summary,
-        rows: [{ ...usageRow(1), disposition: 'denied' as never }],
-        next: null,
-      },
-      new Map(),
-    ),
-  );
-  corrupt(
-    expensePageOf(
-      expenseScope,
-      {
-        summary: { ...summary, internalField: 1 } as never,
-        rows: [],
-        next: null,
-      },
-      new Map(),
-    ),
-  );
-  corrupt(
-    expensePageOf(
-      expenseScope,
-      {
-        summary,
-        rows: Array.from({ length: 51 }, (_, i) => usageRow(i + 1)),
-        next: null,
-      },
+      usageOperation([
+        { ...usageAttempt(1), state: 'odd' as AttemptView['state'] },
+      ]),
+      0,
       new Map(),
     ),
   );
@@ -798,17 +845,14 @@ test('expense page keeps a wide exact decimal and refuses invalid decimal syntax
   const wide = `${'9'.repeat(53)}.${'1'.repeat(50)}`;
   const page = expensePageOf(
     expenseScope,
-    {
-      summary: { ...summary, bookedUsd: wide, capMicrousd: '7'.repeat(60) },
-      rows: [],
-      next: null,
-    },
+    usageOperation([], { settledUsd: wide, capMicrousd: BigInt('7'.repeat(60)) }),
+    0,
     new Map(),
   );
   assert.ok(page.state === 'available');
   assert.equal(page.bookedUsd, wide);
   assert.equal(page.capMicrousd, '7'.repeat(60));
-  for (const bookedUsd of [
+  for (const settledUsd of [
     '1e-7',
     '-1',
     '01',
@@ -821,18 +865,16 @@ test('expense page keeps a wide exact decimal and refuses invalid decimal syntax
   ]) {
     const refused = expensePageOf(
       expenseScope,
-      { summary: { ...summary, bookedUsd }, rows: [], next: null },
+      usageOperation([], { settledUsd }),
+      0,
       new Map(),
     );
-    assert.equal(refused.state, 'unavailable', bookedUsd);
+    assert.equal(refused.state, 'unavailable', settledUsd);
   }
   const tooWideMicro = expensePageOf(
     expenseScope,
-    {
-      summary: { ...summary, capMicrousd: '7'.repeat(61) },
-      rows: [],
-      next: null,
-    },
+    usageOperation([], { capMicrousd: BigInt('7'.repeat(61)) }),
+    0,
     new Map(),
   );
   assert.equal(tooWideMicro.state, 'unavailable');

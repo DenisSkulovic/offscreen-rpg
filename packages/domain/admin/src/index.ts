@@ -9,5 +9,3 @@ export {
 export { errorCode } from './failures.js';
 export { readLocalAdminProfile } from './local-profile.js';
 export { createAdminOperations, type AdminOperations } from './operations.js';
-/* The API builds the Usage side through here; only this package imports it. */
-export { createAccountAdministration } from '@offscreen/usage/administration';

@@ -66,16 +66,8 @@ export function accountUsageOptions(ownerTag: string, userId: string) {
   });
 }
 
-/**
- * One intended change. A retry sends exactly this again, with the same ID. The transport
- * is not sent: it names the lane of `body.laneId` for the operator.
- */
-export type AllowanceCommand = {
-  commandId: string;
-  transport: 'scripted' | 'live';
-  /** Always bound to the lane that was read; only the HTTP contract still accepts none. */
-  body: SetAllowance & { laneId: string };
-};
+/** One intended change. A retry sends exactly this again, with the same ID. */
+export type AllowanceCommand = { commandId: string; body: SetAllowance };
 
 export function sendAllowance(
   ownerTag: string,
@@ -98,16 +90,16 @@ export const isNotAvailable = (error: unknown): boolean =>
 
 const NOT_SAVED: Partial<Record<string, string>> = {
   '409 allowance_revision_mismatch':
-    'the account policy changed after you read it. Check the refreshed figures and submit again.',
+    'the limit changed after you read it. Check the refreshed figures and submit again.',
   '409 allowance_command_conflict':
     'this change ID already belongs to a different change. Check the refreshed figures and submit again.',
   '409 allowance_unavailable':
-    'the allowance cannot be changed as submitted (the administered lane changed, there is no single account or lane, or the policy is unsupported). Check the refreshed figures and submit again.',
+    "the limit cannot be changed as submitted (the Usage account is not this user's). Check the refreshed figures and submit again.",
   '400 invalid_request': 'the server rejected the request as invalid.',
 };
 
 /**
- * Why the server certainly saved nothing, or undefined. The caller names the lane. Every other failure (lost response,
+ * Why the server certainly saved nothing, or undefined. The caller names the mode. Every other failure (lost response,
  * timeout, 503, refused access, unreadable success) may follow a saved change.
  */
 export function notSavedReason(error: unknown): string | undefined {

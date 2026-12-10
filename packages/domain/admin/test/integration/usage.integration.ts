@@ -1,0 +1,267 @@
+// Admin's Usage read and allowance change against a real database and the real Usage
+// ledger. Needs DB_TEST_ADMIN_URL (see test/fixtures/database.ts).
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import {
+  createAccount,
+  financeTransaction,
+  setLimit,
+} from '@offscreen/usage/administration';
+import type { AdminCaller, SessionCheck } from '../../src/authorization.js';
+import { createAdminOperations } from '../../src/operations.js';
+import type { AdminAction, AdminGrant } from '../../src/schemas.js';
+import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+
+const ENVIRONMENT = 'offscreen-0123456789abcdef';
+const DESIGNATION = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
+const FAR = '2999-01-01T00:00:00.000Z';
+
+let testDb: TestDatabase;
+let accountId: string;
+
+const grant = (
+  action: AdminAction,
+  resourceUserId: string | null,
+  expiresAt = FAR,
+): AdminGrant => ({
+  designationId: DESIGNATION,
+  actorUserId: 'staff',
+  action,
+  resourceUserId,
+  environment: ENVIRONMENT,
+  purpose: 'local-development-administration',
+  expiresAt,
+});
+
+const allOn = (userId: string, expiresAt = FAR) => [
+  grant('control.enter', null, expiresAt),
+  grant('account.usage.read', userId, expiresAt),
+  grant('account.allowance.set', userId, expiresAt),
+];
+
+/** Operations on the test database, with the real runtime and allowance logins. */
+function operations({
+  grants = [...allOn('player'), grant('account.usage.read', 'other')],
+  now = () => new Date(),
+} = {}) {
+  return createAdminOperations({
+    db: testDb.db,
+    usageDb: testDb.usageDb,
+    environment: ENVIRONMENT,
+    grants,
+    now,
+  });
+}
+
+const callerWith = (sessions: SessionCheck[] = []): AdminCaller => ({
+  actorId: 'staff',
+  recheckSession: async () => sessions.shift() ?? 'current',
+});
+
+const change = (extra: Record<string, unknown> = {}) => ({
+  targetUserId: 'player',
+  commandId: randomUUID(),
+  mode: 'live' as const,
+  accountId,
+  expectedVersion: null as string | null,
+  limitMicrousd: '5000000',
+  reason: 'local development',
+  ...extra,
+});
+
+/** Every account-scoped limit change, oldest first. */
+const limitChanges = async () =>
+  (
+    await testDb.admin.query<{ mode: string; amount: string; version: number }>(
+      `select l.mode, c.amount_microusd::text as amount, c.version
+         from usage_limit_change c join usage_limit l on l.id = c.limit_id
+        where l.account_id is not null
+        order by c.version, l.mode`,
+    )
+  ).rows;
+
+before(async () => {
+  testDb = await createTestDatabase();
+  await testDb.admin.query(
+    `insert into "user" (id, name, email) values
+       ('player', 'Player', 'player@example.test'),
+       ('other', 'Other', 'other@example.test')`,
+  );
+  const opened = await financeTransaction(testDb.db, (tx, fin) =>
+    createAccount(tx, fin, 'player'),
+  );
+  assert.equal(opened.status, 'committed');
+  const value = (opened as { value: { status: string; accountId: string } }).value;
+  assert.equal(value.status, 'account');
+  accountId = value.accountId;
+  // A platform limit in live mode only, set by the provisioning login.
+  const platform = await financeTransaction(testDb.owner, (tx, fin) =>
+    setLimit(tx, fin, {
+      changeId: randomUUID(),
+      mode: 'live',
+      accountId: null,
+      window: 'day',
+      amountMicrousd: 7n,
+      expectedVersion: null,
+      operatorId: 'setup',
+      reason: 'setup',
+    }),
+  );
+  assert.equal(platform.status, 'committed');
+});
+
+after(async () => {
+  await testDb?.close();
+});
+
+test('a user without a Usage account is missingAccount, never zeros', async () => {
+  const result = await operations().readUsage(callerWith(), 'other');
+  assert.ok(result.ok);
+  assert.equal(result.value.status, 'missingAccount');
+});
+
+test('a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
+  const ops = operations();
+  const caller = callerWith();
+  const first = change();
+  assert.deepEqual(await ops.setAllowance(caller, first), {
+    ok: true,
+    value: { status: 'applied', version: '1' },
+  });
+  // The identical command replays with the version it gave, and writes nothing.
+  assert.deepEqual(await ops.setAllowance(caller, first), {
+    ok: true,
+    value: { status: 'sameCommand', version: '1' },
+  });
+  // Same command ID, other body.
+  assert.deepEqual(
+    await ops.setAllowance(caller, { ...first, limitMicrousd: '1' }),
+    { ok: false, code: 'allowance_command_conflict' },
+  );
+  // A stale expected version is refused, never rebased.
+  assert.deepEqual(await ops.setAllowance(caller, change()), {
+    ok: false,
+    code: 'allowance_revision_mismatch',
+  });
+  // An account ID that is not the target user's account.
+  assert.deepEqual(
+    await ops.setAllowance(caller, change({ accountId: randomUUID() })),
+    { ok: false, code: 'allowance_unavailable' },
+  );
+  assert.deepEqual(await limitChanges(), [
+    { mode: 'live', amount: '5000000', version: 1 },
+  ]);
+
+  // The figures: the live account limit, then the platform's; scripted untouched.
+  const read = await ops.readUsage(caller, 'player');
+  assert.ok(read.ok && read.value.status === 'account');
+  assert.equal(read.value.accountId, accountId);
+  assert.equal(read.value.enabled, false);
+  assert.deepEqual(read.value.modes.scripted, { limits: [], settledBySource: {} });
+  assert.deepEqual(
+    read.value.modes.live.limits.map((l) => [l.scope, l.window, l.limitMicrousd, l.version]),
+    [
+      ['account', 'lifetime', '5000000', '1'],
+      ['platform', 'day', '7', '1'],
+    ],
+  );
+  assert.deepEqual(read.value.modes.live.limits[0], {
+    scope: 'account',
+    window: 'lifetime',
+    limitMicrousd: '5000000',
+    version: '1',
+    countedMicrousd: '0',
+    settledMicrousd: '0',
+    heldMicrousd: '0',
+    remainingMicrousd: '5000000',
+  });
+});
+
+test('a disclosure and a change attempt are each audited with their subject', async () => {
+  const ops = operations();
+  const caller = callerWith();
+  const command = change({ mode: 'scripted' });
+  assert.ok((await ops.setAllowance(caller, command)).ok);
+  assert.ok((await ops.readUsage(caller, 'player')).ok);
+  const { rows } = await testDb.admin.query<{
+    action: string;
+    outcome: string;
+    subject_user_id: string | null;
+    correlation_id: string;
+  }>(
+    `select action, outcome, subject_user_id, correlation_id
+       from admin.access_audit order by observed_at desc limit 2`,
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.action, r.outcome, r.subject_user_id]),
+    [
+      ['account.usage.read', 'disclosure-authorized', 'player'],
+      ['account.allowance.set', 'mutation-authorized', 'player'],
+    ],
+  );
+  assert.equal(rows[1]?.correlation_id, command.commandId);
+});
+
+test('a grant expired by the database clock refuses reads and saves nothing', async () => {
+  // The process clock says the grants are current; the database clock says not.
+  const ops = operations({
+    grants: allOn('player', '2001-01-01T00:00:00.000Z'),
+    now: () => new Date('2000-01-01T00:00:00.000Z'),
+  });
+  const unchanged = await limitChanges();
+  assert.deepEqual(await ops.readUsage(callerWith(), 'player'), {
+    ok: false,
+    code: 'not_available',
+  });
+  assert.deepEqual(
+    await ops.setAllowance(callerWith(), change({ expectedVersion: '1' })),
+    { ok: false, code: 'not_available' },
+  );
+  assert.deepEqual(await limitChanges(), unchanged);
+});
+
+test('after Usage wrote, a failed final check never says "not saved"', async () => {
+  for (const [session, expected] of [
+    ['changed', 'web_owner_changed'],
+    ['unavailable', 'outcome_unknown'],
+  ] as const) {
+    const changes = (await limitChanges()).length;
+    const read = await operations().readUsage(callerWith(), 'player');
+    assert.ok(read.ok && read.value.status === 'account');
+    const live = read.value.modes.live.limits.find((l) => l.scope === 'account');
+    const result = await operations().setAllowance(
+      callerWith(['current', session]),
+      change({ expectedVersion: live!.version, limitMicrousd: '6000000' }),
+    );
+    assert.deepEqual(result, { ok: false, code: expected });
+    // The change was admitted and saved; only the receipt is withheld.
+    assert.equal((await limitChanges()).length, changes + 1);
+  }
+});
+
+test('the ordinary runtime login cannot write limits or their change records', async () => {
+  await testDb.admin.query('set role game_runtime');
+  try {
+    await assert.rejects(
+      testDb.admin.query(
+        `insert into usage_limit (id, mode, account_id, "window", amount_microusd, version)
+         values (gen_random_uuid(), 'scripted', null, 'lifetime', 1, 1)`,
+      ),
+      /permission denied/,
+    );
+    await assert.rejects(
+      testDb.admin.query('update usage_limit set amount_microusd = 0'),
+      /permission denied/,
+    );
+    await assert.rejects(
+      testDb.admin.query(
+        `insert into usage_limit_change (change_id, limit_id, version, amount_microusd, operator_id, reason)
+         values (gen_random_uuid(), gen_random_uuid(), 1, 1, 'x', 'x')`,
+      ),
+      /permission denied/,
+    );
+  } finally {
+    await testDb.admin.query('reset role');
+  }
+});

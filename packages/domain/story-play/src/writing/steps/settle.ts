@@ -1,10 +1,9 @@
 import { sql } from 'drizzle-orm';
 import {
   financeTransaction,
-  observeAttempt,
-  type AttemptBinding,
+  settleAttempt,
   type FinanceResult,
-  type RunRef,
+  type Settled,
 } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
@@ -14,11 +13,11 @@ import { referenceContent } from '../../content/write.js';
 import type { STEP_STATUSES } from '../../db/tables/index.js';
 import type { LiveExchangeReceipt } from '@offscreen/models/execution';
 import type { WriterPurposePolicy } from '../route-policy.js';
+import type { RunRef } from '../attempts/bind.js';
 import {
-  buildObservation,
-  correlationOf,
-  evidenceSourceForTransport,
+  outcomeOf,
   settlementObservationKind,
+  type AttemptBinding,
   type StepEvidence,
 } from './binding.js';
 import {
@@ -82,8 +81,8 @@ export interface SettleStepInput extends ObservedStep {
 }
 
 export interface SettleStepDeps {
-  /** Usage observation; replaced only by unit tests. */
-  readonly observeAttempt?: typeof observeAttempt;
+  /** Usage settlement; replaced only by unit tests. */
+  readonly settleAttempt?: typeof settleAttempt;
   readonly policy?: Pick<WriterPurposePolicy, 'transport'>;
   readonly liveReceipt?: LiveExchangeReceipt;
 }
@@ -107,22 +106,18 @@ type Observed =
     }
   | { readonly kind: 'refused'; readonly reason: string };
 
-function financialDispositionOf(
-  result:
-    | {
-        readonly status: 'applied';
-        readonly state: string;
-        readonly held: boolean;
-      }
-    | { readonly status: 'conflict' },
-): FinancialDisposition {
-  if (result.status === 'conflict' || result.held) {
+/**
+ * How Usage finished: settled and consistent, held on a conflict, or still unknown. An
+ * overrun is booked in full, so it is consistent.
+ */
+function financialDispositionOf(result: Settled): FinancialDisposition {
+  if (
+    result.flags.includes('amount_conflict') ||
+    result.flags.includes('effect_conflict')
+  ) {
     return 'held';
   }
-  if (result.state === 'settled') {
-    return 'compatible';
-  }
-  return 'unresolved';
+  return result.status === 'settled' ? 'compatible' : 'unresolved';
 }
 
 const stepRow = (input: ObservedStep) =>
@@ -130,27 +125,10 @@ const stepRow = (input: ObservedStep) =>
     and logical_attempt_id = ${String(input.try)}`;
 
 /**
- * One observation under the finance lock, then the scope lock, the attempt and the step
- * row. Late evidence is accepted: no play authority and no `running` attempt is needed,
- * only the caller's executor and Run.
+ * One settlement report under the finance lock, then the scope lock, the attempt and the
+ * step row. Late evidence is accepted: no play authority and no `running` attempt is
+ * needed, only the caller's executor.
  */
-function observationForStep(
-  deps: SettleStepDeps,
-  input: ObservedStep,
-  kind: 'final_charge' | 'uncertain',
-  evidence: StepEvidence,
-): ReturnType<typeof buildObservation> {
-  const payload = {
-    kind,
-    binding: input.binding,
-    evidence,
-    actorId: input.userId,
-    source: 'runtime' as const,
-    observedAt: input.observedAt,
-  };
-  return buildObservation(payload);
-}
-
 function observeStep(
   db: Db,
   deps: SettleStepDeps,
@@ -158,14 +136,14 @@ function observeStep(
   kind: 'final_charge' | 'uncertain',
   evidence: StepEvidence,
   record: (
-    tx: Parameters<typeof observeAttempt>[0],
+    tx: Parameters<typeof settleAttempt>[0],
     step: StoredStep,
     /** Read under the attempt row lock. */
     erasurePending: boolean,
     financialDisposition: FinancialDisposition,
   ) => Promise<StoredStep>,
 ): Promise<FinanceResult<Observed>> {
-  const observe = deps.observeAttempt ?? observeAttempt;
+  const settle = deps.settleAttempt ?? settleAttempt;
   return financeTransaction(db, async (tx, fin): Promise<Observed> => {
     await lockContentScopeShared(tx, input.storyId);
     const attempt = await lockStepAttempt(tx, input);
@@ -184,28 +162,14 @@ function observeStep(
       return { kind: 'refused', reason: 'not_dispatched' };
     }
 
-    const result = await observe(
-      tx,
-      fin,
-      evidenceSourceForTransport(
-        deps.policy ?? { transport: 'scripted' },
-        deps.liveReceipt,
-      ),
-      input.run,
-      row.usage_attempt_id,
-      correlationOf(input.binding),
-      observationForStep(deps, input, kind, evidence),
-    );
+    const result = await settle(tx, fin, {
+      attemptId: row.usage_attempt_id,
+      outcome: outcomeOf(kind, evidence),
+    });
     if (result.status === 'denied') {
       return { kind: 'refused', reason: result.reason };
     }
-    // A recorded conflict has an observation to commit; a bare one wrote nothing.
-    if (result.status !== 'applied' && !('observationId' in result)) {
-      return { kind: 'refused', reason: result.status };
-    }
-    const financialDisposition = financialDispositionOf(
-      result.status === 'conflict' ? result : result,
-    );
+    const financialDisposition = financialDispositionOf(result);
     return {
       kind: 'applied',
       financialDisposition,

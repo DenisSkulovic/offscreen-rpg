@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drizzle } from 'drizzle-orm/pg-proxy';
-import type {
-  AccountAdministration,
-  SetAccountAllowanceResult,
-} from '@offscreen/usage/administration';
 import type { Db } from '@offscreen/db';
 import type { AdminCaller, SessionCheck } from '../src/authorization.js';
 import { errorCode } from '../src/failures.js';
@@ -39,31 +35,28 @@ const allOn = (userId: string) => [
   grant('account.allowance.set', userId),
 ];
 
-const LANE_ID = '00000000-0000-4000-8000-0000000000aa';
-/** Before lane binding; only recovers an existing receipt. */
-const legacyCommand = {
+const command = {
   targetUserId: 'player',
   commandId: COMMAND_ID,
+  mode: 'live' as const,
   accountId: ID,
-  expectedRevision: '1',
+  expectedVersion: '1',
   limitMicrousd: '5000000',
   reason: 'local development',
-};
-const command = { ...legacyCommand, laneId: LANE_ID };
-const applied: SetAccountAllowanceResult = {
-  status: 'applied',
-  actionId: COMMAND_ID,
-  resultRevision: '2',
 };
 
 type AuditRow = Record<string, unknown>;
 
-/** Real AuthN queries against two fake users; audit inserts are recorded. */
+/**
+ * Real AuthN queries against two fake users; audit inserts are recorded. Usage is
+ * not reachable here: any use of its database is recorded and fails. Everything from
+ * the Usage call on is in test/integration.
+ */
 function setup({
   grants = [enter, ...allOn('player')],
   sessions = [] as SessionCheck[],
   auditFails = false,
-  write = async (): Promise<SetAccountAllowanceResult> => applied,
+  authnBlocks = undefined as Promise<void> | undefined,
   now = () => NOW,
   reportThrows = false,
 } = {}) {
@@ -71,6 +64,7 @@ function setup({
   const audit: AuditRow[][] = [];
   const queried: unknown[][] = [];
   const reader = drizzle(async (_sql, params) => {
+    await authnBlocks;
     events.push('authn');
     queried.push(params);
     const rows = ['player', 'other']
@@ -90,18 +84,14 @@ function setup({
       },
     }),
   } as unknown as Db;
-  const written: Record<string, unknown>[] = [];
-  const accountAdministration: AccountAdministration = {
-    async readAccountUsage() {
-      events.push('usage-read');
-      return { status: 'missingAccount', observedAt: NOW.toISOString() };
+  const usageDb = new Proxy({} as Db, {
+    get: () => async () => {
+      events.push('usage');
+      throw Object.assign(new Error('Usage is not reachable'), {
+        code: '08006',
+      });
     },
-    async setAccountAllowance(input) {
-      events.push('usage-write');
-      written.push(input);
-      return write();
-    },
-  };
+  });
   const failures: string[] = [];
   const operations = createAdminOperations({
     reportFailure: (step, error) => {
@@ -111,7 +101,7 @@ function setup({
       }
     },
     db,
-    accountAdministration,
+    usageDb,
     environment: ENVIRONMENT,
     grants,
     now,
@@ -123,7 +113,7 @@ function setup({
       return sessions.shift() ?? 'current';
     },
   };
-  return { operations, caller, events, audit, queried, written, failures };
+  return { operations, caller, events, audit, queried, failures };
 }
 
 const code = (result: { ok: boolean; code?: string }) =>
@@ -243,12 +233,6 @@ test('an empty list queries nobody and still leaves one audit row', async () => 
   assert.equal(audit[0]?.[0]?.coverage, 'empty-list');
 });
 
-test('a read is audited before it is released', async () => {
-  const { operations, caller, events } = setup();
-  assert.ok((await operations.readUsage(caller, 'player')).ok);
-  assert.deepEqual(events, ['authn', 'usage-read', 'audit', 'session']);
-});
-
 test('a failed audit withholds reads and stops a change before Usage', async () => {
   const { operations, caller, events, failures } = setup({ auditFails: true });
   for (const result of [
@@ -259,8 +243,14 @@ test('a failed audit withholds reads and stops a change before Usage', async () 
   ]) {
     assert.deepEqual(result, { ok: false, code: 'unavailable' });
   }
-  assert.ok(!events.includes('usage-write'));
-  assert.deepEqual(failures, Array(4).fill('audit 57014'));
+  // The Usage read fails first; the change stops at its audit row.
+  assert.deepEqual(failures, [
+    'audit 57014',
+    'audit 57014',
+    'grant-check 08006',
+    'audit 57014',
+  ]);
+  assert.deepEqual(events, ['authn', 'authn', 'authn', 'usage', 'authn']);
 });
 
 test('a session that ended or changed releases nothing', async () => {
@@ -279,7 +269,7 @@ test('a session that ended or changed releases nothing', async () => {
       await write.operations.setAllowance(write.caller, command),
       { ok: false, code: expected },
     );
-    assert.deepEqual(write.written, []);
+    assert.ok(!write.events.includes('usage'));
   }
 });
 
@@ -299,140 +289,38 @@ test('a grant expiring during a read withholds the response', async () => {
   assert.equal(code(result), 'forbidden');
 });
 
-test('a change is audited, rechecked, then written under that audit ID', async () => {
-  const { operations, caller, events, audit, written } = setup();
+test('a change is audited and rechecked before Usage is reached', async () => {
+  const { operations, caller, events, audit, failures } = setup();
+  // Usage is down here, so the change stops before writing: nothing was saved.
   assert.deepEqual(await operations.setAllowance(caller, command), {
-    ok: true,
-    value: applied,
+    ok: false,
+    code: 'unavailable',
   });
-  assert.deepEqual(events, [
-    'authn',
-    'audit',
-    'session',
-    'usage-write',
-    'session',
-  ]);
+  assert.deepEqual(events, ['authn', 'audit', 'session', 'usage']);
   const row = audit[0]?.[0];
   assert.equal(row?.outcome, 'mutation-authorized');
   assert.equal(row?.correlationId, COMMAND_ID);
-  assert.deepEqual(written, [
-    { ...command, actorId: 'staff', auditId: row?.id },
-  ]);
+  assert.deepEqual(failures, ['account-lookup 08006']);
 });
 
-test('the lane passes to Usage unchanged, and a legacy replay sends none', async () => {
-  const { operations, caller, written } = setup();
-  await operations.setAllowance(caller, command);
-  await operations.setAllowance(caller, legacyCommand);
-  assert.deepEqual(
-    written.map((input) => input.laneId),
-    [LANE_ID, undefined],
-  );
-  assert.ok(!('laneId' in written[1]!));
-});
-
-test('after Usage ran, a failed final check never sounds like "not saved"', async () => {
-  for (const [session, expected] of [
-    ['changed', 'web_owner_changed'],
-    ['unauthenticated', 'unauthenticated'],
-    ['unavailable', 'outcome_unknown'],
-  ] as const) {
-    const { operations, caller, written } = setup({
-      sessions: ['current', session],
-    });
-    assert.deepEqual(await operations.setAllowance(caller, command), {
-      ok: false,
-      code: expected,
-    });
-    assert.equal(written.length, 1);
-  }
-
-  let time = NOW;
-  const expiring = setup({
-    now: () => time,
-    write: async () => {
-      time = new Date(LATER);
-      return applied;
-    },
-  });
-  assert.equal(
-    code(await expiring.operations.setAllowance(expiring.caller, command)),
-    'outcome_unknown',
-  );
-});
-
-test('Usage answers map to stable refusal codes', async () => {
-  const answers = [
-    [{ status: 'commitUnknown' }, 'outcome_unknown'],
-    [{ status: 'conflict' }, 'allowance_command_conflict'],
-    [
-      { status: 'denied', reason: 'revision_mismatch' },
-      'allowance_revision_mismatch',
-    ],
-    [{ status: 'denied', reason: 'lane_missing' }, 'allowance_unavailable'],
-    [{ status: 'denied', reason: 'lane_mismatch' }, 'allowance_unavailable'],
-    [
-      { status: 'denied', reason: 'lane_binding_required' },
-      'allowance_unavailable',
-    ],
-    [{ status: 'denied', reason: 'transaction_failed' }, 'unavailable'],
-    [{ status: 'denied', reason: 'something_new' }, 'outcome_unknown'],
-  ] as const;
-  for (const [answer, expected] of answers) {
-    const { operations, caller } = setup({ write: async () => answer });
+test('an invalid change is refused before anything is audited', async () => {
+  const { operations, caller, events } = setup();
+  for (const bad of [
+    { ...command, mode: 'both' },
+    { ...command, expectedVersion: '0' },
+    { ...command, limitMicrousd: '1.5' },
+    { ...command, reason: '  ' },
+    { ...command, commandId: COMMAND_ID.toUpperCase() },
+  ]) {
     assert.equal(
-      code(await operations.setAllowance(caller, command)),
-      expected,
+      code(await operations.setAllowance(caller, bad as typeof command)),
+      'invalid_request',
     );
   }
-  const thrown = setup({
-    write: async () => {
-      throw new Error('socket closed');
-    },
-  });
-  assert.equal(
-    code(await thrown.operations.setAllowance(thrown.caller, command)),
-    'outcome_unknown',
-  );
+  assert.deepEqual(events, []);
 });
 
-test('a failure once Usage was called is never answered as "nothing saved"', async () => {
-  // The clock fails only after the write, inside the final grant check.
-  let written = false;
-  const clockFails = setup({
-    now: () => {
-      if (written) {
-        throw new Error('clock gone');
-      }
-      return NOW;
-    },
-    write: async () => {
-      written = true;
-      return applied;
-    },
-  });
-  assert.equal(
-    code(await clockFails.operations.setAllowance(clockFails.caller, command)),
-    'outcome_unknown',
-  );
-  assert.deepEqual(clockFails.failures, ['allowance-write unknown']);
-
-  // A reporter that throws changes no answer, before or after the write.
-  for (const [write, expected] of [
-    [async () => ({ status: 'commitUnknown' }) as const, 'outcome_unknown'],
-    [
-      async () => {
-        throw new Error('socket closed');
-      },
-      'outcome_unknown',
-    ],
-  ] as const) {
-    const { operations, caller } = setup({ reportThrows: true, write });
-    assert.equal(
-      code(await operations.setAllowance(caller, command)),
-      expected,
-    );
-  }
+test('a reporter that throws changes no answer', async () => {
   const beforeWrite = setup({ reportThrows: true, auditFails: true });
   assert.equal(
     code(
@@ -440,20 +328,15 @@ test('a failure once Usage was called is never answered as "nothing saved"', asy
     ),
     'unavailable',
   );
-  assert.deepEqual(beforeWrite.written, []);
+  assert.ok(!beforeWrite.events.includes('usage'));
 });
 
 test('four requests run at once, and shutdown waits for them', async () => {
   let finish = () => {};
   const blocked = new Promise<void>((resolve) => (finish = resolve));
-  const { operations, caller, written } = setup({
-    write: async () => {
-      await blocked;
-      return applied;
-    },
-  });
+  const { operations, caller, events } = setup({ authnBlocks: blocked });
   const running = [1, 2, 3, 4].map(() =>
-    operations.setAllowance(caller, command),
+    operations.readAccount(caller, 'player'),
   );
   assert.equal(code(await operations.me(caller)), 'unavailable');
 
@@ -462,7 +345,7 @@ test('four requests run at once, and shutdown waits for them', async () => {
   const settled = operations.settled().then(() => (drained = true));
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(drained, false);
-  assert.equal(written.length, 4);
+  assert.deepEqual(events, []);
 
   finish();
   await settled;

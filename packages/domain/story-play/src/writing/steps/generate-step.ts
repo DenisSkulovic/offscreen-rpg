@@ -16,12 +16,6 @@ import {
   type StepOperationPorts,
   usdDecimalLexemesEqual,
 } from '@offscreen/models/execution';
-import {
-  consumePermit,
-  type AttemptBinding,
-  type DispatchPermit,
-  type RunRef,
-} from '@offscreen/usage/composition';
 import { z } from 'zod';
 import type { Db } from '@offscreen/db';
 import type { PreviewPublisher } from '../preview.js';
@@ -30,7 +24,8 @@ import type {
   WriterAdmissionPolicy,
   WriterPurposePolicy,
 } from '../route-policy.js';
-import { authorizeStep } from './authorize.js';
+import { authorizeStep, consumePermit, type DispatchPermit } from './authorize.js';
+import type { RunRef } from '../attempts/bind.js';
 import { captureBodies } from './capture.js';
 import { releaseUnsentStep } from './release.js';
 import type { FenceIdentity } from '../attempts/fence.js';
@@ -39,6 +34,8 @@ import {
   liveExchangeBindingOf,
   registerObservationOnReceipt,
   settlementObservationKind,
+  type AttemptBinding,
+  type EvidenceMeasurement,
   type StepEvidence,
 } from './binding.js';
 import {
@@ -165,12 +162,12 @@ function accepted(native: NativeOk): StepObservation {
 
 /**
  * The provider's token counts under the quote's native units. An unreported count is left
- * out, so Usage keeps its `missing_metering` hold.
+ * out.
  */
 function metadataMeasurements(
   receipt: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }>,
 ): StepEvidence['measurements'] {
-  const items: StepEvidence['measurements'] = [];
+  const items: EvidenceMeasurement[] = [];
   if (receipt.tokens.prompt !== undefined) {
     items.push({
       state: 'known',
@@ -422,7 +419,7 @@ export async function generateStep(
       }),
     authorizeDispatch: () =>
       guard(async () => {
-        const result = await custody.authorizeStep(db, ctx, {
+        const result = await custody.authorizeStep(db, {}, {
           ...step,
           run: input.run,
           binding: binding!,
@@ -464,7 +461,7 @@ export async function generateStep(
       native = await ctx.invoker.invokeNative(capped as never, {
         ...(preview && { preview }),
         consume: (bytes) =>
-          custody.consumePermit(permit!, binding!, signal, bytes).status ===
+          custody.consumePermit(permit!, signal, bytes).status ===
           'consumed',
         onEffectId: (id) => {
           if (identityConflict !== undefined) {
@@ -484,9 +481,6 @@ export async function generateStep(
                   amountLexeme: null,
                   measurements: [],
                 },
-                actorId: input.userId,
-                source: 'runtime',
-                observedAt: new Date().toISOString(),
               });
             }
             effectWrite = custody
@@ -534,10 +528,7 @@ export async function generateStep(
           if (binding === undefined) {
             return notSent;
           }
-          const released = await custody.releaseUnsentStep(db, {
-            ...step,
-            run: input.run,
-          });
+          const released = await custody.releaseUnsentStep(db, step);
           if (
             released.status === 'committed' &&
             released.value.kind === 'released'
@@ -699,9 +690,6 @@ export async function generateStep(
             kind: observationKind,
             binding: binding!,
             evidence,
-            actorId: input.userId,
-            source: 'runtime',
-            observedAt,
           });
         }
         let outcome: SettleStepInput['outcome'];

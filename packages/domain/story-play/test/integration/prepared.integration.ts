@@ -219,16 +219,16 @@ test('the Bell opening publishes into a prepared-origin story with no attempt or
     `select (select count(*)::int from story_play_attempt where admission_id = $1) as attempts,
             (select count(*)::int from usage_operation) as operations,
             (select count(*)::int from usage_attempt) as dispatches,
-            (select count(*)::int from usage_observation) as observations,
+            (select count(*)::int from usage_settlement) as settlements,
             (select count(*)::int from usage_account) as accounts`,
     [admissionId],
   );
-  // Usage holds reservations on operations and attempts: none of either exists.
+  // No financial operation, provider call or settlement exists.
   assert.deepEqual(none, {
     attempts: 0,
     operations: 0,
     dispatches: 0,
-    observations: 0,
+    settlements: 0,
     accounts: 0,
   });
 });

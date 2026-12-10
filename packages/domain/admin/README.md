@@ -8,7 +8,7 @@ Local-development administration: which staff member may see or change which acc
 
 | Entry | Contents | Consumers |
 | --- | --- | --- |
-| `@offscreen/admin` | Server only: `createAdminOperations` and the `AdminOperations`, `AdminCaller` and `AdminResult` types; `readLocalAdminProfile`; the two database login checks `checkRuntimeDatabaseRole` and `checkAllowanceDatabaseRole`, `expectedAllowanceRights` and the role lookup `allowanceRoleExists`; `errorCode`; `createAccountAdministration`, re-exported from Usage because only this package may import `@offscreen/usage/administration` | `apps/api` local Admin entry; `infra/development/admin-setup.mjs` (built files) |
+| `@offscreen/admin` | Server only: `createAdminOperations` and the `AdminOperations`, `AdminCaller` and `AdminResult` types; `readLocalAdminProfile`; the two database login checks `checkRuntimeDatabaseRole` and `checkAllowanceDatabaseRole`, `expectedAllowanceRights` and the role lookup `allowanceRoleExists`; `errorCode`. Only this package may import `@offscreen/usage/administration` | `apps/api` local Admin entry; `infra/development/admin-setup.mjs` (built files) |
 | `@offscreen/admin/schemas` | Browser-safe request, response and grant shapes | `apps/api` Admin controller, `@offscreen/admin-web` |
 | `@offscreen/admin/db` | The `admin.access_audit` table | `tools/db-migrations` schema registry |
 
@@ -17,14 +17,14 @@ Local-development administration: which staff member may see or change which acc
 | File | What it does |
 | --- | --- |
 | `src/authorization.ts` | Exact grants, the fresh session and grant check, the target check and its concealed denial |
-| `src/accounts.ts` | Account list, account summary and Usage read |
-| `src/allowance.ts` | The allowance change: admission before Usage, Usage's write, and the receipt or refusal; after Usage is called nothing unexpected is answered as "not saved" |
+| `src/accounts.ts` | Account list, account summary, and the Usage read of both modes with the database-clock grant check before and after it |
+| `src/allowance.ts` | The allowance change: admission and the account check before Usage, Usage's `setLimit` inside its transaction between two database-clock grant checks, and the receipt or refusal; after Usage is called nothing unexpected is answered as "not saved" |
 | `src/operations.ts` | The public operations, the four-request limit and shutdown |
 | `src/failures.ts` | Names the step and error code of an unexpected failure; a failing reporter changes no answer |
 | `src/local-profile.ts` | The private `.env.admin` file and its four grants |
 | `src/schemas.ts` | The shapes shared with the API and the browser |
 | `src/db/tables.ts` | The `admin.access_audit` table |
-| `src/db/queries.ts` | The audit insert |
+| `src/db/queries.ts` | The audit insert, the database-clock expiry check and the transaction bound |
 | `src/db/permissions.ts` | What the two database logins really are and may do, read from PostgreSQL's catalogs; the allowance login is compared with [`admin-allowance-grants.sql`](../../../infra/development/admin-allowance-grants.sql), whose small grammar it reads strictly; `allowanceRoleExists` tells setup whether the allowance login exists |
 
 Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/bootstrap/local-admin.ts` and `apps/api/src/modules/admin/`. Setup and use: [local Admin access](../../../docs/guides/local-admin.md). Local setup and API startup both run the two login checks.
@@ -36,20 +36,22 @@ Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/bootstrap/local-admin.ts` 
 ```bash
 pnpm --filter @offscreen/admin... build
 pnpm --filter @offscreen/admin test
+DB_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm --filter @offscreen/admin test:integration
 ```
 
-The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.test.mjs`, Usage's native account-administration suites and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
+The unit tests cover everything before Usage is called. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/config.test.mjs` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
 
 ## Known gaps
 
 - A lost response or an ended session can hide the receipt of a change that was saved (`outcome_unknown`). Read the account again; nothing is undone or retried automatically.
 - A logout that happens while Usage is already writing does not cancel that write.
 - Grants are fixed when the process starts. Removing or renewing one needs a restart.
-- Lane binding and the no-lane read are covered by unit, API, browser-component and native Usage tests, including a live lane appearing after a scripted read, and by the local Admin journey on an independently provisioned live lane through the API. A missing lane with an existing account is covered by unit tests only, because Usage cannot create that state.
+- A grant that expires between the change and its commit is checked by the second database-clock check, but no test reaches that instant deterministically.
+- The Usage read is two snapshots, one per mode, not one moment across both.
 - **Low:** a change in flight at shutdown is saved but answered `outcome_unknown`, because the shared auth drain refuses the final session check. Resending the same command returns the receipt.
 - **Low:** a timeout between two statements is logged with code `unknown`.
-- **Low:** a target refused by Usage's own database-time grant check after Admin's check passed answers 404 without a denial audit row.
+- **Low:** a target refused by the database-time grant check after the process-clock check passed answers 404 without a denial audit row.
 - Account reads slow down as platform history grows; see [Usage](../../commerce/usage/README.md#known-gaps).
 - Only unit or source tests cover an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files and two payer accounts in the browser.
-- Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
+- Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `grant-check`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
 - The local Admin journey (`pnpm test:admin:e2e`) refuses a wrong login natively: on the allowance login an extra table right, a grant option, a parameter privilege and a missing column right; on the ordinary login an audit read, audit `REFERENCES` and `MAINTAIN`, a finance column write directly and through PUBLIC, a membership, a trigger right, an audit grant option, ownership of a finance table and an executable security-definer function. No retained test covers a wrong database or role.

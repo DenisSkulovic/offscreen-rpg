@@ -29,7 +29,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 - **Never beyond the limit.** No step is taken that the account's allowance and limit cannot cover.
 - **Uncertain stays uncertain.** When whether or how much a step cost is not yet known, it is treated as spent until it is known, shown as uncertain, and never resolved by charging or refunding blindly.
 - **Only accounts decide spending.** Nothing the Storyteller writes, no profile, guidance or Story Prompt, and no setting widens what may be spent.
-- **Failures are free.** A step that fails without publishing a passage costs the participant nothing: its expense is the platform's. Until it is known whether the step published, its cost is held against the allowance as uncertain. `(not built)`
+- **Failures are free.** A step that fails without publishing a passage costs the participant nothing: its expense is the platform's. Until it is known whether the step published, its cost is held against the allowance as uncertain.
 
 ## Not required
 

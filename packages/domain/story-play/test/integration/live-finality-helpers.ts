@@ -5,12 +5,8 @@ import {
   createTransport,
   type OpenRouterGenerationReceipt,
 } from '@offscreen/models/execution';
-import {
-  bindRun,
-  financeTransaction,
-  type RunRef,
-} from '@offscreen/usage/composition';
-import type { QualifiedSupplierCharge } from '@offscreen/usage/reconcile-held-generation';
+import { bindExecution, financeTransaction } from '@offscreen/usage/composition';
+import { executorRefOf, type RunRef } from '../../src/writing/attempts/bind.js';
 import { z } from 'zod';
 import {
   generateStep,
@@ -19,28 +15,15 @@ import {
 import type { StepFacts } from '../../src/writing/steps/step-facts.js';
 import { recordExecutor } from '../fixtures/rows.js';
 import {
-  closeAttemptOperation,
   liveWriterAuthority,
-  type Harness,
-} from './launch-admission.harness.js';
-import {
   LIVE_POLICY,
   LIVE_ROUTE,
-  type LiveActivateHarness,
-} from './live-activate.harness.js';
+  type Harness,
+} from './launch-admission.harness.js';
 
 export const COST = '0.00046365';
 
 export const generationId = () => `gen-${randomUUID()}`;
-
-export const qualifiedSupplier = (
-  generationId: string,
-): QualifiedSupplierCharge => ({
-  generationId,
-  amountLexeme: COST,
-  inputTokens: 3031,
-  outputTokens: 15,
-});
 
 export const qualifiedMetadata = (
   generationId: string,
@@ -149,7 +132,7 @@ export async function createTestInvoker(
 }
 
 export const stepContext = (
-  h: LiveActivateHarness,
+  h: Harness,
   lane: Awaited<ReturnType<typeof launched>>,
   lookup: NonNullable<GenerateStepContext['generationLookup']>,
   invoker: GenerateStepContext['invoker'],
@@ -160,17 +143,10 @@ export const stepContext = (
   invoker,
 });
 
-export async function closeLaunched(
-  h: LiveActivateHarness,
-  attemptId: string,
-): Promise<void> {
-  await closeAttemptOperation(h as unknown as Harness, attemptId);
-}
-
-export async function launched(h: LiveActivateHarness) {
+export async function launched(h: Harness) {
   const who = await h.player('5000000');
   const q = await h.quote(who);
-  const deps = h.liveDeps();
+  const deps = h.deps();
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(
     admitted.status,
@@ -192,11 +168,15 @@ export async function launched(h: LiveActivateHarness) {
     workflowId: `wf-${row!.attemptId}`,
     runId: randomUUID(),
   };
+  // Story Play and Usage hold the same executor (`bindAttempt` binds both).
+  const executorRef = executorRefOf(run);
   const bound = await financeTransaction(h.db, (tx, fin) =>
-    bindRun(tx, fin, row!.operationId, run),
+    bindExecution(tx, fin, { operationId: row!.operationId, execution: executorRef }),
   );
-  assert.equal(bound.status, 'committed');
-  const executorRef = `exec-${randomUUID()}`;
+  assert.ok(
+    bound.status === 'committed' && bound.value.status === 'bound',
+    JSON.stringify(bound),
+  );
   await recordExecutor(h.fx, row!.attemptId, executorRef);
   return { who, deps, ...row!, run, executorRef, stepIndex: 0 };
 }
@@ -242,7 +222,7 @@ export function stepRequest(
 }
 
 export async function qualifiedGenerateStep(
-  h: LiveActivateHarness,
+  h: Harness,
   lane: Awaited<ReturnType<typeof launched>>,
   generationId: string,
   facts?: StepFacts,
@@ -262,7 +242,7 @@ export async function qualifiedGenerateStep(
 }
 
 export async function heldGenerateStep(
-  h: LiveActivateHarness,
+  h: Harness,
   generationId: string,
   facts?: StepFacts,
 ) {

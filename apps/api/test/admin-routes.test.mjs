@@ -10,11 +10,10 @@ const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const ID = '11111111-1111-4111-8111-111111111111';
 const COMMAND = '22222222-2222-4222-8222-222222222222';
 const ALLOWANCE = `accounts/user-1/usage/allowance/${COMMAND}`;
-const LANE = '33333333-3333-4333-8333-333333333333';
 const BODY = {
-  laneId: LANE,
+  mode: 'live',
   accountId: ID,
-  expectedRevision: '0',
+  expectedVersion: null,
   limitMicrousd: '1000000',
   reason: 'local development',
 };
@@ -105,14 +104,19 @@ const fakeAdmin = (operations) => ({
   close: async () => {},
 });
 
-/** The real staff operations over fake storage. */
-function realAdmin({ events = [], usage = {}, auditFails = false } = {}) {
+/**
+ * The real staff operations over fake storage. Usage is not reachable: any use of
+ * its login fails, so these tests stop before a change could be saved. Answers after
+ * Usage wrote are proven in packages/domain/admin/test/integration.
+ */
+function realAdmin({ events = [], auditFails = false, lookup } = {}) {
   const db = {
     select: () => ({
       from: () => ({
-        where: async () => [
-          { id: 'user-1', name: 'Ada', createdAt: new Date(0) },
-        ],
+        where: async () => {
+          await lookup;
+          return [{ id: 'user-1', name: 'Ada', createdAt: new Date(0) }];
+        },
       }),
     }),
     insert: () => ({
@@ -122,17 +126,19 @@ function realAdmin({ events = [], usage = {}, auditFails = false } = {}) {
       },
     }),
   };
-  const accountAdministration = {
-    setAccountAllowance: async () => {
-      events.push('allowance saved');
-      return { status: 'applied', actionId: COMMAND, resultRevision: '1' };
+  const usageDb = new Proxy(
+    {},
+    {
+      get: () => async () => {
+        events.push('usage');
+        throw Object.assign(new Error('postgres://leaked'), { code: '08006' });
+      },
     },
-    ...usage,
-  };
+  );
   return {
     operations: createAdminOperations({
       db,
-      accountAdministration,
+      usageDb,
       environment: ENVIRONMENT,
       grants: GRANTS,
     }),
@@ -264,37 +270,6 @@ test('each refusal code has its HTTP status', async () => {
   });
 });
 
-test('allowance: the lane reaches Usage unchanged; a lane mismatch saves nothing', async () => {
-  const seen = [];
-  let answer = { status: 'applied', actionId: COMMAND, resultRevision: '1' };
-  const admin = realAdmin({
-    usage: {
-      setAccountAllowance: async (input) => {
-        seen.push(input);
-        return answer;
-      },
-    },
-  });
-  await withApp({ admin }, async ({ call }) => {
-    assert.equal((await call('PUT', ALLOWANCE)).status, 200);
-    assert.equal(seen[0].laneId, LANE);
-    answer = { status: 'denied', reason: 'lane_mismatch' };
-    const refused = await call('PUT', ALLOWANCE);
-    assert.deepEqual(
-      [refused.status, refused.body.code],
-      [409, 'allowance_unavailable'],
-    );
-    const malformed = await call('PUT', ALLOWANCE, {
-      body: { ...BODY, laneId: 'scripted' },
-    });
-    assert.deepEqual(
-      [malformed.status, malformed.body.code],
-      [400, 'invalid_request'],
-    );
-    assert.equal(seen.length, 2);
-  });
-});
-
 test('the session is looked up again before a response is released', async () => {
   const { APIError } = await import('@offscreen/authn');
   const storageFailure = APIError.from('INTERNAL_SERVER_ERROR', {
@@ -318,36 +293,11 @@ test('the session is looked up again before a response is released', async () =>
   );
 });
 
-test('allowance: audit first, and no receipt or "nothing changed" claim after a lost session', async () => {
-  const { APIError } = await import('@offscreen/authn');
-  const storageFailure = APIError.from('INTERNAL_SERVER_ERROR', {
-    code: 'FAILED_TO_GET_SESSION',
-    message: 'x',
-  });
+test('allowance: audit first, and a lost session stops the change before Usage', async () => {
   const events = [];
   const admin = realAdmin({ events });
   await withApp({ admin }, async ({ call, sessions, signedIn }) => {
-    const saved = await call('PUT', ALLOWANCE);
-    assert.deepEqual(
-      [saved.status, saved.body],
-      [200, { status: 'applied', actionId: COMMAND, resultRevision: '1' }],
-    );
-    assert.deepEqual(events, ['audit saved', 'allowance saved']);
-
-    // Lookups are: the guard, before the change, after the change.
-    for (const [after, status, code] of [
-      [storageFailure, 503, 'outcome_unknown'],
-      [null, 401, 'unauthenticated'],
-    ]) {
-      events.length = 0;
-      sessions.push(signedIn, signedIn, after);
-      const response = await call('PUT', ALLOWANCE);
-      assert.deepEqual([response.status, response.body.code], [status, code]);
-      assert.equal(response.body.actionId, undefined);
-      assert.deepEqual(events, ['audit saved', 'allowance saved']);
-    }
-
-    events.length = 0;
+    // Lookups are: the guard, then before the change.
     sessions.push(signedIn, null);
     assert.equal((await call('PUT', ALLOWANCE)).status, 401);
     assert.deepEqual(events, ['audit saved']);
@@ -364,39 +314,26 @@ test('allowance: audit first, and no receipt or "nothing changed" claim after a 
       );
     },
   );
-  assert.ok(!unaudited.includes('allowance saved'));
+  assert.ok(!unaudited.includes('usage'));
 });
 
 test('shutdown waits for admitted staff work, then closes both pools and telemetry', async () => {
   const events = [];
-  let started;
   let release;
-  const running = new Promise((resolve) => (started = resolve));
-  const held = new Promise((resolve) => (release = resolve));
-  const admin = realAdmin({
-    events,
-    usage: {
-      setAccountAllowance: async () => {
-        started();
-        await held;
-        events.push('allowance saved');
-        return { status: 'applied', actionId: COMMAND, resultRevision: '1' };
-      },
-    },
-  });
+  const lookup = new Promise((resolve) => (release = resolve));
+  const admin = realAdmin({ events, lookup });
   await withApp({ admin, events }, async ({ app, call }) => {
-    const response = call('PUT', ALLOWANCE);
-    await running;
+    const response = call('GET', 'accounts/user-1');
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const closing = app.close();
     await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.deepEqual(events, ['audit saved']);
+    assert.deepEqual(events, []);
     release();
-    // Session lookups are already closed, so the receipt is withheld.
-    assert.equal((await response).body.code, 'outcome_unknown');
+    // Session lookups are already closed, so the account is withheld.
+    assert.notEqual((await response).status, 200);
     await closing;
     assert.deepEqual(events, [
       'audit saved',
-      'allowance saved',
       'admin pool closed',
       'runtime pool closed',
       'telemetry flushed',

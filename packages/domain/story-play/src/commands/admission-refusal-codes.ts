@@ -1,17 +1,11 @@
 import type { StoryCreationRefused } from '@offscreen/stories';
 import type { DenyReason } from '@offscreen/usage';
-import type { discoverMonetaryPolicy } from '@offscreen/usage/composition';
 import type { PlayRefusalReason } from './eligibility.js';
 import type { LaunchQuoteRefusal } from './quotes.js';
 
 type Underscored<S extends string> = S extends `${infer Head}-${infer Tail}`
   ? `${Head}_${Underscored<Tail>}`
   : S;
-
-type FundingReason = Extract<
-  Awaited<ReturnType<typeof discoverMonetaryPolicy>>,
-  { status: 'denied' }
->['reason'];
 
 /** Live transport refusals raised by Story Play command composers before Usage opens work. */
 export const STORY_PLAY_LIVE_ADMISSION_REFUSALS = [
@@ -27,7 +21,6 @@ export type StoryPlayLiveAdmissionRefusalCode =
 export type AdmissionRefusalCode =
   | LaunchQuoteRefusal
   | Underscored<PlayRefusalReason>
-  | FundingReason
   | DenyReason
   | StoryPlayLiveAdmissionRefusalCode
   | 'insufficient_allowance'
@@ -47,14 +40,12 @@ export function eligibilityRefusalCode(
   return reason.replaceAll('-', '_') as Underscored<PlayRefusalReason>;
 }
 
-export function fundingRefusalCode(
-  reason: FundingReason,
-): AdmissionRefusalCode {
-  return reason === 'rule_headroom' ? 'insufficient_allowance' : reason;
-}
-
-export function usageRefusalCode(reason: DenyReason): AdmissionRefusalCode {
-  return reason === 'rule_headroom' ? 'insufficient_allowance' : reason;
+/** A spending limit without room is the participant's `insufficient_allowance`. */
+export function fundingRefusalCode(reason: DenyReason): AdmissionRefusalCode {
+  return reason === 'account_limit_exceeded' ||
+    reason === 'platform_limit_exceeded'
+    ? 'insufficient_allowance'
+    : reason;
 }
 
 export function storyCreationRefusalCode(

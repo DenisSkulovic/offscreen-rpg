@@ -11,7 +11,7 @@ import {
 } from '@offscreen/stories';
 import {
   financeTransaction,
-  lockActorAndPayer,
+  lockPayer,
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import type { Db, Tx } from '@offscreen/db';
@@ -305,7 +305,7 @@ async function generatedLaunch(
   const { actor, input, intent } = launch;
   await requireReadCommitted(tx);
   // A refused payer is acted on only after the replay: a committed launch stays readable.
-  const payer = await lockActorAndPayer(tx, fin, actor.userId);
+  const payer = await lockPayer(tx, fin, actor.userId);
   const replay = await lockAndReplay(tx, launch);
   if (replay) {
     return replay;

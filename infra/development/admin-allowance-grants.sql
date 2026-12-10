@@ -1,19 +1,18 @@
 -- Everything the local `game_admin_allowance` login may do, and nothing else. Applied by local Admin
--- setup and by the Usage native fixture after the role exists and migrations ran; neither adds grants.
--- The queries that need these columns are in packages/commerce/usage/src (account-administration.ts,
--- db/queries.ts, admin.ts:publishPolicyInTransaction). No table-wide grants: a new column stays closed.
--- Never add INSERT on usage_admin_action.attempt_id or incident_id. Without them this login cannot
--- write an incident acknowledgment or reconciliation receipt, so it cannot clear a spending hold.
+-- setup after the role exists and migrations ran; it adds no other grants. The queries that need these
+-- columns are Usage's `readAccountUsage` (reads.ts, totals.ts:limitUsage) and `setLimit` (totals.ts),
+-- called by packages/domain/admin. No table-wide grants: a new column stays closed. Drizzle names every
+-- column of an insert, so inserts list them all. This login opens, reserves, settles and resolves nothing.
 GRANT CONNECT ON DATABASE game TO game_admin_allowance;
 GRANT USAGE ON SCHEMA public TO game_admin_allowance;
 
-GRANT SELECT (id, owner_user_id, enabled, revision) ON usage_account TO game_admin_allowance;
-GRANT SELECT (id, transport, mode, revision, last_resume_revision) ON usage_lane TO game_admin_allowance;
-GRANT SELECT (lane_id, scope_kind, scope_key, revision, rules, digest) ON usage_policy_revision TO game_admin_allowance;
-GRANT SELECT (id, account_id, lane_id, cap_microusd, closed_to_new_at, capability, route_id, provider_id, model_id, purpose) ON usage_operation TO game_admin_allowance;
-GRANT SELECT (id, operation_id, lane_id, state, actual_usd, reserved_microusd, dispatch_committed_at) ON usage_attempt TO game_admin_allowance;
-GRANT SELECT (id, attempt_id, requires_hold, hold_lane_revision) ON usage_observation TO game_admin_allowance;
-GRANT SELECT (id, kind, operator_id, lane_id, account_id, scope_kind, scope_key, expected_revision, result_revision, command_digest, evidence_digest, resolution_evidence, incident_id) ON usage_admin_action TO game_admin_allowance;
+GRANT SELECT (id, user_id, enabled, created_at) ON usage_account TO game_admin_allowance;
+GRANT SELECT (id, mode, account_id, "window", amount_microusd, version, updated_at) ON usage_limit TO game_admin_allowance;
+GRANT SELECT (change_id, limit_id, version, previous_microusd, amount_microusd, operator_id, reason, changed_at) ON usage_limit_change TO game_admin_allowance;
+GRANT SELECT (mode, account_id, day, settled_microusd, held_microusd) ON usage_total TO game_admin_allowance;
+GRANT SELECT (id, account_id, mode, outcome) ON usage_operation TO game_admin_allowance;
+GRANT SELECT (operation_id, source, cost_microusd) ON usage_attempt TO game_admin_allowance;
 
-GRANT INSERT (lane_id, scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at) ON usage_policy_revision TO game_admin_allowance;
-GRANT INSERT (id, kind, operator_id, lane_id, account_id, scope_kind, scope_key, expected_revision, result_revision, command_digest, evidence_digest, resolution_evidence, reason, created_at) ON usage_admin_action TO game_admin_allowance;
+GRANT INSERT (id, mode, account_id, "window", amount_microusd, version, updated_at) ON usage_limit TO game_admin_allowance;
+GRANT UPDATE (amount_microusd, version, updated_at) ON usage_limit TO game_admin_allowance;
+GRANT INSERT (change_id, limit_id, version, previous_microusd, amount_microusd, operator_id, reason, changed_at) ON usage_limit_change TO game_admin_allowance;

@@ -8,7 +8,6 @@ import { z } from 'zod';
 
 const MAX_BIGINT = 9223372036854775807n;
 const MAX_GRANTS = 200;
-const MAX_RULES = 20;
 /* AuthN does not limit names. This is far above any real one; a longer name is
  * refused rather than cut. */
 const MAX_NAME_BYTES = 4096;
@@ -47,8 +46,6 @@ const bigintText = (min: bigint) =>
     }, 'out of bigint range');
 const capSchema = bigintText(0n);
 const positiveRevisionSchema = bigintText(1n);
-/* Revision 0 means "no policy yet". */
-const expectedRevisionSchema = bigintText(0n);
 
 /* Sums of many rows can exceed a bigint, so only the text length is bounded. */
 const totalSchema = z
@@ -152,79 +149,39 @@ export type AdminAccounts = z.infer<typeof adminAccountsSchema>;
 
 /* ---------- GET /api/admin/accounts/:userId/usage ---------- */
 
-/* Same window and selector meaning as Usage's stored money rules. Repeated here
- * because Usage's own schema file needs Node and cannot run in the browser. */
-const ruleNameSchema = boundedText(128);
-const ruleReferenceSchema = boundedText(256);
-const selectorSchema = z.strictObject({
-  capability: ruleNameSchema.optional(),
-  routeId: ruleReferenceSchema.optional(),
-  providerId: ruleReferenceSchema.optional(),
-  modelId: ruleReferenceSchema.optional(),
-  purpose: ruleNameSchema.optional(),
-});
-const durationSecondsSchema = z.number().int().positive();
-const windowSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('lifetime') }),
-  z.strictObject({
-    kind: z.literal('local_day'),
-    zone: z.literal('Europe/Vilnius'),
-  }),
-  z.strictObject({
-    kind: z.literal('anchored_duration'),
-    durationSeconds: durationSecondsSchema,
-    anchor: instantSchema,
-  }),
-  z.strictObject({
-    kind: z.literal('rolling'),
-    durationSeconds: durationSecondsSchema,
-  }),
-]);
+const MODES = ['scripted', 'live'] as const;
+export const modeSchema = z.enum(MODES);
+export type Mode = z.infer<typeof modeSchema>;
 
-const ruleUsageSchema = z.strictObject({
-  key: ruleNameSchema,
-  window: windowSchema,
-  selector: selectorSchema.optional(),
+/** One Usage limit and what it counts, in its account's or the platform's scope. */
+const limitUsageSchema = z.strictObject({
+  scope: z.enum(['account', 'platform']),
+  window: z.enum(['lifetime', 'day']),
   limitMicrousd: capSchema,
+  version: positiveRevisionSchema,
+  countedMicrousd: totalSchema,
   settledMicrousd: totalSchema,
   heldMicrousd: totalSchema,
   remainingMicrousd: signedTotalSchema,
 });
-export type AccountUsageRule = z.infer<typeof ruleUsageSchema>;
+export type LimitUsage = z.infer<typeof limitUsageSchema>;
 
-const policySchema = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('missing') }),
-  z.strictObject({
-    status: z.literal('effective'),
-    revision: positiveRevisionSchema,
-    rules: z.array(ruleUsageSchema).max(MAX_RULES),
-  }),
-]);
+/* Usage keeps one account and one platform limit per mode, scope and window. */
+const MAX_LIMITS = 4;
+/* Sources are Usage's own short names; a handful exist. */
+const MAX_SOURCES = 20;
 
-const allowanceSchema = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('missing') }),
-  z.strictObject({
-    status: z.literal('effective'),
-    limitMicrousd: capSchema,
-    revision: positiveRevisionSchema,
-  }),
-]);
-
-const administrativeContextSchema = z.strictObject({
-  status: z.literal('present'),
-  mode: z.enum(['disabled', 'synthetic_only', 'live_enabled']),
-  revision: positiveRevisionSchema,
-  unresolvedEffect: z.boolean(),
-  unacknowledgedHold: z.boolean(),
-  resumeRequired: z.boolean(),
+const modeUsageSchema = z.strictObject({
+  limits: z.array(limitUsageSchema).max(MAX_LIMITS),
+  /** The account's settled cost by source, failed operations excluded. */
+  settledBySource: z
+    .record(boundedText(256), totalSchema)
+    .refine(
+      (value) => Object.keys(value).length <= MAX_SOURCES,
+      'too many sources',
+    ),
 });
-
-const accountFactsShape = {
-  accountId: lowercaseUuidSchema,
-  enabled: z.boolean(),
-  accountRevision: positiveRevisionSchema,
-  observedAt: instantSchema,
-};
+export type ModeUsage = z.infer<typeof modeUsageSchema>;
 
 export const accountUsageSchema = z.discriminatedUnion('status', [
   z.strictObject({
@@ -232,44 +189,23 @@ export const accountUsageSchema = z.discriminatedUnion('status', [
     observedAt: instantSchema,
   }),
   z.strictObject({
-    status: z.literal('ambiguousAccount'),
-    observedAt: instantSchema,
-  }),
-  /* No single lane to administer, so no policy or money figure belongs here. */
-  z.strictObject({
-    status: z.literal('accountWithoutLane'),
-    ...accountFactsShape,
-    administrativeContext: z.strictObject({
-      status: z.enum(['missing', 'ambiguous']),
-    }),
-  }),
-  z.strictObject({
     status: z.literal('account'),
-    ...accountFactsShape,
-    /* Every figure belongs to this lane; an allowance command names it. */
-    laneId: lowercaseUuidSchema,
-    transport: z.enum(['scripted', 'live']),
-    accountPolicy: policySchema,
-    platformPolicy: policySchema,
-    allowance: allowanceSchema,
-    lifetimeUsage: z.strictObject({
-      settledMicrousd: totalSchema,
-      heldMicrousd: totalSchema,
-    }),
-    administrativeContext: administrativeContextSchema,
-    funding: z.literal('unknown'),
+    accountId: lowercaseUuidSchema,
+    enabled: z.boolean(),
+    observedAt: instantSchema,
+    modes: z.strictObject({ scripted: modeUsageSchema, live: modeUsageSchema }),
   }),
 ]);
 export type AccountUsage = z.infer<typeof accountUsageSchema>;
 
 /* ---------- PUT .../usage/allowance/:commandId ---------- */
 
+/** Sets the account's lifetime limit in one mode. */
 export const setAllowanceSchema = z.strictObject({
-  /* The lane the operator read. Absent only to recover a receipt written before
-   * lane binding; such a request cannot save a new change. */
-  laneId: lowercaseUuidSchema.optional(),
+  mode: modeSchema,
   accountId: lowercaseUuidSchema,
-  expectedRevision: expectedRevisionSchema,
+  /* The limit's version the operator read; null when the account has none yet. */
+  expectedVersion: positiveRevisionSchema.nullable(),
   limitMicrousd: capSchema,
   reason: boundedText(1024).refine(
     (value) => value.trim() !== '' && !hasControlCharacter(value),
@@ -280,8 +216,7 @@ export type SetAllowance = z.infer<typeof setAllowanceSchema>;
 
 export const allowanceReceiptSchema = z.strictObject({
   status: z.enum(['applied', 'sameCommand']),
-  actionId: lowercaseUuidSchema,
-  resultRevision: positiveRevisionSchema,
+  version: positiveRevisionSchema,
 });
 export type AllowanceReceipt = z.infer<typeof allowanceReceiptSchema>;
 

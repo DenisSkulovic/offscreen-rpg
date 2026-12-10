@@ -45,6 +45,7 @@ import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
   writerAdmissionPolicy,
 } from '../../src/writing/route-policy.js';
+import { operationRow, usageSelects } from '../fixtures/usage-rows.js';
 
 const calls = [{ toolCallId: 'c1', toolName: 'write_file', input: { a: 1 } }];
 const native = (cost: object) => ({
@@ -83,25 +84,9 @@ const ACTIVITY_POLICY = writerAdmissionPolicy({
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 });
 
-function usageRouteRows() {
-  return [
-    {
-      transport: 'scripted',
-      routeId: ACTIVITY_POLICY.initialization.routeId,
-      routeVersion: ACTIVITY_POLICY.initialization.routeVersion,
-      priceDigest: ACTIVITY_POLICY.initialization.priceDigest,
-    },
-  ];
-}
-
-function selectWithUsageRoute() {
-  return () => ({
-    from: () => ({
-      where: async () => [{ userId: 'secret-user' }],
-      innerJoin: () => ({ where: async () => usageRouteRows() }),
-    }),
-  });
-}
+/** Usage's view of the attempt's operation: scripted, opened by `actorId`. */
+const usageReads = (actorId: string) =>
+  usageSelects({ usage_operation: [operationRow({ actorId })] });
 
 /** Custody fakes that record their order; the Models lane between them is real. */
 async function runStep(
@@ -671,12 +656,7 @@ function writerRig(world: World = {}) {
           },
         ],
       }),
-      select: () => ({
-        from: () => ({
-          where: async () => [{ userId: 'u' }],
-          innerJoin: () => ({ where: async () => usageRouteRows() }),
-        }),
-      }),
+      ...usageReads('u'),
     },
     authority: { scripted: ACTIVITY_POLICY },
     invokers: {
@@ -1092,7 +1072,7 @@ const ownedDb = (row: object) => ({
       },
     ],
   }),
-  select: selectWithUsageRoute(),
+  ...usageReads('secret-user'),
 });
 
 /** One Activity whose operation returns `result`; what it returned and what it reported. */
@@ -1155,7 +1135,7 @@ test('a completed Activity reports its own outcome and nothing else from the res
     ['closeFinance', { kind: 'published' }, 'published'],
     ['closeFinance', { kind: 'failed_known' }, 'failed_known'],
     ['publish', { kind: 'published', sequence: 1 }, 'published'],
-    ['publish', { kind: 'blocked', reason: 'secret-block' }, 'blocked'],
+    ['publish', { kind: 'blocked', reasons: ['secret-block'] }, 'blocked'],
     ['publish', { kind: 'refused', code: 'secret-refusal' }, 'refused'],
     ['admitOpening', { status: 'admitted' }, 'admitted'],
     ['admitOpening', { status: 'exists' }, 'exists'],

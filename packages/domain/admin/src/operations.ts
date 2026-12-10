@@ -1,5 +1,4 @@
 import type { Db } from '@offscreen/db';
-import type { AccountAdministration } from '@offscreen/usage/administration';
 import { listAccounts, readAccount, readUsage } from './accounts.js';
 import { setAllowance, type SetAllowanceCommand } from './allowance.js';
 import {
@@ -77,14 +76,15 @@ function boundedAdmission(reportFailure: ReportFailure) {
  */
 export function createAdminOperations({
   db,
-  accountAdministration,
+  usageDb,
   environment,
   grants,
   now = () => new Date(),
   reportFailure: report = () => {},
 }: {
   db: Db;
-  accountAdministration: AccountAdministration;
+  /** The `game_admin_allowance` login. */
+  usageDb: Db;
   environment: string;
   grants: readonly AdminGrant[];
   now?: () => Date;
@@ -93,7 +93,7 @@ export function createAdminOperations({
   const reportFailure = nonThrowing(report);
   const dependencies: AdminDependencies = {
     db,
-    accountAdministration,
+    usageDb,
     environment,
     access: createAccessRules(environment, grants, now, reportFailure),
     now,

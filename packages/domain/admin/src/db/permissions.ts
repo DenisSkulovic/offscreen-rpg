@@ -27,7 +27,7 @@ WITH me AS (SELECT * FROM pg_roles WHERE rolname = current_user),
 audit AS (SELECT to_regclass('admin.access_audit')::oid AS id),
 finance AS (
   SELECT name, to_regclass(name)::oid AS id
-  FROM unnest(ARRAY['public.usage_policy_revision', 'public.usage_admin_action']) AS name
+  FROM unnest(ARRAY['public.usage_limit', 'public.usage_limit_change']) AS name
 )
 SELECT ${`not connected as ${RUNTIME_ROLE} to ${DATABASE}`}::text AS problem
 WHERE session_user <> ${RUNTIME_ROLE} OR current_user <> ${RUNTIME_ROLE}
@@ -137,17 +137,16 @@ SELECT 'security definer function ' || s.nspname || '.' || f.proname
 FROM pg_proc f JOIN user_schemas s ON s.oid = f.pronamespace
 WHERE f.prosecdef AND has_function_privilege(f.oid, 'EXECUTE')
 UNION ALL
-SELECT 'trigger on usage_admin_action' FROM pg_trigger
-WHERE tgrelid = 'public.usage_admin_action'::regclass AND NOT tgisinternal
-UNION ALL
-SELECT 'usage_admin_action.' || attname || ' has a default or is required' FROM pg_attribute
-WHERE attrelid = 'public.usage_admin_action'::regclass
-  AND attname IN ('attempt_id', 'incident_id') AND (atthasdef OR attnotnull)
+SELECT 'trigger on ' || tgrelid::regclass::text FROM pg_trigger
+WHERE tgrelid IN ('public.usage_limit'::regclass, 'public.usage_limit_change'::regclass)
+  AND NOT tgisinternal
 `;
 
 const NAME = '[a-z_][a-z0-9_]*';
+/* A column may be quoted, as a reserved word such as "window" must be; lowercase only. */
+const COLUMN = `"?${NAME}"?`;
 const COLUMN_GRANT = new RegExp(
-  `^GRANT (SELECT|INSERT) \\((${NAME}(?:, ${NAME})*)\\) ON (${NAME}) TO ${ALLOWANCE_ROLE};$`,
+  `^GRANT (SELECT|INSERT|UPDATE) \\((${COLUMN}(?:, ${COLUMN})*)\\) ON (${NAME}) TO ${ALLOWANCE_ROLE};$`,
 );
 const CONNECT = `database ${DATABASE} CONNECT`;
 const USAGE = 'schema public USAGE';
@@ -174,9 +173,13 @@ function factsOf(line: string): string[] {
   if (verb === undefined || columns === undefined || table === undefined) {
     return unreadable('has a statement that cannot be checked');
   }
-  return columns
-    .split(', ')
-    .map((name) => `column public.${table}.${name} ${verb}`);
+  return columns.split(', ').map((quoted) => {
+    const name = quoted.replace(/^"(.*)"$/, '$1');
+    if (name === quoted ? quoted.includes('"') : name.includes('"')) {
+      unreadable('has a column name with unbalanced quotes');
+    }
+    return `column public.${table}.${name} ${verb}`;
+  });
 }
 
 /*
@@ -208,7 +211,7 @@ function grantedFacts(grantSql: string): Set<string> {
 
 /**
  * The lines a correct allowance login produces. Reads only the grant file's own small
- * grammar (comments, CONNECT, USAGE and column SELECT or INSERT for this one role) and
+ * grammar (comments, CONNECT, USAGE and column SELECT, INSERT or UPDATE for this one role) and
  * throws on anything else, so nothing in the file goes unchecked.
  */
 export function expectedAllowanceRights(grantSql: string): string[] {

@@ -9,7 +9,6 @@ export {
   eligibilityRefusalCode,
   fundingRefusalCode,
   storyCreationRefusalCode,
-  usageRefusalCode,
 } from './admission-refusal-codes.js';
 
 /** Thrown inside a transaction body so that every write rolls back. Has no `code` member:

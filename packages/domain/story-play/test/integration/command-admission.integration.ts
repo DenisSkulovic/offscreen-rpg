@@ -3,6 +3,7 @@
 // Direct SQL only for states no operation produces yet: attempt `held`/`failed_known`, a
 // revoked or second participant, and an aged initialization attempt.
 import assert from 'node:assert/strict';
+import { taskKeyOf } from '../../src/writing/usage.js';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, test } from 'node:test';
 import {
@@ -14,7 +15,6 @@ import {
   admitDecision,
   type CommandDeps,
 } from '../../src/commands/run-command.js';
-import { openAttemptOperation } from '../../src/commands/funding.js';
 import { quoteCommand } from '../../src/commands/quotes.js';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
 import {
@@ -494,25 +494,6 @@ test('an unaffordable opening commits funding_unavailable and nothing else', asy
   assert.equal(await blockOf(s.storyId), 'funding_unavailable');
 });
 
-test('an initialization funded under a retired mission permission does not advance', async () => {
-  const s = await foundation('continue');
-  await h.rows(
-    `update usage_operation
-        set live_permission_id = gen_random_uuid(), live_permission_digest = $2,
-            live_mission_key = 'historical-mission'
-      where id = (select usage_operation_id from story_play_attempt where id = $1)`,
-    [s.attemptId, 'a'.repeat(64)],
-  );
-  const { result, delta } = await added(() => advance(s.admissionId));
-  assert.deepEqual(result, {
-    status: 'blocked',
-    storyId: s.storyId,
-    block: 'funding_unavailable',
-  });
-  assert.deepEqual(delta, {});
-  assert.equal(await blockOf(s.storyId), 'funding_unavailable');
-});
-
 test('the opening advance admits once and then reports it', async () => {
   const s = await foundation('continue');
   const first = await added(() => advance(s.admissionId));
@@ -598,22 +579,6 @@ test('a participant revoked after the quote is refused with no Usage row', async
     await writesNothing(decision.send),
     refused('not_available'),
   );
-  // The trusted context alone, past the composer's own participant check.
-  await writesNothing(() =>
-    assert.rejects(
-      financeTransaction(h.db, (tx, fin) =>
-        openAttemptOperation(tx, fin, POLICY, {
-          purpose: 'continuation',
-          affordable: ['continuation'],
-          attemptId: randomUUID(),
-          actorId: s.player.actor.userId,
-          accountId: s.player.accountId,
-          storyId: s.storyId,
-        }),
-      ),
-      /admission refused: authority_refused/,
-    ),
-  );
 });
 
 /* ---------- Retry and its offer ---------- */
@@ -663,7 +628,7 @@ test('a failed attempt with an open or uncertain operation is not retryable', as
   await committed((tx, fin) => physical.observe(tx, fin, null));
   await closed(s.attemptId);
   await notRetryable(s);
-  // The final charge clears it. (An unresolved effect also blocks the whole Usage lane.)
+  // The final charge clears it.
   await committed((tx, fin) => physical.observe(tx, fin, '0.000001'));
   assert.deepEqual(await offeredRetry(s, s.operationId), {
     admissionId: s.admissionId,
@@ -708,7 +673,7 @@ test('a cleared predecessor is offered and admitted, for its actor only', async 
   const first = await operationOf(s.attemptId);
   const second = await operationOf(result.attemptId!);
   assert.notEqual(second.id, first.id);
-  assert.equal(second.task_id, result.attemptId);
+  assert.equal(second.task_key, taskKeyOf(result.attemptId!));
 
   // The offer is gone once the predecessor has a successor, as is the admission of it.
   await notRetryable(s);
@@ -811,8 +776,9 @@ test('an admitted decision and a publication replay do not deadlock', async () =
 });
 
 /*
- * A dispatched, unobserved attempt blocks new operations of its whole lane, so the launch
- * is refused when it goes first and admitted when it follows the settlement.
+ * A launch and the settlement of another story's dispatched attempt serialize on the finance
+ * lock in either order. An unsettled scripted attempt restricts only itself (USG-30, USG-50),
+ * so the launch is admitted either way.
  */
 async function racingSettlement() {
   const earlier = await launched();
@@ -831,7 +797,7 @@ test('a settlement waits for a launch that holds the finance lock', async () => 
     (hold) => launch({ financeTransaction: holding(hold) }),
     () => settle(financeTransaction),
   );
-  assert.deepEqual(result, refused('unresolved_effect'));
+  assert.equal(result.status, 'admitted', h.errors.join());
   assert.equal(settlement.status, 'committed');
 });
 

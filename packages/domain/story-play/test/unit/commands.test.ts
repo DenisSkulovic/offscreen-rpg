@@ -26,6 +26,7 @@ import {
   type QuoteKeyRing,
 } from '../../src/commands/quote-token.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
+import { attemptView } from '../fixtures/usage-rows.js';
 
 const ACTOR = { userId: 'user-1' };
 const STORY = '22222222-2222-4222-8222-222222222222';
@@ -122,8 +123,8 @@ function fake(world: World = {}) {
         return fields.includes('purpose')
           ? [{ admissionId: ID, purpose: 'continuation', ...world.attempt }]
           : [{ id: ID, ordinal: 1, ...world.attempt }];
-      // No lane is configured, so funding refuses at its first step.
-      case 'usage_lane':
+      // No limit is configured, so funding refuses at its first step.
+      case 'usage_limit':
         return [];
       default:
         return assert.fail(`unexpected read of ${table}`);
@@ -157,7 +158,7 @@ function fake(world: World = {}) {
     execute: async (statement: SQL) => {
       const { sql } = new PgDialect().sqlToQuery(statement);
       if (sql.includes('current_setting')) {
-        return { rows: [{ level: 'read committed' }] };
+        return { rows: [{ level: 'read committed', previous: '0' }] };
       }
       if (sql.includes('clock_timestamp')) {
         return { rows: [{ live: world.live ?? true }] };
@@ -236,8 +237,8 @@ test('each command keeps its refusal codes and calls no Usage operation', async 
       'not_available',
     ],
     ['decision', { live: false }, 'quote_expired'],
-    ['decision', { payerEnabled: false }, 'account_unavailable'],
-    ['decision', { head: PASSAGE }, 'lane_missing'],
+    ['decision', { payerEnabled: false }, 'payer_disabled'],
+    ['decision', { head: PASSAGE }, 'limit_missing'],
     ['opening-start', { head: PASSAGE }, 'wrong_head'],
     ['opening-start', { head: FOUNDATION }, 'opening_not_held'],
     [
@@ -281,10 +282,10 @@ test('each command keeps its refusal codes and calls no Usage operation', async 
       { status: 'refused', code },
       `${kind} ${code}`,
     );
-    // Only the funding case reaches Usage, and it stops at the missing lane.
+    // Only the funding case reaches Usage's limits, and it stops at the missing one.
     assert.equal(
-      sent.log.includes('usage_lane'),
-      code === 'lane_missing',
+      sent.log.includes('usage_limit'),
+      code === 'limit_missing',
       `${kind} ${code}`,
     );
   }
@@ -324,7 +325,7 @@ test('a replay precedes quote expiry, payer state, eligibility and the retry tar
       { status: 'replayed', storyId: STORY, admissionId: ID, attemptId: OTHER },
       kind,
     );
-    assert.ok(!sent.log.includes('usage_lane'), kind);
+    assert.ok(!sent.log.includes('usage_limit'), kind);
     assert.ok(!sent.log.includes('story_play_attempt'), kind);
   }
   const world = { receipt: await receiptOf('decision') };
@@ -337,22 +338,19 @@ test('a replay precedes quote expiry, payer state, eligibility and the retry tar
   );
 });
 
-test('only a closed, settled operation with nothing pending clears a retry', () => {
+test('only a closed operation with every call settled or released and no open flag clears a retry', () => {
   const cleared = {
-    closedToNew: true,
-    held: false,
-    totals: { pendingMicrousd: '0' },
-    attempts: [{ disposition: 'settled' }, { disposition: 'definitelyUnsent' }],
-  } as const;
+    closedAt: '2026-01-01T00:00:00.000Z',
+    attempts: [attemptView('settled'), attemptView('released')],
+  };
   assert.ok(isClearedForRetry(cleared));
   for (const over of [
-    { closedToNew: false },
-    { held: true },
-    { totals: { pendingMicrousd: '1' } },
-    { attempts: [{ disposition: 'pending' }] },
-    { attempts: [{ disposition: 'uncertain' }] },
-    { attempts: [{ disposition: 'conflict' }] },
-  ] as const) {
+    { closedAt: null },
+    { attempts: [attemptView('reserved')] },
+    { attempts: [attemptView('authorized')] },
+    { attempts: [attemptView('settled', ['unknown_outcome'])] },
+    { attempts: [attemptView('settled', ['amount_conflict'])] },
+  ]) {
     assert.ok(!isClearedForRetry({ ...cleared, ...over }));
   }
 });
@@ -423,7 +421,7 @@ test('each failed consent condition blocks the opening as consent_expired', asyn
       name,
     );
     assert.deepEqual(updates, [{ openingBlock: 'consent_expired' }], name);
-    assert.ok(!log.includes('usage_lane'), name);
+    assert.ok(!log.includes('usage_limit'), name);
   }
 });
 
@@ -459,6 +457,6 @@ test('a taken slot, a block or a hold writes nothing and reaches no Usage read',
     const { value, updates, log } = await advance(world);
     assert.deepEqual(value, expected);
     assert.deepEqual(updates, []);
-    assert.ok(!log.includes('usage_lane'));
+    assert.ok(!log.includes('usage_limit'));
   }
 });

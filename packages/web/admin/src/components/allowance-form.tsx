@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   setAllowanceSchema,
-  type AccountUsage,
+  type Mode,
+  type SetAllowance,
 } from '@offscreen/admin/schemas';
 import {
   Button,
@@ -14,6 +15,8 @@ import {
   FieldError,
   FieldLabel,
   Input,
+  RadioGroup,
+  RadioGroupItem,
 } from '@offscreen/design-system';
 import { formatUsd, usdToMicrousd } from '../money';
 import {
@@ -22,19 +25,18 @@ import {
   sendAllowance,
   type AllowanceCommand,
 } from '../queries';
-import { TRANSPORT_LABEL, type ReadableAccountUsage } from './usage-view';
-
-/** A Usage read that resolved exactly one account, with or without a lane. */
-type ResolvedAccountUsage = Extract<
-  AccountUsage,
-  { status: 'account' | 'accountWithoutLane' }
->;
+import {
+  accountLifetimeLimit,
+  MODE_MEANING,
+  MODE_NAME,
+  type ReadableAccountUsage,
+} from './usage-view';
 
 export type AllowanceFormProps = {
   ownerTag: string;
   targetUserId: string;
-  /** The latest figures for this form's one account. Only a selected lane gets an editor. */
-  usage: ResolvedAccountUsage;
+  /** The latest figures for this form's one account. */
+  usage: ReadableAccountUsage;
   /** False while a read is running or has failed: no new change may start then. */
   figuresAreCurrent: boolean;
 };
@@ -62,8 +64,9 @@ type AllowanceSave = ReturnType<typeof useAllowanceSave>;
 
 /**
  * The one change in flight and its outcome for one account. The caller keys it by that
- * account, so another account, or none, discards it. It lives above the editor, so a refresh
- * that shows another lane of the same account, or none, keeps an unconfirmed change and its retry.
+ * account, so another account, or none, discards it. It lives above the draft, so a refresh
+ * that shows a new version of the chosen limit empties the draft but keeps an unconfirmed
+ * change and its retry.
  */
 export function AllowanceForm({
   ownerTag,
@@ -72,9 +75,16 @@ export function AllowanceForm({
   figuresAreCurrent,
 }: AllowanceFormProps) {
   const save = useAllowanceSave(ownerTag, targetUserId);
+  const [mode, setMode] = useState<Mode>('scripted');
   const refusal = save.isError ? notSavedReason(save.error) : undefined;
   const unconfirmed = save.isError && !refusal;
   const locked = save.isPending || unconfirmed;
+  const current = accountLifetimeLimit(usage.modes[mode]);
+  const target: ChangeTarget = {
+    mode,
+    accountId: usage.accountId,
+    expectedVersion: current?.version ?? null,
+  };
 
   useEffect(() => {
     if (!locked) {
@@ -87,23 +97,23 @@ export function AllowanceForm({
 
   return (
     <div className="space-y-3">
-      {usage.status === 'account' && (
-        // A different lane starts an empty draft: nothing typed for one lane carries over.
-        <AllowanceDraft
-          key={usage.laneId}
-          usage={usage}
-          locked={locked}
-          pending={save.isPending}
-          canStart={figuresAreCurrent && !locked}
-          onSubmit={(command) => save.mutate(command)}
-        />
-      )}
+      {/* Another mode, or another version of its limit, starts an empty draft. */}
+      <AllowanceDraft
+        key={`${mode} ${target.expectedVersion}`}
+        target={target}
+        countedMicrousd={current?.countedMicrousd}
+        onModeChange={setMode}
+        locked={locked}
+        pending={save.isPending}
+        canStart={figuresAreCurrent && !locked}
+        onSubmit={(command) => save.mutate(command)}
+      />
       <AllowanceOutcome save={save} refusal={refusal} />
     </div>
   );
 }
 
-/** What became of the frozen command, named by the lane it was sent to. */
+/** What became of the frozen command, named by the mode it was sent to. */
 function AllowanceOutcome({
   save,
   refusal,
@@ -111,12 +121,12 @@ function AllowanceOutcome({
   save: AllowanceSave;
   refusal: string | undefined;
 }) {
-  const sentTo = `the ${save.variables?.transport} lane`;
+  const sentTo = `the ${save.variables?.body.mode} mode`;
   if (save.isSuccess) {
     return (
       <p role="status">
         {save.data.status === 'applied' ? 'Saved' : 'Already saved'} to {sentTo}{' '}
-        as policy revision {save.data.resultRevision}.
+        as version {save.data.version}.
       </p>
     );
   }
@@ -146,39 +156,50 @@ function AllowanceOutcome({
   );
 }
 
+/** The limit a new change sets: exactly the account, mode and version just read. */
+type ChangeTarget = Pick<
+  SetAllowance,
+  'mode' | 'accountId' | 'expectedVersion'
+>;
+
 function AllowanceDraft({
-  usage,
+  target,
+  countedMicrousd,
+  onModeChange,
   locked,
   pending,
   canStart,
   onSubmit,
 }: {
-  usage: ReadableAccountUsage;
+  target: ChangeTarget;
+  /** What the chosen limit already counts; undefined while the limit is not set. */
+  countedMicrousd: string | undefined;
+  onModeChange: (mode: Mode) => void;
   locked: boolean;
   pending: boolean;
   canStart: boolean;
   onSubmit: (command: AllowanceCommand) => void;
 }) {
   const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('Local development allowance change');
+  const [reason, setReason] = useState('Local development limit change');
   const [confirmedLimit, setConfirmedLimit] = useState<string | null>(null);
 
   const limit = setAllowanceSchema.shape.limitMicrousd.safeParse(
     usdToMicrousd(amount),
   ).data;
+  const amountIsInvalid = amount !== '' && limit === undefined;
   const reasonIsValid =
     setAllowanceSchema.shape.reason.safeParse(reason).success;
-  const { settledMicrousd, heldMicrousd } = usage.lifetimeUsage;
   const remaining =
-    limit === undefined
+    limit === undefined || countedMicrousd === undefined
       ? undefined
-      : BigInt(limit) - BigInt(settledMicrousd) - BigInt(heldMicrousd);
-  const belowLiabilities = remaining !== undefined && remaining < 0n;
+      : BigInt(limit) - BigInt(countedMicrousd);
+  const belowCounted = remaining !== undefined && remaining < 0n;
   const canSubmit =
     canStart &&
     limit !== undefined &&
     reasonIsValid &&
-    (!belowLiabilities || confirmedLimit === limit);
+    (!belowCounted || confirmedLimit === limit);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -187,31 +208,34 @@ function AllowanceDraft({
     }
     onSubmit({
       commandId: crypto.randomUUID(),
-      transport: usage.transport,
-      body: {
-        laneId: usage.laneId,
-        accountId: usage.accountId,
-        expectedRevision:
-          usage.accountPolicy.status === 'effective'
-            ? usage.accountPolicy.revision
-            : '0',
-        limitMicrousd: limit,
-        reason,
-      },
+      body: { ...target, limitMicrousd: limit, reason },
     });
   };
 
   return (
     <form
-      aria-label="Set allowance"
+      aria-label="Set limit"
       onSubmit={submit}
       className="max-w-sm space-y-3"
     >
-      <h3 className="font-semibold">Set sponsored lifetime allowance</h3>
-      <p>For the {TRANSPORT_LABEL[usage.transport]}.</p>
+      <h3 className="font-semibold">Set the account&apos;s lifetime limit</h3>
+      <RadioGroup
+        aria-label="Mode"
+        value={target.mode}
+        disabled={locked}
+        onValueChange={(value) => onModeChange(value as Mode)}
+      >
+        {(['scripted', 'live'] as const).map((option) => (
+          <label key={option} className="flex items-center gap-2">
+            <RadioGroupItem value={option} />
+            {MODE_NAME[option]}
+          </label>
+        ))}
+      </RadioGroup>
+      <p>{`Sets the ${target.mode} mode's account lifetime limit (${MODE_MEANING[target.mode]}).`}</p>
       <Field>
         <FieldLabel htmlFor="allowance-usd">
-          New total allowance (USD)
+          New lifetime limit (USD)
         </FieldLabel>
         <Input
           id="allowance-usd"
@@ -219,13 +243,13 @@ function AllowanceDraft({
           autoComplete="off"
           value={amount}
           disabled={locked}
-          aria-invalid={amount !== '' && limit === undefined}
+          aria-invalid={amountIsInvalid}
           onChange={(event) => setAmount(event.target.value)}
         />
         <FieldDescription>
-          The whole lifetime cap, not an amount to add.
+          The whole lifetime limit, not an amount to add.
         </FieldDescription>
-        {amount !== '' && limit === undefined && (
+        {amountIsInvalid && (
           <FieldError>
             Enter a plain amount with at most 6 decimal places.
           </FieldError>
@@ -248,7 +272,7 @@ function AllowanceDraft({
           the figures above, not a reservation.
         </p>
       )}
-      {belowLiabilities && (
+      {belowCounted && (
         <label className="flex items-start gap-2 text-sm">
           <Checkbox
             checked={confirmedLimit === limit}
@@ -257,12 +281,12 @@ function AllowanceDraft({
               setConfirmedLimit(checked ? (limit ?? null) : null)
             }
           />
-          This is below what is already settled and held. Those amounts remain
-          owed.
+          This is below what the limit already counts (settled and held). Those
+          amounts remain owed.
         </label>
       )}
       <Button type="submit" disabled={!canSubmit}>
-        {pending ? 'Saving…' : 'Set allowance'}
+        {pending ? 'Saving…' : 'Set limit'}
       </Button>
     </form>
   );

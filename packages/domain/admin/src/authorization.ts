@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { Db } from '@offscreen/db';
-import type { AccountAdministration } from '@offscreen/usage/administration';
-import { writeAccessAudit } from './db/queries.js';
+import type { Db, Executor } from '@offscreen/db';
+import { unexpiredAtDatabase, writeAccessAudit } from './db/queries.js';
 import type { ReportFailure } from './failures.js';
 import {
   adminGrantsSchema,
@@ -119,6 +118,20 @@ export function createAccessRules(
     findGrant,
     unexpiredGrantsOf,
 
+    /** Whether the shell and the exact grant are both unexpired by the database clock. */
+    async currentAtDatabase(
+      executor: Executor,
+      actorId: string,
+      permission: Permission,
+    ): Promise<boolean> {
+      const shell = findGrant(actorId, ENTER_CONTROL);
+      const exact = findGrant(actorId, permission);
+      if (!shell || !exact) {
+        return false;
+      }
+      return unexpiredAtDatabase(executor, [shell.expiresAt, exact.expiresAt]);
+    },
+
     /** Check again, right before releasing a result or starting a change. */
     async whyNoLongerAllowed(
       caller: AdminCaller,
@@ -145,7 +158,8 @@ type AccessRules = ReturnType<typeof createAccessRules>;
 export type AdminDependencies = Readonly<{
   /** The ordinary runtime database: AuthN reads and audit inserts. */
   db: Db;
-  accountAdministration: AccountAdministration;
+  /** The `game_admin_allowance` login: Usage reads and account limit changes. */
+  usageDb: Db;
   environment: string;
   access: AccessRules;
   now: () => Date;

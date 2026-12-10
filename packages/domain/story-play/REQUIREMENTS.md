@@ -17,7 +17,7 @@ Story Play owns story admission, writing execution, private working changes, pub
 | [Document Collections](../../platform/document-collections/README.md)                                          | Committed documents, immutable bodies, editions, adoption and managed publication               |
 | [Agents](../../ai/agents/README.md)                                                                            | Generic agent turn execution, effect keys and terminal outcomes                                 |
 | [Models](../../ai/models/README.md) and [requirements](../../ai/models/CONTRACT.md)                            | Guarded provider dispatch, transports and preview                                               |
-| [Usage](../../commerce/usage/README.md) and [financial integrity](../../../docs/system/financial-integrity.md) | Financial custody: operations, reservations, dispatch permits, settlement, holds, lanes, policy |
+| [Usage](../../commerce/usage/README.md) and [financial integrity](../../../docs/system/financial-integrity.md) | Financial custody: accounts, limits per mode, operations, reservations, one-send authorization, settlement, holds, flags |
 | [Identity and access](../../../docs/system/identity-and-access.md)                                             | Per-resource authorization, revocation, concealment and the participant data lifecycle          |
 
 Apps remain composition roots: they parse configuration, authenticate, map refusals to HTTP and host the runtime; they hold no story logic.
@@ -56,9 +56,9 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - **Two modes, both required.** A story is either **live** (real provider) or **scripted** (provider-free model transport behind the same boundaries). Both remain supported capabilities.
 - **Fixed per story.** A story's mode is fixed at its first admission and every later admission, retry and opening of that story uses it. Mode is never switched by configuration change, process restart or worker routing.
 - **Genuine boundaries in both modes.** Authentication, participant authorization, admission, durable execution, financial reservation, dispatch, settlement and publication are the real mechanisms in both modes. Only the model transport differs.
-- **Isolation.** Each mode runs on its own Usage lane with its own platform and account policy. Spending, policy or allowance in one mode never affects the other; a zero live allowance does not block scripted play, and scripted policy is never consulted for live spend.
+- **Isolation.** Each mode's work is a Usage operation in that mode, checked only against that mode's platform and account limits ([Usage](../../commerce/usage/REQUIREMENTS.md#required-behavior)). Spending or a limit in one mode never affects the other; a zero live limit does not block scripted play, and scripted limits are never consulted for live spend.
 - **Scripted mode is development-only.** It is offered only in the development deployment with a scripted runtime configured, and is unavailable everywhere else. A mode that is not configured is refused, never substituted.
-- **Funding semantics are unchanged.** The payer is the authenticated actor's own enabled Usage payer, never inferred from story ownership. Product-path funding and internal diagnostic budgets stay separate, and no credits are invented.
+- **Funding semantics are unchanged.** The payer is the authenticated actor's own enabled Usage account, never inferred from story ownership. Product-path funding and internal diagnostic budgets stay separate, and no credits are invented.
 
 ### Writing execution
 
@@ -85,7 +85,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 
 ### Publication
 
-- Publication of generated work requires: a sealed attempt, the exact executor, the sealed content still live, the current participant, and financial clearance of the exact operation (closed to new effects, no hold or incident, nothing pending or uncertain, pending amount zero). Publication itself makes no financial write. A valid seal survives blocked finance and publishes later; it is never regenerated.
+- Publication of generated work requires: a sealed attempt, the exact executor, the sealed content still live, the current participant, and financial clearance of the exact operation ([Usage clearance](../../commerce/usage/REQUIREMENTS.md#required-behavior): closed, no attempt reserved or authorized and unsettled, no unacknowledged flag). Publication itself makes no financial write. A valid seal survives blocked finance and publishes later; it is never regenerated.
 - Publication is atomic: the edition, the publication record, its passage and supporting documents, the documents at hand, draft changes and the attempt's final state commit together or not at all.
 - A repeated publication of the same admission returns the existing publication.
 - Each publication's position in the story is one more than its admitted base. Passage numbering counts playable passages only. The playable head is the latest passage.
@@ -103,7 +103,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - A periodic bounded pass starts pending attempts, admits due automatic openings, resolves holds whose conditions are met, closes or publishes attempts whose execution has ended, and removes operational history for erased content.
 - An execution counts as ended only on the engine's affirmative report or after its run timeout has passed with the engine not knowing it. A failed lookup changes nothing.
 - An attempt whose execution ended while running is classified only as `held` or resolved failure; nothing is sent, regenerated or retried.
-- A `held` attempt becomes a resolved failure only when every physical attempt is settled or released, the operation has no open incident, and every tool effect is resolved.
+- A `held` attempt becomes a resolved failure only when every physical attempt is settled or released, the operation has no unacknowledged flag, and every tool effect is resolved.
 - An unbound attempt past its start deadline may be ended only with a fenced proof that nothing ran **(not built)**.
 
 ### Erasure
@@ -144,7 +144,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - A fresh funded retry requires a resolved failure, applicable clearance and new consent.
 - A paid result or committed tool effect is never repeated, and a sealed result is never regenerated.
 - Known expense is recorded even when the output is invalid, cancelled or erased.
-- Story Play honors Usage's concurrency restrictions as they are selected and never works around them. The current selected Usage policy is one potentially sent physical attempt per lane and one active live operation per live lane (`lane_active_operation`); these are Usage policy, not Story Play requirements.
+- Story Play honors Usage's concurrency restrictions as they are selected and never works around them. The current selected restriction is one open live operation and one authorized, unsettled live attempt at a time (`live_busy`, [USG-50](../../commerce/usage/REQUIREMENTS.md#required-behavior)); it is Usage's, not a Story Play requirement.
 
 **Privacy and custody.**
 
@@ -187,7 +187,7 @@ Values marked **policy** are selected to satisfy a requirement and change only t
 | Participant progress stream           | policy                                | 2 per user per story, 20 per process, 64 queued events, 15 s heartbeat                                                                                                        |
 | Developer stream                      | policy                                | 64 queued batches or 256 KiB, preview at most 5 batches/s of 4 KiB each, 15 s heartbeat, re-authorization at least every 15 s                                                 |
 | Writer step (`WRITER_EXECUTION`)      | policy                                | 1 MiB step input, 8 MiB execution-history cutoff, 65,536 output tokens per step, 5-minute step deadline, at most 2 physical tries per step                                    |
-| Funded throughput                     | policy (Usage)                        | one potentially sent physical attempt per lane; one active live operation per live lane                                                                                       |
+| Funded throughput                     | policy (Usage)                        | one open live operation and one authorized, unsettled live attempt at a time; scripted unrestricted                                                                          |
 
 No capacity or latency objective is selected yet: no admission latency, publication latency, concurrent stories per worker or evidence growth target. Measurement in scripted mode comes before any limit on optional evidence.
 
@@ -203,5 +203,5 @@ No capacity or latency objective is selected yet: no admission latency, publicat
 - Mechanics, clocks, autonomy, free-text intentions, multiplayer, spoiler disclosure and recaps are outside the current narrative-only scope; the broader product intent in [vision](../../../docs/product/foundations/vision.md) is not revoked.
 - **Terminal abandonment** of an attempt (permanently refusing its seal) and the alternative retry under a held reservation are held decisions, not requirements.
 - **Production investigation** of evidence belongs to a future, separately owned administration capability.
-- Money semantics (operations, reservations, settlement, incidents, lane policy) belong to Usage; provider transport, guards and preview caps to Models; turn execution to Agents; document and edition semantics, and withdrawal of adopted sources, to Document Collections; story identity and configuration to Stories; profiles and skills to Storyteller.
+- Money semantics (accounts, limits, operations, reservations, settlement and flags) belong to Usage; provider transport, guards and preview caps to Models; turn execution to Agents; document and edition semantics, and withdrawal of adopted sources, to Document Collections; story identity and configuration to Stories; profiles and skills to Storyteller.
 - Physical layout, table shapes, lock identifiers, schedules and helper modules are realization, not requirements. Public imports and persisted relations that consumers rely on are contracts and change only with their consumers.

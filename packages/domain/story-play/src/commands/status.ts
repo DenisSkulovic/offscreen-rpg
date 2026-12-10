@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Actor } from '@offscreen/document-collections';
 import {
   financeTransaction,
-  lockActorAndPayer,
+  lockPayer,
 } from '@offscreen/usage/composition';
 import type { Db, Tx } from '@offscreen/db';
 import {
@@ -178,12 +178,12 @@ export async function clearedRetry(
   }
   const { usageOperationId, phase, ...offer } = candidate;
   const result = await financeTransaction(db, async (tx, fin) => {
-    const payer = await lockActorAndPayer(tx, fin, actorId);
+    const payer = await lockPayer(tx, fin, actorId);
     if (payer.status === 'denied') {
       return false;
     }
     const scope = { actorId, accountId: payer.accountId, purpose: phase };
-    return retryCleared(tx, fin, usageOperationId, scope);
+    return retryCleared(tx, usageOperationId, scope);
   });
   return result.status === 'committed' && result.value ? offer : undefined;
 }

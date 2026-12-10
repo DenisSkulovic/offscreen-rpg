@@ -8,13 +8,10 @@ import type {
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   financeTransaction,
-  lockActorAndPayer,
-  readOperationIdentity,
+  lockPayer,
+  readOperation,
   reserveAttempt,
-  type AttemptBinding,
   type FinanceResult,
-  type Quote,
-  type RunRef,
 } from '@offscreen/usage/composition';
 import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
@@ -23,12 +20,15 @@ import type {
   STEP_STATUSES,
   UNRESERVED_STEP_REASONS,
 } from '../../db/tables/index.js';
-import { storyPlayTrustedContext } from '../usage.js';
+import { spendingRefusal, USAGE_SOURCE } from '../usage.js';
+import type { RunRef } from '../attempts/bind.js';
 import { WRITER_PURPOSES } from '../policy.js';
 import {
   buildAttemptBinding,
   buildStepQuote,
   physicalDispatchKey,
+  type AttemptBinding,
+  type Quote,
 } from './binding.js';
 import { inputsLive } from './capture.js';
 
@@ -185,7 +185,7 @@ export interface ReserveStepDeps {
   readonly policy: WriterAdmissionPolicy;
   /** Usage T1; replaced only by unit tests. */
   readonly reserveAttempt?: typeof reserveAttempt;
-  readonly lockActorAndPayer?: typeof lockActorAndPayer;
+  readonly lockPayer?: typeof lockPayer;
 }
 
 export type ReservedStep =
@@ -206,10 +206,10 @@ async function reserveIn(
   input: ReserveStepInput,
 ): Promise<FinanceResult<ReservedStep>> {
   const reserve = deps.reserveAttempt ?? reserveAttempt;
-  const lockPayer = deps.lockActorAndPayer ?? lockActorAndPayer;
+  const anchorPayer = deps.lockPayer ?? lockPayer;
   return financeTransaction(db, async (tx, fin): Promise<ReservedStep> => {
-    // The actor and payer anchor comes before the story's rows; a denial is Usage's to give.
-    await lockPayer(tx, fin, input.userId);
+    // The actor and payer anchor comes before the story's rows; a denial is given below.
+    await anchorPayer(tx, fin, input.userId);
     await lockContentScopeShared(tx, input.storyId);
     await createFence(input)(tx);
     const attempt = await lockStepAttempt(tx, input);
@@ -263,25 +263,36 @@ async function reserveIn(
     if (!purpose || attempt.usageOperationId === null) {
       throw new Error('story play attempt has no funded operation');
     }
-    const operation = await readOperationIdentity(tx, attempt.usageOperationId);
-    // A stored binding that does not parse gives no invocation identity to quote under.
-    if (operation?.executionInvocationId === undefined) {
+    const operation = await readOperation(tx, {
+      operationId: attempt.usageOperationId,
+    });
+    if (operation === undefined) {
       return { kind: 'refused', reason: 'operation_missing' };
     }
+    const refusal = await spendingRefusal(tx, fin, {
+      userId: input.userId,
+      storyId: input.storyId,
+      accountId: operation.accountId,
+    });
+    if (refusal !== undefined) {
+      return { kind: 'refused', reason: refusal };
+    }
+    const operationDeadline = new Date(operation.deadline).toISOString();
     const expiresAt = new Date(
-      Math.min(Date.parse(input.deadline), Date.parse(operation.expiresAt)),
+      Math.min(Date.parse(input.deadline), Date.parse(operationDeadline)),
     ).toISOString();
+    const policy = deps.policy[purpose];
     const quote = buildStepQuote({
       wire: input.wire,
       maxOutputTokens: input.maxOutputTokens,
-      policy: deps.policy[purpose],
-      executionInvocationId: operation.executionInvocationId,
+      policy,
+      executionInvocationId: operation.operationId,
       expiresAt,
     });
     const binding = buildAttemptBinding({
       operation: {
         operationId: attempt.usageOperationId,
-        expiresAt: new Date(operation.expiresAt).toISOString(),
+        expiresAt: operationDeadline,
       },
       attemptId: input.attemptId,
       stepId: input.stepId,
@@ -289,23 +300,20 @@ async function reserveIn(
       quote,
       deadline: input.deadline,
     });
-    const result = await reserve(
-      tx,
-      fin,
-      storyPlayTrustedContext(deps.policy, fin),
-      input.run,
-      attempt.usageOperationId,
-      binding,
-      quote,
-    );
+    const result = await reserve(tx, fin, {
+      operationId: attempt.usageOperationId,
+      execution: input.executorRef,
+      attemptKey: binding.physicalDispatchKey,
+      source: USAGE_SOURCE,
+      provider: policy.providerId,
+      item: policy.modelId,
+      amountMicrousd: BigInt(quote.boundMicrousd),
+    });
     if (result.status === 'conflict') {
       return { kind: 'refused', reason: 'conflict' };
     }
-    if (result.status !== 'reserved' && result.status !== 'sameReservation') {
-      return {
-        kind: 'refused',
-        reason: result.status === 'denied' ? result.reason : result.status,
-      };
+    if (result.status === 'denied') {
+      return { kind: 'refused', reason: result.reason };
     }
     if (existing === undefined) {
       await tx.execute(sql`

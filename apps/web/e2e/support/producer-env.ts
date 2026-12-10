@@ -7,7 +7,6 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { FundingRoute } from './funding';
 import {
   toWorkbenchEnvs,
   type ServiceEnvs,
@@ -77,12 +76,12 @@ function guarded(egressLog: string): Record<string, string> {
 const key = () => randomBytes(32).toString('base64url');
 
 // Shared with the local development environment (infra/development).
-export const SCRIPTED_WRITER_ROUTE = JSON.parse(
+const SCRIPTED_WRITER_ROUTE: unknown = JSON.parse(
   readFileSync(
     join(REPO_ROOT, 'infra/development/scripted-route.json'),
     'utf8',
   ),
-) as FundingRoute;
+);
 
 /** E2E stack: scripted writer route only (provider-free). */
 export const WRITER_ROUTES = JSON.stringify({

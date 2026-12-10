@@ -13,11 +13,11 @@ import { readStoryExecutionMode } from '../../src/commands/story-execution-mode.
 import { storyPlayRuntime } from '../../src/execution/story-authority.js';
 import {
   KEYS,
+  LIVE_POLICY,
   POLICY,
   createHarness,
   type Harness,
 } from './launch-admission.harness.js';
-import { LIVE_POLICY } from './live-activate.harness.js';
 
 let scriptedHarness: Harness;
 

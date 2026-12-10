@@ -66,9 +66,9 @@ and admissions carry the composition digest, so:
 
 **Unverified findings.** Not rechecked against current source; confirm before acting on one.
 
-- **Lane blocking.** A step refused `unresolved_effect` fails with no further try, and one
-  unknown cost blocks the lane for every participant. Any in-flight dispatch in a lane refuses other
-  accounts' new operations, and auto-advance records that as `funding_unavailable`.
+- **Live serialization.** One authorized, unsettled live attempt, including one held as
+  `unknown_outcome`, refuses every other live authorization and opening for every participant
+  (`live_busy`, [USG-50](../../commerce/usage/REQUIREMENTS.md#required-behavior)) until it is settled.
 - **Duplicated parsing.** Route, codec-key and object-storage parsing is duplicated between the
   API and the Worker and has no single package owner.
 - **No per-attempt commit order.** Steps and effects are numbered separately, so the
@@ -105,8 +105,8 @@ Story Play needs these interfaces from its counterparts; none is built. The [gen
 | Counterpart | Expected interface and guarantee | Realization |
 | --- | --- | --- |
 | Models | Prepared bounded native step, one authorized physical send, native text/object/tool terminal validation, immutable authenticated supplier evidence validated independently of output validity. No financial orchestration in Models. | Not built. The current callback lane remains. |
-| Usage | Transaction-scoped exact physical-attempt result clearance (`stepResultClearance` in the packet): exact Run, operation, attempt and immutable binding; settled and no unresolved applicable incident, using existing incident-resolution semantics. No current spending eligibility or operation-closure prerequisite, no new authority or publication-clearance substitution. | Not built; Usage owns the financial implementation and its contract. |
-| Usage | Existing reservation replay expectation (`expectedExistingAttemptId`): exact original reservation facts, refusal if missing/mismatched/nonreserved, never fresh allocation. Ordinary fresh reservation and permit rules unchanged. | Not built; Usage owns it. |
+| Usage | Transaction-scoped exact physical-attempt result clearance (`stepResultClearance` in the packet): exact Run, operation, attempt and immutable binding; settled and no unacknowledged flag on it, using Usage's flag semantics. No current spending eligibility or operation-closure prerequisite, no new authority or publication-clearance substitution. | Not built; Usage owns the financial implementation and its contract. |
+| Usage | Existing reservation replay expectation (`expectedExistingAttemptId`): exact original reservation facts, refusal if missing/mismatched/nonreserved, never fresh allocation. Ordinary fresh reservation and one-send authorization unchanged. | Not built; Usage owns it. |
 
 No local finance imitation, permissive fallback, direct Usage table read or fictitious success is allowed. A component test of the replacement uses a contract-faithful test-only counterpart, which does not establish the integrated replacement. The existing guarded production path stays until the whole replacement is ready.
 
@@ -256,9 +256,9 @@ previews; the writer knows only the preview shape in `writing/preview.ts`.
 
 Everything else is internal and tests reach it by relative import. Cross-package foreign keys
 use only the public `./db` exports of the owning packages. Only `writing/steps/settle.ts` may
-import `observeAttempt` from Usage (enforced by lint). Story Play reads Usage facts only through
-`@offscreen/usage/composition` (`readOperationIdentity`, `findUsageLane` and the finance forms),
-never by querying Usage tables.
+import `settleAttempt` from Usage; the lint guard still names the retired `observeAttempt` and needs a tooling change. Story Play reads Usage facts only through
+`@offscreen/usage/composition` (`readOperation`, `clearance` and the finance functions), never by
+querying Usage tables.
 
 ## Codec saturation
 

@@ -1,175 +1,113 @@
 # Usage requirements
 
-The requirement set of `@offscreen/usage`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Cross-package obligations (authority order, the consumer duties of Story Play, Models, Agents and Entitlements, historical liability and activation gates) live in the [financial integrity requirements](../../../docs/system/financial-integrity.md) and are linked, not restated. The source map, realization and known gaps live in the [package README](README.md).
-
-Statements marked `(not built)` are required but not yet realized; the current restrictions in [bounds](#bounds) stay binding until a successor is implemented, independently qualified and authorized. Statements marked **Needs clarification** are unresolved; the behavior they describe stays until its owner settles it. Values labelled **policy** are selected choices that serve a requirement and change only through their owner with evidence.
+Component requirements of `@offscreen/usage`, ID prefix `USG`. **Owns:** paying accounts, spending limits, the pre-authorization of provider spending (holding a task's cap, reserving and authorizing each provider call, settling its exact cost, releasing the rest), the expense ledger with its flags, and the reads over them. **Does not own:** what a call will cost (the caller's quote, from the route's price in [Models](../../ai/models/CONTRACT.md)), who may act on a story or an account (the [domain](../../../docs/system/identity-and-access.md#authorization) and [Admin](../../domain/admin/README.md)), payments and invoices ([Billing](../billing/README.md)), or the cross-package spending guarantees, which are [financial integrity](../../../docs/system/financial-integrity.md) and are linked, not restated. The source map, development notes and known gaps are in the [README](README.md).
 
 ## Purpose
 
-Usage is the sole authority over provider expense. It decides whether a task may spend, holds the task's whole monetary exposure before any provider call, authorizes each physical provider send, records the exact supplier charge, and keeps every unknown or disputed expense held until it is conclusively resolved. Consumers: Story Play (the one trusted composer of funded execution and publication), the local Offscreen Control (account allowance), operator recovery tooling and the schema registry.
+Usage is the one authority over money spent on external providers. It answers "may this task spend, and how much", holds that answer against every limit before anything is sent, records exactly what each provider call cost, and keeps what is not yet known counted until it is known. It is source-agnostic: a provider call is described by its source (the kind of usage, such as language-model generation), its provider and the provider's priced item, and its measurements are named quantities in the source's own units. Language-model generation through OpenRouter is the first source; image generation or any other paid provider call uses the same contract unchanged. Consumers: Story Play (the composer of funded story work), Admin (the operator's account reads and limits), and the local provisioning and recovery scripts in `infra/development/`.
 
 ## Required behavior
 
-**Admission: one financial operation per task.**
+**Accounts.** Constrained by [who pays](../../../docs/system/financial-integrity.md#required-behavior).
 
-- A trusted composer opens one financial operation for a stable application task identity (task namespace and task ID). The admission names the server-admitted actor and beneficiary, the payer account, the lane, purpose, capability, approved route and version, provider and model, price digest, task cap, maximum number of physical dispatches, deadline, native execution identity, an optional story, and the exact current platform and account policy revisions.
-- Opening holds the entire task cap against every applicable platform and account rule at once, before any physical send. If any rule lacks headroom, any required fact is missing, stale or ambiguous, or the admission is malformed, opening is refused with a typed reason and writes nothing.
-- Opening the same task again with the identical admission returns the existing operation. The same task with a different admission is a conflict. Neither creates a second envelope. A duplicate of a stable task is observation-only: only the operation's current owner, or separately authorized cancellation or recovery, may close or change it.
-- A composer that admits more than one envelope in one transaction gets a combined answer: each rule counts the caps of every proposal it matches, so envelopes that fit individually cannot together exceed shared headroom.
-- The payer is the actor's single enabled payer account. None, several or a disabled one refuses. No prompt, tool result or client field selects the payer, the lane or the amount.
-- Usage returns the current validated monetary policy so a composer can build an admission under the same lock.
-- An operation is bound at most once to one durable execution (namespace, workflow and run). Reservation, dispatch, observation and release from any other execution are refused.
+- **USG-1** `lockPayer(userId)` returns the user's enabled paying account and holds it for the rest of the transaction. If the user has no account it refuses with `payer_missing`; if the account is disabled, with `payer_disabled`.
+- **USG-2** `createAccount(userId)` creates the user's paying account, disabled, and returns it; for a user who already has one it returns that account unchanged. `setAccountEnabled(accountId, enabled)` enables or disables an account; a missing account refuses with `account_missing`.
 
-**Concurrent funded execution.**
+**Modes.** Constrained by [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior).
 
-- Independent tasks of the same or different users execute concurrently, up to a bounded number, without weakening any monetary rule, authorization, effect custody, dispatch identity or provider constraint. `(not built)`: today one possibly sent attempt per lane and one open operation per live lane ([bounds](#bounds)).
-- An attributable financial incident restricts the narrowest scope that is demonstrably safe: the attempt, operation or payer it belongs to. Isolation is operation-local by default and escalates to the payer or the supplier lane only when evidence requires it. Unrelated operations stay available wherever their financial safety can be established. Systemic or insufficiently attributable uncertainty suspends the affected supplier lane. No count or money threshold of unknown outcomes triggers a wider restriction. `(not built)`: today every hold suspends the lane.
-- Protected maintenance of derived accounting may suspend fresh funded work for the affected scope only, for a variable duration: for platform accounting, the scope's transport; for account accounting, that account on that transport. Settlement, release, closure and authenticated recovery always stay available during it. Outstanding unknown exposure is accounted for and need not resolve first. Maintenance completes only by an exact activation after relevant monetary mutations subside; a mutation during it requires an explicit rebuild. There is no automatic endless retry, forced settlement, liability expiry or guaranteed completion time. `(not built)`
+- **USG-3** Every limit, operation, attempt and total belongs to exactly one mode, `scripted` or `live`. An operation is checked only against limits of its own mode, and spending in one mode never changes a total or a headroom of the other.
 
-**Composition with a domain transaction.**
+**Limits.**
 
-- A domain owner composes its own writes into a financial transaction only through Usage's composition entry. Usage opens the transaction, takes the finance lock before any finance read or write, bounds the lock wait, and runs the composed body with a handle that is valid only inside that transaction. The body is store work only.
-- A failure after the composed body has returned is classified commit-unknown ([invariants](#invariants)).
+- **USG-4** `setLimit` sets one limit, identified by mode, scope (the platform, or one account) and window (`lifetime` or `day`), to an absolute amount of micro-USD. The caller names the limit's current version, or none for a limit that does not exist yet; if that differs from the stored version, the call refuses with `version_mismatch` and changes nothing. A change gives the limit the next version and is recorded with the caller's change identity, the previous and new amount, the operator and the reason. Repeating a change identity with the same input returns `existing` with the version it gave and changes nothing; with a different input it returns `conflict`. An account limit for an account that does not exist refuses with `account_missing`. Setting a limit never changes a recorded cost or another limit.
+- **USG-5** A `lifetime` window never resets. A `day` window is the calendar day in the platform time zone (`Europe/Vilnius`), and an operation counts in the day it was opened.
+- **USG-6** A limit counts the settled cost of the operations in its scope and window plus everything those operations still hold, whichever day they were opened. A held amount stays counted when its day ends.
+- **USG-7** An account's limits count the settled cost of an operation unless the operation was closed as failed; once it is, that cost counts against the platform's limits only. What a failed operation still holds stays counted against both until it is settled ([failures are free](../../../docs/product/policies/charges-and-spending.md#invariants)).
+- **USG-8** Lowering a limit below what it already counts refuses new operations. It never refuses a reservation, authorization, settlement, release or closure of an operation already open.
 
-**Reservation and dispatch.**
+**Opening an operation.** Constrained by [admission](../../../docs/system/financial-integrity.md#required-behavior).
 
-- Each physical send reserves a conservative bound inside the operation's envelope. The bound comes from the composer's quote (trusted final wire, approved immutable price and the route's native unit and fee maxima). A reservation above the unreserved amount, beyond the dispatch maximum, after the deadline, after closure or under drifted authority or policy is refused.
-- Only a fresh, acknowledged transition of a reserved attempt to dispatch-committed produces a dispatch permit. The permit is private, expiring, cannot be serialized, and is bound to the exact operation, attempt, execution, route, price, wire, credential and billing namespace, and deadline. The transport consumes it synchronously with the exact wire bytes immediately before the send.
-- A duplicate request, readback, restart or lost acknowledgement never produces a second permit for the same attempt. Revocation committed before authorization refuses it; an authorization committed first allows only its one already-authorized send.
-- A reserved attempt can be released only by a conditional transition from `reserved` (or by closure), returning its bound to the envelope. Once an attempt is dispatch-committed it is never released this way.
+- **USG-9** `openOperation` opens one operation for one task, identified by a task key, in one mode, for one paying account, with a cap, a maximum number of attempts, a deadline and an attribution (the acting user, the purpose and an optional story). It holds the whole cap against every limit of its mode that applies to the platform and to the account, at once.
+- **USG-10** If the platform has no `lifetime` or no `day` limit in the operation's mode, or the account has no `lifetime` limit in it, opening refuses with `limit_missing`. If the cap does not fit within an applicable limit, it refuses with `account_limit_exceeded` or `platform_limit_exceeded`. A refusal writes nothing.
+- **USG-11** Opening a task key that already has an operation returns that operation when every opening input is the same, and `conflict` when any differs. Neither opens a second operation.
+- **USG-12** Operations opened one after another in one transaction are each checked against what the earlier ones hold. `checkHeadroom(accountId, mode, amount)` answers whether an operation with that cap would be admitted now, with the refusal `openOperation` would give, and writes nothing.
+- **USG-13** If the account is missing or disabled, opening refuses with `payer_missing` or `payer_disabled`.
 
-**Settlement.**
+**Execution binding.** Constrained by [authorization is bound to the exact execution](../../../docs/system/financial-integrity.md#required-behavior).
 
-- An observation of an attempt is stored immutably with its source (transport guard, runtime or operator) and its evidence. Only authenticated evidence from a trusted source settles an attempt or changes its custody. A final known charge books the exact supplier amount once, matched by durable supplier correlation (issuer, billing namespace, provider effect ID). A late compatible observation settles even after closure, revocation or restart. While the operation is open, the unused part of a settled bound returns to the envelope.
-- An attempt settles at zero only on affirmative evidence. Ordinarily this is a known non-charge carrying the supplier effect ID. After dispatch commitment, a zero settlement without that ID requires qualified affirmative non-execution evidence and fencing of the original sender. A timeout, missing record, expired receipt or not-found response is never sufficient.
-- Unknown effect identity, monetary amount or finality leaves the attempt uncertain and retains its original conservative exposure. A charge above the bound (overrun) is booked in full and raises a hold.
-- Missing native-unit measurement (metering) coverage may coexist with a conclusively settled exact monetary charge and an unresolved metering incident. Financial settlement, measurement completeness, incident acknowledgement and publication clearance are distinct facts; none implies another.
-- Evidence that conflicts with recorded facts keeps the original charge and claims and adds a hold. Correcting a supplier invoice needs a separately approved adjustment; Usage has no refund.
+- **USG-14** `bindExecution(operationId, execution)` binds an open operation to one execution reference, once. Binding it again to the same reference returns `bound`; to another, `conflict`, and the binding is unchanged.
+- **USG-15** A reservation, authorization or release that names an execution other than the bound one, or comes before any binding, refuses with `execution_mismatch` and changes nothing. A closure names the bound execution, or none while the operation was never bound; otherwise it refuses the same way.
 
-**Closure.**
+**Reserving and authorizing a provider call.** Constrained by [dispatch](../../../docs/system/financial-integrity.md#required-behavior).
 
-- Closing an operation stops new reservations and returns the unused envelope and unsent reservations. Uncertain and committed exposure stays held. Settlement and closure never read current policy, so an old liability always settles and closes.
+- **USG-16** `reserveAttempt` reserves an amount for one provider call inside an open operation, identified by an attempt key unique in the operation, and records the call's source, provider and item. The amount is the caller's quote for the call.
+- **USG-17** A reservation refuses with `envelope_exceeded` when the amount is more than the operation's unreserved remainder, `attempts_exhausted` at the operation's maximum number of attempts, `operation_expired` after its deadline, `operation_closed` once it is closed, and `payer_disabled` when the account is disabled. A refusal writes nothing.
+- **USG-18** Reserving an attempt key again returns the existing attempt when the source, provider, item and amount are the same, and `conflict` when any differs.
+- **USG-19** `authorizeAttempt` moves a reserved attempt to authorized and returns `authorized` to the one call that made that change. Every other call for the same attempt returns `not_reserved`, so a repeated request, a retry or a lost acknowledgement never authorizes a second send. The caller sends only after the transaction that returned `authorized` has committed.
+- **USG-20** Authorization refuses with `operation_expired` after the deadline, `operation_closed` once the operation is closed and `payer_disabled` when the account is disabled; the attempt stays reserved.
+- **USG-21** `releaseAttempt` returns a reserved attempt's amount to its operation and returns `released`. An attempt that is no longer reserved returns `not_reserved` and nothing changes: an authorized call is never released, because it may have been sent.
 
-**Incidents and recovery.**
+**Live concurrency.** A selected restriction on real-money spending, binding until concurrent live spending is qualified against [USG-49](#bounds) and authorized by the owner; it is not a limit of the ledger.
 
-- Every hold names its reason: `not_final`, `missing_effect_id`, `malformed_evidence`, `missing_metering`, `overrun`, `route_anomaly`, `effect_conflict`, `amount_conflict`, `state_mismatch` or `reported_conflict`.
-- A protected operator command can reconcile a held attempt with qualified supplier evidence, acknowledge one resolved incident, or resume a lane. Each command carries a stable command ID, a canonical digest, the expected revision and exact resolution evidence. Replaying the same command returns its historical result; a different command under the same ID is a conflict.
-- Acknowledgement is incident-specific: other unresolved incidents do not block acknowledging a resolved one. A `state_mismatch` on a released attempt that carries no charge and no effect ID can be acknowledged on its stored custody evidence.
-- Recovery inspection is bounded and fails closed: when the evidence it can read is incomplete (for example, more sibling observations than the scan limit), it refuses rather than inferring safety.
-- Protected recovery exists wherever conclusive evidence permits a resolution. Uncertainty that is not conclusively resolved stays held. Today each hold is acknowledged only on evidence for its own reason: finality holds once settled, `missing_metering` once settled with verified metering, `overrun` once booked, `effect_conflict`, `route_anomaly` and `reported_conflict` once settled with compatible custody, and `state_mismatch` once settled or released without effect, with compatible custody. `(not built)`: `amount_conflict` always refuses acknowledgement pending invoice correction, and incompatible-custody cases have no recovery through the current commands.
-- Under the current policy, until a successor meeting the failure-isolation requirement is approved: a lane with any unresolved exposure or unacknowledged incident stays held. After the last acknowledgement it stays held until an explicit, separately authorized resume with reconciled allowance and caps, which publishes a lane revision greater than every hold revision. A later hold fences the lane again. Replaying a historical command returns its historical result and grants no fresh authority.
+- **USG-50** In `live` mode at most one operation is open at a time, and at most one attempt is authorized and not yet settled, whichever account it belongs to. Opening a second live operation, or authorizing a second live attempt while one is authorized and unsettled (including one held as `unknown_outcome`), refuses with `live_busy`. `scripted` mode has no such restriction.
 
-**Publication clearance.**
+**Settling a provider call.** Constrained by [settlement](../../../docs/system/financial-integrity.md#required-behavior) and [unknown is never zero](../../../docs/system/financial-integrity.md#invariants).
 
-- Usage tells the composer whether an operation is financially clear for publishing a result: the operation is closed, no attempt is reserved, committed or uncertain, no incident is unresolved, and nothing is pending. A `settled` disposition alone is never clearance.
+- **USG-22** `settleAttempt` with `charged` records the provider's exact cost in USD and the provider's identity for the charge, and returns `settled`. The operation's settled total grows by the cost rounded up to whole micro-USD, and while the operation is open the rest of the attempt's reservation returns to it.
+- **USG-23** `settleAttempt` with `not_charged` settles the attempt at zero, and requires the provider's identity for the effect; without it the call refuses with `evidence_required` and the attempt stays held. A timeout, a missing record or a not-found answer is reported as `unknown`, never as `not_charged`.
+- **USG-24** `settleAttempt` with `unknown` keeps the attempt's whole reservation held and flags it `unknown_outcome`. An `unknown` report may carry the provider's identity for the effect; the attempt then shows that identity, under the same uniqueness as USG-26, so its charge can be looked up. A later `charged` or `not_charged` settlement resolves the flag.
+- **USG-25** A cost above the attempt's reservation is recorded in full and flags the attempt `overrun`.
+- **USG-26** One provider's effect identity settles at most one attempt. Settling another attempt with an identity already recorded for that provider leaves that attempt held and flags it `effect_conflict`.
+- **USG-27** Settling a settled attempt again with the same result returns `settled` and changes nothing; an `unknown` report changes nothing either. A different `charged` or `not_charged` result keeps the recorded cost, records the conflicting report and flags the attempt `amount_conflict`.
+- **USG-28** Only an authorized attempt settles; any other refuses with `not_authorized`. Settlement is accepted after the operation's deadline, after its closure and while the account is disabled.
+- **USG-29** A settlement may carry measurements: named whole-number quantities in the source's own units, such as input and output tokens or images. Usage stores and reports them and never derives a cost from them.
 
-**Inspection and expense read.**
+**Flags and recovery.** Constrained by [incidents, refusals and recovery](../../../docs/system/financial-integrity.md#required-behavior).
 
-- A read-only inspection returns one operation's disposition, attempts and totals by operation ID or task identity, scoped to the reader.
-- A read-only expense projection returns one operation's dispatch rows (paged), exact booked USD, micro-USD totals, final-observation token coverage and the admitted sponsored-lifetime limit. It runs inside the caller's repeatable-read transaction, takes no finance lock and writes nothing. A scope that does not exactly match the stored operation, or an account the reader does not own, yields `unavailable`; a cursor beyond the admitted dispatch bound yields `invalid-after`.
+- **USG-30** A flag restricts nothing but its own attempt: the attempt's amount stays counted, and no other attempt, operation, account or mode is refused because of it, except that a held live attempt is still unsettled under [USG-50](#required-behavior).
+- **USG-31** `resolveAttempt` lets an operator settle an authorized attempt with `charged` or `not_charged` evidence, under the same rules as `settleAttempt`, and records the operator and the reason.
+- **USG-32** `acknowledgeFlag` lets an operator acknowledge an `overrun`, `effect_conflict` or `amount_conflict` flag, recording the operator and the reason, and returns `acknowledged`. Acknowledging never changes a cost or a total. A flag that does not exist refuses with `flag_missing`; an `unknown_outcome` flag is resolved only by settlement.
 
-**Account administration (local Offscreen Control).**
+**Closing and clearance.** Constrained by [a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior).
 
-- Reading one user's account usage returns a consistent snapshot of allowance, usage and headroom for one lane: the live lane when one exists, otherwise the sole scripted lane. It names that lane and its transport. With no single lane to administer it returns the account without any policy or money figure, never zeros. When the account has no `sponsored-lifetime` rule, the read reports exact lifetime usage computed from the raw expense facts; that figure is read-only, is never an admission authority, and never stands in for the usage of a rule that exists. It returns `unavailable` rather than partial totals.
-- Setting an account allowance publishes an absolute `sponsored-lifetime` limit as a new policy revision through the ordinary policy publication, against an expected revision, under a replay-safe command ID. It leaves every other rule unchanged, and does not enable a payer, resume a lane, change a platform limit, resolve a hold or touch recorded expense. It publishes to exactly the lane whose policy the operator read; that lane is fixed through publication, replay and receipt recovery, and a different or ambiguous administered lane refuses rather than redirects. Receipts in the `local-account-allowance-v1` format, which carry no lane, still replay with their original digests and cannot be extended to a new change.
-- An allowance change when the account already has a `sponsored-lifetime` rule publishes the new limit immediately, with no rebuild, maintenance or asynchronous step. When the rule is absent and the account has no operation on that lane's transport, proven under the finance lock, the rule, its empty accounting and the receipt are created in one commit. When the rule is absent and the account has attributable history, the change is refused definitely as `allowance_preparation_required`, writing no policy revision, receipt, maintenance session or accounting. A protected financial operator prepares such an account by adding the unfiltered `sponsored-lifetime` rule at a zero limit through protected maintenance, preserving every other rule and all settled and held expenditure; the desired limit is then a new command against the current revision. There is no pending result, background completion or stored asynchronous request. `(not built)`
-- Both operations check the caller's grants at database time.
+- **USG-33** `closeOperation(operationId, execution, outcome)` closes an open operation as `delivered` or `failed`, releasing every reserved attempt and the unreserved remainder; authorized attempts stay held. Closing again with the same outcome returns `closed`; with the other, `conflict`.
+- **USG-34** `clearance(operationId)` returns `clear` only when the operation is closed, none of its attempts is reserved or authorized, and none of its flags is unacknowledged. Otherwise it returns `blocked` with every reason.
 
-**Allowances.** Three kinds of limit are distinct and never stand in for one another:
+**Reads.**
 
-- **Sponsored allowance (current):** the account's `sponsored-lifetime` rule, a nonrenewing amount the operator sets. Exhausting it never resets with time.
-  - **Shape.** Sponsored story writing admits only when the account's current policy holds exactly one rule with key `sponsored-lifetime`, a `lifetime` window and no selector at all.
-  - **Refusals.** A missing rule refuses with `sponsored_rule_missing`; more than one refuses with `sponsored_rule_ambiguous`. A same-key rule with another window, or with any selector (an empty one included), is not the allowance.
-  - **Headroom.** The shape check grants no spending. A valid allowance of zero admits the shape, and the ordinary rule headroom still refuses any expense.
-  - **Reads and administration.** Expense inspection and the local administration read and change only a rule of this exact shape.
-- **Platform safety ceilings:** the platform's lifetime and local-day rules protecting the supplier lane, independent of any account allowance.
-- **Renewable customer usage (future):** a customer-facing allowance that renews. Its renewal periods, subscription terms and concrete allowance policies are not selected.
+- **USG-35** `readOperation` returns one operation, found by id or by task key, with its attempts, their costs, measurements, flags and who booked each cost (the runtime or the operator), and its totals: the exact settled USD, and settled, reserved for attempts, unreserved and held micro-USD. It writes nothing.
+- **USG-36** `readAccountUsage(userId, mode)` returns, as of one moment, the account, each of its limits in that mode with its version and what it counts, settled, held and remaining, the platform's limits in that mode the same way, and the account's settled cost by source. A user without an account gets `account_missing`, never zeros.
 
-Pausing on exhausted usage and continuing automatically when allowance becomes available is intended future product behavior, not built ([continuation design](../../../work/backlog/usage-exhaustion-continuation/PROPOSAL.md)). Usage supplies the admission answers it needs; the pause and resumption belong to their execution owners.
+## Owned data
 
-**Lanes, policy and operator administration.**
+The interface specification is the schema in [`src/db/tables.ts`](src/db/tables.ts); its migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-- A lane is one supplier billing namespace (issuer and billing namespace) with a transport: `scripted` (disabled or synthetic-only) or `live` (disabled or live-enabled). An operation's transport is its lane's.
-- The schema permits more than one lane of a transport, but that configuration is not supported: creating a second lane of an existing transport is refused, and administration refuses an ambiguous configuration rather than choosing a lane. A rule belongs to the lane whose policy defines it and counts the expense of every lane of that lane's transport, exactly. Activating an additional supplier lane is not selected.
-- Protected operator commands create and configure lanes, create and enable or disable payer accounts (created disabled), publish policy, reconcile attempts, acknowledge incidents and resume lanes, with the same command ID, digest and expected-revision rules as recovery.
-- Policy revisions are immutable and keyed by lane, scope kind, scope key and revision. A new revision keeps each stable rule's identity and meaning, and may lower or raise limits or add rules; it never resets, reuses a key or silently retires a rule. Admission requires an unfiltered nonrenewing lifetime rule for the platform and for the account, plus a platform local-day rule, and names exactly the platform and account revisions it was checked against.
-- A live operation additionally requires a live-enabled lane, an approved route and a matching live price digest.
+- **USG-37** Usage is the authority for accounts, limits and their change records, operations, attempts, settlement records and flags. An account is identified by its user, one per user; an operation by its task key; an attempt by its operation and attempt key.
+- **USG-38** Running totals per mode, scope and window change in the same transaction as the operation or attempt that moves them, and always equal the totals computed from the operations and attempts.
+- **USG-39** Nothing in Usage expires or is deleted. Limit changes, settlement records and operator actions are only ever added, and a recorded cost is never rewritten. Records stay when a story is erased or its user loses access ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)).
+- **USG-40** A settlement record holds only the provider's identity for the effect, the cost, the measurements, who reported it and when, never a prompt, a provider payload or a credential.
 
 ## Invariants
 
-**Money.**
-
-- All amounts are exact. Supplier USD is kept as its exact decimal; budget projections use integer micro-USD, rounding each attempt's charge up individually, never the aggregate. No floating-point money and no overflow clipping.
-- Per operation: A is the sum of each settled attempt's actual charge rounded up individually to micro-USD; P is the sum of the bounds of reserved, committed and uncertain attempts; U = max(0, cap − A − P) while the operation is open, otherwise zero; H = U + P. While open, A + H equals the cap unless an overrun exceeded it, and the overrun is booked in full.
-- Each applicable rule counts its matching settled charges in the window of their original authorization time, plus every matching H regardless of period. Opening adds the cap once; reservation and authorization consume hold already counted and never count the operation's hold twice. A window rollover never releases uncertain exposure. Fixed windows are half-open: local days follow the Europe/Vilnius calendar with its daylight-saving changes, anchored durations their anchor. Rolling windows cover (now − duration, now].
-- An account rule stops counting an operation's settled charges when the operation closes as a resolved failure without publication; platform rules keep counting them. Exposure whose outcome is not yet known stays counted by both. `(not built)`
-- Unknown expense, effect or finality is never treated as zero. Absent, not-found or expired is not zero.
-- A lowered limit or drifted policy refuses new admission and reservation, never settlement or closure.
-
-**Concurrency and identity.**
-
-- Concurrent admissions, reservations and publications cannot together allocate more than any rule allows, however they interleave.
-- No retry, replay, recovery, restart or Temporal re-execution creates a new task envelope, replenishes an allowance, mints another permit or books a charge twice. A fresh attempt the participant explicitly consents to after a conclusively resolved failure is a new task with its own consent, quote and envelope.
-- A transaction whose commit is not acknowledged is classified commit-unknown and resolved by an exact durable readback on the authoritative primary. It is never replayed blindly, never resends and never mints; only a confirmed abort permits replaying the transaction.
-- One supplier effect ID is claimed by at most one attempt. Logical attempt identity is not physical dispatch identity.
-- No provider or network call runs inside a financial transaction.
-
-**Custody and history.**
-
-- Authoritative financial facts are retained with no automatic expiry. Growth beyond the qualified capacity is monitored and never by itself denies settlement, release, closure or recovery.
-- Exact charges, holds and liabilities survive cancellation, failure, logout, revocation, expiry, story erasure and policy changes. Settlement may proceed after the actor loses access, without granting resource reads, task ownership, retry or publication.
-- Financial evidence holds only attributable financial facts: correlation identities, the amount, finality and named measurements. It never holds raw prompts, provider payloads or credentials, and it is bounded in size.
-- Policy revisions, observations and operator actions are append-only; neither the runtime nor an operator can rewrite or delete them.
-- Acknowledgement and resume never enable an account, resend, deliver a result, debit money or reset a limit.
-
-**Scope and separation.**
-
-- Usage belongs to the account and is shared across all its stories and other eligible activities. A story identifies and authorizes the resource and attributes expense; it is never a budget.
-- **Stored story-scope and mission-permission records.** Story-scope policy and live mission-permission spending are not capabilities and may be removed. While stored records depend on them: a story policy that still holds rules refuses new funding for its story; an operation admitted with a story scope or a mission permission gains no new reservation or dispatch; inspection, settlement, closure and unsent release stay available. They may be retired only by a change that preserves admission digests, replay semantics, attribution and custody of any outstanding liability; settlement alone does not show that their persisted fields are removable. History is never deleted or rewritten.
-- Platform protection is independent of account allowance; both apply to every admission.
-- Scripted (synthetic) and live lanes never read, consume or replace each other's policy or allowance, and a lane without policy refuses new expenditure instead of falling back to another lane's. No administrative read mixes them.
-- Ordinary application roles have no access to Usage tables; the creating migration revokes it. Narrow per-column grants exist only for local development (the composed story runtime and the administration login). No production role is provisioned.
+- **USG-41** Money is exact: a cost is kept as the provider's exact decimal USD, and totals are whole micro-USD with each attempt's cost rounded up on its own, never floating point and never clipped.
+- **USG-42** While an operation is open, its settled total plus what it holds equals its cap, unless an overrun exceeded it.
+- **USG-43** Concurrent openings, however they interleave, never let what a limit counts exceed it, and concurrent settlements never book one charge identity twice.
+- **USG-44** Every Usage change runs inside `financeTransaction`, which serializes Usage's changes, refuses with `busy` when it waits too long for them, and reports a commit that was not acknowledged as `commitUnknown` instead of guessing. Every change is idempotent by its keys, so a caller retries after either.
+- **USG-45** Usage applies no rule that depends on a particular source, provider or item, and makes no provider call. (inspection)
 
 ## Bounds
 
-| Bound                                                             | Kind  | Value                    | Standing                                                                                                                                      |
-| ----------------------------------------------------------------- | ----- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Possibly sent attempts (dispatch-committed or uncertain) per lane | Limit | 1                        | Policy                                                                                                                                        |
-| Open operations per live lane                                     | Limit | 1                        | Policy: kept at funded activation unless a relaxation is separately approved and proven                                                       |
-| Physical dispatches per operation                                 | Limit | admission value, 1–1,000 | Policy                                                                                                                                        |
-| Rules per scope / per admission                                   | Limit | 20 / 100                 | Policy. An ordinary two-scope admission checks at most 40; that does not narrow the persisted admission vector or stored-record compatibility |
-| Wait for the finance lock                                         | Limit | 1 s, then refuse         | Policy                                                                                                                                        |
-| Administration transaction                                        | Limit | 5 s, then `unavailable`  | Policy                                                                                                                                        |
-| Identity text                                                     | Limit | 1–256 UTF-8 bytes        | Persisted contract                                                                                                                            |
-| Integer money amounts and revisions                               | Limit | 0 to 2⁶³ − 1             | Persisted contract (signed PostgreSQL bigint); exact supplier USD is stored as unconstrained numeric and never clipped                        |
-| Financial evidence                                                | Limit | 16 KiB canonical UTF-8   | Policy (fundamental safeguard: evidence must be bounded)                                                                                      |
-| Evidence measurements / amount lexeme                             | Limit | 20 / 64 UTF-8 bytes      | Policy                                                                                                                                        |
-| Recovery sibling-observation scan                                 | Limit | 1,000, then refuse       | Policy (fundamental safeguard: bounded, fail-closed inspection)                                                                               |
-| Currency                                                          | Limit | USD only                 | Selected                                                                                                                                      |
-
-The first two rows are the current restrictions: one unresolved attempt stops every payer on its lane until it is settled. They stay binding until a successor meeting [concurrent funded execution](#required-behavior) is implemented, independently qualified and authorized.
-
-**Initial production qualification envelope (objectives).** A successor is qualified against all of these together. They are measured conditions and targets, not application limits or permission for live provider concurrency.
-
-| Condition or objective                                     | Value         |
-| ---------------------------------------------------------- | ------------- |
-| Historical operations present                              | 1,000,000     |
-| Operations of one account (stress case)                    | 100,000       |
-| Concurrently active operations (simulated)                 | 100           |
-| Sustained financial transactions                           | 20 per second |
-| Ordinary financial gate latency, including lock contention | p95 ≤ 100 ms  |
-
-Selected local-development configuration, not requirements: the live lane's platform has a 1 USD lifetime and 1 USD daily limit and each live account starts with a zero `sponsored-lifetime` allowance raised in Offscreen Control; the scripted lane's platform has 1,000 synthetic units lifetime and daily, each scripted account 20 units.
+- **USG-46** **Limit:** an operation allows 1 to 1,000 attempts; a key, source, provider, item, purpose, charge identity, user or execution reference is 1 to 256 UTF-8 bytes; amounts and caps are whole micro-USD from 0 to 2⁶³ − 1, and a cap is at least 1. A call outside these bounds refuses with `invalid_input` and writes nothing.
+- **USG-47** **Limit:** a settlement carries at most 20 measurements and a cost of at most 64 characters. Policy: `MAX_MEASUREMENTS` in [`src/inputs.ts`](src/inputs.ts).
+- **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock, then refuses with `busy`. Policy: `LOCK_WAIT` in [`src/transaction.ts`](src/transaction.ts).
+- **USG-49** **Objective:** opening, reserving, authorizing, settling and closing read and write a fixed number of rows found by key, whatever the number of past operations, so their duration does not grow with history; target p95 ≤ 100 ms at 1,000,000 past operations and 20 changes per second. (analysis)
 
 ## Not required
 
-- Customer payment, subscriptions, invoices and service credits belong to [Billing](../billing/README.md); catalogue and tariffs to [Pricing](../pricing/README.md).
-- Capability permission belongs to [Entitlements](../entitlements/CONTRACT.md); resource authorization to the domain ([resource authorization](../../../docs/system/identity-and-access.md#authorization)).
-- Logical execution and retry policy belong to Agents and Story Play; wire construction, transport and metering normalization to [Models](../../ai/models/CONTRACT.md).
-- Publishing a result, story state and durable scheduling belong to Story Play. Usage only answers clearance.
-- Pausing on exhausted usage and continuing automatically is intended product behavior owned by the [continuation design](../../../work/backlog/usage-exhaustion-continuation/PROPOSAL.md), not a queue inside Usage.
-- Per-story budgets.
-- Refunds or arbitrary balance edits.
-- Production role provisioning and funded production activation are not selected ([financial integrity](../../../docs/system/financial-integrity.md#invariants)).
-- The mechanism for concurrency, failure isolation and headroom projection. It belongs to the successor design, which is not selected.
-- Renewal periods and commercial terms for customer usage.
+- Working out what a call will cost: the caller's quote, from the route's price ([Models](../../ai/models/CONTRACT.md)). Usage holds and books the amounts it is given.
+- Limits per source or per story: every source spends from the same account and platform limits, and a story is never a budget ([who pays](../../../docs/system/financial-integrity.md#required-behavior)).
+- Deciding who may read or change an account or a limit: [Admin](../../domain/admin/README.md) for operators, the domain for participants.
+- Payments, invoices, refunds and renewing allowances: [Billing](../billing/README.md) and [Pricing](../pricing/README.md). A cost is never refunded.
+- Pausing a task when its account runs out and continuing when it is topped up: the [continuation design](../../../work/backlog/usage-exhaustion-continuation/PROPOSAL.md).
+- Reading a provider's records to resolve an unknown outcome: the recovery scripts in `infra/development/` gather that evidence and call `resolveAttempt`.
+- Database roles and grants for production: not selected ([financial integrity](../../../docs/system/financial-integrity.md#required-behavior)).

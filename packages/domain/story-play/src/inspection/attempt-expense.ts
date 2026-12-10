@@ -1,10 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Actor } from '@offscreen/document-collections';
-import {
-  readOperationExpense,
-  type ExpenseRow,
-  type ExpenseSummary,
-} from '@offscreen/usage/composition';
+import { readOperation } from '@offscreen/usage/composition';
 import { z } from 'zod';
 import type { Db } from '@offscreen/db';
 import {
@@ -12,129 +8,17 @@ import {
   storyPlayAttempt,
   storyPlayStep,
 } from '../db/tables/index.js';
-import {
-  attemptExpensePageSchema,
-  INSPECTION_PAGE_BYTES,
-  type AttemptExpensePage,
-} from '../schemas/inspection.js';
+import type { AttemptExpensePage } from '../schemas/inspection.js';
+import { taskKeyOf } from '../writing/usage.js';
 import { inspectedRead, NOT_FOUND } from './audit.js';
 import type { InspectionConfig } from './config.js';
+import {
+  decodeExpenseCursor,
+  expensePageOf,
+  unavailable,
+  type StepRef,
+} from './expense-page.js';
 
-// Must match writing/usage.ts::buildAdmission.
-const TASK_NAMESPACE = 'story-play';
-const CAPABILITY = 'play';
-
-const cursorSchema = z.tuple([z.uuid(), z.uuid(), z.int().positive()]);
-
-export const encodeExpenseCursor = (
-  storyId: string,
-  attemptId: string,
-  lastUsageOrdinal: number,
-): string =>
-  Buffer.from(
-    JSON.stringify([storyId, attemptId, lastUsageOrdinal]),
-    'utf8',
-  ).toString('base64url');
-
-/** The last Usage ordinal of a cursor, or `undefined` unless it is exactly what `encodeExpenseCursor` wrote for this request. */
-export function decodeExpenseCursor(
-  storyId: string,
-  attemptId: string,
-  cursor: string,
-): number | undefined {
-  if (cursor.length > 512) {
-    return undefined;
-  }
-  let value: unknown;
-  try {
-    value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-  } catch {
-    return undefined;
-  }
-  const parsed = cursorSchema.safeParse(value);
-  if (!parsed.success) {
-    return undefined;
-  }
-  const [story, attempt, last] = parsed.data;
-  return story === storyId &&
-    attempt === attemptId &&
-    encodeExpenseCursor(story, attempt, last) === cursor
-    ? last
-    : undefined;
-}
-
-interface StepRef {
-  readonly stepId: string;
-  readonly logicalAttemptId: string;
-  readonly ordinal: bigint;
-  readonly physicalDispatchKey: string | null;
-}
-
-const unavailable = (
-  attemptId: string,
-  coverage: 'not-recorded' | 'corrupt',
-): AttemptExpensePage => ({ state: 'unavailable', attemptId, coverage });
-
-/**
- * The page for Usage's summary and rows, with each row's Story Play step by Usage attempt
- * id. A step whose dispatch key or logical attempt differs from its Usage row, or a
- * summary or row the page schema refuses or that exceeds the page byte limit, is
- * `corrupt`, never shortened. A row without a step shows `step: null`.
- */
-export function expensePageOf(
-  scope: { storyId: string; attemptId: string; observedAt: Date },
-  expense: {
-    summary: ExpenseSummary;
-    rows: readonly ExpenseRow[];
-    next: number | null;
-  },
-  steps: ReadonlyMap<string, StepRef>,
-): AttemptExpensePage {
-  const rows = [];
-  for (const row of expense.rows) {
-    const step = steps.get(row.usageAttemptId);
-    if (
-      step !== undefined &&
-      (step.physicalDispatchKey !== row.physicalDispatchKey ||
-        step.logicalAttemptId !== row.logicalAttemptId)
-    ) {
-      return unavailable(scope.attemptId, 'corrupt');
-    }
-    rows.push({
-      usageOrdinal: row.ordinal,
-      step:
-        step === undefined
-          ? null
-          : {
-              stepId: step.stepId,
-              logicalAttemptId: step.logicalAttemptId,
-              ordinal: Number(step.ordinal),
-            },
-      state: row.state,
-      disposition: row.disposition,
-      held: row.held,
-      reservedMicrousd: row.reservedMicrousd,
-      actualUsd: row.actualUsd,
-      final: row.final,
-    });
-  }
-  const page = attemptExpensePageSchema.safeParse({
-    ...expense.summary,
-    state: 'available',
-    attemptId: scope.attemptId,
-    observedAt: scope.observedAt.toISOString(),
-    rows,
-    nextCursor:
-      expense.next === null
-        ? null
-        : encodeExpenseCursor(scope.storyId, scope.attemptId, expense.next),
-  });
-  return page.success &&
-    Buffer.byteLength(JSON.stringify(page.data), 'utf8') <=
-      INSPECTION_PAGE_BYTES
-    ? page.data
-    : unavailable(scope.attemptId, 'corrupt');
-}
 
 const inputSchema = z.strictObject({
   storyId: z.uuid(),
@@ -214,31 +98,25 @@ export async function readAttemptExpense(
           page: unavailable(attemptId, 'not-recorded'),
         };
       }
-      const expense = await readOperationExpense(
-        tx,
-        {
-          operationId: target.usageOperationId,
-          taskNamespace: TASK_NAMESPACE,
-          taskId: attemptId,
-          storyId,
-          purpose: target.purpose,
-          capability: CAPABILITY,
-          actorId: actor.userId,
-          beneficiaryUserId: actor.userId,
-        },
-        afterOrdinal,
-      );
-      if (expense.status === 'unavailable') {
+      const operation = await readOperation(tx, {
+        operationId: target.usageOperationId,
+      });
+      // Only this story's attempt, admitted by this inspector, is found.
+      if (
+        operation === undefined ||
+        operation.taskKey !== taskKeyOf(attemptId) ||
+        operation.storyId !== storyId ||
+        operation.purpose !== target.purpose ||
+        operation.actorId !== actor.userId
+      ) {
         return NOT_FOUND;
       }
-      if (expense.status === 'invalid-after') {
+      const skip = afterOrdinal ?? 0;
+      if (skip > operation.attempts.length) {
         return { kind: 'invalid-cursor' };
       }
-      if (expense.status === 'corrupt') {
-        return { kind: 'corrupt', page: unavailable(attemptId, 'corrupt') };
-      }
       const steps = new Map<string, StepRef>();
-      if (expense.rows.length > 0) {
+      if (operation.attempts.length > 0) {
         const found = await tx
           .select({
             usageAttemptId: storyPlayStep.usageAttemptId,
@@ -253,7 +131,7 @@ export async function readAttemptExpense(
           .where(
             inArray(
               storyPlayStep.usageAttemptId,
-              expense.rows.map((row) => row.usageAttemptId),
+              operation.attempts.map((attempt) => attempt.attemptId),
             ),
           );
         for (const step of found) {
@@ -270,7 +148,8 @@ export async function readAttemptExpense(
       }
       const page = expensePageOf(
         { storyId, attemptId, observedAt: new Date(target.observedAt) },
-        expense,
+        operation,
+        skip,
         steps,
       );
       return { kind: page.state === 'available' ? 'ok' : 'corrupt', page };

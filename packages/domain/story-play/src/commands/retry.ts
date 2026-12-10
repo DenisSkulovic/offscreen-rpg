@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import {
-  inspectOperation,
+  readOperation,
   type FinanceLock,
+  type OperationView,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
 import { readCaptureForAdmission } from '@offscreen/stories';
@@ -15,29 +16,18 @@ import { openAttemptOperation, type CommandContext } from './funding.js';
 import { insertFundedAttempt } from './records.js';
 import { refuse } from './refusals.js';
 
-type Inspection = NonNullable<Awaited<ReturnType<typeof inspectOperation>>>;
-
 /**
- * The financial clearance of a failed attempt (DUR section 8): its operation is closed to
- * new effects, nothing is held, pending, uncertain or conflicting, and no expense is
- * pending.
+ * The financial clearance of a failed attempt (DUR section 8): its operation is closed and
+ * every call is settled or released with no open flag, so nothing is held.
  */
 export function isClearedForRetry(
-  operation: Pick<Inspection, 'closedToNew' | 'held'> & {
-    readonly totals: Pick<Inspection['totals'], 'pendingMicrousd'>;
-    readonly attempts: readonly Pick<
-      Inspection['attempts'][number],
-      'disposition'
-    >[];
-  },
+  operation: Pick<OperationView, 'closedAt' | 'attempts'>,
 ): boolean {
   return (
-    operation.closedToNew &&
-    !operation.held &&
-    operation.totals.pendingMicrousd === '0' &&
+    operation.closedAt !== null &&
     operation.attempts.every(
-      ({ disposition }) =>
-        disposition === 'settled' || disposition === 'definitelyUnsent',
+      ({ state, flags }) =>
+        (state === 'settled' || state === 'released') && flags.length === 0,
     )
   );
 }
@@ -49,7 +39,6 @@ export function isClearedForRetry(
  */
 export async function retryCleared(
   tx: Tx,
-  fin: FinanceLock,
   usageOperationId: string,
   scope: {
     readonly actorId: string;
@@ -57,13 +46,14 @@ export async function retryCleared(
     readonly purpose: WriterPurpose;
   },
 ): Promise<boolean> {
-  const operation = await inspectOperation(
-    tx,
-    fin,
-    { by: 'id', operationId: usageOperationId },
-    scope,
+  const operation = await readOperation(tx, { operationId: usageOperationId });
+  return (
+    operation !== undefined &&
+    operation.actorId === scope.actorId &&
+    operation.accountId === scope.accountId &&
+    operation.purpose === scope.purpose &&
+    isClearedForRetry(operation)
   );
-  return operation !== null && isClearedForRetry(operation);
 }
 
 /** A named attempt of the story and its admission, which fixes the phase a retry pays for. */
@@ -126,7 +116,7 @@ export async function admitRetryAttempt(
     return refuse('retry_not_eligible');
   }
   const scope = { actorId, accountId, purpose };
-  if (!(await retryCleared(tx, fin, usageOperationId, scope))) {
+  if (!(await retryCleared(tx, usageOperationId, scope))) {
     return refuse('retry_not_eligible');
   }
   // A retry runs the current writer: one the admission was not granted is refused before

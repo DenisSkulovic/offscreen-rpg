@@ -11,7 +11,8 @@ const USER = { id: 'user-live-1', name: 'Live', email: 'live@example.com' };
 
 test('live admission composer refusals map to forbidden, not outcome_unknown', () => {
   for (const code of [
-    'live_permission_retired',
+    'live_busy',
+    'limit_missing',
     'live_opening_policy_required',
     'live_cap_exceeded',
     'live_dispatch_cap_exceeded',

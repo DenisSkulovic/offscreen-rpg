@@ -1,10 +1,8 @@
 // Shared setup of the W6-06 G02 native cases. The code under test runs as the disposable
-// composition role; the migrator connection seeds money and reads rows back. Requires
+// composition role; the migrator connection seeds accounts and limits and reads rows back. Requires
 // DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
 import assert from 'node:assert/strict';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import type { StarterPin, StarterRelease } from '@offscreen/content-packages';
 import {
@@ -16,18 +14,16 @@ import {
 } from '@offscreen/db';
 import type { Actor } from '@offscreen/document-collections';
 import {
-  authorizeDispatch,
-  bindRun,
+  authorizeAttempt,
+  bindExecution,
   closeOperation,
   financeTransaction,
-  observeAttempt,
   reserveAttempt,
-  type AttemptBinding,
+  settleAttempt,
   type FinanceLock,
-  type Observation,
-  type Quote,
 } from '@offscreen/usage/composition';
-import { storyPlayTrustedContext } from '../../src/writing/usage.js';
+import { executorRefOf } from '../../src/writing/attempts/bind.js';
+import { USAGE_SOURCE } from '../../src/writing/usage.js';
 import {
   admitDecision,
   admitOpeningStart,
@@ -55,15 +51,15 @@ import {
 import type { ExecutionMode } from '../../src/schemas/selection.js';
 import type { WriterAdmissionPolicy } from '../../src/writing/route-policy.js';
 import {
+  LIVE_OPENROUTER_CHAT_ENDPOINT,
   writerAdmissionPolicy,
   type WriterRouteConfiguration,
 } from '../../src/writing/route-policy.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { bounded, newProfile, type Pin } from '../fixtures/rows.js';
-import { bell, REPO_ROOT } from '../fixtures/starter.js';
+import { bell } from '../fixtures/starter.js';
 
 const ROLE = 'usage_composition_runtime';
-const OPERATOR = 'operator-1';
 
 /** The Story Play set of `usage/test/fixtures/composition-role.ts`. */
 const STORY_PLAY_TABLES = [
@@ -104,14 +100,16 @@ export const FURTHER_TABLES: readonly string[] = [
   'collection_search_chunk',
 ];
 
+/** Usage's tables, with `game_runtime`'s grants: no delete, and append-only records. */
 const USAGE_TABLES = [
   'usage_account',
-  'usage_admin_action',
-  'usage_attempt',
-  'usage_lane',
-  'usage_observation',
+  'usage_limit',
+  'usage_limit_change',
+  'usage_total',
   'usage_operation',
-  'usage_policy_revision',
+  'usage_attempt',
+  'usage_settlement',
+  'usage_flag',
 ];
 
 export const ROUTE: WriterRouteConfiguration = {
@@ -142,6 +140,47 @@ export const SCRIPTED_DEV_RUNTIME = storyPlayRuntime({
   deployment: 'development-poc',
   scriptedRuntimeConfigured: true,
 });
+
+/** A live route whose provider calls the tests script; nothing reaches a provider. */
+export const LIVE_ROUTE: WriterRouteConfiguration = {
+  transport: 'live',
+  routeId: 'live-qual',
+  routeVersion: '1',
+  providerId: 'openai',
+  modelId: 'openai/gpt-4o-mini',
+  issuer: 'live-issuer',
+  billingNamespace: 'live-qual',
+  endpoint: LIVE_OPENROUTER_CHAT_ENDPOINT,
+  priceVersion: 'qual-1',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '150000',
+    outputMicrousdPerMillionTokens: '600000',
+  },
+  maxInputTokensPerStep: 128_000,
+  maxOutputTokensPerStep: 8192,
+  maxPhysicalDispatches: 4,
+  capMicrousd: {
+    initialization: '500000',
+    opening: '500000',
+    continuation: '500000',
+  },
+};
+export const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
+
+/** What a harness of each mode launches with. */
+const DEPLOYMENTS = {
+  scripted: {
+    authority: SCRIPTED_DEV_AUTHORITY,
+    storyRuntime: SCRIPTED_DEV_RUNTIME,
+  },
+  live: {
+    authority: { live: LIVE_POLICY },
+    storyRuntime: storyPlayRuntime({
+      deployment: 'development-poc',
+      scriptedRuntimeConfigured: false,
+    }),
+  },
+} satisfies Record<ExecutionMode, Pick<LaunchDeps, 'authority' | 'storyRuntime'>>;
 
 /** One transport entry from launch deps for step and funding helpers in tests. */
 export function writerAuthorityForMode(
@@ -205,30 +244,6 @@ async function createRole(
   }
 }
 
-async function usageGrants(admin: Client): Promise<void> {
-  for (const text of [
-    `grant update (created_at) on usage_account to ${ROLE}`,
-    `grant select on ${USAGE_TABLES.join(', ')} to ${ROLE}`,
-    `grant insert on usage_operation, usage_attempt, usage_observation to ${ROLE}`,
-    `grant update (closed_to_new_at, close_reason, close_digest, run_binding_version, run_namespace, run_workflow_id, run_id, run_bound_at) on usage_operation to ${ROLE}`,
-    `grant update (state, effect_issuer, billing_namespace, provider_effect_id, actual_usd, final_observation_id, release_observation_id, finalized_at, permit_expires_at, dispatch_committed_at) on usage_attempt to ${ROLE}`,
-  ]) {
-    await admin.query(text);
-  }
-}
-
-type AdminCommand = Record<string, unknown>;
-type ExecuteAdmin = (
-  db: Db,
-  authority: { authorize(): Promise<{ ok: true }> },
-  command: AdminCommand,
-) => Promise<{ status: string }>;
-
-// Operator commands are private to Usage (no export): the built module is loaded by path.
-const { executeAdminCommand } = createRequire(__filename)(
-  join(REPO_ROOT, 'packages/commerce/usage/dist/src/admin.js'),
-) as { executeAdminCommand: ExecuteAdmin };
-
 export interface Player {
   readonly actor: Actor;
   readonly accountId: string;
@@ -257,7 +272,7 @@ export interface Harness {
   /** Row counts of every table a launch may write. */
   counts(): Promise<Record<string, number>>;
   deps(over?: Partial<LaunchDeps>): LaunchDeps;
-  /** An enabled payer with a sponsored lifetime allowance, and an own profile. */
+  /** An enabled payer with a lifetime limit in the harness's mode, and an own profile. */
   player(allowanceMicrousd?: string): Promise<Player>;
   quote(
     player: Player,
@@ -268,7 +283,7 @@ export interface Harness {
     player: Player,
     over?: { ttlSeconds?: number },
   ): Promise<Quoted>;
-  /** Replaces the sponsored lifetime allowance published by `player`. */
+  /** Sets the lifetime limit of `player`'s account in the harness's mode. */
   allowance(player: Player, limitMicrousd: string): Promise<void>;
   launch(
     player: Player,
@@ -283,9 +298,11 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-
-export async function createHarness(): Promise<Harness> {
+/** A harness whose launches, commands and limits are in `mode`. */
+export async function createHarness(
+  mode: ExecutionMode = 'scripted',
+): Promise<Harness> {
+  const { authority, storyRuntime } = DEPLOYMENTS[mode];
   const fx = await provision();
   const database = new URL(fx.migratorUrl).pathname.slice(1);
   const raw = process.env.DB_TEST_ADMIN_URL!;
@@ -331,101 +348,38 @@ export async function createHarness(): Promise<Harness> {
     created = true;
     await admin.query(`grant connect on database ${database} to ${ROLE}`);
     await admin.query(`grant usage on schema public to ${ROLE}`);
-    await createRole(admin, [...STORY_PLAY_TABLES, ...FURTHER_TABLES]);
-    await usageGrants(admin);
+    await createRole(admin, [
+      ...STORY_PLAY_TABLES,
+      ...FURTHER_TABLES,
+      ...USAGE_TABLES,
+    ]);
     comp = open(urlFor(fx.migratorUrl, ROLE, password), 8);
     const db = comp.db;
     const { release, pin: experiencePin } = await bell();
 
-    const run = async (command: AdminCommand) => {
-      const result = await executeAdminCommand(
-        migrator.db,
-        { authorize: async () => ({ ok: true }) },
-        {
-          operatorId: OPERATOR,
-          reason: 'fixture',
-          evidenceDigest: sha(randomUUID()),
-          ...command,
-        },
+    // The platform's limits in the mode; each player gets an account and its lifetime limit.
+    const limit = (
+      accountId: string | null,
+      window: 'lifetime' | 'day',
+      amountMicrousd: string,
+    ) =>
+      reader.query(
+        `insert into usage_limit (id, mode, account_id, "window", amount_microusd, version)
+         values ($1, $2, $3, $4, $5, 1)`,
+        [randomUUID(), mode, accountId, window, amountMicrousd],
       );
-      assert.equal(result.status, 'applied', JSON.stringify(result));
-    };
-    const laneId = randomUUID();
-    await run({
-      kind: 'create_lane',
-      commandId: laneId,
-      issuer: ROUTE.issuer,
-      billingNamespace: ROUTE.billingNamespace,
-    });
-    const { routeId, routeVersion, providerId, modelId } = ROUTE;
-    await run({
-      kind: 'configure_lane',
-      commandId: randomUUID(),
-      laneId,
-      expectedRevision: '1',
-      routeApprovals: [{ routeId, routeVersion, providerId, modelId }],
-      disable: false,
-    });
-    const lifetime = (key: string, limitMicrousd: string) => ({
-      key,
-      limitMicrousd,
-      window: { kind: 'lifetime' },
-    });
-    const publish = (
-      scopeKind: string,
-      scopeKey: string,
-      rules: unknown[],
-    ): Promise<void> =>
-      run({
-        kind: 'publish_policy',
-        commandId: randomUUID(),
-        laneId,
-        scopeKind,
-        scopeKey,
-        expectedRevision: '0',
-        rules,
-      });
-    await publish('platform', 'platform', [
-      lifetime('p-life', '1000000000'),
-      {
-        key: 'p-day',
-        limitMicrousd: '1000000000',
-        window: { kind: 'local_day', zone: 'Europe/Vilnius' },
-      },
-    ]);
+    await limit(null, 'lifetime', '1000000000');
+    await limit(null, 'day', '1000000000');
 
-    let resumed = false;
     const errors: string[] = [];
     const player: Harness['player'] = async (allowance = '1000000') => {
       const userId = `user-${randomUUID()}`;
       const accountId = randomUUID();
-      await run({
-        kind: 'create_account',
-        commandId: accountId,
-        accountKey: `acct-${accountId}`,
-        ownerUserId: userId,
-        laneId,
-      });
-      await run({
-        kind: 'control_account',
-        commandId: randomUUID(),
-        accountId,
-        laneId,
-        expectedRevision: '1',
-        enabled: true,
-      });
-      await publish('account', accountId, [
-        lifetime('sponsored-lifetime', allowance),
-      ]);
-      if (!resumed) {
-        await run({
-          kind: 'resume_lane',
-          commandId: randomUUID(),
-          laneId,
-          expectedRevision: '2',
-        });
-        resumed = true;
-      }
+      await reader.query(
+        'insert into usage_account (id, user_id, enabled) values ($1, $2, true)',
+        [accountId, userId],
+      );
+      await limit(accountId, 'lifetime', allowance);
       return {
         actor: { userId },
         accountId,
@@ -445,8 +399,8 @@ export async function createHarness(): Promise<Harness> {
       });
 
     const deps: Harness['deps'] = (over = {}) => ({
-      authority: SCRIPTED_DEV_AUTHORITY,
-      storyRuntime: SCRIPTED_DEV_RUNTIME,
+      authority,
+      storyRuntime,
       keys: KEYS,
       release,
       financeTransaction: diagnosed,
@@ -461,8 +415,8 @@ export async function createHarness(): Promise<Harness> {
       const result = await quoteLaunch(
         db,
         {
-          authority: SCRIPTED_DEV_AUTHORITY,
-          storyRuntime: SCRIPTED_DEV_RUNTIME,
+          authority,
+          storyRuntime,
           keys: over.keys ?? KEYS,
           release,
           ttlSeconds: over.ttlSeconds,
@@ -515,16 +469,13 @@ export async function createHarness(): Promise<Harness> {
       },
       deps,
       player,
-      allowance: (who, limitMicrousd) =>
-        run({
-          kind: 'publish_policy',
-          commandId: randomUUID(),
-          laneId,
-          scopeKind: 'account',
-          scopeKey: who.accountId,
-          expectedRevision: '1',
-          rules: [lifetime('sponsored-lifetime', limitMicrousd)],
-        }),
+      async allowance(who, limitMicrousd) {
+        await reader.query(
+          `update usage_limit set amount_microusd = $2, version = version + 1
+            where account_id = $1 and mode = $3 and "window" = 'lifetime'`,
+          [who.accountId, limitMicrousd, mode],
+        );
+      },
       quote: (who, selection = {}, over) =>
         quoted(
           who,
@@ -532,7 +483,7 @@ export async function createHarness(): Promise<Harness> {
             kind: 'custom',
             premise: 'A bell under the tide.',
             profilePin: who.pin,
-            executionMode: 'scripted',
+            executionMode: mode,
             ...selection,
           } as LaunchSelection,
           over,
@@ -543,7 +494,7 @@ export async function createHarness(): Promise<Harness> {
           {
             kind: 'prepared',
             experiencePin,
-            executionMode: 'scripted',
+            executionMode: mode,
             supportedCustomization: { profilePin: who.pin },
           },
           over,
@@ -684,18 +635,12 @@ export async function committed<T>(
   return result.value;
 }
 
-export const { canonicalDigest } = createRequire(__filename)(
-  join(REPO_ROOT, 'packages/commerce/usage/dist/src/schemas.js'),
-) as { canonicalDigest(value: unknown): string };
-
 export interface OperationRow {
   id: string;
-  task_namespace: string;
-  task_id: string;
-  execution_binding: { executionInvocationId: string };
-  route_id: string;
-  route_version: string;
-  price_digest: string;
+  task_key: string;
+  mode: string;
+  /** The bound execution, once an executor is bound. */
+  execution: string | null;
 }
 
 /** The Usage operation of one attempt. */
@@ -704,8 +649,7 @@ export async function operationOf(
   attemptId: string,
 ): Promise<OperationRow> {
   const [row] = await h.rows<OperationRow>(
-    `select o.id, o.task_namespace, o.task_id, o.execution_binding, o.route_id,
-            o.route_version, o.price_digest
+    `select o.id, o.task_key, o.mode, o.execution
        from usage_operation o join story_play_attempt a on a.usage_operation_id = o.id
       where a.id = $1`,
     [attemptId],
@@ -714,145 +658,66 @@ export async function operationOf(
   return row;
 }
 
-/** Closes the attempt's operation to new effects, which a cleared retry needs. */
+/** Closes the attempt's operation as failed, which a cleared retry needs. */
 export async function closeAttemptOperation(
   h: Harness,
   attemptId: string,
 ): Promise<void> {
   const op = await operationOf(h, attemptId);
   const result = await committed(h, (tx, fin) =>
-    closeOperation(
-      tx,
-      fin,
-      {
-        executionInvocationId: op.execution_binding.executionInvocationId,
-        expectedBindingDigest: canonicalDigest(op.execution_binding),
-      },
-      op.id,
-      'test close',
-    ),
+    closeOperation(tx, fin, {
+      operationId: op.id,
+      execution: op.execution,
+      outcome: 'failed',
+    }),
   );
   assert.equal(result.status, 'closed', JSON.stringify(result));
 }
 
 const RUN = { namespace: 'test', workflowId: 'wf', runId: 'run-1' };
 
-/** One physical dispatch, committed and not yet observed. */
+/** One provider call of the attempt's operation, authorized and not yet settled. */
 export async function dispatched(
   h: Harness,
   attemptId: string,
-  { route = ROUTE, policy = POLICY } = {},
+  { route = ROUTE } = {},
 ) {
   const op = await operationOf(h, attemptId);
-  const execution = {
-    executionInvocationId: op.execution_binding.executionInvocationId,
-    method: 'POST',
-    endpoint: route.endpoint,
-    headerDigest: sha('headers'),
-    bytesDigest: sha(attemptId),
-  };
-  const quote: Quote = {
-    version: 1,
-    currency: 'USD',
-    priceDigest: op.price_digest,
-    routeId: op.route_id,
-    routeVersion: op.route_version,
-    issuer: route.issuer,
-    billingNamespace: route.billingNamespace,
-    boundMicrousd: '2',
-    expiresAt: new Date(Date.now() + 20 * 60_000).toISOString(),
-    nativeUnitMaxima: [],
-    wireDigest: execution.bytesDigest,
-    executionBinding: execution,
-  };
-  const binding: AttemptBinding = {
-    taskNamespace: op.task_namespace,
-    taskId: op.task_id,
-    operationId: op.id,
-    logicalAttemptId: 'logical-1',
-    physicalDispatchKey: `phys-${attemptId}`,
-    execution,
-    routeId: op.route_id,
-    routeVersion: op.route_version,
-    priceDigest: op.price_digest,
-    issuer: route.issuer,
-    billingNamespace: route.billingNamespace,
-    quoteDigest: canonicalDigest(quote),
-    deadline: new Date(Date.now() + 10 * 60_000).toISOString(),
-  };
+  const execution = executorRefOf(RUN);
   const physical = await committed(h, async (tx, fin) => {
-    const context = storyPlayTrustedContext(policy, fin);
-    const bound = await bindRun(tx, fin, op.id, RUN);
-    assert.equal(bound.status, 'bound');
-    const reserved = await reserveAttempt(
-      tx,
-      fin,
-      context,
-      RUN,
-      op.id,
-      binding,
-      quote,
-    );
+    const bound = await bindExecution(tx, fin, { operationId: op.id, execution });
+    assert.equal(bound.status, 'bound', JSON.stringify(bound));
+    const reserved = await reserveAttempt(tx, fin, {
+      operationId: op.id,
+      execution,
+      attemptKey: `phys-${attemptId}`,
+      source: USAGE_SOURCE,
+      provider: route.providerId,
+      item: route.modelId,
+      amountMicrousd: 2n,
+    });
     assert.ok(reserved.status === 'reserved', JSON.stringify(reserved));
-    const authorized = await authorizeDispatch(
-      tx,
-      fin,
-      context,
-      RUN,
-      reserved.attemptId,
-      binding,
-      binding.deadline,
-    );
-    assert.equal(authorized.status, 'dispatchCommitted');
+    const authorized = await authorizeAttempt(tx, fin, {
+      attemptId: reserved.attemptId,
+      execution,
+    });
+    assert.equal(authorized.status, 'authorized', JSON.stringify(authorized));
     return reserved.attemptId;
   });
 
-  /** `null` amount is non-final uncertain evidence; otherwise the final charge in USD. */
+  /** A `null` amount reports an unknown outcome; otherwise the charge in USD. */
   const observe = async (
     tx: Tx,
     fin: FinanceLock,
     amount: string | null,
   ): Promise<void> => {
-    const observation: Observation = {
-      kind: amount === null ? 'uncertain' : 'final_charge',
-      evidence: {
-        version: 1,
-        operationId: op.id,
-        physicalDispatchKey: binding.physicalDispatchKey,
-        logicalAttemptId: binding.logicalAttemptId,
-        executionInvocationId: execution.executionInvocationId,
-        routeId: binding.routeId,
-        issuer: binding.issuer,
-        billingNamespace: binding.billingNamespace,
-        providerEffectId: amount === null ? null : `effect-${attemptId}`,
-        amountLexeme: amount,
-        final: amount !== null,
-        measurements: [],
-        evidenceDigest: sha(`${attemptId}|${amount}`),
-      },
-      actorId: 'guard-1',
-      source: 'guard',
-      observedAt: new Date().toISOString(),
-      requiresHold: false,
-      holdLaneRevision: null,
-    };
-    const result = await observeAttempt(
-      tx,
-      fin,
-      { authenticate: async () => ({ ok: true }) },
-      RUN,
-      physical,
-      {
-        operationId: op.id,
-        physicalDispatchKey: binding.physicalDispatchKey,
-        logicalAttemptId: binding.logicalAttemptId,
-        executionInvocationId: execution.executionInvocationId,
-        routeId: binding.routeId,
-        issuer: binding.issuer,
-        billingNamespace: binding.billingNamespace,
-      },
-      observation,
-    );
+    const result = await settleAttempt(tx, fin, {
+      attemptId: physical,
+      outcome:
+        amount === null
+          ? { kind: 'unknown', effectId: null }
+          : { kind: 'charged', costUsd: amount, effectId: `effect-${attemptId}` },
+    });
     assert.notEqual(result.status, 'denied', JSON.stringify(result));
   };
   return { observe };

@@ -18,10 +18,6 @@
     "./db": {
       "types": "./dist/src/db/tables.d.ts",
       "default": "./dist/src/db/tables.js"
-    },
-    "./reconcile-held-generation": {
-      "types": "./dist/src/reconcile-held-generation.d.ts",
-      "default": "./dist/src/reconcile-held-generation.js"
     }
   },
   "scripts": {

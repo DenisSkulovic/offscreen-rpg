@@ -2,9 +2,8 @@ import { sql } from 'drizzle-orm';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   financeTransaction,
-  releaseReserved,
+  releaseAttempt,
   type FinanceResult,
-  type RunRef,
 } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
@@ -15,7 +14,6 @@ export interface ReleaseUnsentStepInput {
   readonly attemptId: string;
   /** The exact executor the attempt was handed to. */
   readonly executorRef: string;
-  readonly run: RunRef;
   readonly stepId: string;
   readonly try: number;
 }
@@ -71,13 +69,10 @@ export function releaseUnsentStep(
     }
 
     // A `reserved` row always has a Usage attempt (story_play_step_unreserved_check).
-    const release = await releaseReserved(
-      tx,
-      fin,
-      input.run,
-      step.usage_attempt_id!,
-      'released_unsent',
-    );
+    const release = await releaseAttempt(tx, fin, {
+      attemptId: step.usage_attempt_id!,
+      execution: input.executorRef,
+    });
     if (release.status !== 'released') {
       return { kind: 'dispatched' };
     }

@@ -13,6 +13,13 @@ import {
 import { publishAttempt } from '../../src/publication/publish-attempt.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
+import {
+  attemptRow,
+  attemptView,
+  operationRow,
+  selectedRows,
+  USAGE_OPERATION as OPERATION,
+} from '../fixtures/usage-rows.js';
 
 type Rows = Record<string, unknown>[];
 
@@ -29,21 +36,33 @@ function fakeDb(
       const built = new PgDialect().sqlToQuery(query);
       statements.push(built.sql);
       params.push(built.params);
+      // The finance transaction restores the lock timeout it read.
+      if (/current_setting\('lock_timeout'\)/.test(built.sql)) {
+        return { rows: [{ previous: '0' }] };
+      }
       return { rows: answer(built.sql) };
     },
-    select: () => ({
-      from: (table: Table) => {
-        const rows = Promise.resolve(tables[getTableName(table)] ?? []);
-        const chain = Object.assign(rows, {
-          where: () => chain,
-          orderBy: () => chain,
-          limit: () => chain,
-          innerJoin: () => chain,
-        });
-        return chain;
-      },
-    }),
   } as unknown as Tx;
+  const select = (projection?: object) => ({
+    from: (table: Table) => {
+      const rows = Promise.resolve(
+        selectedRows(projection, tables[getTableName(table)] ?? []),
+      );
+      const chain = Object.assign(rows, {
+        where: () => chain,
+        orderBy: () => chain,
+        limit: () => chain,
+        innerJoin: () => chain,
+        for: () => chain,
+      });
+      return chain;
+    },
+  });
+  Object.assign(tx, {
+    select,
+    selectDistinct: select,
+    selectDistinctOn: (_on: unknown, projection?: object) => select(projection),
+  });
   let failures = commitFails;
   const db = {
     transaction: async <T>(run: (t: Tx) => Promise<T>) => {
@@ -81,8 +100,6 @@ const capture = {
   profile: { revisionId: 'rev', skillVersionIds: ['skill'] },
 } as unknown as ConfigurationCapture;
 const run = { namespace: 'n', workflowId: 'w', runId: 'r' };
-const OPERATION = '00000000-0000-4000-8000-000000000001';
-const INVOCATION = '00000000-0000-4000-8000-000000000002';
 
 const openingDigest = admissionCompositionDigest(
   policy,
@@ -93,9 +110,7 @@ const openingDigest = admissionCompositionDigest(
 async function bindWith(
   row: Record<string, unknown>,
   commitFails = 0,
-  bound: { status: 'bound' } | { status: 'denied'; reason: 'run_conflict' } = {
-    status: 'bound',
-  },
+  bound: { status: 'bound' } | { status: 'conflict' } = { status: 'bound' },
 ) {
   const digest = await openingDigest;
   const fake = fakeDb(
@@ -123,17 +138,7 @@ async function bindWith(
           storyId: 's',
         },
       ],
-      usage_operation: [
-        {
-          actorId: 'u',
-          expiresAt: '2027-01-01T00:00:00.000Z',
-          routeId: policy.opening.routeId,
-          routeVersion: policy.opening.routeVersion,
-          priceDigest: policy.opening.priceDigest,
-          transport: 'scripted',
-        },
-      ],
-      usage_lane: [{ transport: 'scripted' }],
+      usage_operation: [operationRow()],
     },
     commitFails,
   );
@@ -145,7 +150,7 @@ async function bindWith(
         scripted: policy,
       },
       readCapture: async () => capture,
-      bindRun: async () => {
+      bindExecution: async () => {
         binds += 1;
         return bound;
       },
@@ -176,7 +181,7 @@ test('bindAttempt records the exact Run in Usage and executor_ref', async () => 
   assert.match(fake.written()[1]!, /insert into working_set .*on conflict/s);
 });
 
-test('bindAttempt refuses when the durable operation lane transport disagrees with story execution mode', async () => {
+test('bindAttempt refuses when the operation mode disagrees with story execution mode', async () => {
   const digest = await openingDigest;
   const fake = fakeDb(
     (text) =>
@@ -202,17 +207,7 @@ test('bindAttempt refuses when the durable operation lane transport disagrees wi
           storyId: 's',
         },
       ],
-      usage_operation: [
-        {
-          actorId: 'u',
-          expiresAt: '2027-01-01T00:00:00.000Z',
-          routeId: policy.opening.routeId,
-          routeVersion: policy.opening.routeVersion,
-          priceDigest: policy.opening.priceDigest,
-          transport: 'live',
-        },
-      ],
-      usage_lane: [{ transport: 'live' }],
+      usage_operation: [operationRow({ mode: 'live' })],
     },
   );
   const result = await bindAttempt(
@@ -222,7 +217,7 @@ test('bindAttempt refuses when the durable operation lane transport disagrees wi
         scripted: policy,
       },
       readCapture: async () => capture,
-      bindRun: async () => ({ status: 'bound' }),
+      bindExecution: async () => ({ status: 'bound' }),
     },
     { attemptId: 'a', run },
   );
@@ -249,11 +244,13 @@ test('bindAttempt refuses without a Usage bind or a write', async () => {
     assert.equal(binds, 0);
     assert.deepEqual(fake.written(), []);
   }
-  const denied = await bindWith({}, 0, {
-    status: 'denied',
-    reason: 'run_conflict',
+  // Usage already holds another Run for the operation.
+  const conflicting = await bindWith({}, 0, { status: 'conflict' });
+  assert.deepEqual(conflicting.result, {
+    status: 'committed',
+    value: { kind: 'refused', reason: 'run_conflict' },
   });
-  assert.deepEqual(denied.fake.written(), []);
+  assert.deepEqual(conflicting.fake.written(), []);
 });
 
 test('bindAttempt reruns an unknown commit once', async () => {
@@ -262,18 +259,13 @@ test('bindAttempt reruns an unknown commit once', async () => {
   assert.equal(result.status, 'committed');
 });
 
-const settled = { state: 'settled', disposition: 'settled' } as const;
-const released = {
-  state: 'released',
-  disposition: 'definitelyUnsent',
-} as const;
+const settled = attemptView('settled');
+const released = attemptView('released');
 const operation = (
   attempts: Parameters<typeof closeVerdict>[0]['attempts'],
-  extra: { held?: boolean; pending?: string; open?: boolean } = {},
+  extra: { open?: boolean } = {},
 ) => ({
-  closedToNew: !extra.open,
-  held: extra.held ?? false,
-  totals: { pendingMicrousd: extra.pending ?? '0' },
+  closedAt: extra.open ? null : '2026-01-01T00:00:00.000Z',
   attempts,
 });
 
@@ -282,29 +274,18 @@ test('the failed_known predicate table', () => {
   const held = (reason: string) => ({ status: 'held', reason });
   assert.deepEqual(closeVerdict(operation([]), false), failed);
   assert.deepEqual(closeVerdict(operation([settled, released]), false), failed);
-  // A settled attempt with an open incident.
+  // A settled attempt with an open flag.
   assert.deepEqual(
-    closeVerdict(
-      operation([{ state: 'settled', disposition: 'held' }], { held: true }),
-      false,
-    ),
+    closeVerdict(operation([attemptView('settled', ['overrun'])]), false),
     held('open_incident'),
   );
-  // H-DUR-05: whatever the cleanup claimed, an uncertain or committed attempt holds.
-  for (const [state, disposition] of [
-    ['uncertain', 'uncertain'],
-    ['dispatch_committed', 'pending'],
-    ['reserved', 'pending'],
-  ] as const) {
+  // H-DUR-05: whatever the cleanup claimed, a reserved or possibly sent attempt holds.
+  for (const state of ['authorized', 'reserved'] as const) {
     assert.deepEqual(
-      closeVerdict(operation([settled, { state, disposition }]), false),
+      closeVerdict(operation([settled, attemptView(state)]), false),
       held('unsettled_attempt'),
     );
   }
-  assert.deepEqual(
-    closeVerdict(operation([settled], { pending: '1' }), false),
-    held('finance_not_cleared'),
-  );
   assert.deepEqual(
     closeVerdict(operation([settled], { open: true }), false),
     held('finance_not_cleared'),
@@ -339,14 +320,8 @@ async function closeWith(
       return [];
     },
     {
-      usage_operation: [
-        {
-          actorId: 'u',
-          accountId: 'acc',
-          purpose: 'opening',
-          executionBinding: { executionInvocationId: INVOCATION },
-        },
-      ],
+      usage_operation: [operationRow({ closedAt: '2026-01-01T00:00:00.000Z' })],
+      usage_attempt: attempts,
     },
   );
   let closes = 0;
@@ -358,17 +333,12 @@ async function closeWith(
         closes += 1;
         return closed as { status: 'conflict' };
       },
-      inspectOperation: async () =>
-        ({
-          ...operation([]),
-          attempts,
-        }) as never,
     },
   );
   return { fake, result, closes };
 }
 
-const unsent = { ...released, attemptId: 'usage-1' };
+const unsent = attemptRow('usage-1', 'released');
 
 test('closeAttempt fails released step rows in the closing transaction, lock order kept', async () => {
   const { fake, result } = await closeWith('running', [unsent]);
@@ -397,7 +367,7 @@ test('closeAttempt keeps a sealed attempt sealed and holds an unresolved one', a
   assert.match(sealed.fake.written()[0]!, /story_play_step/);
 
   const unresolved = await closeWith('running', [
-    { attemptId: 'x', state: 'uncertain', disposition: 'uncertain' },
+    attemptRow('x', 'authorized'),
   ]);
   assert.deepEqual(unresolved.result, {
     status: 'committed',
@@ -430,9 +400,9 @@ test('closeAttempt writes nothing on a replay, a refused close or a foreign exec
 async function publishWith(
   facts: {
     status?: string;
-    closedToNewAt?: string | null;
-    attemptState?: string;
-    pending?: string;
+    closedAt?: string | null;
+    attemptState?: 'reserved' | 'authorized' | 'settled' | 'released';
+    flagged?: boolean;
     publication?: Rows;
     refusal?: 'content-erased';
     commitLost?: boolean;
@@ -454,31 +424,21 @@ async function publishWith(
       if (/from story_publication/.test(text)) {
         return publication;
       }
-      if (/t\.cap::text/.test(text)) {
-        return [
-          { cap: '10', open: false, a: '0', p: facts.pending ?? '0', u: '0' },
-        ];
-      }
-      // Usage's exact incident facts: the attempt has no unresolved hold.
-      if (/ as held/.test(text)) {
-        return [{ id: 'attempt', held: false, conflict: false }];
-      }
       return [];
     },
     {
       usage_operation: [
-        {
-          actorId: 'u',
-          id: OPERATION,
-          laneId: 'lane',
-          closedToNewAt:
-            facts.closedToNewAt === undefined ? 'now' : facts.closedToNewAt,
-        },
+        operationRow({
+          closedAt:
+            facts.closedAt === undefined
+              ? '2026-01-01T00:00:00.000Z'
+              : facts.closedAt,
+        }),
       ],
-      usage_lane: [{ id: 'lane', lastResumeRevision: 0n }],
-      usage_attempt: [
-        { id: 'attempt', state: facts.attemptState ?? 'settled' },
-      ],
+      usage_attempt: [attemptRow('attempt', facts.attemptState ?? 'settled')],
+      usage_flag: facts.flagged
+        ? [{ attemptId: 'attempt', kind: 'unknown_outcome' }]
+        : [],
     },
   );
   let bodies = 0;
@@ -520,12 +480,13 @@ test('publishAttempt runs the body only on a cleared operation', async () => {
     replayed: false,
   });
   for (const [facts, reason] of [
-    [{ closedToNewAt: null }, 'operation_open'],
-    [{ attemptState: 'uncertain' }, 'attempt_in_flight'],
-    [{ pending: '1' }, 'pending_nonzero'],
+    [{ closedAt: null }, 'operation_open'],
+    [{ attemptState: 'authorized' }, 'attempt_authorized'],
+    [{ attemptState: 'reserved' }, 'attempt_reserved'],
+    [{ flagged: true }, 'flag_unresolved'],
   ] as const) {
     const blocked = await publishWith(facts);
-    assert.deepEqual(blocked.result, { kind: 'blocked', reason });
+    assert.deepEqual(blocked.result, { kind: 'blocked', reasons: [reason] });
     assert.equal(blocked.bodies, 0);
   }
 });

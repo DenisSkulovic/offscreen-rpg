@@ -1,4 +1,4 @@
-// Ordinary live gameplay through database-backed payer authority (no env designation).
+// Ordinary live play funded by the actor's own account and its live limits.
 // Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -17,87 +17,73 @@ import { quoteCommand } from '../../src/commands/quotes.js';
 import { addMember } from '../fixtures/rows.js';
 import {
   closeAttemptOperation,
+  createHarness,
   dispatched,
   KEYS,
   launchedRef,
+  LIVE_POLICY,
+  LIVE_ROUTE,
   POLICY,
   quotedCommand,
   type Harness,
 } from './launch-admission.harness.js';
-import {
-  createLiveActivateHarness,
-  LIVE_POLICY,
-  LIVE_ROUTE,
-  type LiveActivateHarness,
-} from './live-activate.harness.js';
 
-let h: LiveActivateHarness;
+let h: Harness;
 
 before(async () => {
-  h = await createLiveActivateHarness();
+  h = await createHarness('live');
 });
 after(async () => {
   await h?.close();
 });
 
-// The live lane runs one operation at a time, so each test closes what it left open.
+// Live mode runs one operation at a time (USG-50), so each test closes what it left open.
 afterEach(async () => {
   const open = await h.rows<{ id: string }>(
     `select a.id from story_play_attempt a join usage_operation o on o.id = a.usage_operation_id
-      where o.closed_to_new_at is null`,
+      where o.closed_at is null`,
   );
   for (const { id } of open) {
-    await closeAttemptOperation(asH(h), id);
+    await closeAttemptOperation(h, id);
   }
 });
 
-const asH = (target: LiveActivateHarness) => target as unknown as Harness;
-
 const refused = (code: string) => ({ status: 'refused' as const, code });
 
-test('two enabled payers admit ordinary live launch on the same route without env designation', async () => {
+test('two enabled payers each admit an ordinary live launch on the same route', async () => {
   const first = await h.player('5000000');
   const second = await h.player('5000000');
   for (const who of [first, second]) {
     const q = await h.quote(who);
-    const launch = await h.launch(who, q, h.liveDeps(), {
+    const launch = await h.launch(who, q, h.deps(), {
       openingPolicy: 'continue',
     });
     assert.equal(launch.status, 'admitted', JSON.stringify(launch));
-    const [initOp] = await h.rows<{ livePermissionId: string | null }>(
-      `select live_permission_id as "livePermissionId"
-         from usage_operation o
-         join story_play_attempt a on a.usage_operation_id = o.id
-        where a.id = $1`,
-      [launch.attemptId],
-    );
-    assert.equal(initOp?.livePermissionId, null);
-    await closeAttemptOperation(asH(h), launch.attemptId!);
+    await closeAttemptOperation(h, launch.attemptId!);
   }
 });
 
-test('database-backed live admits launch, opening advance, and continuation without mission permission', async () => {
+test('a live story admits its launch, opening advance and continuation as live operations', async () => {
   const who = await h.player('5000000');
   const q = await h.quote(who);
-  const deps = h.liveDeps();
+  const deps = h.deps();
   const launch = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(launch.status, 'admitted', JSON.stringify(launch));
   assert.ok(launch.attemptId);
 
-  const [initOp] = await h.rows<{
-    livePermissionId: string | null;
-    purpose: string;
-  }>(
-    `select live_permission_id as "livePermissionId", purpose::text as purpose
-       from usage_operation o
-       join story_play_attempt a on a.usage_operation_id = o.id
-      where a.id = $1`,
-    [launch.attemptId],
-  );
-  assert.equal(initOp?.livePermissionId, null);
-  assert.equal(initOp?.purpose, 'initialization');
+  const operation = (attemptId: string) =>
+    h.rows<{ mode: string; purpose: string }>(
+      `select o.mode, o.purpose
+         from usage_operation o
+         join story_play_attempt a on a.usage_operation_id = o.id
+        where a.id = $1`,
+      [attemptId],
+    );
+  assert.deepEqual(await operation(launch.attemptId), [
+    { mode: 'live', purpose: 'initialization' },
+  ]);
 
-  await closeAttemptOperation(asH(h), launch.attemptId!);
+  await closeAttemptOperation(h, launch.attemptId!);
 
   const ref = {
     player: who,
@@ -128,14 +114,9 @@ test('database-backed live admits launch, opening advance, and continuation with
   assert.equal(opening.value.status, 'admitted');
   assert.ok(opening.value.attemptId);
 
-  const [openingOp] = await h.rows<{ livePermissionId: string | null }>(
-    `select live_permission_id as "livePermissionId"
-       from usage_operation o
-       join story_play_attempt a on a.usage_operation_id = o.id
-      where a.id = $1`,
-    [opening.value.attemptId],
-  );
-  assert.equal(openingOp?.livePermissionId, null);
+  assert.deepEqual(await operation(opening.value.attemptId), [
+    { mode: 'live', purpose: 'opening' },
+  ]);
 
   const openingWorking = await openManaged(
     h.fx,
@@ -147,7 +128,7 @@ test('database-backed live admits launch, opening advance, and continuation with
   const { publicationId: passageId } = await publish(h.fx, openingWorking, {
     prepared,
   });
-  await closeAttemptOperation(asH(h), opening.value.attemptId!);
+  await closeAttemptOperation(h, opening.value.attemptId!);
 
   const decisionOperationId = randomUUID();
   const quoted = await quoteCommand(
@@ -171,71 +152,21 @@ test('database-backed live admits launch, opening advance, and continuation with
   });
   assert.equal(decision.status, 'admitted', JSON.stringify(decision));
   assert.ok(decision.attemptId);
-  await closeAttemptOperation(asH(h), decision.attemptId);
-
-  const [contOp] = await h.rows<{
-    livePermissionId: string | null;
-    purpose: string;
-  }>(
-    `select live_permission_id as "livePermissionId", purpose::text as purpose
-       from usage_operation order by created_at desc limit 1`,
-  );
-  assert.equal(contOp?.livePermissionId, null);
-  assert.equal(contOp?.purpose, 'continuation');
+  assert.deepEqual(await operation(decision.attemptId), [
+    { mode: 'live', purpose: 'continuation' },
+  ]);
+  await closeAttemptOperation(h, decision.attemptId);
 });
 
 test('ordinary live launch refuses without allowance', async () => {
   const who = await h.player('0');
   const q = await h.quote(who);
   const before = await h.counts();
-  const result = await h.launch(who, q, h.liveDeps(), {
+  const result = await h.launch(who, q, h.deps(), {
     openingPolicy: 'continue',
   });
   assert.deepEqual(result, refused('insufficient_allowance'));
   assert.deepEqual(await h.counts(), before);
-});
-
-test('opening advance does not advance an initialization funded under a retired mission permission', async () => {
-  const who = await h.player('5000000');
-  const q = await h.quote(who);
-  const launch = await h.launch(who, q, {}, { openingPolicy: 'continue' });
-  assert.equal(launch.status, 'admitted');
-  await h.markMissionBound(launch.attemptId!);
-  await closeAttemptOperation(asH(h), launch.attemptId!);
-
-  const admissionId = (
-    await h.rows<{ admissionId: string }>(
-      `select admission_id as "admissionId" from story_play_command
-        where actor_user_id = $1 and command_key = $2`,
-      [who.actor.userId, q.launchId],
-    )
-  )[0]!.admissionId;
-
-  const ref = {
-    player: who,
-    storyId: launch.storyId,
-    admissionId,
-    attemptId: launch.attemptId!,
-    launchId: q.launchId,
-  };
-  const working = await openManaged(h.fx, ref, { owner: who.actor });
-  await sealFoundation(working, { 'lore/a.md': 'Alpha lore' });
-  await publish(h.fx, working);
-
-  const opening = await financeTransaction(h.db, async (tx, fin) =>
-    admitOpeningInTransaction(tx, fin, h.liveDeps(), {
-      initializationAdmissionId: admissionId,
-    }),
-  );
-  assert.equal(opening.status, 'committed');
-  if (opening.status !== 'committed') {
-    throw new Error('expected commit');
-  }
-  assert.deepEqual(opening.value, {
-    status: 'blocked',
-    storyId: launch.storyId,
-    block: 'funding_unavailable',
-  });
 });
 
 /* ---------- Explicit commands on a live story ---------- */
@@ -246,8 +177,8 @@ test('opening advance does not advance an initialization funded under a retired 
  */
 async function foundation(allowance = '5000000') {
   const player = await h.player(allowance);
-  const ref = await launchedRef(asH(h), 'continue', player);
-  await closeAttemptOperation(asH(h), ref.attemptId);
+  const ref = await launchedRef(h, 'continue', player);
+  await closeAttemptOperation(h, ref.attemptId);
   const working = await openManaged(h.fx, ref, { owner: player.actor });
   await sealFoundation(working, { 'lore/a.md': 'Alpha lore' });
   const { publicationId } = await publish(h.fx, working);
@@ -258,7 +189,7 @@ const command = (
   s: { player: Parameters<typeof quotedCommand>[1]; storyId: string },
   purpose: Parameters<typeof quotedCommand>[3],
   tuple: Record<string, unknown>,
-) => quotedCommand(asH(h), s.player, s.storyId, purpose, tuple);
+) => quotedCommand(h, s.player, s.storyId, purpose, tuple);
 
 async function writesNothing<T>(run: () => Promise<T>): Promise<T> {
   const before = await h.counts();
@@ -292,7 +223,7 @@ const setStatus = (attemptId: string, status: 'held' | 'failed_known') =>
     status,
   ]);
 
-const advance = (admissionId: string, authority = h.liveDeps().authority) =>
+const advance = (admissionId: string, authority = h.deps().authority) =>
   financeTransaction(h.db, (tx, fin) =>
     admitOpeningInTransaction(
       tx,
@@ -328,13 +259,13 @@ test('a blocked live foundation starts only when funded again; the block stays a
   );
   await h.allowance(s.player, '5000000');
   const started = await startOpening(s);
-  const [op] = await h.rows<{ purpose: string; mission: string | null }>(
-    `select o.purpose::text as purpose, o.live_permission_id as mission
+  const [op] = await h.rows<{ mode: string; purpose: string }>(
+    `select o.mode, o.purpose
        from usage_operation o join story_play_attempt a on a.usage_operation_id = o.id
       where a.id = $1`,
     [started.attemptId],
   );
-  assert.deepEqual(op, { purpose: 'opening', mission: null });
+  assert.deepEqual(op, { mode: 'live', purpose: 'opening' });
   const [row] = await h.rows<{ block: string | null }>(
     `select opening_block as block from story_play_admission where id = $1`,
     [s.admissionId],
@@ -350,7 +281,7 @@ test('a cleared live failure retries explicitly; held, unresolved, foreign, stal
   const route = { route: LIVE_ROUTE, policy: LIVE_POLICY };
   const s = await startFunded();
   const retryOf = (who: typeof s.player, attemptId: string) =>
-    quotedCommand(asH(h), who, s.storyId, 'retry', {
+    quotedCommand(h, who, s.storyId, 'retry', {
       expectedAttemptId: attemptId,
     });
   const stale = await retryOf(s.player, s.attemptId);
@@ -363,9 +294,9 @@ test('a cleared live failure retries explicitly; held, unresolved, foreign, stal
     refused('retry_not_eligible'),
   );
   // An effect of unknown outcome never authorizes another send.
-  const physical = await dispatched(asH(h), s.attemptId, route);
+  const physical = await dispatched(h, s.attemptId, route);
   await financeTransaction(h.db, (tx, fin) => physical.observe(tx, fin, null));
-  await closeAttemptOperation(asH(h), s.attemptId);
+  await closeAttemptOperation(h, s.attemptId);
   assert.deepEqual(
     await writesNothing(sent.send),
     refused('retry_not_eligible'),
@@ -414,7 +345,7 @@ test('a cleared live failure retries explicitly; held, unresolved, foreign, stal
 
 test('a cleared live retry is refused without allowance', async () => {
   const s = await startFunded();
-  await closeAttemptOperation(asH(h), s.attemptId);
+  await closeAttemptOperation(h, s.attemptId);
   await setStatus(s.attemptId, 'failed_known');
   const retry = await command(s, 'retry', { expectedAttemptId: s.attemptId });
   await h.allowance(s.player, '10');
@@ -443,7 +374,7 @@ test('a story whose configured mode is unavailable is refused, never moved to an
   );
   const asked = await quoteCommand(
     h.db,
-    { ...scriptedOnly, storyRuntime: h.liveDeps().storyRuntime, keys: KEYS },
+    { ...scriptedOnly, storyRuntime: h.deps().storyRuntime, keys: KEYS },
     s.player.actor,
     s.storyId,
     {

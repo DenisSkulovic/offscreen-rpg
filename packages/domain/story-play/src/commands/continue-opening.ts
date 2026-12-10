@@ -1,8 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { lockStoryRoot } from '@offscreen/stories';
 import {
-  lockActorAndPayer,
-  readOperationIdentity,
+  lockPayer,
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
@@ -162,7 +161,7 @@ export async function admitOpeningInTransaction(
   }
   const policy = deps.authority[storyMode];
 
-  const payer = await lockActorAndPayer(tx, fin, actorId);
+  const payer = await lockPayer(tx, fin, actorId);
   if (!(await lockStoryRoot(tx, storyId))) {
     return { status: 'refused', code: 'not_available' };
   }
@@ -226,17 +225,6 @@ export async function admitOpeningInTransaction(
     initializationAdmissionId,
     consent: consent as JsonValue,
   });
-  // An initialization funded under a retired mission permission never advances automatically.
-  const [initialization] = await tx
-    .select({ operationId: storyPlayAttempt.usageOperationId })
-    .from(storyPlayAttempt)
-    .where(eq(storyPlayAttempt.id, beginAttemptId));
-  const operation = initialization?.operationId
-    ? await readOperationIdentity(tx, initialization.operationId)
-    : undefined;
-  if (operation?.missionAdmitted !== false) {
-    return unfunded();
-  }
   try {
     const admitted = await createFundedAdmission(
       {

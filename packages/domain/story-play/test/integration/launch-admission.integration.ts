@@ -19,6 +19,7 @@ import {
   type QuotePayload,
 } from '../../src/commands/quote-token.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
+import { taskKeyOf } from '../../src/writing/usage.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 import { bounded } from '../fixtures/rows.js';
 import { altered, bellText, delistedRelease } from '../fixtures/starter.js';
@@ -155,13 +156,13 @@ test('two identical concurrent launches create one of everything and agree', asy
     assert.equal(delta['usage_operation'], 1);
     assert.equal(delta['usage_attempt'], undefined);
     const [attempt] = await h.rows(
-      `select t.start_state, t.status, o.task_id = t.id::text as task,
+      `select t.start_state, t.status, o.task_key = $2 as task,
             o.id = t.usage_operation_id as linked, length(a.composition_digest) as digest
        from story_play_attempt t
        join story_play_admission a on a.id = t.admission_id
        join usage_operation o on o.id = t.usage_operation_id
       where a.story_id = $1`,
-      [a!.storyId],
+      [a!.storyId, taskKeyOf(a!.attemptId)],
     );
     assert.deepEqual(attempt, {
       start_state: 'pending',
@@ -348,21 +349,6 @@ test('a previous key verifies while it is in the ring', async () => {
 
 // Finance.
 
-test('a sponsored payer is admitted within its allowance and no further', async () => {
-  const designated = await h.player('40');
-
-  for (let i = 0; i < 2; i += 1) {
-    const r = await h.launch(designated, await h.quote(designated));
-    assert.equal(r.status, 'admitted', JSON.stringify([r, h.errors]));
-  }
-  // The published cap still holds once the reservations have used it.
-  const third = await h.quote(designated);
-  assert.deepEqual(
-    await writesNothing(() => h.launch(designated, third)),
-    refused('insufficient_allowance'),
-  );
-});
-
 test('combined affordability below initialization and opening admits nothing', async () => {
   const p = await h.player('29');
   const q = await h.quote(p);
@@ -373,7 +359,7 @@ test('combined affordability below initialization and opening admits nothing', a
   );
 });
 
-test('two stories of one account share the allowance without a story policy', async () => {
+test('two stories of one account share its allowance and no further', async () => {
   // Each launch needs 30 free and holds its initialization cap of 10.
   const p = await h.player('40');
   for (let i = 0; i < 2; i += 1) {
@@ -384,12 +370,6 @@ test('two stories of one account share the allowance without a story policy', as
   assert.deepEqual(
     await writesNothing(() => h.launch(p, third)),
     refused('insufficient_allowance'),
-  );
-  assert.deepEqual(
-    await h.rows(
-      `select count(*)::int as n from usage_policy_revision where scope_kind = 'story'`,
-    ),
-    [{ n: 0 }],
   );
 });
 
@@ -432,7 +412,7 @@ test('an unacknowledged commit is commitUnknown and the status answers from dura
   });
 });
 
-test('a held finance lock times the launch out with no rows', async () => {
+test('a held finance lock refuses the launch as busy with no rows', async () => {
   const p = await h.player();
   const q = await h.quote(p);
   let release!: () => void;
@@ -447,7 +427,7 @@ test('a held finance lock times the launch out with no rows', async () => {
     await bounded(holding, 10_000);
     assert.deepEqual(
       await writesNothing(() => bounded(h.launch(p, q), 10_000)),
-      refused('transaction_failed'),
+      refused('busy'),
     );
   } finally {
     release();

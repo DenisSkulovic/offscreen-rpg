@@ -1,17 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
-  bindRun,
+  bindExecution,
   financeTransaction,
-  readOperationIdentity,
+  readOperation,
   type FinanceResult,
-  type RunRef,
 } from '@offscreen/usage/composition';
 import type { Db } from '@offscreen/db';
-import {
-  readStoryExecutionMode,
-  routeIdentityMatchesPolicy,
-} from '../../commands/story-execution-mode.js';
+import { readStoryExecutionMode } from '../../commands/story-execution-mode.js';
 import {
   requirePolicyForMode,
   type StoryPlayAuthorityByTransport,
@@ -19,7 +15,14 @@ import {
 import { admittedCompositionHolds } from '../composition-digest.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../policy.js';
 
-/** The `executor_ref` of an attempt: the exact Run, unambiguously encoded. */
+/** The Temporal Workflow Run that owns an attempt. */
+export interface RunRef {
+  readonly namespace: string;
+  readonly workflowId: string;
+  readonly runId: string;
+}
+
+/** The `executor_ref` of an attempt, and its Usage execution: the exact Run, unambiguously encoded. */
 export const executorRefOf = (run: RunRef): string =>
   JSON.stringify([run.namespace, run.workflowId, run.runId]);
 
@@ -27,7 +30,7 @@ export interface BindAttemptDeps {
   readonly authority: StoryPlayAuthorityByTransport;
   /** Replaced only by unit tests. */
   readonly readCapture?: typeof readCaptureForAdmission;
-  readonly bindRun?: typeof bindRun;
+  readonly bindExecution?: typeof bindExecution;
 }
 
 export type BoundAttempt =
@@ -60,7 +63,7 @@ export async function bindAttempt(
   input: { readonly attemptId: string; readonly run: RunRef },
 ): Promise<FinanceResult<BoundAttempt>> {
   const readCapture = deps.readCapture ?? readCaptureForAdmission;
-  const bind = deps.bindRun ?? bindRun;
+  const bind = deps.bindExecution ?? bindExecution;
   const executorRef = executorRefOf(input.run);
   const run = () =>
     financeTransaction(db, async (tx, fin): Promise<BoundAttempt> => {
@@ -113,14 +116,13 @@ export async function bindAttempt(
       if (storyMode === undefined) {
         return refused('manifest_mismatch');
       }
-      const operation = await readOperationIdentity(tx, operationId);
-      if (operation?.transport !== storyMode) {
+      const operation = await readOperation(tx, { operationId });
+      if (operation?.mode !== storyMode) {
         return refused('manifest_mismatch');
       }
       const policy = requirePolicyForMode(deps.authority, storyMode);
-      const purposePolicy = policy[purpose];
+      // The admitted composition pins the route and the caps.
       if (
-        !routeIdentityMatchesPolicy(operation, purposePolicy) ||
         !(await admittedCompositionHolds(
           attempt.composition_digest,
           policy,
@@ -135,11 +137,15 @@ export async function bindAttempt(
         return refused('manifest_mismatch');
       }
 
-      const bound = await bind(tx, fin, operationId, input.run);
-      if (bound.status === 'denied') {
-        return refused(bound.reason);
+      const bound = await bind(tx, fin, {
+        operationId,
+        execution: executorRef,
+      });
+      // A conflict: Usage already holds another Run for the operation.
+      if (bound.status !== 'bound') {
+        return refused(bound.status === 'denied' ? bound.reason : 'run_conflict');
       }
-      const deadline = new Date(operation.expiresAt).toISOString();
+      const deadline = new Date(operation.deadline).toISOString();
       await tx.execute(sql`
         update story_play_attempt
         set executor_ref = ${executorRef}, start_state = 'started',

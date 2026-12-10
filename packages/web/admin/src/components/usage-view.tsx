@@ -1,8 +1,12 @@
-import type { AccountUsage, AccountUsageRule } from '@offscreen/admin/schemas';
+import type {
+  AccountUsage,
+  LimitUsage,
+  Mode,
+  ModeUsage,
+} from '@offscreen/admin/schemas';
 import {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -12,126 +16,112 @@ import { formatUsd } from '../money';
 
 export type ReadableAccountUsage = Extract<AccountUsage, { status: 'account' }>;
 
-type Policy = ReadableAccountUsage['accountPolicy'];
-type Lane = ReadableAccountUsage['administrativeContext'];
+export const MODE_NAME = { scripted: 'Scripted', live: 'Live' } as const;
 
-/** What an amount in each lane means. Scripted play costs no supplier money. */
-export const TRANSPORT_LABEL = {
-  scripted: 'scripted lane (simulated amounts, not real provider expense)',
-  live: 'live lane (real provider expense)',
-} as const;
+/** What an amount in each mode means. Scripted play costs no supplier money. */
+export const MODE_MEANING = {
+  scripted: 'simulated amounts, not real money',
+  live: 'real provider expense',
+} as const satisfies Record<Mode, string>;
 
-const NO_LANE_STATE = {
-  missing:
-    'This account has no supplier lane to administer, so no policy, allowance or expenditure is shown.',
-  ambiguous:
-    'More than one supplier lane of one transport exists, so none is administered and no policy, allowance or expenditure is shown.',
-} as const;
-
-function describeWindow(window: AccountUsageRule['window']): string {
-  switch (window.kind) {
-    case 'lifetime':
-      return 'Lifetime';
-    case 'local_day':
-      return `Local day (${window.zone})`;
-    case 'anchored_duration':
-      return `Every ${window.durationSeconds}s from ${window.anchor}`;
-    case 'rolling':
-      return `Rolling ${window.durationSeconds}s`;
-  }
-}
-
-function describeSelector(selector: AccountUsageRule['selector']): string {
-  const parts = Object.entries(selector ?? {}).map(
-    ([name, value]) => `${name}=${value}`,
+/** The limit an allowance change sets: the account's lifetime limit in one mode, if it exists. */
+export function accountLifetimeLimit(mode: ModeUsage): LimitUsage | undefined {
+  return mode.limits.find(
+    (limit) => limit.scope === 'account' && limit.window === 'lifetime',
   );
-  return parts.length === 0 ? 'Everything' : parts.join(', ');
 }
 
-function PolicyRules({ title, policy }: { title: string; policy: Policy }) {
-  if (policy.status === 'missing') {
-    return <p>{title}: no policy exists.</p>;
+/* Every limit a mode can have, so a missing one reads "Not set", never zero. */
+const LIMIT_SLOTS = [
+  ['account', 'lifetime', 'Account lifetime'],
+  ['account', 'day', 'Account day'],
+  ['platform', 'lifetime', 'Platform lifetime'],
+  ['platform', 'day', 'Platform day'],
+] as const;
+
+function LimitsTable({ limits }: { limits: LimitUsage[] }) {
+  if (limits.length === 0) {
+    return <p>No limits are set in this mode.</p>;
   }
   return (
     <Table>
-      <TableCaption>
-        {title}, revision {policy.revision}
-      </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead>Rule</TableHead>
-          <TableHead>Window</TableHead>
-          <TableHead>Applies to</TableHead>
           <TableHead>Limit</TableHead>
+          <TableHead>Version</TableHead>
+          <TableHead>Amount</TableHead>
+          <TableHead>Counted</TableHead>
           <TableHead>Settled</TableHead>
           <TableHead>Held</TableHead>
           <TableHead>Remaining</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {policy.rules.map((rule) => (
-          <TableRow key={rule.key}>
-            <TableCell>{rule.key}</TableCell>
-            <TableCell>{describeWindow(rule.window)}</TableCell>
-            <TableCell>{describeSelector(rule.selector)}</TableCell>
-            <TableCell>{formatUsd(rule.limitMicrousd)}</TableCell>
-            <TableCell>{formatUsd(rule.settledMicrousd)}</TableCell>
-            <TableCell>{formatUsd(rule.heldMicrousd)}</TableCell>
-            <TableCell>{formatUsd(rule.remainingMicrousd)}</TableCell>
-          </TableRow>
-        ))}
+        {LIMIT_SLOTS.map(([scope, window, name]) => {
+          const limit = limits.find(
+            (candidate) =>
+              candidate.scope === scope && candidate.window === window,
+          );
+          return (
+            <TableRow key={name}>
+              <TableCell>{name}</TableCell>
+              {limit ? (
+                <>
+                  <TableCell>version {limit.version}</TableCell>
+                  <TableCell>{formatUsd(limit.limitMicrousd)}</TableCell>
+                  <TableCell>{formatUsd(limit.countedMicrousd)}</TableCell>
+                  <TableCell>{formatUsd(limit.settledMicrousd)}</TableCell>
+                  <TableCell>{formatUsd(limit.heldMicrousd)}</TableCell>
+                  <TableCell>{formatUsd(limit.remainingMicrousd)}</TableCell>
+                </>
+              ) : (
+                <TableCell colSpan={6}>Not set</TableCell>
+              )}
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
 }
 
-function LaneStatus({ lane }: { lane: Lane }) {
-  const blockers = [
-    lane.mode === 'disabled' && 'The lane is disabled.',
-    lane.unresolvedEffect && 'An effect is unresolved.',
-    lane.unacknowledgedHold && 'A hold is not acknowledged.',
-    lane.resumeRequired && 'The lane needs to be resumed.',
-  ].filter((blocker) => blocker !== false);
+function SettledBySource({
+  sources,
+}: {
+  sources: ModeUsage['settledBySource'];
+}) {
+  const entries = Object.entries(sources);
   return (
     <div>
-      <p>
-        Supplier lane: mode {lane.mode}, revision {lane.revision}.
-      </p>
-      {blockers.length === 0 ? (
-        <p>
-          No lane blocker is recorded. This does not mean spending can start.
-        </p>
+      <h4 className="font-semibold">Settled cost by source</h4>
+      {entries.length === 0 ? (
+        <p>No settled cost is recorded.</p>
       ) : (
         <ul className="list-disc pl-5">
-          {blockers.map((blocker) => (
-            <li key={blocker}>{blocker}</li>
+          {entries.map(([source, microusd]) => (
+            <li key={source}>
+              {source}: {formatUsd(microusd)}
+            </li>
           ))}
         </ul>
       )}
+      <p className="text-sm text-muted-foreground">
+        Recorded Usage expenditure. Not a supplier invoice.
+      </p>
     </div>
   );
 }
 
-function AccountFacts({
-  usage,
-}: {
-  usage: Exclude<
-    AccountUsage,
-    { status: 'missingAccount' | 'ambiguousAccount' }
-  >;
-}) {
+function ModeFigures({ mode, usage }: { mode: Mode; usage: ModeUsage }) {
+  const headingId = `usage-mode-${mode}`;
   return (
-    <>
-      <p className="text-sm">Observed at {usage.observedAt}</p>
-      <p className="break-all">
-        Usage account {usage.accountId} (revision {usage.accountRevision})
-      </p>
-      <p>
-        {usage.enabled
-          ? 'The account is enabled.'
-          : 'The account is disabled. Setting an allowance does not enable it.'}
-      </p>
-    </>
+    <section aria-labelledby={headingId} className="space-y-2">
+      <h3 id={headingId} className="font-semibold">
+        {MODE_NAME[mode]} mode ({MODE_MEANING[mode]})
+      </h3>
+      <LimitsTable limits={usage.limits} />
+      <SettledBySource sources={usage.settledBySource} />
+    </section>
   );
 }
 
@@ -145,48 +135,17 @@ export function UsageView({ usage }: { usage: AccountUsage }) {
       </>
     );
   }
-  if (usage.status === 'ambiguousAccount') {
-    return (
-      <>
-        <p role="status">
-          This user has more than one Usage account, so no figures are shown.
-        </p>
-        {observed}
-      </>
-    );
-  }
-  const account = <AccountFacts usage={usage} />;
-  if (usage.status === 'accountWithoutLane') {
-    return (
-      <div className="space-y-3">
-        {account}
-        <p role="status">{NO_LANE_STATE[usage.administrativeContext.status]}</p>
-      </div>
-    );
-  }
-  const { allowance, lifetimeUsage } = usage;
   return (
-    <div className="space-y-3">
-      {account}
-      <p>Administered: {TRANSPORT_LABEL[usage.transport]}.</p>
+    <div className="space-y-4">
+      {observed}
+      <p className="break-all">Usage account {usage.accountId}</p>
       <p>
-        {allowance.status === 'missing'
-          ? 'No sponsored lifetime allowance is set.'
-          : `Sponsored lifetime allowance: ${formatUsd(allowance.limitMicrousd)} (policy revision ${allowance.revision})`}
+        {usage.enabled
+          ? 'The account is enabled. This does not mean spending can start.'
+          : 'The account is disabled. Setting a limit does not enable it.'}
       </p>
-      <div>
-        <h3 className="font-semibold">
-          Recorded Usage expenditure in this lane
-        </h3>
-        <p>Settled: {formatUsd(lifetimeUsage.settledMicrousd)}</p>
-        <p>Held: {formatUsd(lifetimeUsage.heldMicrousd)}</p>
-        <p className="text-sm text-muted-foreground">
-          Not a supplier invoice. Funding source unknown.
-        </p>
-      </div>
-      <PolicyRules title="Account rules" policy={usage.accountPolicy} />
-      <PolicyRules title="Platform rules" policy={usage.platformPolicy} />
-      <LaneStatus lane={usage.administrativeContext} />
+      <ModeFigures mode="scripted" usage={usage.modes.scripted} />
+      <ModeFigures mode="live" usage={usage.modes.live} />
     </div>
   );
 }

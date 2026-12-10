@@ -2,8 +2,8 @@ import { sql } from 'drizzle-orm';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   financeTransaction,
-  publicationClearance,
-  readOperationIdentity,
+  clearance as financialClearance,
+  readOperation,
   type ClearanceBlock,
 } from '@offscreen/usage/composition';
 import type { Db, Tx } from '@offscreen/db';
@@ -53,7 +53,7 @@ export type PublishedAttempt =
       readonly replayed: boolean;
     }
   /** Finance is not clear; the seal is kept. */
-  | { readonly kind: 'blocked'; readonly reason: ClearanceBlock }
+  | { readonly kind: 'blocked'; readonly reasons: readonly ClearanceBlock[] }
   /** The publication body refused and rolled back. */
   | { readonly kind: 'refused'; readonly code: PublicationRefusalCode }
   /** The transaction was denied before commit; nothing was written. */
@@ -92,7 +92,7 @@ export async function publishAttempt(
     if (operationId === null) {
       throw new Error('story play attempt has no funded operation');
     }
-    const operation = await readOperationIdentity(tx, operationId);
+    const operation = await readOperation(tx, { operationId });
     if (!operation) {
       throw new Error('story play operation is missing');
     }
@@ -143,10 +143,10 @@ export async function publishAttempt(
   // `financeTransaction` reads any error with a string `code` as a database denial, so the
   // refusal is kept here; it is still thrown through, to roll the body back.
   let refusal: PublicationRefusalCode | undefined;
-  const result = await financeTransaction(db, async (tx, fin) => {
-    const clearance = await publicationClearance(tx, fin, attempt.operationId);
-    if (clearance.status !== 'cleared') {
-      return { kind: 'blocked', reason: clearance.reason } as const;
+  const result = await financeTransaction(db, async (tx) => {
+    const clearance = await financialClearance(tx, attempt.operationId);
+    if (clearance.status !== 'clear') {
+      return { kind: 'blocked', reasons: clearance.reasons } as const;
     }
     try {
       const published = await publish(tx, {

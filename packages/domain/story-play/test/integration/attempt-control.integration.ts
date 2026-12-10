@@ -4,10 +4,10 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { financeTransaction, type RunRef } from '@offscreen/usage/composition';
+import { financeTransaction } from '@offscreen/usage/composition';
 import { AuthorityDenied } from '@offscreen/stories';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
-import { bindAttempt } from '../../src/writing/attempts/bind.js';
+import { bindAttempt, type RunRef } from '../../src/writing/attempts/bind.js';
 import {
   closeAttempt,
   closeUnboundAttempt,

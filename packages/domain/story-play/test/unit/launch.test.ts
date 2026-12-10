@@ -4,10 +4,7 @@ import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { prepareIntent, sha256Hex } from '../../src/commands/intent.js';
 import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
-import {
-  fundingRefusalCode,
-  usageRefusalCode,
-} from '../../src/commands/refusals.js';
+import { fundingRefusalCode } from '../../src/commands/refusals.js';
 import { currentTerms, readConsent } from '../../src/commands/consent.js';
 import {
   effectiveSelectionSchema,
@@ -159,15 +156,13 @@ function fakeDb(world: World = {}) {
     execute: async (statement: SQL) => {
       const { sql, params } = new PgDialect().sqlToQuery(statement);
       if (sql.includes('current_setting')) {
-        return { rows: [{ level: 'read committed' }] };
+        return { rows: [{ level: 'read committed', previous: '0' }] };
       }
       if (sql.includes('clock_timestamp')) {
         log.push('expiry');
         return { rows: [{ live: world.live ?? true }] };
       }
-      if (sql.includes('hashtextextended')) {
-        log.push('actor lock');
-      } else if (sql.includes('hashtext(')) {
+      if (sql.includes('hashtext(')) {
         log.push('command lock');
       } else if (sql.includes('advisory') || params.includes(714092631)) {
         log.push('finance lock');
@@ -246,10 +241,19 @@ test('the finance result maps to the launch result, and only an admission hints'
   assert.deepEqual(hinted, [STORY]);
 });
 
-test('only exhausted headroom is an insufficient allowance', () => {
-  assert.equal(fundingRefusalCode('rule_headroom'), 'insufficient_allowance');
-  for (const reason of ['lane_missing', 'story_policy_cutover'] as const) {
-    assert.equal(usageRefusalCode(reason), reason);
+test('only an exceeded spending limit is an insufficient allowance', () => {
+  for (const reason of [
+    'account_limit_exceeded',
+    'platform_limit_exceeded',
+  ] as const) {
+    assert.equal(fundingRefusalCode(reason), 'insufficient_allowance');
+  }
+  for (const reason of [
+    'limit_missing',
+    'payer_disabled',
+    'live_busy',
+  ] as const) {
+    assert.equal(fundingRefusalCode(reason), reason);
   }
 });
 
@@ -267,7 +271,6 @@ test('a replay precedes expiry and payer state, in the shared lock order', async
   });
   assert.deepEqual(log, [
     'finance lock',
-    'actor lock',
     'usage_account',
     'command lock',
     'story_play_command',
@@ -328,7 +331,7 @@ test('refusals before creation keep their code and write nothing', async () => {
         {},
         'quote_invalid',
       ],
-      [{ payerEnabled: false }, {}, {}, 'account_unavailable'],
+      [{ payerEnabled: false }, {}, {}, 'payer_disabled'],
       [{}, {}, { openingPolicy: 'hold' }, 'hold_not_permitted'],
     ];
   for (const [world, over, input, code] of cases) {

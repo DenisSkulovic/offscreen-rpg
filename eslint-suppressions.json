@@ -245,118 +245,14 @@
       "count": 1
     }
   },
-  "packages/commerce/usage/src/account-administration.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/commerce/usage/src/admin.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/commerce/usage/src/composition/admission.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/commerce/usage/src/composition/expense-read.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/commerce/usage/src/composition/operations.ts": {
-    "max-params": {
-      "count": 5
-    }
-  },
-  "packages/commerce/usage/src/db/queries.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/commerce/usage/src/db/tables.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
-  "packages/commerce/usage/src/dispatch.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 4
-    }
-  },
   "packages/commerce/usage/src/money.ts": {
     "complexity": {
       "count": 1
     }
   },
   "packages/commerce/usage/src/operations.ts": {
-    "complexity": {
-      "count": 3
-    },
     "max-lines": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 7
-    }
-  },
-  "packages/commerce/usage/src/schemas.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/commerce/usage/src/settlement.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 4
     }
   },
   "packages/domain/content-packages/src/shared/source-files.ts": {
@@ -439,11 +335,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/story-play/src/commands/funding.ts": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -830,7 +721,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/domain/story-play/src/writing/steps/binding.ts": {
@@ -848,7 +739,7 @@
   },
   "packages/domain/story-play/src/writing/steps/generate-step.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 5
     },
     "complexity": {
       "count": 3
@@ -907,7 +798,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "max-params": {
       "count": 1
@@ -931,14 +822,6 @@
   "packages/domain/story-play/src/writing/tools/workspace.ts": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/domain/story-play/src/writing/usage.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "packages/domain/storyteller/src/profiles/create-profile.ts": {

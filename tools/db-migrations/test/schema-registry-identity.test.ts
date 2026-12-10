@@ -48,23 +48,25 @@ const AUTH_TERMINAL_TABLES = [
 ] as const;
 
 const USAGE_TABLE_EXPORTS = [
-  'usageLane',
   'usageAccount',
-  'usagePolicyRevision',
+  'usageLimit',
+  'usageLimitChange',
+  'usageTotal',
   'usageOperation',
   'usageAttempt',
-  'usageObservation',
-  'usageAdminAction',
+  'usageSettlement',
+  'usageFlag',
 ] as const;
 
 const USAGE_TERMINAL_TABLES = [
   'public.usage_account',
-  'public.usage_admin_action',
   'public.usage_attempt',
-  'public.usage_lane',
-  'public.usage_observation',
+  'public.usage_flag',
+  'public.usage_limit',
+  'public.usage_limit_change',
   'public.usage_operation',
-  'public.usage_policy_revision',
+  'public.usage_settlement',
+  'public.usage_total',
 ] as const;
 
 const STORYTELLER_TABLE_EXPORTS = [

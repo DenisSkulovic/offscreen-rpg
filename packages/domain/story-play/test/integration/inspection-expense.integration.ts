@@ -4,28 +4,27 @@
 // Flat file name on purpose: `test:integration` does not look into subfolders.
 // Scope: foreign/undesignated/revoked refusal, no attempt, null operation, two physical tries
 // of one operation, a real retry attempt with its own operation, exact sub-micro booked text,
-// the admitted allowance staying historical, one read as the real game_runtime role,
+// the allowance reported as not recorded, one read as the real game_runtime role,
 // mismatched association, an operation of another actor, audit refusal.
 // Not here: 50+ row paging (the harness route admits at most 4 dispatches per operation, so
 // native paging past one page is not exercised; Usage's expense-read integration owns it), a
 // Story Play step without a Usage row (no such row is read).
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { REPO_ROOT } from '../fixtures/starter.js';
 import { after, before, test } from 'node:test';
 import {
-  bindRun,
-  consumePermit,
+  bindExecution,
   financeTransaction,
-  type RunRef,
 } from '@offscreen/usage/composition';
+import { executorRefOf, type RunRef } from '../../src/writing/attempts/bind.js';
 import { AuditUnavailable } from '../../src/inspection/audit.js';
 import { readAttemptExpense } from '../../src/inspection/attempt-expense.js';
 import { inspectionConfigSchema } from '../../src/inspection/config.js';
 import { inspectionLaunchDeps } from '../../src/inspection/launch.js';
-import { authorizeStep } from '../../src/writing/steps/authorize.js';
+import {
+  authorizeStep,
+  consumePermit,
+} from '../../src/writing/steps/authorize.js';
 import { captureBodies } from '../../src/writing/steps/capture.js';
 import { releaseUnsentStep } from '../../src/writing/steps/release.js';
 import {
@@ -118,10 +117,15 @@ async function bound(
     workflowId: `wf-${attemptId}`,
     runId: randomUUID(),
   };
-  await financeTransaction(h.db, (tx, fin) =>
-    bindRun(tx, fin, operationId, run),
+  // Story Play and Usage hold the same executor (`bindAttempt` binds both).
+  const executorRef = executorRefOf(run);
+  const bound = await financeTransaction(h.db, (tx, fin) =>
+    bindExecution(tx, fin, { operationId, execution: executorRef }),
   );
-  const executorRef = `exec-${randomUUID()}`;
+  assert.ok(
+    bound.status === 'committed' && bound.value.status === 'bound',
+    JSON.stringify(bound),
+  );
   await recordExecutor(h.fx, attemptId, executorRef);
   const [captured] = await captureBodies(
     h.db,
@@ -167,7 +171,7 @@ async function settle(r: Ready, tryNumber: number, amount = '0.000001') {
   const reserved = await reserve(r, tryNumber);
   const authorized = await authorizeStep(
     h.db,
-    scriptedWriterAuthority(h.deps()),
+    {},
     {
       ...r.input,
       try: tryNumber,
@@ -181,7 +185,6 @@ async function settle(r: Ready, tryNumber: number, amount = '0.000001') {
   );
   const consumed = consumePermit(
     authorized.permit,
-    reserved.binding,
     new AbortController().signal,
     Buffer.from(`wire ${r.attemptId}`.padEnd(10_000, '.')),
   );
@@ -229,13 +232,12 @@ const read = (
   );
 
 test('a settled step reads back the ledger amount, its step and an audit row', async () => {
-  const player = await h.player('1000000');
-  const r = await ready(player);
+  const r = await ready();
   await settle(r, 1);
   const result = await read(r);
   assert.ok(result.kind === 'ok' && result.page.state === 'available');
   const [truth] = await h.rows<{ actual: string; n: number }>(
-    `select sum(actual_usd)::text as actual, count(*)::int as n
+    `select sum(cost_usd)::text as actual, count(*)::int as n
        from usage_attempt where operation_id = $1`,
     [r.operationId],
   );
@@ -245,36 +247,9 @@ test('a settled step reads back the ledger amount, its step and an audit row', a
   assert.equal(result.page.rows[0]?.final?.inputTokens, 100);
   assert.equal(result.page.nextCursor, null);
   assert.doesNotMatch(JSON.stringify(result.page), new RegExp(r.operationId));
-  // The limit is the policy revision pinned at admission, not the allowance published later.
-  const [pinned] = await h.rows<{ rules: { limitMicrousd: string }[] }>(
-    `select rules from usage_policy_revision
-      where scope_kind = 'account' and scope_key = $1 and revision = 1`,
-    [player.accountId],
-  );
-  assert.deepEqual(result.page.allowance, {
-    status: 'limit',
-    limitMicrousd: pinned!.rules[0]!.limitMicrousd,
-  });
-  assert.equal(pinned!.rules[0]!.limitMicrousd, '1000000');
-  await h.allowance(player, '2000000');
-  const later = await read(r);
-  assert.ok(later.kind === 'ok' && later.page.state === 'available');
-  assert.deepEqual(later.page.allowance, {
-    status: 'limit',
-    limitMicrousd: '1000000',
-  });
-  // One read as the real game_runtime role, with the development-local Usage grants that
-  // `dev-actions.sh setup-play` applies (the shipped role contract does not grant them).
-  const admin = await h.superuser();
-  try {
-    const grants = readFileSync(
-      join(REPO_ROOT, 'infra/development/usage-custody-grants.sql'),
-      'utf8',
-    ).replaceAll('__ROLE__', 'game_runtime');
-    await admin.query(grants);
-  } finally {
-    await admin.end();
-  }
+  // Usage records no allowance per operation; the page says so instead of guessing.
+  assert.deepEqual(result.page.allowance, { status: 'not-recorded' });
+  // One read as the real game_runtime role, which holds Usage's runtime grants.
   const asRuntime = await read(r, { db: h.fx.runtime });
   assert.ok(asRuntime.kind === 'ok' && asRuntime.page.state === 'available');
   assert.equal(asRuntime.page.bookedUsd, truth!.actual);
@@ -297,7 +272,7 @@ test('a sub-micro settlement books ceiling micro 1 and the exact decimal text', 
   assert.ok(result.kind === 'ok' && result.page.state === 'available');
   assert.equal(result.page.settledMicrousd, '1');
   const [truth] = await h.rows<{ actual: string }>(
-    'select sum(actual_usd)::text as actual from usage_attempt where operation_id = $1',
+    'select sum(cost_usd)::text as actual from usage_attempt where operation_id = $1',
     [r.operationId],
   );
   assert.equal(result.page.bookedUsd, truth!.actual);

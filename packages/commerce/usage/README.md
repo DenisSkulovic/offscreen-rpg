@@ -1,61 +1,50 @@
 # @offscreen/usage
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes, inspected at `19de59dea`.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (USG-1..USG-50). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes.
 
-Provider-expense custody: whole-task envelopes, reservations, one-use dispatch permits, exact settlement, holds and protected operator recovery, on native PostgreSQL/Drizzle with one finance advisory lock. Private workspace (`private: true`). Funded production activation is not provided.
+The provider-expense ledger: paying accounts, limits per mode, scope and window, operations that hold a task's cap, attempts reserved, authorized once and settled at exact cost, flags, and the reads over them. Source-agnostic: a call is described by its source, provider and item. Native PostgreSQL/Drizzle under one advisory lock. Private workspace (`private: true`).
 
 ## Exports and consumers
 
 | Subpath | Content | Consumers |
 | --- | --- | --- |
-| `@offscreen/usage` | `inspectOperation` (read-only) and the types `DenyReason`, `OperationLocator`, `ReadScope`, `OperationInspection`, `FinancialDisposition` | Story Play (`commands/retry.ts`, `writing/attempts/close.ts`, refusal-code types) |
-| `@offscreen/usage/composition` | `financeTransaction` and the transaction-scoped forms: open, reserve, authorize, claim and consume permit, observe, release, close, inspect, `bindRun`, `lockActorAndPayer`, `discoverMonetaryPolicy`, `checkSponsoredAllowance`, `checkCombinedAffordability`, `publicationClearance`, `readOperationExpense`; the plain reads `findUsageLane` (lane discovery, not eligibility) and `readOperationIdentity` (immutable operation metadata on the caller's executor, not clearance, authorization or permission to dispatch) | Story Play only; ESLint (`eslint.config.mjs`) and dependency-cruiser (`usage-composition-importers`) restrict importers |
-| `@offscreen/usage/administration` | Server only: `createAccountAdministration(db, { environment, grants })` with `readAccountUsage` and `setAccountAllowance` | `@offscreen/admin`, composed by the API's local Offscreen Control (`apps/api/src/bootstrap/local-admin.ts`) |
-| `@offscreen/usage/reconcile-held-generation` | Prepare and run the protected `reconcile_attempt` for a held live attempt from qualified supplier metadata | `infra/development/reconcile-held-openrouter-generation.mjs` (loads the built file); Story Play live-finality tests |
-| `@offscreen/usage/db` | The seven Drizzle tables | `tools/db-migrations` schema registry and its identity test. No production consumer queries Usage tables |
+| `@offscreen/usage` | `clearance`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
+| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `readOperation` | Story Play only; ESLint (`eslint.config.mjs`) and dependency-cruiser (`usage-composition-importers`) restrict importers |
+| `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setAccountEnabled`, `setLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readOperation` | `@offscreen/admin` (account reads and lifetime limits); the local scripts in `infra/development/` load the built file |
+| `@offscreen/usage/db` | The eight Drizzle tables | `tools/db-migrations` schema registry and its identity test |
 
-Operator commands (`executeAdminCommand`: create and configure lanes, create and control accounts, publish policy, reconcile, acknowledge, resume) are package-private, reached only through the subpaths above and the local scripts below. There is no public permit or command API.
+Other consumers:
 
-Other consumers of the tables and commands:
-
-- **Migrations** in `packages/foundation/db/migrations/`: `0001_provider_expense_custody` creates the tables and revokes PUBLIC and `game_runtime`; `0014` adds lane transport and mode; `0015_live_permission_association`; `0017`; `0018_usage_policy_lane` fills `lane_id` from each revision's unique publish receipt and refuses a missing or ambiguous one.
-- **Grants, local development only:** [usage-custody-grants.sql](../../../infra/development/usage-custody-grants.sql) for the composed story runtime, [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql) for the `game_admin_allowance` login. `@offscreen/admin` checks both logins at startup (`src/db/permissions.ts`).
-- **Local provisioning:** `infra/development/synthetic-funding.mjs` (scripted lane and sponsored accounts); `live-funding.mjs`, `provision-live.mjs`, `activate-live-lane.mjs`, `live-operator.mjs` (live lane, payer with zero allowance, resume).
-- **Story Play erasure** locks funded attempts by `usage_operation_id` and never deletes Usage rows.
-
-Adjacent owners: [Entitlements](../entitlements/CONTRACT.md) (capability permission), [Models](../../ai/models/CONTRACT.md) (wire, transport, metering), Story Play (composition, durable execution, publication), [Billing](../billing/README.md) and [Pricing](../pricing/README.md) (customer money; candidates).
+- **Migrations** in `packages/foundation/db/migrations/`: `0019_usage_ledger` moves every earlier Usage table whole into the `usage_archive` schema, creates the ledger, carries accounts, limits and money forward, and revokes from `game_runtime` delete and truncate everywhere, update of change and settlement records, and insert and update of limits.
+- **Grants, local development only:** [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql) for the `game_admin_allowance` login, checked by `@offscreen/admin` at startup (`src/db/permissions.ts`).
+- **Local provisioning and recovery:** the `pnpm dev:play` commands in `infra/development/` set accounts and limits and settle held attempts with the migrator login.
+- **Story Play erasure** never deletes Usage rows.
 
 ## Source map
 
 | File | Responsibility |
 | --- | --- |
-| `src/composition/finance.ts` | The one transaction runner: opens the transaction, takes the finance lock, classifies refusal, conflict and commit-unknown |
-| `src/operations.ts` | Open (T0), reserve (T1), close, release, inspect; the one stored-admission reconstruction and authority check (also used by authorize), lane, rule and snapshot checks |
-| `src/dispatch.ts` | Authorize (T2), permit claim and synchronous consume |
-| `src/settlement.ts` | Observations, the one reserved-attempt release write (`recordRelease`), final charge, hold reasons and incidents |
-| `src/admin.ts` | Protected operator commands and policy publication |
-| `src/account-administration.ts` | Local allowance read and lane-bound write; replays `local-account-allowance-v1` receipts and writes `-v2` |
-| `src/db/queries.ts` | Finance lock, the shared A/P/U/H expressions for totals and rule sums, windows, the trusted latest-policy read, lane eligibility, the exact unresolved-incident predicate, and the operation identity read for the composer |
-| `src/budgets.ts` | Pure rule, snapshot and continuity logic, and the `sponsored-lifetime` key and plain-lifetime predicate shared by admission, administration and expense reads; `deriveTotals` is a test-only specification of the SQL totals |
+| `src/transaction.ts` | `financeTransaction`: the lock, `busy`, `transaction_failed` and `commitUnknown`; the closed `DenyReason` list |
+| `src/inputs.ts` | Every input's bounds (USG-46, USG-47) |
+| `src/accounts.ts` | Accounts and `lockPayer` |
+| `src/totals.ts` | Running totals, what each limit counts, and the headroom check |
+| `src/limits.ts` | `setLimit`: versioned, recorded limit changes |
+| `src/operations.ts` | Open, bind, close and clearance; the live restriction (USG-50) |
+| `src/attempts.ts` | Reserve, authorize and release |
+| `src/settlement.ts` | Settle, operator resolution, flags and their acknowledgement |
+| `src/reads.ts` | `readOperation` and `readAccountUsage` |
 | `src/money.ts` | Exact decimal and micro-USD arithmetic |
-| `src/composition/*` | Admission helpers including lane lookup, clearance, durable run binding, expense read |
-| `src/db/tables.ts` | Schema; CHECKs constrain shape only, transitions are owned by the code above |
+| `src/db/tables.ts` | Schema |
 
-Starting symbols: `financeTransaction`, `openIn`, `authorizeDispatch`, `observeAttempt`, `executeAdminCommand`.
+Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `settleAttempt`.
 
 ## Known gaps
 
-- **Concurrency and failure isolation not built.** One possibly sent attempt per lane, and one open operation per live lane, so one unresolved attempt stops every payer on the lane. These restrictions stay binding until a successor meets the [concurrent funded execution](REQUIREMENTS.md#required-behavior) requirement and [qualification envelope](REQUIREMENTS.md#bounds). An attempt with no provider effect ID and no affirmative non-execution evidence holds it indefinitely; no operator runbook exists for that case.
-- **One global finance lock.** All finance work across lanes and payers serializes on advisory lock `714092631`.
-- **History scans.** Admission and the administration read sum all platform history under the lock. On synthetic history the administration read reaches its 5 s `unavailable` limit at about 500,000 operations; request duration and connection use under sustained load are not measured. Story admission takes about 1.0–1.2 s at 100,000 operations, against the p95 ≤ 100 ms objective at 1,000,000. No successor design is selected.
-- **Recovery gaps.** `ackRefusal` (`src/admin.ts`) always refuses `amount_conflict` (`invoice_correction_unresolved`), refuses `effect_conflict`, `route_anomaly` and `reported_conflict` whenever custody is incompatible or the attempt is unsettled, and refuses `state_mismatch` whenever custody is incompatible or the attempt is neither settled nor released without effect. Those cases have no recovery through the current commands, so their lane cannot be resumed. `reported_conflict` itself is acknowledgeable once settled with compatible custody.
-- **Required behavior not built** ([requirements](REQUIREMENTS.md#required-behavior)): operation-local incident isolation without unknown thresholds; maintenance suspension of fresh funded work with exact activation; the 100,000-operation account qualification row; and the first allowance for an account with history, which today publishes immediately instead of refusing with `allowance_preparation_required`.
-- **Caller-trusted inputs.** `reserveAttempt` trusts the composer's bound (Models must derive it as price × native maxima, rounded up); `observedAt` is caller time (not used in predicates); the account owner check depends on the composer's authority callback.
-- **Paths kept for stored records.** Live-permission mission spending (`live_permission_*` columns, migration 0015) and story-scope policy are refused for new work and kept only while stored operations depend on them; both may be removed under [scope and separation](REQUIREMENTS.md#invariants).
-- **Attempt listing bound.** `listAttempts` (`src/db/queries.ts`) reads at most 1,000 attempts, relying on `max_physical_dispatches`; an inconsistent stored inventory beyond that would be read short. A lead for corruption hardening.
-- **Expense read.** The only caller is Story Play's local `development-poc` inspection, under the `play prepare` grant profile; the shipped `game_runtime` role is not qualified for it.
-- **Administration.** The allowance login cannot insert `usage_admin_action.attempt_id` or `incident_id`, so it cannot acknowledge or reconcile. With no free Admin connection for 2 s a write is reported unconfirmed although nothing was sent; resending is safe. Holding the allowance login's password still allows inserting any policy row, so it is for a trusted local host only.
-- **Tests.** `test/fixtures/authority.ts` orders policy revisions as text and breaks from revision 10. A finance-lock expiry test depends on a 600 ms sleep and can flake on WSL2. Story Play unit fakes answer Usage's private SQL by its text, so they must follow any change to it.
+- **Live serialization.** USG-50 is binding: one open live operation and one authorized, unsettled live attempt for all accounts, so one unknown live outcome stops all live spending until it is settled or resolved.
+- **Unknown outcome without an effect identity.** An attempt reported `unknown` with no provider effect identity cannot be looked up; an operator resolves it with evidence gathered by hand through `resolveAttempt`.
+- **One global lock.** All of Usage's changes serialize on advisory lock `714092631`.
+- **Objective not measured.** USG-49 (p95 ≤ 100 ms at 1,000,000 past operations) is designed for (keyed rows and running totals) but not measured. `readAccountUsage`'s cost by source sums the account's own attempts, so it grows with that account's history.
+- **Production roles.** Database roles and grants for production are not selected; the runtime login's limits revoke is the only Usage-specific grant in the shipped migrations.
 
 ## Scripts
 
@@ -63,15 +52,12 @@ Starting symbols: `financeTransaction`, `openIn`, `authorizeDispatch`, `observeA
 | --- | --- |
 | `build` / `typecheck` | `tsc` / `tsc --noEmit` |
 | `test` | Offline unit tests in `build/test/unit`; never needs a database |
-| `test:integration` | Native integration suite in `build/test/integration`, one file at a time |
+| `test:integration` | The specification tests in `build/test/integration`, one file at a time |
 
-## Native integration tests
+## Specification tests
 
 ```text
-USAGE_TEST_DISPOSABLE=1 USAGE_TEST_PG_MAJOR=<17|18> USAGE_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres \
-  pnpm --filter @offscreen/usage test:integration
+USAGE_TEST_ADMIN_URL=postgres://postgres:<pw>@127.0.0.1:<port>/postgres pnpm --filter @offscreen/usage test:integration
 ```
 
-It needs a separately authorized, owned, fresh loopback PostgreSQL (18 for development, 17 for compatibility) on its own port, plus `psql` and `bash`. The fixture refuses an ambient `DATABASE_URL`, URL options, role or database overrides, a non-`postgres` admin and any preexisting application or fixture role, and creates and removes only its own databases and roles. `USAGE_TEST_DISPOSABLE=1` is an operator assertion, not proof of ownership.
-
-The suite never makes a supplier charge and does not establish privacy or funded activation.
+Needs one disposable PostgreSQL superuser URL. The fixture creates a fresh database with the real migration history (or one cut at a named migration), the `game_migrate` and `game_runtime` roles if absent, and removes what it created. Tests are named by the USG statement they prove. Limits are written through the migrator login, as the provisioning scripts do. No test makes a provider call.

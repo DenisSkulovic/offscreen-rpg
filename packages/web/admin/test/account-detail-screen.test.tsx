@@ -1,5 +1,5 @@
 import { OwnerScope } from '@offscreen/authn-web';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -10,48 +10,52 @@ const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const OTHER_ACCOUNT_ID = '00000000-0000-4000-8000-000000000002';
 const OBSERVED = '2026-01-02T00:00:00.000Z';
-const SCRIPTED_LANE = '00000000-0000-4000-8000-00000000000a';
-const LIVE_LANE = '00000000-0000-4000-8000-00000000000b';
 
-type Lane = { laneId: string; transport: 'scripted' | 'live' };
-const SCRIPTED: Lane = { laneId: SCRIPTED_LANE, transport: 'scripted' };
-const LIVE: Lane = { laneId: LIVE_LANE, transport: 'live' };
+type Mode = 'scripted' | 'live';
 
-const accountFacts = {
-  accountId: ACCOUNT_ID,
-  enabled: true,
-  accountRevision: '1',
-  observedAt: OBSERVED,
-};
-
-const withoutLane = (status: 'missing' | 'ambiguous') => ({
-  status: 'accountWithoutLane',
-  ...accountFacts,
-  administrativeContext: { status },
+const limit = (
+  scope: 'account' | 'platform',
+  window: 'lifetime' | 'day',
+  version: string,
+) => ({
+  scope,
+  window,
+  limitMicrousd: '10000000',
+  version,
+  countedMicrousd: '2500000',
+  settledMicrousd: '2000000',
+  heldMicrousd: '500000',
+  remainingMicrousd: '7500000',
 });
 
-const usage = (
-  revision = '3',
-  lane: Lane = SCRIPTED,
+/** One mode's figures; `accountVersion` null means the account lifetime limit is not set. */
+const modeUsage = (accountVersion: string | null) => ({
+  limits: [
+    ...(accountVersion === null
+      ? []
+      : [limit('account', 'lifetime', accountVersion)]),
+    limit('platform', 'lifetime', '1'),
+    limit('platform', 'day', '1'),
+  ],
+  settledBySource: { 'language-model': '2000000' } as Record<string, string>,
+});
+
+const usage = ({
+  scripted = '3' as string | null,
+  live = '7' as string | null,
   accountId = ACCOUNT_ID,
-) => ({
-  status: 'account',
-  ...accountFacts,
+  enabled = true,
+} = {}) => ({
+  status: 'account' as const,
   accountId,
-  ...lane,
-  accountPolicy: { status: 'effective', revision, rules: [] },
-  platformPolicy: { status: 'missing' },
-  allowance: { status: 'missing' },
-  lifetimeUsage: { settledMicrousd: '2000000', heldMicrousd: '500000' },
-  administrativeContext: {
-    status: 'present',
-    mode: 'synthetic_only',
-    revision: '1',
-    unresolvedEffect: false,
-    unacknowledgedHold: false,
-    resumeRequired: false,
-  },
-  funding: 'unknown',
+  enabled,
+  observedAt: OBSERVED,
+  modes: { scripted: modeUsage(scripted), live: modeUsage(live) },
+});
+
+const missingAccount = () => ({
+  status: 'missingAccount' as const,
+  observedAt: OBSERVED,
 });
 
 const problem = (status: number, code: string) =>
@@ -64,16 +68,13 @@ type Write = { commandId: string; body: unknown };
 
 let usageReads: number;
 let writes: Write[];
-/** What each usage read answers; the default is the scripted lane. */
-let nextUsage: () =>
-  | ReturnType<typeof usage>
-  | ReturnType<typeof withoutLane>
-  | { status: 'missingAccount' | 'ambiguousAccount'; observedAt: string };
+/** What each usage read answers; by default the scripted account limit's version grows with each read. */
+let nextUsage: () => unknown;
 
 beforeEach(() => {
   usageReads = 0;
   writes = [];
-  nextUsage = () => usage(String(2 + usageReads));
+  nextUsage = () => usage({ scripted: String(2 + usageReads) });
   server.use(
     http.get('*/api/admin/accounts/:userId', () =>
       HttpResponse.json({
@@ -85,7 +86,7 @@ beforeEach(() => {
     ),
     http.get('*/api/admin/accounts/:userId/usage', () => {
       usageReads += 1;
-      return HttpResponse.json(nextUsage());
+      return HttpResponse.json(nextUsage() as object);
     }),
   );
 });
@@ -107,12 +108,7 @@ function onWrite(...answers: (() => Response)[]) {
   );
 }
 
-const saved = () =>
-  HttpResponse.json({
-    status: 'applied',
-    actionId: ACCOUNT_ID,
-    resultRevision: '9',
-  });
+const saved = () => HttpResponse.json({ status: 'applied', version: '9' });
 
 function show(canSetAllowance = true) {
   render(
@@ -126,63 +122,129 @@ function show(canSetAllowance = true) {
   );
 }
 
-async function submit(amount: string) {
-  const field = await screen.findByLabelText('New total allowance (USD)');
-  await userEvent.clear(field);
-  await userEvent.type(field, amount);
-  await userEvent.click(screen.getByRole('button', { name: 'Set allowance' }));
+const amountField = () => screen.findByLabelText('New lifetime limit (USD)');
+
+async function chooseMode(mode: Mode) {
+  await userEvent.click(
+    await screen.findByRole('radio', {
+      name: mode === 'scripted' ? 'Scripted' : 'Live',
+    }),
+  );
 }
 
+async function submit(amount: string) {
+  const field = await amountField();
+  await userEvent.clear(field);
+  await userEvent.type(field, amount);
+  await userEvent.click(screen.getByRole('button', { name: 'Set limit' }));
+}
+
+const refresh = () =>
+  userEvent.click(screen.getByRole('button', { name: 'Refresh figures' }));
+
+const modeSection = (mode: Mode) =>
+  screen.findByRole('region', {
+    name:
+      mode === 'scripted'
+        ? 'Scripted mode (simulated amounts, not real money)'
+        : 'Live mode (real provider expense)',
+  });
+
 describe('reading an account', () => {
-  it('shows recorded figures without claiming an invoice or readiness', async () => {
+  it('shows each mode separately with its limits and settled cost, without claiming an invoice or readiness', async () => {
+    show();
+    const scripted = await modeSection('scripted');
+    const live = await modeSection('live');
+
+    const accountRow = within(live).getByRole('row', {
+      name: /^Account lifetime/,
+    });
+    for (const cell of [
+      'Account lifetime',
+      'version 7',
+      '$10.00',
+      '$2.50',
+      '$2.00',
+      '$0.50',
+      '$7.50',
+    ]) {
+      expect(within(accountRow).getByText(cell)).toBeInTheDocument();
+    }
+    expect(
+      within(scripted).getByRole('row', { name: /^Account lifetime/ }),
+    ).toHaveTextContent('version 3');
+    expect(
+      within(scripted).getByRole('row', { name: /^Platform day/ }),
+    ).toBeInTheDocument();
+    expect(within(live).getByText('language-model: $2.00')).toBeInTheDocument();
+    expect(
+      within(scripted).getByText(/Not a supplier invoice/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The account is enabled. This does not mean spending can start.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps negative headroom negative', async () => {
+    nextUsage = () => {
+      const read = usage();
+      read.modes.live.limits[0]!.remainingMicrousd = '-1500000';
+      return read;
+    };
+    show();
+    const live = await modeSection('live');
+    expect(
+      within(live).getByRole('row', { name: /^Account lifetime/ }),
+    ).toHaveTextContent('-$1.50');
+  });
+
+  it('shows an account lifetime limit that is not set as not set, never as zero', async () => {
+    nextUsage = () => usage({ live: null });
+    show();
+    const live = await modeSection('live');
+    const row = within(live).getByRole('row', { name: /^Account lifetime/ });
+    expect(row).toHaveTextContent('Not set');
+    expect(row).not.toHaveTextContent('$');
+  });
+
+  it('shows a mode without limits as such', async () => {
+    nextUsage = () => {
+      const read = usage();
+      read.modes.live = { limits: [], settledBySource: {} };
+      return read;
+    };
+    show();
+    const live = await modeSection('live');
+    expect(
+      within(live).getByText('No limits are set in this mode.'),
+    ).toBeInTheDocument();
+    expect(within(live).queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      within(live).getByText('No settled cost is recorded.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a disabled account as disabled', async () => {
+    nextUsage = () => usage({ enabled: false });
     show();
     expect(
       await screen.findByText(
-        'Administered: scripted lane (simulated amounts, not real provider expense).',
+        'The account is disabled. Setting a limit does not enable it.',
       ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Recorded Usage expenditure in this lane'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Settled: $2.00')).toBeInTheDocument();
-    expect(
-      screen.getByText('No sponsored lifetime allowance is set.'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Platform rules: no policy exists.')).toBeVisible();
-    expect(
-      screen.getByText(/does not mean spending can start/),
     ).toBeInTheDocument();
   });
 
-  it.each([
-    ['missingAccount', 'This user has no Usage account.'],
-    ['ambiguousAccount', /more than one Usage account/],
-  ])('shows %s without a form', async (status, text) => {
-    server.use(
-      http.get('*/api/admin/accounts/:userId/usage', () =>
-        HttpResponse.json({ status, observedAt: OBSERVED }),
-      ),
-    );
+  it('shows a missing account with no figure and no form', async () => {
+    nextUsage = missingAccount;
     show();
-    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(
+      await screen.findByText('This user has no Usage account.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
-
-  it.each([
-    ['missing', /no supplier lane to administer/],
-    ['ambiguous', /More than one supplier lane/],
-  ] as const)(
-    'with a %s lane shows the account but no money and no editor',
-    async (status, text) => {
-      nextUsage = () => withoutLane(status);
-      show();
-      expect(await screen.findByText(text)).toBeInTheDocument();
-      expect(screen.getByText(/Usage account/)).toBeInTheDocument();
-      expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
-      expect(screen.queryByText(/no policy exists/)).not.toBeInTheDocument();
-      expect(screen.queryByRole('form')).not.toBeInTheDocument();
-    },
-  );
 
   it('keeps "not available" and "unavailable" apart, and offers no form for either', async () => {
     server.use(
@@ -201,9 +263,7 @@ describe('reading an account', () => {
         problem(503, 'unavailable'),
       ),
     );
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Refresh figures' }),
-    );
+    await refresh();
     expect(
       await screen.findByText('Usage could not be read right now.'),
     ).toBeInTheDocument();
@@ -212,7 +272,7 @@ describe('reading an account', () => {
 
   it('offers no form without an allowance grant and reads once', async () => {
     show(false);
-    await screen.findByText('The account is enabled.');
+    await screen.findByText(/The account is enabled/);
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
     window.dispatchEvent(new Event('focus'));
     window.dispatchEvent(new Event('online'));
@@ -220,31 +280,217 @@ describe('reading an account', () => {
   });
 });
 
-describe('setting the allowance', () => {
+describe('setting a lifetime limit', () => {
   const failNextReads = () =>
     server.use(
       http.get('*/api/admin/accounts/:userId/usage', () =>
         problem(503, 'unavailable'),
       ),
     );
-  const refresh = () =>
-    userEvent.click(screen.getByRole('button', { name: 'Refresh figures' }));
 
   it('marks old figures and starts no change after a failed refresh', async () => {
     onWrite(saved);
     show();
-    await userEvent.type(
-      await screen.findByLabelText('New total allowance (USD)'),
-      '12',
-    );
+    await userEvent.type(await amountField(), '12');
     failNextReads();
     await refresh();
 
     expect(await screen.findByText(/may be out of date/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Set allowance' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Set limit' })).toBeDisabled();
     expect(writes).toHaveLength(0);
+  });
+
+  it('sends the mode, account, version just read, exact amount and reason, then reads again', async () => {
+    onWrite(saved);
+    show();
+    expect(
+      await screen.findByText(
+        "Sets the scripted mode's account lifetime limit (simulated amounts, not real money).",
+      ),
+    ).toBeInTheDocument();
+    await submit('12.000001');
+    expect(
+      await screen.findByText('Saved to the scripted mode as version 9.'),
+    ).toBeInTheDocument();
+    expect(writes[0]!.body).toEqual({
+      mode: 'scripted',
+      accountId: ACCOUNT_ID,
+      expectedVersion: '3',
+      limitMicrousd: '12000001',
+      reason: 'Local development limit change',
+    });
+    expect(usageReads).toBe(2);
+  });
+
+  it('changes the chosen mode only, sending no version when its account limit is not set', async () => {
+    onWrite(saved);
+    nextUsage = () => usage({ live: null });
+    show();
+    await chooseMode('live');
+    expect(
+      screen.getByText(
+        "Sets the live mode's account lifetime limit (real provider expense).",
+      ),
+    ).toBeInTheDocument();
+    await submit('5');
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.body).toMatchObject({
+      mode: 'live',
+      expectedVersion: null,
+      limitMicrousd: '5000000',
+    });
+    expect(
+      await screen.findByText('Saved to the live mode as version 9.'),
+    ).toBeInTheDocument();
+  });
+
+  it('gives every new change a new ID and the version just read', async () => {
+    onWrite(saved);
+    show();
+    await submit('10');
+    await screen.findByText(/Saved to the scripted mode/);
+    await waitFor(() => expect(usageReads).toBe(2));
+    await submit('11');
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]!.commandId).not.toBe(writes[0]!.commandId);
+    expect(writes[1]!.body).toMatchObject({ expectedVersion: '4' });
+  });
+
+  it('asks for confirmation below what the limit already counts', async () => {
+    onWrite(saved);
+    show();
+    await submit('1');
+    expect(writes).toHaveLength(0);
+    expect(screen.getByText(/-\$1\.50/)).toHaveTextContent('not a reservation');
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(screen.getByRole('button', { name: 'Set limit' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+  });
+
+  it.each([
+    ['a lost response', () => HttpResponse.error()],
+    ['an unknown outcome', () => problem(503, 'outcome_unknown')],
+    ['an unavailable server', () => problem(503, 'unavailable')],
+    ['refused access', () => problem(404, 'not_available')],
+    ['an unreadable success', () => HttpResponse.json({ status: 'applied' })],
+  ])(
+    'after %s retries only on request, with the identical frozen command',
+    async (_name, failure) => {
+      onWrite(failure, saved);
+      show();
+      await submit('10');
+      expect(
+        await screen.findByText(
+          'Not confirmed: the change to the scripted mode may or may not have been saved.',
+        ),
+      ).toBeInTheDocument();
+      const retry = screen.getByRole('button', {
+        name: 'Retry the same change',
+      });
+      expect(await amountField()).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Set limit' })).toBeDisabled();
+      expect(writes).toHaveLength(1);
+
+      await userEvent.click(retry);
+      await screen.findByText('Saved to the scripted mode as version 9.');
+      expect(writes).toHaveLength(2);
+      expect(writes[1]).toEqual(writes[0]);
+    },
+  );
+
+  it('warns before leaving while an unconfirmed change waits for its retry', async () => {
+    onWrite(() => problem(503, 'outcome_unknown'));
+    show();
+    await submit('10');
+    await screen.findByText(/may or may not have been saved/);
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    [400, 'invalid_request', /the server rejected the request as invalid/],
+    [409, 'allowance_revision_mismatch', /limit changed after you read it/],
+    [
+      409,
+      'allowance_command_conflict',
+      /already belongs to a different change/,
+    ],
+    [409, 'allowance_unavailable', /cannot be changed as submitted/],
+  ])(
+    '%s %s is "not saved" for the mode it was sent to, followed by a fresh read',
+    async (status, code, text) => {
+      onWrite(() => problem(status, code));
+      show();
+      await chooseMode('live');
+      await submit('10');
+      const refusal = await screen.findByText(text);
+      expect(refusal).toHaveTextContent(/^Not saved to the live mode: /);
+      await waitFor(() => expect(usageReads).toBe(2));
+      expect(
+        screen.queryByRole('button', { name: 'Retry the same change' }),
+      ).not.toBeInTheDocument();
+      expect(writes).toHaveLength(1);
+    },
+  );
+
+  it('after a stale version refreshes and waits for a new submit with a new ID and the new version', async () => {
+    onWrite(() => problem(409, 'allowance_revision_mismatch'), saved);
+    show();
+    await submit('10');
+    await screen.findByText(/limit changed after you read it/);
+    await waitFor(() => expect(usageReads).toBe(2));
+    expect(writes).toHaveLength(1);
+
+    await submit('10');
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]!.commandId).not.toBe(writes[0]!.commandId);
+    expect(writes[1]!.body).toMatchObject({ expectedVersion: '4' });
+  });
+
+  it("a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation", async () => {
+    show();
+    await userEvent.type(await amountField(), '1');
+    await userEvent.click(screen.getByRole('checkbox'));
+    await refresh();
+    await waitFor(() => expect(usageReads).toBe(2));
+    await waitFor(async () => expect(await amountField()).toHaveValue(''));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it("a refresh that changes only the other mode's limit keeps the draft", async () => {
+    nextUsage = () => usage({ live: String(7 + usageReads) });
+    show();
+    await userEvent.type(await amountField(), '12');
+    await refresh();
+    await waitFor(() => expect(usageReads).toBe(2));
+    expect(await amountField()).toHaveValue('12');
+  });
+
+  it('an unconfirmed change survives a refresh with a new version and retries its own mode', async () => {
+    onWrite(() => problem(503, 'outcome_unknown'), saved);
+    show();
+    await chooseMode('live');
+    await submit('12');
+    await screen.findByText(
+      /change to the live mode may or may not have been saved/,
+    );
+    nextUsage = () => usage({ live: '8' });
+    await refresh();
+    await waitFor(() => expect(usageReads).toBe(2));
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry the same change' }),
+    );
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toEqual(writes[0]);
+    expect(writes[1]!.body).toMatchObject({
+      mode: 'live',
+      expectedVersion: '7',
+    });
+    expect(
+      await screen.findByText('Saved to the live mode as version 9.'),
+    ).toBeInTheDocument();
   });
 
   it('keeps the unconfirmed change retryable when the figures cannot be read', async () => {
@@ -262,163 +508,23 @@ describe('setting the allowance', () => {
     expect(writes[1]).toEqual(writes[0]);
   });
 
-  it('sends the exact lane, amount and revision, then reads the figures again', async () => {
+  it('a refresh that shows another account starts an empty draft and writes nothing', async () => {
     onWrite(saved);
     show();
-    await submit('12.000001');
-    expect(
-      await screen.findByText(
-        'Saved to the scripted lane as policy revision 9.',
-      ),
-    ).toBeInTheDocument();
-    expect(writes[0]!.body).toEqual({
-      laneId: SCRIPTED_LANE,
-      accountId: ACCOUNT_ID,
-      expectedRevision: '3',
-      limitMicrousd: '12000001',
-      reason: 'Local development allowance change',
-    });
-    expect(usageReads).toBe(2);
-  });
-
-  it('asks for confirmation below settled and held amounts', async () => {
-    onWrite(saved);
-    show();
-    await submit('1');
-    expect(writes).toHaveLength(0);
-    expect(screen.getByText(/-\$1\.50/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox'));
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Set allowance' }),
-    );
-    await waitFor(() => expect(writes).toHaveLength(1));
-  });
-
-  it.each([
-    ['a lost response', () => HttpResponse.error()],
-    ['an unknown outcome', () => problem(503, 'outcome_unknown')],
-    ['refused access', () => problem(404, 'not_available')],
-    ['an unreadable success', () => HttpResponse.json({ status: 'applied' })],
-  ])(
-    'after %s retries only on request, with the same command',
-    async (_name, failure) => {
-      onWrite(failure, saved);
-      show();
-      await submit('10');
-      const retry = await screen.findByRole('button', {
-        name: 'Retry the same change',
-      });
-      expect(screen.getByLabelText('New total allowance (USD)')).toBeDisabled();
-      expect(
-        screen.getByRole('button', { name: 'Set allowance' }),
-      ).toBeDisabled();
-      expect(writes).toHaveLength(1);
-
-      await userEvent.click(retry);
-      await screen.findByText(
-        'Saved to the scripted lane as policy revision 9.',
-      );
-      expect(writes).toHaveLength(2);
-      expect(writes[1]).toEqual(writes[0]);
-    },
-  );
-
-  it('after a stale revision refreshes and waits for a new submit with a new ID', async () => {
-    onWrite(() => problem(409, 'allowance_revision_mismatch'), saved);
-    show();
-    await submit('10');
-    expect(
-      await screen.findByText(/policy changed after you read it/),
-    ).toBeInTheDocument();
-    await waitFor(() => expect(usageReads).toBe(2));
-    expect(writes).toHaveLength(1);
-
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Set allowance' }),
-    );
-    await waitFor(() => expect(writes).toHaveLength(2));
-    expect(writes[1]!.commandId).not.toBe(writes[0]!.commandId);
-    expect(writes[1]!.body).toMatchObject({ expectedRevision: '4' });
-  });
-
-  it('a refresh that shows another lane empties the draft; the next change names that lane', async () => {
-    onWrite(saved);
-    show();
-    const field = await screen.findByLabelText('New total allowance (USD)');
-    await userEvent.type(field, '12');
-    nextUsage = () => usage('1', LIVE);
-    await refresh();
-    await screen.findByText(/For the live lane/);
-    expect(screen.getByLabelText('New total allowance (USD)')).toHaveValue('');
-    expect(writes).toHaveLength(0);
-
-    await submit('5');
-    await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]!.body).toMatchObject({
-      laneId: LIVE_LANE,
-      expectedRevision: '1',
-    });
-    expect(
-      await screen.findByText('Saved to the live lane as policy revision 9.'),
-    ).toBeInTheDocument();
-  });
-
-  it.each([
-    ['another lane', () => usage('1', LIVE)],
-    ['no lane', () => withoutLane('ambiguous')],
-  ])(
-    'an unconfirmed change survives a refresh showing %s and retries its own lane',
-    async (_name, next) => {
-      onWrite(() => problem(503, 'outcome_unknown'), saved);
-      show();
-      await submit('12');
-      await screen.findByText(
-        /change to the scripted lane may or may not have been saved/,
-      );
-      nextUsage = next;
-      await refresh();
-      await waitFor(() => expect(usageReads).toBe(2));
-
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Retry the same change' }),
-      );
-      await waitFor(() => expect(writes).toHaveLength(2));
-      expect(writes[1]).toEqual(writes[0]);
-      expect(writes[1]!.body).toMatchObject({ laneId: SCRIPTED_LANE });
-      expect(
-        await screen.findByText(
-          'Saved to the scripted lane as policy revision 9.',
-        ),
-      ).toBeInTheDocument();
-    },
-  );
-
-  it('a refresh that shows another account on the same lane starts an empty draft and writes nothing', async () => {
-    onWrite(saved);
-    show();
-    await userEvent.type(
-      await screen.findByLabelText('New total allowance (USD)'),
-      '12',
-    );
-    nextUsage = () => usage('1', SCRIPTED, OTHER_ACCOUNT_ID);
+    await userEvent.type(await amountField(), '12');
+    nextUsage = () => usage({ scripted: '3', accountId: OTHER_ACCOUNT_ID });
     await refresh();
     await waitFor(() => expect(usageReads).toBe(2));
-    expect(
-      await screen.findByLabelText('New total allowance (USD)'),
-    ).toHaveValue('');
+    await waitFor(async () => expect(await amountField()).toHaveValue(''));
     expect(writes).toHaveLength(0);
   });
 
   it.each([
-    ['another account', () => usage('1', SCRIPTED, OTHER_ACCOUNT_ID)],
     [
-      'no single account',
-      () => ({ status: 'missingAccount' as const, observedAt: OBSERVED }),
+      'another account',
+      () => usage({ scripted: '3', accountId: OTHER_ACCOUNT_ID }),
     ],
-    [
-      'ambiguous accounts',
-      () => ({ status: 'ambiguousAccount' as const, observedAt: OBSERVED }),
-    ],
+    ['no account', missingAccount],
   ])(
     'an unconfirmed change and its retry disappear when a refresh shows %s',
     async (_name, next) => {
@@ -441,17 +547,6 @@ describe('setting the allowance', () => {
       expect(writes).toHaveLength(1);
     },
   );
-
-  it('names the lane a refused change was sent to', async () => {
-    onWrite(() => problem(409, 'allowance_unavailable'));
-    show();
-    await submit('10');
-    expect(
-      await screen.findByText(
-        /^Not saved to the scripted lane: the allowance cannot be changed/,
-      ),
-    ).toBeInTheDocument();
-  });
 
   it('removes the page, receipt and retry when the session changed', async () => {
     onWrite(() => problem(409, 'web_owner_changed'));

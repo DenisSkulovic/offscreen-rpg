@@ -11,7 +11,7 @@ import {
   AdmissionRefused,
   refused,
   storyCreationRefusalCode,
-  usageRefusalCode,
+  fundingRefusalCode,
   type Refused,
   type Unknown,
 } from './refusals.js';
@@ -71,7 +71,7 @@ export async function runFundedAdmission<T>(
     case 'commitUnknown':
       return { status: 'commitUnknown' };
     case 'denied':
-      return refused(usageRefusalCode(result.reason as DenyReason));
+      return refused(fundingRefusalCode(result.reason));
     case 'conflict':
       return refused('operation_conflict');
   }

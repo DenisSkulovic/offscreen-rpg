@@ -445,7 +445,6 @@ export function createActivities(
       return committed(
         await ops.releaseUnsentStep(db, {
           ...input,
-          run,
           executorRef: executorRefOf(run),
         }),
       );
