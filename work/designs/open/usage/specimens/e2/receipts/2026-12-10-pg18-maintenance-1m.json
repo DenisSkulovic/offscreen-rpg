@@ -1,0 +1,659 @@
+{
+ "question": "One owned, network-less, disposable PostgreSQL container. Synthetic facts in the\naccounting columns of the actual Usage relations plus the two proposed projection\nrelations. Not the Usage package, its migrations, roles or a qualification suite.",
+ "operations": 1000000,
+ "cases": [
+  {
+   "name": "platform initial mandatory publication",
+   "mode": "publish",
+   "scope": "platform",
+   "rules": 2,
+   "exit": 2,
+   "statement_ms_total": 3948.177,
+   "lock_held_ms": 3947.831,
+   "steps_ms": {
+    "begin": 0.346,
+    "lock": 0.328,
+    "identity": 4.718,
+    "reconstruct": 3942.578,
+    "oracle": 0.207
+   },
+   "client_wall_s": 5.154,
+   "stderr": "FATAL:  terminating connection due to transaction timeout\nserver closed the connection unexpectedly\n\tThis probably means the server terminated abnormally\n\tbefore or while processing the request.\nconnection to server was lost",
+   "outputs": [
+    "",
+    "command id free ok",
+    "expected revision ok",
+    "no existing binding ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "platform additive publication +18 (worst publication)",
+   "mode": "publish",
+   "scope": "platform",
+   "rules": 18,
+   "exit": 3,
+   "statement_ms_total": 2.62,
+   "lock_held_ms": 2.37,
+   "steps_ms": {
+    "begin": 0.25,
+    "lock": 0.559,
+    "identity": 1.811
+   },
+   "client_wall_s": 0.116,
+   "stderr": "ERROR:  comparison refused: expected revision mismatches=-1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "heavy account initial publication",
+   "mode": "publish",
+   "scope": "account",
+   "rules": 1,
+   "exit": 0,
+   "statement_ms_total": 1116.576,
+   "lock_held_ms": 1116.305,
+   "steps_ms": {
+    "begin": 0.271,
+    "lock": 0.395,
+    "identity": 4.247,
+    "reconstruct": 878.009,
+    "oracle": 226.291,
+    "compare": 0.813,
+    "replace": 1.78,
+    "publish": 1.659,
+    "commit": 3.111
+   },
+   "client_wall_s": 1.229,
+   "stderr": "",
+   "outputs": [
+    "command id free ok",
+    "expected revision ok",
+    "no existing binding ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|1|1",
+    "replaced ok"
+   ],
+   "state_unchanged": false
+  },
+  {
+   "name": "heavy account additive publication +19",
+   "mode": "publish",
+   "scope": "account",
+   "rules": 19,
+   "exit": 0,
+   "statement_ms_total": 1459.809,
+   "lock_held_ms": 1459.574,
+   "steps_ms": {
+    "begin": 0.235,
+    "lock": 0.294,
+    "identity": 2.97,
+    "reconstruct": 913.408,
+    "oracle": 512.977,
+    "compare": 3.994,
+    "replace": 21.514,
+    "publish": 1.333,
+    "commit": 3.084
+   },
+   "client_wall_s": 1.573,
+   "stderr": "",
+   "outputs": [
+    "command id free ok",
+    "expected revision ok",
+    "no existing binding ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|19|4573",
+    "replaced ok"
+   ],
+   "state_unchanged": false
+  },
+  {
+   "name": "typical account initial publication of 20 rules",
+   "mode": "publish",
+   "scope": "account",
+   "rules": 20,
+   "exit": 0,
+   "statement_ms_total": 84.599,
+   "lock_held_ms": 84.357,
+   "steps_ms": {
+    "begin": 0.242,
+    "lock": 0.58,
+    "identity": 3.457,
+    "reconstruct": 69.218,
+    "oracle": 4.132,
+    "compare": 1.031,
+    "replace": 3.293,
+    "publish": 0.744,
+    "commit": 1.902
+   },
+   "client_wall_s": 0.191,
+   "stderr": "",
+   "outputs": [
+    "command id free ok",
+    "expected revision ok",
+    "no existing binding ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|427",
+    "replaced ok"
+   ],
+   "state_unchanged": false
+  },
+  {
+   "name": "heavy account repair with omitted bucket",
+   "mode": "repair",
+   "scope": "account",
+   "rules": 20,
+   "exit": 3,
+   "statement_ms_total": 1501.111,
+   "lock_held_ms": 1500.898,
+   "steps_ms": {
+    "begin": 0.213,
+    "lock": 0.285,
+    "identity": 2.733,
+    "reconstruct": 933.879,
+    "oracle": 557.351,
+    "compare": 6.65
+   },
+   "client_wall_s": 1.611,
+   "stderr": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "expected revision ok",
+    "every target faulted ok",
+    "held ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "heavy account repair with incorrect bucket amount",
+   "mode": "repair",
+   "scope": "account",
+   "rules": 20,
+   "exit": 3,
+   "statement_ms_total": 1515.872,
+   "lock_held_ms": 1515.646,
+   "steps_ms": {
+    "begin": 0.226,
+    "lock": 0.301,
+    "identity": 3.048,
+    "reconstruct": 951.496,
+    "oracle": 557.041,
+    "compare": 3.76
+   },
+   "client_wall_s": 1.623,
+   "stderr": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "expected revision ok",
+    "every target faulted ok",
+    "held ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "heavy account repair with extra bucket",
+   "mode": "repair",
+   "scope": "account",
+   "rules": 20,
+   "exit": 3,
+   "statement_ms_total": 1461.56,
+   "lock_held_ms": 1461.293,
+   "steps_ms": {
+    "begin": 0.267,
+    "lock": 0.426,
+    "identity": 3.291,
+    "reconstruct": 939.296,
+    "oracle": 514.151,
+    "compare": 4.129
+   },
+   "client_wall_s": 1.567,
+   "stderr": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "expected revision ok",
+    "every target faulted ok",
+    "held ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "heavy account repair with incorrect held",
+   "mode": "repair",
+   "scope": "account",
+   "rules": 20,
+   "exit": 3,
+   "statement_ms_total": 1478.024,
+   "lock_held_ms": 1477.675,
+   "steps_ms": {
+    "begin": 0.349,
+    "lock": 0.445,
+    "identity": 3.239,
+    "reconstruct": 953.091,
+    "oracle": 520.115,
+    "compare": 0.785
+   },
+   "client_wall_s": 1.586,
+   "stderr": "ERROR:  comparison refused: held mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "expected revision ok",
+    "every target faulted ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "heavy account repair with omitted rule",
+   "mode": "repair",
+   "scope": "account",
+   "rules": 20,
+   "exit": 3,
+   "statement_ms_total": 1479.431,
+   "lock_held_ms": 1479.186,
+   "steps_ms": {
+    "begin": 0.245,
+    "lock": 0.365,
+    "identity": 2.823,
+    "reconstruct": 962.459,
+    "oracle": 512.404,
+    "compare": 1.135
+   },
+   "client_wall_s": 1.593,
+   "stderr": "ERROR:  comparison refused: held mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "expected revision ok",
+    "every target faulted ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "heavy account repair (20 rules)",
+   "mode": "repair",
+   "scope": "account",
+   "rules": 20,
+   "exit": 0,
+   "statement_ms_total": 1484.494,
+   "lock_held_ms": 1484.261,
+   "steps_ms": {
+    "begin": 0.233,
+    "lock": 0.292,
+    "identity": 2.871,
+    "reconstruct": 937.982,
+    "oracle": 507.571,
+    "compare": 3.474,
+    "replace": 27.159,
+    "publish": 0.272,
+    "commit": 4.64
+   },
+   "client_wall_s": 1.588,
+   "stderr": "",
+   "outputs": [
+    "command id free ok",
+    "expected revision ok",
+    "every target faulted ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|4574",
+    "replaced ok"
+   ],
+   "state_unchanged": false
+  },
+  {
+   "name": "platform repair of all 20 rules (worst repair)",
+   "mode": "repair",
+   "scope": "platform",
+   "rules": 20,
+   "exit": 3,
+   "statement_ms_total": 2.661,
+   "lock_held_ms": 2.37,
+   "steps_ms": {
+    "begin": 0.291,
+    "lock": 0.361,
+    "identity": 2.009
+   },
+   "client_wall_s": 0.113,
+   "stderr": "ERROR:  comparison refused: expected revision mismatches=-2\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "platform repair exceeding the 5 s transaction budget",
+   "mode": "repair",
+   "scope": "platform",
+   "rules": 20,
+   "exit": 3,
+   "statement_ms_total": 2.202,
+   "lock_held_ms": 1.95,
+   "steps_ms": {
+    "begin": 0.252,
+    "lock": 0.328,
+    "identity": 1.622
+   },
+   "client_wall_s": 0.107,
+   "stderr": "ERROR:  comparison refused: expected revision mismatches=-2\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok"
+   ],
+   "state_unchanged": true
+  },
+  {
+   "name": "platform repair after recovered settlement",
+   "mode": "repair",
+   "scope": "platform",
+   "rules": 20,
+   "exit": 3,
+   "statement_ms_total": 2.25,
+   "lock_held_ms": 1.893,
+   "steps_ms": {
+    "begin": 0.357,
+    "lock": 0.333,
+    "identity": 1.56
+   },
+   "client_wall_s": 0.121,
+   "stderr": "ERROR:  comparison refused: expected revision mismatches=-2\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok"
+   ],
+   "state_unchanged": true
+  }
+ ],
+ "checks": [
+  {
+   "label": "platform initial mandatory publication: committed within 5 s",
+   "pass": false,
+   "detail": 3948.177
+  },
+  {
+   "label": "platform additive publication +18 (worst publication): committed within 5 s",
+   "pass": false,
+   "detail": 2.62
+  },
+  {
+   "label": "heavy account initial publication: committed within 5 s",
+   "pass": true,
+   "detail": 1116.576
+  },
+  {
+   "label": "heavy account additive publication +19: committed within 5 s",
+   "pass": true,
+   "detail": 1459.809
+  },
+  {
+   "label": "typical account initial publication of 20 rules: committed within 5 s",
+   "pass": true,
+   "detail": 84.599
+  },
+  {
+   "label": "audit platform after publication: stored projections equal raw facts",
+   "pass": false,
+   "detail": {
+    "rules": 0,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "label": "audit heavy account: stored projections equal raw facts",
+   "pass": true,
+   "detail": {
+    "rules": 20,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "label": "audit typical account: stored projections equal raw facts",
+   "pass": true,
+   "detail": {
+    "rules": 20,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "label": "platform lifetime pools live-transport facts only (scripted excluded)",
+   "pass": true,
+   "detail": [
+    "",
+    "5020862383"
+   ]
+  },
+  {
+   "label": "heavy account repair with omitted bucket: refused and wrote nothing",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "label": "heavy account repair with incorrect bucket amount: refused and wrote nothing",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "label": "heavy account repair with extra bucket: refused and wrote nothing",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "label": "heavy account repair with incorrect held: refused and wrote nothing",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: held mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "label": "heavy account repair with omitted rule: refused and wrote nothing",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: held mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "label": "heavy account repair (20 rules): committed within 5 s",
+   "pass": true,
+   "detail": 1484.494
+  },
+  {
+   "label": "audit heavy account after repair: stored projections equal raw facts",
+   "pass": true,
+   "detail": {
+    "rules": 20,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "label": "platform repair of all 20 rules (worst repair): committed within 5 s",
+   "pass": false,
+   "detail": 2.661
+  },
+  {
+   "label": "audit platform after repair: stored projections equal raw facts",
+   "pass": false,
+   "detail": {
+    "rules": 0,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "label": "platform repair exceeding the 5 s transaction budget: refused and wrote nothing",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: expected revision mismatches=-2\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "label": "settlement waiting on the finance lock is refused at the 1 s lock policy, not queued",
+   "pass": false,
+   "detail": {
+    "exit": 0,
+    "seconds": 0.121,
+    "stderr": "",
+    "stdout": "settled"
+   }
+  },
+  {
+   "label": "protected transaction terminated by transaction_timeout",
+   "pass": false,
+   "detail": "ERROR:  comparison refused: expected revision mismatches=-2\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "label": "timeout and refused settlement leave liability and projections unchanged",
+   "pass": false,
+   "detail": {
+    "before": [
+     "{\"revisions\" : { \"account:809d7aea-9eac-f339-b2e3-5e3c8ae0a57c\" : 2, \"account:93189e2c-4c7b-1a2c-7b16-a24d5daa98a9\" : 1 }, \"actions\" : 4, \"rules\" : 40, \"faulted\" : 0, \"buckets\" : 5001, \"bucket_sum\" : 6358988997, \"held_sum\" : 88260000, \"settled\" : 1109529, \"possibly_sent\" : 1057, \"pending_microusd\" : 43600000}",
+     "{\"state\" : \"dispatch_committed\", \"reserved\" : 40000, \"op_held\" : 300000, \"observations\" : 0}"
+    ],
+    "after": [
+     "{\"revisions\" : { \"account:809d7aea-9eac-f339-b2e3-5e3c8ae0a57c\" : 2, \"account:93189e2c-4c7b-1a2c-7b16-a24d5daa98a9\" : 1 }, \"actions\" : 4, \"rules\" : 40, \"faulted\" : 0, \"buckets\" : 5001, \"bucket_sum\" : 6359470010, \"held_sum\" : 87778987, \"settled\" : 1109530, \"possibly_sent\" : 1056, \"pending_microusd\" : 43560000}",
+     "{\"state\" : \"settled\", \"reserved\" : 40000, \"op_held\" : 262999, \"observations\" : 1}"
+    ]
+   }
+  },
+  {
+   "label": "authenticated settlement recovers once after the timeout",
+   "pass": false,
+   "detail": {
+    "retry": "replay",
+    "replay": "replay",
+    "attempt": {
+     "state": "settled",
+     "reserved": 40000,
+     "op_held": 262999,
+     "observations": 1
+    }
+   }
+  },
+  {
+   "label": "audit heavy account maintained by the recovered settlement: stored projections equal raw facts",
+   "pass": true,
+   "detail": {
+    "rules": 20,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "label": "faulted platform projections were skipped, not used",
+   "pass": false,
+   "detail": null
+  },
+  {
+   "label": "platform repair after recovered settlement: committed within 5 s",
+   "pass": false,
+   "detail": 2.25
+  },
+  {
+   "label": "audit platform after final repair: stored projections equal raw facts",
+   "pass": false,
+   "detail": {
+    "rules": 0,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  }
+ ],
+ "image": {
+  "ref": "postgres:18.7-trixie",
+  "id": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+ },
+ "specimen_sha256": "0e29d451839927cbb5a48eda06037e4afe5a8a3dd9fab276ecc6d1d1fac2c431",
+ "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+ "limits": {
+  "network": "none",
+  "nano_cpus": 2000000000,
+  "memory": 2147483648,
+  "ports": {}
+ },
+ "settings": {
+  "default_transaction_isolation": "read committed",
+  "jit": "on",
+  "max_parallel_workers_per_gather": "2",
+  "shared_buffers": "163848kB",
+  "work_mem": "4096kB"
+ },
+ "fixture_seconds": 33.0,
+ "fixture": {
+  "operations": 1000000,
+  "attempts": 1142842,
+  "settled": 1109529,
+  "scripted_settled": 55477,
+  "open_operations": 100,
+  "possibly_sent": 1057,
+  "heavy_account_operations": 100000,
+  "history_from": "2026-11-09T12:00:07.999479+00:00",
+  "history_to": "2026-12-09T12:00:02.999417+00:00",
+  "database_bytes": 609654463
+ },
+ "accounts": {
+  "heavy": "809d7aea-9eac-f339-b2e3-5e3c8ae0a57c",
+  "typical": "93189e2c-4c7b-1a2c-7b16-a24d5daa98a9",
+  "typical_operations": 90
+ },
+ "settlement_during_hold": {
+  "exit": 0,
+  "seconds": 0.121,
+  "stderr": "",
+  "stdout": "settled"
+ },
+ "settlement_after_timeout": {
+  "retry": "replay",
+  "replay": "replay",
+  "attempt": {
+   "state": "settled",
+   "reserved": 40000,
+   "op_held": 262999,
+   "observations": 1
+  }
+ },
+ "final_state": {
+  "revisions": {
+   "account:809d7aea-9eac-f339-b2e3-5e3c8ae0a57c": 2,
+   "account:93189e2c-4c7b-1a2c-7b16-a24d5daa98a9": 1
+  },
+  "actions": 4,
+  "rules": 40,
+  "faulted": 0,
+  "buckets": 5001,
+  "bucket_sum": 6359470010,
+  "held_sum": 87778987,
+  "settled": 1109530,
+  "possibly_sent": 1056,
+  "pending_microusd": 43560000
+ },
+ "cleanup": {
+  "removed": true
+ },
+ "summary": {
+  "checks": 27,
+  "failed": [
+   "platform initial mandatory publication: committed within 5 s",
+   "platform additive publication +18 (worst publication): committed within 5 s",
+   "audit platform after publication: stored projections equal raw facts",
+   "platform repair of all 20 rules (worst repair): committed within 5 s",
+   "audit platform after repair: stored projections equal raw facts",
+   "settlement waiting on the finance lock is refused at the 1 s lock policy, not queued",
+   "protected transaction terminated by transaction_timeout",
+   "timeout and refused settlement leave liability and projections unchanged",
+   "authenticated settlement recovers once after the timeout",
+   "faulted platform projections were skipped, not used",
+   "platform repair after recovered settlement: committed within 5 s",
+   "audit platform after final repair: stored projections equal raw facts"
+  ]
+ }
+}
