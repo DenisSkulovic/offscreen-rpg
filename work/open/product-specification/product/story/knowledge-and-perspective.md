@@ -22,7 +22,7 @@ A story stays fair and believable when its characters know only what they could 
 ### Characters act on what they could know
 
 - Characters, including those a participant steers through, act and speak only on what they know or could reasonably conclude.
-- Options offered through a character, or through several characters or a group, are ones those characters could choose with what they know. Options offered from above the story, as the hand of god, may draw on everything the reader has been shown.
+- Each option follows its own stance ([participation](participation.md)). An option offered through a character, several characters or a group is one those characters could choose with what they know. An option offered from above the story, as the hand of god, may draw on everything the reader has been shown, and may change the story itself, such as "and then an asteroid strikes the ship".
 
 _Example (not normative):_ the reader has seen the ambush being prepared at the ford. A participant steering the travelling warrior is not offered "avoid the ford because of the ambush", though they may be offered "scout ahead" or "take the longer road". A participant directing the story from above may be offered to send a messenger who knows.
 
@@ -38,10 +38,6 @@ _Example (not normative):_ the reader has seen the ambush being prepared at the 
 - **A rumor stays a rumor** until the story establishes or refutes it, and a summary or recap never turns a claim into a fact.
 
 ## Not required
-
-- Separate private perspectives for different participants of one shared story. A shared story shows all its participants the same passages.
-
-> **Needs clarification:** whether participants of one shared story can ever be shown different things, such as each following their own character's perspective.
 
 - Characters with perfect recall. A character may plausibly forget, as long as the story's established facts are not changed by it.
 - How the Storyteller finds what a character knows, and what that costs: `../storyteller/memory-and-research.md` and the system requirements.

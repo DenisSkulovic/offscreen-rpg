@@ -13,13 +13,13 @@ A story is co-created by the Storyteller, who writes it, and by its participants
 - A story has one or more participants. Every requirement in the story specification applies to each participant of a story, not to a single player. A story with more than one participant is `(not built)`.
 - A participant can leave a story at any time and return to it later; the story waits for them ([vision](../foundations/vision.md#what-storyhand-is-not)).
 
-> **Needs clarification:** how several participants share one story: who may choose when options are offered, whether choices need agreement, what happens while one participant is away, and how a participant is invited or leaves for good. No co-op behavior beyond this document's invariants is accepted yet.
+How several participants share one story is not specified yet.
 
 ### Where a participant steers from
 
-- A participant takes part from a **stance**: through one character, through several characters, through a group or an institution, or from above the story as the hand of god, directing how it develops.
-- A story's stance comes from its prepared experience or its Story Prompt (configuration (`configuration.md`)). Where the prepared experience does not fix it, the Storyteller interprets it from the Story Prompt.
-- The stance can change during a story. A participant can ask for a change, and the Storyteller can propose or make one in service of the story, within what the story's configuration allows.
+- A participant steers from a **stance**: through one character, through several characters, through a group or an institution, or from above the story as the hand of god. Stance belongs to each option, not to the whole story: one passage may offer an option for one character, another for the fellowship and another from above, and the next passage may offer different stances again.
+- Which stances a story's options use is a matter of the participant's wishes, expressed in the Story Prompt or a prepared experience, and of the Storyteller's interpretation of them. It is not a fixed setting (configuration (`configuration.md`)).
+- A participant can ask for a different kind of steering at any point, and the Storyteller adapts within what the story's configuration allows.
 
 _Example (not normative):_ a story follows a fellowship. The participant steers the group's decisions; later the fellowship splits, and the participant follows one half while the Storyteller narrates the other.
 
@@ -41,6 +41,6 @@ _Example (not normative):_ a story follows a fellowship. The participant steers 
 
 - A permanent protagonist, or any conventional character at all.
 - A fixed mode of taking part, such as a separate role-playing, strategy or co-writing mode, or a setup step that asks the participant to classify their story.
-- A story's stance being chosen explicitly at creation: it may be left to the Storyteller's interpretation.
+- A stance chosen explicitly at creation, or one stance for a whole story.
 - What a stance lets a participant know: knowledge and perspective (`knowledge-and-perspective.md`).
 - How the screen presents a stance or a change of stance: the experience specification.

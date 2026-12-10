@@ -14,7 +14,7 @@
 | **Choice** | A participant selecting one option | The consequence that the next passage tells |
 | **History** | Every passage of a story, in the order it was published, each as it was published | The order of events inside the fiction, which the writer may tell out of sequence |
 | **Fork** | A new, independent story that starts from one passage of an existing story and inherits nothing published after that passage | A copy of the whole story, or an undo |
-| **Stance** | Where a participant steers a story from: through one character, several characters, a group or an institution, or from above the story as the hand of god | A viewpoint, which only decides whose perspective a passage is told from |
+| **Stance** | Where an option lets a participant steer from: through one character, several characters, a group or an institution, or from above the story as the hand of god. Each option has its own | A viewpoint, which only decides whose perspective a passage is told from |
 | **Character** | A person or being in the fiction | A participant or an account |
 | **Viewpoint** | Whose perspective a passage is told from | What a participant may decide, or what a character knows |
 

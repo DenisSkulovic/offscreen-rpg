@@ -82,6 +82,11 @@ scenarios/
 
 The tree may change as documents are harvested; a change is recorded here and in the ledger.
 
+## Notes for later documents
+
+- **Configuration and Storyteller:** the participant's wishes about the experience live in the Story Prompt and Storyteller instructions, which become a governing document the Storyteller works from, not hard settings.
+- **Co-op:** keep it unspecified beyond the invariants already written; do not define co-op behavior until it is worked on.
+
 ## Content for other owners at cutover
 
 - **ROADMAP:** the first iteration allows one participant per story (the specification states several, with more than one `(not built)`).
@@ -96,4 +101,5 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 3 | `foundations/glossary.md` | Accepted by the owner; passages decoupled from options |
 | 4 | `story/participation.md` | Accepted by the owner |
 | 5 | `story/options-and-choices.md` | Accepted by the owner; free-text steering is a later experiment |
-| 6 | `story/knowledge-and-perspective.md` | Draft for owner review |
+| 6 | `story/knowledge-and-perspective.md` | Accepted by the owner; stance belongs to each option |
+| 7 | `story/worlds-and-entities.md` | Next |
