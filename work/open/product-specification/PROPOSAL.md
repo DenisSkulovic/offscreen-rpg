@@ -119,3 +119,8 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 20   | `experience/story-context.md`          | Drafted; awaiting owner review                                                                                      |
 | 21   | `experience/journal-and-return.md`     | Drafted; awaiting owner review                                                                                      |
 | 22   | `experience/settings.md`               | Drafted; awaiting owner review                                                                                      |
+| 23   | `policies/privacy-and-data.md`         | Drafted; awaiting owner review                                                                                      |
+| 24   | `policies/charges-and-spending.md`     | Drafted; awaiting owner review                                                                                      |
+| 25   | `policies/content-safety.md`           | Drafted; awaiting owner review                                                                                      |
+| 26   | `policies/accessibility.md`            | Drafted; awaiting owner review                                                                                      |
+| 27   | `policies/responsiveness.md`           | Drafted; awaiting owner review                                                                                      |

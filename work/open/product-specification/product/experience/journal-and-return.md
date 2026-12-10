@@ -43,4 +43,4 @@ A participant may come back after a week, or after a hundred passages. They need
 ## Not required
 
 - Chapters, or any division of history the story did not make.
-- A replay of the story as it unfolded: a backlog design (`work/backlog/` player replay), not part of this product yet.
+- A replay of the story as it unfolded: a possible later feature, not part of the product yet.

@@ -1,0 +1,38 @@
+# Charges and spending
+
+**Type:** product policy. **Owns:** what costs money, who it is charged to, the limits on spending, and what participants are promised about charges. **Does not own:** how a charge is shown at the moment of choosing (`../experience/reading-and-choosing.md`), operators' commercial actions (`../admin/commercial-operations.md`), or how spending is accounted (the system requirements).
+
+## Purpose
+
+The Storyteller's work costs real money. Participants and the makers must be able to trust that spending stays within what was agreed, is never doubled, and is never hidden.
+
+## Required behavior
+
+### What costs money
+
+- The Storyteller's work costs money: writing a passage, the research behind it, and preparation it later discards.
+- Reading, rereading history, moving around the product and leaving a story idle cost nothing. Nothing is charged while participants are away.
+
+### Who pays and how much
+
+- Each charge goes to the account that pays for the story. A participant's allowance is shared across all of their stories; no story has an allowance of its own.
+- Each account has a spending limit. An operator sets it (`../admin/commercial-operations.md`); a participant may lower their own limit but never raise it.
+- When an allowance or limit cannot pay for the next step, the step is not taken and the participant is told so (`../experience/reading-and-choosing.md#states`). A one-time allowance is never presented as one that renews.
+
+> **Needs clarification:** whether participants will be able to buy allowance, subscribe or pay in any other way. Payments are not a priority.
+
+> **Needs clarification:** whether a participant confirms a cost before each paid step, or only when retrying after a failure.
+
+## Invariants
+
+- **Never charged twice.** One choice or one start is charged at most once, however often it is clicked, retried, reloaded or recovered after a lost connection.
+- **Never beyond the limit.** No step is taken that the account's allowance and limit cannot cover.
+- **Uncertain stays uncertain.** When whether or how much a step cost is not yet known, it is treated as spent until it is known, shown as uncertain, and never resolved by charging or refunding blindly.
+- **Only accounts decide spending.** Nothing the Storyteller writes, no profile, guidance or Story Prompt, and no setting widens what may be spent.
+- **Retries replenish nothing.** A failed or retried step never restores the allowance it used, and never spends it again.
+
+## Not required
+
+- Tiers, offers, automatic top-ups or a payment product.
+- A separate allowance per story.
+- Automatically continuing once an allowance is replenished: a backlog design (`work/backlog/usage-exhaustion-continuation/`).

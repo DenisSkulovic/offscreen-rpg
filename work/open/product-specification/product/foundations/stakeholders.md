@@ -38,12 +38,12 @@ The same human may be a participant, the payer for a story, an operator and the 
 
 ## Affected parties
 
-| Party | How Storyhand affects them |
-| --- | --- |
-| Participants, as people | Their account details, their prompts and their stories are personal data that Storyhand holds (privacy and data (`../policies/privacy-and-data.md`)) |
-| Co-participants in a shared story | What one participant writes or chooses becomes visible to the others in that story |
+| Party                                 | How Storyhand affects them                                                                                                                                                              |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Participants, as people               | Their account details, their prompts and their stories are personal data that Storyhand holds (privacy and data (`../policies/privacy-and-data.md`))                                    |
+| Co-participants in a shared story     | What one participant writes or chooses becomes visible to the others in that story                                                                                                      |
 | People and works that stories draw on | A story may be set in, or borrow from, existing fictional worlds and real people. Guardrails for that are an open question for later (content safety (`../policies/content-safety.md`)) |
-| Model providers | They receive story text to write with, under their own terms |
+| Model providers                       | They receive story text to write with, under their own terms                                                                                                                            |
 
 ## Context of use
 
