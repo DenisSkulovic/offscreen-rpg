@@ -64,7 +64,7 @@ Do not turn a collision into a direction or copy a total order the source does n
 
 ## Verification plan
 
-Plan verification by guarantee, using the [retirement table](../rules/verification.md#retiring-code-and-its-tests). Every construction subtask runs `pnpm check:structure`. Where a subtask owns behavioral verification, give the command, working directory, fixtures, expected result and a discriminating negative where one exists. Where behavior is verified later, name the source postcondition and the downstream owner. Heavy verification belongs to the test lead and owner at its point.
+Plan verification by requirement statement ([tests are specification](../rules/verification.md#tests-are-specification)), using the [retirement table](../rules/verification.md#retiring-code-and-its-tests) for what goes. Every construction subtask runs `pnpm check:structure`. A subtask that implements statements names their IDs and writes or changes their specification tests before its production change; give the command, working directory, fixtures and the expected result before and after. Where its tests cannot pass until a later subtask lands, name that point and owner. Heavy verification belongs to the test lead and owner at its point.
 
 ## Issue record files and scale
 
@@ -101,7 +101,7 @@ A subtask is **Ready** when it states:
 4. **Boundaries:** other subtasks' mechanisms not to touch, and each shared resource with its single owner (migrations, lockfile, package exports, workflow files, fixtures, ports, databases).
 5. **Consequential algorithm, in full,** for transaction, security, financial or migration semantics: lock order, allowed states, compare-and-swap condition, idempotency, retry and replay. Otherwise "none".
 6. **What disappears:** code, state, interfaces and tests expected to go.
-7. **Tests:** what they must verify, with command and working directory, a discriminating negative where one exists, or the named downstream owner.
+7. **Tests:** the statement IDs whose specification tests the subtask writes or changes first, with command and working directory and a discriminating negative where one exists; or, for a subtask that implements no statement, the named downstream owner.
 8. **Gate:** `pnpm check:structure`.
 9. **Stop conditions:** the contradictions or unsafe states that end the work.
 
@@ -125,7 +125,7 @@ Requirements: <requirement-set links and guarantees that must hold>
 Boundaries: <other subtasks' mechanisms; shared resources and owners>
 Algorithm: <consequential algorithm in full, or none>
 Disappears: <what is removed>
-Tests: <what they verify; command and cwd; negative; or downstream owner>
+Tests: <statement IDs; command and cwd; negative; or downstream owner>
 Gate: pnpm check:structure
 Stop: <conditions>
 ```
@@ -140,8 +140,9 @@ A client may attach its own dispatch metadata, such as a model identifier, besid
 2. **Read the requirements first.** Open the linked requirement headings in their specifications before assessing the mechanism; the subtask's summary is not that reading. Classify the work as a [requirements change or maintenance](../../WORKFLOW.md#two-kinds-of-change). If the requirements are missing, contradictory or stale for the subtask, or the subtask would change behavior they do not authorize, stop and report. Do not invent the requirement from the code.
 3. **Read the whole mechanism and its external contract** before rewriting: purpose, callers, state, guarantees and tests. Never silently narrow behavior, remove failure handling, or weaken security, financial, durability or recovery guarantees to get smaller code.
 4. **Design its final form, then change it in place.** Remove superseded code, duplicated state, unused interfaces and obsolete tests within the mechanism. Follow [code quality](../rules/code-quality.md) and the matching stack file.
-5. **Keep the gate green.** Run `pnpm check:structure` while building and before handoff; fix what it shows in the code. Never edit quality controls, split cohesive files, hide logic or delete needed tests to satisfy a number. Run the subtask's tests.
-6. **Stay inside the mechanism.** Ordinary local type, import and fixture repairs are in scope. If the subtask omits a consequential contract, or the source contradicts it, stop and report. An unexpected local failure gets one focused diagnosis and one materially changed retry.
+5. **Specify before building.** Write or change the specification tests for the subtask's statement IDs and run them: they fail before your production change and pass after. Do not edit a specification test of a statement the subtask does not change; if one blocks you, stop and report.
+6. **Keep the gate green.** Run `pnpm check:structure` while building and before handoff; fix what it shows in the code. Never edit quality controls, split cohesive files, hide logic or delete needed tests to satisfy a number. Run the subtask's tests.
+7. **Stay inside the mechanism.** Ordinary local type, import and fixture repairs are in scope. If the subtask omits a consequential contract, or the source contradicts it, stop and report. An unexpected local failure gets one focused diagnosis and one materially changed retry.
 
 A developer never spawns other agents, stages or commits in a shared checkout, merges, reads secrets, makes paid calls or performs destructive operations.
 
@@ -153,7 +154,7 @@ Changed: <paths>; worktree/commit or none
 Removed: <code, state, interfaces, tests removed, and why>
 Kept despite expectation: <what stayed and why, or none>
 Gate: pnpm check:structure <exit and notable magnitude changes>
-Tests: <command, result, negative; or NOT RUN with reason>
+Tests: <statement IDs; command; failed before, passed after; negative; or NOT RUN with reason>
 Docs: <requirement owners read; unchanged or delta; or blocker>
 Blocker: <precise contradiction and smallest reproducer, or none>
 ```

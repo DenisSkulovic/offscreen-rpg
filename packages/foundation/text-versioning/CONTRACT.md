@@ -1,6 +1,6 @@
 # Text Versioning requirements
 
-Component requirements of `@offscreen/text-versioning`. **Owns:** the frame format of versioned text, exact digest-verified reconstruction, the delta-chain admissibility predicates and the per-process bound on codec work. **Does not own:** storing frames or chain metadata, or deciding which version is a delta's base (the consumers below). Usage and development notes are in the [README](README.md).
+Component requirements of `@offscreen/text-versioning`, ID prefix `TV`. **Owns:** the frame format of versioned text, exact digest-verified reconstruction, the delta-chain admissibility predicates and the per-process bound on codec work. **Does not own:** storing frames or chain metadata, or deciding which version is a delta's base (the consumers below). Usage and development notes are in the [README](README.md).
 
 ## Purpose
 
@@ -10,55 +10,57 @@ A storage-free codec for versioned UTF-8 text: it encodes a text as a self-descr
 
 **Frames.** The frame format is persisted by the consumers. Its interface specification is the `Frame` and `ContentEncoding` types in [`src/index.ts`](src/index.ts).
 
-- A frame names its encoding: `raw`, `zstd` or `zstd-delta`.
-- A `raw` payload is the text's UTF-8 bytes and may be empty (the empty text). A `zstd` payload is a zstd frame of those bytes. A `zstd-delta` payload is a zstd frame of those bytes with the base text's UTF-8 bytes as dictionary. A compressed payload is never empty.
-- Every frame decodes with the reference `zstd` tool (`zstd --long=27`, with `--patch-from` the base for a delta), so stored content stays readable without this package.
+- **TV-1** A frame names its encoding: `raw`, `zstd` or `zstd-delta`.
+- **TV-2** A `raw` payload is the text's UTF-8 bytes and may be empty (the empty text). A `zstd` payload is a zstd frame of those bytes. A `zstd-delta` payload is a zstd frame of those bytes with the base text's UTF-8 bytes as dictionary. A compressed payload is never empty.
+- **TV-3** Every compressed payload is a plain zstd frame with no wrapper, so stored content stays readable without this package: the reference `zstd` tool decodes it (`zstd --long=27`, with `--patch-from` the base for a delta).
 
 **Text validity and digest.**
 
-- `digestOf(text)` is the lowercase hexadecimal SHA-256 of the text's UTF-8 bytes. Consumers persist it.
-- If a text or base text is not well-formed Unicode or exceeds the [text limit](#bounds), `digestOf`, `encodeFull`, `encodeDelta` and `decodeFrom` throw `RangeError` and produce nothing.
+- **TV-4** `digestOf(text)` is the lowercase hexadecimal SHA-256 of the text's UTF-8 bytes. Consumers persist it.
+- **TV-5** If a text or base text is not well-formed Unicode or exceeds the [text limit](#bounds), `digestOf`, `encodeFull`, `encodeDelta` and `decodeFrom` throw `RangeError` and produce nothing.
 
 **Encoding.**
 
-- `encodeFull(text)` returns one frame that decodes alone to exactly the text. When compression does not make the text smaller, the frame is `raw`.
-- `encodeDelta(text, baseText)` returns one `zstd-delta` frame that decodes to exactly the text given exactly the base text.
+- **TV-6** `encodeFull(text)` returns one frame that decodes alone to exactly the text. When compression does not make the text smaller, the frame is `raw`.
+- **TV-7** `encodeDelta(text, baseText)` returns one `zstd-delta` frame that decodes to exactly the text given exactly the base text.
 
 **Decoding.**
 
-- `decodeChain(framesRootFirst, expectedDigest)` decodes the frames in order, each delta against the text decoded before it, and returns the text only when its digest equals `expectedDigest`.
-- `decodeFrom(baseText, framesAfterBase, expectedDigest)` does the same starting from an already decoded ancestor.
-- If the chain is empty or starts with a delta, or a frame has an unknown encoding, a payload that is not a `Buffer`, an empty compressed payload or content that does not decode, or the result exceeds the text limit or fails the digest, the call fails with `CorruptContentError` and returns no text.
+- **TV-8** `decodeChain(framesRootFirst, expectedDigest)` decodes the frames in order, each delta against the text decoded before it, and returns the text only when its digest equals `expectedDigest`.
+- **TV-9** `decodeFrom(baseText, framesAfterBase, expectedDigest)` does the same starting from an already decoded ancestor.
+- **TV-10** If the chain is empty or starts with a delta, or a frame has an unknown encoding, a payload that is not a `Buffer`, an empty compressed payload or content that does not decode, or the result exceeds the text limit or fails the digest, the call fails with `CorruptContentError` and returns no text.
 
 **Delta-chain admissibility.** The consumer supplies the facts about the base (`depth`, `chainBytes`, `liveDependents`); this package only applies the policy to them.
 
-- `deltaAllowed(base, textBytes, policy?)` is true only when the base has fewer live dependents than the policy allows, the new delta stays within the maximum depth, and rebuilding the new text, counted as `(depth + 2) × textBytes`, stays within the reconstruction cap.
-- `acceptDelta(base, textBytes, deltaBytes, fullBytes?, policy?)` is true only when the chain's delta bytes stay within the chain factor times the text size, and the delta is either under a quarter of the text or smaller than the full frame. The caller encodes the full frame only when the first condition fails.
+- **TV-11** `deltaAllowed(base, textBytes, policy?)` is true only when the base has fewer live dependents than the policy allows, the new delta stays within the maximum depth, and rebuilding the new text, counted as `(depth + 2) × textBytes`, stays within the reconstruction cap.
+- **TV-12** `acceptDelta(base, textBytes, deltaBytes, fullBytes?, policy?)` is true only when the chain's delta bytes stay within the chain factor times the text size, and the delta is either under a quarter of the text or smaller than the full frame. The caller encodes the full frame only when the first condition fails.
 
 **Admission.** Constrained by [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
 
-- A metered call holds one process-wide permit for its whole duration: every frame, the digest check and the result. Encoding is metered when the text or base exceeds the admission threshold; decoding is metered when any frame is compressed, or when a raw payload or the base exceeds the threshold.
-- When every permit is held and the waiting queue is full, a further metered call is refused immediately with `CodecBusyError` and encodes or decodes nothing. Consumers treat it as transient.
-- `digestOf` and unmetered calls never wait for a permit.
+- **TV-13** A metered call holds one process-wide permit for its whole duration: every frame, the digest check and the result. Encoding is metered when the text or base exceeds the admission threshold; decoding is metered when any frame is compressed, or when a raw payload or the base exceeds the threshold.
+- **TV-14** When every permit is held and the waiting queue is full, a further metered call is refused immediately with `CodecBusyError` and encodes or decodes nothing. Consumers treat it as transient.
+- **TV-15** `digestOf` and unmetered calls never wait for a permit.
 
-**Module format.** The package is ESM without top-level `await`, so CommonJS consumers can `require()` it on Node 24.
+**Module format.**
+
+- **TV-16** The package is ESM without top-level `await`, so CommonJS consumers can `require()` it on Node 24.
 
 ## Invariants
 
-- A returned text is exactly the text that was encoded: decoding never returns a text that failed digest verification, and never a partial text.
-- The package performs no I/O and holds no state other than the admission limiter.
-- Changing the chain policy or the admission policy never changes the frame format and never makes a stored frame undecodable.
+- **TV-17** A returned text is exactly the text that was encoded: decoding never returns a text that failed digest verification, and never a partial text.
+- **TV-18** The package performs no I/O and holds no state other than the admission limiter (inspection).
+- **TV-19** Changing the chain policy or the admission policy never changes the frame format and never makes a stored frame undecodable (inspection).
 
 ## Bounds
 
-- **Limit:** a text is at most `MAX_TEXT_BYTES`, 8 MiB of UTF-8, on encoding and on decoding. Consumers rely on the exported value.
-- **Limit:** decoding never uses a window larger than 128 MiB (2^27). A frame that requires more fails as corrupt instead of allocating.
+- **TV-20** **Limit:** a text is at most `MAX_TEXT_BYTES`, 8 MiB of UTF-8, on encoding and on decoding. Consumers rely on the exported value.
+- **TV-21** **Limit:** decoding never uses a window larger than 128 MiB (2^27). A frame that requires more fails as corrupt instead of allocating.
 - **Policy:** maximum chain depth, reconstruction cap, chain factor and dependents per base: `CHAIN_POLICY` in [`src/index.ts`](src/index.ts). A consumer may pass its own policy.
 - **Policy:** admission threshold, permits and queue length: `DEFAULT_ADMISSION` in [`src/admission.ts`](src/admission.ts).
 
 ## Best effort
 
-- A delta is attempted to be much smaller than the full text when the base and the text share content. A poor delta is permitted: `acceptDelta` lets the consumer store a full frame instead, and delta size never affects correctness.
+- **TV-22** A delta is attempted to be much smaller than the full text when the base and the text share content. A poor delta is permitted: `acceptDelta` lets the consumer store a full frame instead, and delta size never affects correctness.
 
 ## Not required
 

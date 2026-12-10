@@ -6,7 +6,7 @@ This is the binding entry for every coding agent. The [process model](WORKFLOW.m
 
 **CRITICAL.** This is the binding engineering law of this repository. It applies to every agent, role, task, design, review, simplification and implementation. Passing tests, a green structure gate, a successful build, an accepted plan and a previous review do not waive it.
 
-**Product, system and component requirements are the normative statement of what the system must accomplish. Code is the implementation artifact. Tests and observations are evidence. Code, tests, old designs and existing behavior cannot establish or override a requirement.**
+**Product, system and component requirements are the normative statement of what the system must accomplish. Specification tests are their executable form: each proves named requirement statements. Code is the implementation artifact. Code, tests, old designs and existing behavior cannot establish or override a requirement.**
 
 A manufactured microwave does not define what its buttons must do; its specification does. If the microwave differs from the specification, correct the microwave, or revise the specification first and then build to the revision. Changing required behavior in code without first changing the requirements is the same failure as editing `/dist` and neglecting `/src`: the artifact has diverged from its authority.
 
@@ -14,8 +14,8 @@ A manufactured microwave does not define what its buttons must do; its specifica
 
 **There are only two kinds of change** ([process model](WORKFLOW.md#two-kinds-of-change)):
 
-- **Requirements change.** The required behavior, a guarantee or a contract boundary changes. Write the complete accepted target in every affected product, system and component specification **before** production implementation, then bring the implementation and its verification into conformance.
-- **Maintenance against the baseline** (corrective, adaptive, perfective or preventive). The requirements stay valid: fix defects, complete missing behavior, simplify, upgrade, remove machinery no requirement needs. Name the unchanged requirements the result will be judged against. A private rename or an internal refactoring needs no specification edit.
+- **Requirements change.** The required behavior, a guarantee or a contract boundary changes. Write the complete accepted target in every affected product, system and component specification, then change the specification tests to it and see them fail, **before** production implementation; then change the code until they pass.
+- **Maintenance against the baseline** (corrective, adaptive, perfective or preventive). The requirements stay valid: fix defects, complete missing behavior, simplify, upgrade, remove machinery no requirement needs. Name the unchanged requirements the result will be judged against; their specification tests are the judge and do not change. A defect fix starts with the specification test the defect escaped. A private rename or an internal refactoring needs no specification edit.
 
 There is no third kind in which behavior changes and the specification is forgotten. A stale normative requirement is a defect to repair, not documentation lag.
 
@@ -24,9 +24,10 @@ There is no third kind in which behavior changes and the specification is forgot
 1. Read the requirements that apply to the assignment, including the non-functional ones: security, authorization, privacy, financial integrity, concurrency, durability, recovery, idempotency, performance, capacity and operability. Do this before analyzing the implementation. A planner summary, a subtask summary or the current code is not that reading.
 2. Decide which kind of change this is.
 3. For a requirements change, explore the target with its design as needed, obtain the decisions that kind of change requires, and write the accepted target into the specifications before production implementation. Specify required behavior and public contracts, not incidental structure (private helpers, component counts, file layout); otherwise every simplification would rewrite the specification for no change in what the system must do.
-4. Then assess and change the code against those requirements, with the simplest implementation that satisfies all of them.
-5. Verify completeness, necessity and correctness against the requirements, not against inherited behavior or the author's summary.
-6. Before closure, reconcile status, evidence, source maps and affected dependents. That reconciliation records what was built; it does not create the requirement.
+4. Write or change the specification tests for the affected statements and run them: new and changed ones fail against the current code ([tests are specification](.agents/rules/verification.md#tests-are-specification)).
+5. Then assess and change the code against those requirements, with the simplest implementation that satisfies all of them, until the specification tests pass.
+6. Verify completeness, necessity and correctness against the requirements, not against inherited behavior or the author's summary. A statement without passing verification is unverified, not met.
+7. Before closure, reconcile status, evidence, source maps and affected dependents. That reconciliation records what was built; it does not create the requirement.
 
 Reading source, inspecting consumers or running an isolated prototype to establish or evaluate requirements is allowed: discovery is not construction.
 

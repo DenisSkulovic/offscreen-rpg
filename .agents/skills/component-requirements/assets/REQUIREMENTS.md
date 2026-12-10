@@ -1,6 +1,6 @@
 # <Unit name> requirements
 
-Component requirements of `<package name or path>`. **Owns:** <what this unit guarantees to its consumers, in one clause>. **Does not own:** <the nearest things a reader might expect here, linked to their owners>. The source map, development notes and known gaps are in the README (link `README.md`).
+Component requirements of `<package name or path>`, ID prefix `<XX>`. **Owns:** <what this unit guarantees to its consumers, in one clause>. **Does not own:** <the nearest things a reader might expect here, linked to their owners>. The source map, development notes and known gaps are in the README (link `README.md`).
 
 <!--
 Template for one unit's requirement set. Procedure and writing practice:
@@ -10,6 +10,9 @@ packages/foundation/text-versioning/CONTRACT.md.
 Delete every comment, and every heading that would be empty, before handing off.
 The heading carries the strength; statements are plain present tense, without "shall/should/must".
 Each statement is necessary, singular, unambiguous, verifiable, free of implementation and says what happens on failure.
+Each statement under Required behavior, Owned data, Invariants, Bounds (limits, objectives) and Best effort
+starts with its ID (**XX-n**, never renumbered or reused). It is verified by a specification test titled with
+that ID, unless it ends with (inspection), (analysis) or (demonstration).
 -->
 
 ## Purpose
@@ -28,8 +31,19 @@ Mark an accepted but unbuilt statement `(not built)`.
 
 **<Capability>.** Constrained by <source, as a link>.
 
-- When <trigger>, <subject> <observable result>.
-- If <invalid input or failure>, <response>; <what stays unchanged>.
+- **XX-1** When <trigger>, <subject> <observable result>.
+- **XX-2** If <invalid input or failure>, <response>; <what stays unchanged>.
+
+## Owned data
+
+<!--
+Only for a unit that persists state. What must hold about the data, not its layout:
+authority and identity, integrity rules, lifecycle and retention (link the privacy concern),
+the access paths the unit and its consumers need, any read-only join another unit may make.
+Link the schema module and migrations as the interface specification; never copy tables or columns.
+-->
+
+- **XX-3** <Record> is identified by <identity>; <integrity rule>.
 
 ## Invariants
 
@@ -42,8 +56,9 @@ Each bound is labelled. A chosen number that serves a requirement is labelled Po
 Never invent a number: a consequential unknown bound is a Needs clarification note.
 -->
 
-- **Limit:** <what is never exceeded, and what happens at the limit>.
-- **Objective:** <measured target, with workload, percentile and measurement>.
+- **XX-4** **Limit:** <what is never exceeded, and what happens at the limit>.
+- **XX-5** **Objective:** <measured target, with workload, percentile and measurement>.
+- **Policy:** <chosen value that serves a requirement>: `<CONSTANT>` in <source link>.
 
 > **Needs clarification:** <the open question, and whose decision it is>.
 

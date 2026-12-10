@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { setImmediate } from 'node:timers';
 import { createRequire } from 'node:module';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import zlib from 'node:zlib';
 import {
   CHAIN_POLICY,
   CodecBusyError,
@@ -30,7 +31,7 @@ const prose = (n, seed = 1) => {
 };
 const corrupt = (e) => e instanceof CorruptContentError;
 
-test('round trip raw, zstd and a 3-step chain, plus decodeFrom', async () => {
+test('TV-1 TV-6 TV-7 TV-8 TV-9 round trip raw, zstd and a 3-step chain, plus decodeFrom', async () => {
   const tiny = 'a';
   const f0 = await encodeFull(tiny);
   assert.equal(f0.encoding, 'raw');
@@ -45,6 +46,7 @@ test('round trip raw, zstd and a 3-step chain, plus decodeFrom', async () => {
   const root = await encodeFull(t0);
   assert.equal(root.encoding, 'zstd');
   const d1 = await encodeDelta(t1, t0);
+  assert.equal(d1.encoding, 'zstd-delta');
   const d2 = await encodeDelta(t2, t1);
   const d3 = await encodeDelta(t3, t2);
   assert.equal(await decodeChain([root], digestOf(t0)), t0);
@@ -53,7 +55,7 @@ test('round trip raw, zstd and a 3-step chain, plus decodeFrom', async () => {
   assert.equal(await decodeFrom(t3, [], digestOf(t3)), t3);
 });
 
-test('8 MiB text with a 200-character edit gives a delta under 4 KiB', async () => {
+test('TV-20 TV-22 8 MiB text with a 200-character edit gives a delta under 4 KiB', async () => {
   const base = prose(MAX_TEXT_BYTES);
   const text =
     base.slice(0, 4_000_000) + 'E'.repeat(200) + base.slice(4_000_200);
@@ -63,7 +65,7 @@ test('8 MiB text with a 200-character edit gives a delta under 4 KiB', async () 
   assert.equal(await decodeFrom(base, [delta], digestOf(text)), text);
 });
 
-test('8 MiB high-entropy text with a small edit still gives a small delta', async () => {
+test('TV-22 8 MiB high-entropy text with a small edit still gives a small delta', async () => {
   // Random base64url tokens: the match tables must index the whole dictionary.
   const tokens = [];
   for (let i = 0; i < 1_100_000; i++)
@@ -75,7 +77,7 @@ test('8 MiB high-entropy text with a small edit still gives a small delta', asyn
   assert.equal(await decodeFrom(base, [delta], digestOf(text)), text);
 });
 
-test('CommonJS require() of the built entry round-trips a delta chain', async () => {
+test('TV-16 CommonJS require() of the built entry round-trips a delta chain', async () => {
   const require = createRequire(import.meta.url);
   const cjs = require('../../dist/index.js');
   const t0 = prose(20_000),
@@ -85,7 +87,52 @@ test('CommonJS require() of the built entry round-trips a delta chain', async ()
   assert.equal(await cjs.decodeChain([root, delta], cjs.digestOf(t1)), t1);
 });
 
-test('deltaAllowed boundary table', () => {
+test('TV-2 TV-3 compressed payloads are plain zstd frames a standard decoder reads', async () => {
+  const t0 = prose(20_000);
+  const t1 = `${t0} more`;
+  const full = await encodeFull(t0);
+  const delta = await encodeDelta(t1, t0);
+  const params = { [zlib.constants.ZSTD_d_windowLogMax]: 27 };
+  assert.equal(
+    zlib.zstdDecompressSync(full.payload, { params }).toString(),
+    t0,
+  );
+  const dictionary = Buffer.from(t0);
+  assert.equal(
+    zlib.zstdDecompressSync(delta.payload, { params, dictionary }).toString(),
+    t1,
+  );
+});
+
+test('TV-4 the digest is the lowercase hex SHA-256 of the UTF-8 bytes', () => {
+  const text = 'tail ✓ é';
+  const expected = createHash('sha256')
+    .update(Buffer.from(text, 'utf8'))
+    .digest('hex');
+  assert.equal(digestOf(text), expected);
+  assert.match(digestOf(text), /^[0-9a-f]{64}$/);
+});
+
+test('TV-21 a frame that needs a window above 128 MiB fails as corrupt', async () => {
+  const text = prose(20_000);
+  // A streamed frame records its window in the header instead of the content size.
+  const payload = await new Promise((resolve, reject) => {
+    const chunks = [];
+    const stream = zlib.createZstdCompress({
+      params: { [zlib.constants.ZSTD_c_windowLog]: 28 },
+    });
+    stream.on('data', (chunk) => chunks.push(chunk));
+    stream.on('end', () => resolve(Buffer.concat(chunks)));
+    stream.on('error', reject);
+    stream.end(Buffer.from(text));
+  });
+  await assert.rejects(
+    decodeChain([{ encoding: 'zstd', payload }], digestOf(text)),
+    corrupt,
+  );
+});
+
+test('TV-11 deltaAllowed boundary table', () => {
   const b = (o) => ({ depth: 0, chainBytes: 0, liveDependents: 0, ...o });
   assert.equal(deltaAllowed(b({ depth: 31 }), 100), true);
   assert.equal(deltaAllowed(b({ depth: 32 }), 100), false);
@@ -102,7 +149,7 @@ test('deltaAllowed boundary table', () => {
   );
 });
 
-test('acceptDelta boundary table', () => {
+test('TV-12 acceptDelta boundary table', () => {
   const base = { depth: 1, chainBytes: 100, liveDependents: 0 };
   assert.equal(acceptDelta(base, 1000, 1900), false); // chain 2000 ok but not small, no full size
   assert.equal(acceptDelta(base, 1000, 1900, 1901), true);
@@ -113,7 +160,7 @@ test('acceptDelta boundary table', () => {
   assert.equal(acceptDelta(base, 1000, 250, 250), false);
 });
 
-test('negatives: flipped byte, wrong digest, delta-first, lone surrogate, bad payload', async () => {
+test('TV-5 TV-10 TV-17 TV-20 negatives: flipped byte, wrong digest, delta-first, lone surrogate, bad payload', async () => {
   const t0 = prose(20_000),
     t1 = `${t0}!`;
   const root = await encodeFull(t0);
@@ -144,6 +191,7 @@ test('negatives: flipped byte, wrong digest, delta-first, lone surrogate, bad pa
   assert.throws(() => digestOf('x'.repeat(MAX_TEXT_BYTES + 1)), RangeError);
 });
 
+// Implementation test of the limiter itself; the module-level statements are proven below.
 test('admission: the 65th waiter gets CodecBusyError and permits recycle', async () => {
   const gate = Admission;
   const adm = new gate({ thresholdBytes: 10, permits: 4, maxWaiters: 64 });
@@ -188,7 +236,7 @@ async function burst(count, call) {
   };
 }
 
-test('compressible reconstructions are metered: 68 admitted, 4 refused, then again', async () => {
+test('TV-13 TV-14 compressible reconstructions are metered: 68 admitted, 4 refused, then again', async () => {
   const frame = await encodeFull(compressible);
   assert.equal(frame.encoding, 'zstd');
   assert.ok(
@@ -206,7 +254,7 @@ test('compressible reconstructions are metered: 68 admitted, 4 refused, then aga
   }
 });
 
-test('multi-frame chains take one permit each and do not deadlock when saturated', async () => {
+test('TV-13 TV-14 multi-frame chains take one permit each and do not deadlock when saturated', async () => {
   const t0 = compressible;
   const t1 = `${t0}1`;
   const t2 = `${t1}2`;
@@ -224,7 +272,7 @@ test('multi-frame chains take one permit each and do not deadlock when saturated
   assert.deepEqual([tail.accepted, tail.busy], [BOUND, 4]);
 });
 
-test('failed reconstructions release their permit and stay CorruptContentError', async () => {
+test('TV-10 TV-13 failed reconstructions release their permit and stay CorruptContentError', async () => {
   const text = prose(20_000);
   const root = await encodeFull(text);
   const junk = { encoding: 'zstd', payload: Buffer.from('junk') };
@@ -255,7 +303,7 @@ test('failed reconstructions release their permit and stay CorruptContentError',
   }
 });
 
-test('encodes and decodes share one budget', async () => {
+test('TV-13 TV-14 encodes and decodes share one budget', async () => {
   const frame = await encodeFull(compressible);
   const calls = [
     () => encodeFull(large('b')),
@@ -267,7 +315,7 @@ test('encodes and decodes share one budget', async () => {
   assert.deepEqual([out.accepted, out.busy], [BOUND, 4]);
 });
 
-test('large raw inputs are metered; small raw and small encodes are not', async () => {
+test('TV-13 TV-15 large raw inputs are metered; small raw and small encodes are not', async () => {
   const text = large('r');
   const raw = { encoding: 'raw', payload: Buffer.from(text) };
   const big = await burst(BOUND + 4, () => decodeChain([raw], digestOf(text)));

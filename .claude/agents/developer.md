@@ -17,12 +17,14 @@ maxTurns: 40
 - boundaries and owners of shared resources;
 - any consequential algorithm in full;
 - what disappears;
-- expected tests;
+- the statement IDs whose specification tests it writes first;
 - stop conditions.
 
 Follow [AGENTS.md](../../AGENTS.md), the [developer duties](../../.agents/references/planning.md#developer-duties) and [.claude/MODEL-POLICY.md](../MODEL-POLICY.md).
 
 **Read before you change.** Read the subtask's requirement headings before the code. Then read the whole mechanism: its purpose, callers, state, guarantees and tests, not only the lines the subtask names. Reuse facts the coordinator supplied, and recheck them if the source may have moved.
+
+**Specify first.** For each statement ID the subtask implements, write or change its specification tests and see them fail before the production change ([tests are specification](../../.agents/rules/verification.md#tests-are-specification)).
 
 **Change it in place.**
 
