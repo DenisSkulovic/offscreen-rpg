@@ -1,6 +1,6 @@
 # AGT-SIMP-03 | Final Agents internal cleanup
 
-**State: Done at source scope (2026-12-10).** Independent built-result review ACCEPT of `3bf7ca7fb` ([review](REVIEW.md)); squash-joined to `main` at `PENDING-SHA`. Closes the initial Agents renewal at source scope; not operationally qualified or deployed.
+**State: Done at source scope (2026-12-10).** Independent built-result review ACCEPT of `3bf7ca7fb` ([review](REVIEW.md)); squash-joined to `main` at `1d6a41e4b`. Closes the initial Agents renewal at source scope; not operationally qualified or deployed.
 **Kind:** implementation that narrows the public surface and removes unused machinery. Behavior, guarantees and accepted requirements are unchanged.
 **Authority:** coordinator commission "AGT-SIMP-03 | Final Agents internal cleanup", following the landed A01 (`0b28ead2c`) and A02 (`350567978`). Requirements: [Agents requirements](../../../../../../packages/ai/agents/REQUIREMENTS.md).
 **Integration target:** `main`, squash join.
@@ -125,5 +125,5 @@ All three are recorded in the Agents README.
 
 - **Review:** ChatGPT, ACCEPT of `3bf7ca7fb`, no Critical or High findings. Closure corrections applied: the stale duplicate-key wording is removed from the `workspace-tools.test.mjs` test title; the Agents README records the initial renewal as complete at source scope, not operationally qualified; the unchanged obligations above are kept.
 - **Reconciliation:** merged `main` `5719cd85b` (REQ-AUTH-01 policy and records only, no conflict).
-- **Join:** squash to `main` at `PENDING-SHA`. Merged-tree evidence is in the join commit.
+- **Join:** squash to `main` at `1d6a41e4b`. Merged-tree evidence is in the join commit.
 - **Not run:** durable Story Play, admission integrations, native delegation qualification. The Models specimen typecheck errors remain inherited. No further cleanup Change is commissioned.
