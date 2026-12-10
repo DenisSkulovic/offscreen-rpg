@@ -8,7 +8,7 @@ These are normative. Code and tests are judged against them, and code cannot ove
 
 | Folder | Standard name | Holds |
 | --- | --- | --- |
-| [product/](product/README.md) | Product requirements (PRD; ISO/IEC/IEEE 29148 StRS) | What the product does for its users: capabilities, rules and experience. Start with the [vision](product/foundations/vision.md). |
+| [product/](product/README.md) | Product requirements (PRD; ISO/IEC/IEEE 29148 StRS) | What the product does for its users: capabilities, rules and experience, in the [product document types](../.agents/rules/product-documentation.md). Start with the [vision](product/foundations/vision.md). |
 | [system/](system/README.md) | System requirements (29148 SyRS / SRS) | System-wide and cross-package guarantees: authority, identity, transactions, failure, security, performance. |
 
 Component requirements live beside each package, in its `REQUIREMENTS.md` or the `## Requirements` section of its README ([where requirements live](../REPOSITORY-STRUCTURE.md#where-requirements-live)).

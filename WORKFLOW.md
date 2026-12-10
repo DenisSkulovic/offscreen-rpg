@@ -109,7 +109,7 @@ Artifacts fall into three classes with different lifetimes. Confusing them is th
 | Engineering standards         | Process and coding standards                       | This process and the rules for doing the work                                                  | This page, [AGENTS.md](AGENTS.md), `.agents/rules/`, `.agents/references/` |
 | Capability status and roadmap | Status report, product roadmap                     | What is demonstrated today; strategic priority                                                 | [STATUS.md](STATUS.md), [ROADMAP.md](ROADMAP.md)                           |
 
-[Documentation](.agents/rules/documentation.md#requirement-sets) owns the requirement-set format and quality criteria; [repository structure](REPOSITORY-STRUCTURE.md#where-requirements-live) owns placement.
+[Documentation](.agents/rules/documentation.md#requirement-sets) owns the requirement-set format and quality criteria; [product documentation](.agents/rules/product-documentation.md) owns the product document types and their compliance audit; [repository structure](REPOSITORY-STRUCTURE.md#where-requirements-live) owns placement.
 
 **Work artifacts** exist to get one piece of work done. They are retired when it is done; their lasting results move into maintained specifications and records.
 

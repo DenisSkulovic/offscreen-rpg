@@ -1,6 +1,6 @@
 # Decision records
 
-ADRs record consequential choices, their rationale and when to revisit them. A dated decision is not evidence that code exists or that its original topology survives a repository reset. A proposal is not an accepted decision.
+Decision records hold consequential architecture and product choices, their rationale and when to revisit them. A dated decision is not evidence that code exists or that its original topology survives a repository reset. A proposal is not an accepted decision.
 
 | Record | Current standing |
 | --- | --- |
