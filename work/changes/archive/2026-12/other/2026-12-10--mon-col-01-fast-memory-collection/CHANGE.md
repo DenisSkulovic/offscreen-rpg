@@ -114,7 +114,7 @@ The real collector is driven through `_maybe_fast_tick()` with an injected monot
 
 **Negative evidence against the reviewed candidate** (`git archive` of `15390f42c` with only the corrected `test_collector.py`): all four H01/H02 witnesses fail. With the 150 ms delay it reads 4 times where 3 are expected. With the 250 ms delay the value lands in slot 0 where slot 1 is expected. With the 1.25 s delay the sample lands in the skipped window (start 6 s where 7 s is expected). For the 3 h gap it writes no gap record.
 
-**Suites (`infra/monitoring`, `python3 -m unittest`):** all 11 PASS, 205 tests:
+**Suites (`infra/monitoring`, `python3 -m unittest`):** all 11 PASS, 189 tests:
 
 | Suite                                               | Tests |
 | --------------------------------------------------- | ----- |
