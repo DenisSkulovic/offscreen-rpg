@@ -84,7 +84,7 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `experience/presentation.md` | Product promises | experience/play.md + design system | |
 | `experience/presentation.md` | Honesty gate (C3) | experience/play.md (honesty) + verification | |
 | `experience/return-and-journal.md` | (opening) | experience/journal-and-return.md | |
-| `experience/return-and-journal.md` | After absence | experience/journal-and-return.md | |
+| `experience/return-and-journal.md` | After absence | experience/journal-and-return.md (returning after a break); real-time absence → work/backlog/real-time-life (idea) | |
 | `experience/return-and-journal.md` | Reading a long life | experience/journal-and-return.md | |
 | `experience/return-and-journal.md` | Scene checkpoints, review and forks \| long-term target | experience/journal-and-return.md; rules → gameplay/continuity-and-history.md | |
 | `experience/return-and-journal.md` | No chapters | experience/journal-and-return.md | |
@@ -97,7 +97,7 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `foundations/concepts.md` | The Storyteller and Game Authority | foundations/glossary.md + owning gameplay/storyteller docs | |
 | `foundations/concepts.md` | Player and world concepts | foundations/glossary.md + owning gameplay/storyteller docs | |
 | `foundations/concepts.md` | Execution and storage concepts | system requirements (mechanism) | |
-| `foundations/concepts.md` | Worked example: one conversation, several decisions | labelled example in gameplay/actions-and-activities.md | |
+| `foundations/concepts.md` | Worked example: one conversation, several decisions | labelled example in gameplay/choices-and-interventions.md | |
 | `foundations/concepts.md` | What the game does not assume | foundations/vision.md (non-goals) | |
 | `foundations/vision.md` | (opening) | foundations/vision.md | |
 | `foundations/vision.md` | The product promise | foundations/vision.md (pillars) + owning gameplay docs | |
@@ -108,33 +108,33 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `foundations/vision.md` | The Storyteller | storyteller/role-and-authority.md + storyteller/creative-behavior.md; world sparsity → gameplay/worlds-and-entities.md | |
 | `foundations/vision.md` | The experience on screen | foundations/vision.md + experience/play.md, experience/story-context.md | |
 | `foundations/vision.md` | First playable target | experience/story-creation.md + gameplay/story-configuration.md; milestone sequence → ROADMAP | |
-| `foundations/vision.md` | Larger shared worlds | foundations/vision.md (co-op pillar) + gameplay/story-and-participation.md; dates → nowhere | |
+| `foundations/vision.md` | Larger shared worlds | foundations/vision.md (co-op pillar) + gameplay/story-and-participation.md; worlds of many participants → work/backlog/large-shared-worlds (idea); dates → nowhere | |
 | `foundations/vision.md` | Project purpose | foundations/vision.md + foundations/stakeholders.md (portfolio visitor) | |
-| `foundations/vision.md` | Earned life | gameplay/time-and-pace.md + gameplay/actions-and-activities.md | |
-| `foundations/vision.md` | Ordinary life and Storyteller scenes | gameplay/actions-and-activities.md + storyteller/creative-behavior.md | |
+| `foundations/vision.md` | Earned life | work/backlog/real-time-life (idea) | |
+| `foundations/vision.md` | Ordinary life and Storyteller scenes | storyteller/creative-behavior.md (ordinary stretches); activities and itineraries → work/backlog/real-time-life (idea) | |
 | `gameplay/README.md` | (opening) | router (rewritten) | |
 | `gameplay/README.md` | Explore by question | router (rewritten) | |
 | `gameplay/README.md` | How the concepts fit together | router (rewritten) | |
 | `gameplay/README.md` | Scenarios and current evidence | STATUS | |
-| `gameplay/acceptance-scenarios.md` | (opening) | scenarios/harbor-and-return.md | |
+| `gameplay/acceptance-scenarios.md` | (opening) | work/backlog/real-time-life (idea); check for mechanics-only parts first | |
 | `gameplay/acceptance-scenarios.md` | Storyteller refoundation acceptance narratives | scenarios/ (one per narrative) | |
-| `gameplay/acceptance-scenarios.md` | First solo acceptance walkthrough \| harbor and return | scenarios/harbor-and-return.md | |
-| `gameplay/acceptance-scenarios.md` | 1. Arrive and create | scenarios/harbor-and-return.md | |
-| `gameplay/acceptance-scenarios.md` | 2. Set out | scenarios/harbor-and-return.md | |
-| `gameplay/acceptance-scenarios.md` | 3. Meet the goblin | scenarios/harbor-and-return.md | |
-| `gameplay/acceptance-scenarios.md` | 4. Wait inside the apple | scenarios/harbor-and-return.md | |
-| `gameplay/acceptance-scenarios.md` | 5. Respond or miss the window | scenarios/harbor-and-return.md | |
-| `gameplay/acceptance-scenarios.md` | 6. Return and conclude | scenarios/harbor-and-return.md | |
+| `gameplay/acceptance-scenarios.md` | First solo acceptance walkthrough \| harbor and return | work/backlog/real-time-life (idea) | |
+| `gameplay/acceptance-scenarios.md` | 1. Arrive and create | work/backlog/real-time-life (idea) | |
+| `gameplay/acceptance-scenarios.md` | 2. Set out | work/backlog/real-time-life (idea) | |
+| `gameplay/acceptance-scenarios.md` | 3. Meet the goblin | work/backlog/real-time-life (idea) | |
+| `gameplay/acceptance-scenarios.md` | 4. Wait inside the apple | work/backlog/real-time-life (idea) | |
+| `gameplay/acceptance-scenarios.md` | 5. Respond or miss the window | work/backlog/real-time-life (idea) | |
+| `gameplay/acceptance-scenarios.md` | 6. Return and conclude | work/backlog/real-time-life (idea) | |
 | `gameplay/acceptance-scenarios.md` | What the first playable build should demonstrate | ROADMAP (increment scope) | |
-| `gameplay/acceptance-scenarios.md` | Long-life benchmark playthroughs | scenarios/long-life-*.md | |
-| `gameplay/actions-and-commitments.md` | (opening) | gameplay/actions-and-activities.md | |
-| `gameplay/actions-and-commitments.md` | Stable meanings | gameplay/actions-and-activities.md | |
-| `gameplay/actions-and-commitments.md` | One generic progression flow | gameplay/actions-and-activities.md | |
-| `gameplay/actions-and-commitments.md` | From intention to continuation | gameplay/actions-and-activities.md | |
-| `gameplay/actions-and-commitments.md` | Activity history and resumption | gameplay/actions-and-activities.md | |
-| `gameplay/actions-and-commitments.md` | Prepared local life while the Storyteller is dormant | gameplay/actions-and-activities.md | |
-| `gameplay/actions-and-commitments.md` | Storyteller-directed pace | gameplay/time-and-pace.md | |
-| `gameplay/actions-and-commitments.md` | What the game remembers (commitment view) | gameplay/actions-and-activities.md | |
+| `gameplay/acceptance-scenarios.md` | Long-life benchmark playthroughs | work/backlog/real-time-life (idea) | |
+| `gameplay/actions-and-commitments.md` | (opening) | gameplay/choices-and-interventions.md | |
+| `gameplay/actions-and-commitments.md` | Stable meanings | gameplay/choices-and-interventions.md + foundations/glossary.md | |
+| `gameplay/actions-and-commitments.md` | One generic progression flow | gameplay/choices-and-interventions.md | |
+| `gameplay/actions-and-commitments.md` | From intention to continuation | gameplay/choices-and-interventions.md | |
+| `gameplay/actions-and-commitments.md` | Activity history and resumption | work/backlog/real-time-life (idea) | |
+| `gameplay/actions-and-commitments.md` | Prepared local life while the Storyteller is dormant | work/backlog/real-time-life (idea) | |
+| `gameplay/actions-and-commitments.md` | Storyteller-directed pace | storyteller/creative-behavior.md (rhythm of narration and choices) | |
+| `gameplay/actions-and-commitments.md` | What the game remembers (commitment view) | gameplay/continuity-and-history.md | |
 | `gameplay/actions-and-commitments.md` | Judgment, chance and possessions | gameplay/mechanics.md + gameplay/possessions.md | |
 | `gameplay/actions-and-commitments.md` | Keeping inference affordable | policies/charges-and-spending.md or system requirements | |
 | `gameplay/actions-and-commitments.md` | Open / deferred product policy | Needs clarification notes in owners, or work/backlog | |
@@ -144,13 +144,13 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `gameplay/continuity.md` | Committed history and independent forks | gameplay/continuity-and-history.md | |
 | `gameplay/knowledge-and-perspective.md` | (opening) | gameplay/knowledge-and-perspective.md | |
 | `gameplay/knowledge-and-perspective.md` | Context and cost | storyteller/memory-and-research.md + policies/charges-and-spending.md | |
-| `gameplay/long-life-benchmark-playthroughs.md` | (opening) | scenarios/long-life-*.md | |
-| `gameplay/long-life-benchmark-playthroughs.md` | Vvardenfell benchmark: a life that takes time | scenarios/long-life-*.md | |
-| `gameplay/long-life-benchmark-playthroughs.md` | Space benchmark | scenarios/long-life-*.md | |
-| `gameplay/long-life-benchmark-playthroughs.md` | Small or abstract benchmark | scenarios/long-life-*.md | |
-| `gameplay/long-life-benchmark-playthroughs.md` | Routine-to-scene benchmark | scenarios/long-life-*.md | |
-| `gameplay/long-life-benchmark-playthroughs.md` | Chained journey with selected narration | scenarios/long-life-*.md | |
-| `gameplay/long-life-benchmark-playthroughs.md` | Benchmark questions | scenarios/long-life-*.md | |
+| `gameplay/long-life-benchmark-playthroughs.md` | (opening) | work/backlog/real-time-life (idea) | |
+| `gameplay/long-life-benchmark-playthroughs.md` | Vvardenfell benchmark: a life that takes time | work/backlog/real-time-life (idea) | |
+| `gameplay/long-life-benchmark-playthroughs.md` | Space benchmark | work/backlog/real-time-life (idea) | |
+| `gameplay/long-life-benchmark-playthroughs.md` | Small or abstract benchmark | work/backlog/real-time-life (idea) | |
+| `gameplay/long-life-benchmark-playthroughs.md` | Routine-to-scene benchmark | work/backlog/real-time-life (idea) | |
+| `gameplay/long-life-benchmark-playthroughs.md` | Chained journey with selected narration | work/backlog/real-time-life (idea) | |
+| `gameplay/long-life-benchmark-playthroughs.md` | Benchmark questions | work/backlog/real-time-life (idea) | |
 | `gameplay/possessions-and-exchanges.md` | (opening) | gameplay/possessions.md | |
 | `gameplay/possessions-and-exchanges.md` | Ownership and quantity | gameplay/possessions.md | |
 | `gameplay/possessions-and-exchanges.md` | A worked exchange | gameplay/possessions.md | |
@@ -170,18 +170,18 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `gameplay/space-and-movement.md` | (opening) | gameplay/space-and-movement.md | |
 | `gameplay/space-and-movement.md` | Places, scenes and cinematic presentation | gameplay/space-and-movement.md | |
 | `gameplay/space-and-movement.md` | Space, movement and maps | gameplay/space-and-movement.md | |
-| `gameplay/time-and-autonomy.md` | (opening) | gameplay/time-and-pace.md | |
-| `gameplay/time-and-autonomy.md` | Pace | gameplay/time-and-pace.md | |
-| `gameplay/time-and-autonomy.md` | Clock, consequences and narration | gameplay/time-and-pace.md | |
-| `gameplay/time-and-autonomy.md` | Calendars, seasons and story deadlines | gameplay/time-and-pace.md | |
-| `gameplay/time-and-autonomy.md` | Travel duration and progress | gameplay/space-and-movement.md + gameplay/time-and-pace.md | |
-| `gameplay/time-and-autonomy.md` | Response windows and absence | gameplay/absence.md | |
-| `gameplay/time-and-autonomy.md` | Routine execution and event escalation | gameplay/absence.md | |
-| `gameplay/time-and-autonomy.md` | Bounded plans for absence | gameplay/absence.md | |
-| `gameplay/time-and-autonomy.md` | Pause and resume | gameplay/absence.md | |
-| `gameplay/time-and-autonomy.md` | Notifications and reliability | experience/notifications.md | |
+| `gameplay/time-and-autonomy.md` | (opening) | work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Pace | storyteller/creative-behavior.md (narrative pace); real-time pace → work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Clock, consequences and narration | work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Calendars, seasons and story deadlines | gameplay/mechanics.md (fictional durations where rules apply); real-time deadlines → work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Travel duration and progress | work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Response windows and absence | work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Routine execution and event escalation | work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Bounded plans for absence | work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Pause and resume | work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Notifications and reliability | work/backlog/real-time-life (idea) | |
 | `gameplay/time-and-autonomy.md` | First playable scope | ROADMAP | |
-| `gameplay/time-and-autonomy.md` | Mechanical activities | gameplay/actions-and-activities.md | |
+| `gameplay/time-and-autonomy.md` | Mechanical activities | work/backlog/real-time-life (idea) | |
 | `gameplay/worlds-and-characters.md` | (opening) | gameplay/worlds-and-entities.md | |
 | `gameplay/worlds-and-characters.md` | Flexible settings and protagonists | gameplay/story-and-participation.md + gameplay/worlds-and-entities.md | |
 | `gameplay/worlds-and-characters.md` | Sparse world, three layers | gameplay/worlds-and-entities.md | |
@@ -197,7 +197,7 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `storyteller/behavior-and-quality.md` | Creative freedoms | storyteller/creative-behavior.md | |
 | `storyteller/behavior-and-quality.md` | Authority limits | storyteller/role-and-authority.md | |
 | `storyteller/behavior-and-quality.md` | Investigative writing, revision and delegation | storyteller/memory-and-research.md | |
-| `storyteller/behavior-and-quality.md` | Ordinary life and absence | storyteller/creative-behavior.md | |
+| `storyteller/behavior-and-quality.md` | Ordinary life and absence | storyteller/creative-behavior.md (ordinary stretches); absence → work/backlog/real-time-life (idea) | |
 | `storyteller/behavior-and-quality.md` | Falsifiable principles (adopted) | storyteller/creative-behavior.md | |
 | `storyteller/behavior-and-quality.md` | Evaluation and evidence | STATUS / verification; quality criteria → storyteller/creative-behavior.md | |
 | `storyteller/behavior-and-quality.md` | Narrative initiative | storyteller/creative-behavior.md | |

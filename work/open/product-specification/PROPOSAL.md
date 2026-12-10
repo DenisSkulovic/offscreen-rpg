@@ -18,6 +18,9 @@
 | The Library and workbench are the Storyteller's workspace. Players do not see their contents by default; optional player visibility is open. Developers and operators see everything. Players see what the Storyteller is doing (reading, writing), never a bare spinner. | `storyteller/library-and-workbench.md`; visibility as Needs clarification; activity indication in `experience/play.md`; inspection in `admin/investigation.md` |
 | A terminal mode is a possible future, not part of the first iteration. The client is Next.js and React. | Needs clarification note; no terminal surface |
 | Player-side purchases and allowances are open and not a priority. | Needs clarification note in `policies/charges-and-spending.md` |
+| The product is story co-creation with a writer: the Storyteller writes, participants steer through offered interventions, as a character, a group or a hand above the story. | The first vision pillar; `gameplay/story-and-participation.md` |
+| The current aim is limited: the Storyteller writes in its workspace and Library, participants read the passages it provides and choose among the options it offers. D&D-style mechanics will be supported later. Co-op stays, with or without mechanics. | D&D stays in `gameplay/mechanics.md`, marked `(not built)` |
+| Real-time life is not part of the product: earned progression, real elapsed time for actions, absence and response windows, unattended routines, notifications, and the long-life benchmarks. It is kept as an idea for later inspiration, not deleted. Worlds of many participants are likewise kept as an idea. | Their content moves to backlog ideas `work/backlog/real-time-life/` and `work/backlog/large-shared-worlds/`; no spec documents for time, absence or notifications |
 | `story-configuration.md` is its own document (decided by the agent on standards). | It owns how the independent choices combine, prepared vs custom stories, and what a campaign may lock; each system owns the meaning of its own option |
 
 ## Target tree
@@ -33,14 +36,12 @@ foundations/
 gameplay/
   story-and-participation.md      the story as the continuing unit; participants (at most one at first); viewpoint, focus, acting through actors
   worlds-and-entities.md          settings, sparse identity, when a person, place or object becomes continuity-relevant
-  actions-and-activities.md       intentions, choices, actions and activities, commitment and completion, itineraries, prepared local life
-  time-and-pace.md                pace configurations, clock participation, durations, calendars, deadlines; what never ages the world
-  absence.md                      response windows, unattended play under accepted rules, bounded plans, pause and resume
-  mechanics.md                    optional rule families and their authority over prose, checks and chance, visible rolls
+  choices-and-interventions.md    how participants intervene: offered options, choosing, how a choice becomes a committed continuation
+  mechanics.md                    optional rule families (D&D first) and their authority over prose, checks and chance, fictional durations
   possessions.md                  ownership, quantity, exchanges, earned value
   space-and-movement.md           places, travel, maps where a world has them
   knowledge-and-perspective.md    who knows what; a viewpoint never transfers knowledge or authority
-  continuity-and-history.md       what is recorded, consequences and risk, committed history, scene checkpoints and forks
+  continuity-and-history.md       what is recorded, consequences, committed history and chronology, scene checkpoints and forks
   story-configuration.md          prepared experience or custom story; independent choices; what a campaign locks
 
 storyteller/
@@ -56,8 +57,7 @@ experience/
   story-creation.md               Play a prepared experience, Customize, or write a Story Prompt
   play.md                         current passage, choosing, waiting and Storyteller activity, denied, error, stale offer, lost connection
   story-context.md                people, places, possessions and threads shown when useful and permitted
-  journal-and-return.md           returning after absence, reading a long history, checkpoints, starting a fork
-  notifications.md                contact outside the session, quiet hours
+  journal-and-return.md           returning after a break, reading a long history, checkpoints, starting a fork
   settings.md                     participant settings
 
 policies/
@@ -77,8 +77,7 @@ admin/
   commercial-operations.md        offers, entitlements, trust actions
 
 scenarios/
-  harbor-and-return.md            the first walkthrough
-  <one file per legacy acceptance and long-life benchmark narrative>
+  <one file per accepted acceptance narrative; the timed walkthrough and long-life benchmarks go to the real-time idea>
 ```
 
 The tree may change as documents are harvested; a change is recorded here and in the ledger.
