@@ -14,13 +14,12 @@ import {
 } from './db/queries.js';
 import {
   assertActive,
-  committedValue,
   denied,
-  financeTransaction,
   Rollback,
-  type FinanceLock,
+  runTransaction,
   type CommitUnknown,
   type Conflict,
+  type FinanceLock,
   type Refusal,
 } from './composition/finance.js';
 import { requireRun, type RunRef } from './composition/run.js';
@@ -50,31 +49,7 @@ import {
  * sticky hold observation instead.
  */
 
-/* ---------- Results and transaction runner ---------- */
-
 type Evidence = Observation['evidence'];
-
-export {
-  denied,
-  Rollback,
-  type CommitUnknown,
-  type Conflict,
-  type Refusal,
-} from './composition/finance.js';
-
-/**
- * One finance transaction for the runtime observation path and the operator
- * commands: `financeTransaction` takes the lock first; the typed failures map onto
- * each caller's result union.
- */
-export async function runTransaction<T extends { readonly status: string }>(
-  db: Db,
-  work: (tx: Tx, fin: FinanceLock) => Promise<T>,
-): Promise<T | Refusal | Conflict | CommitUnknown> {
-  return committedValue<T, Refusal | Conflict | CommitUnknown>(
-    await financeTransaction(db, work),
-  );
-}
 
 /* ---------- Hold reasons ---------- */
 
@@ -477,6 +452,36 @@ async function appendObservation(
   return row.id;
 }
 
+/**
+ * Append a `release_reserved` observation and move its attempt from `reserved` to
+ * `released`, pointing at it. A row that is no longer reserved is a conflict and
+ * rolls the transaction back. Callers build and authorize the observation.
+ */
+export async function recordRelease(
+  tx: Tx,
+  observation: typeof usageObservation.$inferInsert,
+  now: string,
+): Promise<void> {
+  await tx.insert(usageObservation).values(observation);
+  const moved = await tx
+    .update(usageAttempt)
+    .set({
+      state: 'released',
+      releaseObservationId: observation.id,
+      finalizedAt: now,
+    })
+    .where(
+      and(
+        eq(usageAttempt.id, observation.attemptId),
+        eq(usageAttempt.state, 'reserved'),
+      ),
+    )
+    .returning({ id: usageAttempt.id });
+  if (moved.length !== 1) {
+    throw new Rollback({ status: 'conflict' });
+  }
+}
+
 async function hasObservation(
   tx: Tx,
   attemptId: string,
@@ -732,20 +737,9 @@ export async function applyObservation(
     ) {
       return denied('not_reserved');
     }
-    const id = await plain();
-    const moved = await tx
-      .update(usageAttempt)
-      .set({ state: 'released', releaseObservationId: id, finalizedAt: now })
-      .where(
-        and(
-          eq(usageAttempt.id, attempt.id),
-          eq(usageAttempt.state, 'reserved'),
-        ),
-      )
-      .returning({ id: usageAttempt.id });
-    if (moved.length !== 1) {
-      throw new Rollback({ status: 'conflict' });
-    }
+    // The digest was looked up above, so this is a new observation.
+    const id = randomUUID();
+    await recordRelease(tx, { id, ...base }, now);
     return finish(tx, attempt.id, id, false, false);
   }
 

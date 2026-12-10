@@ -160,3 +160,16 @@ export function committedValue<T, F extends { readonly status: string }>(
     ? result.value
     : (result as unknown as F);
 }
+
+/**
+ * One finance transaction whose failures join the caller's own result union. The
+ * runtime observation path and the operator and allowance commands use it.
+ */
+export async function runTransaction<T extends { readonly status: string }>(
+  db: Db,
+  work: (tx: Tx, fin: FinanceLock) => Promise<T>,
+): Promise<T | Refusal | Conflict | CommitUnknown> {
+  return committedValue<T, Refusal | Conflict | CommitUnknown>(
+    await financeTransaction(db, work),
+  );
+}

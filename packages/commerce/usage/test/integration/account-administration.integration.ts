@@ -28,7 +28,8 @@ import {
   canonicalDigest,
   type ScopeRevision,
 } from '../../src/schemas.js';
-import { observeAttempt, runTransaction } from '../../src/settlement.js';
+import { runTransaction } from '../../src/composition/finance.js';
+import { observeAttempt } from '../../src/settlement.js';
 import {
   ALLOWANCE_ROLE,
   createAllowanceRole,

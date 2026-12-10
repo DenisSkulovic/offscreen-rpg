@@ -37,7 +37,7 @@ import {
   type CommitUnknown,
   type Conflict,
   type Refusal,
-} from './settlement.js';
+} from './composition/finance.js';
 
 /*
  * The two things a local staff member may do with one user's money: look at the

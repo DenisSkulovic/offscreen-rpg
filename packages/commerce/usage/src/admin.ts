@@ -12,12 +12,12 @@ import {
   findAccount,
   findLane,
   latestPolicy,
-  lockFinance,
   projectRule,
   readLaneHoldFacts,
   readTrustedPolicy,
   sampleNow,
   type Db,
+  type LaneRow,
   type Tx,
 } from './db/queries.js';
 import {
@@ -43,21 +43,23 @@ import {
 } from './schemas.js';
 import {
   applyObservation,
-  denied,
   evidenceMatchesIdentity,
   holdReasonOf,
   loadAttemptContext,
   missingMetering,
   numericEqual,
-  Rollback,
-  runTransaction,
   storedCorrelation,
   type AttemptContext,
+  type HoldReason,
+} from './settlement.js';
+import {
+  denied,
+  Rollback,
+  runTransaction,
   type CommitUnknown,
   type Conflict,
-  type HoldReason,
   type Refusal,
-} from './settlement.js';
+} from './composition/finance.js';
 
 /*
  * Protected operator commands (T05). Private to the package: not a root export,
@@ -307,10 +309,15 @@ async function findAction(tx: Tx, commandId: string) {
 
 type ActionInsert = typeof usageAdminAction.$inferInsert;
 
+/** What every receipt records besides its own fields: the command digest and time. */
+interface ActionStamp {
+  readonly digest: string;
+  readonly now: string;
+}
+
 function actionRow(
   command: AdminCommand,
-  digest: string,
-  now: string,
+  { digest, now }: ActionStamp,
   fields: Pick<ActionInsert, 'laneId'> & Partial<ActionInsert>,
 ): ActionInsert {
   return {
@@ -530,6 +537,29 @@ export async function publishPolicyInTransaction(
 
 /* ---------- Command execution ---------- */
 
+type Command<K extends AdminCommand['kind']> = Extract<
+  AdminCommand,
+  { kind: K }
+>;
+
+const refuse = (reason: string): never => {
+  throw new Rollback(denied(reason));
+};
+
+function applied(
+  cmd: AdminCommand,
+  resultRevision: bigint | null,
+  incident?: boolean,
+): Recorded {
+  return {
+    status: 'applied',
+    actionId: cmd.commandId,
+    kind: cmd.kind,
+    resultRevision: resultRevision?.toString() ?? null,
+    incident,
+  };
+}
+
 /**
  * Execute one protected command. The command ID is looked up first under the
  * finance lock: the same canonical digest returns the recorded historical outcome
@@ -548,11 +578,9 @@ export async function executeAdminCommand(
   }
   const cmd = parsed.data;
   const digest = canonicalDigest(cmd);
-  const laneId = 'laneId' in cmd ? cmd.laneId : null;
 
   return runTransaction<Recorded>(db, async (tx) => {
-    await lockFinance(tx);
-    const now = await sampleNow(tx);
+    const stamp: ActionStamp = { digest, now: await sampleNow(tx) };
 
     const prior = await findAction(tx, cmd.commandId);
     if (prior !== undefined) {
@@ -570,411 +598,477 @@ export async function executeAdminCommand(
     const authorized = await authority.authorize(tx, {
       operatorId: cmd.operatorId,
       kind: cmd.kind,
-      laneId,
+      laneId: 'laneId' in cmd ? cmd.laneId : null,
       commandId: cmd.commandId,
       commandDigest: digest,
       evidenceDigest: cmd.evidenceDigest,
     });
     if (!authorized.ok) {
-      throw new Rollback(denied('operator_unauthorized'));
+      return refuse('operator_unauthorized');
     }
 
-    const applied = (
-      resultRevision: bigint | null,
-      incident?: boolean,
-    ): Recorded => ({
-      status: 'applied',
-      actionId: cmd.commandId,
-      kind: cmd.kind,
-      resultRevision: resultRevision?.toString() ?? null,
-      incident,
-    });
-    const refuse = (reason: string): never => {
-      throw new Rollback(denied(reason));
-    };
-    const lane = laneId === null ? undefined : await findLane(tx, laneId);
-    if (laneId !== null && lane === undefined && cmd.kind !== 'create_lane') {
-      return refuse('lane_missing');
-    }
-
-    switch (cmd.kind) {
-      case 'create_lane': {
-        // At most one lane per transport; created disabled with no approved routes.
-        const transport = legacyScriptedTransport(cmd.transport);
-        const sameTransport = await tx
-          .select({ id: usageLane.id })
-          .from(usageLane)
-          .where(eq(usageLane.transport, transport))
-          .limit(1);
-        if (sameTransport.length > 0) {
-          return refuse('lane_exists');
-        }
-        await tx.insert(usageLane).values({
-          id: cmd.commandId,
-          issuer: cmd.issuer,
-          billingNamespace: cmd.billingNamespace,
-          transport,
-          mode: 'disabled',
-          revision: 1n,
-          lastResumeRevision: 0n,
-          routeApprovals: [],
-          changedAt: now,
-        });
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: cmd.commandId,
-            resultRevision: 1n,
-          }),
-        );
-        return applied(1n);
-      }
-
-      case 'configure_lane': {
-        if (lane === undefined) {
-          return refuse('lane_missing');
-        }
-        if (lane.revision !== BigInt(cmd.expectedRevision)) {
-          return refuse('revision_mismatch');
-        }
-        const laneTransport = lane.transport as LaneTransport;
-        const approvalRefusal = routeApprovalsValid(
-          laneTransport,
-          cmd.routeApprovals,
-        );
-        if (approvalRefusal !== undefined) {
-          return refuse(approvalRefusal);
-        }
-        const revision = nextRevision(lane.revision);
-        const approvalsChanged =
-          canonicalDigest(cmd.routeApprovals) !==
-          canonicalDigest(lane.routeApprovals);
-        let mode = cmd.disable ? 'disabled' : lane.mode;
-        // Live route binding changes require an explicit later resume.
-        if (laneTransport === 'live' && approvalsChanged) {
-          mode = 'disabled';
-        }
-        // Approved routes are replaced and the lane may be disabled, never enabled.
-        const moved = await tx
-          .update(usageLane)
-          .set({
-            routeApprovals: cmd.routeApprovals,
-            mode,
-            revision,
-            changedAt: now,
-          })
-          .where(
-            and(
-              eq(usageLane.id, lane.id),
-              eq(usageLane.revision, lane.revision),
-            ),
-          )
-          .returning({ id: usageLane.id });
-        if (moved.length !== 1) {
-          throw new Rollback({ status: 'conflict' });
-        }
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: lane.id,
-            expectedRevision: lane.revision,
-            resultRevision: revision,
-          }),
-        );
-        return applied(revision);
-      }
-
-      case 'create_account': {
-        const [taken] = await tx
-          .select({ id: usageAccount.id })
-          .from(usageAccount)
-          .where(eq(usageAccount.accountKey, cmd.accountKey));
-        if (taken !== undefined) {
-          return refuse('account_exists');
-        }
-        // Created disabled (fail closed); attribution is immutable afterwards.
-        await tx.insert(usageAccount).values({
-          id: cmd.commandId,
-          accountKey: cmd.accountKey,
-          ownerUserId: cmd.ownerUserId,
-          enabled: false,
-          revision: 1n,
-          createdAt: now,
-        });
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: cmd.laneId,
-            accountId: cmd.commandId,
-            resultRevision: 1n,
-          }),
-        );
-        return applied(1n);
-      }
-
-      case 'control_account': {
-        const account = await findAccount(tx, cmd.accountId);
-        if (account === undefined) {
-          return refuse('account_missing');
-        }
-        if (account.revision !== BigInt(cmd.expectedRevision)) {
-          return refuse('revision_mismatch');
-        }
-        const revision = nextRevision(account.revision);
-        const moved = await tx
-          .update(usageAccount)
-          .set({ enabled: cmd.enabled, revision })
-          .where(
-            and(
-              eq(usageAccount.id, account.id),
-              eq(usageAccount.revision, account.revision),
-            ),
-          )
-          .returning({ id: usageAccount.id });
-        if (moved.length !== 1) {
-          throw new Rollback({ status: 'conflict' });
-        }
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: cmd.laneId,
-            accountId: account.id,
-            expectedRevision: account.revision,
-            resultRevision: revision,
-          }),
-        );
-        return applied(revision);
-      }
-
-      case 'publish_policy': {
-        // A recorded story publication still replays above; no new one is accepted.
-        if (cmd.scopeKind === 'story') {
-          return refuse('story_policy_retired');
-        }
-        const scope: ScopeRef = { kind: cmd.scopeKind, key: cmd.scopeKey };
-        if (
-          (scope.kind === 'platform' && scope.key !== 'platform') ||
-          (scope.kind === 'account' && !uuidText.safeParse(scope.key).success)
-        ) {
-          return refuse('invalid_input');
-        }
-        if (
-          scope.kind === 'account' &&
-          (await findAccount(tx, scope.key)) === undefined
-        ) {
-          return refuse('account_missing');
-        }
-        const revision = await publishPolicyInTransaction(tx, {
-          command: cmd,
-          latest: await latestPolicy(tx, cmd.laneId, scope),
-          accountId: null,
-          resolutionEvidence: {},
-          now,
-        });
-        return applied(revision);
-      }
-
-      case 'reconcile_attempt': {
-        const context = await loadAttemptContext(tx, cmd.attemptId);
-        if (context?.lane.id !== cmd.laneId) {
-          return refuse('attempt_missing');
-        }
-        const { observation } = cmd;
-        if (
-          observation.source !== 'operator' ||
-          observation.actorId !== cmd.operatorId ||
-          observation.requiresHold ||
-          !evidenceMatchesIdentity(
-            observation.evidence,
-            storedCorrelation(context.operation, context.lane, context.attempt),
-          )
-        ) {
-          return refuse('invalid_input');
-        }
-        // Same SQL-only helper as the runtime path, inside this one transaction.
-        const outcome = await applyObservation(tx, context, observation, now);
-        if (outcome.status === 'denied') {
-          throw new Rollback(outcome);
-        }
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: context.lane.id,
-            attemptId: context.attempt.id,
-            resolutionEvidence: {
-              outcome: outcome.status,
-              observationId: outcome.observationId,
-            },
-          }),
-        );
-        return applied(null, outcome.status === 'conflict');
-      }
-
-      case 'acknowledge_incident': {
-        if (lane === undefined) {
-          return refuse('lane_missing');
-        }
-        if (lane.revision !== BigInt(cmd.expectedRevision)) {
-          return refuse('revision_mismatch');
-        }
-        const context = await loadAttemptContext(tx, cmd.attemptId);
-        if (context?.lane.id !== lane.id) {
-          return refuse('attempt_missing');
-        }
-        const [incident] = await tx
-          .select()
-          .from(usageObservation)
-          .where(
-            and(
-              eq(usageObservation.id, cmd.incidentId),
-              eq(usageObservation.attemptId, cmd.attemptId),
-            ),
-          );
-        if (!incident?.requiresHold) {
-          return refuse('incident_missing');
-        }
-        const reason = holdReasonOf(incident.evidence);
-        if (reason === undefined) {
-          return refuse('incident_unclassified');
-        }
-        const [competing] = await tx
-          .select({ id: usageAdminAction.id })
-          .from(usageAdminAction)
-          .where(
-            and(
-              eq(usageAdminAction.kind, 'acknowledge_incident'),
-              eq(usageAdminAction.incidentId, cmd.incidentId),
-            ),
-          );
-        if (competing !== undefined) {
-          throw new Rollback({ status: 'conflict' });
-        }
-        const settled = context.attempt.state === 'settled';
-        let releaseObservationId: string | null = null;
-        let releasedNoEffect = false;
-        if (
-          reason === 'state_mismatch' &&
-          context.attempt.state === 'released' &&
-          context.attempt.releaseObservationId !== null
-        ) {
-          releaseObservationId = context.attempt.releaseObservationId;
-          const [release] = await tx
-            .select()
-            .from(usageObservation)
-            .where(
-              and(
-                eq(usageObservation.id, releaseObservationId),
-                eq(usageObservation.attemptId, cmd.attemptId),
-              ),
-            );
-          const siblings = await tx
-            .select()
-            .from(usageObservation)
-            .where(
-              and(
-                eq(usageObservation.attemptId, cmd.attemptId),
-                eq(usageObservation.requiresHold, false),
-                ne(usageObservation.id, releaseObservationId),
-              ),
-            )
-            .limit(SIBLING_SCAN_LIMIT);
-          releasedNoEffect = releasedNoEffectDecision({
-            attemptState: context.attempt.state,
-            release,
-            siblings,
-          });
-        }
-        const refusal = ackRefusal({
-          reason,
-          settled,
-          meteringVerified:
-            reason === 'missing_metering' && settled
-              ? await meteringVerified(tx, context)
-              : false,
-          custodyCompatible: custodyCompatible(context),
-          releasedNoEffect,
-        });
-        if (refusal !== undefined) {
-          return refuse(refusal);
-        }
-        // Append-only: no expense, revision or mode change; no other incident matters.
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: lane.id,
-            attemptId: cmd.attemptId,
-            incidentId: cmd.incidentId,
-            expectedRevision: lane.revision,
-            resolutionEvidence: {
-              reason,
-              state: context.attempt.state,
-              ...(releasedNoEffect && releaseObservationId !== null
-                ? { releaseObservationId }
-                : {}),
-            },
-          }),
-        );
-        return applied(null);
-      }
-
-      case 'resume_lane': {
-        if (lane === undefined) {
-          return refuse('lane_missing');
-        }
-        if (lane.revision !== BigInt(cmd.expectedRevision)) {
-          return refuse('revision_mismatch');
-        }
-        const laneTransport = lane.transport as LaneTransport;
-        const requestedTransport = legacyScriptedTransport(cmd.transport);
-        if (requestedTransport !== laneTransport) {
-          return refuse('transport_mismatch');
-        }
-        const approvalRefusal = routeApprovalsValid(
-          laneTransport,
-          lane.routeApprovals,
-        );
-        if (approvalRefusal !== undefined) {
-          return refuse(approvalRefusal);
-        }
-        const exposure = await readLaneHoldFacts(tx, lane.id);
-        const policy = await policyState(tx, lane.id, now, laneTransport);
-        const approvals = routeApprovalsSchema.safeParse(lane.routeApprovals);
-        const refusal = resumeRefusal({
-          revision: lane.revision,
-          unresolvedEffect: exposure.unresolvedEffect,
-          unacknowledgedHold: exposure.unacknowledgedHold,
-          approvedRoutes: approvals.success ? approvals.data.length : 0,
-          platformPolicyComplete: policy.platformComplete,
-          headroomOk: policy.headroomOk,
-        });
-        if (refusal !== undefined) {
-          return refuse(refusal);
-        }
-        const revision = nextRevision(lane.revision);
-        const enabledMode =
-          laneTransport === 'live' ? 'live_enabled' : 'synthetic_only';
-        // The fence moves to the new revision; any later hold records a higher one.
-        const moved = await tx
-          .update(usageLane)
-          .set({
-            mode: enabledMode,
-            revision,
-            lastResumeRevision: revision,
-            changedAt: now,
-          })
-          .where(
-            and(
-              eq(usageLane.id, lane.id),
-              eq(usageLane.revision, lane.revision),
-            ),
-          )
-          .returning({ id: usageLane.id });
-        if (moved.length !== 1) {
-          throw new Rollback({ status: 'conflict' });
-        }
-        await tx.insert(usageAdminAction).values(
-          actionRow(cmd, digest, now, {
-            laneId: lane.id,
-            expectedRevision: lane.revision,
-            resultRevision: revision,
-          }),
-        );
-        return applied(revision);
-      }
-    }
+    return applyCommand(tx, cmd, stamp);
   });
+}
+
+/** One new command's own checks and writes, after replay and authorization. */
+async function applyCommand(
+  tx: Tx,
+  cmd: AdminCommand,
+  stamp: ActionStamp,
+): Promise<Recorded> {
+  // Every command but create_lane names an existing lane.
+  if (cmd.kind === 'create_lane') {
+    return createLane(tx, cmd, stamp);
+  }
+  const lane = (await findLane(tx, cmd.laneId)) ?? refuse('lane_missing');
+  switch (cmd.kind) {
+    case 'configure_lane':
+      return configureLane(tx, cmd, stamp, lane);
+    case 'create_account':
+      return createAccount(tx, cmd, stamp);
+    case 'control_account':
+      return controlAccount(tx, cmd, stamp);
+    case 'publish_policy':
+      return publishPolicy(tx, cmd, stamp);
+    case 'reconcile_attempt':
+      return reconcileAttempt(tx, cmd, stamp);
+    case 'acknowledge_incident':
+      return acknowledgeIncident(tx, cmd, stamp, lane);
+    case 'resume_lane':
+      return resumeLane(tx, cmd, stamp, lane);
+  }
+}
+
+/** At most one lane per transport, created disabled with no approved routes. */
+async function createLane(
+  tx: Tx,
+  cmd: Command<'create_lane'>,
+  stamp: ActionStamp,
+): Promise<Recorded> {
+  const { now } = stamp;
+  // At most one lane per transport; created disabled with no approved routes.
+  const transport = legacyScriptedTransport(cmd.transport);
+  const sameTransport = await tx
+    .select({ id: usageLane.id })
+    .from(usageLane)
+    .where(eq(usageLane.transport, transport))
+    .limit(1);
+  if (sameTransport.length > 0) {
+    return refuse('lane_exists');
+  }
+  await tx.insert(usageLane).values({
+    id: cmd.commandId,
+    issuer: cmd.issuer,
+    billingNamespace: cmd.billingNamespace,
+    transport,
+    mode: 'disabled',
+    revision: 1n,
+    lastResumeRevision: 0n,
+    routeApprovals: [],
+    changedAt: now,
+  });
+  await tx.insert(usageAdminAction).values(
+    actionRow(cmd, stamp, {
+      laneId: cmd.commandId,
+      resultRevision: 1n,
+    }),
+  );
+  return applied(cmd, 1n);
+}
+
+/** Replace approved routes and optionally disable; never enables. A live route change also disables until resume. */
+async function configureLane(
+  tx: Tx,
+  cmd: Command<'configure_lane'>,
+  stamp: ActionStamp,
+  lane: LaneRow,
+): Promise<Recorded> {
+  const { now } = stamp;
+  if (lane.revision !== BigInt(cmd.expectedRevision)) {
+    return refuse('revision_mismatch');
+  }
+  const laneTransport = lane.transport as LaneTransport;
+  const approvalRefusal = routeApprovalsValid(
+    laneTransport,
+    cmd.routeApprovals,
+  );
+  if (approvalRefusal !== undefined) {
+    return refuse(approvalRefusal);
+  }
+  const revision = nextRevision(lane.revision);
+  const approvalsChanged =
+    canonicalDigest(cmd.routeApprovals) !==
+    canonicalDigest(lane.routeApprovals);
+  let mode = cmd.disable ? 'disabled' : lane.mode;
+  // Live route binding changes require an explicit later resume.
+  if (laneTransport === 'live' && approvalsChanged) {
+    mode = 'disabled';
+  }
+  // Approved routes are replaced and the lane may be disabled, never enabled.
+  await updateLaneAtRevision(tx, lane, {
+    routeApprovals: cmd.routeApprovals,
+    mode,
+    revision,
+    changedAt: now,
+  });
+  await tx.insert(usageAdminAction).values(
+    actionRow(cmd, stamp, {
+      laneId: lane.id,
+      expectedRevision: lane.revision,
+      resultRevision: revision,
+    }),
+  );
+  return applied(cmd, revision);
+}
+
+/** A payer account, created disabled (fail closed); attribution is immutable afterwards. */
+async function createAccount(
+  tx: Tx,
+  cmd: Command<'create_account'>,
+  stamp: ActionStamp,
+): Promise<Recorded> {
+  const { now } = stamp;
+  const [taken] = await tx
+    .select({ id: usageAccount.id })
+    .from(usageAccount)
+    .where(eq(usageAccount.accountKey, cmd.accountKey));
+  if (taken !== undefined) {
+    return refuse('account_exists');
+  }
+  // Created disabled (fail closed); attribution is immutable afterwards.
+  await tx.insert(usageAccount).values({
+    id: cmd.commandId,
+    accountKey: cmd.accountKey,
+    ownerUserId: cmd.ownerUserId,
+    enabled: false,
+    revision: 1n,
+    createdAt: now,
+  });
+  await tx.insert(usageAdminAction).values(
+    actionRow(cmd, stamp, {
+      laneId: cmd.laneId,
+      accountId: cmd.commandId,
+      resultRevision: 1n,
+    }),
+  );
+  return applied(cmd, 1n);
+}
+
+/** Enable or disable one payer account at its expected revision. */
+async function controlAccount(
+  tx: Tx,
+  cmd: Command<'control_account'>,
+  stamp: ActionStamp,
+): Promise<Recorded> {
+  const account = await findAccount(tx, cmd.accountId);
+  if (account === undefined) {
+    return refuse('account_missing');
+  }
+  if (account.revision !== BigInt(cmd.expectedRevision)) {
+    return refuse('revision_mismatch');
+  }
+  const revision = nextRevision(account.revision);
+  const moved = await tx
+    .update(usageAccount)
+    .set({ enabled: cmd.enabled, revision })
+    .where(
+      and(
+        eq(usageAccount.id, account.id),
+        eq(usageAccount.revision, account.revision),
+      ),
+    )
+    .returning({ id: usageAccount.id });
+  if (moved.length !== 1) {
+    throw new Rollback({ status: 'conflict' });
+  }
+  await tx.insert(usageAdminAction).values(
+    actionRow(cmd, stamp, {
+      laneId: cmd.laneId,
+      accountId: account.id,
+      expectedRevision: account.revision,
+      resultRevision: revision,
+    }),
+  );
+  return applied(cmd, revision);
+}
+
+/** Operator policy publication for the platform or one account scope. */
+async function publishPolicy(
+  tx: Tx,
+  cmd: Command<'publish_policy'>,
+  stamp: ActionStamp,
+): Promise<Recorded> {
+  const { now } = stamp;
+  // A recorded story publication still replays above; no new one is accepted.
+  if (cmd.scopeKind === 'story') {
+    return refuse('story_policy_retired');
+  }
+  const scope: ScopeRef = { kind: cmd.scopeKind, key: cmd.scopeKey };
+  if (
+    (scope.kind === 'platform' && scope.key !== 'platform') ||
+    (scope.kind === 'account' && !uuidText.safeParse(scope.key).success)
+  ) {
+    return refuse('invalid_input');
+  }
+  if (
+    scope.kind === 'account' &&
+    (await findAccount(tx, scope.key)) === undefined
+  ) {
+    return refuse('account_missing');
+  }
+  const revision = await publishPolicyInTransaction(tx, {
+    command: cmd,
+    latest: await latestPolicy(tx, cmd.laneId, scope),
+    accountId: null,
+    resolutionEvidence: {},
+    now,
+  });
+  return applied(cmd, revision);
+}
+
+/** A protected operator observation, applied through the runtime settlement path. */
+async function reconcileAttempt(
+  tx: Tx,
+  cmd: Command<'reconcile_attempt'>,
+  stamp: ActionStamp,
+): Promise<Recorded> {
+  const { now } = stamp;
+  const context = await loadAttemptContext(tx, cmd.attemptId);
+  if (context?.lane.id !== cmd.laneId) {
+    return refuse('attempt_missing');
+  }
+  const { observation } = cmd;
+  if (
+    observation.source !== 'operator' ||
+    observation.actorId !== cmd.operatorId ||
+    observation.requiresHold ||
+    !evidenceMatchesIdentity(
+      observation.evidence,
+      storedCorrelation(context.operation, context.lane, context.attempt),
+    )
+  ) {
+    return refuse('invalid_input');
+  }
+  // Same SQL-only helper as the runtime path, inside this one transaction.
+  const outcome = await applyObservation(tx, context, observation, now);
+  if (outcome.status === 'denied') {
+    throw new Rollback(outcome);
+  }
+  await tx.insert(usageAdminAction).values(
+    actionRow(cmd, stamp, {
+      laneId: context.lane.id,
+      attemptId: context.attempt.id,
+      resolutionEvidence: {
+        outcome: outcome.status,
+        observationId: outcome.observationId,
+      },
+    }),
+  );
+  return applied(cmd, null, outcome.status === 'conflict');
+}
+
+/** Acknowledge one hold on evidence for its own reason; other incidents are irrelevant. */
+async function acknowledgeIncident(
+  tx: Tx,
+  cmd: Command<'acknowledge_incident'>,
+  stamp: ActionStamp,
+  lane: LaneRow,
+): Promise<Recorded> {
+  if (lane.revision !== BigInt(cmd.expectedRevision)) {
+    return refuse('revision_mismatch');
+  }
+  const context = await loadAttemptContext(tx, cmd.attemptId);
+  if (context?.lane.id !== lane.id) {
+    return refuse('attempt_missing');
+  }
+  const reason = await unacknowledgedHoldReason(tx, cmd);
+  const settled = context.attempt.state === 'settled';
+  const releaseObservationId =
+    reason === 'state_mismatch'
+      ? await releasedNoEffectProof(tx, context)
+      : undefined;
+  const refusal = ackRefusal({
+    reason,
+    settled,
+    meteringVerified:
+      reason === 'missing_metering' && settled
+        ? await meteringVerified(tx, context)
+        : false,
+    custodyCompatible: custodyCompatible(context),
+    releasedNoEffect: releaseObservationId !== undefined,
+  });
+  if (refusal !== undefined) {
+    return refuse(refusal);
+  }
+  // Append-only: no expense, revision or mode change; no other incident matters.
+  await tx.insert(usageAdminAction).values(
+    actionRow(cmd, stamp, {
+      laneId: lane.id,
+      attemptId: cmd.attemptId,
+      incidentId: cmd.incidentId,
+      expectedRevision: lane.revision,
+      resolutionEvidence: {
+        reason,
+        state: context.attempt.state,
+        ...(releaseObservationId === undefined ? {} : { releaseObservationId }),
+      },
+    }),
+  );
+  return applied(cmd, null);
+}
+
+/** Re-enable a held lane when nothing is unresolved, routes are approved and every rule has headroom. */
+async function resumeLane(
+  tx: Tx,
+  cmd: Command<'resume_lane'>,
+  stamp: ActionStamp,
+  lane: LaneRow,
+): Promise<Recorded> {
+  const { now } = stamp;
+  if (lane.revision !== BigInt(cmd.expectedRevision)) {
+    return refuse('revision_mismatch');
+  }
+  const laneTransport = lane.transport as LaneTransport;
+  const requestedTransport = legacyScriptedTransport(cmd.transport);
+  if (requestedTransport !== laneTransport) {
+    return refuse('transport_mismatch');
+  }
+  const approvalRefusal = routeApprovalsValid(
+    laneTransport,
+    lane.routeApprovals,
+  );
+  if (approvalRefusal !== undefined) {
+    return refuse(approvalRefusal);
+  }
+  const exposure = await readLaneHoldFacts(tx, lane.id);
+  const policy = await policyState(tx, lane.id, now, laneTransport);
+  const approvals = routeApprovalsSchema.safeParse(lane.routeApprovals);
+  const refusal = resumeRefusal({
+    revision: lane.revision,
+    unresolvedEffect: exposure.unresolvedEffect,
+    unacknowledgedHold: exposure.unacknowledgedHold,
+    approvedRoutes: approvals.success ? approvals.data.length : 0,
+    platformPolicyComplete: policy.platformComplete,
+    headroomOk: policy.headroomOk,
+  });
+  if (refusal !== undefined) {
+    return refuse(refusal);
+  }
+  const revision = nextRevision(lane.revision);
+  const enabledMode =
+    laneTransport === 'live' ? 'live_enabled' : 'synthetic_only';
+  // The fence moves to the new revision; any later hold records a higher one.
+  await updateLaneAtRevision(tx, lane, {
+    mode: enabledMode,
+    revision,
+    lastResumeRevision: revision,
+    changedAt: now,
+  });
+  await tx.insert(usageAdminAction).values(
+    actionRow(cmd, stamp, {
+      laneId: lane.id,
+      expectedRevision: lane.revision,
+      resultRevision: revision,
+    }),
+  );
+  return applied(cmd, revision);
+}
+
+/**
+ * The classified reason of the exact hold being acknowledged. A missing or
+ * unclassified hold refuses; one that already has an acknowledgement conflicts.
+ */
+async function unacknowledgedHoldReason(
+  tx: Tx,
+  cmd: Command<'acknowledge_incident'>,
+): Promise<HoldReason> {
+  const [incident] = await tx
+    .select()
+    .from(usageObservation)
+    .where(
+      and(
+        eq(usageObservation.id, cmd.incidentId),
+        eq(usageObservation.attemptId, cmd.attemptId),
+      ),
+    );
+  if (!incident?.requiresHold) {
+    return refuse('incident_missing');
+  }
+  const reason = holdReasonOf(incident.evidence);
+  if (reason === undefined) {
+    return refuse('incident_unclassified');
+  }
+  const [competing] = await tx
+    .select({ id: usageAdminAction.id })
+    .from(usageAdminAction)
+    .where(
+      and(
+        eq(usageAdminAction.kind, 'acknowledge_incident'),
+        eq(usageAdminAction.incidentId, cmd.incidentId),
+      ),
+    );
+  if (competing !== undefined) {
+    throw new Rollback({ status: 'conflict' });
+  }
+  return reason;
+}
+
+/**
+ * The release observation proving that a released attempt had no effect, or
+ * undefined when its stored custody does not prove it (`releasedNoEffectDecision`).
+ */
+async function releasedNoEffectProof(
+  tx: Tx,
+  { attempt }: AttemptContext,
+): Promise<string | undefined> {
+  const releaseObservationId = attempt.releaseObservationId;
+  if (attempt.state !== 'released' || releaseObservationId === null) {
+    return undefined;
+  }
+  const [release] = await tx
+    .select()
+    .from(usageObservation)
+    .where(
+      and(
+        eq(usageObservation.id, releaseObservationId),
+        eq(usageObservation.attemptId, attempt.id),
+      ),
+    );
+  const siblings = await tx
+    .select()
+    .from(usageObservation)
+    .where(
+      and(
+        eq(usageObservation.attemptId, attempt.id),
+        eq(usageObservation.requiresHold, false),
+        ne(usageObservation.id, releaseObservationId),
+      ),
+    )
+    .limit(SIBLING_SCAN_LIMIT);
+  return releasedNoEffectDecision({
+    attemptState: attempt.state,
+    release,
+    siblings,
+  })
+    ? releaseObservationId
+    : undefined;
+}
+
+/** Move a lane from the revision that was read; a concurrent move conflicts. */
+async function updateLaneAtRevision(
+  tx: Tx,
+  lane: LaneRow,
+  values: Partial<typeof usageLane.$inferInsert>,
+): Promise<void> {
+  const moved = await tx
+    .update(usageLane)
+    .set(values)
+    .where(
+      and(eq(usageLane.id, lane.id), eq(usageLane.revision, lane.revision)),
+    )
+    .returning({ id: usageLane.id });
+  if (moved.length !== 1) {
+    throw new Rollback({ status: 'conflict' });
+  }
 }
