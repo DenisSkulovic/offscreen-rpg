@@ -48,7 +48,7 @@ Standing is summarized here; each record owns the detail.
 | [SPG-D01 Story Play generation step](open/story-play-generation-step/PROPOSAL.md) | Baseline approved 2026-12-09; [epic](open/story-play-generation-step/implementation/EPIC.md): SPG-01 planned, not selected |
 | [Agent observability](open/agent-observability/EPIC.md) (epic) | Boundary A approved ([design](open/agent-observability/WRITER-QUALITY-EVALUATION.md)); OBS-01 to OBS-03 merged; [OBS-06](open/agent-observability/obs-06-local-acceptance/ISSUE.md) open |
 | [GRAF-D01 operational observability](open/grafana-observability/PROPOSAL.md) | D1 baseline approved; [epic](open/grafana-observability/implementation/EPIC.md): issue 04 open, joint G1–G4 not passed |
-| [Product specification restructure](open/product-specification/PROPOSAL.md) | Foundations accepted; story documents next |
+| [Product specification restructure](open/product-specification/PROPOSAL.md) | Foundations and story accepted; Storyteller documents in progress |
 
 ## Elsewhere
 
