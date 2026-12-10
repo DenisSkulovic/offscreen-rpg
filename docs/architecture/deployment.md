@@ -1,8 +1,8 @@
 # Deployment
 
-**View:** deployment. **Concern:** what runs where? Commands are in the [development guide](../guides/development.md) and the [deployment testing runbook](../runbooks/deployment-testing.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
+**View:** deployment. **Concern:** what runs where? Commands are in the [development guide](../guides/development.md) and the [release runbook](../runbooks/deployment-testing.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
 
-There are two environments with source today. A release environment is owner intent without a design ([risks and debt](risks-and-debt.md)).
+There are two environments. Development runs the applications on the host beside Docker Compose. Release runs the built images on Kubernetes: today a Kind cluster on a workstation; the same chart is meant for any conforming cluster.
 
 ## Development
 
@@ -43,11 +43,11 @@ flowchart LR
 
 Each checkout gets its own Compose project, ports and data, so several checkouts can run side by side. No Kubernetes is involved.
 
-## Deployment testing
+## Release
 
 ```mermaid
 ---
-title: Deployment testing cluster (kind-offscreen-test)
+title: Release cluster (kind-offscreen-test)
 ---
 flowchart LR
     subgraph Kind[One-node Kind cluster]
@@ -70,4 +70,4 @@ flowchart LR
 | Edge | Traefik implementing the Gateway API, cluster-internal | [`infra/platform/gateway/`](../../infra/platform/gateway) |
 | Cluster | One disposable Kind node | [`infra/clusters/`](../../infra/clusters/README.md) |
 
-This environment rehearses the application release path only. It has no Worker, Temporal, object storage, Redis or telemetry, so story writing cannot run in it.
+The release environment runs Web, API, migrations and PostgreSQL only. It has no Worker, Temporal, object storage, Redis or telemetry yet, so story writing cannot run in it ([risks and debt](risks-and-debt.md)).

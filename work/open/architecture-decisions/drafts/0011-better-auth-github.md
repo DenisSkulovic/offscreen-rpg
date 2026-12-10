@@ -45,7 +45,7 @@ We will authenticate with Better Auth, using GitHub OAuth as the only sign-in me
 - OAuth protocol details, session lifecycle and route rate limits come from a maintained library instead of Storyhand code.
 - Revocation and expiry take effect at every API replica, because each read checks the database.
 - Every authenticated request costs one database read; the session store's availability is part of the API's availability.
-- Participants need a GitHub account. This suits a private development and lab audience and narrows a public one; opening registration or adding a sign-in method is a separate owner decision, and a second method also needs an account-linking decision.
+- Participants need a GitHub account. This suits a private audience and narrows a public one; opening registration or adding a sign-in method is a separate owner decision, and a second method also needs an account-linking decision.
 - The library's defaults do not always match the required guarantees, so the authentication package carries corrections at the host boundary, and each library upgrade has to recheck them.
 - Staff step-up and terminal pairing are intended capabilities that will need their own credential designs on top of this session model.
 

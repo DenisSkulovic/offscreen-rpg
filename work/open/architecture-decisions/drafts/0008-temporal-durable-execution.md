@@ -58,7 +58,7 @@ The workflows and activities live in the story-play package. The Worker applicat
 - Running attempts finish on the build that started them, so Worker releases are versioned and old builds drain before retirement.
 - Activity inputs and results carry story content into history. That content is encrypted, large payloads leave history ([0010](0010-s3-object-storage.md)), and story erasure deletes the matching workflow histories.
 - Temporal's own retry cannot resolve a paid step whose outcome is unknown. That case is handled by recovery against PostgreSQL and Usage.
-- The deployment testing environment does not run Temporal today, so story writing has not run in a cluster.
+- The release environment does not run Temporal today, so story writing has not run in a cluster.
 
 ## Revisit when
 
