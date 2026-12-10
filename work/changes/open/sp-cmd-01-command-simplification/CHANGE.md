@@ -1,6 +1,6 @@
 # Change: simplify Story Play existing-story command admission (SP-CMD-01)
 
-**State:** Built; awaiting independent built-result review (2026-12-10). Not joined.
+**State:** Built-result review REVISE, proof correction only ([REVIEW.md](REVIEW.md)); witness corrected on refreshed `main` `67a1ae6d5`; awaiting focused proof confirmation (2026-12-10). Not joined.
 **Kind:** `implementation` (simplification; requirements unchanged).
 **Approval and owner:** owner-authorized assignment given by the owner in the Claude Code session, 2026-12-10, from a brief prepared with the ChatGPT coordinator; compact direct route, one Sonnet implementation agent.
 **Planner admission:** compact direct work; this file alone carries impact and reconciliation.
@@ -41,11 +41,12 @@ Built on `main` `9532c7434` (no Story Play drift from the inspected `569b8a7da`)
 
   `quote.test.ts`'s fixture returns the shared projection; foreign/missing attempt refusal is kept.
 
-- Native `command-admission`, `admission` and `launch-admission`, serial: **66/66 PASS in 6 of 8 complete runs** of the candidate; each run used a fresh container. The other 2 runs failed one witness, "one decision key sent with two different options admits one and conflicts the other". The captured failure is `quote_invalid` where `operation_conflict` was expected. In that test, both requests use the quote signed for option 0. When the option-1 request takes the command-key lock first, no receipt exists yet, so it is a new command and is correctly refused on its quote. The option-0 request is then admitted. The test assumes option 0 always wins the lock. Ordering and refusal precedence for both orderings are identical in the baseline: the decision path does nothing before the quote check in either version. Frequency: candidate 2/8 failures in complete three-suite runs, 0/16 when the file or the race tests run alone; unmodified `main` `9532c7434` 0/6 in complete runs and 0/4 alone. The intermittency is root-caused but **not proven inherited**; the witness is unchanged. Concurrent identical commands, competing slots, publication races, revoked participants, retry clearance and incompatible composition passed in every run.
-- `pnpm check:structure` PASS after `--prune`; `git diff --check` PASS.
+- Native `command-admission`, `admission` and `launch-admission`, serial, first candidate `abac59922`: 66/66 PASS in 6 of 8 complete runs. The other 2 failed the old witness "one decision key sent with two different options", which sent option 1 with the quote signed for option 0 and so assumed option 0 always won the command-key lock; the contract does not guarantee that order (review H01).
+- **Correction (H01, test only).** The race witness now sends two independently valid server-issued quotes for the same actor, story and command key (option 0 through `quotedCommand`; option 1 through `quoteCommand` with the first command's key). Whichever wins, it asserts one `admitted`, one `operation_conflict`, `ONE_ADMISSION` and the persisted `chosen_option_ordinal` of the winning request. A new deterministic witness on a fresh passage sends option 1 with the option-0 quote before any receipt (`quote_invalid`, no writes), then the valid option-0 command (admitted, `ONE_ADMISSION`), then the altered request again (`operation_conflict`, no writes). No production change.
+- Refreshed on `main` `67a1ae6d5` (clean merge; the Usage and Collections simplifications and Story Play retrieval changes are kept). Corrected candidate: Story Play `typecheck` PASS; unit **418/418 PASS**; native `command-admission` alone **29/29 PASS**; the three-suite campaign once **67/67 PASS**, each on a fresh container.
+- `pnpm check:structure` PASS (against `67a1ae6d5`); `git diff --check` PASS.
 
 ## Remaining obligations
 
-- Independent built-result review, then join.
-- Reviewer decision: the "two different options" witness depends on which request takes the command-key lock first (see Results). Fixing that is a test change, so it was left as is; a deterministic ordering would need its own authorization.
+- Focused proof confirmation of the corrected candidate, then join.
 - SPG-01 (uncommissioned) must consume this command baseline.

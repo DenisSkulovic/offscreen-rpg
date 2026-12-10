@@ -15,6 +15,7 @@ import {
   type CommandDeps,
 } from '../../src/commands/run-command.js';
 import { openAttemptOperation } from '../../src/commands/funding.js';
+import { quoteCommand } from '../../src/commands/quotes.js';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
 import {
   readLaunchStatus,
@@ -40,6 +41,7 @@ import {
   launchedRef,
   operationOf as operationFor,
   overlap as overlapIn,
+  KEYS,
   POLICY,
   quotedCommand as quotedFor,
   ROUTE,
@@ -239,22 +241,37 @@ test('two concurrent identical decisions admit once and the loser replays', asyn
   assert.deepEqual(delta, ONE_ADMISSION);
 });
 
-test('one decision key sent with two different options admits one and conflicts the other', async () => {
+test('one decision key with two valid quotes for different options admits one and conflicts the other', async () => {
   const s = await passage([
     { label: 'Go on', intent: 'Continue the scene.' },
     { label: 'Turn back', intent: 'Leave the scene.' },
   ]);
-  const decision = await quotedCommand(s.player, s.storyId, 'decision', {
+  const first = await quotedCommand(s.player, s.storyId, 'decision', {
     expectedPublicationId: s.passageId,
     optionOrdinal: 0,
   });
+  const tuple = { expectedPublicationId: s.passageId, optionOrdinal: 1 };
+  const quote = await quoteCommand(
+    h.db,
+    {
+      authority: h.deps().authority,
+      storyRuntime: h.deps().storyRuntime,
+      keys: KEYS,
+    },
+    s.player.actor,
+    s.storyId,
+    { purpose: 'decision', commandKey: first.operationId, tuple },
+  );
+  assert.ok('quoteToken' in quote, JSON.stringify(quote));
+  const second = {
+    ...first.request,
+    ...tuple,
+    quoteToken: quote.quoteToken,
+  };
   const { result, delta } = await added(() =>
     Promise.all([
-      decision.send(),
-      admitDecision(h.db, commandDeps(), s.player.actor, {
-        ...decision.request,
-        optionOrdinal: 1,
-      }),
+      first.send(),
+      admitDecision(h.db, commandDeps(), s.player.actor, second),
     ]),
   );
   assert.deepEqual(
@@ -267,6 +284,34 @@ test('one decision key sent with two different options admits one and conflicts 
     refused('operation_conflict'),
   );
   assert.deepEqual(delta, ONE_ADMISSION);
+  const winner = result.findIndex((r) => r.status === 'admitted');
+  const admitted = result[winner]!;
+  assert.ok(admitted.status === 'admitted');
+  assert.equal(
+    (await admissionRow(admitted.admissionId))!.chosen_option_ordinal,
+    winner,
+  );
+});
+
+test('a request altered from its quote is refused before a receipt and conflicts after one', async () => {
+  const s = await passage([
+    { label: 'Go on', intent: 'Continue the scene.' },
+    { label: 'Turn back', intent: 'Leave the scene.' },
+  ]);
+  const decision = await quotedCommand(s.player, s.storyId, 'decision', {
+    expectedPublicationId: s.passageId,
+    optionOrdinal: 0,
+  });
+  const altered = () =>
+    admitDecision(h.db, commandDeps(), s.player.actor, {
+      ...decision.request,
+      optionOrdinal: 1,
+    });
+  assert.deepEqual(await writesNothing(altered), refused('quote_invalid'));
+  const { result, delta } = await added(decision.send);
+  assert.equal(result.status, 'admitted', h.errors.join());
+  assert.deepEqual(delta, ONE_ADMISSION);
+  assert.deepEqual(await writesNothing(altered), refused('operation_conflict'));
 });
 
 test('a decision on a stale head or an unoffered option is refused', async () => {
