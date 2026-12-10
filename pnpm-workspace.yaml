@@ -20,7 +20,7 @@ catalog:
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
   '@vitejs/plugin-react': 4.7.0
-  better-auth: 1.7.5
+  better-auth: 1.7.30
   drizzle-orm: 0.45.2
   happy-dom: 18.0.1
   next: 16.3.5
@@ -38,4 +38,5 @@ allowBuilds:
   protobufjs: true
   msw: true
 patchedDependencies:
+  '@better-auth/core@1.7.30': patches/@better-auth__core@1.7.30.patch
   drizzle-orm@0.45.2: patches/drizzle-orm@0.45.2.patch

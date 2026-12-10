@@ -79,10 +79,21 @@ test('auth config accepts distinct cookie prefixes and rejects invalid ones', ()
   assert.equal(second.cookiePrefix, 'offscreen-dev-10');
   assert.notEqual(first.cookiePrefix, second.cookiePrefix);
   assert.equal(first.githubClientId, 'test');
-  for (const prefix of ['', ' ', 'Offscreen', 'a.b', 'has space', 'a'.repeat(64), '-slot']) {
+  for (const prefix of [
+    '',
+    ' ',
+    'Offscreen',
+    'a.b',
+    'has space',
+    'a'.repeat(64),
+    '-slot',
+  ]) {
     assert.throws(
       () => readAuthConfig({ ...valid, BETTER_AUTH_COOKIE_PREFIX: prefix }),
-      { message: 'Invalid authentication configuration: BETTER_AUTH_COOKIE_PREFIX' },
+      {
+        message:
+          'Invalid authentication configuration: BETTER_AUTH_COOKIE_PREFIX',
+      },
     );
   }
 });
@@ -103,4 +114,21 @@ test('removed local bypass flags do not authenticate or relax GitHub requirement
       return true;
     },
   );
+});
+
+test('an environment that would turn SDK telemetry on is refused before construction', () => {
+  for (const value of ['1', 'true', 'TRUE', 'yes']) {
+    assert.throws(
+      () => readAuthConfig({ ...valid, BETTER_AUTH_TELEMETRY: value }),
+      {
+        message: 'Invalid authentication configuration: BETTER_AUTH_TELEMETRY',
+      },
+    );
+  }
+  for (const value of ['', '0', 'false', 'FALSE']) {
+    assert.equal(
+      readAuthConfig({ ...valid, BETTER_AUTH_TELEMETRY: value }).origin,
+      valid.APP_ORIGIN,
+    );
+  }
 });

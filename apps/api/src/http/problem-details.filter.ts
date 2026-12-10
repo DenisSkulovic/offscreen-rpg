@@ -99,14 +99,76 @@ function classify(exception: unknown): Problem {
   return refusal('internal_error');
 }
 
+const fallbackLogger = new NestCommonLogger('ProblemDetails');
+
 /**
  * The one error renderer of `/api`: RFC 9457 Problem Details with a stable `code` and nothing
- * taken from the error's text. Routes outside `/api` (health) keep Nest's native bodies.
+ * taken from the error's text. Also used by the raw Better Auth mount, which Nest filters do not
+ * reach; that mount writes nothing before its handler settles, so a failure carries no auth header.
  */
+export function sendProblem(
+  exception: unknown,
+  request: Request,
+  response: Response,
+  logger?: Logger,
+): void {
+  const problem = classify(exception);
+  logServerFailure(problem, request.id, logger);
+  // A stream already under way closes with no diagnostic payload.
+  if (response.headersSent) {
+    response.end();
+    return;
+  }
+  const retryAfter = RETRY_AFTER_SECONDS[problem.code];
+  if (retryAfter !== undefined) {
+    response.setHeader('Retry-After', String(retryAfter));
+  }
+  response
+    .status(problem.status)
+    .type('application/problem+json')
+    .send(
+      JSON.stringify({
+        type: 'about:blank',
+        title: STATUS_CODES[problem.status],
+        status: problem.status,
+        code: problem.code,
+        ...(problem.code === 'launch_unknown' &&
+          exception instanceof RefusalError && {
+            certainAfter: exception.certainAfter,
+          }),
+      }),
+    );
+}
+
+/** Records a 5xx by its classification only; nothing from the error or the request. */
+function logServerFailure(
+  { code, status }: Problem,
+  requestId: unknown,
+  logger: Logger | undefined,
+): void {
+  if (!logger) {
+    if (code === 'internal_error') {
+      fallbackLogger.error('unhandled request error');
+    }
+    return;
+  }
+  if (status < 500) {
+    return;
+  }
+  logger.error(
+    {
+      code,
+      status,
+      ...(typeof requestId === 'string' &&
+        REQUEST_ID.test(requestId) && { requestId }),
+    },
+    'request exception',
+  );
+}
+
+/** Renders every `/api` exception with {@link sendProblem}; routes outside `/api` (health) keep Nest's native bodies. */
 @Catch()
 export class ProblemDetailsFilter extends BaseExceptionFilter {
-  private readonly fallbackLogger = new NestCommonLogger('ProblemDetails');
-
   constructor(
     applicationRef: HttpServer,
     private readonly logger?: Logger,
@@ -121,57 +183,6 @@ export class ProblemDetailsFilter extends BaseExceptionFilter {
       super.catch(exception, host);
       return;
     }
-    const problem = classify(exception);
-    this.logServerFailure(problem, request.id);
-    const response = http.getResponse<Response>();
-    // A stream already under way closes with no diagnostic payload.
-    if (response.headersSent) {
-      response.end();
-      return;
-    }
-    const retryAfter = RETRY_AFTER_SECONDS[problem.code];
-    if (retryAfter !== undefined) {
-      response.setHeader('Retry-After', String(retryAfter));
-    }
-    response
-      .status(problem.status)
-      .type('application/problem+json')
-      .send(
-        JSON.stringify({
-          type: 'about:blank',
-          title: STATUS_CODES[problem.status],
-          status: problem.status,
-          code: problem.code,
-          ...(problem.code === 'launch_unknown' &&
-            exception instanceof RefusalError && {
-              certainAfter: exception.certainAfter,
-            }),
-        }),
-      );
-  }
-
-  /** Records a 5xx by its classification only; nothing from the error or the request. */
-  private logServerFailure(
-    { code, status }: Problem,
-    requestId: unknown,
-  ): void {
-    if (!this.logger) {
-      if (code === 'internal_error') {
-        this.fallbackLogger.error('unhandled request error');
-      }
-      return;
-    }
-    if (status < 500) {
-      return;
-    }
-    this.logger.error(
-      {
-        code,
-        status,
-        ...(typeof requestId === 'string' &&
-          REQUEST_ID.test(requestId) && { requestId }),
-      },
-      'request exception',
-    );
+    sendProblem(exception, request, http.getResponse<Response>(), this.logger);
   }
 }

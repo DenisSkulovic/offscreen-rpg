@@ -1,7 +1,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import type { AuthDatabase } from './auth.js';
-import { user } from './db/tables.js';
+import type { AuthDatabase } from '../auth.js';
+import { user } from './tables.js';
 
 /*
  * What AuthN tells local administration about users: ID, display name and sign-up

@@ -40,7 +40,7 @@ Public package exports: `@offscreen/api/app` and `@offscreen/api/config` (unchan
 2. Nest `AuthGuard` and `OwnerTagGuard` on `StoriesController`.
 3. `Query` / `Param` parsing via `VALIDATE` and package Zod schemas where applicable.
 4. Controller calls `STORY_OPERATIONS.readHome` from `@offscreen/story-play/reads` with `{ userId }`.
-5. Return value maps directly to JSON; errors become RFC 9457 Problem Details through `ProblemDetailsFilter`.
+5. Return value maps directly to JSON; errors become RFC 9457 Problem Details through `ProblemDetailsFilter`. The raw Better Auth mount, which Nest filters do not reach, keeps the SDK's typed responses and renders any other failure with the same `sendProblem`.
 
 Same pattern elsewhere: authorize → parse → delegate to owning package → map refusals or success to HTTP.
 

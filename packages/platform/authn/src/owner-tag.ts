@@ -1,7 +1,7 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
+import { OWNER_TAG_PATTERN } from './schemas.js';
 
 export const OWNER_TAG_HEADER = 'x-offscreen-owner';
-export const OWNER_TAG_PATTERN = /^v1\.player\.[0-9a-f]{64}$/;
 
 /** HKDF-SHA-256 over the Better Auth secret, empty salt, 32 bytes; derived once per auth instance. */
 export function deriveOwnerTagKey(secret: string): Buffer {
@@ -10,7 +10,7 @@ export function deriveOwnerTagKey(secret: string): Buffer {
   );
 }
 
-/** Stable for one native session (it survives `updateAge` renewal) and different after re-login. */
+/** Stable for one native session and different after re-login. */
 export function deriveOwnerTag(
   key: Buffer,
   userId: string,
