@@ -8,7 +8,7 @@ import type {
   InvocationContext,
   InvocationResult,
   LocalToolBinding,
-} from '../tools/local-tool.js';
+} from '../tools/invocation.js';
 import {
   validateExecutionDefinition,
   type AgentLimits,

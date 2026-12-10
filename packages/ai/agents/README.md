@@ -2,7 +2,7 @@
 
 **Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Cross-package policy: [security boundaries](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). This README is the source map, realization and known gaps; it is not a second requirement owner.
 
-`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export. The source map below was inspected on branch `change/AGT-REQ-01-agents-requirements` (base `f8aa9f260`).
+`@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export. The source map below was inspected at `cdfa111c1` plus AGT-SIMP-04.
 
 | Subpath | Safe in | Public surface |
 | --- | --- | --- |
@@ -25,13 +25,16 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 | Admitted limits | `src/turn/limits.ts` `resolveTurnLimits` | 105 |
 | Outcome codes and shape; port types | `src/turn/outcome.ts`, `src/turn/ports.ts` | 141 |
 | Initial context and caps | `src/context/model-context.ts` `assembleModelContext`, `CONTEXT_CAPS` | 121 |
-| Response acceptance and tool-result messages | `src/context/response.ts` `acceptResponse`, `toolResultMessage` | 244 |
+| Response acceptance and tool-result messages | `src/context/response.ts` `acceptResponse`, `toolResultMessage` | 230 |
 | Execution definition and its validation | `src/composition/definition.ts` `validateExecutionDefinition` | 190 |
 | Composition: descriptor identity, collisions, narrowing, own-name lookup | `src/composition/compose.ts` `composeAgent` | 137 |
-| Local tool binding and effect classification | `src/tools/local-tool.ts` `bindLocalTool`, `settleInvocation` | 329 |
-| Mastra Workspace file and skill bindings | `src/tools/workspace-tools.ts` `workspaceToolBindings`, `skillToolBindings` | 427 |
+| Invocation contract: effect sink, refusals, settlement, input checks | `src/tools/invocation.ts` `settleInvocation`, `LocalToolRefusal` | 234 |
+| Local tool binding | `src/tools/local-tool.ts` `bindLocalTool` | 100 |
+| Mastra Workspace file and skill bindings | `src/tools/workspace-tools.ts` `workspaceToolBindings`, `skillToolBindings` | 277 |
+| Pinned Workspace configuration, provider tracking, Mastra refusals | `src/tools/mastra-provider.ts` `WORKSPACE_TOOLS_CONFIG`, `ProviderCalls` | 157 |
+| Canonical JSON (comparison and digests) | `src/canonical-json.ts` | 18 |
 
-Physical lines, 2,504 in all. `local-tool.ts` and `workspace-tools.ts` still exceed the 300-line structure limit (inherited, suppressed).
+Physical lines, 2,518 in all. Every module is within the structure limits, with no suppressions.
 
 **Effect keys.** `runTurn` names the effect of call `n` as `<turnId>:e<n>` and step `n` as `<turnId>:s<n>` (AGT-44). Story Play persists both and parses the ordinal back from the key.
 

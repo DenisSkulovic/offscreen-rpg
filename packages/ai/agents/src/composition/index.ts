@@ -6,29 +6,27 @@ export type {
   CompositionResult,
   VersionedTool,
 } from './compose.js';
-export {
-  bindLocalTool,
-  LocalToolRefusal,
-  settleInvocation,
+export { bindLocalTool } from '../tools/local-tool.js';
+export { LocalToolRefusal, settleInvocation } from '../tools/invocation.js';
+export type {
+  LocalOperation,
+  LocalToolDescriptor,
 } from '../tools/local-tool.js';
 export type {
   EffectFact,
   InvocationContext,
   InvocationCustody,
   InvocationResult,
-  LocalOperation,
   LocalToolBinding,
-  LocalToolDescriptor,
   ObserveEffect,
-} from '../tools/local-tool.js';
+} from '../tools/invocation.js';
 export {
   workspaceToolBindings,
   skillToolBindings,
   MASTRA_TOOL_VERSION,
-  WORKSPACE_TOOLS_CONFIG,
 } from '../tools/workspace-tools.js';
+export { WORKSPACE_TOOLS_CONFIG } from '../tools/mastra-provider.js';
 export type {
-  WorkspaceFileToolName,
   WorkspaceToolOptions,
   WorkspaceToolPolicy,
 } from '../tools/workspace-tools.js';

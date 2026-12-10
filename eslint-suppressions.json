@@ -73,25 +73,6 @@
       "count": 1
     }
   },
-  "packages/ai/agents/src/tools/local-tool.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/ai/agents/src/tools/workspace-tools.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "packages/ai/models/src/execution/execute-generation.ts": {
     "max-lines": {
       "count": 1

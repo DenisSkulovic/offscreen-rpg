@@ -7,6 +7,7 @@ import type {
   ToolResultPart,
 } from 'ai';
 import type { ProposedCall, ToolOutcome } from '../turn/ports.js';
+import { canonicalJson } from '../canonical-json.js';
 import { wellFormed, type ContextCaps } from './model-context.js';
 
 /** Why messages cannot join the context: over a cap, or not acceptable at all. */
@@ -86,25 +87,11 @@ function jsonScalar(v: unknown): JSONValue {
   return ok ? v : reject('incompatible');
 }
 
-/** Canonical JSON (sorted keys), to compare a response's call input with the proposal's. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonical).join(',')}]`;
-  }
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Plain).sort(([a], [b]) =>
-      a < b ? -1 : 1,
-    );
-    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
-}
-
 /** AGT-23: the one provider state carried, the empty OpenRouter reasoning-details marker. */
 const MARKER = '{"openrouter":{"reasoning_details":[]}}';
 function continuationMarker(value: unknown, caps: ContextCaps): JSONValue {
   const copied = jsonCopy(value, caps);
-  return canonical(copied) === MARKER ? copied : reject('incompatible');
+  return canonicalJson(copied) === MARKER ? copied : reject('incompatible');
 }
 
 const TEXT_KEYS = ['type', 'text'];
@@ -176,7 +163,7 @@ function assistantMessage(message: unknown, caps: ContextCaps): ModelMessage {
 const sameCall = (part: CallPart, call: ProposedCall | undefined): boolean =>
   part.toolCallId === call?.toolCallId &&
   part.toolName === call.toolName &&
-  canonical(part.input) === canonical(call.input);
+  canonicalJson(part.input) === canonicalJson(call.input);
 
 /**
  * A copy of a step's response messages: assistant messages of text and tool-call parts whose
