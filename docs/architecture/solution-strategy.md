@@ -68,7 +68,7 @@ Model output is a proposal. What becomes part of a story, what is spent and who 
 | PostgreSQL as the one authoritative store, through Drizzle | Every package with state | Not yet recorded |
 | Temporal for durable execution | Worker, story-play, API | Not yet recorded |
 | Better Auth with GitHub sign-in and database sessions | authn, API | Not yet recorded |
-| Mastra agents with the AI SDK, reaching models through OpenRouter | agents, models, story-play | Not yet recorded |
+| An agent loop on the AI SDK with Mastra workspace tools, reaching models through OpenRouter | agents, models, story-play | Not yet recorded |
 | A modular monolith of packages with separate API and Worker processes, not services per capability | Every unit | Not yet recorded |
 | Redis publish and subscribe for progress hints | API, Worker, story-play | Not yet recorded |
 | S3-compatible object storage for large immutable bytes | temporal-payloads, API, Worker | Not yet recorded |
