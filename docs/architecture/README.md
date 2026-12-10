@@ -2,6 +2,12 @@
 
 The December 2026 repository reset retired the previous application architecture and its detailed atlas. This page is an orientation to the surviving system, not a new domain design or a deployment claim.
 
+## Views
+
+- [Context](context.md): what surrounds Storyhand and what crosses each boundary.
+- [Building blocks](building-blocks.md): the applications, services and packages, and what each owns.
+- [Deployment](deployment.md): what runs where.
+
 ## What exists
 
 ```mermaid
