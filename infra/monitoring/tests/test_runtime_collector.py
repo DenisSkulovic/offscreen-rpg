@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ if str(MONITORING_ROOT) not in sys.path:
 from collector import CollectorConfig, MonitoringCollector  # noqa: E402
 from host import build_meminfo_text  # noqa: E402
 from processes import FakeProcRoot  # noqa: E402
+import runtime  # noqa: E402
 from records import FAST_TICK_NS, InjectableClock, build_scope_id  # noqa: E402
 from runtime import (  # noqa: E402
     DOCKER_INSPECT_FORMAT,
@@ -635,6 +637,37 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             {(gap["worker"], gap["errorCode"]) for gap in gaps}, {("runtime-docker", "runtime")}
         )
         self.assertIn("runtime-docker:runtime", self._health()["workerGaps"])
+        self.assertGreater(len(_host_windows(self.state_root)), 2)
+
+    def test_contained_command_setup_failure_keeps_host_collection(self) -> None:
+        """Local commands whose runner setup fails after spawn: failed evidence, no crash."""
+        spawned: list[int] = []
+
+        def local_runner(
+            command: str, args: list[str], *, timeout_s: float = 2.5
+        ) -> CommandOutcome:
+            outcome = runtime.run_bounded_command(
+                [sys.executable, "-c", "import time; time.sleep(60)"], timeout_s=timeout_s
+            )
+            spawned.append(1)
+            return outcome
+
+        def failing_selector() -> None:
+            raise OSError("selector setup failed")
+
+        with unittest.mock.patch.object(runtime.selectors, "DefaultSelector", failing_selector):
+            collector = self._run(runner=local_runner, max_ticks=400)
+        self.assertTrue(spawned)
+        self.assertFalse(collector._runtime.kube_probes_permitted)
+        self.assertIsNone(runtime._unconfirmed_command)
+        docker_coverage = [
+            r["coverage"]
+            for r in _records(self.state_root, "runtime")
+            if r["kind"] == "coverage" and r["source"] == "runtime.docker"
+        ]
+        self.assertEqual({c["dockerAccessState"] for c in docker_coverage}, {"unreadable"})
+        events = _records(self.state_root, "events")
+        self.assertFalse([r for r in events if r.get("source") == "collector.worker"])
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_low_memory_suspends_runtime_cgroup(self) -> None:

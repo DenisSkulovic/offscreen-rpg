@@ -674,10 +674,101 @@ class BoundedCommandTest(unittest.TestCase):
         self.assertEqual(admitted.stdout.strip(), "admitted")
         self.assertIsNone(runtime._unconfirmed_command)
 
-    def test_incomplete_outcome_cannot_be_ok(self) -> None:
+    def test_incomplete_or_nonzero_outcome_cannot_be_ok(self) -> None:
         for flag in ("timed_out", "missing", "output_truncated"):
             with self.assertRaises(ValueError):
                 CommandOutcome(ok=True, status=0, stdout="", stderr="", **{flag: True})
+        for status in (None, 1, -9):
+            with self.assertRaises(ValueError):
+                CommandOutcome(ok=True, status=status, stdout="", stderr="")
+
+    def _spawned(self) -> "unittest.mock._patch":
+        """Record every Popen the runner creates, to inspect its pipes and reaping."""
+        self.spawned: list[subprocess.Popen] = []
+        real_popen = subprocess.Popen
+        spawned = self.spawned
+
+        class RecordingPopen(real_popen):  # type: ignore[misc, valid-type]
+            def __init__(self, *args, **kwargs) -> None:
+                super().__init__(*args, **kwargs)
+                spawned.append(self)
+
+        return unittest.mock.patch.object(runtime.subprocess, "Popen", RecordingPopen)
+
+    def test_setup_failure_after_spawn_kills_reaps_and_closes(self) -> None:
+        code = "import time; time.sleep(60)\n"
+
+        def failing_selector() -> None:
+            raise OSError("selector setup failed")
+
+        with self._spawned(), unittest.mock.patch.object(
+            runtime.selectors, "DefaultSelector", failing_selector
+        ):
+            started = time.monotonic()
+            outcome = run_bounded_command(_python(code), timeout_s=10, stdin_bytes=b"ids\n")
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertFalse(outcome.ok or outcome.timed_out or outcome.output_truncated)
+        self.assertEqual((outcome.status, outcome.stdout, outcome.stderr), (None, "", ""))
+        (proc,) = self.spawned
+        self.assertEqual(proc.returncode, -9)  # reaped after the group SIGKILL
+        self.assertTrue(proc.stdin.closed and proc.stdout.closed and proc.stderr.closed)
+        self.assertTrue(_terminated(proc.pid))
+        self.assertIsNone(runtime._unconfirmed_command)
+
+    def test_child_that_closes_its_output_but_stays_alive_times_out(self) -> None:
+        code = self._record_pid() + "import os, time; os.close(1); os.close(2); time.sleep(60)\n"
+        started = time.monotonic()
+        outcome = run_bounded_command(_python(code), timeout_s=0.5)
+        self.assertLess(time.monotonic() - started, 2.5)
+        self.assertTrue(outcome.timed_out)
+        self.assertTrue(_terminated(self._pids()[0]))
+
+    def test_output_readiness_seen_after_the_deadline_is_a_timeout(self) -> None:
+        real_selector = runtime.selectors.DefaultSelector
+
+        class LateSelector(real_selector):  # type: ignore[misc, valid-type]
+            def select(self, timeout=None):
+                time.sleep(0.6)  # wake after the 0.3 s deadline
+                return super().select(0)
+
+        # "pass": both EOFs and the exit arrive in one late batch, the case a loop-top check misses.
+        for code in ("pass", "print('complete')"):
+            with self.subTest(code), unittest.mock.patch.object(
+                runtime.selectors, "DefaultSelector", LateSelector
+            ):
+                outcome = run_bounded_command(_python(code), timeout_s=0.3)
+            self.assertTrue(outcome.timed_out)
+            self.assertFalse(outcome.ok)
+            self.assertEqual(outcome.stdout, "")
+
+    def test_exit_observed_after_the_deadline_is_a_timeout(self) -> None:
+        real_waitid = os.waitid
+
+        def late_waitid(*args):
+            time.sleep(0.6)  # the child already exited 0; we observe it after the deadline
+            return real_waitid(*args)
+
+        with unittest.mock.patch.object(runtime.os, "waitid", late_waitid):
+            outcome = run_bounded_command(_python("print('complete')"), timeout_s=0.3)
+        self.assertTrue(outcome.timed_out)
+        self.assertEqual(outcome.stdout, "")
+
+    def test_failed_group_signal_still_closes_pipes_and_fences(self) -> None:
+        code = self._record_pid() + "import time; time.sleep(60)\n"
+
+        def refused_killpg(pgid: int, sig: int) -> None:
+            raise PermissionError("signal refused")
+
+        with self._spawned(), unittest.mock.patch.object(runtime.os, "killpg", refused_killpg):
+            with self.assertRaises(CommandCleanupError):
+                run_bounded_command(_python(code), timeout_s=0.3)
+        (proc,) = self.spawned
+        self.assertTrue(proc.stdout.closed and proc.stderr.closed)
+        self.assertIs(runtime._unconfirmed_command, proc)
+        with self.assertRaises(CommandCleanupError):
+            run_bounded_command(_python("print('refused')"), timeout_s=5)
+        proc.kill()
+        proc.wait(timeout=5)
 
 
 if __name__ == "__main__":
