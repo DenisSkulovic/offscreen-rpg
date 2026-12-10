@@ -24,7 +24,7 @@ export const WRITER_POLICY = Object.freeze({
     maxSteps: 60,
     maxToolAttempts: 120,
     maxCallsPerStep: 4,
-    /** Bounded by `CONTEXT_CAPS.callInputBytes` (a direct passage rides in `submit_proposal`). */
+    /** A direct passage rides in `submit_proposal`. */
     maxToolInputBytes: 256 * 1024,
     maxToolResultBytes: 64 * 1024,
     /** Accumulated results stay beneath the `stepBytes` ceiling. */
@@ -96,8 +96,6 @@ export function admitWriterContext(
     instructions: input.instructions,
     mission: input.mission,
     userInput: input.direction,
-    overview: [],
-    hostProcedures: [],
     caps: WRITER_POLICY.caps,
   });
   return result.ok

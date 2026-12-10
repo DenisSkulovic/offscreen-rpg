@@ -1,21 +1,35 @@
-// Workflow-safe seam vocabulary: types only from 'ai'.
-import type { ModelMessage, JSONValue } from 'ai';
+// The turn's ports (AGT-1, AGT-6). Workflow-safe: types only from `ai`. Everything crossing them is
+// plain JSON (AGT-70). Ports return business outcomes; a throw is mapped by the turn (AGT-7, AGT-18).
+import type { JSONValue, ModelMessage } from 'ai';
 import type { Terminal } from '../composition/definition.js';
 
 export type StepRequest = Readonly<{
-  operationRef: string;
+  /** `<turnId>:s<n>`, from 1 (AGT-44). */
   stepId: string;
-  logicalAttemptId: string;
   instructions: string;
   messages: readonly ModelMessage[];
-  exposure: readonly string[]; // tool names for this step (from the definition)
+  /** Names of the tools offered in this step. */
+  exposure: readonly string[];
   finalOnly: boolean;
   terminal: Terminal;
   remaining: Readonly<{
     deadlineAt: number;
     inputTokens: number;
+    /** The most output this step may produce. */
     outputTokens: number;
   }>;
+}>;
+
+/** Token counts the provider reported for one step; a missing count is counted as offered (AGT-37). */
+export type StepUsage = Readonly<{
+  inputTokens?: number | undefined;
+  outputTokens?: number | undefined;
+}>;
+
+export type ProposedCall = Readonly<{
+  toolCallId: string;
+  toolName: string;
+  input: JSONValue;
 }>;
 
 export type StepObservation =
@@ -24,38 +38,39 @@ export type StepObservation =
       text?: string;
       object?: JSONValue;
       responseMessages: readonly ModelMessage[];
+      usage?: StepUsage;
     }
   | {
       kind: 'proposals';
-      calls: readonly {
-        toolCallId: string;
-        toolName: string;
-        input: JSONValue;
-      }[];
+      calls: readonly ProposedCall[];
       responseMessages: readonly ModelMessage[];
+      usage?: StepUsage;
     }
   | { kind: 'refused' | 'failed' | 'unknown' | 'cancelled'; code: string };
 
 export type ToolOutcome =
-  | { kind: 'ok'; output: JSONValue } // known success, bounded projection
-  | { kind: 'recoverable'; code: string; detail?: string } // known no effect; model may correct
+  /** Known success; the output is what the model sees. */
+  | { kind: 'ok'; output: JSONValue }
+  /** Known no effect; the model may correct the call. */
+  | { kind: 'recoverable'; code: string; detail?: string }
   | { kind: 'denied' | 'failed'; code: string; effect: 'none' | 'applied' }
-  | { kind: 'cancelled'; effect: 'none' | 'applied' } // known after cancellation (WIV-M08)
-  | { kind: 'unknown'; recoveryRef: string }; // possibly applied; hold
+  | { kind: 'cancelled'; effect: 'none' | 'applied' }
+  /** Possibly applied; the consumer resolves it by `recoveryRef`. */
+  | { kind: 'unknown'; recoveryRef: string };
+
+export type ToolInvocation = Readonly<{
+  ordinal: number;
+  /** `<turnId>:e<ordinal>` (AGT-44). */
+  effectKey: string;
+  toolName: string;
+  toolCallId: string;
+  input: JSONValue;
+}>;
 
 export interface TurnPorts {
-  generateStep(request: StepRequest): Promise<StepObservation>; // Models/LLM
-  invokeTool(
-    call: Readonly<{
-      ordinal: number;
-      effectKey: string;
-      toolName: string;
-      toolCallId: string;
-      input: JSONValue;
-    }>,
-  ): Promise<ToolOutcome>; // TOOL + domain
-  now(): number; // host clock
-  isCancelled(): boolean; // in-process: signal.aborted; Workflow: CancellationScope.current().consideredCancelled
+  generateStep(request: StepRequest): Promise<StepObservation>;
+  invokeTool(call: ToolInvocation): Promise<ToolOutcome>;
+  /** The host clock (Workflow time inside a Workflow). */
+  now(): number;
+  isCancelled(): boolean;
 }
-// Ports return business outcomes; they never throw for them. An unexpected throw is mapped by the
-// core to `failed` (generation) or `unknown` (tool), never to success or a known no-effect.

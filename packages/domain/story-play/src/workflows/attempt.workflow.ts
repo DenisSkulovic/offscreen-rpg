@@ -171,8 +171,6 @@ export async function attemptWorkflow({
   let notInvoked: readonly string[] = [];
   try {
     const outcome = await runWriterTurn(ports, bound, {
-      taskId: attemptId,
-      runId: workflowInfo().runId,
       turnId,
       deadlineAt: bound.deadlineAt,
     });

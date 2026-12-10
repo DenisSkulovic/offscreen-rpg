@@ -1,57 +1,56 @@
+// Specification tests of local tool binding and effect classification: AGT-47 to AGT-57 and
+// AGT-76 of REQUIREMENTS.md, through the public `./composition` entry only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
-import { bindLocalTool } from '../../dist/tools/local-tool.js';
-import { invokerOf } from '../fixtures/invoker.mjs';
-import { createEditingTools } from '../fixtures/local-tools/editing.mjs';
-import { createResearchTools } from '../fixtures/local-tools/research.mjs';
+import {
+  LocalToolRefusal,
+  bindLocalTool,
+  settleInvocation,
+} from '../../dist/composition/index.js';
 
 const ctx = (
   signal = new AbortController().signal,
-  effectKey = 'effect-1',
-) => ({ effectKey, signal });
-const newScope = (ids) => ({
-  active: true,
-  editableIds: new Set(ids),
-  visibleIds: new Set(ids),
+  effectKey = 'turn-1:e0',
+) => ({
+  effectKey,
+  signal,
 });
-const edit = (recordId, expectedRevision, label) => ({
-  recordId,
-  expectedRevision,
-  label,
-});
-const editing = (options, scope = newScope(['r1'])) => {
-  const fx = createEditingTools(
-    scope,
-    'r1',
-    { r1: { label: 'old', revision: 1 } },
-    options,
+
+/**
+ * A tool whose operation runs `body(input, observe, signal, context)`. `runs` counts operation calls.
+ */
+function tool({
+  kind = 'write',
+  body,
+  output = z.strictObject({ id: z.string() }),
+  maxInputBytes,
+  maxOutputBytes,
+} = {}) {
+  const state = { runs: 0, received: undefined };
+  const binding = bindLocalTool(
+    {
+      name: 'save_note',
+      description: 'Save a note.',
+      kind,
+      inputSchema: z.strictObject({ text: z.string().max(200) }),
+      outputSchema: output,
+      ...(maxInputBytes === undefined ? {} : { maxInputBytes }),
+      ...(maxOutputBytes === undefined ? {} : { maxOutputBytes }),
+    },
+    async (input, signal, observe, context) => {
+      state.runs += 1;
+      state.received = { input, signal, context };
+      return body(input, observe, signal, context);
+    },
   );
-  return { ...fx, scope, replace: fx.bindings[1], read: fx.bindings[0] };
-};
-const records = new Map([
-  ['a', { title: 'alpha', excerpt: 'first' }],
-  ['b', { title: 'beta', excerpt: 'second' }],
-]);
+  return { binding, state };
+}
+const applied = (observe) =>
+  observe({ kind: 'known-applied', receiptRef: 'receipt-1' });
+const none = (observe) => observe({ kind: 'known-no-effect' });
 
-test('definitions are schema-only: no execute, frozen, same map derived from bindings', () => {
-  const { bindings } = createResearchTools(newScope(['a']), records);
-  const ed = editing().bindings;
-  const invoker = invokerOf([...bindings, ...ed]);
-  assert.deepEqual(Object.keys(invoker.definitions), [
-    'read_record_v1',
-    'search_records_v1',
-    'read_editable_v1',
-    'replace_label_v1',
-  ]);
-  for (const definition of Object.values(invoker.definitions)) {
-    assert.equal('execute' in definition, false);
-    assert.ok(Object.isFrozen(definition));
-    assert.ok(definition.inputSchema);
-  }
-});
-
-test('construction refuses unsafe names and non-strict input schemas', () => {
+test('AGT-47 construction refuses a bad tool name and a non-strict input schema', () => {
   const make = (name, inputSchema) =>
     bindLocalTool(
       {
@@ -63,264 +62,392 @@ test('construction refuses unsafe names and non-strict input schemas', () => {
       },
       async () => ({}),
     );
-  assert.throws(() => make('__proto__', z.strictObject({})), /name/);
-  assert.throws(() => make('constructor', z.strictObject({})), /name/);
-  assert.throws(() => make('Bad Name', z.strictObject({})), /name/);
-  assert.throws(() => make('loose_v1', z.object({})), /strict/);
-});
-
-test('unknown name, extra field, oversize UTF-8 and unsafe keys are refused before the operation', async () => {
-  const fx = editing();
-  const invoker = invokerOf(fx.bindings);
-  const good = edit('r1', 1, 'new');
-  assert.deepEqual((await invoker.invoke('nope_v1', good, ctx())).outcome, {
-    kind: 'recoverable',
-    code: 'unknown-tool',
-  });
-  assert.equal(
-    (await invoker.invoke('constructor', good, ctx())).outcome.code,
-    'unknown-tool',
-  );
-  const refused = [
-    await fx.replace.invoke({ ...good, extra: 1 }, ctx()),
-    await fx.replace.invoke(edit('r1', 1, '€'.repeat(120)), ctx()), // 120 chars (schema ok) = 360 bytes > 256
-    await fx.replace.invoke(
-      JSON.parse(
-        '{"recordId":"r1","expectedRevision":1,"label":"x","__proto__":{}}',
-      ),
-      ctx(),
-    ),
-    await fx.replace.invoke({ ...good, constructor: 'x' }, ctx()),
-  ];
-  for (const result of refused) {
-    assert.equal(result.outcome.kind, 'recoverable');
-    assert.equal(result.disposition.kind, 'known-no-effect');
+  for (const name of [
+    '__proto__',
+    'constructor',
+    'prototype',
+    'Bad Name',
+    '9lives',
+    'a'.repeat(65),
+  ]) {
+    assert.throws(() => make(name, z.strictObject({})), /name/, name);
   }
-  assert.equal(refused[1].outcome.code, 'input-too-large');
-  assert.equal(refused[2].outcome.detail, 'unsafe-key');
-  assert.equal(fx.counters.writes, 0);
-  assert.equal(fx.slot.bound, undefined);
-  assert.equal((await fx.replace.invoke(good, ctx())).outcome.kind, 'ok');
+  assert.throws(() => make('loose', z.object({})), /strict/);
+  assert.throws(() => make('loose', z.object({}).passthrough()), /strict/);
+  assert.doesNotThrow(() => make('a'.repeat(64), z.strictObject({})));
 });
 
-test('per-call authorization recheck: revoked scope is denied with effect none and binds no slot', async () => {
-  const fx = editing();
-  fx.scope.active = false;
-  const result = await fx.replace.invoke(edit('r1', 1, 'new'), ctx());
-  assert.deepEqual(result.outcome, {
-    kind: 'denied',
-    code: 'authorization-revoked',
-    effect: 'none',
+test('AGT-48 checks before the operation refuse and never run it', async () => {
+  const { binding, state } = tool({
+    body: () => ({ id: 'x' }),
+    maxInputBytes: 64,
   });
-  assert.equal(fx.counters.writes, 0);
-  assert.equal(fx.slot.bound, undefined);
-  // revoke between read calls
-  const scope = newScope(['a']);
-  const r2 = createResearchTools(scope, records);
-  assert.equal(
-    (await r2.bindings[0].invoke({ id: 'a' }, ctx())).outcome.kind,
-    'ok',
-  );
-  scope.active = false;
-  assert.deepEqual((await r2.bindings[0].invoke({ id: 'a' }, ctx())).outcome, {
-    kind: 'denied',
-    code: 'authorization-revoked',
-    effect: 'none',
-  });
+  const aborted = new AbortController();
+  aborted.abort();
+  const cases = [
+    [
+      { text: 'hi' },
+      ctx(aborted.signal),
+      { kind: 'cancelled', effect: 'none' },
+    ],
+    [
+      { text: 1n },
+      ctx(),
+      { kind: 'recoverable', code: 'invalid-input', detail: 'not-json' },
+    ],
+    [
+      JSON.parse('{"text":"x","__proto__":{}}'),
+      ctx(),
+      { kind: 'recoverable', code: 'invalid-input', detail: 'unsafe-key' },
+    ],
+    [
+      { text: 'x', nested: { constructor: 1 } },
+      ctx(),
+      { kind: 'recoverable', code: 'invalid-input', detail: 'unsafe-key' },
+    ],
+    [
+      { text: 'x', [Symbol('s')]: 1 },
+      ctx(),
+      { kind: 'recoverable', code: 'invalid-input', detail: 'unsafe-key' },
+    ],
+    [
+      { text: '€'.repeat(30) },
+      ctx(),
+      { kind: 'recoverable', code: 'input-too-large' },
+    ], // 90 bytes > 64
+    [
+      { text: 'x', extra: 1 },
+      ctx(),
+      {
+        kind: 'recoverable',
+        code: 'invalid-input',
+        detail: '(root):unrecognized_keys',
+      },
+    ],
+    [
+      { text: 5 },
+      ctx(),
+      {
+        kind: 'recoverable',
+        code: 'invalid-input',
+        detail: 'text:invalid_type',
+      },
+    ],
+  ];
+  for (const [input, context, outcome] of cases) {
+    const result = await binding.invoke(input, context);
+    assert.deepEqual(result.outcome, outcome);
+    assert.deepEqual(result.disposition, { kind: 'known-no-effect' });
+  }
+  assert.equal(state.runs, 0);
 });
 
-test('absent and unauthorized objects return the identical not-available shape', async () => {
-  const { bindings } = createResearchTools(newScope(['a']), records); // b exists but is not visible
-  const absent = await bindings[0].invoke({ id: 'zzz' }, ctx());
-  const hidden = await bindings[0].invoke({ id: 'b' }, ctx());
-  assert.deepEqual(absent, hidden);
-  assert.deepEqual(absent.outcome, {
-    kind: 'recoverable',
-    code: 'not-available',
+test('AGT-49 the operation receives the validated input, the signal, an observer and the effect key', async () => {
+  const { binding, state } = tool({
+    body: (_input, observe) => {
+      applied(observe);
+      return { id: 'n1' };
+    },
   });
-  const fx = editing();
-  const a = await fx.read.invoke({ recordId: 'ghost' }, ctx());
-  const h = await createEditingTools(newScope([]), 'r1', {
-    r1: { label: 'old', revision: 1 },
-  }).bindings[0].invoke({ recordId: 'r1' }, ctx());
-  assert.deepEqual(a, h);
-  assert.deepEqual(
-    (await fx.replace.invoke(edit('ghost', 1, 'x'), ctx())).outcome,
-    { kind: 'recoverable', code: 'not-available' },
+  const controller = new AbortController();
+  const result = await binding.invoke(
+    { text: 'hello' },
+    ctx(controller.signal, 'turn-9:e4'),
   );
+  assert.deepEqual(result.outcome, { kind: 'ok', output: { id: 'n1' } });
+  assert.deepEqual(state.received.input, { text: 'hello' });
+  assert.equal(state.received.signal, controller.signal);
+  assert.equal(state.received.context.effectKey, 'turn-9:e4');
 });
 
-test('research reads: search applies its limit and projects only declared fields', async () => {
-  const { bindings } = createResearchTools(newScope(['a', 'b']), records);
-  const hits = await bindings[1].invoke({ query: 'a', limit: 1 }, ctx());
-  assert.deepEqual(hits.outcome, {
-    kind: 'ok',
-    output: { hits: [{ id: 'a', title: 'alpha' }] },
+test('AGT-50 an applied report is never replaced, and an unresolved one never becomes no effect', async () => {
+  const kept = await tool({
+    body: (_i, observe) => {
+      applied(observe);
+      none(observe);
+      observe({ kind: 'unresolved' });
+      return { id: 'x' };
+    },
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(kept.disposition, {
+    kind: 'known-applied',
+    receiptRef: 'receipt-1',
   });
-  assert.equal(
-    (await bindings[1].invoke({ query: 'a', limit: 6 }, ctx())).outcome.code,
-    'invalid-input',
-  );
-});
-
-test('stale revision is recoverable, leaves the slot unbound, and the retry commits once under one intent', async () => {
-  const fx = editing();
-  const stale = await fx.replace.invoke(
-    edit('r1', 0, 'new'),
-    ctx(undefined, 'call-1'),
-  );
-  assert.deepEqual(stale.outcome, {
-    kind: 'recoverable',
-    code: 'stale-revision',
-  });
-  assert.equal(fx.slot.bound, undefined);
-  assert.equal(fx.counters.writes, 0);
-  const retry = await fx.replace.invoke(
-    edit('r1', 1, 'new'),
-    ctx(undefined, 'call-2'),
-  );
-  assert.deepEqual(retry.outcome, {
-    kind: 'ok',
-    output: { recordId: 'r1', revision: 2, label: 'new' },
-  });
-  assert.equal(retry.disposition.kind, 'known-applied');
-  assert.equal(fx.counters.writes, 1);
-  assert.equal(fx.slot.intentId, 'intent:r1');
-});
-
-test('same slot, identical facts after an applied effect is readback only; different facts conflict', async () => {
-  const fx = editing();
-  const first = await fx.replace.invoke(
-    edit('r1', 1, 'new'),
-    ctx(undefined, 'call-1'),
-  );
-  const again = await fx.replace.invoke(
-    edit('r1', 1, 'new'),
-    ctx(undefined, 'call-2'),
-  );
-  assert.deepEqual(again.outcome, first.outcome);
-  assert.equal(fx.counters.writes, 1);
-  const conflict = await fx.replace.invoke(
-    edit('r1', 1, 'other'),
-    ctx(undefined, 'call-3'),
-  );
-  assert.deepEqual(conflict.outcome, {
-    kind: 'recoverable',
-    code: 'slot-conflict',
-  });
-  assert.equal(fx.counters.writes, 1);
-  assert.equal(fx.records.get('r1').label, 'new');
-});
-
-test('commit then lost acknowledgement is unknown with a recovery reference and the slot stays held', async () => {
-  const fx = editing({ loseAck: true });
-  const lost = await fx.replace.invoke(
-    edit('r1', 1, 'new'),
-    ctx(undefined, 'call-1'),
-  );
-  assert.deepEqual(lost.outcome, {
+  assert.equal(kept.outcome.kind, 'ok');
+  const unresolved = await tool({
+    body: (_i, observe) => {
+      observe({ kind: 'unresolved', recoveryRef: 'held-1' });
+      none(observe);
+      return { id: 'x' };
+    },
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(unresolved.outcome, {
     kind: 'unknown',
-    recoveryRef: 'recover:intent:r1',
+    recoveryRef: 'held-1',
   });
-  assert.equal(fx.counters.writes, 1);
-  assert.equal(fx.slot.bound.state, 'unknown');
-  const different = await fx.replace.invoke(
-    edit('r1', 2, 'other'),
-    ctx(undefined, 'call-2'),
-  );
-  assert.deepEqual(different.outcome, {
-    kind: 'recoverable',
-    code: 'slot-conflict',
-  });
-  const same = await fx.replace.invoke(
-    edit('r1', 1, 'new'),
-    ctx(undefined, 'call-3'),
-  );
-  assert.deepEqual(same.outcome, {
-    kind: 'unknown',
-    recoveryRef: 'recover:intent:r1',
-  });
-  assert.equal(fx.counters.writes, 1);
 });
 
-test('projection failure after commit is failed with effect applied and keeps the receipt fact', async () => {
-  const fx = editing({ corruptProjection: true });
-  const result = await fx.replace.invoke(edit('r1', 1, 'new'), ctx());
-  assert.deepEqual(result.outcome, {
+test('AGT-51 a read has no effect unless reported; a write without a report is unknown', async () => {
+  const read = await tool({
+    kind: 'read',
+    body: () => ({ id: 'x' }),
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(read.outcome, { kind: 'ok', output: { id: 'x' } });
+  const returned = await tool({ body: () => ({ id: 'x' }) }).binding.invoke(
+    { text: 'a' },
+    ctx(),
+  );
+  assert.deepEqual(returned.outcome, {
+    kind: 'unknown',
+    recoveryRef: 'turn-1:e0',
+  });
+  const thrown = await tool({
+    body: () => {
+      throw new LocalToolRefusal('recoverable', 'stale');
+    },
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(thrown.outcome, {
+    kind: 'unknown',
+    recoveryRef: 'turn-1:e0',
+  });
+});
+
+test('AGT-52 an output that fails its schema or limit is projection-failed with the known effect, or unknown', async () => {
+  const badSchema = await tool({
+    body: (_i, observe) => {
+      applied(observe);
+      return { id: 7 };
+    },
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(badSchema.outcome, {
     kind: 'failed',
     code: 'projection-failed',
     effect: 'applied',
   });
-  assert.deepEqual(result.disposition, {
+  assert.deepEqual(badSchema.disposition, {
     kind: 'known-applied',
-    receiptRef: 'receipt:intent:r1',
+    receiptRef: 'receipt-1',
   });
-  assert.equal(fx.counters.writes, 1);
-});
-
-test('abort before start is cancelled/none; abort after commit is cancelled/applied', async () => {
-  const before = new AbortController();
-  before.abort();
-  const fx = editing();
-  assert.deepEqual(
-    (await fx.replace.invoke(edit('r1', 1, 'new'), ctx(before.signal))).outcome,
-    { kind: 'cancelled', effect: 'none' },
-  );
-  assert.equal(fx.counters.writes, 0);
-  const controller = new AbortController();
-  const fx2 = editing({ afterCommit: () => controller.abort() });
-  const after = await fx2.replace.invoke(
-    edit('r1', 1, 'new'),
-    ctx(controller.signal),
-  );
-  assert.deepEqual(after.outcome, { kind: 'cancelled', effect: 'applied' });
-  assert.equal(fx2.counters.writes, 1);
-});
-
-test('an unknown error is never classified as known no-effect', async () => {
-  const op = (behavior) =>
-    bindLocalTool(
-      {
-        name: 'probe_v1',
-        description: 'x',
-        kind: 'write',
-        inputSchema: z.strictObject({}),
-        outputSchema: z.strictObject({}),
-      },
-      async (_i, _s, observe) => behavior(observe),
-    );
-  const unobservedThrow = await op(() => {
-    throw new Error('boom');
-  }).invoke({}, ctx());
-  assert.deepEqual(unobservedThrow.outcome, {
-    kind: 'unknown',
-    recoveryRef: 'effect-1',
-  });
-  const unobservedReturn = await op(() => ({})).invoke({}, ctx());
-  assert.equal(unobservedReturn.outcome.kind, 'unknown');
-  const uncertain = await op((observe) => {
-    observe({ kind: 'unresolved' });
-    observe({ kind: 'known-no-effect' });
-    throw new Error('x');
-  }).invoke({}, ctx());
-  assert.equal(uncertain.outcome.kind, 'unknown'); // no-effect never downgrades uncertainty
-  const applied = await op((observe) => {
-    observe({ kind: 'known-applied', receiptRef: 'r' });
-    observe({ kind: 'known-no-effect' });
-    throw new Error('x');
-  }).invoke({}, ctx());
-  assert.deepEqual(applied.outcome, {
+  const tooLarge = await tool({
+    maxOutputBytes: 10,
+    body: (_i, observe) => {
+      applied(observe);
+      return { id: 'x'.repeat(20) };
+    },
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(tooLarge.outcome, {
     kind: 'failed',
-    code: 'operation-error',
+    code: 'projection-failed',
     effect: 'applied',
   });
-  const knownNone = await op((observe) => {
-    observe({ kind: 'known-no-effect' });
-    throw new Error('x');
-  }).invoke({}, ctx());
-  assert.deepEqual(knownNone.outcome, {
+  const readBad = await tool({
+    kind: 'read',
+    body: () => ({ id: 7 }),
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(readBad.outcome, {
+    kind: 'failed',
+    code: 'projection-failed',
+    effect: 'none',
+  });
+  const unknown = await tool({ body: () => ({ id: 7 }) }).binding.invoke(
+    { text: 'a' },
+    ctx(),
+  );
+  assert.equal(unknown.outcome.kind, 'unknown');
+});
+
+test('AGT-53 a refusal counts only with a known no effect; other errors fail with the known effect', async () => {
+  const throwing = (fact, error) =>
+    tool({
+      body: (_i, observe) => {
+        fact?.(observe);
+        throw error;
+      },
+    }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(
+    (await throwing(none, new LocalToolRefusal('recoverable', 'stale', 'r2')))
+      .outcome,
+    {
+      kind: 'recoverable',
+      code: 'stale',
+      detail: 'r2',
+    },
+  );
+  assert.deepEqual(
+    (await throwing(none, new LocalToolRefusal('denied', 'not-yours'))).outcome,
+    {
+      kind: 'denied',
+      code: 'not-yours',
+      effect: 'none',
+    },
+  );
+  assert.deepEqual(
+    (await throwing(none, new LocalToolRefusal('failed', 'corrupt'))).outcome,
+    {
+      kind: 'failed',
+      code: 'corrupt',
+      effect: 'none',
+    },
+  );
+  assert.deepEqual(
+    (await throwing(applied, new LocalToolRefusal('recoverable', 'stale')))
+      .outcome,
+    {
+      kind: 'failed',
+      code: 'operation-refused-after-effect',
+      effect: 'applied',
+    },
+  );
+  assert.deepEqual((await throwing(none, new Error('boom'))).outcome, {
     kind: 'failed',
     code: 'operation-error',
     effect: 'none',
   });
+  assert.deepEqual((await throwing(applied, new Error('boom'))).outcome, {
+    kind: 'failed',
+    code: 'operation-error',
+    effect: 'applied',
+  });
+  assert.equal(
+    (await throwing(undefined, new Error('boom'))).outcome.kind,
+    'unknown',
+  );
+});
+
+test('AGT-54 only a denied LocalToolRefusal is an authority refusal', async () => {
+  for (const name of [
+    'PermissionError',
+    'AuthorityDenied',
+    'LocalToolRefusal',
+  ]) {
+    const error = Object.assign(new Error('nope'), {
+      name,
+      refusal: 'denied',
+      code: 'authority-denied',
+    });
+    const result = await tool({
+      body: (_i, observe) => {
+        none(observe);
+        throw error;
+      },
+    }).binding.invoke({ text: 'a' }, ctx());
+    assert.deepEqual(
+      result.outcome,
+      { kind: 'failed', code: 'operation-error', effect: 'none' },
+      name,
+    );
+  }
+});
+
+test('AGT-55 an abort during the operation is cancelled with the known effect, or unknown, and drops the output', async () => {
+  const abortingWith = (kind, fact) => {
+    const controller = new AbortController();
+    return tool({
+      kind,
+      body: (_i, observe) => {
+        fact?.(observe);
+        controller.abort();
+        return { id: 'late' };
+      },
+    }).binding.invoke({ text: 'a' }, ctx(controller.signal));
+  };
+  assert.deepEqual((await abortingWith('write', applied)).outcome, {
+    kind: 'cancelled',
+    effect: 'applied',
+  });
+  assert.deepEqual((await abortingWith('write', none)).outcome, {
+    kind: 'cancelled',
+    effect: 'none',
+  });
+  assert.deepEqual((await abortingWith('read')).outcome, {
+    kind: 'cancelled',
+    effect: 'none',
+  });
+  assert.deepEqual((await abortingWith('write')).outcome, {
+    kind: 'unknown',
+    recoveryRef: 'turn-1:e0',
+  });
+});
+
+test('AGT-56 an unknown outcome carries the operation’s recovery reference, else the effect key', async () => {
+  const withRef = await tool({
+    body: (_i, observe) => {
+      observe({ kind: 'unresolved', recoveryRef: 'held-1' });
+      throw new Error('lost ack');
+    },
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(withRef.outcome, { kind: 'unknown', recoveryRef: 'held-1' });
+  const withoutRef = await tool({
+    body: (_i, observe) => {
+      observe({ kind: 'unresolved' });
+      throw new Error('lost ack');
+    },
+  }).binding.invoke({ text: 'a' }, ctx(undefined, 'turn-2:e3'));
+  assert.deepEqual(withoutRef.outcome, {
+    kind: 'unknown',
+    recoveryRef: 'turn-2:e3',
+  });
+});
+
+test('AGT-57 the reported effect is kept apart from the model-visible outcome', async () => {
+  const result = await tool({
+    body: (_i, observe) => {
+      applied(observe);
+      return { id: 'n1' };
+    },
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(result.outcome, { kind: 'ok', output: { id: 'n1' } });
+  assert.deepEqual(result.disposition, {
+    kind: 'known-applied',
+    receiptRef: 'receipt-1',
+  });
+  assert.ok(!JSON.stringify(result.outcome).includes('receipt-1'));
+  const silent = await tool({
+    kind: 'read',
+    body: () => ({ id: 'x' }),
+  }).binding.invoke({ text: 'a' }, ctx());
+  assert.deepEqual(silent.disposition, { kind: 'none-observed' });
+});
+
+test('AGT-76 settleInvocation classifies an operation and output check the caller supplies', async () => {
+  const settle = (over) =>
+    settleInvocation({
+      isWrite: true,
+      signal: new AbortController().signal,
+      effectKey: 'turn-1:e5',
+      run: async () => ({ id: 'x' }),
+      project: (value) => ({ ok: true, output: value }),
+      ...over,
+    });
+  assert.deepEqual(
+    (await settle({ run: async (observe) => (applied(observe), { id: 'x' }) }))
+      .outcome,
+    {
+      kind: 'ok',
+      output: { id: 'x' },
+    },
+  );
+  assert.deepEqual((await settle({})).outcome, {
+    kind: 'unknown',
+    recoveryRef: 'turn-1:e5',
+  });
+  assert.deepEqual(
+    (await settle({ isWrite: false, project: () => ({ ok: false }) })).outcome,
+    {
+      kind: 'failed',
+      code: 'projection-failed',
+      effect: 'none',
+    },
+  );
+  assert.deepEqual(
+    (
+      await settle({
+        run: async (observe) => {
+          none(observe);
+          throw new LocalToolRefusal('recoverable', 'busy');
+        },
+      })
+    ).outcome,
+    { kind: 'recoverable', code: 'busy' },
+  );
 });

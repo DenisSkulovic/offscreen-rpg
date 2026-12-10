@@ -7,7 +7,7 @@ import {
   StaleFileError,
   Workspace,
 } from '@mastra/core/workspace';
-import { WORKSPACE_TOOLS_CONFIG } from '../../../dist/tools/workspace-tools.js';
+import { WORKSPACE_TOOLS_CONFIG } from '../../../dist/composition/index.js';
 
 const norm = (path) =>
   `/${path}`.replace(/\/+/g, '/').replace(/^\/(\.\/)?/, '/');

@@ -64,9 +64,7 @@ test('live lane authority uses exchange-bound evidence, not scripted final settl
         }),
       },
       request: {
-        operationRef: `${lane.attemptId}:r:${lane.attemptId}`,
         stepId: `${lane.attemptId}:live-auth`,
-        logicalAttemptId: `${lane.attemptId}:live-auth:t1`,
         instructions: 'write',
         messages: [{ role: 'user' as const, content: 'go' }],
         exposure: ['write_file'],
@@ -185,9 +183,7 @@ test('contradictory stream measurements block qualified final settlement', async
         }),
       },
       request: {
-        operationRef: `${lane.attemptId}:r:${lane.attemptId}`,
         stepId: `${lane.attemptId}:conflict`,
-        logicalAttemptId: `${lane.attemptId}:conflict:t1`,
         instructions: 'write',
         messages: [{ role: 'user' as const, content: 'go' }],
         exposure: ['write_file'],
@@ -252,9 +248,7 @@ test('explicit zero cost remains distinct from missing cost', async (t) => {
         }),
       },
       request: {
-        operationRef: `${lane.attemptId}:r:${lane.attemptId}`,
         stepId: `${lane.attemptId}:zero`,
-        logicalAttemptId: `${lane.attemptId}:zero:t1`,
         instructions: 'write',
         messages: [{ role: 'user' as const, content: 'go' }],
         exposure: ['write_file'],
@@ -377,9 +371,7 @@ test('generateStep settles after bounded lookup survives transient metadata gaps
         }),
       },
       request: {
-        operationRef: `${lane.attemptId}:r:${lane.attemptId}`,
         stepId: `${lane.attemptId}:delayed-meta`,
-        logicalAttemptId: `${lane.attemptId}:delayed-meta:t1`,
         instructions: 'write',
         messages: [{ role: 'user' as const, content: 'go' }],
         exposure: ['write_file'],
@@ -440,9 +432,7 @@ test('equivalent decimal stream and metadata amounts allow qualified settlement'
         }),
       },
       request: {
-        operationRef: `${lane.attemptId}:r:${lane.attemptId}`,
         stepId: `${lane.attemptId}:decimal-equiv`,
-        logicalAttemptId: `${lane.attemptId}:decimal-equiv:t1`,
         instructions: 'write',
         messages: [{ role: 'user' as const, content: 'go' }],
         exposure: ['write_file'],

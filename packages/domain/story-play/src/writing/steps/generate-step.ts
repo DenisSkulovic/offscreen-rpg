@@ -140,6 +140,11 @@ type NativeOk = Extract<Native, { kind: 'ok' }>;
 /** The observation the lane accepted, from the same native fields it classified. */
 function accepted(native: NativeOk): StepObservation {
   const { responseMessages } = native;
+  // Agents counts an unreported count as everything the step was offered.
+  const usage = {
+    inputTokens: native.tokens?.input,
+    outputTokens: native.tokens?.output,
+  };
   return native.finishReason === 'tool-calls'
     ? {
         kind: 'proposals',
@@ -149,6 +154,7 @@ function accepted(native: NativeOk): StepObservation {
           input: input as never,
         })),
         responseMessages,
+        usage,
       }
     : {
         kind: 'answer',
@@ -157,6 +163,7 @@ function accepted(native: NativeOk): StepObservation {
           .map((part) => part.text ?? '')
           .join(''),
         responseMessages,
+        usage,
       };
 }
 
@@ -226,7 +233,7 @@ function liveGenerationLookupDiagnostic(
     generationId,
     stepId: request.stepId,
     try: String(tryNumber),
-    logicalAttemptId: request.logicalAttemptId,
+    logicalAttemptId: `${request.stepId}:${tryNumber}`,
     lookupAttempts: trace?.lookupAttempts ?? '1',
     lookupElapsedMs: trace?.lookupElapsedMs ?? '0',
     boundedReason,

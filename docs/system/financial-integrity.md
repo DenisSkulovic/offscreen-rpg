@@ -56,9 +56,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 ## Bounds
 
 - **Limit:** a task never spends beyond its admitted cap, except a supplier overrun, which is booked in full and held.
-- **Limit:** cumulative input and output tokens for a writing task, and the reserve kept for its final step, come from one admitted allowance. A monetary limit never replaces these work limits.
-
-> **Needs clarification:** which unit is authoritative for cumulative token accounting for a writing task: Agents, Models or Story Play.
+- **Limit:** cumulative input and output tokens for a writing task, and the reserve kept for its final step, come from one admitted allowance. A monetary limit never replaces these work limits. Agents enforces the allowance by summing the usage each step reports; an unreported count is charged as everything the step was offered ([Agents bounds](../../packages/ai/agents/REQUIREMENTS.md#bounds)).
 
 ## Not required
 

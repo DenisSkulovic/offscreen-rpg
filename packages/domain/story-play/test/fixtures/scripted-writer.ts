@@ -149,8 +149,6 @@ export async function runScripted(
     isCancelled: () => false,
   };
   const outcome = await runWriterTurn(ports, mission, {
-    taskId: `t-${randomUUID()}`,
-    runId: `r-${randomUUID()}`,
     turnId: `u-${randomUUID()}`,
     deadlineAt: Date.now() + 120_000,
   });

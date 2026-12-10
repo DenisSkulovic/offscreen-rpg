@@ -37,10 +37,7 @@ import type { PreviewPublisher } from '../../src/writing/preview.js';
 import { ReadObservationTracker } from '../../src/writing/tools/read-observations.js';
 import type { ExecutionDefinition } from '@offscreen/agents/turn';
 import { writerToolDefinition } from '../../src/writing/admission-tools.js';
-import {
-  admissionCompositionDigest,
-  compositionDigest,
-} from '../../src/writing/composition-digest.js';
+import { admissionCompositionDigest } from '../../src/writing/composition-digest.js';
 import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
   writerAdmissionPolicy,
@@ -192,9 +189,7 @@ async function runStep(
         }),
       },
       request: {
-        operationRef: 'a:r:a',
         stepId: 'a:s1',
-        logicalAttemptId: 'a:s1:a1',
         instructions: 'write',
         messages: [{ role: 'user', content: 'go' }],
         exposure: ['write_file'],
@@ -1795,61 +1790,42 @@ const denied = (error: unknown) =>
   error.type === 'story_play_authority_denied';
 
 test('a writer runs only the tools its admission was granted, cached or rebuilt', async () => {
-  // Current and legacy admissions of the actual tools both run.
-  const legacyDigest = async () =>
-    compositionDigest({
-      profileRevisionId: 'profile-1',
-      skillVersionIds: [],
-      toolBindingVersion: ACTIVITY_POLICY.initialization.toolBindingVersion,
-      writerPolicyVersion: ACTIVITY_POLICY.initialization.writerPolicyVersion,
-      routeId: ACTIVITY_POLICY.initialization.routeId,
-      routeVersion: ACTIVITY_POLICY.initialization.routeVersion,
-      caps: {
-        capMicrousd: ACTIVITY_POLICY.initialization.capMicrousd,
-        maxSteps: ACTIVITY_POLICY.initialization.maxSteps,
-        maxPhysicalDispatches:
-          ACTIVITY_POLICY.initialization.maxPhysicalDispatches,
-      },
-    });
-  const legacy = writerRig({ digest: legacyDigest });
-  for (const rig of [writerRig(), legacy]) {
-    await rig.activities.invokeTool(toolInput());
-    assert.equal(rig.invoked.length, 1);
-  }
+  // An admission of the actual tools runs.
+  const granted = writerRig();
+  await granted.activities.invokeTool(toolInput());
+  assert.equal(granted.invoked.length, 1);
 
-  // Rebuilt with a changed descriptor (current or legacy admission): a known refusal with no
+  // Rebuilt with a changed descriptor: a known refusal with no
   // effect; no Run binds, no model call is dispatched and no tool operation runs.
   const changed = (d: ExecutionDefinition): ExecutionDefinition => ({
     ...d,
     tools: d.tools.map((t, i) => (i === 0 ? { ...t, bytes: t.bytes + 1 } : t)),
   });
-  for (const digest of [undefined, legacyDigest]) {
-    const rig = writerRig({ alter: changed, ...(digest && { digest }) });
-    assert.deepEqual(await rig.activities.bind({ attemptId: 'a' }), {
-      kind: 'refused',
-      reason: 'manifest_mismatch',
+  const rig = writerRig({ alter: changed });
+  assert.deepEqual(await rig.activities.bind({ attemptId: 'a' }), {
+    kind: 'refused',
+    reason: 'manifest_mismatch',
+  });
+  assert.deepEqual(
+    await rig.activities.generateStep({
+      storyId: 's',
+      attemptId: 'a',
+      request: { stepId: 'step-1' } as never,
+      try: 1,
+    }),
+    { kind: 'refused', code: 'composition-mismatch' },
+  );
+  for (const activity of ['invokeTool', 'seal'] as const) {
+    assert.deepEqual(await rig.activities[activity](toolInput()), {
+      outcome: {
+        kind: 'denied',
+        code: 'composition-mismatch',
+        effect: 'none',
+      },
+      observations: [],
     });
-    assert.deepEqual(
-      await rig.activities.generateStep({
-        storyId: 's',
-        attemptId: 'a',
-        request: { stepId: 'step-1' } as never,
-        try: 1,
-      }),
-      { kind: 'refused', code: 'composition-mismatch' },
-    );
-    for (const activity of ['invokeTool', 'seal'] as const) {
-      assert.deepEqual(await rig.activities[activity](toolInput()), {
-        outcome: {
-          kind: 'denied',
-          code: 'composition-mismatch',
-          effect: 'none',
-        },
-        observations: [],
-      });
-    }
-    assert.deepEqual([rig.dispatched.length, rig.invoked.length], [0, 0]);
   }
+  assert.deepEqual([rig.dispatched.length, rig.invoked.length], [0, 0]);
 
   // A cache hit is checked again: once the admission no longer matches, nothing runs.
   let stored: string | null = await admissionCompositionDigest(

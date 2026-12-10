@@ -204,9 +204,7 @@ export function stepRequest(
       }),
     },
     request: {
-      operationRef: `${lane.attemptId}:r:${lane.attemptId}`,
       stepId: `${lane.attemptId}:s${lane.stepIndex}`,
-      logicalAttemptId: `${lane.attemptId}:s${lane.stepIndex}:t1`,
       instructions: 'write',
       messages: [{ role: 'user' as const, content: 'go' }],
       exposure: ['write_file'],

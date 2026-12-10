@@ -1,11 +1,28 @@
-// Deterministic scripted TurnPorts for the host-neutral turn core (AGF-04). No timers, no I/O.
-// Every generate/invoke call is recorded so tests assert exact port-call counts.
-import { fixtureTurnLimits } from '../../dist/turn/limits.js';
+// Deterministic scripted TurnPorts and turn inputs. No timers, no I/O.
+// Every port call is logged so tests can assert exact port-call counts and order.
 
 export const DEADLINE = 100_000;
 export const DIGEST = 'a'.repeat(64);
 
-const tool = (name, kind = 'read') => ({
+/** Test limits, not production policy. */
+export const LIMITS = Object.freeze({
+  deadlineAt: DEADLINE,
+  maxSteps: 4,
+  maxToolAttempts: 4,
+  maxCallsPerStep: 2,
+  maxToolInputBytes: 1024,
+  maxToolResultBytes: 4096,
+  maxCumulativeToolResultBytes: 8192,
+  maxCumulativeInputTokens: 32_768,
+  maxCumulativeOutputTokens: 1024,
+  finalOutputTokens: 128,
+  finalTimeReserveMs: 1000,
+});
+
+/** The usage a scripted step reports unless a test says otherwise. */
+export const USAGE = Object.freeze({ inputTokens: 10, outputTokens: 5 });
+
+const descriptor = (name, kind = 'read') => ({
   name,
   version: '1.0.0',
   kind,
@@ -13,35 +30,38 @@ const tool = (name, kind = 'read') => ({
   bytes: 100,
 });
 
-export const RESEARCH_TOOLS = [['read_doc_v1', 'read']];
+export const READ_TOOLS = [['read_doc', 'read']];
 export const EDIT_TOOLS = [
-  ['read_record_v1', 'read'],
-  ['edit_record_v1', 'write'],
+  ['read_record', 'read'],
+  ['edit_record', 'write'],
+];
+export const SUBMIT_TOOLS = [
+  ['read_doc', 'read'],
+  ['submit', 'write'],
 ];
 
-/** A TurnDefinition: the execution definition (tools, terminal, limits) plus instructions. */
+/** A TurnDefinition: the execution definition plus instructions and optional cap overrides. */
 export function createDefinition({
-  tools = RESEARCH_TOOLS,
+  tools = READ_TOOLS,
   terminal = 'text',
   limits = { maxSteps: 4, maxToolCalls: 4 },
+  caps,
 } = {}) {
   return {
-    tools: tools.map(([name, kind]) => tool(name, kind)),
+    tools: tools.map(([name, kind]) => descriptor(name, kind)),
     terminal,
     limits,
     instructions: 'You are a bounded research agent.',
+    ...(caps === undefined ? {} : { caps }),
   };
 }
 
-export function createAdmitted(overrides = {}) {
-  const { limits, ...rest } = overrides;
+export function createAdmitted({ limits, ...rest } = {}) {
   return {
-    taskId: 'task-1',
-    runId: 'run-1',
     turnId: 'turn-1',
     mission: 'Answer the question.',
     userInput: 'What do A and B say?',
-    limits: { ...fixtureTurnLimits(DEADLINE), ...limits },
+    limits: { ...LIMITS, ...limits },
     ...rest,
   };
 }
@@ -51,43 +71,61 @@ export const call = (toolCallId, toolName, input = { key: 'k' }) => ({
   toolName,
   input,
 });
-export const proposals = (...calls) => ({
-  kind: 'proposals',
-  calls,
-  responseMessages: [
+
+const withUsage = (observation, usage) =>
+  usage === null ? observation : { ...observation, usage: usage ?? USAGE };
+
+/** A proposal step whose response message carries exactly the given calls. */
+export const proposals = (calls, usage) =>
+  withUsage(
     {
-      role: 'assistant',
-      content: calls.map((c) => ({
-        type: 'tool-call',
-        toolCallId: c.toolCallId,
-        toolName: c.toolName,
-        input: c.input,
-      })),
+      kind: 'proposals',
+      calls,
+      responseMessages: [
+        {
+          role: 'assistant',
+          content: calls.map((c) => ({
+            type: 'tool-call',
+            toolCallId: c.toolCallId,
+            toolName: c.toolName,
+            input: c.input,
+          })),
+        },
+      ],
     },
-  ],
-});
-export const answer = (text) => ({
-  kind: 'answer',
-  text,
-  responseMessages: [{ role: 'assistant', content: text }],
-});
-export const objectAnswer = (object) => ({
-  kind: 'answer',
-  object,
-  responseMessages: [],
-});
+    usage,
+  );
+export const answer = (text, usage) =>
+  withUsage(
+    {
+      kind: 'answer',
+      text,
+      responseMessages: [{ role: 'assistant', content: text }],
+    },
+    usage,
+  );
+export const objectAnswer = (object, usage) =>
+  withUsage(
+    {
+      kind: 'answer',
+      object,
+      responseMessages: [
+        { role: 'assistant', content: JSON.stringify(object) },
+      ],
+    },
+    usage,
+  );
 export const ok = (output = { value: 1 }) => ({ kind: 'ok', output });
 
 /**
  * `generate` and `invoke` are arrays consumed in order; an entry is an observation/outcome, or a
  * function `(request|call, control) => value`. A missing entry fails the test (unscripted call).
- * `control.setNow(t)`, `control.cancel()`; `isCancelled` may also be a predicate on calls so far.
+ * `control.setNow(t)` and `control.cancel()` change the clock and cancellation state.
  */
 export function createScriptedPorts({
   generate = [],
   invoke = [],
   now = 0,
-  cancelWhen,
 } = {}) {
   const state = { now, cancelled: false };
   const log = { generate: [], invoke: [], events: [] };
@@ -101,53 +139,32 @@ export function createScriptedPorts({
     log,
   };
   const next = (script, index, label) => {
-    if (index >= script.length)
+    if (index >= script.length) {
       throw new Error(`unscripted ${label} call #${index + 1}`);
+    }
     return script[index];
   };
   const ports = {
     async generateStep(request) {
-      log.generate.push(request);
+      log.generate.push(structuredClone(request));
       log.events.push('generate');
       const entry = next(generate, log.generate.length - 1, 'generateStep');
       return typeof entry === 'function' ? entry(request, control) : entry;
     },
     async invokeTool(invocation) {
-      log.invoke.push(invocation);
+      log.invoke.push(structuredClone(invocation));
       log.events.push('invoke');
       const entry = next(invoke, log.invoke.length - 1, 'invokeTool');
       return typeof entry === 'function' ? entry(invocation, control) : entry;
     },
-    now: () => state.now,
-    isCancelled: () => state.cancelled || (cancelWhen?.(log) ?? false),
+    now() {
+      log.events.push('now');
+      return state.now;
+    },
+    isCancelled() {
+      log.events.push('isCancelled');
+      return state.cancelled;
+    },
   };
   return { ports, control, log };
 }
-
-/** The one recorded fixed research scenario reused by AGF-06 D2 (two serial reads, then an answer). */
-export const RESEARCH_SCENARIO = Object.freeze({
-  name: 'research-two-reads-then-answer',
-  tools: RESEARCH_TOOLS,
-  generate: [
-    proposals(
-      call('c1', 'read_doc_v1', { key: 'A' }),
-      call('c2', 'read_doc_v1', { key: 'B' }),
-    ),
-    answer('A says alpha; B says beta.'),
-  ],
-  invoke: [ok({ doc: 'A', text: 'alpha' }), ok({ doc: 'B', text: 'beta' })],
-  expectedOutcome: Object.freeze({
-    taskId: 'task-1',
-    runId: 'run-1',
-    turnId: 'turn-1',
-    status: 'completed',
-    code: 'ok',
-    answer: 'A says alpha; B says beta.',
-    steps: 2,
-    toolAttempts: 2,
-    notInvoked: [],
-    effects: { knownEffectIds: [], unresolvedEffectRefs: [] },
-    cleanup: 'settled',
-  }),
-  expectedCalls: Object.freeze({ generate: 2, invoke: 2 }),
-});

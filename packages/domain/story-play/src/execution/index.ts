@@ -21,7 +21,6 @@ export type {
   WriterRouteConfiguration,
 } from '../writing/route-policy.js';
 export type { WriterRoutesConfiguration } from './writer-routes.js';
-export { compositionDigest } from '../writing/composition-digest.js';
 export type { QuoteKeyRing } from '../commands/quote-token.js';
 export {
   composeStoryPlayAuthorities,

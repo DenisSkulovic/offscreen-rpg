@@ -196,6 +196,7 @@ const proposals = (...calls: ReturnType<typeof call>[]) => ({
       })),
     },
   ],
+  usage: { inputTokens: 100, outputTokens: 50 },
 });
 
 function scripted(
@@ -253,8 +254,6 @@ test('the scripted model reads, greps and edits through the real bindings, then 
     ),
   ]);
   const outcome = await runWriterTurn(ports, mission, {
-    taskId: 't',
-    runId: 'r',
     turnId: 'u',
     deadlineAt: Date.now() + 60_000,
   });
@@ -264,7 +263,7 @@ test('the scripted model reads, greps and edits through the real bindings, then 
     { name: 'edit_file', kind: 'ok' },
     { name: 'submit_proposal', kind: 'ok' },
   ]);
-  assert.equal(outcome.status, 'completed', JSON.stringify(outcome));
+  assert.equal(outcome.code, 'ok', JSON.stringify(outcome));
   // The edit passed read-before-write only because the settled read recorded its revision.
 });
 

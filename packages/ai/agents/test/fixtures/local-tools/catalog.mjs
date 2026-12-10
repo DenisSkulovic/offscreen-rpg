@@ -1,7 +1,7 @@
 // Synthetic CAP stress catalog: one ping tool followed by 100 grouped read tools (101 composed
 // tools), plus 10 never-composed negatives.
 import { z } from 'zod';
-import { bindLocalTool } from '../../../dist/tools/local-tool.js';
+import { bindLocalTool } from '../../../dist/composition/index.js';
 
 const input = z.strictObject({ key: z.string().min(1).max(32) });
 const output = z.strictObject({ tool: z.string(), key: z.string() });

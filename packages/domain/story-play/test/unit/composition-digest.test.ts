@@ -10,10 +10,8 @@ import type { ExecutionDefinition } from '@offscreen/agents/turn';
 import {
   admissionCompositionDigest,
   admittedCompositionHolds,
-  compositionDigest,
   compositionMatches,
   WRITER_RUNTIME,
-  type Composition,
   type WriterRuntime,
 } from '../../src/writing/composition-digest.js';
 import { writerToolDefinition } from '../../src/writing/admission-tools.js';
@@ -22,49 +20,6 @@ import {
   type WriterPurpose,
 } from '../../src/writing/policy.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
-
-const composition: Composition = {
-  profileRevisionId: 'rev-1',
-  skillVersionIds: ['skill-b', 'skill-a'],
-  toolBindingVersion: 'tools-1',
-  writerPolicyVersion: 'policy-1',
-  routeId: 'writer',
-  routeVersion: '1',
-  caps: { capMicrousd: '100', maxSteps: 8, maxPhysicalDispatches: 12 },
-};
-
-test('the digest ignores skill order and does not reorder the input', () => {
-  assert.match(compositionDigest(composition), /^[0-9a-f]{64}$/);
-  assert.equal(
-    compositionDigest(composition),
-    compositionDigest({
-      ...composition,
-      skillVersionIds: ['skill-a', 'skill-b'],
-    }),
-  );
-  assert.deepEqual(composition.skillVersionIds, ['skill-b', 'skill-a']);
-});
-
-test('every part of the composition changes the digest', () => {
-  const changes: Partial<Composition>[] = [
-    { profileRevisionId: 'rev-2' },
-    { skillVersionIds: ['skill-a'] },
-    { toolBindingVersion: 'tools-2' },
-    { writerPolicyVersion: 'policy-2' },
-    { routeId: 'other' },
-    { routeVersion: '2' },
-    { caps: { ...composition.caps, capMicrousd: '101' } },
-    { caps: { ...composition.caps, maxSteps: 9 } },
-    { caps: { ...composition.caps, maxPhysicalDispatches: 13 } },
-  ];
-  const digests = changes.map((change) =>
-    compositionDigest({ ...composition, ...change }),
-  );
-  assert.equal(
-    new Set([compositionDigest(composition), ...digests]).size,
-    changes.length + 1,
-  );
-});
 
 // --- Composition integrity (AGT-A01-01) ---
 
@@ -94,24 +49,6 @@ const policy = writerAdmissionPolicy({ ...ROUTE, capMicrousd: CAP_MICROUSD });
 type Capture = Parameters<typeof admissionCompositionDigest>[2];
 const captureOf = (skillVersionIds: string[]) =>
   ({ profile: { revisionId: 'rev-1', skillVersionIds } }) as unknown as Capture;
-
-/** The pre-AGT-A01-01 digest of the same admission. */
-function legacyDigest(purpose: WriterPurpose, capture: Capture, p = policy) {
-  const selected = p[purpose];
-  return compositionDigest({
-    profileRevisionId: capture.profile.revisionId,
-    skillVersionIds: [...capture.profile.skillVersionIds],
-    toolBindingVersion: selected.toolBindingVersion,
-    writerPolicyVersion: selected.writerPolicyVersion,
-    routeId: selected.routeId,
-    routeVersion: selected.routeVersion,
-    caps: {
-      capMicrousd: selected.capMicrousd,
-      maxSteps: selected.maxSteps,
-      maxPhysicalDispatches: selected.maxPhysicalDispatches,
-    },
-  });
-}
 
 /** The descriptor `composeAgent` admits for one tool at `version`. */
 function descriptorOf(binding: LocalToolBinding, version: string) {
@@ -156,7 +93,65 @@ function alteredTool(
   };
 }
 
-test('current and legacy admissions of the actual writer tools hold, for every purpose', async () => {
+/** The admission policy with one field of the opening purpose changed. */
+const policyWith = (change: Record<string, unknown>) => ({
+  ...policy,
+  opening: { ...policy.opening, ...change },
+});
+
+test('the digest ignores skill order and does not reorder the capture', async () => {
+  const skills = ['skill-b', 'skill-a'];
+  const digest = await admissionCompositionDigest(
+    policy,
+    'opening',
+    captureOf(skills),
+  );
+  assert.match(digest, /^[0-9a-f]{64}$/);
+  assert.equal(
+    digest,
+    await admissionCompositionDigest(
+      policy,
+      'opening',
+      captureOf(['skill-a', 'skill-b']),
+    ),
+  );
+  assert.deepEqual(skills, ['skill-b', 'skill-a']);
+});
+
+test('every part of the configuration changes the digest', async () => {
+  const base = captureOf(['skill-a']);
+  const digests = [
+    await admissionCompositionDigest(policy, 'opening', base),
+    await admissionCompositionDigest(policy, 'opening', {
+      profile: { revisionId: 'rev-2', skillVersionIds: ['skill-a'] },
+    } as unknown as Capture),
+    await admissionCompositionDigest(
+      policy,
+      'opening',
+      captureOf(['skill-a', 'skill-c']),
+    ),
+  ];
+  for (const change of [
+    { toolBindingVersion: 'tools-2' },
+    { writerPolicyVersion: 'policy-2' },
+    { routeId: 'other' },
+    { routeVersion: '2' },
+    { capMicrousd: '101' },
+    { maxSteps: policy.opening.maxSteps + 1 },
+    { maxPhysicalDispatches: policy.opening.maxPhysicalDispatches + 1 },
+  ]) {
+    digests.push(
+      await admissionCompositionDigest(
+        policyWith(change) as typeof policy,
+        'opening',
+        base,
+      ),
+    );
+  }
+  assert.equal(new Set(digests).size, digests.length);
+});
+
+test('admissions of the actual writer tools hold, for every purpose', async () => {
   for (const purpose of WRITER_PURPOSES) {
     for (const skills of [[], ['skill-a']]) {
       const capture = captureOf(skills);
@@ -167,7 +162,6 @@ test('current and legacy admissions of the actual writer tools hold, for every p
         capture,
       );
       assert.match(current, /^[0-9a-f]{64}$/);
-      assert.notEqual(current, legacyDigest(purpose, capture));
       assert.equal(
         compositionMatches({
           runtime: WRITER_RUNTIME,
@@ -178,19 +172,6 @@ test('current and legacy admissions of the actual writer tools hold, for every p
           tools: actual,
         }),
         true,
-      );
-      // The frozen baseline fingerprints are exactly today's tools.
-      assert.equal(
-        compositionMatches({
-          runtime: WRITER_RUNTIME,
-          stored: legacyDigest(purpose, capture),
-          policy: policy,
-          purpose: purpose,
-          capture: capture,
-          tools: actual,
-        }),
-        true,
-        `${purpose} ${skills.length}`,
       );
       assert.equal(
         await admittedCompositionHolds(current, policy, purpose, capture),
@@ -204,7 +185,6 @@ test('a changed schema, description, version, kind, terminal, skill set or polic
   const capture = captureOf([]);
   const actual = await writerToolDefinition('opening', false);
   const current = await admissionCompositionDigest(policy, 'opening', capture);
-  const legacy = legacyDigest('opening', capture);
   const changes: [string, ExecutionDefinition][] = [
     [
       'schema',
@@ -230,7 +210,7 @@ test('a changed schema, description, version, kind, terminal, skill set or polic
     ['order', { ...actual, tools: [...actual.tools].reverse() }],
   ];
   for (const [what, tools] of changes) {
-    for (const stored of [current, legacy]) {
+    for (const stored of [current]) {
       assert.equal(
         compositionMatches({
           runtime: WRITER_RUNTIME,
@@ -250,7 +230,7 @@ test('a changed schema, description, version, kind, terminal, skill set or polic
     ...ROUTE,
     capMicrousd: { ...CAP_MICROUSD, opening: '7' },
   });
-  for (const stored of [current, legacy]) {
+  for (const stored of [current]) {
     assert.equal(
       compositionMatches({
         runtime: WRITER_RUNTIME,
@@ -293,10 +273,7 @@ test('a changed schema, description, version, kind, terminal, skill set or polic
 test('a changed execution bound refuses execution without any version label changing', async () => {
   const capture = captureOf([]);
   const tools = await writerToolDefinition('opening', false);
-  const stored = [
-    await admissionCompositionDigest(policy, 'opening', capture),
-    legacyDigest('opening', capture),
-  ];
+  const stored = [await admissionCompositionDigest(policy, 'opening', capture)];
   /** The actual runtime with one bound changed. */
   const changedAt = (path: string[], value: unknown): WriterRuntime => {
     const changed = JSON.parse(JSON.stringify(WRITER_RUNTIME.policy));
@@ -335,12 +312,11 @@ test('a changed execution bound refuses execution without any version label chan
   }
 });
 
-test('another tool implementation with unchanged descriptors is refused, current or legacy', async () => {
+test('another tool implementation with unchanged descriptors is refused', async () => {
   const capture = captureOf([]);
   const tools = await writerToolDefinition('opening', false);
   for (const stored of [
     await admissionCompositionDigest(policy, 'opening', capture),
-    legacyDigest('opening', capture),
   ]) {
     assert.equal(
       compositionMatches({

@@ -29,6 +29,7 @@ import { proposalSchemaFor, type Proposal } from '../publication/proposal.js';
 import { bindResearchTools, type ResearchHost } from './tools/research.js';
 import { SETTLED_FILE_READS, settledFileRead } from './tools/file-reads.js';
 import { recordedFileWrite } from './tools/file-writes.js';
+import { refusalOf } from './tools/refusals.js';
 
 const HOST_INSTRUCTIONS = [
   'You are the story writer. Work only through the tools you are given.',
@@ -143,6 +144,7 @@ export async function writerTools(parts: WriterParts) {
     await workspaceToolBindings(base, {
       readTracker: tracker,
       tools: FILE_POLICY,
+      refusalOf,
       resolveWorkspace: (call) => {
         // A mutation tool has no buffer: its reads are preparation and are dropped.
         const buffer = buffers.get(call.effectKey);

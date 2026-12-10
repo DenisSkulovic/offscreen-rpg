@@ -1,107 +1,47 @@
+// Specification test of AGT-69: loading the `./turn` entry resolves no Node built-in and no
+// runtime module of ai, Zod, Mastra or Temporal. Node's own resolve hook records every module the
+// import graph actually loads, in a child process so this test runner's modules do not interfere.
 import assert from 'node:assert/strict';
-import {
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { builtinModules } from 'node:module';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const dist = path.resolve(
+const entry = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../dist',
+  '../../dist/turn/index.js',
 );
-const builtins = new Set(builtinModules.map((m) => m.replace(/^node:/, '')));
-const forbiddenFiles = [
-  'tools/',
-  'composition/compose.js',
-  'composition/index.js',
-];
 
-function listJs(dir) {
-  return readdirSync(dir).flatMap((name) => {
-    const full = path.join(dir, name);
-    return statSync(full).isDirectory()
-      ? listJs(full)
-      : full.endsWith('.js')
-        ? [full]
-        : [];
-  });
-}
-
-function specifiers(file) {
-  const src = readFileSync(file, 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-  const found = [];
-  const patterns = [
-    /\b(?:import|export)\s+(?:[^'"`;]*?\s+from\s+)?['"]([^'"]+)['"]/g,
-    /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-    /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-  ];
-  for (const re of patterns) for (const m of src.matchAll(re)) found.push(m[1]);
-  return found;
-}
-
-function closure() {
-  const queue = listJs(path.join(dist, 'turn'));
-  const seen = new Set();
-  const external = [];
-  while (queue.length > 0) {
-    const file = queue.pop();
-    if (seen.has(file)) continue;
-    seen.add(file);
-    for (const spec of specifiers(file)) {
-      if (spec.startsWith('.'))
-        queue.push(path.resolve(path.dirname(file), spec));
-      else external.push({ file, spec });
-    }
-  }
-  return { files: [...seen], external };
-}
-
-test('turn closure has no Node built-ins and no heavy runtime dependencies', () => {
-  const { files, external } = closure();
-  assert.ok(files.some((f) => f.endsWith(path.join('turn', 'index.js'))));
-  for (const { file, spec } of external) {
-    const bare = spec.replace(/^node:/, '').split('/')[0];
-    assert.ok(
-      !spec.startsWith('node:') && !builtins.has(bare),
-      `${file} imports Node built-in ${spec}`,
-    );
-    assert.ok(
-      !/^(ai|zod|yaml)(\/|$)/.test(spec) &&
-        !spec.startsWith('@temporalio/') &&
-        !spec.startsWith('@mastra/'),
-      `${file} imports ${spec} at runtime`,
-    );
-  }
+const probe = `
+import { registerHooks } from 'node:module';
+const loaded = [];
+registerHooks({
+  resolve(specifier, context, next) {
+    const result = next(specifier, context);
+    loaded.push(result.url);
+    return result;
+  },
 });
+await import(${JSON.stringify(entry)});
+process.stdout.write(JSON.stringify(loaded));
+`;
 
-test('turn closure never reaches Node-side tools or composition modules', () => {
-  const { files } = closure();
-  for (const file of files) {
-    const rel = path.relative(dist, file).split(path.sep).join('/');
-    for (const bad of forbiddenFiles) {
-      assert.ok(
-        !rel.startsWith(bad) && rel !== bad,
-        `closure reaches dist/${rel}`,
-      );
-    }
-  }
-});
-
-test('specifier scanner detects runtime imports and ignores comments', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'turn-closure-'));
-  const probe = path.join(dir, 'probe.js');
-  writeFileSync(
-    probe,
-    "import fs from 'node:fs';\nexport { a } from './a.js';\nconst z = await import('zod');\n// import 'yaml';\n",
+test('AGT-69 the ./turn entry loads no Node built-in and no runtime code of ai, Zod, Mastra or Temporal', () => {
+  const loaded = JSON.parse(
+    execFileSync(process.execPath, ['--input-type=module', '-e', probe], {
+      encoding: 'utf8',
+    }),
   );
-  assert.deepEqual(specifiers(probe).sort(), ['./a.js', 'node:fs', 'zod']);
+  assert.ok(loaded.some((url) => url.endsWith('/dist/turn/index.js')));
+  for (const url of loaded) {
+    assert.ok(!url.startsWith('node:'), `loads Node built-in ${url}`);
+    assert.ok(
+      !url.includes('/node_modules/'),
+      `loads a package at runtime: ${url}`,
+    );
+    assert.ok(
+      !/\/dist\/(tools\/|composition\/(compose|index)\.js)/.test(url),
+      `reaches Node-side code: ${url}`,
+    );
+  }
 });

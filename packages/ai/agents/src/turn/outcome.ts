@@ -1,176 +1,65 @@
-// Workflow-safe closed turn outcome (AGT §6a, record §2.4). Pure data; no imports.
-// Public status is fixed at the first sticky stop. Known and unresolved effects are kept apart.
+// The closed turn outcome (AGT-45, AGT-46). Consumers persist the code: never rename a code or
+// give it another meaning; a new meaning gets a new code.
 import type { JSONValue } from 'ai';
 
-export type TurnState =
-  'completed' | 'limit-reached' | 'denied' | 'failed' | 'cancelled';
 export type TurnCode =
+  /** The terminal was accepted. */
   | 'ok'
+  /** The definition, the admitted task or its limits were refused; no port was called. */
   | 'invalid-admission'
+  /** A proposal batch was malformed, called a tool not offered, or came in a tool-free final step. */
   | 'invalid-proposal'
-  | 'effect-denied'
+  /** The answer did not have the form the terminal requires. */
+  | 'invalid-answer'
+  /** A call id repeated one already proposed. */
   | 'duplicate-conflict'
-  | 'step-limit'
-  | 'tool-limit'
-  | 'context-limit'
-  | 'deadline'
-  | 'capacity-limit'
-  | 'generation-limit'
-  | 'cancelled'
-  | 'generation-failed'
-  | 'generation-unresolved'
+  /** The tool's owner refused authority. */
+  | 'effect-denied'
+  /** A tool failed, or its output was not JSON or over a result limit. */
   | 'effect-failed'
+  /** A tool call may have applied an effect; it is listed as unresolved. */
   | 'unknown-effect'
-  | 'invalid-answer';
-
-export const TURN_CODE_STATE: Readonly<Record<TurnCode, TurnState>> =
-  Object.freeze({
-    ok: 'completed',
-    'invalid-admission': 'denied',
-    'invalid-proposal': 'denied',
-    'effect-denied': 'denied',
-    'duplicate-conflict': 'denied',
-    'step-limit': 'limit-reached',
-    'tool-limit': 'limit-reached',
-    'context-limit': 'limit-reached',
-    deadline: 'limit-reached',
-    'capacity-limit': 'limit-reached',
-    'generation-limit': 'limit-reached',
-    cancelled: 'cancelled',
-    'generation-failed': 'failed',
-    'generation-unresolved': 'failed',
-    'effect-failed': 'failed',
-    'unknown-effect': 'failed',
-    'invalid-answer': 'failed',
-  });
+  /** The step limit was reached without an accepted terminal. */
+  | 'step-limit'
+  /** A batch would have passed the tool-attempt limit. */
+  | 'tool-limit'
+  /** The context would have passed a context cap. */
+  | 'context-limit'
+  /** The deadline passed. */
+  | 'deadline'
+  /** The host refused a step for capacity. */
+  | 'capacity-limit'
+  /** The token allowance was spent, or the host refused a step for its generation limit. */
+  | 'generation-limit'
+  /** Cancellation was observed. */
+  | 'cancelled'
+  /** A step failed, or was refused for a reason that is not a limit. */
+  | 'generation-failed'
+  /** Whether a step was sent is unknown to the host. */
+  | 'generation-unresolved'
+  /** A step's response could not be carried into the context (malformed, or with other provider state). */
+  | 'context-incompatible';
 
 export type TurnOutcome = Readonly<{
-  taskId: string;
-  runId: string;
-  turnId: string;
-  status: TurnState;
   code: TurnCode;
-  answer?: string; // accepted text terminal only
-  object?: JSONValue; // accepted object terminal only
-  submitted?: JSONValue; // projected output of the accepted submission tool (tool terminal only)
-  steps: number; // generateStep reservations
-  toolAttempts: number; // reserved attempts, never refunded
-  notInvoked: readonly string[]; // effect keys reserved but never passed to invokeTool, in order
-  effects: Readonly<{
-    knownEffectIds: readonly string[];
-    unresolvedEffectRefs: readonly string[];
-  }>;
-  /** `quarantined` while any effect is unresolved: an in-flight operation's cleanup is unconfirmed. */
-  cleanup: 'settled' | 'quarantined';
-}>;
-
-export type TurnIdentity = Readonly<{
-  taskId: string;
-  runId: string;
-  turnId: string;
-}>;
-export type AcceptedAnswer = Readonly<{
+  /** Text terminal, with `ok` only. */
   answer?: string;
+  /** Object terminal, with `ok` only. */
   object?: JSONValue;
+  /** Tool terminal: the submission's output, with `ok` only. */
   submitted?: JSONValue;
+  /** Effect keys reserved but never passed to the tool port, in order. */
+  notInvoked: readonly string[];
+  effects: Readonly<{
+    /** Effect keys of calls known to have applied an effect. */
+    applied: readonly string[];
+    /** Recovery references of `unknown` outcomes. */
+    unresolved: readonly string[];
+  }>;
+  usage: Readonly<{
+    steps: number;
+    toolAttempts: number;
+    inputTokens: number;
+    outputTokens: number;
+  }>;
 }>;
-
-/**
- * Accumulates one turn's facts. The first `stop` is sticky: later stops and later text never
- * overwrite it. `finish` maps to the closed outcome; `completed` additionally requires no
- * unresolved effect, which is also what leaves cleanup unconfirmed (an `unknown` tool outcome).
- */
-export interface OutcomeRecorder {
-  readonly stopped: boolean;
-  readonly steps: number;
-  readonly toolAttempts: number;
-  reserveStep(): void;
-  reserveAttempts(count: number): void;
-  knownEffect(id: string): void;
-  notInvoked(key: string): void;
-  unresolvedEffect(ref: string): void;
-  stop(code: TurnCode): void;
-  finish(accepted?: AcceptedAnswer): TurnOutcome;
-}
-
-export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
-  let steps = 0;
-  let toolAttempts = 0;
-  let stopCode: TurnCode | undefined;
-  const known: string[] = [];
-  const unresolved: string[] = [];
-  const skipped: string[] = [];
-
-  const build = (code: TurnCode, accepted?: AcceptedAnswer): TurnOutcome => ({
-    taskId: identity.taskId,
-    runId: identity.runId,
-    turnId: identity.turnId,
-    status: TURN_CODE_STATE[code],
-    code,
-    ...(code === 'ok' && accepted?.answer !== undefined
-      ? { answer: accepted.answer }
-      : {}),
-    ...(code === 'ok' && accepted?.object !== undefined
-      ? { object: accepted.object }
-      : {}),
-    ...(code === 'ok' && accepted?.submitted !== undefined
-      ? { submitted: accepted.submitted }
-      : {}),
-    steps,
-    toolAttempts,
-    notInvoked: [...skipped],
-    effects: {
-      knownEffectIds: [...known],
-      unresolvedEffectRefs: [...unresolved],
-    },
-    cleanup: unresolved.length > 0 ? 'quarantined' : 'settled',
-  });
-
-  return {
-    get stopped() {
-      return stopCode !== undefined;
-    },
-    get steps() {
-      return steps;
-    },
-    get toolAttempts() {
-      return toolAttempts;
-    },
-    reserveStep() {
-      steps += 1;
-    },
-    reserveAttempts(count) {
-      toolAttempts += count;
-    },
-    notInvoked(key) {
-      if (!skipped.includes(key)) {
-        skipped.push(key);
-      }
-    },
-    knownEffect(id) {
-      if (!known.includes(id)) {
-        known.push(id);
-      }
-    },
-    unresolvedEffect(ref) {
-      if (!unresolved.includes(ref)) {
-        unresolved.push(ref);
-      }
-    },
-    stop(code) {
-      stopCode ??= code;
-    },
-    finish(accepted) {
-      if (stopCode !== undefined) {
-        return build(stopCode);
-      }
-      if (accepted === undefined) {
-        return build('step-limit');
-      }
-      if (unresolved.length > 0) {
-        return build('unknown-effect');
-      }
-      return build('ok', accepted);
-    },
-  };
-}

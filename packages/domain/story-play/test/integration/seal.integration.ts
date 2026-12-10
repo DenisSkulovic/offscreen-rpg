@@ -947,12 +947,10 @@ test('composeWriterMission over the real database: read a base document, grep th
     ),
   ]);
   const outcome = await runWriterTurn(ports, mission, {
-    taskId: 'task',
-    runId: 'run',
     turnId: 'turn',
     deadlineAt: Date.now() + 60_000,
   });
-  assert.equal(outcome.status, 'completed', JSON.stringify([outcome, log]));
+  assert.equal(outcome.code, 'ok', JSON.stringify([outcome, log]));
   assert.deepEqual(
     log.map((l) => [l.name, l.kind]),
     [
@@ -1056,12 +1054,10 @@ test('grep across mounts includes a /reference edition mount (SOURCE DEFECT if f
     ),
   ]);
   const outcome = await runWriterTurn(ports, mission, {
-    taskId: 'task',
-    runId: 'run',
     turnId: 'turn',
     deadlineAt: Date.now() + 60_000,
   });
-  assert.equal(outcome.status, 'completed', JSON.stringify([outcome, log]));
+  assert.equal(outcome.code, 'ok', JSON.stringify([outcome, log]));
   const paths = (
     log[1]!.outcome as { output: { matches: { path: string }[] } }
   ).output.matches.map((m) => m.path);

@@ -32,8 +32,6 @@ export function runWriterTurn(
   ports: TurnPorts,
   mission: WriterTurnInput,
   admitted: {
-    taskId: string;
-    runId: string;
     turnId: string;
     deadlineAt: number;
   },
@@ -41,8 +39,6 @@ export function runWriterTurn(
   return runTurn(
     mission.definition,
     {
-      taskId: admitted.taskId,
-      runId: admitted.runId,
       turnId: admitted.turnId,
       mission: mission.mission,
       userInput: mission.direction,

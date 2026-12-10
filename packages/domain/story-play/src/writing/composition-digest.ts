@@ -32,15 +32,7 @@ const compositionSchema = z.strictObject({
     maxPhysicalDispatches: bound,
   }),
 });
-export type Composition = z.infer<typeof compositionSchema>;
-
-/**
- * The legacy (pre-AGT-A01-01) admission digest over the configuration alone. Kept only to verify
- * admissions written before tool descriptors were bound. Skill order is not part of it.
- */
-export function compositionDigest(input: Composition): string {
-  return sha256Hex(canonicalIntentJson(normalized(input)));
-}
+type Composition = z.infer<typeof compositionSchema>;
 
 /** The validated configuration with its skills in a fixed order. */
 function normalized(input: Composition): Composition {
@@ -142,36 +134,8 @@ export async function admissionCompositionDigest(
 }
 
 /**
- * The running identity every legacy admission was written under, frozen from the reviewed
- * baseline `c359f5b92` (tools identical from `f0735c020`): SHA-256 of the canonical
- * `{implementation, policy, tools, terminal, limits}`. Never computed from the running code.
- *
- * Legacy admissions predate AGT-A01-01 and their digest binds only the configuration. This
- * path, with `compositionDigest`, goes once no pre-A01 admission can still bind, retry or
- * open: every one is closed, sealed or no longer retryable.
- */
-const LEGACY_IDENTITY: Readonly<
-  Record<WriterPurpose, Readonly<{ none: string; skills: string }>>
-> = Object.freeze({
-  initialization: {
-    none: '0c28025d0803e5c4261701ff0c0838a345f915a68bf6efea0efebbb11dc31536',
-    skills: '4914aa73db58f47a9907376f428bf3dc5a237d500e3ba449b6df319dbeab11f6',
-  },
-  opening: {
-    none: 'dc0d81e4d4465e561f371755e81a823279e653dee83c1a60beb2bc1b8dd08047',
-    skills: '8ef8b4627491c5986f80c755342ca2e6d726dc0fbdb3128af17ff360212e4ef6',
-  },
-  continuation: {
-    none: 'dc0d81e4d4465e561f371755e81a823279e653dee83c1a60beb2bc1b8dd08047',
-    skills: '8ef8b4627491c5986f80c755342ca2e6d726dc0fbdb3128af17ff360212e4ef6',
-  },
-});
-
-/**
  * Whether `tools` and `runtime`, what the writer actually runs, are what the admission was
- * granted. A current admission must match its digest exactly. A legacy admission must match its
- * configuration digest exactly and run exactly the frozen baseline identity: this keeps the
- * legacy contract and checks the running tools, but it is not proof of the original ones.
+ * granted: the admission's digest must match exactly.
  */
 export function compositionMatches({
   stored,
@@ -188,18 +152,10 @@ export function compositionMatches({
   readonly tools: ExecutionDefinition;
   readonly runtime: WriterRuntime;
 }): boolean {
-  if (stored === null) {
-    return false;
-  }
-  const configuration = configurationOf(policy, purpose, capture);
-  if (stored === currentDigest(configuration, tools, runtime)) {
-    return true;
-  }
-  const legacy =
-    LEGACY_IDENTITY[purpose][withSkills(capture) ? 'skills' : 'none'];
   return (
-    stored === compositionDigest(configuration) &&
-    sha256Hex(canonicalIntentJson(runningIdentity(tools, runtime))) === legacy
+    stored !== null &&
+    stored ===
+      currentDigest(configurationOf(policy, purpose, capture), tools, runtime)
   );
 }
 

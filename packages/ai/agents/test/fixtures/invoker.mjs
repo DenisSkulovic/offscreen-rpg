@@ -1,4 +1,4 @@
-import { composeAgent } from '../../dist/composition/compose.js';
+import { composeAgent } from '../../dist/composition/index.js';
 
 /** The composed bindings of `bindings` as the agent sees them: native definitions plus `invoke`. */
 export function invokerOf(bindings) {

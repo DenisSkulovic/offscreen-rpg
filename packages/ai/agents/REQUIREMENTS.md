@@ -1,131 +1,148 @@
 # Agents requirements
 
-The requirement set of `@offscreen/agents`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the code does it. Cross-package policy lives in the [security boundaries](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution); the source map, realization and known gaps live in the [package README](README.md); proof lives in tests and evidence.
+Component requirements of `@offscreen/agents`, ID prefix `AGT`. **Owns:** running one admitted agent task to a closed outcome (the step loop, tool-call admission, the task's work limits including cumulative token accounting, terminal acceptance), the task's model context, composing code-owned tools into a serializable execution definition, and classifying a tool invocation's effect. **Does not own:** provider calls ([Models](../models/README.md)), money ([Usage](../../commerce/usage/README.md)), authorization, persistence and recovery of steps and effects ([Story Play](../../domain/story-play/README.md)), or Workflow definitions. The source map, development notes and known gaps are in the [README](README.md).
 
 ## Purpose
 
-Execute one admitted agent task: alternate guarded model generation steps with authorized tool calls, inside trusted limits, and return a truthful terminal outcome. The consumer is a domain package that owns authorization, persistence, recovery and publication; Usage owns money. Today the production consumer is Story Play's writer; Models holds joint integration specimens in its tests.
+Let a domain package give a model a bounded task: alternate model steps with calls to tools the domain authorized, inside limits the domain admitted, and get back a truthful outcome, in-process or as durable Workflow code ([the agent turn is workflow code](../../../docs/architecture/concepts/durable-execution.md)). Consumer: Story Play's writer, which runs the turn inside its attempt Workflow and binds its tools through the composition entry.
 
 ## Required behavior
 
-**Task execution.**
+**Admission.** Constrained by [model tools and agent execution](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution). The interface specification is the types exported by [`src/turn/index.ts`](src/turn/index.ts).
 
-- Given a trusted definition (instructions, authorized tools, terminal kind), an admitted task (identities, inputs, limits) and host ports (generate one step, invoke one tool, read the clock, observe cancellation), the turn alternates generation steps and tool batches until it reaches a terminal outcome.
-- A malformed definition, admission or limit set is refused before any port is called.
-- Each step makes exactly one generation request through the generation port. Agents never calls a provider, never retries a step and never lets an SDK-owned loop execute tools.
-- The same turn function runs in-process and inside a durable Workflow.
+- **AGT-1** `runTurn(definition, admitted, ports)` takes a trusted definition (instructions, tool descriptors, terminal, ceilings), an admitted task (turn id, mission, input, limits) and host ports (generate one step, invoke one tool, read the clock, observe cancellation), and resolves to an outcome. It does not throw for anything a port or the model does.
+- **AGT-2** If the definition fails validation (AGT-42), the turn id or mission is missing or empty, the input is not a string, or a limit is missing, extra, not a safe integer, negative, or zero where it must be positive, the turn ends with `invalid-admission` and no port is called. Limits are refused, never clamped.
+- **AGT-3** The definition's ceilings lower the admitted step and tool-attempt limits, never raise them. If the lowered limits leave no step, an output allowance no larger than the final reserve, or, under a tool terminal, fewer steps or attempts than the reserved submissions plus one, the turn ends with `invalid-admission` and no port is called.
+- **AGT-4** If the initial context is over a context cap, the turn ends with `context-limit` and no port is called.
 
-**Capability selection and non-amplification.**
+**Steps.**
 
-- The model is offered exactly the definition's authorized tools for the current step, after narrowing. Nothing the model writes, and no admitted input or tool result, can add a tool, widen an allowlist, raise a limit or change the terminal.
-- Assembling a definition's tool set refuses a duplicate tool name and any narrowing list that names an unknown tool. Narrowing only removes tools.
+- **AGT-5** Each step makes exactly one generation request through the port. The turn never retries a step and never calls a provider.
+- **AGT-6** A step request carries the step id, the instructions, the context messages (AGT-21), the names of the tools offered in this step, whether the step is final, the terminal, the deadline, and the input and output token allowances of AGT-36.
+- **AGT-7** If the port reports the step failed, the turn ends with `generation-failed`; unresolved, with `generation-unresolved`; refused for a limit (`generation-limit`, `capacity-limit` or `context-limit`), with that code; refused otherwise, with `generation-failed`; cancelled, with `cancelled`. If the port throws, the turn ends with `generation-failed`.
 
-**Proposal admission and tool input validation.** These are two separate checks with different consequences.
+**Capabilities offered to the model.** Constrained by [model tools and agent execution](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution).
 
-- **Structural whole-batch admission** happens before any call in the batch runs. A batch that is empty, has more calls than allowed, would exceed the remaining tool attempts, names a tool not offered in this step, repeats a call ID already seen in the task, or has a malformed or oversized call is refused whole: no call in it runs and the task ends as an invalid proposal or a limit.
-- **Per-call schema validation** happens at invocation, against the tool's declared input schema and size bound, before its operation runs. Invalid input is a `recoverable` no-effect result returned to the model; the task continues.
+- **AGT-8** An ordinary step offers exactly the definition's tools. A final step offers none, or under a tool terminal only the submission tool.
+- **AGT-9** If a step proposes a call to a tool not offered in that step, the turn ends with `invalid-proposal` and no call of the batch runs.
 
-**Working context.**
+**Proposal batches.** A batch is admitted whole or not at all, before any call in it runs.
 
-- The model receives native instructions and messages built only from the task's authorized initial context (trusted instructions, admitted mission and input) and its complete active-task context: every accepted step and complete call/result group of the task so far. Nothing accepted in the task is silently dropped from later steps.
-- Malformed or over-limit context is refused, never truncated or silently sanitized.
-- Only complete call/result groups enter the context. A result never appears without its call, nor a call without its result.
-- Provider continuation state is carried only where the selected routes are qualified for it; any other provider state is refused, not dropped. The admitted state is selected policy in the technical contract.
-  - **Policy:** exactly one continuation marker is admitted, the empty `openrouter.reasoning_details` on an assistant tool-call part. Nonempty reasoning details and any other provider state are refused. Native reasoning continuation is not offered.
-- Knowledge that must outlast the task is read through authorized tools from persistent domain knowledge, never carried as previous-task conversation.
+- **AGT-10** If a batch is empty, has more calls than the per-step limit, or has a call with a missing, empty or over-long call id, a non-string tool name, or an input that is not JSON or is over the per-call input limit, the turn ends with `invalid-proposal` and no call of the batch runs.
+- **AGT-11** If a call id repeats one already proposed in the task or in the same batch, the turn ends with `duplicate-conflict` and no call of the batch runs.
+- **AGT-12** If the batch would take the task past its tool-attempt limit (under a tool terminal, outside the final phase: past the limit less the reserved submissions), the turn ends with `tool-limit` and no call of the batch runs.
+- **AGT-13** An admitted batch reserves one attempt per call before its first call runs. Reserved attempts are never refunded.
 
-**Tool invocation and effect classification.**
+**Tool calls.**
 
-- Each invocation ends in exactly one class: `ok`, `recoverable` (known no effect), `denied` (the owner refused authority, with effect `none` or `applied`), `failed` (with effect `none` or `applied`), `cancelled` (with its known effect), or `unknown` (possibly applied, with a recovery reference).
-- A `recoverable` result returns to the model as a tool error and consumes its attempt; the runtime never retries the call. `ok` and `recoverable` continue the task; `denied`, `failed`, `cancelled` and `unknown` end it.
-- A write is classified as having no effect only on the owning operation's positive fact. A write that returns or throws without one is `unknown`. A read has no effect by nature.
-- The effect is fixed before the output is projected for the model. A projection failure never rewrites it.
-- Only the owner's authorization refusal is classified `denied`. An unrecognized error, including a third-party permission error, is never reported as an authority refusal or as a known no-effect.
-- A third-party tool that swallows a provider failure must not report the remainder as a complete success.
+- **AGT-14** The calls of an admitted batch run one at a time, in proposal order. Each invocation carries its ordinal, its effect key (AGT-44), the tool name, the provider's call id and the input.
+- **AGT-15** `ok` and `recoverable` outcomes continue the task. When every call of the batch has one, the step's response and one tool message with a result per call, in proposal order, join the context: `ok` as a JSON result and `recoverable` as an error result holding its code and detail. The turn never retries a call itself.
+- **AGT-16** A `denied` outcome ends the turn with `effect-denied`, `failed` with `effect-failed`, `cancelled` with `cancelled` and `unknown` with `unknown-effect`. No later call of the batch runs.
+- **AGT-17** If an `ok` output is not JSON, is over the per-result limit, or takes the task's result bytes over the cumulative limit, the turn ends with `effect-failed`.
+- **AGT-18** If the tool port throws, the call's outcome is `unknown` with recovery reference `recover:<effectKey>`.
+- **AGT-19** The outcome lists, in order, the effect key of every call that was reserved but never passed to the tool port.
+- **AGT-20** The outcome lists the effect key of every call known to have applied an effect (a write tool's `ok`, or any outcome reporting effect `applied`), and the recovery reference of every `unknown` outcome.
 
-**Third-party tool custody.** Offscreen-authored tools use strict input objects without transforms, defaults or coercion. A pinned third-party tool may apply its native deterministic schema defaults, and then:
+**Model context.** Constrained by [trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries): model output is untrusted and validated at runtime.
 
-- it refuses unknown input keys;
-- for every invocation that passed pre-validation, the raw input identity, the effective validated input, the pinned tool version and the intent identity are recorded at the durable consumer boundary, with the step or effect record. Agents supplies them to the consumer; returning them in an invocation result is not by itself the record.
-- the effect identity derives from the code-owned effect key, the raw input and the pinned version, never from the provider's call ID.
+- **AGT-21** Every step's context is the trusted instructions, then one user message holding the mission and the input, then every response and tool message the task has accepted, in order. Nothing accepted is dropped, summarized or truncated.
+- **AGT-22** A step's response messages are accepted only if they are assistant messages of text and tool-call parts whose tool calls are exactly the step's proposals, in order, with JSON inputs and well-formed text. If not, the turn ends with `context-incompatible`.
+- **AGT-23** The only provider state a response may carry is the empty OpenRouter reasoning-details marker on a tool-call part, which is carried into later steps unchanged. Any other provider state ends the turn with `context-incompatible`; it is never dropped silently.
+- **AGT-24** If accepting a step's messages takes the context over a context cap, the turn ends with `context-limit`.
+- **AGT-25** `assembleModelContext` returns the initial context for given instructions, mission and input under given caps, or names the refusal. Story Play uses it to check a writer's context at admission.
 
-**Effect identity, idempotency cooperation and uncertainty.**
+**Terminals.** The definition selects one.
 
-- Every tool call carries three distinct identities: the tool's semantic version, the provider's call ID (untrusted) and the domain effect key.
-- Every reserved tool call has a stable effect key derived from the turn identity and the call's ordinal in the task, never from the provider's call ID. The key is passed to the operation so the owner can deduplicate.
-- Effect keys and step IDs are a consumer-relied, persisted format: `<turnId>:e<ordinal>` and `<turnId>:s<step>`. Story Play persists both and parses the ordinal back out of the effect key.
-- An `unknown` tool outcome stops generation, keeps its recovery reference and prevents a `completed` outcome. Agents does not resolve it.
-- The outcome lists every reserved effect key that never reached the tool port, so the consumer can prove those calls never ran.
+- **AGT-26** Under the text terminal, an answer with non-empty text completes the turn with `ok` and the text.
+- **AGT-27** Under the object terminal, an object answer in the final step completes the turn with `ok` and the object. A text answer in an earlier step joins the context and makes the next step final.
+- **AGT-28** Under a tool terminal, an `ok` outcome of the submission tool, called alone in its batch, completes the turn with `ok` and the tool's output; nothing more is generated or called. A text answer outside the final phase joins the context and makes the next step final.
+- **AGT-29** Under a tool terminal, a batch that calls the submission tool beside other calls runs none of them: each call gets the `recoverable` result `submission-not-alone`, and the task continues.
+- **AGT-30** Any other answer (empty text, text in the final step of an object or tool terminal, an object outside the final step of the object terminal, both text and object, or neither) ends the turn with `invalid-answer`. A proposal in the final step of a text or object terminal ends it with `invalid-proposal`.
+- **AGT-31** A step is final when it is the last step the limits allow, the task's ordinary tool attempts are spent, the time left is within the final time reserve, or the ordinary token allowances are spent (AGT-36). Its instructions end with an instruction to finish from the known work. Under a tool terminal the final phase has one step per reserved submission attempt (1 to 3); if it ends without an accepted submission, the turn ends with `step-limit`.
 
-**Terminal outcomes.**
+**Stopping.**
 
-- A definition selects one terminal kind; all three are selected capabilities. **Text:** a non-empty text answer. **Object:** a structured answer from the reserved, tool-free final step. **Tool:** a successful (`ok`) result of the definition's one named write tool, called alone in its batch, after which nothing more is generated.
-- Outside the final phase, a text answer under an object or tool terminal does not end the task; it moves the task to its final phase.
-- Under a tool terminal, a batch that mixes the submission tool with other calls is refused before any effect. The turn ends only on the owner-confirmed effect of the submission, never on the call alone. A `recoverable` refusal of the submission lets the agent correct it in the same context and budget; an `unknown` outcome stops the turn for exact recovery. The reserved final step offers only the submission tool, within the reserved budget.
-- The outcome is closed: one status and one code from a fixed set, plus the known and unresolved effects.
-- **Completion requires a settled lifecycle:** an accepted terminal, no unresolved effect and no in-flight operation whose cleanup is unconfirmed. This holds whatever codes the outcome set uses.
-- The outcome distinguishes, by status or code: success; invalid admission; an invalid model proposal or answer; refusal of authority by a tool owner; a limit reached; context incompatibility (for example refused provider state); generation or infrastructure failure; cancellation; and an uncertain effect. One status may group several of these, but the code must say which; a status of `denied` does not by itself mean an authority refusal.
-- The first stop is final. Later text, later results or a later cancellation never overwrite it, and model text never turns a refused, failed or over-limit task into success.
-- A port that throws is reported as a generation failure or, for a tool, as an uncertain effect; never as success or a known no-effect.
+- **AGT-32** Cancellation and the deadline are checked before every step, before every call and before an answer is accepted. Once either is observed, nothing new starts and the turn ends with `cancelled` or `deadline`.
+- **AGT-33** If the step limit is reached without an accepted terminal, the turn ends with `step-limit`.
+- **AGT-34** The first stop is final: later text, results or cancellation never change the outcome's code.
+- **AGT-35** A turn with an `unknown` outcome never completes with `ok`.
 
-**Cancellation.**
+**Token accounting.** Constrained by [one admitted work allowance](../../../docs/system/financial-integrity.md#bounds).
 
-- Nothing new starts after cancellation is observed. Cancellation and the deadline are checked before every step, before every tool call and before an answer is accepted.
-- An in-flight tool call resolves to `cancelled` with its known effect, or to `unknown`. Known and unresolved effects are always kept in the outcome.
+- **AGT-36** The turn sums the input and output tokens each step reports. Each request offers the remaining input allowance; as output it offers the remaining output allowance less the final reserve, or in a final step the whole remaining output allowance. An ordinary step is offered only while it has output allowance left and the remaining input allowance is at least twice the latest step's input; otherwise the step is final.
+- **AGT-37** A count a step does not report is counted as everything that step was offered, never as zero.
+- **AGT-38** When no input allowance remains, or a final step would have no output allowance, no further step is sent and the turn ends with `generation-limit`.
 
-**Durable-host compatibility.**
+**Execution definition and composition.** The interface specification is the types exported by [`src/composition/index.ts`](src/composition/index.ts).
 
-- The turn is deterministic: its behavior depends only on its inputs and port results. It uses no wall clock, randomness, I/O or Node-only runtime, so it can run as Workflow code.
-- Everything that crosses a port or the turn boundary is plain JSON data with no secrets, closures, SDK instances or resource handles.
-- Tool bindings are process-local, rebuilt from trusted code in each process and never serialized.
-- Serialized turn data and the order of port calls are recorded in a durable consumer's history. A change that alters serialized data or the replayed port-call sequence is incompatible with executions in flight and must be declared to consumers, who drain or pin as they own. Internal changes that alter neither need no compatibility handling.
+- **AGT-39** `composeAgent` turns code-owned tool bindings with their versions, a terminal, ceilings and an optional allowlist into an execution definition and process-local bindings. The definition lists the tools in declared order and is plain JSON; the same input always gives an identical definition.
+- **AGT-40** Each tool descriptor carries the tool's name, version, kind (read or write), the byte size of what the model sees (name, description, input JSON Schema), and a SHA-256 digest of the version, the kind and what the model sees. Changing any of them changes the digest. Story Play binds these digests into its admitted composition.
+- **AGT-41** If two bindings share a name, composition fails with `tool-collision`; if the allowlist names a tool not bound, with `allowlist-unknown-tool`; if the resulting definition is invalid, with the validation's code. The allowlist only removes tools.
+- **AGT-42** Execution definition validation accepts only plain data in the documented shape and refuses: a tool name outside `[a-z][a-z0-9_]{0,63}` or equal to `constructor` or `prototype`, a malformed version or digest, duplicate names, a ceiling outside its range, a tool terminal that is not one of the definition's own write tools, or a definition over the definition caps.
+- **AGT-43** The bindings give the model's native tool definitions, without anything executable, for exactly the requested tool names, and throw for a name not composed. Invoking a name not composed returns `recoverable` `unknown-tool` and runs nothing.
 
-**Composition and versioned references.**
+**Formats consumers persist.** Story Play stores these in its step and effect records and as an attempt's `failure_code`.
 
-- The execution definition carried into durable execution is the smallest serializable record of the task's instructions, its authorized tools (name, semantic version, read/write kind, model-visible descriptor identity) and its terminal.
-- Before any tool binds for a durable step, the bindings composed from trusted code are verified against the admitted composition, so a changed tool, descriptor, terminal, skill set or policy is refused. The consumer owns this verification, and it must give integrity equal to or stronger than a digest of the admitted composition bound at admission; a composition carried as Workflow input is never trusted by itself.
-- Node-side tool bindings are exported only through the package's composition entry; the turn entry carries no Node-only code.
-- Skills are read through tools over an immutable, pinned skill set. Activating a skill grants no authority, and no skill script runs.
+- **AGT-44** Step `n` of a turn (from 1) has id `<turnId>:s<n>`. The call with ordinal `n` (from 0, counted across the task in proposal order) has effect key `<turnId>:e<n>`.
+- **AGT-45** The outcome's code is one of a closed set, each documented with its meaning at `TurnCode` in [`src/turn/outcome.ts`](src/turn/outcome.ts). A code is never renamed or given another meaning; a new meaning gets a new code. (inspection)
+
+**Outcome.**
+
+- **AGT-46** The outcome holds the code; the accepted text, object or submission output, only with `ok`; the effect lists of AGT-19 and AGT-20; and the usage: steps sent, tool attempts reserved, input and output tokens counted.
+
+**Local tool binding.** For tools whose operation the domain writes.
+
+- **AGT-47** `bindLocalTool` refuses at construction a name outside the tool name rule of AGT-42 and an input schema that is not a strict object.
+- **AGT-48** Before the operation runs: an aborted signal gives `cancelled` with effect `none`; an input that is not JSON, has a `__proto__`, `constructor`, `prototype` or symbol key, or is over the binding's input limit gives `recoverable` `invalid-input` or `input-too-large`; an input the schema rejects gives `recoverable` `invalid-input` naming the failing paths. In each case the operation does not run.
+- **AGT-49** The operation receives the validated input, the call's abort signal, an effect observer and the call's effect key. A write operation reports its effect through the observer: known no effect, known applied with a receipt reference, or unresolved with an optional recovery reference.
+- **AGT-50** A reported applied effect is never replaced by a later report, and an unresolved one is never replaced by known no effect.
+- **AGT-51** The effect of a read is `none` unless reported otherwise. The effect of a write is known only from a report; a write that returns or throws without one is `unknown`, never `ok` or no effect.
+- **AGT-52** A returned value becomes `ok` only when the effect is known and the value passes the output schema and output limit. Otherwise the outcome is `failed` `projection-failed` with the known effect, or `unknown` when the effect is not known. The effect is fixed before the output is checked.
+- **AGT-53** A thrown `LocalToolRefusal` becomes its kind (`recoverable`, `denied` or `failed`) with its code only when the effect is known `none`; after an applied effect it becomes `failed` `operation-refused-after-effect` with effect `applied`. Any other thrown error becomes `failed` `operation-error` with the known effect. Without a known effect, both become `unknown`.
+- **AGT-54** Only a `LocalToolRefusal` of kind `denied` becomes `denied`. No other error is reported as an authority refusal.
+- **AGT-55** If the signal aborts while the operation runs, the outcome is `cancelled` with the known effect, or `unknown`; the output is not returned.
+- **AGT-56** An `unknown` outcome carries the operation's recovery reference, or the effect key when it gave none.
+- **AGT-57** The invocation result keeps the reported effect apart from the model-visible outcome.
+- **AGT-76** `settleInvocation` applies AGT-49 to AGT-57 to an operation and output check the caller supplies, for a tool that validates its input itself. Story Play settles its file reads with it.
+
+**Mastra workspace and skill tools.** Constrained by [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants).
+
+- **AGT-58** `workspaceToolBindings` binds Mastra's file tools as `read_file`, `list_files` and `grep` (reads) and `write_file`, `edit_file` and `delete` (writes). No other Mastra workspace tool is bound.
+- **AGT-59** `skillToolBindings` binds `skill` and `skill_read` as reads over the workspace's skills; `skill_search` is not bound. Reading a skill runs nothing.
+- **AGT-60** A workspace whose tool configuration differs from `WORKSPACE_TOOLS_CONFIG` (another tool enabled, hooks or background execution, read-before-write off), or that has no static filesystem, is refused: binding throws, and a call given such a workspace returns `failed` `workspace-config-mismatch` with effect `none`.
+- **AGT-61** An input key the Mastra tool does not declare is refused as `recoverable` `invalid-input` before the tool runs. A valid input runs with Mastra's own schema defaults applied.
+- **AGT-62** Every call that passes the checks of AGT-48 returns custody: the SHA-256 of the canonical raw input, the effective input after Mastra's schema (or null if it did not validate), the pinned version, and the intent digest, the SHA-256 of canonical `{tool, toolVersion, raw}`. None of it depends on the provider's call id.
+- **AGT-63** The host supplies the per-call workspace and receives an effect observer for its provider to report facts. If the call entered no mutating filesystem method and nothing was reported, its effect is `none`; if it entered one and nothing was reported, its effect is not known.
+- **AGT-64** Mastra's own refusals (missing file or directory, existing file, wrong node type, non-empty directory, read required, stale file, read-only workspace) become `recoverable` with a code. Other errors are classified by the refusal mapping the host gives at binding, else they are not refusals. Both follow AGT-53. Mastra's `PermissionError` is never `denied`.
+- **AGT-65** If a read tool returns after its provider rejected a filesystem call with an error that is not one of Mastra's own and that the host's mapping classifies as a refusal, the call returns that refusal, not the partial result Mastra produced. Mastra's own errors that it swallows leave its result standing.
+- **AGT-66** `MASTRA_TOOL_VERSION` equals the installed `@mastra/core` version.
 
 ## Invariants
 
-- No model output, tool result or admitted input grants authority or raises a limit.
-- An uncertain effect is never reported as no effect, and a known applied effect is never dropped from the outcome.
-- A refusal before an operation starts means nothing ran.
-- The first terminal stop is never overwritten.
-- Unknown actual resource usage is never counted as zero.
-- The turn stays deterministic and Workflow-safe.
+- **AGT-67** No model output, tool result or admitted input adds a tool, widens an allowlist, changes the terminal or raises a limit.
+- **AGT-68** `runTurn` is deterministic: the same inputs and port results give the same port calls in the same order and the same outcome. It reads time only through the clock port and uses no randomness or I/O.
+- **AGT-69** The `./turn` entry loads no Node built-in and no runtime code of `ai`, Zod, Mastra or Temporal, so it runs as Workflow code.
+- **AGT-70** Everything that crosses a port or the turn boundary is plain JSON data, with no functions, class instances, secrets or handles. Tool bindings are process-local and never serialized. (inspection)
+- **AGT-71** Agents names no error, type or code of another unit; a host's refusals reach it only as `LocalToolRefusal` or through the host's refusal mapping. (inspection)
+- **AGT-72** A change to the step request, the order of port calls or the serialized outcome is incompatible with Workflow executions in flight; the change's record declares it so consumers can drain or pin. (inspection)
 
 ## Bounds
 
-All limits come from trusted admission, never from the model. Admitted values that are non-integer, negative, missing or unrecognized are refused, not clamped. Definition ceilings can lower an admitted limit, never raise it.
+All work limits come from trusted admission, never from the model ([work is bounded by construction](../../../docs/system/performance-and-capacity.md#required-behavior)). Usage's monetary caps do not replace them.
 
-- **Limit:** steps per task, including the reserved final step.
-- **Limit:** tool attempts per task, reserved for a whole batch before any call runs and never refunded.
-- **Limit:** calls per step.
-- **Limit:** serialized input bytes per call, and per-tool input bytes.
-- **Limit:** serialized output bytes per result, and cumulative result bytes per task.
-- **Limit:** cumulative input tokens per task, counting the input retransmitted on every step.
-- **Limit:** cumulative output tokens per task, including reasoning output.
-- **Limit:** the task deadline.
-- **Limit:** final generation capacity (output tokens and time) is reserved from the same admitted allowance. Exploration is admitted only against the unreserved remainder, including the worst-case input the next steps will retransmit; the final step must still fit the remaining input allowance.
-- **Limit:** context size (instructions, mission and input, the whole step request, message and part counts, JSON depth and node count), definition size and counts, and for a tool terminal 1 to 3 reserved submission attempts.
-
-Financial caps do not substitute for these limits: Usage bounds money; these bound work.
-
-> **Needs clarification.** The authoritative owner of cumulative token accounting (Agents from step observations, Models, or Story Play's step records) and its simplest realization are to be decided jointly with Models and Story Play. The present code does not enforce the cumulative token limits ([README](README.md#realization-and-known-gaps)).
-
-Configured values belong to consumers and to the technical contract's selected policy. Story Play's writer policy is in `packages/domain/story-play/src/writing/policy.ts`. The package's test fixture limits are not production policy.
+- **AGT-73** **Limit:** per task: steps (including the final step), tool attempts, result bytes, input and output tokens with the final step's output reserve, and the deadline; per step: calls; per call: input bytes and output bytes. Each is enforced as stated above. The input-token limit is checked before each step against reported counts, so the step that crosses it is the last one sent. Verified through the tests of the statements that enforce each limit (AGT-3, AGT-10, AGT-12, AGT-17, AGT-31, AGT-33, AGT-36 to AGT-38). (analysis)
+- **AGT-74** **Limit:** the context: instructions bytes, mission and input bytes, each step's serialized bytes, call-id bytes, and the depth and node count of every JSON value in it.
+- **AGT-75** **Limit:** the definition: tool count, descriptor bytes, ceiling values and serialized size.
+- **Policy:** context caps: `CONTEXT_CAPS` in [`src/context/model-context.ts`](src/context/model-context.ts), which a definition may lower; definition caps: `DEFINITION_CAPS` in [`src/composition/definition.ts`](src/composition/definition.ts); a binding's input and output limits default to its module's constants. Story Play's admitted values are its writer policy in `packages/domain/story-play/src/writing/policy.ts`.
 
 ## Not required
 
-- Provider calls, retries, routing, structured-output wire, quotes and provider continuation qualification on the wire: [Models](../models/README.md).
-- Opening, funding, settling and recovering spend: [Usage](../../commerce/usage/README.md). Agents' accounting is not a spend bound.
-- Authorizing the participant or story, persisting steps, effects and custody, resolving `unknown` effects, sealing and publishing: the consumer ([Story Play](../../domain/story-play/README.md)).
-- Workflow and Activity definitions, retry policy, Worker roles, deployment pinning and history size budgets: the durable consumer and the [Worker](../../../apps/worker/README.md).
-- Effect deduplication: the owning operation, using the effect key.
-- Story fiction, prompts and tool semantics: the domain.
+- Provider calls, retries, routing, structured-output wire and continuation qualification: [Models](../models/README.md).
+- Opening, funding and settling spend: [Usage](../../commerce/usage/README.md).
+- Authorizing the participant, persisting steps, effects and custody, resolving `unknown` effects, verifying the admitted composition before binding, sealing and publishing: the consumer ([Story Play](../../domain/story-play/README.md)).
+- Effect deduplication: the operation that owns the effect, using the effect key.
+- Workflow and Activity definitions, retry policy, history budgets and deployment pinning: the durable consumer and the [Worker](../../../apps/worker/README.md).
 - Telemetry: Agents emits none; consumers trace port calls.
-- Generic previous-turn conversation history: not provided until a real consumer requires it.
-- Generic attachment, contribution and manifest reconstruction machinery: composition verification belongs to the consumer.
-- Streaming, parallel or asynchronous tools, conversations, compaction, delegation, approval, tool discovery, MCP and code mode: deferred with owners and triggers in the [backlog](../../../work/backlog/README.md). They are deferred, not withdrawn.
+- Prompts, story fiction and tool semantics: the domain.
+- History from earlier tasks: knowledge that outlasts a task is read through tools.
+- Running tools in parallel, streaming, conversations, compaction, delegation to research assistants, approval, tool discovery, MCP and code mode: deferred in the [backlog](../../../work/backlog/README.md), not withdrawn.

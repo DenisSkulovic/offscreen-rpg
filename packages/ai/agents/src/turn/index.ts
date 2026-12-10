@@ -1,32 +1,32 @@
+// The Workflow-safe entry: the turn, its ports and outcome, the model context and the execution
+// definition types. Nothing here loads Node, `ai`, Zod or Mastra at runtime (AGT-69).
+export { runTurn } from './run-turn.js';
+export type { AdmittedTurn, TurnDefinition } from './admission.js';
+export type { TurnLimits } from './limits.js';
+export type { TurnCode, TurnOutcome } from './outcome.js';
 export type {
-  StepRequest,
+  ProposedCall,
   StepObservation,
+  StepRequest,
+  StepUsage,
+  ToolInvocation,
   ToolOutcome,
   TurnPorts,
 } from './ports.js';
-
-export { assembleModelContext } from '../context/assemble-model-context.js';
-export type {
-  ModelContext,
-  ModelContextInput,
-} from '../context/assemble-model-context.js';
-export { CONTEXT_CAPS } from '../context/message-window.js';
+export {
+  assembleModelContext,
+  CONTEXT_CAPS,
+} from '../context/model-context.js';
 export type {
   ContextCaps,
   ContextRefusalCode,
   ContextResult,
-} from '../context/message-window.js';
-
+  ModelContext,
+  ModelContextInput,
+} from '../context/model-context.js';
 export type {
   AgentLimits,
-  DefinitionRefusal,
   ExecutionDefinition,
   Terminal,
   ToolDescriptor,
 } from '../composition/definition.js';
-
-export { runTurn } from './run-turn.js';
-export type { AdmittedTurn, TurnDefinition } from './run-turn.js';
-export { fixtureTurnLimits } from './limits.js';
-export type { TurnLimits } from './limits.js';
-export type { TurnCode, TurnOutcome, TurnState } from './outcome.js';

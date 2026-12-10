@@ -77,7 +77,7 @@ afterEach(() => {
 
 const q = async (text: string, params: unknown[] = []) =>
   (await admin.query(text, params)).rows;
-const sealedSummary = (r: { outcome: { status: string } }) =>
+const sealedSummary = (r: { outcome: { code: string } }) =>
   JSON.stringify(r.outcome);
 const mdSkill = (name: string) =>
   `---\nname: ${name}\ndescription: Craft guidance for ${name}.\n---\nWrite with restraint.\n`;
@@ -354,7 +354,7 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
         }),
       ),
   ]);
-  assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   assert.equal(
     run.generateCalls,
     4,
@@ -444,7 +444,7 @@ test('Scenario A / opening: passage ordinal 1 publishes at sequence 2', async ()
         }),
       ),
   ]);
-  assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   await census(started, run.results);
   await publishSealed(fx.runtime, started);
   const all = await pubs(A.storyId);
@@ -551,7 +551,7 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
       },
     },
   );
-  assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   const edits = run.results.filter((r) => r.name === 'edit_file');
   assert.equal(edits.length, 2);
   assert.equal(edits[0]!.outcome.kind, 'recoverable');
@@ -658,7 +658,7 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
         ),
       ),
   ]);
-  assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   assert.equal(
     run.generateCalls,
     5,
@@ -746,7 +746,7 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
         }),
       ),
   ]);
-  assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   await census(started, run.results);
   // lost acknowledgement: the seal committed; resolve the effect by key
   const submitCall = run.results.find((r) => r.name === 'submit_proposal')!;
@@ -1048,7 +1048,7 @@ test('Concurrency: two concurrent publications of one admission return one publi
         }),
       ),
   ]);
-  assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   const prepared = await preparePublication(fx.runtime, {
     attemptId: started.attemptId,
     userId: started.userId,
@@ -1136,7 +1136,7 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
         }),
       ),
   ]);
-  assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   const digest = (
     await q(
       `select content_digest from story_play_working_revision where working_set_id = $1 order by revision_seq desc limit 1`,
